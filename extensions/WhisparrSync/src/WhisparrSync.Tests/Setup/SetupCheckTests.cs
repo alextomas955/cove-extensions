@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
-using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -273,7 +272,6 @@ public sealed class SetupCheckTests
     // An unread setting fails rather than reading as the safe answer: acting on a setting nobody
     // read is how a silent full copy happens.
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("{}")]
@@ -283,11 +281,10 @@ public sealed class SetupCheckTests
     [InlineData("""{"copyUsingHardlinks":"true"}""")]
     [InlineData("""{"copyUsingHardlinks":1}""")]
     [InlineData("""{"copyUsingHardLinks":true}""")]
-    public void AnAbsentOrUnreadableHardLinkSettingIsUnreadable(string? body)
-        => Assert.Equal(SetupFailureReason.HardLinksUnreadable, SetupCheck.HardLinkReason(body));
+    public void AnAbsentOrUnreadableHardLinkSettingIsUnreadable(string body)
+        => Assert.Null(WhisparrSettingsProjector.MediaManagement(body)?.LinksIntoPlace);
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("{}")]
@@ -297,7 +294,7 @@ public sealed class SetupCheckTests
     [InlineData("""{"renameMovies":"false","renameScenes":"false"}""")]
     [InlineData("""{"renameMovies":0,"renameScenes":0}""")]
     [InlineData("""{"RenameMovies":false,"RenameScenes":false}""")]
-    public void ANamingBodyAnsweringNeitherFlagIsUnreadable(string? body)
+    public void ANamingBodyAnsweringNeitherFlagIsUnreadable(string body)
         => Assert.Null(RenamingFlags.In(body));
 
     // A file where the tree's own folder goes leaves nowhere to make it, on every platform.

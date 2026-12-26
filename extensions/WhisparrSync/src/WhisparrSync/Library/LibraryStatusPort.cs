@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
@@ -7,9 +6,8 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Library;
 
 // Nothing is enumerated: each read names only the cards the caller asked about, so a page costs the
-// same whatever the catalogue holds. A contained failure writes one line naming its classification
-// and the host, so a page of badges that drew nothing leaves a trace.
-internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<LibraryStatusPort> log)
+// same whatever the catalogue holds.
+internal sealed class LibraryStatusPort(EntityIdentityPort identities)
 {
     // Costs one read for the whole page, bounded by the caller's set and never by what the instance
     // holds; a card the library names no usable identifier for is not asked about. The instance
@@ -39,9 +37,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
         }
 
         List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
-        var (held, dropped) = await BatchedAsync(
-                binding, asked, () => reading.ReadHeldEntitiesAsync(kind, asked, ct), ct)
-            .ConfigureAwait(false);
+        var read = await reading.ReadHeldEntitiesAsync(kind, asked, ct).ConfigureAwait(false);
 
         var rows = new List<LibraryStatusRow>(coveIds.Count);
         foreach (var (coveId, foreignId) in named)
@@ -50,10 +46,10 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
             // than a state: no state in the vocabulary means "cannot be asked about".
             rows.Add(new LibraryStatusRow(
                 coveId,
-                foreignId is null ? null : EntityReading(held, foreignId)));
+                foreignId is null ? null : EntityReading(read.Value, foreignId)));
         }
 
-        return (rows, dropped);
+        return (rows, read.Value is null ? RefusalOf(read) : LibraryStatusRefusalKind.None);
     }
 
     // Never excluded on this path: the exclusion list this product reads names scenes only, so an
@@ -87,7 +83,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
 
     // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
     // comes first, a scene that is both excluded and unheld reading as excluded.
-    public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
+    public static async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             WhisparrInstance reading,
             WhisparrBinding binding,
@@ -105,20 +101,16 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
             .ConfigureAwait(false);
 
         List<string> asked = [.. identities.Select(identity => identity.RemoteId).Distinct()];
-        var (held, dropped) = await BatchedAsync(
-                binding, asked, () => reading.ReadHeldSceneCardsAsync(asked, ct), ct)
-            .ConfigureAwait(false);
+        var read = await reading.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false);
+        var held = read.Value;
 
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
         foreach (var identity in identities)
         {
-            // A scene the partial list names is still excluded. Any other scene's state is
-            // unestablished, because the missing part of the list may name it.
-            var state = EntityStateProjector.StateOf(
-                excluded.Excluded.Contains(identity.RemoteId),
-                excluded.ReadCompleted
-                    ? HeldStateOf(held, identity.RemoteId)
-                    : MissingSceneState.StatusUnknown);
+            var state = excluded.Value is { } listed
+                ? EntityStateProjector.StateOf(
+                    listed.Contains(identity.RemoteId), HeldStateOf(held, identity.RemoteId))
+                : EntityStateProjector.StateOf(false, MissingSceneState.StatusUnknown);
 
             // A scene the answer carries no row for is held by no entry, and by the same answer
             // carries no file either. A read that dropped establishes no file.
@@ -130,63 +122,28 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
             readings[identity.CoveId] = new LibraryCardReading(state, inLibrary);
         }
 
-        return (readings, DroppedOver(excluded, dropped));
+        return (readings, DroppedOver(excluded, read));
     }
 
     // An answer to either read shows the instance is running, so a refusal outranks a read that
     // reached nothing.
-    private static LibraryStatusRefusalKind DroppedOver(
-        SceneExclusionReading excluded, LibraryStatusRefusalKind batch)
-        => excluded.ReadCompleted
-            || batch is LibraryStatusRefusalKind.KeyRejected or LibraryStatusRefusalKind.InstanceRefused
-                ? batch
-                : RefusalOf(excluded.StatusCode);
-
-    // Why a read that gave nothing usable gave nothing, from the status it was answered with, null
-    // where no answer arrived.
-    internal static LibraryStatusRefusalKind RefusalOf(int? statusCode)
+    private static LibraryStatusRefusalKind DroppedOver(WhisparrAnswer excluded, WhisparrAnswer batch)
     {
-        if (WhisparrResponse.NotAnswered(statusCode))
-        {
-            return LibraryStatusRefusalKind.InstanceUnreachable;
-        }
+        static LibraryStatusRefusalKind Of(WhisparrAnswer read)
+            => read.Outcome is WhisparrOutcome.Accepted ? LibraryStatusRefusalKind.None : RefusalOf(read);
 
-        return WhisparrResponse.KeyRejectedBy(statusCode)
-            ? LibraryStatusRefusalKind.KeyRejected
-            : LibraryStatusRefusalKind.InstanceRefused;
+        return excluded.Outcome is WhisparrOutcome.Accepted
+            || Of(batch) is LibraryStatusRefusalKind.KeyRejected or LibraryStatusRefusalKind.InstanceRefused
+                ? Of(batch)
+                : Of(excluded);
     }
 
-    // One read for the whole page, null beside the reason where it dropped. A contained failure
-    // reports no card rather than sending a read per card behind it: the page would then cost what
-    // the batch was there to avoid, against an instance that just failed.
-    private async Task<(IReadOnlyDictionary<string, WhisparrHeldCard>? Held, LibraryStatusRefusalKind Dropped)>
-        BatchedAsync(
-            WhisparrBinding binding,
-            List<string> asked,
-            Func<Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> read,
-            CancellationToken ct)
-    {
-        if (asked.Count == 0)
+    // Why a read that gave nothing usable gave nothing.
+    internal static LibraryStatusRefusalKind RefusalOf(WhisparrAnswer answer)
+        => answer switch
         {
-            return (
-                new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal),
-                LibraryStatusRefusalKind.None);
-        }
-
-        try
-        {
-            return (await read().ConfigureAwait(false), LibraryStatusRefusalKind.None);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            Contained(binding, failure);
-            return (null, RefusalOf((int?)(failure as HttpRequestException)?.StatusCode));
-        }
-    }
-
-    // One line per contained failure, naming its classification and the host, so a page of badges
-    // that drew nothing leaves a trace.
-    private void Contained(WhisparrBinding binding, Exception failure)
-        => WhisparrSyncLog.MonitoringRequestContained(
-            log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+            { NotAnswered: true } => LibraryStatusRefusalKind.InstanceUnreachable,
+            { Outcome: WhisparrOutcome.KeyRejected } => LibraryStatusRefusalKind.KeyRejected,
+            _ => LibraryStatusRefusalKind.InstanceRefused,
+        };
 }

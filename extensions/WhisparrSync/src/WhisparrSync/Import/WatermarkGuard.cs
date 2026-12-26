@@ -30,8 +30,8 @@ internal static class WatermarkGuard
         DateTimeOffset? newest,
         DateTimeOffset? previousPageOldest,
         DateTimeOffset? previousPageNewest,
-        IReadOnlyList<string>? ids,
-        IReadOnlyList<string>? previousPageIds)
+        IReadOnlyList<long>? ids,
+        IReadOnlyList<long>? previousPageIds)
     {
         ArgumentNullException.ThrowIfNull(instants);
 
@@ -87,7 +87,7 @@ internal static class WatermarkGuard
     // The longest overlap wins, so a page the route shifted is read on from the first record the
     // walk has not seen.
     private static (PageIdentity Identity, int Skip) IdentityOf(
-        IReadOnlyList<string>? ids, IReadOnlyList<string>? previousPageIds)
+        IReadOnlyList<long>? ids, IReadOnlyList<long>? previousPageIds)
     {
         if (ids is not { Count: > 0 } page || previousPageIds is not { Count: > 0 } previous)
         {
@@ -110,7 +110,7 @@ internal static class WatermarkGuard
     }
 
     private static bool OpensWith(
-        IReadOnlyList<string> page, IReadOnlyList<string> previous, int start)
+        IReadOnlyList<long> page, IReadOnlyList<long> previous, int start)
     {
         var length = previous.Count - start;
         if (length > page.Count)
@@ -120,7 +120,7 @@ internal static class WatermarkGuard
 
         for (var index = 0; index < length; index++)
         {
-            if (!string.Equals(page[index], previous[start + index], StringComparison.Ordinal))
+            if (page[index] != previous[start + index])
             {
                 return false;
             }

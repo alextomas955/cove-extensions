@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -89,8 +87,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 internal sealed class ReportedRootPort(
     WhisparrClientSource instances,
     CredentialPort credentials,
-    ReportedRootCache cache,
-    ILogger<ReportedRootPort> log)
+    ReportedRootCache cache)
 {
     // The roots the configured instance declares, an empty list where it declares none, or null
     // where the list could not be established at all. Null rather than throwing on an unreachable
@@ -115,23 +112,11 @@ internal sealed class ReportedRootPort(
             return held;
         }
 
-        WhisparrResponse response;
-        try
+        var answered = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
+        if (answered.Value is not { } roots)
         {
-            response = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.ReportedRootReadFailed(log, binding.BaseAddress.Host);
-
             // Held, so a burst of deliveries during an outage does not re-pay the client's timeout
             // and retry once per file inside the inbound request pipeline.
-            cache.HoldNothingToRead(binding.Instance);
-            return null;
-        }
-
-        if (RootsIn(response) is not { } roots)
-        {
             cache.HoldNothingToRead(binding.Instance);
             return null;
         }
@@ -141,11 +126,4 @@ internal sealed class ReportedRootPort(
         cache.Hold(binding.Instance, roots);
         return roots;
     }
-
-    // Null where the answer is not a list. That establishes nothing about what the instance declares,
-    // which is not the same as declaring none.
-    private static IReadOnlyList<OfferedRootFolder>? RootsIn(WhisparrResponse response)
-        => WhisparrPayloadReader.ArrayIn(response.Body) is null
-            ? null
-            : AddDefaultsProjector.RootFoldersIn(response.Body);
 }

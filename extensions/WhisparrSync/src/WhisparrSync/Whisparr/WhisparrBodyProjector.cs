@@ -38,9 +38,6 @@ internal static class WhisparrBodyProjector
 
     internal const string RefreshStudiosCommand = "RefreshStudios";
 
-    // What the instance answers for a file it could read no quality from.
-    private const int UnknownQualityId = 0;
-
     internal const string RefreshPerformersCommand = "RefreshPerformers";
 
     // Throws on an unexpressed scope, which must never resolve to the one that marks a whole back
@@ -209,29 +206,6 @@ internal static class WhisparrBodyProjector
         return (RescanSceneCommand, new JsonObject { [RescanSceneIdProperty] = sceneId });
     }
 
-    // The resource the instance answered, changed in place. Rebuilding through the generated model
-    // would name a fixed member set and drop the tags, the flags and whatever a later instance
-    // build adds. Nothing here instructs a transfer: whether files move is a parameter of the
-    // request, not of this body.
-    //
-    // Null where the answer names no path as text, which leaves the caller sending nothing.
-    internal static JsonObject? MovedSceneFolder(
-        JsonObject held, string instanceRoot, string? entityFolderPath)
-    {
-        ArgumentNullException.ThrowIfNull(held);
-
-        if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
-        {
-            return null;
-        }
-
-        var (path, root) = MovedEntityFolder.Composed(heldPath, instanceRoot, entityFolderPath);
-        var body = (JsonObject)held.DeepClone();
-        body["path"] = path;
-        body["rootFolderPath"] = root;
-        return body;
-    }
-
     // An id array, which the refresh commands bind.
     internal static (string Name, JsonObject Payload) RefreshCatalogue(
         WhisparrEntityKind kind, int entityId)
@@ -281,8 +255,28 @@ internal static class WhisparrBodyProjector
     // The import mode is the one that links when it can, which the instance labels a copy. The only
     // other mode moves the file out of the library, and is never composed. Whether a link is
     // possible is the reflect-owned planner's decision, made before it composes this.
-    internal static (string Name, JsonObject Payload) AttachFiles(JsonNode files)
-        => ("ManualImport", new JsonObject { ["files"] = files, ["importMode"] = "copy" });
+    internal static (string Name, JsonObject Payload) AttachFiles(IReadOnlyList<FileToAttach> files)
+        => (
+            "ManualImport",
+            new JsonObject
+            {
+                ["files"] = new JsonArray([.. files.Select(AttachedFile)]),
+                ["importMode"] = "copy",
+            });
+
+    // The instance addresses a scene by its own movie id and needs nothing else, so the entry the
+    // library identified is complete without anything the instance matched.
+    private static JsonObject AttachedFile(FileToAttach file)
+        => new()
+        {
+            ["path"] = file.Path,
+            ["folderName"] = file.FolderName,
+            ["quality"] = file.Reading.Quality.DeepClone(),
+            ["languages"] = file.Reading.Languages.DeepClone(),
+            ["releaseGroup"] = string.Empty,
+            ["indexerFlags"] = 0,
+            ["movieId"] = file.EntityId,
+        };
 
     internal static (string Name, JsonObject Payload) Command(
         string name, string idsProperty, int entityId)
@@ -403,10 +397,4 @@ internal static class WhisparrBodyProjector
         ArgumentException.ThrowIfNullOrWhiteSpace(defaults.RootFolderPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(defaults.QualityProfileId, 1);
     }
-
-    // The submit that attaches a file requires a quality, and the unknown one states nothing.
-    internal static bool StatesAQuality(JsonObject quality)
-        => quality["quality"] is JsonObject named
-            && WhisparrPayloadReader.WholeNumber(named, "id") is { } id
-            && id != UnknownQualityId;
 }

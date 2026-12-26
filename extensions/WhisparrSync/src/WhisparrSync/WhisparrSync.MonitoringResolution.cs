@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -9,6 +8,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -16,20 +16,18 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // The address and the key are read off the one binding, and Instance is the client bound to
-    // that same binding. Source is the metadata source that instance identifies scenes by, read once
-    // when the target is resolved, and null where the instance did not say: a verb resolving an
-    // identity refuses on it rather than guessing a namespace. SourceAnswered is false where that
-    // read got no answer at all, and SourceStatus is the status of an answer that named no source.
+    // that same binding. SourceRead is the read of the metadata source that instance identifies scenes
+    // by, taken once when the target is resolved. Source is null where it named none: a verb resolving
+    // an identity refuses on it rather than guessing a namespace.
     // PageAddress is where the Open in Whisparr links are built.
     // Unanswered counts the contained requests sent through this target.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         WhisparrInstance Instance,
-        MetadataSource? Source,
-        bool SourceAnswered,
+        WhisparrAnswer<MetadataSource?> SourceRead,
         Uri PageAddress)
     {
-        internal int? SourceStatus { get; init; }
+        internal MetadataSource? Source => SourceRead.Value;
 
         // The quality profile the reader chose in this Whisparr, as it was stored when the target was
         // resolved. Null where none was chosen in it.
@@ -39,13 +37,38 @@ public sealed partial class WhisparrSync
 
         // Why a verb refuses where Source is null.
         internal MonitorRefusalKind SourceRefusal
-            => (SourceAnswered, SourceStatus) switch
+            => SourceRead.Taken ? MonitorRefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
+
+        internal TAnswer Counted<TAnswer>(TAnswer answer)
+            where TAnswer : WhisparrAnswer
+        {
+            if (answer.Outcome is WhisparrOutcome.NoAnswer)
             {
-                (false, _) => MonitorRefusalKind.DidNotReachWhisparr,
-                (_, { } status) when WhisparrResponse.OutcomeOf(status) is not MonitorRefusalKind.None
-                    => MonitorRefusalKind.InstanceRefused,
-                _ => MonitorRefusalKind.MetadataSourceNotRead,
-            };
+                Unanswered.NotAnswered();
+            }
+            else
+            {
+                Unanswered.Answered();
+            }
+
+            return answer;
+        }
+
+        // For a list of what the instance holds. One it refused to answer, or that cannot be read, stops
+        // a run as an answer that did not arrive does.
+        internal WhisparrAnswer<T> CountedWhereRead<T>(WhisparrAnswer<T> answer)
+        {
+            if (answer.Value is null)
+            {
+                Unanswered.NotAnswered();
+            }
+            else
+            {
+                Unanswered.Answered();
+            }
+
+            return answer;
+        }
     }
 
     // The identity a verb names the entity by, in the target's source. A target whose source was not
@@ -106,11 +129,9 @@ public sealed partial class WhisparrSync
         return new MonitoringTarget(
             binding,
             instances(binding),
-            source.Source,
-            source.Answered,
+            source,
             WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))
         {
-            SourceStatus = source.StatusCode,
             ChosenProfile = SettingsProjector.ChosenAt(stored.Connection, binding.BaseAddress.ToString()),
         };
     }
@@ -200,11 +221,10 @@ public sealed partial class WhisparrSync
     // What an add names, with its root taken from the files of what is being added.
     private static async Task<AddDefaultsResolution> ReadAddDefaultsAsync(
         MonitoringTarget target,
-        ILogger log,
         Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
-        var (runWide, rootFolders) = await ReadRunWideAddAsync(target, log, ct).ConfigureAwait(false);
+        var (runWide, rootFolders) = await ReadRunWideAddAsync(target, ct).ConfigureAwait(false);
 
         return runWide.Defaults is { } defaults
             ? await composeAdd(defaults, rootFolders, ct).ConfigureAwait(false)
@@ -215,61 +235,22 @@ public sealed partial class WhisparrSync
     // naming either one the instance does not hold is refused by it. An answer that is not a success
     // lists nothing, so it is refused as itself and not as an instance that offers none.
     private static async Task<(AddDefaultsResolution RunWide, IReadOnlyList<OfferedRootFolder> RootFolders)>
-        ReadRunWideAddAsync(MonitoringTarget target, ILogger log, CancellationToken ct)
+        ReadRunWideAddAsync(MonitoringTarget target, CancellationToken ct)
     {
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct), target, log, ct).ConfigureAwait(false);
-        if (profiles?.Outcome() is not MonitorRefusalKind.None)
+        var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
+        if (Refusal.OfRead(profiles) is var noProfiles and not MonitorRefusalKind.None)
         {
-            return (AddDefaultsResolution.Refused(
-                profiles?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr), []);
+            return (AddDefaultsResolution.Refused(noProfiles), []);
         }
 
-        var roots = await ContainedAsync(
-            () => target.Instance.ReadRootFoldersAsync(ct), target, log, ct).ConfigureAwait(false);
-        if (roots?.Outcome() is not MonitorRefusalKind.None)
+        var roots = target.Counted(await target.Instance.ReadRootFoldersAsync(ct).ConfigureAwait(false));
+        if (Refusal.OfRead(roots) is var noRoots and not MonitorRefusalKind.None)
         {
-            return (AddDefaultsResolution.Refused(
-                roots?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr), []);
+            return (AddDefaultsResolution.Refused(noRoots), []);
         }
 
-        return (
-            AddDefaultsProjector.From(profiles.Body, roots.Body, target.ChosenProfile),
-            AddDefaultsProjector.RootFoldersIn(roots.Body));
-    }
-
-    // A failure is contained rather than propagated, because the route's declared results hold no
-    // failure. Null stands for a request whose answer did not arrive.
-    private static Task<WhisparrResponse?> ContainedAsync(
-        Func<Task<WhisparrResponse>> request,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-        => ContainedAsync<WhisparrResponse?>(
-            async () => await request().ConfigureAwait(false), target, null, log, ct);
-
-    // A read that raised produced no whole answer, which the caller tells apart from an answer
-    // through the value it passes for dropped.
-    private static async Task<T> ContainedAsync<T>(
-        Func<Task<T>> read,
-        MonitoringTarget target,
-        T dropped,
-        ILogger log,
-        CancellationToken ct)
-    {
-        try
-        {
-            var answered = await read().ConfigureAwait(false);
-            target.Unanswered.Answered();
-            return answered;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
-            target.Unanswered.NotAnswered();
-            return dropped;
-        }
+        var rootFolders = roots.Value ?? [];
+        return (AddDefaultsProjector.From(profiles.Value, rootFolders, target.ChosenProfile), rootFolders);
     }
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(

@@ -131,7 +131,7 @@ public sealed partial class WhisparrSync
         {
             return await services
                 .GetRequiredService<MissingPagePlanner>()
-                .NarrowedSceneIdsAsync(request, context, log, ct)
+                .NarrowedSceneIdsAsync(request, context, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))

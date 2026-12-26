@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
-using WhisparrSync.Missing;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -103,8 +102,6 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         if (!HasReadPermission(principal))
         {
             return new ForbiddenProblem();
@@ -133,49 +130,38 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(identity.Refusal) with { Source = source });
         }
 
-        var answered = await ContainedAsync(
-            () => target.Instance.ReadSceneByRemoteIdAsync(
-                remoteId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (answered is null)
+        var answered = target.Counted(
+            await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false));
+        if (answered.Value is not { } row)
         {
             return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
         }
 
-        var excluded = await FindExclusionAsync(
-            new SceneVerbTarget(target, remoteId), log, ct).ConfigureAwait(false);
-        if (!excluded.ReadCompleted)
+        var excluded = await FindExclusionAsync(new SceneVerbTarget(target, remoteId), ct).ConfigureAwait(false);
+        if (excluded.Value is not { } exclusion)
         {
             return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
+        var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
 
         var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
         var view = SceneDetailProjector.Project(
-            answered,
+            row,
             profiles,
-            excluded: excluded.ExclusionId is not null,
+            excluded: exclusion.ExclusionId is not null,
             coveHoldsAFile: coveFolder is not null);
-        if (view.Refusal is not SceneRefusalKind.None
-            || SceneRowProjector.ReadRow(answered).InstanceId is not { } sceneId)
+        if (row.InstanceId is not { } sceneId)
         {
             return TypedResults.Ok(view);
         }
 
-        var downloads = await SceneDownloadReading.ReadAsync(
-            target.Instance, target.Binding, [sceneId], log, ct).ConfigureAwait(false);
+        var downloads = await target.Instance.ReadDownloadsAsync([sceneId], ct).ConfigureAwait(false);
 
         return TypedResults.Ok(view with
         {
-            Download = downloads.GetValueOrDefault(sceneId),
+            Download = downloads.Value?.GetValueOrDefault(sceneId),
             WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),
         });
     }

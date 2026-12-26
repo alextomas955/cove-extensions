@@ -30,8 +30,8 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
                 .ReadStatusAsync(new WhisparrBinding(baseAddress, apiKey), ct).ConfigureAwait(false);
             observation = ConnectionObservation.Answered(
                 response.StatusCode,
-                response.ContentType,
-                WhisparrStatusDocument.Parse(response.Body));
+                response.Value?.ContentType,
+                WhisparrStatusDocument.Parse(response.Value?.Body));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {

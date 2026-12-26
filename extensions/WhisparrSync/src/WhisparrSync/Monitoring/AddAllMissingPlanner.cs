@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -119,36 +117,18 @@ internal sealed record AddAllMissingRun(
 // one has run; it is issued even where every scene was held, and never on the cancelled path.
 internal static class AddAllMissingPlanner
 {
-    // Transcribed from what the instance answers an add for a scene it already holds.
-    internal const string AlreadyHeldErrorCode = "MovieExistsValidator";
-
-    // A refusal the client stated is read before the status, because the bounded read states a
-    // refusal on a success status and an empty body: an answer this product could not hold says
-    // nothing about whether the scene was registered.
-    //
-    // The status separates an accepted registration from a refused one and nothing else: a scene
-    // the instance already holds and a well-formed identifier no provider lists answer the same
-    // status and content type. Only the error code tells them apart, so reading the status alone
-    // would report a whole entity as already registered.
-    //
-    // Only that member is read. The rest of the refusal document carries a full stack trace and
-    // reaches no count, no log line and no wire answer. A refusal nothing can be read out of is
-    // counted as refused rather than held, so a reader is not told a catalogue is complete when it
-    // is not.
-    internal static SceneRegistration Classify(WhisparrResponse? answer)
-    {
-        if (answer is null || answer.Refusal is not MonitorRefusalKind.None)
+    // The status separates an accepted add from a refused one and nothing else: a scene the instance
+    // already holds and a well-formed identifier no provider lists answer the same status. A refusal
+    // nothing can be read out of is counted as refused rather than held, so a reader is not told a
+    // catalogue is complete when it is not.
+    internal static SceneRegistration Classify(WhisparrAnswer answer)
+        => answer switch
         {
-            return SceneRegistration.Unanswered;
-        }
-
-        if (WhisparrResponse.OutcomeOf(answer.StatusCode) == MonitorRefusalKind.None)
-        {
-            return SceneRegistration.Registered;
-        }
-
-        return NamesASceneAlreadyHeld(answer.Body) ? SceneRegistration.AlreadyHeld : SceneRegistration.Refused;
-    }
+            { Taken: true } => SceneRegistration.Registered,
+            AddedScene { AlreadyHeld: true } => SceneRegistration.AlreadyHeld,
+            { Outcome: WhisparrOutcome.NoAnswer or WhisparrOutcome.TooLarge } => SceneRegistration.Unanswered,
+            _ => SceneRegistration.Refused,
+        };
 
     // A cancellation classifies the run as cancelled, never failed, and what was registered before
     // it stays registered. An empty identifier set answers its own outcome rather than a completed
@@ -204,11 +184,4 @@ internal static class AddAllMissingPlanner
                 tally.Excluded,
                 tally.Unanswered);
     }
-
-    private static bool NamesASceneAlreadyHeld(string? body)
-        => WhisparrPayloadReader.ArrayIn(body) is { } refusals
-            && refusals.OfType<JsonObject>().Any(
-                refusal => refusal["errorCode"] is JsonValue code
-                    && code.TryGetValue<string>(out var named)
-                    && string.Equals(named, AlreadyHeldErrorCode, StringComparison.Ordinal));
 }

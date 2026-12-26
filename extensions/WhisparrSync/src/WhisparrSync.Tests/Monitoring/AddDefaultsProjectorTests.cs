@@ -1,6 +1,7 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
@@ -64,14 +65,13 @@ public sealed class AddDefaultsProjectorTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("""{"profiles":[{"id":4}]}""")]
     [InlineData("[4]")]
-    public void AnUnreadableProfileListIsTheSameStopAsAnEmptyOne(string? offered)
+    public void AnUnreadableProfileListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
@@ -79,14 +79,13 @@ public sealed class AddDefaultsProjectorTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("""[{"path":""}]""")]
     [InlineData("""[{"path":"   "}]""")]
     [InlineData("""[{"id":1,"accessible":true}]""")]
-    public void AnUnreadableRootFolderListIsTheSameStopAsAnEmptyOne(string? offered)
+    public void AnUnreadableRootFolderListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
@@ -117,10 +116,10 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(EmptyList, OneRootFolder, chosen).Refusal.Kind);
+            Offered(EmptyList, OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
+            Offered(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
 
     // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts
@@ -150,6 +149,8 @@ public sealed class AddDefaultsProjectorTests
                 "/elsewhere/videos", [new("/i/cove-dev/whisparr/library", true)]));
     }
 
-    private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
-        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
+    private static AddDefaultsResolution Offered(
+        string profiles, string rootFolders, ChosenQualityProfile? chosen = null)
+        => AddDefaultsProjector.From(
+            QualityProfileProjector.ListIn(profiles), OfferedRootFolder.ListIn(rootFolders) ?? [], chosen);
 }

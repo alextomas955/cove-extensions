@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 
@@ -17,15 +16,15 @@ internal sealed partial class WhisparrInstance
     /// A read with no side effect: it lists the instance's commands and never posts a refresh. The
     /// list holds one row per scene while a catalogue read runs, so it is read as it arrives and each
     /// row is dropped before the next. A read naming every entity at once is not one for this
-    /// entity. Null where the list did not arrive or could not be read, which claims nothing about
-    /// what the instance is doing.
+    /// entity. No value where the list did not arrive or could not be read, which claims nothing
+    /// about what the instance is doing.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="kind"/> is not a kind the instance reads a catalogue for.
     /// </exception>
     // Hand-composed and streamed rather than sent through the generated client: the generated read
     // deserializes the whole list, and the list holds one row per scene while a catalogue read runs.
-    public async Task<bool?> IsCatalogueReadPendingAsync(
+    public Task<WhisparrAnswer<bool?>> IsCatalogueReadPendingAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
     {
         var (command, ids) = kind switch
@@ -35,25 +34,22 @@ internal sealed partial class WhisparrInstance
             _ => throw NoRouteFor(kind),
         };
 
-        try
-        {
-            return await transport
-                .StreamAsync(
-                    binding,
-                    CommandPath,
-                    WhisparrTransport.RequestTimeout,
-                    (response, token) => NamesAPendingReadAsync(
-                        response, row => Pending(row, command, ids, entityId), token),
-                    ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure)
-            when (failure is JsonException || OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.CommandListReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
-        }
+        return RowsAsync(
+            CommandPath,
+            async rows =>
+            {
+                await foreach (var row in rows.ConfigureAwait(false))
+                {
+                    if (Pending(row, command, ids, entityId))
+                    {
+                        return (bool?)true;
+                    }
+                }
+
+                return false;
+            },
+            failure => WhisparrSyncLog.CommandListReadContained(log, failure, binding.BaseAddress.Host),
+            ct);
     }
 
     // The status is the instance's lowercase enum name.
@@ -63,26 +59,4 @@ internal sealed partial class WhisparrInstance
             && row["body"] is JsonObject body
             && body[ids] is JsonArray named
             && named.Any(one => one is JsonValue value && value.TryGetValue<int>(out var id) && id == entityId);
-
-    private async Task<bool?> NamesAPendingReadAsync(
-        HttpResponseMessage response, Predicate<JsonObject> pending, CancellationToken ct)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            WhisparrSyncLog.CommandListReadContained(
-                log, $"answered {(int)response.StatusCode}", binding.BaseAddress.Host);
-            return null;
-        }
-
-        var answer = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await foreach (var row in WhisparrPayloadReader.RowsIn(answer, ct).ConfigureAwait(false))
-        {
-            if (pending(row))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 }

@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -39,22 +38,9 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(new WhisparrHealthView(HealthReadOutcome.NoInstanceConnected, []));
         }
 
-        WhisparrResponse answered;
-        try
-        {
-            answered = await whisparr.Instances(binding).ReadHealthAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.HealthReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return TypedResults.Ok(new WhisparrHealthView(HealthReadOutcome.DidNotReachWhisparr, []));
-        }
-
-        return TypedResults.Ok(
-            answered.Outcome() is MonitorRefusalKind.None
-            && HealthProjector.Messages(answered.Body) is { } messages
-                ? new WhisparrHealthView(HealthReadOutcome.Read, messages)
-                : new WhisparrHealthView(HealthReadOutcome.DidNotReachWhisparr, []));
+        var answered = await whisparr.Instances(binding).ReadHealthAsync(ct).ConfigureAwait(false);
+        return TypedResults.Ok(answered.Value is { } messages
+            ? new WhisparrHealthView(HealthReadOutcome.Read, messages)
+            : new WhisparrHealthView(HealthReadOutcome.DidNotReachWhisparr, []));
     }
 }

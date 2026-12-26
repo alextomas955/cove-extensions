@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -103,8 +101,7 @@ internal sealed class FolderAddressPort(
     CoveLibraryPort library,
     ReportedRootPort instanceRoots,
     OptionsStore options,
-    FolderAgreementCache cache,
-    ILogger<FolderAddressPort> log)
+    FolderAgreementCache cache)
 {
     private static readonly FolderAgreementReading NotAsked =
         new(null, FolderAgreementRefusal.ProbeCouldNotBeRead, []) { Unanswered = true };
@@ -309,7 +306,7 @@ internal sealed class FolderAddressPort(
 
     // Found is null where the instance could not be read. The instance answers an empty listing for
     // a path it cannot open rather than failing, which makes the question a definite yes or no.
-    private async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
+    private static async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         FolderAddressTarget target, string candidate, CancellationToken ct)
     {
         var separator = candidate.LastIndexOf('/');
@@ -318,50 +315,15 @@ internal sealed class FolderAddressPort(
             return (null, false);
         }
 
-        WhisparrResponse answer;
-        try
-        {
-            answer = await target.Filesystem
-                .ReadInstanceFolderAsync(
-                    FolderAgreement.AsTheInstanceSpells(candidate[..separator]), ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
-            return (null, true);
-        }
+        var listed = await target.Filesystem
+            .ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(candidate[..separator]), ct)
+            .ConfigureAwait(false);
 
-        return (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
-    }
-
-    // Returns null where the body is not a listing: an answer past the client's read bound, an
-    // unreadable body and another shape all establish nothing. A listing that names no such file
-    // is an answer, and reads as no file there.
-    private static ProbedPath? FileIn(string body, string candidate)
-    {
-        if (WhisparrPayloadReader.ObjectIn(body) is not { } listing
-            || listing["files"] is not JsonArray files)
-        {
-            return null;
-        }
-
-        foreach (var file in files.OfType<JsonObject>())
-        {
-            if (WhisparrPayloadReader.Text(file, "path") is not { } path
-                || !string.Equals(
-                    PathText.Normalize(path),
-                    PathText.Normalize(candidate),
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return new ProbedPath(
-                true,
-                WhisparrPayloadReader.WholeNumber(file, "size"));
-        }
-
-        return new ProbedPath(false, null);
+        // A listing that names no such file is an answer, and reads as no file there.
+        var found = listed.Value?.FirstOrDefault(file => string.Equals(
+            PathText.Normalize(file.Path), PathText.Normalize(candidate), StringComparison.OrdinalIgnoreCase));
+        return (
+            listed.Value is null ? null : new ProbedPath(found is not null, found?.Size),
+            listed.NotAnswered);
     }
 }

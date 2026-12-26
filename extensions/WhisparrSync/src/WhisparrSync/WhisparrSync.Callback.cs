@@ -157,7 +157,7 @@ public sealed partial class WhisparrSync
         => await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
             is { } binding
                 ? (await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
-                    .ConfigureAwait(false)).Source
+                    .ConfigureAwait(false)).Value
                 : null;
 
     // Read into a buffer one byte longer than the cap, so a body past the cap is detected without

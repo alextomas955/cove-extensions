@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -22,18 +23,15 @@ internal sealed partial class WhisparrInstance
     /// An empty input answers empty with no request.
     /// </para>
     /// </remarks>
-    /// <exception cref="HttpRequestException">
-    /// Nothing whole arrived, or the answer could not be read. Raised rather than answered as an
-    /// empty queue, which would state that nothing is downloading.
-    /// </exception>
-    public async Task<IReadOnlyDictionary<int, SceneDownload>> ReadDownloadsAsync(
+    public async Task<WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>> ReadDownloadsAsync(
         IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(sceneIds);
 
         if (sceneIds.Count == 0)
         {
-            return new Dictionary<int, SceneDownload>();
+            return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
+                WhisparrOutcome.Accepted, null, new Dictionary<int, SceneDownload>());
         }
 
         // Hand-composed: the generated queue read joins movieIds into one comma-separated value,
@@ -44,23 +42,19 @@ internal sealed partial class WhisparrInstance
             '&', asked.Select(id => "movieIds=" + id.ToString(CultureInfo.InvariantCulture)));
         var path = string.Create(
             CultureInfo.InvariantCulture, $"{QueuePath}?page=1&pageSize={QueueRowsRead}&{named}");
-        var answered = await transport
-            .SendAsync(
-                binding,
-                HttpMethod.Get,
-                path,
-                body: null,
-                WhisparrTransport.RequestTimeout,
+        var answered = await ContainedAsync(
+                () => transport.SendAsync(
+                    binding, HttpMethod.Get, path, body: null, WhisparrTransport.RequestTimeout, ct),
+                RequestLost(LogLevel.Warning),
                 ct)
             .ConfigureAwait(false);
-
-        if (answered.Outcome() is not MonitorRefusalKind.None)
+        var downloads = answered.Read(body => QueueProjector.ByScene(body, asked));
+        if (downloads.StatusCode is { } status && downloads.Value is null)
         {
-            throw new HttpRequestException("The instance did not answer its queue.");
+            WhisparrSyncLog.QueueReadContained(
+                log, string.Create(CultureInfo.InvariantCulture, $"answered {status}"), binding.BaseAddress.Host);
         }
 
-        return QueueProjector.ByScene(answered.Body, asked)
-            ?? throw new HttpRequestException(
-                "The instance's answer could not be read as its queue.");
+        return downloads;
     }
 }

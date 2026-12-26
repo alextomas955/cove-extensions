@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
@@ -19,7 +18,7 @@ internal sealed class SceneTreeLinking(
     bool acts,
     TreeAiming tree,
     LinkTally tally,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile)
+    Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> readFile)
 {
     private readonly string[] _instanceRoots = [.. rootFolders.Select(root => root.Path)];
 
@@ -181,10 +180,10 @@ internal sealed class SceneTreeLinking(
         if (heldLinkIsLeftOut || (recorded && files.Count > 1))
         {
             var answer = await aim.ReadRecordedFiles(entityId, ct).ConfigureAwait(false);
-            if (NamesRecorded(answer) is not { } onRecord)
+            if (answer.Value is not { } onRecord)
             {
                 tally.Add(ReflectOwnedJob.Untaken with { FilesNotRead = 1 });
-                return WhisparrResponse.NotAnswered(answer);
+                return answer.NotAnswered;
             }
 
             var onRecordHere = files.Keys.Count(onRecord.Contains);
@@ -220,16 +219,6 @@ internal sealed class SceneTreeLinking(
         }
     }
 
-    // Null where the answer is not a list of files.
-    private static HashSet<string>? NamesRecorded(WhisparrResponse? answer)
-        => answer?.Outcome() is MonitorRefusalKind.None
-            && WhisparrPayloadReader.ArrayIn(answer.Body) is { } rows
-                ? rows.OfType<JsonObject>()
-                    .Select(row => WhisparrPayloadReader.Text(row, "relativePath"))
-                    .OfType<string>()
-                    .ToHashSet(StringComparer.Ordinal)
-                : null;
-
     // The files of one folder the instance can open, each already paired with the entry it belongs
     // to. What decides which entry a file reaches is settled by the caller: the instance reads a
     // studio and a date out of a file name, so a library whose names it cannot parse gets nothing
@@ -264,7 +253,7 @@ internal sealed class SceneTreeLinking(
             }
 
             var answer = await aim.Attach(files, ct).ConfigureAwait(false);
-            if (answer?.Outcome() is MonitorRefusalKind.None)
+            if (answer.Taken)
             {
                 anyAttached = true;
                 filesAttached += files.Count;
@@ -273,7 +262,7 @@ internal sealed class SceneTreeLinking(
             {
                 anyRefused = true;
                 filesRefused += files.Count;
-                unread |= WhisparrResponse.NotAnswered(answer);
+                unread |= answer.NotAnswered;
             }
         }
 

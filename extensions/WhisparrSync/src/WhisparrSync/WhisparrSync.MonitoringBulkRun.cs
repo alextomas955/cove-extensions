@@ -152,7 +152,6 @@ public sealed partial class WhisparrSync
                 coveId,
                 resolved,
                 services.GetRequiredService<EntityIdentityPort>(),
-                owner._log,
                 entityCt).ConfigureAwait(false);
             return new MonitoringBulkJob.MonitorBulkAim(reading.Held?.EntityId, reading.Refusal);
         }
@@ -167,13 +166,11 @@ public sealed partial class WhisparrSync
                 return MonitorRefusalKind.NotConfigured;
             }
 
-            var searched = await ContainedAsync(
-                () => resolved.Instance.SearchMonitoredAsync(batch.Kind, entityIds, runCt),
-                resolved,
-                owner._log,
-                runCt).ConfigureAwait(false);
+            var searched = resolved.Counted(
+                await resolved.Instance.SearchMonitoredAsync(batch.Kind, entityIds, runCt)
+                    .ConfigureAwait(false));
 
-            return searched?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
+            return Refusal.OfWrite(searched);
         }
 
         private async Task<MonitorRefusalKind> ActOnOneAsync(
@@ -228,12 +225,11 @@ public sealed partial class WhisparrSync
                     new MonitoredEntity(batch.Kind, coveId),
                     resolved,
                     identities,
-                    owner._log,
                     batch.Scope ?? MonitorScope.FutureScenes,
                     EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
-                    batch.Kind, coveId, resolved, identities, owner._log, entityCt).ConfigureAwait(false),
+                    batch.Kind, coveId, resolved, identities, entityCt).ConfigureAwait(false),
                 _ => throw new InvalidOperationException(
                     $"{batch.Verb} is not a verb the bulk surface carries."),
             };

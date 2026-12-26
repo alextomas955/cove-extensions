@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -23,11 +21,12 @@ internal sealed partial class WhisparrInstance
     /// holds. Sent once, like every acting request, and it issues no search. A blank title names the
     /// row by the identifier.
     /// </remarks>
-    public Task<WhisparrResponse> AddSceneExclusionAsync(
+    public async Task<WhisparrAnswer> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct)
-        => GeneratedSendAsync(
+        => await GeneratedSendAsync(
             (WhisparrApi.ImportListExclusionApi api) => api.PostExclusionsAsync(
-                WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct));
+                WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct), ct)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Turns the exclusion <paramref name="exclusionId"/> names, which the instance made itself, into
@@ -37,13 +36,14 @@ internal sealed partial class WhisparrInstance
     /// The instance takes no second exclusion for a scene, so the row it holds is updated. The scene
     /// stays excluded throughout.
     /// </remarks>
-    public Task<WhisparrResponse> TakeOverSceneExclusionAsync(
+    public async Task<WhisparrAnswer> TakeOverSceneExclusionAsync(
         int exclusionId, string foreignId, string? title, CancellationToken ct)
-        => GeneratedSendAsync(
+        => await GeneratedSendAsync(
             (WhisparrApi.ImportListExclusionApi api) => api.PutExclusionsByIdAsync(
                 exclusionId.ToString(CultureInfo.InvariantCulture),
                 WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title),
-                ct));
+                ct), ct)
+            .ConfigureAwait(false);
 
     /// <summary>Removes the exclusion <paramref name="exclusionId"/> names.</summary>
     /// <remarks>
@@ -51,12 +51,13 @@ internal sealed partial class WhisparrInstance
     /// that is what the removing route names. A caller reads the identifier off the instance's own
     /// exclusion list first.
     /// </remarks>
-    public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
+    public async Task<WhisparrAnswer> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
 
-        return GeneratedSendAsync(
-            (WhisparrApi.ImportListExclusionApi api) => api.DeleteExclusionsByIdAsync(exclusionId, ct));
+        return await GeneratedSendAsync(
+            (WhisparrApi.ImportListExclusionApi api) => api.DeleteExclusionsByIdAsync(exclusionId, ct), ct)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Which of <paramref name="providerSceneIds"/> the instance's user has excluded.</summary>
@@ -64,43 +65,43 @@ internal sealed partial class WhisparrInstance
     /// One request per call. The whole list is read as it arrives and each row is reduced to this
     /// question and dropped, so the answer is bounded by the caller's own set.
     /// <para>
-    /// An answer that did not arrive, or could not be read, is answered as a reading that did not
-    /// complete rather than as a list excluding nothing. A partial answer is the case that makes the
-    /// distinction necessary: the rows before the connection dropped are accurate, and every scene
-    /// after them would otherwise be reported as one nobody excluded.
+    /// An answer that did not arrive whole, or could not be read, carries no value rather than a list
+    /// excluding nothing. A partial answer is the case that makes the distinction necessary: every scene
+    /// after the rows that arrived would otherwise be reported as one nobody excluded.
     /// </para>
     /// </remarks>
     // No row cap: one would stop part way and report the rest as not excluded, with nothing saying so.
-    public async Task<SceneExclusionReading> ReduceExclusionsAsync(
+    public async Task<WhisparrAnswer<IReadOnlySet<string>>> ReduceExclusionsAsync(
         IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(providerSceneIds);
 
         var asked = WhisparrPayloadReader.CallerSpellings(providerSceneIds);
 
-        var excluded = new HashSet<string>(StringComparer.Ordinal);
         if (asked.Count == 0)
         {
-            return SceneExclusionReading.Naming(excluded);
+            return new WhisparrAnswer<IReadOnlySet<string>>(
+                WhisparrOutcome.Accepted, null, new HashSet<string>(StringComparer.Ordinal));
         }
 
-        // The rows named before a read stopped are accurate and the rest were never seen, so what
-        // was gathered is answered under the statement that the list was not read whole. A caller
-        // deciding a scene is not excluded needs the whole list to have arrived.
-        var (read, status) = await OverExclusionRowsAsync(
-            row =>
+        return await RowsAsync<IReadOnlySet<string>>(
+            ExclusionsPath,
+            async rows =>
             {
-                if (WhisparrPayloadReader.Text(row, "foreignId") is { Length: > 0 } named
-                    && asked.TryGetValue(named, out var asAsked))
+                var excluded = new HashSet<string>(StringComparer.Ordinal);
+                await foreach (var row in rows.ConfigureAwait(false))
                 {
-                    excluded.Add(asAsked);
+                    if (WhisparrPayloadReader.Text(row, "foreignId") is { Length: > 0 } named
+                        && asked.TryGetValue(named, out var asAsked))
+                    {
+                        excluded.Add(asAsked);
+                    }
                 }
-            },
-            ct).ConfigureAwait(false);
 
-        return read
-            ? SceneExclusionReading.Naming(excluded)
-            : SceneExclusionReading.DidNotComplete with { StatusCode = status };
+                return excluded;
+            },
+            ExclusionsNotRead,
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -115,100 +116,58 @@ internal sealed partial class WhisparrInstance
     /// with the list. The instance matches the identifier exactly, as its own exclusion check does.
     /// </para>
     /// <para>
-    /// A read that did not complete is held apart from a list naming no exclusion: one claims nothing
-    /// about the instance, the other is the instance stating an absence.
+    /// A read that did not complete carries no value, which claims nothing about the instance. A list
+    /// naming no exclusion is the instance stating an absence.
     /// </para>
     /// </remarks>
     // The instance filters this route on the stash id key, matched exactly against each row's
     // foreign id in whichever source it reads, and answers a one-row array or an empty one. Its own
     // exclusion check matches exactly too, so no other spelling would stop an add.
-    public async Task<SceneExclusionLookup> FindSceneExclusionAsync(
+    public async Task<WhisparrAnswer<SceneExclusionLookup>> FindSceneExclusionAsync(
         string foreignId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
 
         var answered = await GeneratedReadAsync(
                 (WhisparrApi.ImportListExclusionApi api) => api.GetExclusionsAsync(
-                    stashId: Named(foreignId), cancellationToken: ct))
+                    stashId: Named(foreignId), cancellationToken: ct),
+                ct)
             .ConfigureAwait(false);
-
-        var rows = answered.Outcome() is MonitorRefusalKind.None
-            ? WhisparrPayloadReader.ArrayIn(answered.Body)
-            : null;
-        if (rows is { Count: 0 })
+        var found = answered.Read(ExclusionIn);
+        if (found is { StatusCode: { } status, Value: null })
         {
-            return SceneExclusionLookup.NamesNoExclusion;
+            ExclusionsNotRead($"answered {status} with no list it could read");
         }
 
-        // Every row names the scene, so one whose own identifier cannot be read is an exclusion that
-        // cannot be addressed and not the absence of one.
-        foreach (var row in rows?.OfType<JsonObject>() ?? [])
+        return found;
+    }
+
+    // Every row names the scene, so one whose own identifier cannot be read is an exclusion that
+    // cannot be addressed and not the absence of one.
+    private static SceneExclusionLookup? ExclusionIn(string body)
+    {
+        if (WhisparrPayloadReader.ArrayIn(body) is not { } rows)
+        {
+            return null;
+        }
+
+        if (rows.Count == 0)
+        {
+            return SceneExclusionLookup.None;
+        }
+
+        foreach (var row in rows.OfType<JsonObject>())
         {
             if (WhisparrPayloadReader.PositiveId(row) is { } exclusionId)
             {
-                return SceneExclusionLookup.At(
+                return new SceneExclusionLookup(
                     exclusionId, IsDateGate(WhisparrPayloadReader.Text(row, "reason")));
             }
         }
 
-        WhisparrSyncLog.ExclusionsReadContained(
-            log, $"answered {answered.StatusCode} with no list it could read", binding.BaseAddress.Host);
-        return SceneExclusionLookup.DidNotComplete;
+        return null;
     }
 
-    // Reads the whole exclusion list row by row, and answers whether a whole answer arrived and
-    // could be read, beside the status it carried. The status is null where no whole answer arrived.
-    //
-    // The whole list is read: the reduce asks about a batch of identifiers at once, which no single
-    // filter value on the route expresses. The answer is read as it arrives and each row is dropped
-    // before the next, so nothing here grows with what the instance holds.
-    private async Task<(bool Read, int? Status)> OverExclusionRowsAsync(
-        Action<JsonObject> visit, CancellationToken ct)
-    {
-        int? status = null;
-        try
-        {
-            var read = await transport
-                .StreamAsync(
-                    binding,
-                    ExclusionsPath,
-                    WhisparrTransport.RequestTimeout,
-                    (response, token) =>
-                    {
-                        status = (int)response.StatusCode;
-                        return VisitRowsAsync(response, visit, token);
-                    },
-                    ct)
-                .ConfigureAwait(false);
-            return (read, status);
-        }
-        catch (Exception failure)
-            when (failure is JsonException || OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return (false, failure is JsonException ? status : null);
-        }
-    }
-
-    private async Task<bool> VisitRowsAsync(
-        HttpResponseMessage response, Action<JsonObject> visit, CancellationToken ct)
-    {
-        if (!response.IsSuccessStatusCode)
-        {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log,
-                $"answered {(int)response.StatusCode}",
-                binding.BaseAddress.Host);
-            return false;
-        }
-
-        var answer = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await foreach (var row in WhisparrPayloadReader.RowsIn(answer, ct).ConfigureAwait(false))
-        {
-            visit(row);
-        }
-
-        return true;
-    }
+    private void ExclusionsNotRead(string failure)
+        => WhisparrSyncLog.ExclusionsReadContained(log, failure, binding.BaseAddress.Host);
 }

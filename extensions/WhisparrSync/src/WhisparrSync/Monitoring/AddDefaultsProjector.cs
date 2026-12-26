@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
@@ -15,9 +13,6 @@ internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refu
     internal static AddDefaultsResolution At(AddDefaults defaults)
         => new(defaults, MonitorRefusalKind.None);
 }
-
-// A root folder as the instance spells it, and whether the instance says it can reach it.
-internal sealed record OfferedRootFolder(string Path, bool Available);
 
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an
 // add naming quality profile id zero, and a fresh instance declares no library root to name.
@@ -87,20 +82,19 @@ internal static class AddDefaultsProjector
     // A chosen profile the instance no longer has is refused rather than replaced by the first one
     // offered: another profile can download the wrong quality with nothing to show it.
     internal static AddDefaultsResolution From(
-        string? qualityProfiles, string? rootFolders, ChosenQualityProfile? chosen)
+        OfferedQualityProfiles? profiles, IReadOnlyList<OfferedRootFolder> rootFolders, ChosenQualityProfile? chosen)
     {
-        if (QualityProfileProjector.DefaultIn(qualityProfiles) is not { } firstProfile)
+        if (profiles is not { First: { } firstProfile })
         {
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        if (FirstAvailable(RootFoldersIn(rootFolders)) is not { } rootFolder)
+        if (FirstAvailable(rootFolders) is not { } rootFolder)
         {
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
         }
 
-        if (chosen is not null
-            && QualityProfileProjector.ProfilesIn(qualityProfiles)?.Any(held => held.Id == chosen.Id) != true)
+        if (chosen is not null && !profiles.Offered.Any(held => held.Id == chosen.Id))
         {
             return AddDefaultsResolution.Refused(
                 new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, chosen.Name));
@@ -108,15 +102,6 @@ internal static class AddDefaultsProjector
 
         return AddDefaultsResolution.At(new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder));
     }
-
-    // In the order the instance lists them. One it says nothing about counts as available.
-    internal static IReadOnlyList<OfferedRootFolder> RootFoldersIn(string? body)
-        => [.. (WhisparrPayloadReader.ArrayIn(body) ?? [])
-            .OfType<JsonObject>()
-            .Select(row => new OfferedRootFolder(
-                WhisparrPayloadReader.Text(row, "path") ?? string.Empty,
-                WhisparrPayloadReader.Flag(row, "accessible") is not false))
-            .Where(offered => !string.IsNullOrWhiteSpace(offered.Path))];
 
     // What an add names where no file decides between these root folders. One the instance cannot reach
     // is named only where it reaches none of them.

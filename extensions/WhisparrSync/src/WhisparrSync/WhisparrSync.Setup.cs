@@ -132,8 +132,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
 
         var change = request.Setting is SetupSetting.RenameFolders
-            ? SettingChange.MediaManagement(SetupCheck.RenameFoldersSetting, enabled: false)
-            : SettingChange.MediaManagement(SetupCheck.HardLinkSetting, enabled: true);
+            ? SettingChange.MediaManagement(request.Setting, enabled: false)
+            : SettingChange.MediaManagement(request.Setting, enabled: true);
         return TypedResults.Ok(new SetupSettingResult(
             await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
                 ? await change.ApplyAsync(gate, whisparr, binding, ct).ConfigureAwait(false)

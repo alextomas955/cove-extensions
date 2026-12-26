@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -12,16 +13,19 @@ internal sealed partial class WhisparrInstance
     /// all is the caller's to classify. The foreign id arrives already resolved from a stored
     /// identity row.
     /// </remarks>
-    public Task<WhisparrResponse> ReadEntityAsync(
+    public async Task<WhisparrAnswer<EntityOnInstance>> ReadEntityAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
-        => kind switch
+    {
+        var answered = await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedReadAsync(
-                (WhisparrApi.StudioApi api) => api.GetStudioByIdAsync(Named(foreignId), ct)),
+                (WhisparrApi.StudioApi api) => api.GetStudioByIdAsync(Named(foreignId), ct), ct),
             WhisparrEntityKind.Performer => GeneratedReadAsync(
-                (WhisparrApi.PerformerApi api) => api.GetPerformerByIdAsync(Named(foreignId), ct)),
+                (WhisparrApi.PerformerApi api) => api.GetPerformerByIdAsync(Named(foreignId), ct), ct),
             _ => throw NoRouteFor(kind),
-        };
+        }).ConfigureAwait(false);
+        return answered.Read(body => EntityOnInstance.In(kind, body));
+    }
 
     /// <summary>
     /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, monitored at
@@ -36,22 +40,22 @@ internal sealed partial class WhisparrInstance
     /// caller can leave one out.
     /// </para>
     /// </remarks>
-    public Task<WhisparrResponse> AddMonitoredEntityAsync(
+    public async Task<WhisparrAnswer<int?>> AddMonitoredEntityAsync(
         WhisparrEntityKind kind,
         string foreignId,
         MonitorScope scope,
         AddDefaults defaults,
         CancellationToken ct)
-        => kind switch
+        => (await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct)),
+                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct)),
+                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct), ct),
             _ => throw NoRouteFor(kind),
-        };
+        }).ConfigureAwait(false)).Read(EntityIdIn);
 
     /// <summary>
     /// Sets the monitored flag on the <paramref name="kind"/> entity the instance numbers
@@ -64,18 +68,18 @@ internal sealed partial class WhisparrInstance
     /// Setting the flag false governs what a later catalogue addition does and retracts nothing
     /// already wanted.
     /// </remarks>
-    public Task<WhisparrResponse> SetEntityMonitoredAsync(
+    public async Task<WhisparrAnswer> SetEntityMonitoredAsync(
         WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct)
-        => kind switch
+        => await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                    WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct)),
+                    WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
-                    WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct)),
+                    WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct), ct),
             _ => throw NoRouteFor(kind),
-        };
+        }).ConfigureAwait(false);
 
     /// <summary>Sets only the monitored flag on the scene <paramref name="sceneId"/> names.</summary>
     /// <remarks>
@@ -86,14 +90,15 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     // A field-scoped patch carrying only what changes: a whole-resource replace would write back a
     // resource read a moment earlier, dropping whatever the read did not answer with.
-    public Task<WhisparrResponse> SetSceneMonitoredAsync(
+    public async Task<WhisparrAnswer> SetSceneMonitoredAsync(
         int sceneId, bool monitored, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
 
-        return GeneratedSendAsync(
+        return await GeneratedSendAsync(
             (WhisparrApi.MovieApi api) => api.PatchMovieByIdAsync(
-                sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct));
+                sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct),
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Monitors the studio <paramref name="entityId"/> names at <paramref name="scope"/>.</summary>
@@ -102,22 +107,24 @@ internal sealed partial class WhisparrInstance
     /// <see cref="SetEntityMonitoredAsync"/>: the instance can undo the second of two writes to the
     /// same studio sent in a row, and answers both as accepted.
     /// </remarks>
-    public Task<WhisparrResponse> MonitorStudioAtAsync(
+    public async Task<WhisparrAnswer> MonitorStudioAtAsync(
         int entityId, MonitorScope scope, CancellationToken ct)
-        => GeneratedSendAsync(
+        => await GeneratedSendAsync(
             (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.MonitorStudioAt(entityId, scope, DateTimeOffset.UtcNow), ct));
+                WhisparrBodyProjector.MonitorStudioAt(entityId, scope, DateTimeOffset.UtcNow), ct), ct)
+            .ConfigureAwait(false);
 
     /// <summary>Sets the monitor scope on the studio <paramref name="entityId"/> names.</summary>
     /// <remarks>
     /// The scope gates only what a later catalogue read adds. It does not mark or unmark a scene the
     /// instance already holds, in either direction.
     /// </remarks>
-    public Task<WhisparrResponse> SetStudioScopeAsync(
+    public async Task<WhisparrAnswer> SetStudioScopeAsync(
         int entityId, MonitorScope scope, CancellationToken ct)
-        => GeneratedSendAsync(
+        => await GeneratedSendAsync(
             (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.WithScope(entityId, scope, DateTimeOffset.UtcNow), ct));
+                WhisparrBodyProjector.WithScope(entityId, scope, DateTimeOffset.UtcNow), ct), ct)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, so its catalogue
@@ -133,18 +140,18 @@ internal sealed partial class WhisparrInstance
     /// selection at a time.
     /// </para>
     /// </remarks>
-    public Task<WhisparrResponse> TrackCatalogueAsync(
+    public async Task<WhisparrAnswer<int?>> TrackCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, AddDefaults defaults, CancellationToken ct)
-        => kind switch
+        => (await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct)),
+                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct)),
+                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct), ct),
             _ => throw NoRouteFor(kind),
-        };
+        }).ConfigureAwait(false)).Read(EntityIdIn);
 
     /// <summary>
     /// Turns the <paramref name="kind"/> entity <paramref name="entityId"/> names, which the instance
@@ -156,18 +163,18 @@ internal sealed partial class WhisparrInstance
     /// root folder and tags are left alone, and the catalogue is read on the next refresh rather than
     /// by this write.
     /// </remarks>
-    public Task<WhisparrResponse> TrackHeldEntityAsync(
+    public async Task<WhisparrAnswer> TrackHeldEntityAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
-        => kind switch
+        => await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct)),
+                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
-                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct)),
+                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct), ct),
             _ => throw NoRouteFor(kind),
-        };
+        }).ConfigureAwait(false);
 
     /// <summary>Makes each performer <paramref name="performerIds"/> names visible on the instance's lists.</summary>
     /// <remarks>
@@ -178,11 +185,12 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
     // Sent under the library budget: the instance recounts each performer's scenes before it answers.
-    public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
-        => GeneratedSendAsync(
+    public async Task<WhisparrAnswer> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => await GeneratedSendAsync(
             (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
                 WhisparrBodyProjector.ListPerformers(performerIds), ct),
-            WhisparrTransport.LibraryReadTimeout);
+            ct,
+            WhisparrTransport.LibraryReadTimeout).ConfigureAwait(false);
 
     /// <summary>Asks the instance to read each performer <paramref name="performerIds"/> names from its metadata source.</summary>
     /// <remarks>
@@ -190,26 +198,49 @@ internal sealed partial class WhisparrInstance
     /// monitor, and the command searches for nothing. One command carries every id.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
-    public Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
-        => GeneratedCommandAsync(WhisparrBodyProjector.RefreshPerformers(performerIds), ct);
+    public async Task<WhisparrAnswer> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => await GeneratedCommandAsync(WhisparrBodyProjector.RefreshPerformers(performerIds), ct)
+            .ConfigureAwait(false);
 
     /// <summary>Adds the scene <paramref name="foreignId"/> names to the instance's catalogue.</summary>
     /// <remarks>
     /// Non-acquiring: the add composes its own suppression flags. Sent once and never re-issued.
     /// <paramref name="monitored"/> is false for a scene the library already holds.
     /// </remarks>
-    public Task<WhisparrResponse> AddSceneAsync(
+    public async Task<AddedScene> AddSceneAsync(
         string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
+    {
+        var answered = await GeneratedSendAsync(
             (WhisparrApi.MovieApi api) => api.PostMovieAsync(
-                WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct));
+                WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct),
+            ct).ConfigureAwait(false);
+        return new AddedScene(
+            answered.Outcome,
+            answered.StatusCode,
+            answered.Read(RegisteredScene.In).Value,
+            AlreadyHeld: !answered.Taken && NamesASceneAlreadyHeld(answered.Value));
+    }
+
+    // Transcribed from what the instance answers an add for a scene it already holds.
+    private const string AlreadyHeldErrorCode = "MovieExistsValidator";
+
+    // Only the error code is read. The rest of the refusal document carries a full stack trace.
+    private static bool NamesASceneAlreadyHeld(string? refusal)
+        => WhisparrPayloadReader.ArrayIn(refusal) is { } failures
+            && failures.OfType<JsonObject>().Any(
+                failure => WhisparrPayloadReader.Text(failure, "errorCode") == AlreadyHeldErrorCode);
+
+    // Null where the add named no entry. The instance took it all the same.
+    private static int? EntityIdIn(string body)
+        => WhisparrPayloadReader.ObjectIn(body) is { } entity ? WhisparrPayloadReader.PositiveId(entity) : null;
 
     /// <summary>Asks the instance to re-read the catalogue of the entity <paramref name="entityId"/> names.</summary>
     /// <remarks>
     /// Pulls whatever the instance's own metadata provider lists for that entity. Names a catalogue
     /// rather than a release, so nothing is searched. Sent once, like every acting request.
     /// </remarks>
-    public Task<WhisparrResponse> RefreshCatalogueAsync(
+    public async Task<WhisparrAnswer> RefreshCatalogueAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
-        => GeneratedCommandAsync(WhisparrBodyProjector.RefreshCatalogue(kind, entityId), ct);
+        => await GeneratedCommandAsync(WhisparrBodyProjector.RefreshCatalogue(kind, entityId), ct)
+            .ConfigureAwait(false);
 }

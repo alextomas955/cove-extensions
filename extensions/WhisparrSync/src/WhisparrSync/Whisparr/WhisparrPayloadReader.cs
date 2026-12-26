@@ -58,6 +58,9 @@ internal static class WhisparrPayloadReader
     internal static string? Text(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
+    internal static string? NonBlankText(JsonObject? row, string field)
+        => row is not null && Text(row, field) is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
     // Null where the member is absent or blank. A JSON number renders as its invariant text, so a
     // body spelling one as a number and another as a string reaches the caller in one form.
     internal static string? RenderedText(JsonObject? parent, string member)

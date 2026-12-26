@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -47,12 +48,12 @@ internal sealed record WhisparrAccess(
     /// an instance that is down waits out the transport bound and logs a warning. An access made by
     /// <see cref="ForRun"/> reads the source whatever the held reading says.
     /// </remarks>
-    public Task<MetadataSourceReading> SourceAsync(WhisparrBinding binding, CancellationToken ct)
+    public Task<WhisparrAnswer<MetadataSource?>> SourceAsync(WhisparrBinding binding, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
         return !ServesARun && Setup.UnreachableAt(binding.BaseAddress.ToString())
-            ? Task.FromResult(new MetadataSourceReading(null, Answered: false))
+            ? Task.FromResult(new WhisparrAnswer<MetadataSource?>(WhisparrOutcome.NoAnswer, null, null))
             : Sources.ReadAsync(Instances, binding, ct);
     }
 

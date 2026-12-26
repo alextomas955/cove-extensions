@@ -37,7 +37,7 @@ public sealed partial class WhisparrSync
         var target = new BatchTarget(checkedAddress);
 
         // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
-        SceneExclusionReading? exclusions = null;
+        WhisparrAnswer<IReadOnlySet<string>>? exclusions = null;
 
         // Read on the first scene an exclude reaches, and kept for the rest.
         IReadOnlyDictionary<string, WhisparrHeldCard>? held = null;
@@ -91,14 +91,14 @@ public sealed partial class WhisparrSync
             if (verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
             {
                 exclusions ??= await ReadSelectionExclusionsAsync(
-                    coveIds, resolved, sceneCards, whisparr.Log, sceneCt)
+                    coveIds, resolved, sceneCards, sceneCt)
                     .ConfigureAwait(false);
             }
 
             if (verb is SceneBatchVerb.Exclude)
             {
                 held ??= await ReadSelectionHeldAsync(
-                    coveIds, resolved, sceneCards, whisparr.Log, sceneCt)
+                    coveIds, resolved, sceneCards, sceneCt)
                     .ConfigureAwait(false);
                 if (held is null)
                 {

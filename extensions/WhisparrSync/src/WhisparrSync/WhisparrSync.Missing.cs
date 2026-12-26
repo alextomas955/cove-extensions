@@ -86,7 +86,7 @@ public sealed partial class WhisparrSync
 
         try
         {
-            return TypedResults.Ok(await planner.PlanAsync(request, context, log, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -169,7 +169,7 @@ public sealed partial class WhisparrSync
             return (null, MissingRefusalKind.NoInstanceConnected);
         }
 
-        if ((await whisparr.SourceAsync(binding, ct).ConfigureAwait(false)).Source
+        if ((await whisparr.SourceAsync(binding, ct).ConfigureAwait(false)).Value
             is not { } source)
         {
             return (null, MissingRefusalKind.WhisparrCatalogueNotRead);

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -31,13 +30,13 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
 
     private (string Instance, MetadataSource Source, WhisparrEntityKind Kind,
         string ForeignId, DateTimeOffset HeldAt,
-        WhisparrEntityCatalogue Answer)? _held;
+        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> Answer)? _held;
 
     // How many times what is held was dropped. A read that a drop overtook describes the instance
     // from before the write the drop followed, so it is not held.
     private int _dropped;
 
-    internal WhisparrEntityCatalogue? Held(
+    internal WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
         ArgumentNullException.ThrowIfNull(binding);
@@ -60,7 +59,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         MetadataSource source,
         WhisparrEntityKind kind,
         string foreignId,
-        WhisparrEntityCatalogue answer)
+        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> answer)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
@@ -73,13 +72,12 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     // The instance's own list for one entity, answered from the slot where it holds that list. A list
     // too large to read is held as that refusal: the instance answers the same list again, and each
     // read of it streams the whole list to refuse it.
-    internal async Task<WhisparrEntityCatalogue> ReadAsync(
+    internal async Task<WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>> ReadAsync(
         WhisparrBinding binding,
         WhisparrInstance instance,
         MetadataSource source,
         WhisparrEntityKind kind,
         string foreignId,
-        ILogger log,
         CancellationToken ct)
     {
         if (Held(binding, source, kind, foreignId) is { } held)
@@ -88,8 +86,8 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
 
         var dropped = Volatile.Read(ref _dropped);
-        var answered = await ReadUnheldAsync(instance, kind, foreignId, log, ct).ConfigureAwait(false);
-        if (answered.Refusal is WhisparrCatalogueRefusal.None or WhisparrCatalogueRefusal.TooLargeToRead)
+        var answered = await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
+        if (answered.Outcome is WhisparrOutcome.Accepted or WhisparrOutcome.TooLarge)
         {
             lock (_gate)
             {
@@ -101,30 +99,6 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
 
         return answered;
-    }
-
-    // The instance's own list as it stands now, past the slot and without filling it. A run that
-    // writes decides what to flip from this: a held copy can predate a row the instance gained
-    // since. What a writer read predates its own writes, so it is not held for a page to draw from.
-    //
-    // The read raises where no whole answer arrived, so the failure is contained here and answered
-    // as not reached.
-    internal static async Task<WhisparrEntityCatalogue> ReadUnheldAsync(
-        WhisparrInstance instance,
-        WhisparrEntityKind kind,
-        string foreignId,
-        ILogger log,
-        CancellationToken ct)
-    {
-        try
-        {
-            return await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.WorksReadContained(log, WhisparrSyncLog.Classify(failure));
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
-        }
     }
 
     /// <summary>Drops what is held, so the next read reaches the instance.</summary>

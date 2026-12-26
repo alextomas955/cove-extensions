@@ -3,7 +3,6 @@ using Cove.Plugins;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
@@ -18,7 +17,7 @@ public sealed partial class WhisparrSync
     //
     // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported as
     // done is one Cove knows is being searched for.
-    private async Task RunMissingBulkSearchAsync(
+    private static async Task RunMissingBulkSearchAsync(
         MissingBulkBatch batch,
         string? checkedAddress,
         IExtensionServiceScopeFactory scopes,
@@ -64,7 +63,7 @@ public sealed partial class WhisparrSync
     // the entity's catalogue is read once to translate them. One command carries every scene, so each
     // is searched once. A scene the instance holds no row for has no id to name and is counted apart.
     // So is a scene on the exclusion list, which Whisparr would search for and download.
-    private async Task<MissingBulkSearchRun> SearchSelectionAsync(
+    private static async Task<MissingBulkSearchRun> SearchSelectionAsync(
         MissingBulkBatch batch,
         string? checkedAddress,
         IServiceProvider services,
@@ -83,45 +82,44 @@ public sealed partial class WhisparrSync
             return MissingBulkSearchRun.NotStarted(target.SourceRefusal);
         }
 
-        var (rows, refusal) = await ReadHeldRowsAsync(
+        var held = await ReadHeldRowsAsync(
                 batch.Kind, batch.CoveId, source, target, services, ct)
             .ConfigureAwait(false);
-        if (rows is null)
+        if (held.Value is not { } rows)
         {
-            return refusal switch
+            return held.Refusal.Kind switch
             {
-                WhisparrCatalogueRefusal.EntityNotHeld => new MissingBulkSearchRun(
+                MonitorRefusalKind.InstanceHoldsNoSuchEntity => new MissingBulkSearchRun(
                     MissingBulkSearchOutcome.NothingToSearch, [], selected.Count),
-                WhisparrCatalogueRefusal.TooLargeToRead
+                MonitorRefusalKind.AnswerTooLargeToRead
                     => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
                 _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []),
             };
         }
 
-        var exclusions = await ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
-        if (!exclusions.ReadCompleted)
+        var exclusions = await target.Instance.ReduceExclusionsAsync(selected, ct).ConfigureAwait(false);
+        if (exclusions.Value is not { } listed)
         {
             return new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];
-        List<string> held = [.. known.Where(
-            providerSceneId => !exclusions.Excluded.Contains(providerSceneId))];
+        List<string> searched = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
         var withoutAnEntry = selected.Count - known.Count;
-        var excluded = known.Count - held.Count;
-        if (held.Count == 0)
+        var excluded = known.Count - searched.Count;
+        if (searched.Count == 0)
         {
             return new MissingBulkSearchRun(
                 MissingBulkSearchOutcome.NothingToSearch, [], withoutAnEntry, excluded);
         }
 
-        List<int> named = [.. held.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
-        return await SearchScenesConfirmedAsync(target, named, _log, ct).ConfigureAwait(false) switch
+        List<int> named = [.. searched.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
+        return await SearchScenesConfirmedAsync(target, named, ct).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Searching, held, withoutAnEntry, excluded),
+                MissingBulkSearchOutcome.Searching, searched, withoutAnEntry, excluded),
             SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Unconfirmed, held, withoutAnEntry, excluded),
+                MissingBulkSearchOutcome.Unconfirmed, searched, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
             _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),

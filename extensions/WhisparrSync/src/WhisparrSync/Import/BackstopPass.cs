@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
@@ -75,7 +74,7 @@ internal sealed class BackstopPass(
         // The mark is a position in the history of the instance this record was written against, and
         // a save that moves the address replaces the record it wrote. So a mark that is here belongs
         // to the instance the row now names, and no comparison is made at this point.
-        var walk = sourceReading.Source is { } read
+        var walk = sourceReading.Value is { } read
             ? await WalkAsync(
                     binding,
                     read,
@@ -159,10 +158,18 @@ internal sealed class BackstopPass(
         return (mark, binding);
     }
 
-    private static BackstopPassOutcome SourceRefusal(MetadataSourceReading reading)
-        => reading.KeyRejected
+    private static BackstopPassOutcome SourceRefusal(WhisparrAnswer reading)
+        => reading.Outcome is WhisparrOutcome.KeyRejected
             ? BackstopPassOutcome.RefusedKeyRejected
             : BackstopPassOutcome.RefusedUnreachable;
+
+    private static BackstopPassOutcome HistoryRefusal(WhisparrAnswer reading)
+        => reading.Outcome switch
+        {
+            WhisparrOutcome.NoAnswer => BackstopPassOutcome.RefusedUnreachable,
+            WhisparrOutcome.KeyRejected => BackstopPassOutcome.RefusedKeyRejected,
+            _ => BackstopPassOutcome.RefusedUnreadableAnswer,
+        };
 
     private static bool IsRefusal(BackstopPassOutcome outcome)
         => outcome is BackstopPassOutcome.RefusedPageOrder
@@ -191,17 +198,18 @@ internal sealed class BackstopPass(
 
         // Replaced by each page, never appended to, so it holds one page's ids however far the walk
         // reads.
-        IReadOnlyList<string>? previousPageIds = null;
+        IReadOnlyList<long>? previousPageIds = null;
 
         while (true)
         {
-            var read = await ReadHistoryPageAsync(instance, page, ct).ConfigureAwait(false);
-            if (read is not { Records: { } records, Instants: { } instants })
+            // A pass that ends on a read is logged once, as the pass.
+            var read = await instance.ReadHistoryAsync(page, PageSize, LogLevel.Debug, ct).ConfigureAwait(false);
+            if (read.Value is not { Records: { } records, Ids: var ids })
             {
-                return Ended(read.Refusal ?? BackstopPassOutcome.RefusedUnreadableAnswer);
+                return Ended(HistoryRefusal(read));
             }
 
-            var ids = HistoryProjector.IdsIn(records);
+            List<DateTimeOffset> instants = [.. records.Select(record => record.At)];
             var reading = WatermarkGuard.Read(
                 instants, mark.At, newest, previousPageOldest, previousPageNewest, ids, previousPageIds);
             newest = reading.Newest;
@@ -211,7 +219,7 @@ internal sealed class BackstopPass(
             }
 
             var ingested = await IngestPageAsync(
-                    source, records, instants, mark, reading, refused, ct)
+                    source, records, mark, reading, refused, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
             refused |= ingested.Refused;
@@ -243,45 +251,6 @@ internal sealed class BackstopPass(
     private readonly record struct IngestedPage(
         int Contained, bool Refused, long? NewestRecordId, BackstopPassOutcome? Stopped);
 
-    // One page of history, or the refusal that stands in its place. Records and Instants are both
-    // set exactly when Refusal is null.
-    private readonly record struct HistoryPage(
-        BackstopPassOutcome? Refusal, JsonArray? Records, IReadOnlyList<DateTimeOffset>? Instants);
-
-    private static async Task<HistoryPage> ReadHistoryPageAsync(
-        WhisparrInstance instance, int page, CancellationToken ct)
-    {
-        if (await ReadPageAsync(instance, page, ct).ConfigureAwait(false) is not { } answer)
-        {
-            return new HistoryPage(BackstopPassOutcome.RefusedUnreachable, null, null);
-        }
-
-        if (WhisparrResponse.KeyRejectedBy(answer.StatusCode))
-        {
-            return new HistoryPage(BackstopPassOutcome.RefusedKeyRejected, null, null);
-        }
-
-        return HistoryProjector.RecordsIn(answer.Body) is { } records
-            && HistoryProjector.InstantsIn(records) is { } instants
-                ? new HistoryPage(null, records, instants)
-                : new HistoryPage(BackstopPassOutcome.RefusedUnreadableAnswer, null, null);
-    }
-
-    // Null where the instance could not be reached, which the walk reports as a refusal rather than
-    // raising: a pass that cannot read is not a pass that failed.
-    private static async Task<WhisparrResponse?> ReadPageAsync(
-        WhisparrInstance instance, int page, CancellationToken ct)
-    {
-        try
-        {
-            return await instance.ReadHistoryAsync(page, PageSize, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            return null;
-        }
-    }
-
     // A record this product handles and could not read a path from is logged as a refusal, as the
     // webhook logs the same shape, and is not counted: it never reached the ingest. A record an
     // earlier pass could not take was counted by that pass.
@@ -296,8 +265,7 @@ internal sealed class BackstopPass(
     // own path.
     private async Task<IngestedPage> IngestPageAsync(
         MetadataSource source,
-        JsonArray records,
-        IReadOnlyList<DateTimeOffset> instants,
+        IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
         WatermarkReading reading,
         bool newerPageRefused,
@@ -308,22 +276,23 @@ internal sealed class BackstopPass(
         long? newestRecordId = null;
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
-            var id = WhisparrPayloadReader.WholeNumber(records[index] as JsonObject, "id");
-            newestRecordId = Higher(newestRecordId, id);
-            var read = HistoryProjector.Read(source, records[index] as JsonObject);
-            if (read.Outcome == HistoryProjectionOutcome.NoReadablePath)
+            var record = records[index];
+            newestRecordId = Higher(newestRecordId, record.Id);
+            if (record.Import is { Path: null })
             {
                 WhisparrSyncLog.ImportRefused(
                     whisparr.Log,
                     ImportOutcome.RefusedUnreadablePayload,
                     ImportRefusalProjector.NoReportedRoot);
             }
-            else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate })
+            else if (record.Import is { Path: { } path } import)
             {
-                var again = instants[index] == mark.At && id <= mark.NewestRecordId;
+                var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
                 var outcome = await IngestRecordAsync(
-                        candidate with
+                        new ImportCandidate(source, path, null, import.RemoteId)
                         {
+                            RecordedSize = import.Size,
+                            RecordedAt = record.At,
                             ReadByAnEarlierPass = again,
                             FollowsANewerRefusal = newerPageRefused,
                         },

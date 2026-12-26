@@ -1,8 +1,6 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Library;
-using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -10,30 +8,29 @@ namespace WhisparrSync.Monitoring;
 // The classification travels with the answer rather than being derived here: it is read off the
 // add's own refusal.
 //
-// InstanceId is read off the answer the offer already has, so reaching the entry afterwards costs
-// no further request. Held is the row the lookup answered for a scene the instance already holds,
-// and null where the add's refusal said so instead.
+// Entry is what the add or the move after it answered, so reaching the entry afterwards costs no
+// further request. Held is the row the lookup answered for a scene the instance already holds, and
+// null where the add's refusal said so instead.
 internal sealed record SyncRegistration(
-    SceneRegistration Registration,
-    WhisparrResponse? Answer,
-    int? InstanceId,
-    SceneOnInstance? Held = null)
+    SceneRegistration Registration, RegisteredScene? Entry = null, SceneOnInstance? Held = null)
 {
-    internal static SyncRegistration Offered(WhisparrResponse? answered)
-        => new(
-            AddAllMissingPlanner.Classify(answered),
-            answered,
-            MonitoringProjector.EntityIdIn(answered?.Body));
+    internal int? InstanceId => Entry?.EntityId ?? Held?.InstanceId;
+
+    internal static SyncRegistration Offered(AddedScene added)
+        => new(AddAllMissingPlanner.Classify(added), added.Entry);
+
+    // Nothing says whether the scene may be added, or whether the instance holds it, so no add was sent.
+    internal static SyncRegistration Unanswered { get; } = new(SceneRegistration.Unanswered);
 
     // On the instance's exclusion list, so no add was sent.
-    internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded, null, null);
+    internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded);
 
     // No root folder reaches the scene's files, so no add was sent.
-    internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded, null, null);
+    internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded);
 
     // The instance said it holds the scene before any add was sent.
     internal static SyncRegistration HeldAs(SceneOnInstance row)
-        => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
+        => new(SceneRegistration.AlreadyHeld, Held: row);
 }
 
 // Counts only, so nothing here grows with the library. Refused is a scene the instance declined to
@@ -45,12 +42,12 @@ internal readonly record struct SceneMonitorTally(int Monitored, int Refused, in
 
     internal static SceneMonitorTally Excluded => new(0, 0, LeftOut: 1);
 
-    // An answer nothing could be read out of counts as refused. Reporting a flag as set that was
-    // not leaves a reader believing the instance is watching for a scene it is not.
-    internal static SceneMonitorTally For(WhisparrResponse? answer)
-        => answer?.Outcome() is MonitorRefusalKind.None
-                ? new SceneMonitorTally(1, 0)
-                : new SceneMonitorTally(0, 1);
+    // Counts as refused where nothing says the flag was set. Reporting a flag as set that was not
+    // leaves a reader believing the instance is watching for a scene it is not.
+    internal static SceneMonitorTally NotMonitored => new(0, 1);
+
+    internal static SceneMonitorTally For(WhisparrAnswer answer)
+        => answer.Taken ? new SceneMonitorTally(1, 0) : NotMonitored;
 
     internal SceneMonitorTally Plus(SceneMonitorTally other)
         => new(Monitored + other.Monitored, Refused + other.Refused, LeftOut + other.LeftOut);

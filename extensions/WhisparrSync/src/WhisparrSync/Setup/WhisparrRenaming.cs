@@ -48,59 +48,63 @@ internal sealed class WhisparrRenaming(
         }
 
         var changed = false;
-        try
+        var instance = whisparr.Instances(binding);
+        var naming = await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false);
+        if (naming.Value is not { } flags)
         {
-            var instance = whisparr.Instances(binding);
-            var naming = await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false);
-            if (RenamingFlags.In(naming.Body) is not { } flags)
-            {
-                NotChanged(binding, "the naming settings could not be read");
-            }
-            else if (!active)
-            {
-                await RecordAsync(
-                    binding,
-                    current => (current is null ? null : current with { Folders = false })
-                        ?.StillOff(flags, foldersOn: false),
-                    ct).ConfigureAwait(false);
-            }
-            else if (flags.Any)
-            {
-                changed = await TurnOffAsync(
-                    binding,
-                    SettingChange.Renaming(flags, enabled: false),
-                    before => before with
-                    {
-                        Movies = before.Movies || flags.Movies,
-                        Scenes = before.Scenes || flags.Scenes,
-                    },
-                    ct).ConfigureAwait(false);
-            }
-
-            if (active)
-            {
-                var mediaManagement = await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false);
-                switch (SetupCheck.RenameFoldersReason(mediaManagement.Body))
+            NotRead(binding, naming, "the naming settings could not be read");
+        }
+        else if (!active)
+        {
+            await RecordAsync(
+                binding,
+                current => (current is null ? null : current with { Folders = false })
+                    ?.StillOff(flags, foldersOn: false),
+                ct).ConfigureAwait(false);
+        }
+        else if (flags.Any)
+        {
+            changed = await TurnOffAsync(
+                binding,
+                SettingChange.Renaming(flags, enabled: false),
+                before => before with
                 {
-                    case SetupFailureReason.RenameFoldersOn:
-                        changed |= await TurnOffAsync(
-                            binding,
-                            SettingChange.MediaManagement(SetupCheck.RenameFoldersSetting, enabled: false),
-                            before => before with { Folders = true },
-                            ct).ConfigureAwait(false);
-                        break;
-                    case not null:
-                        NotChanged(binding, "the media management settings could not be read");
-                        break;
-                }
-            }
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            NotChanged(binding, WhisparrSyncLog.Classify(failure));
+                    Movies = before.Movies || flags.Movies,
+                    Scenes = before.Scenes || flags.Scenes,
+                },
+                ct).ConfigureAwait(false);
         }
 
-        return changed;
+        // An instance that is down is asked for one setting and not for both.
+        return active && naming.Outcome is not WhisparrOutcome.NoAnswer
+            ? await TurnFolderRenameOffAsync(binding, instance, ct).ConfigureAwait(false) || changed
+            : changed;
+    }
+
+    private async Task<bool> TurnFolderRenameOffAsync(
+        WhisparrBinding binding, WhisparrInstance instance, CancellationToken ct)
+    {
+        var mediaManagement = await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false);
+        if (mediaManagement.Value?.RenamesFolders is not { } renamesFolders)
+        {
+            NotRead(binding, mediaManagement, "the media management settings could not be read");
+            return false;
+        }
+
+        return renamesFolders && await TurnOffAsync(
+            binding,
+            SettingChange.MediaManagement(SetupSetting.RenameFolders, enabled: false),
+            before => before with { Folders = true },
+            ct).ConfigureAwait(false);
+    }
+
+    // A request that brought no answer has its own line already.
+    private void NotRead(WhisparrBinding binding, WhisparrAnswer answer, string reason)
+    {
+        if (answer.Outcome is not WhisparrOutcome.NoAnswer)
+        {
+            WhisparrSyncLog.SettingNotChanged(whisparr.Log, binding.BaseAddress.Host, reason);
+        }
     }
 
     /// <summary>Records that the person has seen which settings were turned off.</summary>
@@ -238,9 +242,6 @@ internal sealed class WhisparrRenaming(
             ct).ConfigureAwait(false);
         return bound ? persisted.Connection?.RenamingTurnedOff : null;
     }
-
-    private void NotChanged(WhisparrBinding binding, string reason)
-        => WhisparrSyncLog.SettingNotChanged(whisparr.Log, binding.BaseAddress.Host, reason);
 
     private RenamingActionResult Answering(RenamingActionOutcome outcome, RenamingTurnedOff? recorded)
         => new(outcome, WhisparrRenamingView.From(renamer.IsActive(), recorded, naming: null, foldersOn: false));

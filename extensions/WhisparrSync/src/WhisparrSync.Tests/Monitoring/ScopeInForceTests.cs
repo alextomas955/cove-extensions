@@ -1,6 +1,7 @@
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
@@ -20,16 +21,20 @@ public sealed class ScopeInForceTests
     [InlineData(WhisparrEntityKind.Performer, true, WithNoDate, null)]
     public void OnlyAMonitoredStudioHasAScopeAndItsDateSaysWhich(
         WhisparrEntityKind kind, bool monitored, string answer, MonitorScope? scope)
-        => Assert.Equal(scope, MonitoringProjector.ScopeIn(kind, monitored, ProbeFixtures.Read(answer)));
+    {
+        var recorded = JsonNode.Parse(ProbeFixtures.Read(answer))!;
+        recorded["monitored"] = monitored;
+
+        Assert.Equal(scope, EntityOnInstance.In(kind, recorded.ToJsonString()).ScopeInForce);
+    }
 
     [Theory]
     [InlineData("""{"id":1,"monitored":true}""", MonitorScope.AllScenes)]
-    [InlineData(null, null)]
     [InlineData("", null)]
     [InlineData("not json at all", null)]
     [InlineData("[]", null)]
     [InlineData("\"a string\"", null)]
     public void AnAnswerThatIsNoStudioHasNoScopeAndOneThatNamesNoDateHasTheWiderOne(
-        string? answer, MonitorScope? scope)
-        => Assert.Equal(scope, MonitoringProjector.ScopeIn(WhisparrEntityKind.Studio, monitored: true, answer));
+        string answer, MonitorScope? scope)
+        => Assert.Equal(scope, EntityOnInstance.In(WhisparrEntityKind.Studio, answer).ScopeInForce);
 }

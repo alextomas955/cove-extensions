@@ -72,11 +72,11 @@ public sealed partial class WhisparrSync
         if (target.Source is not { } source)
         {
             return TypedResults.Ok(
-                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceStatus)));
+                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceRead)));
         }
 
         var answered = card == LibraryCardKind.Video
-            ? await ReadSceneCardsAsync(cards, sceneCards, target, source, asked, ct)
+            ? await ReadSceneCardsAsync(sceneCards, target, source, asked, ct)
                 .ConfigureAwait(false)
             : await cards
                 .ReadEntityCardsAsync(
@@ -101,7 +101,6 @@ public sealed partial class WhisparrSync
     // carries a null reading.
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
-            LibraryStatusPort cards,
             LibraryCardIdentityPort sceneCards,
             MonitoringTarget target,
             MetadataSource source,
@@ -111,7 +110,7 @@ public sealed partial class WhisparrSync
         var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
             .ConfigureAwait(false);
 
-        var answered = await cards.ReadSceneCardsAsync(
+        var answered = await LibraryStatusPort.ReadSceneCardsAsync(
                 target.Instance,
                 target.Binding,
                 identities,

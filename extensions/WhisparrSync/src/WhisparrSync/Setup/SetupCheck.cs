@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -29,12 +28,6 @@ internal sealed class SetupCheck(
     OptionsWriteGate gate,
     TimeProvider clock)
 {
-    internal const string HardLinkSetting = "copyUsingHardlinks";
-
-    internal const string MonitorNewItemsSetting = "whisparrMonitorNewItems";
-
-    internal const string RenameFoldersSetting = "autoRenameFolders";
-
     private static readonly SetupCheckKind[] AfterTheConnection =
     [
         SetupCheckKind.MetadataSource,
@@ -69,7 +62,7 @@ internal sealed class SetupCheck(
         // A reinstalled Whisparr answers at the same address and may read the other source.
         whisparr.Sources.Forget(connected);
         var source = (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
-            .ConfigureAwait(false)).Source;
+            .ConfigureAwait(false)).Value;
         items.Add(Item(
             SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));
         items.Add(source is { } read
@@ -84,11 +77,8 @@ internal sealed class SetupCheck(
         await OutboundRefusalProjector.RecordAsync(
             gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
 
-        var naming = await BodyOfAsync(() => instance.ReadNamingSettingsAsync(ct), connected, ct)
-            .ConfigureAwait(false);
-        var mediaManagement = await BodyOfAsync(
-                () => instance.ReadMediaManagementAsync(ct), connected, ct)
-            .ConfigureAwait(false);
+        var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;
+        var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
         items.Add(RenameFoldersReason(mediaManagement) is { } movesFiles
             ? Item(SetupCheckKind.Renaming, movesFiles)
             : Warned(SetupCheckKind.Renaming, RenamingReason(renamerActive, naming)));
@@ -113,14 +103,12 @@ internal sealed class SetupCheck(
 
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
-            MonitorNewItemsReason(await BodyOfAsync(
-                    () => instance.ReadHostSettingsAsync(ct), connected, ct)
-                .ConfigureAwait(false))));
+            MonitorNewItemsReason((await instance.ReadHostSettingsAsync(ct).ConfigureAwait(false)).Value)));
 
         return await ReadingAsync(items, naming, mediaManagement).ConfigureAwait(false);
 
         async Task<SetupReading> ReadingAsync(
-            IReadOnlyList<SetupCheckItem> read, string? naming, string? mediaManagement)
+            IReadOnlyList<SetupCheckItem> read, RenamingFlags? naming, MediaManagementSettings? mediaManagement)
         {
             var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
             return new SetupReading(
@@ -144,17 +132,13 @@ internal sealed class SetupCheck(
     /// With it off, the instance adds the new scenes it finds for a monitored studio or performer
     /// unmonitored, so they never download.
     /// </remarks>
-    internal static SetupFailureReason? MonitorNewItemsReason(string? hostSettings)
-    {
-        if (WhisparrPayloadReader.ObjectIn(hostSettings) is not { } settings
-            || settings[MonitorNewItemsSetting] is not JsonValue setting
-            || !setting.TryGetValue<bool>(out var monitorsNewItems))
+    private static SetupFailureReason? MonitorNewItemsReason(bool? monitorsNewItems)
+        => monitorsNewItems switch
         {
-            return SetupFailureReason.MonitorNewItemsUnreadable;
-        }
-
-        return monitorsNewItems ? null : SetupFailureReason.MonitorNewItemsOff;
-    }
+            true => null,
+            false => SetupFailureReason.MonitorNewItemsOff,
+            null => SetupFailureReason.MonitorNewItemsUnreadable,
+        };
 
     /// <summary>Why the instance's hard-link setting fails the check, or null where it links.</summary>
     /// <remarks>
@@ -163,17 +147,13 @@ internal sealed class SetupCheck(
     /// unreadable setting therefore fails, which is stricter than the instance's default; acting on
     /// a setting nobody read is how a silent full copy happens.
     /// </remarks>
-    internal static SetupFailureReason? HardLinkReason(string? mediaManagement)
-    {
-        if (WhisparrPayloadReader.ObjectIn(mediaManagement) is not { } settings
-            || settings[HardLinkSetting] is not JsonValue setting
-            || !setting.TryGetValue<bool>(out var linksIntoPlace))
+    private static SetupFailureReason? HardLinkReason(MediaManagementSettings? settings)
+        => settings?.LinksIntoPlace switch
         {
-            return SetupFailureReason.HardLinksUnreadable;
-        }
-
-        return linksIntoPlace ? null : SetupFailureReason.HardLinksOff;
-    }
+            true => null,
+            false => SetupFailureReason.HardLinksOff,
+            null => SetupFailureReason.HardLinksUnreadable,
+        };
 
     /// <summary>
     /// Why the instance's automatic folder rename fails the check, or null where it is off.
@@ -183,16 +163,13 @@ internal sealed class SetupCheck(
     /// takes a linked name out of the folder this product made for it. It does so with both naming
     /// flags off.
     /// </remarks>
-    internal static SetupFailureReason? RenameFoldersReason(string? mediaManagement)
-    {
-        if (WhisparrPayloadReader.ObjectIn(mediaManagement) is not { } settings
-            || WhisparrPayloadReader.Flag(settings, RenameFoldersSetting) is not { } movesFiles)
+    internal static SetupFailureReason? RenameFoldersReason(MediaManagementSettings? settings)
+        => settings?.RenamesFolders switch
         {
-            return SetupFailureReason.RenameFoldersUnreadable;
-        }
-
-        return movesFiles ? SetupFailureReason.RenameFoldersOn : null;
-    }
+            true => SetupFailureReason.RenameFoldersOn,
+            false => null,
+            null => SetupFailureReason.RenameFoldersUnreadable,
+        };
 
     /// <summary>
     /// Why the instance's naming settings warn, or null where they may stay as they are.
@@ -203,9 +180,9 @@ internal sealed class SetupCheck(
     /// files. The instance's naming is turned off while Renamer is active, so a flag still on here is
     /// one that was not turned off.
     /// </remarks>
-    internal static SetupFailureReason? RenamingReason(bool renamerActive, string? naming)
+    private static SetupFailureReason? RenamingReason(bool renamerActive, RenamingFlags? naming)
         => renamerActive
-            ? RenamingFlags.In(naming) switch
+            ? naming switch
             {
                 null => SetupFailureReason.RenamingUnreadable,
                 { Any: true } => SetupFailureReason.RenamingOn,
@@ -272,22 +249,6 @@ internal sealed class SetupCheck(
             ct).ConfigureAwait(false);
 
         return status is RegistrationStatus.Registered ? null : SetupFailureReason.NotRegistered;
-    }
-
-    // Null where no answer arrived. The readers above refuse on null as on any unreadable body.
-    private async Task<string?> BodyOfAsync(
-        Func<Task<WhisparrResponse>> read, WhisparrBinding binding, CancellationToken ct)
-    {
-        try
-        {
-            return (await read().ConfigureAwait(false)).Body;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
-        }
     }
 
     internal static SetupCheckItem Item(SetupCheckKind kind, SetupFailureReason? reason)

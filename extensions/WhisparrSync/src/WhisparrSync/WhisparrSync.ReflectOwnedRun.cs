@@ -233,7 +233,7 @@ public sealed partial class WhisparrSync
     // that read ends finds no entry for the scenes it has not reached yet. This only reads the
     // command list: it never starts a read, so an entity the instance already holds costs nothing
     // but the one list read. A list that cannot be read ends the wait rather than holding the run.
-    private async Task WaitForCatalogueReadAsync(
+    private static async Task WaitForCatalogueReadAsync(
         MonitoredEntity entity,
         MonitoringTarget target,
         IServiceProvider services,
@@ -245,7 +245,6 @@ public sealed partial class WhisparrSync
             entity.CoveId,
             target,
             services.GetRequiredService<EntityIdentityPort>(),
-            _log,
             ct).ConfigureAwait(false);
         if (reading.Held is not { } held)
         {
@@ -253,8 +252,8 @@ public sealed partial class WhisparrSync
         }
 
         var clock = services.GetRequiredService<TimeProvider>();
-        while (await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
-                   .ConfigureAwait(false) is true)
+        while ((await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
+                   .ConfigureAwait(false)).Value.GetValueOrDefault())
         {
             progress?.Report(0d, WaitingForCatalogueSentence(entity.Kind));
             await Task.Delay(CatalogueReadPoll, clock, ct).ConfigureAwait(false);

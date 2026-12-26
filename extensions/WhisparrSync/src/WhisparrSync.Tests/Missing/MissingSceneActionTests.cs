@@ -162,10 +162,8 @@ public sealed class MissingSceneActionTests
     [Theory]
     [InlineData("monitor", true, "PATCH", Failure.Lost, SceneRefusalKind.DidNotReachWhisparr)]
     [InlineData("monitor", true, "PATCH", Failure.Error, SceneRefusalKind.InstanceRefused)]
-    [InlineData("monitor", true, "PATCH", Failure.TooLong, SceneRefusalKind.AnswerTooLargeToRead)]
     [InlineData("monitor", false, "POST", Failure.Lost, SceneRefusalKind.DidNotReachWhisparr)]
     [InlineData("monitor", false, "POST", Failure.Error, SceneRefusalKind.InstanceRefused)]
-    [InlineData("monitor", false, "POST", Failure.TooLong, SceneRefusalKind.AnswerTooLargeToRead)]
     [InlineData("search", true, "POST", Failure.Lost, SceneRefusalKind.DidNotReachWhisparr)]
     [InlineData("search", true, "POST", Failure.Error, SceneRefusalKind.InstanceRefused)]
     public async Task AWriteThatWasNotTakenIsSentOnceAndSaysWhatHappened(
@@ -175,6 +173,21 @@ public sealed class MissingSceneActionTests
         host.Whisparr.Answering = sent => sent.Method.Method == method ? AnswerOf(failure) : null;
 
         Assert.Equal(Refused(expected), await ActAsync(host, verb));
+        Assert.Single(host.Whisparr.Writes);
+    }
+
+    // The status says the write was made, however long its answer is.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWriteWithAnAnswerTooLongToReadWasTaken(bool held)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
+        host.Whisparr.AnsweringAfter = sent => AnswerTo(sent.Method != HttpMethod.Get, Failure.TooLong);
+
+        Assert.Equal(
+            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, false),
+            await ActAsync(host, "monitor"));
         Assert.Single(host.Whisparr.Writes);
     }
 

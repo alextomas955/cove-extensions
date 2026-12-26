@@ -107,9 +107,8 @@ internal sealed class NotificationPort(
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
         var instance = instances(binding);
-        var offered = await AnsweredAsync(() => instance.ReadNotificationSchemaAsync(ct), binding, ct)
-            .ConfigureAwait(false);
-        if (offered is null)
+        var offered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
+        if (offered.Outcome is WhisparrOutcome.NoAnswer)
         {
             return ListNotReturned;
         }
@@ -121,7 +120,7 @@ internal sealed class NotificationPort(
         }
 
         // Without the list, an entry already there would be missed and a second one created.
-        if (await ListAsync(instance, binding, ct).ConfigureAwait(false) is not { } list)
+        if (await ListAsync(instance, ct).ConfigureAwait(false) is not { } list)
         {
             return ListNotReturned;
         }
@@ -133,7 +132,7 @@ internal sealed class NotificationPort(
                 : UpdateBody(listed, address, secret);
 
         var tests = await Task.WhenAll(callbackAddresses.Select(
-            address => TestAsync(instance, binding, address, BodyFor(address), secret, ct))).ConfigureAwait(false);
+            address => TestAsync(instance, address, BodyFor(address), secret, ct))).ConfigureAwait(false);
         var reached = Array.FindIndex(tests, test => test.Reason is null);
         if (reached < 0)
         {
@@ -160,12 +159,9 @@ internal sealed class NotificationPort(
         string secret,
         CancellationToken ct)
     {
-        var written = await AnsweredAsync(
-            () => listed is null
-                ? instance.CreateNotificationAsync(body, ct)
-                : instance.UpdateNotificationAsync(IdOf(listed), body, ct),
-            binding,
-            ct).ConfigureAwait(false);
+        var written = listed is null
+            ? await instance.CreateNotificationAsync(body, ct).ConfigureAwait(false)
+            : await instance.UpdateNotificationAsync(IdOf(listed), body, ct).ConfigureAwait(false);
 
         // An accepted write is confirmed by the read-back. A refused update leaves the earlier entry,
         // which can hold this same address beside an older secret, so the address alone settles
@@ -176,16 +172,16 @@ internal sealed class NotificationPort(
             return ListNotReturned;
         }
 
-        if (written?.StatusCode is >= 200 and < 300
+        if (written.Taken
             && readBack.Status == RegistrationStatus.Registered
             && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal))
         {
             return readBack with { Created = listed is null };
         }
 
-        if (written is not null)
+        if (written.StatusCode is { } status)
         {
-            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, written.StatusCode);
+            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, status);
         }
 
         return readBack with
@@ -198,18 +194,16 @@ internal sealed class NotificationPort(
 
     private async Task<AddressTest> TestAsync(
         WhisparrInstance instance,
-        WhisparrBinding binding,
         string callbackAddress,
         JsonObject body,
         string secret,
         CancellationToken ct)
     {
-        var answered = await AnsweredAsync(() => instance.TestNotificationAsync(body, ct), binding, ct)
-            .ConfigureAwait(false);
+        var answered = await instance.TestNotificationAsync(body, ct).ConfigureAwait(false);
         var reason = answered switch
         {
-            null => NoAnswer,
-            { StatusCode: >= 200 and < 300 } => null,
+            { Outcome: WhisparrOutcome.NoAnswer } => NoAnswer,
+            { Taken: true } => null,
             _ => TestFailureOf(answered, secret),
         };
         if (reason is not null)
@@ -222,7 +216,7 @@ internal sealed class NotificationPort(
 
     // A failed connection answers 500 with the socket's message. An address that answered with an
     // error status answers 400 with the validation failure the test raised.
-    private string TestFailureOf(WhisparrResponse answered, string secret)
+    private string TestFailureOf(WhisparrAnswer<string> answered, string secret)
     {
         var body = Parsed(answered);
         var said = body switch
@@ -273,7 +267,7 @@ internal sealed class NotificationPort(
         // recording this reading would otherwise write "not registered" whenever the key was turned
         // down or the route answered an error, which is the reading a registered instance least
         // deserves.
-        if (await ListAsync(instances(binding), binding, ct).ConfigureAwait(false) is not { } list)
+        if (await ListAsync(instances(binding), ct).ConfigureAwait(false) is not { } list)
         {
             return new CallbackRegistrationOutcome(RegistrationStatus.NotCheckedYet, null, false, null);
         }
@@ -287,28 +281,8 @@ internal sealed class NotificationPort(
     private static CallbackRegistrationOutcome ListNotReturned { get; } = new(
         RegistrationStatus.NotCheckedYet, null, false, "the instance did not return its list of connections");
 
-    private async Task<JsonArray?> ListAsync(
-        WhisparrInstance instance, WhisparrBinding binding, CancellationToken ct)
-        => await AnsweredAsync(() => instance.ListNotificationsAsync(ct), binding, ct)
-            .ConfigureAwait(false) is { } answered
-                ? Parsed(answered) as JsonArray
-                : null;
-
-    // Null where the instance gave no answer.
-    private async Task<WhisparrResponse?> AnsweredAsync(
-        Func<Task<WhisparrResponse>> request, WhisparrBinding binding, CancellationToken ct)
-    {
-        try
-        {
-            return await request().ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
-        }
-    }
+    private async Task<JsonArray?> ListAsync(WhisparrInstance instance, CancellationToken ct)
+        => Parsed(await instance.ListNotificationsAsync(ct).ConfigureAwait(false)) as JsonArray;
 
     private static bool IsWebhook(JsonObject entry)
         => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation;
@@ -430,17 +404,17 @@ internal sealed class NotificationPort(
 
     // The write's answer is read once, for the validation refusal and the error message alike.
     private string RefusalOf(
-        WhisparrResponse? written, string secret, string? storedAddress, string callbackAddress)
+        WhisparrAnswer<string> written, string secret, string? storedAddress, string callbackAddress)
     {
-        if (written is null)
+        if (written.StatusCode is not { } status)
         {
             return StillHolding(NoAnswer, storedAddress)!;
         }
 
         var body = Parsed(written);
         return RefusalIn(body)
-            ?? StillHolding(ErrorMessageIn(written.StatusCode, body, secret), storedAddress)
-            ?? DescribeMismatch(written.StatusCode, storedAddress, callbackAddress);
+            ?? StillHolding(ErrorMessageIn(status, body, secret), storedAddress)
+            ?? DescribeMismatch(status, storedAddress, callbackAddress);
     }
 
     // Keyed on the named property and the error code and on nothing else.
@@ -511,16 +485,16 @@ internal sealed class NotificationPort(
     // Read off the shape rather than the status: a list route and a validation refusal both answer
     // an array. Each answer is parsed once, so one that is not JSON is logged once. An empty body is
     // no answer rather than an unreadable one.
-    private JsonNode? Parsed(WhisparrResponse answered)
+    private JsonNode? Parsed(WhisparrAnswer<string> answered)
     {
-        if (string.IsNullOrWhiteSpace(answered.Body))
+        if (string.IsNullOrWhiteSpace(answered.Value))
         {
             return null;
         }
 
         try
         {
-            return JsonNode.Parse(answered.Body);
+            return JsonNode.Parse(answered.Value);
         }
         catch (JsonException)
         {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
@@ -27,6 +28,26 @@ internal static class MovedEntityFolder
         return (
             entityFolderPath is { } folder ? Respelled(folder, separator) : Under(root, heldPath, separator),
             root);
+    }
+
+    // The resource the instance answered, changed in place. Rebuilding through the generated model
+    // would name a fixed member set and drop the tags, the flags and whatever a later instance build
+    // adds. Nothing here instructs a transfer: whether files move is a parameter of the request, not of
+    // this body.
+    //
+    // Null where the answer names no path as text, which leaves the caller sending nothing.
+    internal static JsonObject? SceneAt(JsonObject held, string instanceRoot, string? entityFolderPath)
+    {
+        if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
+        {
+            return null;
+        }
+
+        var (path, root) = Composed(heldPath, instanceRoot, entityFolderPath);
+        var body = (JsonObject)held.DeepClone();
+        body["path"] = path;
+        body["rootFolderPath"] = root;
+        return body;
     }
 
     private static string Under(string root, string path, char separator)

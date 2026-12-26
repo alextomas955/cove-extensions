@@ -95,27 +95,18 @@ public sealed partial class WhisparrSync
             return marking;
         }
 
-        var exclusions = await ReadExclusionsAsync(target, batch.ProviderSceneIds, runCt)
+        var exclusions = await target.Instance.ReduceExclusionsAsync(batch.ProviderSceneIds, runCt)
             .ConfigureAwait(false);
-        if (!exclusions.ReadCompleted)
+        if (exclusions.Value is not { } excluded)
         {
             return SceneMarking.ScenesNotRead;
         }
 
         return marking with
         {
-            Mark = (providerSceneId, markCt) => exclusions.Excluded.Contains(providerSceneId)
+            Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
                 ? Task.FromResult(SceneRegistration.Excluded)
                 : mark(providerSceneId, markCt),
         };
     }
-
-    private Task<SceneExclusionReading> ReadExclusionsAsync(
-        MonitoringTarget target, IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
-        => ContainedAsync(
-            () => target.Instance.ReduceExclusionsAsync(providerSceneIds, ct),
-            target,
-            SceneExclusionReading.DidNotComplete,
-            _log,
-            ct);
 }

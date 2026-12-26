@@ -129,20 +129,20 @@ public sealed class RegistrationFollowsItsFilesTests
     }
 
     // The scene is recorded where none of its files are until a later run moves it, so the run fails. An
-    // answer too long for Cove to read is no refusal.
+    // answer that did not arrive is no refusal.
     [Theory]
     [InlineData(
         false,
         "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.")]
     [InlineData(true, "0 scenes added, 1 not confirmed by Whisparr.")]
-    public async Task AMoveWhisparrDidNotTakeFailsTheRunAndHandsNoFileOver(bool tooLong, string said)
+    public async Task AMoveWhisparrDidNotTakeFailsTheRunAndHandsNoFileOver(bool lost, string said)
     {
         await using var host = await SyncedAsync();
         await MoveTheFileAsync(host);
         ForgetTheFile(host);
-        host.Whisparr.Answering = sent => (sent.Method.Method, tooLong) switch
+        host.Whisparr.Answering = sent => (sent.Method.Method, lost) switch
         {
-            ("PUT", true) => WhisparrDouble.TooLong(HttpStatusCode.Accepted),
+            ("PUT", true) => WhisparrDouble.Lost(),
             ("PUT", false) => WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]"),
             _ => null,
         };

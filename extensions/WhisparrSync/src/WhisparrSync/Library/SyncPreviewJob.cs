@@ -16,7 +16,7 @@ internal sealed record SyncPreviewAiming(
     string Instance,
     MetadataSource Source,
     string Endpoint,
-    Func<IReadOnlyList<string>, CancellationToken, Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> Held);
+    Func<IReadOnlyList<string>, CancellationToken, Task<WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>>>> Held);
 
 /// <summary>
 /// The count job's id, the batch size its comparison asks in, and the pass one count goes through.
@@ -90,31 +90,23 @@ public static class SyncPreviewJob
         var withNoFileRecorded = 0;
         var batch = new List<string>(ChunkSize);
 
-        try
+        await foreach (var identity in identities
+            .SceneIdentities(aimed.Source, ct)
+            .WithCancellation(ct)
+            .ConfigureAwait(false))
         {
-            await foreach (var identity in identities
-                .SceneIdentities(aimed.Source, ct)
-                .WithCancellation(ct)
-                .ConfigureAwait(false))
+            batch.Add(identity);
+            if (batch.Count < ChunkSize)
             {
-                batch.Add(identity);
-                if (batch.Count < ChunkSize)
-                {
-                    continue;
-                }
-
-                await AskAsync().ConfigureAwait(false);
+                continue;
             }
 
-            if (batch.Count > 0)
-            {
-                await AskAsync().ConfigureAwait(false);
-            }
+            await AskAsync().ConfigureAwait(false);
         }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
+
+        if (batch.Count > 0)
         {
-            throw new InvalidOperationException(
-                "The count could not be finished, so no count was held.", failure);
+            await AskAsync().ConfigureAwait(false);
         }
 
         return new SyncPreviewView(
@@ -128,7 +120,9 @@ public static class SyncPreviewJob
 
         async Task AskAsync()
         {
-            var answered = await aimed.Held(batch, ct).ConfigureAwait(false);
+            // A count over the part that answered would be wrong by an unknown number.
+            var answered = (await aimed.Held(batch, ct).ConfigureAwait(false)).Value
+                ?? throw new InvalidOperationException("The count could not be finished, so no count was held.");
 
             // Each offered identifier is classified rather than the answered set counted: two
             // spellings of one source yield one identifier twice, and counting the answer's size

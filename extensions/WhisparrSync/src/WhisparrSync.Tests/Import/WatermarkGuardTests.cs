@@ -163,8 +163,8 @@ public sealed class WatermarkGuardTests
             Noon,
             previousPageOldest: Noon.AddMinutes(-2),
             previousPageNewest: Noon,
-            ids: ["29", "28", "27", "26"],
-            previousPageIds: ["31", "30", "29", "28"]);
+            ids: [29, 28, 27, 26],
+            previousPageIds: [31, 30, 29, 28]);
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Skip);
@@ -183,8 +183,8 @@ public sealed class WatermarkGuardTests
             Noon,
             previousPageOldest: Noon.AddMinutes(-10),
             previousPageNewest: Noon.AddMinutes(-5),
-            ids: ["28", "27", "26"],
-            previousPageIds: ["31", "30", "29"]);
+            ids: [28, 27, 26],
+            previousPageIds: [31, 30, 29]);
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -195,7 +195,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageCarryingEveryRecordOfTheOneBeforeItIsRefused()
     {
-        string[] sameRecords = ["31", "30", "29"];
+        long[] sameRecords = [31, 30, 29];
 
         var reading = Read(
             [Noon, Noon, Noon],
@@ -223,8 +223,8 @@ public sealed class WatermarkGuardTests
             Noon,
             previousPageOldest: Noon,
             previousPageNewest: Noon,
-            ids: ["28", "27", "26"],
-            previousPageIds: ["31", "30", "29"]);
+            ids: [28, 27, 26],
+            previousPageIds: [31, 30, 29]);
 
         Assert.False(reading.Refused);
         Assert.Equal(0, reading.Skip);
@@ -261,8 +261,8 @@ public sealed class WatermarkGuardTests
         DateTimeOffset? newest,
         DateTimeOffset? previousPageOldest,
         DateTimeOffset? previousPageNewest = null,
-        IReadOnlyList<string>? ids = null,
-        IReadOnlyList<string>? previousPageIds = null)
+        IReadOnlyList<long>? ids = null,
+        IReadOnlyList<long>? previousPageIds = null)
         => WatermarkGuard.Read(
             instants, mark, newest, previousPageOldest, previousPageNewest, ids, previousPageIds);
 

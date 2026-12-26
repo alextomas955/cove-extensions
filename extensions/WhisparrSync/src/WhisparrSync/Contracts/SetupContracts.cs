@@ -185,9 +185,9 @@ public sealed record WhisparrRenamingView(
     // A setting the instance states as on is left out, so a record the person has made moot is not
     // offered before the next write clears it.
     internal static WhisparrRenamingView From(
-        bool renamerActive, RenamingTurnedOff? recorded, string? naming, bool foldersOn)
+        bool renamerActive, RenamingTurnedOff? recorded, RenamingFlags? naming, bool foldersOn)
     {
-        var standing = recorded?.StillOff(RenamingFlags.In(naming), foldersOn);
+        var standing = recorded?.StillOff(naming, foldersOn);
         return new WhisparrRenamingView(
             renamerActive,
             standing is { Movies: true },

@@ -167,7 +167,6 @@ public sealed class EveryAddTests
     [InlineData("no quality profile", "instanceOffersNoQualityProfile")]
     [InlineData("no root folder", "instanceOffersNoRootFolder")]
     [InlineData("GET qualityprofile", "answerTooLargeToRead")]
-    [InlineData("POST movie", "answerTooLargeToRead")]
     public async Task TheSceneTabNamesTheReasonItsAddWasNotMade(string wrong, string refusal)
     {
         await using var host = await StartAsync(Adder.SceneTab);
@@ -184,7 +183,23 @@ public sealed class EveryAddTests
         host.Whisparr.Answering = sent => sent.ToString() == wrong ? WhisparrDouble.TooLong() : null;
 
         Assert.Equal(refusal, await MakeAsync(host, Adder.SceneTab));
-        Assert.Equal(wrong == "POST movie" ? 1 : 0, Adds(host).Count);
+        Assert.Empty(Adds(host));
+    }
+
+    // The status says the add was made, however long its answer is.
+    [Theory]
+    [InlineData(Adder.SceneTab, "none")]
+    [InlineData(Adder.MonitorStudio, "0 imported by Whisparr.")]
+    [InlineData(Adder.TrackStudio, "none")]
+    public async Task AnAddWithAnAnswerTooLongToReadIsMade(Adder adder, string said)
+    {
+        await using var host = await StartAsync(adder);
+        host.Whisparr.AnsweringAfter = sent => sent.ToString() is "POST movie" or "POST studio"
+            ? WhisparrDouble.TooLong(HttpStatusCode.Created)
+            : null;
+
+        Assert.Equal(said, await MakeAsync(host, adder));
+        Assert.Single(Adds(host));
     }
 
     // A studio with one scene that has no file, against an instance that holds neither.

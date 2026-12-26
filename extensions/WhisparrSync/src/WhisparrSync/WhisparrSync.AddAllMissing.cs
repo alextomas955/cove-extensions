@@ -89,7 +89,7 @@ public sealed partial class WhisparrSync
 
     // Reached from the route and again when the run starts, minutes apart. The values it reads are
     // the instance's own and may change in between, so both paths resolve through this one method.
-    private async Task<AddAllMissingResolution> ResolveAddAllMissingAsync(
+    private static async Task<AddAllMissingResolution> ResolveAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
@@ -102,7 +102,7 @@ public sealed partial class WhisparrSync
             return new AddAllMissingResolution(null, target.SourceRefusal);
         }
 
-        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, _log, ct)
+        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, ct)
             .ConfigureAwait(false);
         if (reading.Held is not { } held)
         {
@@ -111,7 +111,7 @@ public sealed partial class WhisparrSync
 
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        var defaults = await ReadAddDefaultsAsync(target, _log, composeAdd, ct).ConfigureAwait(false);
+        var defaults = await ReadAddDefaultsAsync(target, composeAdd, ct).ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
             return new AddAllMissingResolution(null, defaults.Refusal);
@@ -128,12 +128,9 @@ public sealed partial class WhisparrSync
                 },
                 async refreshCt =>
                 {
-                    await ContainedAsync(
-                        () => target.Instance.RefreshCatalogueAsync(
-                            kind, held.EntityId, refreshCt),
-                        target,
-                        _log,
-                        refreshCt).ConfigureAwait(false);
+                    target.Counted(
+                        await target.Instance.RefreshCatalogueAsync(kind, held.EntityId, refreshCt)
+                            .ConfigureAwait(false));
                 }),
             MonitorRefusalKind.None);
     }
