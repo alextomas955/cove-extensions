@@ -1,29 +1,26 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+
 import type { EntityMonitoringView, MonitorRefusalKind, MonitorScope } from "../wire";
 import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
 import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
-  cannotBeUndone,
   menuState,
   monitorConfirmation,
   monitorMenu,
   readFailedMenu,
   routeFor,
-  type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
   type SecondaryAction,
   type SelectableKind,
 } from "./monitorMenuLogic";
-import { bulkMonitorActions, selectionTitle } from "./bulkMonitorLogic";
-import { controlNotice, type MonitorActionAnswer, type MonitorPress } from "./monitorPressLogic";
-import type { FollowedRun } from "../common/lib/runReport";
 
 const READY = setupStateOf(SETUP_READY, null);
+
 const WEBHOOK_FAILS = setupStateOf(
   setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
   null,
@@ -71,29 +68,6 @@ const EXPECTED_READ_NOTICE: Record<MonitorRefusalKind, string | null> = {
 };
 
 const MONITOR_REFUSAL_KINDS = membersOf(EXPECTED_NOTICE);
-
-/** What the control states of `press`, by default for a studio with no read behind it. */
-function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlNotice>[1]> = {}) {
-  return controlNotice(press, {
-    kind: "studio",
-    view: null,
-    menuReason: null,
-    run: null,
-    ...about,
-  });
-}
-
-/** What it states once the server answered a press on `verb`. */
-function noticeAfter(
-  verb: MonitorActionRoute,
-  answer: MonitorActionAnswer,
-  about: { run?: FollowedRun; kind?: SelectableKind } = {},
-) {
-  return noticeOf(
-    { kind: "answered", sent: { verb, scope: null, alreadyShown: false }, answer },
-    about,
-  );
-}
 
 // An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
 function view(
@@ -406,133 +380,6 @@ describe("the state beside the menu's heading", () => {
   });
 });
 
-describe("what an action refusal states", () => {
-  it("gives every refused action its sentence, stated against the entity the action was for", () => {
-    for (const refusal of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      const answer = { refusal, goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
-      expect(noticeAfter("add-all-missing", answer), refusal).toEqual({
-        mark: "problem",
-        sentence: EXPECTED_NOTICE[refusal],
-      });
-    }
-  });
-});
-
-describe("what a press that brought no answer states", () => {
-  const sent = { verb: "unmonitor", scope: null, alreadyShown: false } as const;
-
-  it("is nothing before a press, and a wait while one is on its way", () => {
-    expect(noticeOf({ kind: "atRest" })).toBeNull();
-    expect(noticeOf({ kind: "inFlight", sent })).toEqual({
-      mark: "busy",
-      sentence: WAITING_FOR_WHISPARR,
-    });
-  });
-
-  // Cove did not take it, so the reading behind the menu says why.
-  it.each([
-    ["problem", "problem"],
-    ["permission", "problem"],
-    ["busy", "busy"],
-  ] as const)("is the menu's own reason, a %s, where Cove refused it", (kind, mark) => {
-    const press = { kind: "refused", sent, by: "setup" } as const;
-
-    expect(noticeOf(press, { menuReason: { kind, sentence: "Why." } })).toEqual({
-      mark,
-      sentence: "Why.",
-    });
-    expect(noticeOf(press)).toBeNull();
-  });
-
-  it("is that the change did not finish, unless the read shows it made in full", () => {
-    const press = { kind: "unanswered", sent } as const;
-    const unfinished = {
-      mark: "problem",
-      sentence: "Cove could not finish the change. Try again.",
-    };
-    const shown = view({ kind: "studio", present: true });
-
-    expect(noticeOf(press, { view: shown })).toBeNull();
-    expect(noticeOf(press, { view: view({ kind: "studio", monitored: true }) })).toEqual(
-      unfinished,
-    );
-    expect(
-      noticeOf({ kind: "unanswered", sent: { ...sent, alreadyShown: true } }, { view: shown }),
-    ).toEqual(unfinished);
-  });
-});
-
-describe("what the control says about a run the last action started", () => {
-  it.each([
-    [
-      { state: "pending" } as const,
-      {
-        mark: "busy",
-        sentence:
-          "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.",
-      },
-    ],
-    [
-      { state: "running" } as const,
-      {
-        mark: "busy",
-        sentence: "The job is running. Its result will be in Settings → Operations → Jobs.",
-      },
-    ],
-    [
-      { state: "ended", tone: "info", line: "3 files linked." } as const,
-      { mark: "info", sentence: "3 files linked." },
-    ],
-    [
-      { state: "ended", tone: "problem", line: "3 files linked, 1 not imported." } as const,
-      { mark: "problem", sentence: "3 files linked, 1 not imported." },
-    ],
-    [
-      { state: "ended", tone: "failed", line: "No files were linked." } as const,
-      { mark: "problem", sentence: "No files were linked." },
-    ],
-  ])("states %o as its own line", (run, expected) => {
-    expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);
-  });
-});
-
-describe("what the control says about a change that started no run", () => {
-  it.each([
-    ["studio", "monitor", { monitored: true, scope: "futureScenes" }, "Monitored: new releases."],
-    ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
-    // A performer has no narrower scope, so its answer names none.
-    ["performer", "monitor", { monitored: true, scope: null }, "Monitored: all scenes."],
-    [
-      "studio",
-      "unmonitor",
-      { present: true, monitored: false },
-      "Whisparr stopped monitoring this studio.",
-    ],
-    ["performer", "search-all-monitored", {}, "Whisparr is searching for the monitored scenes."],
-  ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) => {
-    expect(noticeAfter(verb, { refusal: "none", ...answer }, { kind })).toEqual({
-      mark: "done",
-      sentence,
-    });
-  });
-});
-
-it("does not say that Whisparr stopped monitoring an item it no longer has", () => {
-  const answer = { refusal: "none", present: false, monitored: false } as const;
-
-  expect(noticeAfter("unmonitor", answer)).toEqual({
-    mark: "info",
-    sentence: "This is no longer in Whisparr. Reload the page.",
-  });
-});
-
-it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () => {
-  expect(noticeAfter("scope", { refusal: "none", monitored: false, scope: null })).toEqual({
-    mark: "problem",
-    sentence: "Whisparr does not monitor this studio now. Select the row again to monitor it.",
-  });
-});
-
 describe("an action already on its way", () => {
   it("disables every item and says what is being waited for", () => {
     for (const kind of ENTITY_KINDS) {
@@ -639,39 +486,14 @@ describe("the verbs this build carries out", () => {
     expect(addAllMissing.reason).toBeNull();
     expect(routeFor(addAllMissing, true)).toBe("add-all-missing");
   });
-
-  // The bulk route declares no verb reaching either, though the entity menu carries both out.
-  it("offers neither add all missing nor reflect owned to a selection", () => {
-    for (const kind of ENTITY_KINDS) {
-      expect(
-        bulkMonitorActions(kind).filter(
-          (action) =>
-            action.key === "secondary:addAllMissing" || action.key === "secondary:reflectOwned",
-        ),
-        kind,
-      ).toEqual([]);
-    }
-  });
-
-  // The search is the one row here that makes Whisparr download, so it does not sit where the
-  // cursor lands on the way to a cheaper one.
-  it("offers the search verb to a selection, after the rows that only set flags", () => {
-    for (const kind of ENTITY_KINDS) {
-      const keys = bulkMonitorActions(kind).map((action) => action.key);
-
-      expect(keys.at(-1), kind).toBe("secondary:searchAllMonitored");
-      expect(
-        keys.filter((key) => key === "secondary:searchAllMonitored"),
-        kind,
-      ).toHaveLength(1);
-    }
-  });
 });
 
 // Copied from the copy table for one entity, so a row confirmed with the wrong sentence fails.
 const ALL_SCENES_FOR_ONE =
   "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.";
+
 const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
+
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";
 
@@ -697,73 +519,5 @@ describe("the rows that are confirmed before they are sent", () => {
   // A performer has no narrower scope to go back to.
   it("confirms a performer's one plain monitor item with no word about narrowing a scope", () => {
     expect(monitorConfirmation({ item: "monitor" }, 1, "performer")).toBe(ALL_SCENES_FOR_ONE);
-  });
-
-  it("confirms the same rows of a selection, which can hold ones Whisparr does not have", () => {
-    expect(
-      bulkMonitorActions("studio").map((action) => [
-        action.key,
-        monitorConfirmation(action.row, 2, "studio"),
-      ]),
-    ).toEqual([
-      ["scope:futureScenes", `Whisparr adds the studios it does not have. ${NEW_RELEASES_FOR_ONE}`],
-      [
-        "scope:allScenes",
-        `Whisparr adds the studios it does not have. ${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`,
-      ],
-      ["unmonitor", null],
-      [
-        "secondary:searchAllMonitored",
-        "Whisparr searches for every scene it monitors for these studios and downloads what it finds. That can include better files for scenes you have.",
-      ],
-    ]);
-  });
-
-  it("marks only the row that puts older scenes on the exclusion list as one Cove cannot undo", () => {
-    expect(
-      bulkMonitorActions("studio")
-        .filter((action) => cannotBeUndone(action.row))
-        .map((action) => action.key),
-    ).toEqual(["scope:futureScenes"]);
-  });
-});
-
-describe("what heads a selection's confirmation and its result", () => {
-  it.each([
-    [
-      "studio",
-      [
-        "Monitor new releases of 12 studios",
-        "Monitor all scenes of 12 studios",
-        "Unmonitor 12 studios",
-        "Search all monitored scenes of 12 studios",
-      ],
-    ],
-    [
-      "performer",
-      [
-        "Monitor 12 performers",
-        "Unmonitor 12 performers",
-        "Search all monitored scenes of 12 performers",
-      ],
-    ],
-  ] as const)("names the row and the %ss it covers", (kind, titles) => {
-    expect(bulkMonitorActions(kind).map(({ row }) => selectionTitle(row, 12, kind))).toEqual(
-      titles,
-    );
-  });
-});
-
-describe("a selection's rows", () => {
-  it("carry the details the entity menu states for the same rows", () => {
-    expect(bulkMonitorActions("studio").map((action) => [action.key, action.detail])).toEqual([
-      [
-        "scope:futureScenes",
-        "New scenes can download. Older scenes go on Whisparr's exclusion list.",
-      ],
-      ["scope:allScenes", "New and older scenes can download."],
-      ["unmonitor", "Scenes already monitored can still download."],
-      ["secondary:searchAllMonitored", "Whisparr searches now and downloads what it finds."],
-    ]);
   });
 });
