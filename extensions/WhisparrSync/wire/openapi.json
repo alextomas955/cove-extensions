@@ -5885,7 +5885,8 @@
           "linkAfterScan",
           "performersInWhisparr",
           "qualityProfile",
-          "rootFolder"
+          "rootFolder",
+          "severalRootFolders"
         ],
         "type": "object",
         "properties": {
@@ -5919,6 +5920,9 @@
               "null",
               "string"
             ]
+          },
+          "severalRootFolders": {
+            "type": "boolean"
           }
         }
       }

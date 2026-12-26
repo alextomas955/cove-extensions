@@ -499,6 +499,33 @@ public sealed class SetupCheckTests : IDisposable
             new WhisparrRenamingView(active, false, true, false, acknowledged), reading.View.Renaming);
     }
 
+    // The settings page draws its first frame from the stored fact, before it has asked Whisparr. A
+    // read that did not arrive settles nothing, and leaves it standing.
+    [Fact]
+    public async Task TheSettingsSayWhetherWhisparrHadSeveralRootFoldersAtTheLastCheckThatReadThem()
+    {
+        Assert.False(await SeveralRootFoldersAsync());
+
+        AnswerRootFolders(200, """[{"path":"/data"},{"path":"/archive"}]""");
+        await RunAsync();
+        Assert.True(await SeveralRootFoldersAsync());
+
+        AnswerRootFolders(503, "");
+        await RunAsync();
+        Assert.True(await SeveralRootFoldersAsync());
+
+        AnswerRootFolders(200, """[{"path":"/data"}]""");
+        await RunAsync();
+        Assert.False(await SeveralRootFoldersAsync());
+    }
+
+    private void AnswerRootFolders(int status, string body)
+        => _instance.Answering(
+            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(status, body));
+
+    private async Task<bool> SeveralRootFoldersAsync()
+        => SettingsProjector.ToView(await _options.LoadAsync(TestCt), null).SeveralRootFolders;
+
     private async Task<RegistrationStatus?> RecordedCallbackAsync()
         => (await _options.LoadAsync(TestCt)).Connection?.CallbackRegistration;
 
