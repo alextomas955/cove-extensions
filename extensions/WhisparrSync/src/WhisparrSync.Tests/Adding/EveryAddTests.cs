@@ -241,7 +241,7 @@ public sealed class EveryAddTests
             Adder.MissingCard => ($"entity/studio/1/missing/{ExampleLibrary.OtherScene}/monitor", null),
             Adder.MissingSelection => (
                 "entity/studio/1/missing/bulk-monitor",
-                new { providerSceneIds = new[] { ExampleLibrary.OtherScene } }),
+                new { providerSceneIds = new[] { ExampleLibrary.OtherScene }, verb = "monitor" }),
             Adder.AddAllMyScenes => ("entity/studio/1/add-all-missing", null),
             Adder.SceneTab => ("scene/1/add", null),
             Adder.SceneSelection

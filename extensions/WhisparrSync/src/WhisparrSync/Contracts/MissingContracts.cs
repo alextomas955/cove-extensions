@@ -292,13 +292,12 @@ public enum MissingBulkVerb
 /// The route names the Cove entity and cannot name which of a page's scenes were ticked, so there is
 /// nothing on the server to read them from.
 /// <para>
-/// The verb defaults to monitoring, so a body from a browser that names none still reads as the
-/// gesture this route has always carried out.
+/// A body that names no verb is a bad request.
 /// </para>
 /// </remarks>
 public sealed record MissingBulkRequest(
     IReadOnlyList<string> ProviderSceneIds,
-    MissingBulkVerb Verb = MissingBulkVerb.Monitor);
+    [property: JsonRequired] MissingBulkVerb Verb);
 
 /// <summary>What asking for a selection to be marked produced.</summary>
 /// <remarks>
