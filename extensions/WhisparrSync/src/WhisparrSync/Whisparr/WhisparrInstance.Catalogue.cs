@@ -119,42 +119,20 @@ internal sealed partial class WhisparrInstance
     // projected scenes alone. The bytes read and the scenes held each have their own bound, and an
     // answer past either is refused whole rather than listed in part. Re-issued once, as every read
     // is, when no whole answer arrived.
-    public async Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
+    public Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
     {
         var path = (kind == WhisparrEntityKind.Studio ? "api/v5/studio/" : "api/v5/performer/")
             + Uri.EscapeDataString(Named(foreignId))
             + "/works";
 
-        for (var attempt = 1; attempt < WhisparrTransport.ReadAttempts; attempt++)
-        {
-            try
-            {
-                return await transport
-                    .StreamAsync(
-                        binding.BaseAddress,
-                        binding.ApiKey,
-                        path,
-                        WhisparrTransport.LibraryReadTimeout,
-                        ReadWorksAsync,
-                        ct)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception failure) when (failure is HttpRequestException or IOException)
-            {
-                // No whole answer arrived, which is the one failure a read may be re-issued after.
-            }
-        }
-
-        return await transport
-            .StreamAsync(
-                binding.BaseAddress,
-                binding.ApiKey,
-                path,
-                WhisparrTransport.LibraryReadTimeout,
-                ReadWorksAsync,
-                ct)
-            .ConfigureAwait(false);
+        return WhisparrTransport.ReadAsync(() => transport.StreamAsync(
+            binding.BaseAddress,
+            binding.ApiKey,
+            path,
+            WhisparrTransport.LibraryReadTimeout,
+            ReadWorksAsync,
+            ct));
     }
 
     private async Task<WhisparrEntityCatalogue> ReadWorksAsync(

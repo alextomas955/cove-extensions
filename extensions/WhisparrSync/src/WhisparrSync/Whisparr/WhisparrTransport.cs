@@ -128,31 +128,33 @@ internal sealed class WhisparrTransport(
             new WhisparrTarget(baseAddress, apiKey),
             api => api.Api<Whisparr5.Net.Api.ISystemApi>().GetSystemStatusAsync(ct));
 
-    // The read class through the generated client. Re-issuing a read creates nothing, so a read is
-    // the only request granted more than one attempt. The last attempt is the plain send, so its
-    // failure propagates rather than being counted again.
-    internal async Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
+    internal Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
         WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
         where TResponse : IApiResponse
+        => ReadAsync(() => GeneratedSendAsync(target, call));
+
+    // Every read that is asked again where no whole answer arrived. Asking again creates nothing, and
+    // the failure of the last attempt is the caller's.
+    internal static async Task<TResult> ReadAsync<TResult>(Func<Task<TResult>> send)
     {
-        var attempts = ReadAttempts;
-        for (var attempt = 1; attempt < attempts; attempt++)
+        var attempt = 1;
+        while (true)
         {
             try
             {
-                return await GeneratedSendAsync(target, call).ConfigureAwait(false);
+                return await send().ConfigureAwait(false);
             }
-            catch (Exception failure) when (failure is HttpRequestException or IOException)
+            catch (Exception failure)
+                when (attempt < ReadAttempts && failure is HttpRequestException or IOException)
             {
                 // No whole answer arrived, which is the one failure a read may be re-issued after.
+                attempt++;
             }
         }
-
-        return await GeneratedSendAsync(target, call).ConfigureAwait(false);
     }
 
     // Sent once: a request whose answer did not arrive is not the same as one that says nothing
-    // happened. GeneratedReadAsync is the one caller that re-issues it.
+    // happened. ReadAsync is the one caller that re-issues it.
     internal async Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
         WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
         where TResponse : IApiResponse
@@ -185,7 +187,7 @@ internal sealed class WhisparrTransport(
 
     // For a read whose rows are consumed as they arrive. The bounded send buffers a whole answer
     // within the read bound, which a list whose length grows with the library cannot be held in.
-    // The attempt bound covers the consume as well as the headers. Sent once.
+    // The attempt bound covers the consume as well as the headers.
     internal async Task<TResult> StreamAsync<TResult>(
         Uri baseAddress,
         string apiKey,
