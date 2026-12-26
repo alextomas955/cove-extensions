@@ -3464,9 +3464,7 @@
       },
       "BulkJobStatus": {
         "required": [
-          "id",
           "status",
-          "progress",
           "error",
           "summary",
           "entitiesTotal",
@@ -3476,15 +3474,8 @@
         ],
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "status": {
             "$ref": "#/components/schemas/BulkJobState"
-          },
-          "progress": {
-            "type": "number",
-            "format": "double"
           },
           "error": {
             "type": [

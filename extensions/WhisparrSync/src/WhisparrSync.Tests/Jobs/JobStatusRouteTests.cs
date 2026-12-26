@@ -30,7 +30,7 @@ public sealed class JobStatusRouteTests
 
         var status = await host.GetAsync<BulkJobStatus>("job-status/" + queued.JobId);
 
-        Assert.Equal((queued.JobId, BulkJobState.Pending), (status.Id, status.Status));
+        Assert.Equal(BulkJobState.Pending, status.Status);
 
         await host.RunJobsAsync();
 

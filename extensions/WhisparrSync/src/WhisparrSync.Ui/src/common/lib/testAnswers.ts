@@ -234,9 +234,7 @@ export function jobStatus(
   overrides: Partial<Omit<BulkJobStatus, "status">> = {},
 ): BulkJobStatus {
   return {
-    id: "job-1",
     status,
-    progress: status === "completed" ? 1 : 0,
     error: null,
     summary: null,
     entitiesTotal: null,

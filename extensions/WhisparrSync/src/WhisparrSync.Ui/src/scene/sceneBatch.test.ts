@@ -362,7 +362,6 @@ test.each([
     "GET",
     `job-status/${jobId}`,
     jobStatus("failed", {
-      id: jobId,
       summary: "The job stopped. The reason is in Settings → System Info → Logs.",
     }),
   );
@@ -399,7 +398,7 @@ function answerRun(status: BulkJobStatus): string {
   runs++;
   const jobId = `job-run-${String(runs)}`;
   onRoute("POST", BATCH, () => ({ jobId }));
-  onRoute("GET", `job-status/${jobId}`, { ...status, id: jobId });
+  onRoute("GET", `job-status/${jobId}`, status);
   return jobId;
 }
 

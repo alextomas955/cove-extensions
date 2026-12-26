@@ -11,7 +11,7 @@ function answeringJob(jobId: string, answers: BulkJobState[]): void {
     const answer = answers.shift();
     return answer === undefined
       ? Promise.reject(new Error("no job answer arranged"))
-      : jobStatus(answer, { id: jobId });
+      : jobStatus(answer);
   });
 }
 
@@ -68,7 +68,7 @@ test("a run is announced as under way at once, and as changed only when it has s
 
   await vi.advanceTimersByTimeAsync(1200);
 
-  await expect(waiting).resolves.toEqual(jobStatus("completed", { id: "job-1" }));
+  await expect(waiting).resolves.toEqual(jobStatus("completed"));
   expect(heard).toEqual(["video 4,5 running", "video 4,5 stopped", "video 4,5 changed"]);
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(2);
   stop();
@@ -82,11 +82,11 @@ test("a failed poll part way through a run does not end the wait for it", async 
   const waiting = announceWhenRunEnds("studio", [1], "job-3");
   await vi.advanceTimersByTimeAsync(600);
   expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
-  onRoute("GET", "job-status/job-3", jobStatus("running", { id: "job-3" }));
+  onRoute("GET", "job-status/job-3", jobStatus("running"));
   await vi.advanceTimersByTimeAsync(60 * 60_000);
   expect(heard).toEqual(["studio 1 running"]);
 
-  onRoute("GET", "job-status/job-3", jobStatus("completed", { id: "job-3" }));
+  onRoute("GET", "job-status/job-3", jobStatus("completed"));
   await vi.advanceTimersByTimeAsync(4000);
   await waiting;
 
