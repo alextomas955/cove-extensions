@@ -150,8 +150,8 @@ public sealed partial class WhisparrSync
     }
 
     // The counts were forgotten when the run was enqueued, so they are taken again here, for a reader
-    // who comes back after it ended. A count that fails leaves the
-    // run's own result standing, and is held as a failure for the page to state.
+    // who comes back after it ended. A count that fails leaves the run's own result standing, and is
+    // held as a failure for the page to state.
     private async Task CountAfterRunAsync(
         IServiceScopeFactory scopes, string instance, CancellationToken ct)
     {

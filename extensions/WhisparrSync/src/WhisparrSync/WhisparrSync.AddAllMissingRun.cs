@@ -15,7 +15,7 @@ public sealed partial class WhisparrSync
     // is written, so the host classifies the run as cancelled while the reader is still told what
     // it managed to add and link. A run whose every scene failed throws for the same reason, behind
     // the cancellation so a stop stays a stop. The scenes have no unit of their own, so one failed unit
-    // says that some were not added or some files were not linked.
+    // stands for all the work left undone.
     private async Task RunAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
@@ -34,7 +34,7 @@ public sealed partial class WhisparrSync
         var summary = AddAllMissingJob.SummaryOf(added);
 
         var stoppedAnswering = added.Outcome == AddAllMissingRunOutcome.StoppedAnswering;
-        var leftFilesUnlinked = added.Failed > 0;
+        var leftWorkUndone = added.Failed > 0;
         if (!ct.IsCancellationRequested
             && !stoppedAnswering
             && added.Outcome != AddAllMissingRunOutcome.NothingToRegister)
@@ -42,7 +42,7 @@ public sealed partial class WhisparrSync
             summary += " " + await LinkAddedAsync().ConfigureAwait(false);
         }
 
-        if (leftFilesUnlinked)
+        if (leftWorkUndone)
         {
             ReflectOwnedJob.ReportUnfinished(progress);
         }
@@ -65,7 +65,7 @@ public sealed partial class WhisparrSync
             var (refused, linkAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
             if (refused is not null)
             {
-                leftFilesUnlinked = true;
+                leftWorkUndone = true;
                 return "No files were linked. " + refused;
             }
 
@@ -73,7 +73,7 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
             await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
             stoppedAnswering = linked.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
-            leftFilesUnlinked |= linked.LeftFilesUnlinked;
+            leftWorkUndone |= linked.LeftFilesUnlinked;
 
             return ReflectOwnedJob.SummaryOf(linked);
         }

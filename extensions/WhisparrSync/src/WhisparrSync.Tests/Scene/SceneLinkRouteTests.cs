@@ -124,7 +124,7 @@ public sealed class SceneLinkRouteTests
     }
 
     [Fact]
-    public async Task ARunThatLeftTheFileUnlinkedReportsAFailure()
+    public async Task ARunWhoseFolderWhisparrRefusedReportsAFailure()
     {
         await using var host = await LinkingHost();
         host.Client.Answering(

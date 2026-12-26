@@ -46,7 +46,10 @@ public enum BulkJobState
 /// alone.
 /// </para>
 /// <para>
-/// A run in which every entity failed is <c>Failed</c>, not <c>Completed</c>.
+/// A run that counts entities is <c>Failed</c>, not <c>Completed</c>, where every one of them failed. A
+/// run that only links files completes with its refused count, even where it linked none. A
+/// <c>Failed</c> or <c>Cancelled</c> run counts only the entities it finished, so its counts can be
+/// null or zero. <c>Summary</c> then says what happened, or <c>Error</c> where there is no summary.
 /// </para>
 /// </remarks>
 public sealed record BulkJobStatus(
