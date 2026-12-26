@@ -1,19 +1,10 @@
-/**
- * The choice a selection bar's handler opens over the selected entities, and the sentence it states
- * there when the route refuses to start the run.
- */
-import { createElement, useEffect, useState } from "react";
+/** The panels a selection bar's handler opens over the selected entities. */
+import { useEffect, useState } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
 import { setupStateOf, type SetupState } from "../lib/setupLogic";
-import { isSetupRefusal } from "../lib/wireErrors";
-import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
-import {
-  RUN_WAS_NOT_STARTED,
-  selectionPanelName,
-  SETUP_INCOMPLETE_REFUSED,
-  tooManySelected,
-} from "./copy";
+import type { LibraryCardKind } from "../../wire";
+import { selectionPanelName, tooManySelected } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf, type NoticeText } from "./Notice";
 import { PortaledConfirm } from "./PortaledConfirm";
@@ -31,19 +22,6 @@ function pressedSelectionButton(): HTMLElement | undefined {
   return active;
 }
 
-/**
- * Whether Cove shows the account its settings pages, so a sentence over the selection can link to
- * one. Read once for each press and passed to every panel of that press. An answer that did not
- * arrive gives no link.
- */
-export async function readCoveLinks(): Promise<boolean> {
-  try {
-    return (await whisparrSyncGetAccess({ throwOnError: true })).data.canOpenSettings;
-  } catch {
-    return false;
-  }
-}
-
 /** States `text` over a selection of `count`, with nothing to choose. Settles once the panel closes. */
 export async function stateOverSelection(
   count: number,
@@ -53,16 +31,16 @@ export async function stateOverSelection(
 ): Promise<void> {
   const anchor = pressedSelectionButton();
   const links = await coveLinks;
-  await presentOverlay<ChoiceRow>((finish) =>
-    createElement(ChoiceOverlay, {
-      name: selectionPanelName(count),
-      rows: [],
-      notice: { kind: "box", tone, text },
-      coveLinks: links,
-      onChoose: finish,
-      anchor,
-    }),
-  );
+  await presentOverlay<ChoiceRow>((finish) => (
+    <ChoiceOverlay
+      name={selectionPanelName(count)}
+      rows={[]}
+      notice={{ kind: "box", tone, text }}
+      coveLinks={links}
+      onChoose={finish}
+      anchor={anchor}
+    />
+  ));
 }
 
 /** What a selection's panel offers. */
@@ -75,17 +53,8 @@ interface SelectionOffer<TRow extends ChoiceRow> {
   readonly rows: (maxSearched: number | null) => readonly TRow[];
   readonly count: number;
   readonly kind: LibraryCardKind;
+  readonly setup: Promise<SetupState>;
   readonly coveLinks: Promise<boolean>;
-}
-
-/** Read once per press, because a selection handler owns no React tree to hold a query in. */
-async function readSetup(): Promise<SetupState> {
-  try {
-    const { data } = await whisparrSyncGetSetupCheck({ throwOnError: true });
-    return setupStateOf(data, null);
-  } catch (error) {
-    return setupStateOf(undefined, error);
-  }
 }
 
 function problem(text: NoticeText): ChoiceNotice {
@@ -93,7 +62,7 @@ function problem(text: NoticeText): ChoiceNotice {
 }
 
 function offered<TRow extends ChoiceRow>(
-  { rows, count, kind }: Omit<SelectionOffer<TRow>, "coveLinks">,
+  { rows, count, kind }: Pick<SelectionOffer<TRow>, "rows" | "count" | "kind">,
   setup: SetupState,
 ): { rows: readonly TRow[]; notice: ChoiceNotice | null } {
   switch (setup.kind) {
@@ -115,8 +84,8 @@ function offered<TRow extends ChoiceRow>(
 
 // The panel opens at once and states that the setup is being read. It stays mounted when the
 // answer arrives, so a refusal lands in the live region the reader already has.
-function ChoiceOnceSetUp<TRow extends ChoiceRow>({
-  offer: { coveLinks, ...offer },
+function SelectionChoice<TRow extends ChoiceRow>({
+  offer,
   anchor,
   onChoose,
 }: Readonly<{
@@ -126,24 +95,27 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
 }>) {
   const [read, setRead] = useState(() => ({ setup: setupStateOf(undefined, null), links: false }));
 
+  const { setup, coveLinks } = offer;
   useEffect(() => {
     let mounted = true;
     // Both before either is drawn, so a refusal is announced once.
-    void Promise.all([readSetup(), coveLinks]).then(([setup, links]) => {
-      if (mounted) setRead({ setup, links });
+    void Promise.all([setup, coveLinks]).then(([state, links]) => {
+      if (mounted) setRead({ setup: state, links });
     });
     return () => {
       mounted = false;
     };
-  }, [coveLinks]);
+  }, [setup, coveLinks]);
 
-  return createElement(ChoiceOverlay<TRow>, {
-    name: selectionPanelName(offer.count),
-    ...offered(offer, read.setup),
-    coveLinks: read.links,
-    onChoose,
-    anchor,
-  });
+  return (
+    <ChoiceOverlay
+      name={selectionPanelName(offer.count)}
+      {...offered(offer, read.setup)}
+      coveLinks={read.links}
+      onChoose={onChoose}
+      anchor={anchor}
+    />
+  );
 }
 
 /**
@@ -152,13 +124,13 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
  *
  * @returns the chosen row, or null when the reader leaves without choosing
  */
-export function chooseOnceSetUp<TRow extends ChoiceRow>(
+export function chooseOverSelection<TRow extends ChoiceRow>(
   offer: SelectionOffer<TRow>,
 ): Promise<TRow | null> {
   const anchor = pressedSelectionButton();
-  return presentOverlay<TRow>((finish) =>
-    createElement(ChoiceOnceSetUp<TRow>, { offer, anchor, onChoose: finish }),
-  );
+  return presentOverlay<TRow>((finish) => (
+    <SelectionChoice offer={offer} anchor={anchor} onChoose={finish} />
+  ));
 }
 
 /**
@@ -167,7 +139,7 @@ export function chooseOnceSetUp<TRow extends ChoiceRow>(
  *
  * @returns true when the reader confirms
  */
-export async function confirmChoice(question: {
+export async function confirmOverSelection(question: {
   /** The row's own label, on the confirm button. */
   readonly label: string;
   readonly title: string;
@@ -175,28 +147,17 @@ export async function confirmChoice(question: {
   /** True where Cove cannot undo what the row does. */
   readonly destructive: boolean;
 }): Promise<boolean> {
-  const answer = await presentOverlay<true>((finish) =>
-    createElement(PortaledConfirm, {
-      ...question,
-      onConfirm: () => {
+  const answer = await presentOverlay<true>((finish) => (
+    <PortaledConfirm
+      {...question}
+      onConfirm={() => {
         finish(true);
-      },
-      onCancel: () => {
+      }}
+      onCancel={() => {
         finish(null);
-      },
-    }),
-  );
+      }}
+    />
+  ));
 
   return answer === true;
-}
-
-/**
- * The sentence stating why a selection route refused to start its run.
- *
- * Chosen on the code the answer names, never on its text: a refusal body can carry a full stack
- * trace. A setup refusal names which check failed only in its text, so its sentence names none. A
- * selection over a limit is never sent, because the panel offers no row that would send it.
- */
-export function selectionRefusalSentence(refusal: unknown): string {
-  return isSetupRefusal(refusal) ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED;
 }

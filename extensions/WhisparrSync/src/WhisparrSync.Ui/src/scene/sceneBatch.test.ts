@@ -45,7 +45,7 @@ function batchPosts(): HostCall[] {
   return callsTo("POST", BATCH);
 }
 
-const { sceneBatchSelected } = await import("./whisparrBatchSelected");
+const { sceneBatchSelected } = await import("./sceneBatch");
 const { BULK_CLOSE } = await import("../common/ui/copy");
 
 // The rows' names, copied from the copy table.
