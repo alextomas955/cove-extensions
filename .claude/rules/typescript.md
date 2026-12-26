@@ -49,7 +49,7 @@ does not serve ships inside the bundle, so it needs a stated benefit.
   or `model/` folder inside a slice.
 - The filename suffix tells the kind: `*Logic.ts` pure, `*Store.ts` infrastructure, `use*.ts` data
   hook, `*.tsx` view. Add a suffix only for a kind the set lacks.
-- A `*Logic.ts` module imports only its relative siblings, so it runs with no environment and no
+- A `*Logic.ts` module imports only relative paths, so it runs with no environment and no
   mocks. ESLint enforces this.
 
 ## Overlays

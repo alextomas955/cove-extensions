@@ -77,11 +77,10 @@ Nothing needs configuring per extension - the rule finds each UI bundle through 
 The backend and the frontend are separate build artifacts that talk over an HTTP wire. Their honest
 seam is the wire contract, not a shared folder layout - so do not force the two to mirror each other.
 
-- **The C# backend** is sliced by capability at the project root, alongside foundation folders. An
-  extension that is one rich capability layers it by domain instead, which is what Renamer does today:
-  `Engine/`, `Planner/`, `Execution/` beside `Api/`, `Contracts/`, `Options/`. An extension
-  covering several capabilities would carry a folder per capability there instead, each named for what
-  it does.
+- **The C# backend** is sliced by capability at the project root, alongside foundation folders.
+  Whisparr Sync has a folder per capability, such as `Monitoring/`, `Linking/` and `Import/`. An
+  extension that is one rich capability layers it by domain instead, as Renamer does: `Engine/`,
+  `Planner/`, `Execution/` beside `Api/`, `Contracts/`, `Options/`.
 - **The UI** is sliced by feature directly under `src/`, next to `index.ts`, `wire/`, and `common/`.
   Renamer's are `settings/` and `rename-action/`.
 
