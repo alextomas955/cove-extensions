@@ -110,7 +110,6 @@ internal sealed class LibraryPathCheck(
             || TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile
             || PathCandidateGuard.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
                 is not { } probe
-            || TreeLinkPort.EnsureFolder(treeRoot) is FolderEnsured.NotThere
             || !TreeLinkPort.WriteIgnore(treeRoot))
         {
             return SetupFailureReason.NotWritable;

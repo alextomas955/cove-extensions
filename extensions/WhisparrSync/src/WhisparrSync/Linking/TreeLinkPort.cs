@@ -128,7 +128,7 @@ internal static partial class TreeLinkPort
     /// <remarks>
     /// A folder already there is not an error. It answers <see cref="FolderEnsured.AlreadyThere"/>,
     /// so a run counts only the folders it made.
-    /// A folder it makes gets the permissions of the folder above it.
+    /// A folder it makes gets the permissions of the folder above it, which has to be there already.
     /// </remarks>
     public static FolderEnsured EnsureFolder(string path)
     {
@@ -232,13 +232,6 @@ internal static partial class TreeLinkPort
 
             if (!Directory.Exists(treeRoot))
             {
-                // A drive that is not mounted. Made here, the library folder would look to Cove like
-                // one whose files are all gone.
-                if (!Directory.Exists(Path.GetDirectoryName(treeRoot)))
-                {
-                    return false;
-                }
-
                 MakeWithItsParentsPermissions(treeRoot);
             }
 
@@ -255,8 +248,16 @@ internal static partial class TreeLinkPort
     // new folder on Linux keeps group and other write off, whatever the library folder allows.
     private static void MakeWithItsParentsPermissions(string path)
     {
+        // A drive that is not mounted. Made here, the library folder would look to Cove like one whose
+        // files are all gone.
+        var parent = Path.GetDirectoryName(path);
+        if (!Directory.Exists(parent))
+        {
+            return;
+        }
+
         Directory.CreateDirectory(path);
-        if (OperatingSystem.IsWindows() || Path.GetDirectoryName(path) is not { Length: > 0 } parent)
+        if (OperatingSystem.IsWindows())
         {
             return;
         }

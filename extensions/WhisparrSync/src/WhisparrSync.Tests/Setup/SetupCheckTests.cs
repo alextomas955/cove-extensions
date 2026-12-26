@@ -323,6 +323,27 @@ public sealed class SetupCheckTests
             Single(reading, SetupCheckKind.LibraryWritable));
     }
 
+    // A drive that is not mounted here, while Whisparr still lists its files. A folder made in its place
+    // would look to Cove like a library path that has lost all of its files.
+    [Fact]
+    public async Task ALibraryFolderThatIsGoneFromThisMachineIsNotWritableAndIsNotMade()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
+        var drive = folder + "/drive";
+        host.Configuration.CovePaths[0].Path = drive;
+        await host.AddFileAsync(drive + "/held/scene.mp4");
+        Directory.Move(drive, folder + "/elsewhere");
+        host.Whisparr.Mount(WhisparrDouble.RootFolder, folder + "/elsewhere");
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = drive },
+            Single(reading, SetupCheckKind.LibraryWritable));
+        Assert.False(Directory.Exists(drive));
+    }
+
     // The check gives the ignore file a second name, and a disk gives one file only so many.
     [Fact]
     public async Task AFileTheDiskGivesNoFurtherNameIsLinkRefused()
