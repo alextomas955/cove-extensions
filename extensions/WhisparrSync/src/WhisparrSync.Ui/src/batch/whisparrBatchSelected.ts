@@ -25,6 +25,7 @@ import { noticeTextOf } from "../common/ui/Notice";
 import {
   chooseOnceSetUp,
   confirmChoice,
+  readCoveLinks,
   selectionRefusalSentence,
   stateOverSelection,
 } from "../common/ui/selectionChoice";
@@ -79,10 +80,12 @@ export async function sceneBatchSelected(
   }
 
   const count = payload.entityIds.length;
+  const coveLinks = readCoveLinks();
   const chosen = await chooseOnceSetUp({
     rows: (maxSearched) => rowsOver(count, maxSearched),
     count,
     kind: "video",
+    coveLinks,
   });
 
   if (chosen === null) {
@@ -110,12 +113,24 @@ export async function sceneBatchSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay, where the choice was made.
-    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(error)));
+    await stateOverSelection(
+      count,
+      "problem",
+      noticeTextOf(selectionRefusalSentence(error)),
+      coveLinks,
+    );
     return { cancelled: true };
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(title, "video", payload.entityIds, jobId, chosen.verb === "search");
+  void reportWhenRunEnds(
+    title,
+    "video",
+    payload.entityIds,
+    jobId,
+    chosen.verb === "search",
+    coveLinks,
+  );
 
   return {};
 }

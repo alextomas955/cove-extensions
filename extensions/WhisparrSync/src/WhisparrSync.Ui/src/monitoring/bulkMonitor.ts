@@ -14,6 +14,7 @@ import { noticeTextOf } from "../common/ui/Notice";
 import {
   chooseOnceSetUp,
   confirmChoice,
+  readCoveLinks,
   selectionRefusalSentence,
   stateOverSelection,
 } from "../common/ui/selectionChoice";
@@ -48,7 +49,8 @@ export async function monitorSelected(
     ...action,
     icon: MONITOR_ITEM_ICON[action.key],
   }));
-  const chosen = await chooseOnceSetUp({ rows: () => rows, count, kind });
+  const coveLinks = readCoveLinks();
+  const chosen = await chooseOnceSetUp({ rows: () => rows, count, kind, coveLinks });
 
   if (chosen === null) {
     return { cancelled: true };
@@ -81,7 +83,12 @@ export async function monitorSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay the offer path reaches when it has nothing to offer.
-    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(error)));
+    await stateOverSelection(
+      count,
+      "problem",
+      noticeTextOf(selectionRefusalSentence(error)),
+      coveLinks,
+    );
     return { cancelled: true };
   }
 
@@ -92,6 +99,7 @@ export async function monitorSelected(
     payload.entityIds,
     jobId,
     chosen.verb === "searchAllMonitored",
+    coveLinks,
   );
 
   return {};

@@ -15,6 +15,7 @@ import {
 } from "../common/lib/testHost";
 import {
   CONNECTION_CHANGED,
+  FULL_ACCESS,
   jobStatus,
   setupFailing,
   setupIncomplete,
@@ -119,6 +120,7 @@ beforeEach(() => {
   testIndex++;
   window.history.pushState(null, "", `/videos?test=${String(testIndex)}`);
   answerSetup();
+  onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
   onRoute("GET", "job-status/job-1", jobStatus("completed", { entitiesTotal: 2 }));
 });
@@ -353,6 +355,53 @@ test("a run the route refuses for an incomplete setup states this product's own 
     "Nothing was changed",
     "Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
   ]);
+});
+
+// Cove sends an account without its settings pages to the account's own page.
+test.each([
+  ["links to the settings for an account that can open them", true, 1],
+  ["names the settings without a link for an account that cannot open them", false, 0],
+])("every sentence over the selection %s", async (_title, canOpenSettings, links) => {
+  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings });
+  const linksInTheBox = () =>
+    within(screen.getByRole("status")).queryAllByRole("link", { name: /^Settings → / }).length;
+
+  answerSetup(
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+  const held = await open("video", [1, 2]);
+  expect(linksInTheBox()).toBe(links);
+  await press(BULK_CLOSE);
+  await held.running;
+
+  answerSetup();
+  onRoute("POST", BATCH, errorAnswer(409, setupIncomplete("Import webhook")));
+  const refused = await open("video", [1, 2]);
+  await press(ADD);
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  expect(linksInTheBox()).toBe(links);
+  await press(BULK_CLOSE);
+  await refused.running;
+
+  const jobId = `job-access-${String(canOpenSettings)}`;
+  onRoute("POST", BATCH, () => ({ jobId }));
+  onRoute(
+    "GET",
+    `job-status/${jobId}`,
+    jobStatus("failed", {
+      id: jobId,
+      summary: "The job stopped. The reason is in Settings → System Info → Logs.",
+    }),
+  );
+  const { running } = await open("video", [1, 2]);
+  await press(ADD);
+  await running;
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(linksInTheBox()).toBe(links);
+  await press(BULK_CLOSE);
+
+  // Once for each press.
+  expect(callsTo("GET", "access")).toHaveLength(3);
 });
 
 // The cards say which scene, so the line names none. Its own run id, so no run an earlier test

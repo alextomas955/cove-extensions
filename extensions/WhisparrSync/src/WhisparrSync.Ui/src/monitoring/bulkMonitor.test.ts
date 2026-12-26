@@ -16,6 +16,7 @@ import {
 } from "../common/lib/testHost";
 import {
   CONNECTION_CHANGED,
+  FULL_ACCESS,
   jobStatus,
   SETUP_READY,
   setupFailing,
@@ -109,6 +110,7 @@ beforeEach(() => {
   testIndex++;
   jobId = `job-${testIndex}`;
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
+  onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
   onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
 });
@@ -126,7 +128,7 @@ test("the read asks for the setup and names no entity in the selection", async (
   await leave();
   await running;
 
-  expect(hostCalls[0]).toMatchObject({ method: "GET", route: SETUP, body: undefined });
+  expect(callsTo("GET", SETUP)).toMatchObject([{ body: undefined }]);
   expect(hostCalls.filter((call) => call.route.startsWith("entity/"))).toEqual([]);
 });
 

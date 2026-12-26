@@ -99,14 +99,17 @@ export async function reportWhenRunEnds(
   coveIds: readonly number[],
   jobId: string,
   isSearch: boolean,
+  coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
   await announceWhenRunEnds(kind, coveIds, jobId);
 
   const report = await reportOfRun(jobId, isSearch);
   if (report === null || window.location.href !== page) return;
-  await stateOverSelection(coveIds.length, report.tone === "info" ? "info" : "problem", {
-    title,
-    body: report.line,
-  });
+  await stateOverSelection(
+    coveIds.length,
+    report.tone === "info" ? "info" : "problem",
+    { title, body: report.line },
+    coveLinks,
+  );
 }
