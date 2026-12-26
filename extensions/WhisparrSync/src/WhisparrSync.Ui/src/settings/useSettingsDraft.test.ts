@@ -448,6 +448,42 @@ test("a setting changed while a save is in flight stays unsaved once the save la
 });
 
 // Another tab can save a setting while this one holds an edit.
+test("a root folder chosen while a save of the profile is in flight still names the Whisparr it came from", async () => {
+  const hook = await mount();
+  const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
+  onRoute("PUT", "settings", () => saved.promise);
+  const profile = { id: 4, name: "HD-1080p" };
+  act(() => {
+    hook.result.current.editQualityProfile(profile, "http://whisparr:6969");
+  });
+  act(() => {
+    hook.result.current.saveDraft();
+  });
+  await waitFor(() => {
+    expect(callsTo("PUT", "settings")).toHaveLength(1);
+  });
+
+  act(() => {
+    hook.result.current.editRootFolder("/archive", "http://whisparr:6969");
+  });
+  saved.resolve(savedAs({ ...STORED_SETTINGS, qualityProfile: profile }));
+  await waitFor(() => {
+    expect(hook.result.current.save).toEqual({ status: "saved" });
+  });
+  act(() => {
+    hook.result.current.saveDraft();
+  });
+
+  await waitFor(() => {
+    expect(callsTo("PUT", "settings")).toHaveLength(2);
+  });
+  expect(callsTo("PUT", "settings")[1].body).toMatchObject({
+    qualityProfile: null,
+    rootFolder: "/archive",
+    addChoicesAddress: "http://whisparr:6969",
+  });
+});
+
 test("a setting saved elsewhere is not put back by a save of another one", async () => {
   const client = createTestQueryClient();
   const hook = await mount(client);

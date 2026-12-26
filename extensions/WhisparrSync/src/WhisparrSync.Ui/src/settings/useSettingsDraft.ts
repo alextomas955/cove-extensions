@@ -286,14 +286,20 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
   };
 }
 
-/** The members of `held` whose value is not the one in `sent`. */
+/**
+ * The members of `held` whose value is not the one in `sent`. A quality profile or a root folder
+ * among them keeps the address it was chosen from, which the save also sent.
+ */
 function changedSince(
   sent: Partial<SettingsDraft>,
   held: Partial<SettingsDraft>,
 ): Partial<SettingsDraft> {
-  return Object.fromEntries(
+  const changed: Partial<SettingsDraft> = Object.fromEntries(
     Object.entries(held).filter(([member, value]) => sent[member as keyof SettingsDraft] !== value),
   );
+  return "qualityProfile" in changed || "rootFolder" in changed
+    ? { ...changed, addChoicesAddress: held.addChoicesAddress }
+    : changed;
 }
 
 function saveStateOf(saving: {
