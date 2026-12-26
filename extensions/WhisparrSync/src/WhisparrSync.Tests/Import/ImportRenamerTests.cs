@@ -52,8 +52,8 @@ public sealed class ImportRenamerTests
     }
 
     // Cove raises only a creation for a new scene, and Renamer listens for updates. Whisparr waits for the
-    // answer to a delivery, and a rename can copy the file to another drive. The scan reads the file's
-    // name when it starts.
+    // answer to a delivery, and a rename can copy the file to another drive, so a pass can read the
+    // record of the file while it is renamed. The scan reads the file's name when it starts.
     [Fact]
     public async Task ANewSceneThatArrivesInTheTreeIsRenamedOnceAndScannedUnderItsNewName()
     {
@@ -71,6 +71,7 @@ public sealed class ImportRenamerTests
         };
 
         await host.DeliverTakenAsync(delivery);
+        await worker.PassAsync();
         await worker.WakeAsync();
         Assert.Empty(host.Scans.Started);
 
