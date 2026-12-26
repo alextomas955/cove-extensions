@@ -1,32 +1,24 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
 public sealed class WhisparrSyncOptionsTests
 {
-    // The address the credential row holds, which is where an address is stored. A save compares
-    // what it is given against this to decide whether the record beside it still describes the
-    // instance it was written against.
-    private const string StoredAddress = "http://whisparr-host:6969/";
-
     [Fact]
     public void ADefaultRecordHasNoConnection()
         => Assert.Null(new WhisparrSyncOptions().Connection);
 
-    // Record equality compares a list by reference, so a round-trip's fresh list is the case a
-    // default implementation would report as changed.
     [Fact]
     public async Task ARoundTripThroughTheStoreReturnsAnEqualRecord()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         var saved = Populated();
 
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(saved);
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        await host.StoreOptionsAsync(saved);
+        var loaded = await host.StoredOptionsAsync();
 
         Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
         Assert.Equal(2, loaded.InstanceSettings.ImportRefusals.Count);
@@ -38,15 +30,15 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task TheEnumsRoundTripAsStrings()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(Populated() with
+        await host.StoreOptionsAsync(Populated() with
         {
             DefaultMonitorScope = MonitorScope.AllScenes,
             UpgradeBehavior = UpgradeBehavior.Replace,
         });
 
-        var blob = await store.GetAsync(OptionsStore.Key);
+        var blob = await host.StoredBlobAsync();
         Assert.Contains("\"allScenes\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"replace\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"notFoundUnderAnyRoot\"", blob, StringComparison.Ordinal);
@@ -56,94 +48,58 @@ public sealed class WhisparrSyncOptionsTests
     // A key belongs to a table this record knows nothing about, so a save that rotates one leaves
     // the connection where it was. An address that moves is a different instance, and a mark that
     // survived it would name a position in someone else's past.
-    [Fact]
-    public void AKeyRotationKeepsTheWatermarkAndAnAddressChangeStartsItAtTheSave()
+    [Theory]
+    [InlineData(true, WhisparrDouble.Address, false)]
+    [InlineData(true, "http://somewhere-else:6969", true)]
+    [InlineData(false, WhisparrDouble.Address, true)]
+    public async Task AKeyRotationKeepsTheWatermarkAndAnAddressChangeStartsItAtTheSave(
+        bool connected, string address, bool startsAtTheSave)
     {
-        var stored = Populated();
         var savedAt = new DateTimeOffset(2026, 12, 18, 9, 30, 0, TimeSpan.Zero);
+        await using var host = await WhisparrSyncHost.StartAsync(connected, new FixedClock(savedAt));
+        if (connected)
+        {
+            await host.StoreOptionsAsync(Populated());
+        }
 
-        var rotated = SettingsProjector.Apply(
-            stored,
-            new WhisparrSyncSettingsSaveRequest(
-                new WhisparrSyncConnectionSaveRequest(
-                    "http://whisparr-host:6969", KeyWriteSignal.Replace, "a-new-value")),
-            StoredAddress,
-            DateTimeOffset.UnixEpoch);
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(
+            new WhisparrSyncConnectionSaveRequest(address, KeyWriteSignal.Replace, "a-new-value")));
 
-        var moved = SettingsProjector.Apply(
-            stored,
-            new WhisparrSyncSettingsSaveRequest(
-                new WhisparrSyncConnectionSaveRequest(
-                    "http://somewhere-else:6969", KeyWriteSignal.Keep, null)),
-            StoredAddress,
-            savedAt);
-
-        var first = SettingsProjector.Apply(
-            new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(
-                new WhisparrSyncConnectionSaveRequest(
-                    "http://whisparr-host:6969", KeyWriteSignal.Replace, "a-new-value")),
-            null,
-            savedAt);
-
-        Assert.Equal(Watermark, rotated.Connection?.BackstopWatermarkUtc);
-        Assert.Equal(savedAt, moved.Connection?.BackstopWatermarkUtc);
-        Assert.Equal(savedAt, first.Connection?.BackstopWatermarkUtc);
-    }
-
-    [Fact]
-    public void ASavedUpgradeBehaviourIsAppliedAndReadBack()
-    {
-        var stored = SettingsProjector.Apply(
-            new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace),
-            null,
-            DateTimeOffset.UnixEpoch);
-
-        Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
         Assert.Equal(
-            UpgradeBehavior.Replace,
-            SettingsProjector.ToView(stored, null).UpgradeBehavior);
+            startsAtTheSave ? savedAt : Watermark,
+            (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc);
     }
 
     [Fact]
-    public void ASavedPerformersChoiceIsAppliedReadBackAndKeptByASaveThatOmitsIt()
+    public async Task EachSavedChoiceIsReadBackAndKeptByASaveThatOmitsIt()
     {
-        var saved = SettingsProjector.Apply(
-            new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(null, PerformersInWhisparr: PerformersInWhisparr.HiddenByWhisparr),
-            null,
-            DateTimeOffset.UnixEpoch);
-        var untouched = SettingsProjector.Apply(
-            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null, DateTimeOffset.UnixEpoch);
+        await using var host = await WhisparrSyncHost.StartAsync();
 
-        Assert.Equal(PerformersInWhisparr.HiddenByWhisparr, SettingsProjector.ToView(saved, null).PerformersInWhisparr);
-        Assert.Equal(PerformersInWhisparr.HiddenByWhisparr, untouched.PerformersInWhisparr);
-    }
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace));
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(
+            null, PerformersInWhisparr: PerformersInWhisparr.HiddenByWhisparr));
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "));
 
-    [Fact]
-    public void ASavedWebAddressIsReadBackKeptByASaveThatOmitsItAndClearedByABlank()
-    {
-        var saved = SettingsProjector.Apply(
-            new WhisparrSyncOptions(),
-            new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "),
-            null,
-            DateTimeOffset.UnixEpoch);
-        var untouched = SettingsProjector.Apply(
-            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null, DateTimeOffset.UnixEpoch);
-        var cleared = SettingsProjector.Apply(
-            untouched, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""), null, DateTimeOffset.UnixEpoch);
+        var read = await host.GetAsync<WhisparrSyncSettingsView>("settings");
+        Assert.Equal(UpgradeBehavior.Replace, read.UpgradeBehavior);
+        Assert.Equal(PerformersInWhisparr.HiddenByWhisparr, read.PerformersInWhisparr);
+        Assert.Equal("https://whisparr.example.net", read.WebAddress);
 
-        Assert.Equal("https://whisparr.example.net", SettingsProjector.ToView(saved, null).WebAddress);
-        Assert.Equal("https://whisparr.example.net", untouched.WhisparrWebAddress);
-        Assert.Equal("", cleared.WhisparrWebAddress);
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""));
+        read = await host.GetAsync<WhisparrSyncSettingsView>("settings");
+        Assert.Equal((UpgradeBehavior.Replace, ""), (read.UpgradeBehavior, read.WebAddress));
     }
 
     [Fact]
     public async Task AnEmptyStoreLoadsTheDefaults()
-        => Assert.Equal(
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+
+        Assert.Null(await host.StoredBlobAsync());
+        Assert.Equal(
             WhisparrSyncOptions.Persisted(new WhisparrSyncOptions()),
-            WhisparrSyncOptions.Persisted(await new OptionsStore(new FakeStore(), NullLogger.Instance).LoadAsync()));
+            WhisparrSyncOptions.Persisted(await host.StoredOptionsAsync()));
+    }
 
     // A value the model cannot bind makes the whole load answer with the defaults object, so a
     // renamed member would discard the user's connection and watermarks with nothing observable
@@ -152,9 +108,8 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task ABlobCarryingEachStoredRefusalCauseBindsRatherThanLoadingTheDefaults()
     {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync(
             """
             {
               "Connection": { "RecordedVersion": "5.0.0.320" },
@@ -174,7 +129,7 @@ public sealed class WhisparrSyncOptionsTests
             }
             """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         Assert.NotEqual(new WhisparrSyncOptions(), loaded);
         Assert.NotNull(loaded.Connection);
@@ -192,9 +147,8 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task ABlobFromBeforeThisShapeLoadsWithTheNewMembersAtTheirDefaults()
     {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync(
             """
             {
               "Connection": {
@@ -208,7 +162,7 @@ public sealed class WhisparrSyncOptionsTests
             }
             """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         Assert.NotNull(loaded.Connection);
         Assert.Equal(MonitorScope.AllScenes, loaded.DefaultMonitorScope);
@@ -226,10 +180,10 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task ABlobNamingTheWiderScopeLoadsAsTheWiderScope()
     {
-        var store = new FakeStore();
-        await store.SetAsync(OptionsStore.Key, """{"DefaultMonitorScope": "allScenes"}""");
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync("""{"DefaultMonitorScope": "allScenes"}""");
 
-        var load = await new OptionsStore(store, NullLogger.Instance).LoadReportedAsync();
+        var load = await host.Extension.NewOptionsStore().LoadReportedAsync();
 
         Assert.True(load.Bound);
         Assert.Equal(MonitorScope.AllScenes, load.Options.DefaultMonitorScope);
@@ -247,12 +201,11 @@ public sealed class WhisparrSyncOptionsTests
     [InlineData("null")]
     public async Task AnUnrecognisedScopeSpellingLoadsAsTheNarrowerScope(string stored)
     {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync(
             $$"""{"CallbackHost": "https://media.example.com/cove", "DefaultMonitorScope": {{stored}} }""");
 
-        var load = await new OptionsStore(store, NullLogger.Instance).LoadReportedAsync();
+        var load = await host.Extension.NewOptionsStore().LoadReportedAsync();
 
         Assert.Equal(MonitorScope.FutureScenes, load.Options.DefaultMonitorScope);
     }
@@ -265,10 +218,10 @@ public sealed class WhisparrSyncOptionsTests
     [InlineData(29)]
     public async Task AStoredIntervalBelowTheFloorReadsBackAsTheFloor(int stored)
     {
-        var store = new FakeStore();
-        await store.SetAsync(OptionsStore.Key, $$"""{ "BackstopIntervalSeconds": {{stored}} }""");
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync($$"""{ "BackstopIntervalSeconds": {{stored}} }""");
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         Assert.Equal(stored, loaded.BackstopIntervalSeconds);
         Assert.Equal(TimeSpan.FromSeconds(30), loaded.BackstopInterval);
@@ -302,11 +255,11 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task AStoredIntervalAboveTheFloorIsHonoured()
     {
-        var store = new FakeStore();
-        await store.SetAsync(OptionsStore.Key, """{ "BackstopIntervalSeconds": 45 }""");
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync("""{ "BackstopIntervalSeconds": 45 }""");
 
         Assert.Equal(
-            TimeSpan.FromSeconds(45), (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).BackstopInterval);
+            TimeSpan.FromSeconds(45), (await host.StoredOptionsAsync()).BackstopInterval);
     }
 
     [Fact]
@@ -359,10 +312,9 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task AnOverLongStoredPathLoadsShortened()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         var stored = new string('x', ImportRefusalEntry.PathMaxLength * 4);
-        await store.SetAsync(
-            OptionsStore.Key,
+        await host.StoreBlobAsync(
             $$"""
             {
               "InstanceSettings": {
@@ -379,7 +331,7 @@ public sealed class WhisparrSyncOptionsTests
             }
             """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         var entry = Assert.Single(Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths);
         Assert.Equal(ImportRefusalEntry.PathMaxLength, entry.Path.Length);
@@ -415,9 +367,8 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task AnExplicitlyNullNewestPathsLoadsAsAnEmptyList()
     {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync(
             """
             {
               "InstanceSettings": {
@@ -432,7 +383,7 @@ public sealed class WhisparrSyncOptionsTests
             }
             """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         var entry = Assert.Single(loaded.InstanceSettings.ImportRefusals);
         Assert.NotNull(entry.NewestPaths);
@@ -448,8 +399,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Single(counted.NewestPaths);
         Assert.Empty(ImportRefusalProjector.Succeed(refused, entry.Root, "/whisparr/media/scene-a/file.mp4"));
 
-        var line = Assert.Single(
-            ImportBannerView.From(loaded.InstanceSettings.ImportRefusals, loaded.ImportHealth).Roots);
+        var line = Assert.Single((await host.GetAsync<ImportBannerView>("import/banner")).Roots);
         Assert.Equal("/whisparr/media", line.Root);
         Assert.Empty(line.NewestPaths);
     }
@@ -482,10 +432,9 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task AnOverLongStoredVersionLoadsShortened()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         var stored = new string('x', 256);
-        await store.SetAsync(
-            OptionsStore.Key,
+        await host.StoreBlobAsync(
             $$"""
             {
               "Connection": {
@@ -494,7 +443,7 @@ public sealed class WhisparrSyncOptionsTests
             }
             """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        var loaded = await host.StoredOptionsAsync();
 
         var connection = loaded.Connection;
         Assert.NotNull(connection);
@@ -506,12 +455,19 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public async Task TheStoredBlobCarriesNothingNamedLikeAKey()
     {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(Populated());
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreOptionsAsync(Populated());
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(
+            new WhisparrSyncConnectionSaveRequest(WhisparrDouble.Address, KeyWriteSignal.Replace, "a-new-value")));
 
-        var blob = await store.GetAsync(OptionsStore.Key);
+        var blob = Assert.Single((await host.Store.GetAllAsync()).Values);
         Assert.DoesNotContain("key", blob, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("a-new-value", blob, StringComparison.Ordinal);
     }
+
+    private static Task<WhisparrSyncSettingsView> SaveAsync(
+        WhisparrSyncHost host, WhisparrSyncSettingsSaveRequest save)
+        => host.PutAsync<WhisparrSyncSettingsView>("settings", save);
 
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);

@@ -101,7 +101,7 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
 
     public LibrarySeed Library { get; }
 
-    public ConcurrentFakeStore Store { get; } = new();
+    public SettingsStore Store { get; } = new();
 
     public CoveConfiguration Configuration { get; }
         = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
@@ -197,6 +197,12 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
 
     public Task StoreOptionsAsync(WhisparrSyncOptions options)
         => Extension.NewOptionsStore().SaveAsync(options, Ct);
+
+    /// <summary>Stores a settings blob as an earlier version, or an edit by hand, left it.</summary>
+    public Task StoreBlobAsync(string blob) => Store.SetAsync(OptionsStore.Key, blob, Ct);
+
+    /// <summary>The settings as Cove keeps them, or null where none are kept.</summary>
+    public Task<string?> StoredBlobAsync() => Store.GetAsync(OptionsStore.Key, Ct);
 
     /// <summary>The saved address and key, or null where none are saved.</summary>
     public async Task<(string? Address, string? Key)?> StoredConnectionAsync()

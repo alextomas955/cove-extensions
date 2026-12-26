@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Cove.Core.DTOs;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Cove.Plugins;
 using Microsoft.Extensions.Logging;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -52,6 +53,43 @@ internal sealed class RecordingMetadataServerService : IMetadataServerService
         Merged.Add((video.Id, endpoint, videoId));
         return Task.FromResult(true);
     }
+}
+
+/// <summary>Cove's own store of one extension's settings.</summary>
+internal sealed class SettingsStore : IExtensionStore
+{
+    private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
+    private int _writes;
+
+    /// <summary>Awaited before each read answers.</summary>
+    public Func<Task> Reading { get; set; } = () => Task.CompletedTask;
+
+    /// <summary>Awaited before each write is taken.</summary>
+    public Func<Task> Writing { get; set; } = () => Task.CompletedTask;
+
+    public int Writes => Volatile.Read(ref _writes);
+
+    public async Task<string?> GetAsync(string key, CancellationToken ct = default)
+    {
+        await Reading();
+        return _values.GetValueOrDefault(key);
+    }
+
+    public async Task SetAsync(string key, string value, CancellationToken ct = default)
+    {
+        await Writing();
+        Interlocked.Increment(ref _writes);
+        _values[key] = value;
+    }
+
+    public Task DeleteAsync(string key, CancellationToken ct = default)
+    {
+        _values.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
+        => Task.FromResult(new Dictionary<string, string>(_values, StringComparer.Ordinal));
 }
 
 /// <summary>Every line this extension logged, which leaves out what Cove and the framework log.</summary>
