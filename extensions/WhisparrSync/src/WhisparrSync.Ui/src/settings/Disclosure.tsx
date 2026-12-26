@@ -1,4 +1,7 @@
-/** A line that opens its details under itself. */
+/**
+ * A line that opens its details under itself. The shared `CollapsibleSection` is a bordered box with
+ * a title, and its first state is fixed when it mounts.
+ */
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
