@@ -45,7 +45,11 @@ test("a Whisparr place is plain text where Whisparr's web address is not known",
 
 test("a Whisparr place opens that page of Whisparr in a new tab and says so", () => {
   render(
-    <PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" coveLinks />,
+    <>
+      {/* From the host's stylesheet. A name puts a space before an element out of the text's flow. */}
+      <style>{".sr-only { position: absolute }"}</style>
+      <PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" coveLinks />
+    </>,
   );
 
   const link = screen.getByRole("link", {

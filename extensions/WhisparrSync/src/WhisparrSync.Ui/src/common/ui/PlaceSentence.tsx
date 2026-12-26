@@ -13,7 +13,6 @@ import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
 import { OPENS_IN_A_NEW_TAB, SETTINGS_HREF, SETTINGS_PATH } from "./copy";
-import { OFF_SCREEN } from "./offScreen";
 import { IN_TEXT_LINK_CLASS } from "./textRoles";
 
 const COVE_PLACES: readonly (readonly [string, string])[] = [
@@ -84,7 +83,7 @@ function WhisparrLink({ href, children }: Readonly<{ href: string; children: Rea
     <a href={href} target="_blank" rel="noreferrer" className={IN_TEXT_LINK_CLASS}>
       {children}
       <ExternalLink className="ml-0.5 inline h-3 w-3" aria-hidden="true" />
-      <span style={OFF_SCREEN}> {OPENS_IN_A_NEW_TAB}</span>
+      <span className="sr-only"> {OPENS_IN_A_NEW_TAB}</span>
     </a>
   );
 }

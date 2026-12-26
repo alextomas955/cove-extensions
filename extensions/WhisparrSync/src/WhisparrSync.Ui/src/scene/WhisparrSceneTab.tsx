@@ -17,7 +17,6 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
-import { OFF_SCREEN } from "../common/ui/offScreen";
 import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
@@ -323,7 +322,7 @@ function ReadScene({
             </span>
           ) : (
             // The notice shows this sentence, and is not a live region.
-            underWay !== null && <span style={OFF_SCREEN}>{underWay.sentence}</span>
+            underWay !== null && <span className="sr-only">{underWay.sentence}</span>
           )}
         </p>
         <MarkedOutcomeLine

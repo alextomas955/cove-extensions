@@ -3,7 +3,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { visibleText } from "../lib/visibleText";
 import { WAITING_FOR_WHISPARR } from "./copy";
 import { DisabledControl } from "./DisabledControl";
 
@@ -28,7 +27,7 @@ test("an unavailable control is named and titled with its name then its reason, 
   const button = screen.getByRole("button", { name: `${NAME}. ${REASON}` });
   expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(button.getAttribute("title")).toBe(`${NAME}. ${REASON}`);
-  expect(visibleText(button)).toBe(NAME);
+  expect(button.textContent).toBe(NAME);
 });
 
 test("an unavailable control keeps focus and ignores the press", async () => {
@@ -66,7 +65,7 @@ test("a name suffix is announced after the name and before the reason, and not d
   );
 
   const button = screen.getByRole("button", { name: `${NAME} /data/scenes. ${REASON}` });
-  expect(visibleText(button)).toBe(NAME);
+  expect(button.textContent).toBe(NAME);
 });
 
 test("a control drawn as its glyph alone states its whole name as its title", () => {
@@ -91,7 +90,7 @@ test("a shown reason is drawn beside the control and announced only through its 
     <DisabledControl name={NAME} reason={REASON} showReason onClick={() => undefined} />,
   );
 
-  expect(visibleText(container)).toContain(REASON);
+  expect(container.textContent).toContain(REASON);
   expect(screen.getByText(REASON).closest("[aria-hidden='true']")).not.toBeNull();
 });
 

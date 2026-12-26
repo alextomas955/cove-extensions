@@ -8,7 +8,6 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 import { notLinkedReason } from "../common/ui/copy";
-import { OFF_SCREEN } from "../common/ui/offScreen";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
@@ -45,7 +44,7 @@ function ReasonedMark({ reason, children }: Readonly<{ reason: string; children:
       >
         {children}
       </span>
-      <span id={reasonId} style={OFF_SCREEN}>
+      <span id={reasonId} className="sr-only">
         {reason}
       </span>
     </>

@@ -19,7 +19,6 @@ import {
 } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
-import { OFF_SCREEN } from "../common/ui/offScreen";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import {
   FILE_MARKER,
@@ -177,7 +176,7 @@ function LibraryStatusRow({
       )}
       {/* The visible row changes on every batch. Only this copy is live, and it changes once the page
           has settled, so a screen reader hears the result rather than every subtotal. */}
-      <div role="status" aria-live="polite" style={OFF_SCREEN}>
+      <div role="status" aria-live="polite" className="sr-only">
         <Announcement state={state} figures={figures} reason={refusalSentence} />
       </div>
     </>

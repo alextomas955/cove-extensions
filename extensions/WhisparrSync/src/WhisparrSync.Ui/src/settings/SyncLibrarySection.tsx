@@ -23,7 +23,6 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { InAppLink, PlaceSentence } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
-import { OFF_SCREEN } from "../common/ui/offScreen";
 import {
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
@@ -177,7 +176,9 @@ export function SyncLibrarySection({
                   <StatusText kind="muted">{SYNC_IS_COUNTING}</StatusText>
                 </span>
               )}
-              {countFinished && <span style={OFF_SCREEN}>{syncCountFinishedSentence(counts)}</span>}
+              {countFinished && (
+                <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
+              )}
             </p>
             {!counting && (
               <Age
@@ -256,7 +257,7 @@ function AlsoMonitor({
           <span className="text-foreground">
             {SYNC_ALSO_MONITOR}
             {/* A title reaches a pointer alone, so the name carries the reason too. */}
-            {starting && <span style={OFF_SCREEN}>{SYNC_IS_STARTING}</span>}
+            {starting && <span className="sr-only">{SYNC_IS_STARTING}</span>}
           </span>
         }
         helper={SYNC_MONITORED_MAY_UPGRADE}

@@ -45,7 +45,6 @@ import {
   WAITING_FOR_WHISPARR,
   setupPassedChecks,
 } from "../common/ui/copy";
-import { OFF_SCREEN } from "../common/ui/offScreen";
 import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
@@ -483,11 +482,11 @@ function Step({
         {state === "done" && (
           <>
             <StateGlyph iconKey="check" />
-            <span style={OFF_SCREEN}>{SETUP_STEP_DONE}</span>
+            <span className="sr-only">{SETUP_STEP_DONE}</span>
           </>
         )}
         {state !== "done" && number}
-        {failed && <span style={OFF_SCREEN}>{SETUP_FAILED}</span>}
+        {failed && <span className="sr-only">{SETUP_FAILED}</span>}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
         <div>
