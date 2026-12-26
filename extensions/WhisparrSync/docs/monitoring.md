@@ -197,7 +197,7 @@ downloaded.
 
 Once every scene has been added, Cove asks Whisparr to re-read the entity's catalog, then does what
 **Link my files** does. The job carries the entity's name, such as **[Whisparr Sync] Add my scenes,
-Vixen**. The result says how many scenes were added, how many were already in Whisparr, how many you
+Northwind Films**. The result says how many scenes were added, how many were already in Whisparr, how many you
 excluded in Whisparr, how many Whisparr refused, and for how many Whisparr gave no answer. A count
 of zero is left out, such as _120 scenes added, 30 already in Whisparr, 4 refused by Whisparr._ When
 no scene was added, the result starts with _Nothing was added._, or with _0 scenes added_ when Whisparr
@@ -224,7 +224,7 @@ At the end of the run, Cove shows the performers of the studio's or performer's 
 have. [Performers in the linked scenes](./linking#performers-in-the-linked-scenes) says which ones
 the other choices show.
 
-The job carries the entity's name, such as **[Whisparr Sync] Link my files, Vixen**.
+The job carries the entity's name, such as **[Whisparr Sync] Link my files, Northwind Films**.
 
 ### Search all monitored
 
@@ -292,11 +292,14 @@ The job ends with Cove's count of results:
   read which metadata source it uses, or it accepted the change and does not report it. An accepted
   request that left the entity unmonitored, or a studio at another scope, counts as failed. The
   result line counts a refusal as _refused by Whisparr_ and the others as _not confirmed by
-  Whisparr_. When the job could not link your files or monitor the older scenes, that adds one failed result.
+  Whisparr_.
 - **Skipped:** passed over for a stated reason, such as no instance connected, an entity your Cove
   account cannot see, no usable ID, more than one ID, no quality profile Cove can use, no Whisparr
   root folder for its files, or, for **Unmonitor** and **Search all monitored**, an entity Whisparr
   does not have.
+
+Monitoring a selection counts the linking of your files as one more result. It fails when the job could
+not link a file or monitor the older scenes, and it is skipped when no entity was monitored.
 
 With **Show Whisparr status** on, the selected cards read **Working** while the job runs, and the
 badges and count row are read again when it ends. With the badges off, nothing on the page changes.

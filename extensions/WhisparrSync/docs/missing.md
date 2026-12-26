@@ -257,7 +257,7 @@ The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked sc
 **Unmonitor** stops Whisparr wanting them, each in one background job. **Monitor** asks you to
 confirm first, because Whisparr downloads each scene when your indexers offer it. The job's progress
 and its result appear in **Settings → Operations → Jobs**, under a name such as **[Whisparr Sync]
-Monitor 3 scenes, Vixen**. It ends with a count such as _10 scenes monitored, 1 already monitored, 1
+Monitor 12 scenes, Northwind Films**. It ends with a count such as _10 scenes monitored, 1 already monitored, 1
 refused by Whisparr._ A scene Whisparr already monitored counts as already monitored and is not
 written again. A scene you excluded in Whisparr is left out and counted as "excluded in Whisparr". A
 scene for which Whisparr gave no answer counts as "not confirmed by Whisparr". **Unmonitor** reads
@@ -321,7 +321,7 @@ The run works from the search and the filters in force, not from the page you ar
 every page of the narrowed list.
 
 It runs in the background, one job, named such as **[Whisparr Sync] Monitor every listed scene,
-Vixen**. It reports the same counts a selection's run reports. While it runs, every card in that
+Northwind Films**. It reports the same counts a selection's run reports. While it runs, every card in that
 list shows **Working** in place of its pill. If you clear the search or a filter, the cards show
 their pills again, although the job still runs. When the job ends, the cards show what Whisparr now
 has. It needs permission to configure extensions, as each card's own **Monitor** does.
