@@ -18,6 +18,7 @@ internal static class MissingServiceRegistration
         services.AddScoped<MissingEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
         services.AddScoped<MissingBulkEndpoints>();
+        services.AddScoped<MissingCardEndpoints>();
         services.AddScoped<HeldSceneRows>();
         services.AddScoped<SceneMarker>();
         services.AddScoped<MissingBulkJob>();

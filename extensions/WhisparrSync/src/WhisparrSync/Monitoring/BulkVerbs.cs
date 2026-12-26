@@ -55,7 +55,9 @@ internal sealed class BulkVerbs(
                     ? await NameOneAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false)
                     : await ActOnOneAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false);
             },
-            Together = runCt => SearchNamedAsync(batch.Kind, Target!, runCt),
+            Together = runCt => Target is { } resolved
+                ? SearchNamedAsync(batch.Kind, resolved, runCt)
+                : throw new UnreachableException(),
             Unreached = MonitorRefusalKind.CallerMayNotReachThisEntity,
             Settle = Settle,
         };

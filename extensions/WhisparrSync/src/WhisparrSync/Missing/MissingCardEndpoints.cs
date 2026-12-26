@@ -6,7 +6,6 @@ using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
@@ -20,33 +19,34 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Missing;
 
 /// <summary>The routes of one card of the Missing tab.</summary>
-internal static class MissingCardEndpoints
+internal sealed class MissingCardEndpoints(
+    IAuthorizationService authz,
+    WhisparrTargets targets,
+    IExtensionServiceScopeFactory scopes,
+    InstanceCatalogueCache cache)
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
-             IExtensionServiceScopeFactory scopes, [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
-                => MonitorMissingSceneAsync(scene, principal, authz, targets, scopes, cache, ct))
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.MonitorAsync(scene, principal, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
-             [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
-                => UnmonitorMissingSceneAsync(scene, principal, authz, targets, cache, ct))
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.UnmonitorAsync(scene, principal, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/search",
-            ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
-             [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
-                => SearchMissingSceneAsync(addressed, principal, authz, targets, cache, ct))
+            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.SearchAsync(scene, principal, ct))
             .WithName("WhisparrSyncSearchMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -54,14 +54,10 @@ internal static class MissingCardEndpoints
 
     // Marks one catalogue scene as wanted without acquiring it: the scene add, with the
     // acquisition-suppressing flag from the constant every non-grabbing body reads.
-    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
-        MonitorMissingSceneAsync(
+    private async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+        MonitorAsync(
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
-            IAuthorizationService authz,
-            WhisparrTargets targets,
-            IExtensionServiceScopeFactory scopes,
-            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
@@ -98,7 +94,7 @@ internal static class MissingCardEndpoints
         // is normally one the instance already holds a row for, and marking it is a flip of that
         // row. Composing an add for it would ask the instance to create what it has, which it turns
         // down.
-        if (await MarkHeldRowAsync(resolved, monitored: true, cache, ct).ConfigureAwait(false) is { } marked)
+        if (await MarkHeldRowAsync(resolved, monitored: true, ct).ConfigureAwait(false) is { } marked)
         {
             return TypedResults.Ok(marked);
         }
@@ -127,13 +123,10 @@ internal static class MissingCardEndpoints
 
     // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
     // unmonitored, so a scene it holds no row for is answered as not added and nothing is sent.
-    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
-        UnmonitorMissingSceneAsync(
+    private async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+        UnmonitorAsync(
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
-            IAuthorizationService authz,
-            WhisparrTargets targets,
-            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
@@ -161,7 +154,7 @@ internal static class MissingCardEndpoints
 
         return TypedResults.Ok(
             await MarkHeldRowAsync(
-                    new SceneVerbTarget(target, providerSceneId), monitored: false, cache, ct)
+                    new SceneVerbTarget(target, providerSceneId), monitored: false, ct)
                     .ConfigureAwait(false)
                 ?? new MissingSceneActionResult(
                     MissingSceneState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false));
@@ -173,8 +166,8 @@ internal static class MissingCardEndpoints
     //
     // Null answers one thing only: the instance names no row with a usable id for this scene. A read
     // that did not arrive is a result, so a caller cannot read a failure as an absent row.
-    private static async Task<MissingSceneActionResult?> MarkHeldRowAsync(
-        SceneVerbTarget scene, bool monitored, InstanceCatalogueCache cache, CancellationToken ct)
+    private async Task<MissingSceneActionResult?> MarkHeldRowAsync(
+        SceneVerbTarget scene, bool monitored, CancellationToken ct)
     {
         if (await scene.ReadRowAsync(ct).ConfigureAwait(false) is not { } row)
         {
@@ -206,13 +199,10 @@ internal static class MissingCardEndpoints
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
     // read first.
-    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
-        SearchMissingSceneAsync(
+    private async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+        SearchAsync(
             MissingSceneRoute addressed,
             ICurrentPrincipalAccessor principal,
-            IAuthorizationService authz,
-            WhisparrTargets targets,
-            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = addressed;
