@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
@@ -53,6 +54,11 @@ public sealed partial class WhisparrSync
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
             : MonitoringBulkJob.SummaryOf(
                 run, batch.Kind, batch.Verb, acting.AlreadyInThatState, acting.Linking.Summary);
+        if (acting.GoneChoice is { } gone)
+        {
+            summary += " " + RunRefusal.SentenceFor(gone);
+        }
+
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
@@ -101,6 +107,10 @@ public sealed partial class WhisparrSync
         internal BatchTarget Target { get; } = new(checkedAddress);
 
         internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
+
+        // The choice an add named that the instance no longer has, or null where every add could be
+        // composed. Each entity's unit carries only its own outcome.
+        internal Refusal? GoneChoice { get; private set; }
 
         // Entities that needed no change, which their units report as succeeded.
         internal int AlreadyInThatState { get; private set; }
@@ -187,6 +197,11 @@ public sealed partial class WhisparrSync
             if (alreadyInThatState)
             {
                 AlreadyInThatState++;
+            }
+
+            if (view.GoneChoice is { } gone)
+            {
+                GoneChoice = new Refusal(view.Refusal, gone);
             }
 
             if (batch.Verb == MonitorBulkVerb.Monitor
@@ -350,7 +365,7 @@ public sealed partial class WhisparrSync
         }
 
         // One reason is stated beside the sum, so two different ones leave none.
-        private static MonitorRefusalKind ReasonFor(MissingBulkRun before, MissingBulkRun run)
+        private static Refusal ReasonFor(MissingBulkRun before, MissingBulkRun run)
             => (before.NotAdded, run.NotAdded) switch
             {
                 (0, _) => run.Refusal,

@@ -1,13 +1,15 @@
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-internal sealed record AddDefaultsResolution(AddDefaults? Defaults, MonitorRefusalKind Refusal)
+internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refusal)
 {
-    internal static AddDefaultsResolution Refused(MonitorRefusalKind refusal) => new(null, refusal);
+    internal static AddDefaultsResolution Refused(Refusal refusal) => new(null, refusal);
 
     internal static AddDefaultsResolution At(AddDefaults defaults)
         => new(defaults, MonitorRefusalKind.None);
@@ -68,15 +70,38 @@ internal static class AddDefaultsProjector
         return shared;
     }
 
-    internal static AddDefaultsResolution From(string? qualityProfiles, string? rootFolders)
+    // A choice the instance no longer has is refused rather than replaced by the first one offered:
+    // another profile can download the wrong quality with nothing to show it.
+    internal static RunWideResolution From(
+        string? qualityProfiles, string? rootFolders, AddChoices chosen)
     {
-        if (AddChoiceProjector.DefaultQualityProfileIn(qualityProfiles) is not { } profile)
+        if (AddChoiceProjector.DefaultQualityProfileIn(qualityProfiles) is not { } firstProfile)
         {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
+            return RunWideResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        return AddChoiceProjector.DefaultRootFolderIn(rootFolders) is { } rootFolder
-            ? AddDefaultsResolution.At(new AddDefaults(profile.Id, rootFolder))
-            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
+        if (AddChoiceProjector.DefaultRootFolderIn(rootFolders) is not { } firstRootFolder)
+        {
+            return RunWideResolution.Refused(MonitorRefusalKind.NoRootFolder);
+        }
+
+        if (chosen.QualityProfile is { } profile
+            && AddChoiceProjector.QualityProfilesIn(qualityProfiles)?.Any(held => held.Id == profile.Id) != true)
+        {
+            return RunWideResolution.Refused(
+                new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, profile.Name));
+        }
+
+        var profileId = chosen.QualityProfile?.Id ?? firstProfile.Id;
+        if (chosen.RootFolder is not { } rootFolder)
+        {
+            return RunWideResolution.At(new RunWideAdd(profileId, firstRootFolder));
+        }
+
+        // The instance's own spelling is the one an add names.
+        var held = AddChoiceProjector.RootFoldersIn(rootFolders)?.FirstOrDefault(offered =>
+            ImportRootRefusals.NormaliseRoot(offered.Path) == ImportRootRefusals.NormaliseRoot(rootFolder));
+        return RunWideResolution.At(
+            new RunWideAdd(profileId, held?.Path ?? rootFolder, RootFolderIsGone: held is null));
     }
 }

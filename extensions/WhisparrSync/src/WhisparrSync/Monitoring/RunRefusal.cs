@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Monitoring;
 
@@ -10,8 +11,8 @@ internal static class RunRefusal
 
     // Every member a run can be refused with is named, so one added without a sentence throws rather
     // than arriving under another's.
-    internal static string SentenceFor(MonitorRefusalKind refusal)
-        => refusal switch
+    internal static string SentenceFor(Refusal refusal)
+        => refusal.Kind switch
         {
             MonitorRefusalKind.NotConfigured
                 => "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
@@ -23,6 +24,12 @@ internal static class RunRefusal
                 => "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
             MonitorRefusalKind.NoRootFolder
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
+            MonitorRefusalKind.ChosenQualityProfileGone
+                => $"{refusal.GoneChoice} is no longer in Whisparr. Choose another quality profile in "
+                    + "Settings → Extensions → Whisparr Sync.",
+            MonitorRefusalKind.ChosenRootFolderGone
+                => $"{refusal.GoneChoice} is no longer a root folder in Whisparr. Choose another in "
+                    + "Settings → Extensions → Whisparr Sync.",
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 or MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => "Cove does not know the video folder's path in Whisparr. Enter it under \"Connection\" in "
@@ -37,6 +44,6 @@ internal static class RunRefusal
             MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
             _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal has no run sentence written down for it."),
+                nameof(refusal), refusal.Kind, "This refusal has no run sentence written down for it."),
         };
 }

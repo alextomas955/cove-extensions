@@ -114,7 +114,9 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal)));
+            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal.Kind))
+                with
+            { GoneChoice = defaults.Refusal.GoneChoice });
         }
 
         var added = await ContainedAsync(
@@ -351,6 +353,9 @@ public sealed partial class WhisparrSync
                 => MissingSceneActionRefusal.NoAgreedRootForThisEntity,
             MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => MissingSceneActionRefusal.NoRootFolderInThisLibraryPath,
+            MonitorRefusalKind.ChosenQualityProfileGone
+                => MissingSceneActionRefusal.ChosenQualityProfileGone,
+            MonitorRefusalKind.ChosenRootFolderGone => MissingSceneActionRefusal.ChosenRootFolderGone,
             MonitorRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
             MonitorRefusalKind.InstanceRefused => MissingSceneActionRefusal.InstanceRefused,
             MonitorRefusalKind.AnswerTooLargeToRead => MissingSceneActionRefusal.AnswerTooLargeToRead,

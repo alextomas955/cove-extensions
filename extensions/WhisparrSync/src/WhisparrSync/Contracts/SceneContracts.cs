@@ -75,6 +75,12 @@ public enum SceneRefusalKind
     /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
     NoRootFolderInThisLibraryPath,
 
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
+
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
     /// A legitimate answer rather than a failure: the instance reported an absence instead of
@@ -173,9 +179,13 @@ public sealed record SceneBatchRequest(
 /// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
 /// queue.
 /// </para>
+/// <para>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record SceneActionResult(
-    SceneRefusalKind Refusal, bool SearchIsWithWhisparr);
+    SceneRefusalKind Refusal, bool SearchIsWithWhisparr, string? GoneChoice = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>

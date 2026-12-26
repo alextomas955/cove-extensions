@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -55,8 +57,7 @@ public sealed partial class WhisparrSync
 
         var monitored = verb == MissingBulkVerb.Monitor;
         var adding = monitored
-            ? await ComposeSceneAddAsync(
-                    owningKind, owningId, monitored: true, target, services, runCt)
+            ? await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
                 .ConfigureAwait(false)
             : null;
 
@@ -87,7 +88,7 @@ public sealed partial class WhisparrSync
                 }
 
                 return adding.Add is { } add
-                    ? Offered(await add(providerSceneId, EntityPlacement.Nowhere, markCt).ConfigureAwait(false))
+                    ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
                     : SceneRegistration.NotAdded;
             }
 
@@ -165,58 +166,61 @@ public sealed partial class WhisparrSync
 
     // Add is null where no add could be composed, and Refusal says why.
     private sealed record SceneAdding(
-        Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>>? Add,
-        MonitorRefusalKind Refusal);
+        Func<string, CancellationToken, Task<SyncRegistration>>? Add, Refusal Refusal);
 
-    // Monitored is a scene a reader asked for by name, and its caller answers for the exclusion list.
-    // Unmonitored is one of the scenes the library holds, which is left out where a person excluded it.
+    // For a scene a reader asked for by name, whose caller answers for the exclusion list.
+    //
+    // Composed once for the run rather than once per scene. The agreement is cached per library root,
+    // but a per-scene composition would still repeat the counts for every scene in a page.
     private async Task<SceneAdding> ComposeSceneAddAsync(
-        WhisparrEntityKind? owningKind,
+        WhisparrEntityKind owningKind,
         int owningId,
-        bool monitored,
         MonitoringTarget target,
         IServiceProvider services,
         CancellationToken runCt)
     {
-        // Composed once for the run rather than once per scene. The agreement is cached per library
-        // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        //
-        // A pass naming no owning entity keeps the run-wide root: the library-wide scene pass offers
-        // every scene the library holds, and there is no one entity to derive a root from.
         var defaults = await ReadAddDefaultsAsync(
                 target,
                 _log,
-                owningKind is { } owning
-                    ? EntityRootIn(services, target, FilesOfEntity(owning, owningId))
-                    : null,
+                EntityRootIn(services, target, FilesOfEntity(owningKind, owningId)),
                 runCt)
             .ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
-        {
-            return new SceneAdding(null, defaults.Refusal);
-        }
 
-        // The root and the folder travel per call rather than being fixed for the run: a library
-        // spread over several volumes needs each scene registered on the one holding its own files,
-        // because a hard link cannot cross a filesystem and the import copies the bytes instead,
-        // and the folder is one entity's own.
-        return new SceneAdding(
-            monitored
-                ? async (providerSceneId, placement, markCt) => SyncRegistration.Offered(
+        return defaults.Defaults is { } composeWith
+            ? new SceneAdding(
+                async (providerSceneId, markCt) => SyncRegistration.Offered(
                     await ContainedAsync(
                             () => AddPastDateGateAsync(
-                                target.Instance,
-                                providerSceneId,
-                                monitored: true,
-                                At(composeWith, placement),
-                                markCt),
+                                target.Instance, providerSceneId, monitored: true, composeWith, markCt),
                             target,
                             _log,
                             markCt)
-                        .ConfigureAwait(false))
-                : (providerSceneId, placement, markCt) => AddOwnedSceneAsync(
-                    target, providerSceneId, At(composeWith, placement), markCt),
-            MonitorRefusalKind.None);
+                        .ConfigureAwait(false)),
+                MonitorRefusalKind.None)
+            : new SceneAdding(null, defaults.Refusal);
+    }
+
+    // The scenes the library holds are offered at the placement their own files settle: a library
+    // spread over several volumes needs each scene registered on the one holding its files, because a
+    // hard link cannot cross a filesystem and the import copies the bytes instead.
+    //
+    // A scene nothing settled a root for takes the run-wide one. Where that one was chosen and is
+    // gone, that scene is sent nothing and the rest of the library is still offered.
+    private Task<SyncRegistration> AddPlacedSceneAsync(
+        MonitoringTarget target,
+        string foreignId,
+        RunWideAdd runWide,
+        EntityPlacement placement,
+        CancellationToken ct)
+    {
+        var defaults = placement.RootFolderPath is { } settled
+            ? AddDefaultsResolution.At(runWide.At(settled))
+            : runWide.WhereNoFileDecides();
+
+        return defaults.Defaults is { } composeWith
+            ? AddOwnedSceneAsync(
+                target, foreignId, composeWith with { EntityFolderPath = placement.EntityFolderPath }, ct)
+            : Task.FromResult(SyncRegistration.NotAdded(defaults.Refusal));
     }
 
     // An add Whisparr accepts takes the scene off its exclusion list, so a scene a person excluded is
@@ -286,13 +290,4 @@ public sealed partial class WhisparrSync
             ? await instance.AddSceneAsync(foreignId, monitored, defaults, ct).ConfigureAwait(false)
             : answered;
     }
-
-    // A member the placement left unsettled keeps the run-wide value, so a scene nothing settled a
-    // root or a folder for registers exactly as it did before either existed.
-    private static AddDefaults At(AddDefaults runWide, EntityPlacement placement)
-        => runWide with
-        {
-            RootFolderPath = placement.RootFolderPath ?? runWide.RootFolderPath,
-            EntityFolderPath = placement.EntityFolderPath,
-        };
 }

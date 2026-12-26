@@ -56,6 +56,12 @@ public enum MissingTrackOutcome
     /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
     NoRootFolderInThisLibraryPath,
 
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
+
     /// <summary>The add was sent and the instance refused it.</summary>
     Refused,
 
@@ -72,7 +78,11 @@ public enum MissingTrackOutcome
 }
 
 /// <summary>What the add answered.</summary>
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome);
+/// <remarks>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other outcome.
+/// </remarks>
+public sealed record MissingTrackResult(MissingTrackOutcome Outcome, string? GoneChoice = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -220,6 +230,12 @@ public enum MissingSceneActionRefusal
     /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
     NoRootFolderInThisLibraryPath,
 
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
+
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
     /// A legitimate answer rather than a failure: the instance reported an absence instead of
@@ -348,8 +364,12 @@ public sealed record MissingPageView(
 public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
+/// <remarks>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other refusal.
+/// </remarks>
 public sealed record MissingSceneActionResult(
-    MissingSceneState State, MissingSceneActionRefusal Refusal);
+    MissingSceneState State, MissingSceneActionRefusal Refusal, string? GoneChoice = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

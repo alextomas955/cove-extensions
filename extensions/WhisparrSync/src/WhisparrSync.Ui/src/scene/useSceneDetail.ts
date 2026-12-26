@@ -44,6 +44,8 @@ export interface SceneDetail {
    */
   readonly actionFailed: boolean;
   readonly actionRefusal: SceneRefusalKind | null;
+  /** The stored choice that refusal names, or null where it names none. */
+  readonly actionGoneChoice: string | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
   /** The last verb came after the last Link my file press and after what that press started. */
@@ -173,6 +175,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // again.
     actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
     actionRefusal: own?.data?.refusal ?? null,
+    actionGoneChoice: own?.data?.goneChoice ?? null,
     searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
     verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {

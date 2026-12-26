@@ -159,6 +159,7 @@ function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
     state: "statusUnknown",
     failed: false,
     refusal: null,
+    goneChoice: null,
     source: null,
     searchIsWithWhisparr: false,
     ...over,
@@ -206,6 +207,14 @@ describe("the line after a press", () => {
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
     ["noRootFolderInThisLibraryPath", NO_AGREED_ROOT_FOR_THIS_ENTITY],
+    [
+      "chosenQualityProfileGone",
+      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    ],
+    [
+      "chosenRootFolderGone",
+      "Any 1080p is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+    ],
     ["whisparrHasNoEntryForScene", null],
     ["whisparrAlreadyHoldsThisScene", null],
     ["whisparrIsNotMonitoringThisScene", null],
@@ -214,7 +223,7 @@ describe("the line after a press", () => {
     ["sceneIsAlreadyExcluded", null],
     ["sceneIsAlreadyInThatState", null],
   ])("states a %s refusal as %j", (refusal, sentence) => {
-    expect(actionLine(pressed({ refusal }))).toEqual(
+    expect(actionLine(pressed({ refusal, goneChoice: "Any 1080p" }))).toEqual(
       sentence === null ? null : { sentence, failed: true },
     );
   });

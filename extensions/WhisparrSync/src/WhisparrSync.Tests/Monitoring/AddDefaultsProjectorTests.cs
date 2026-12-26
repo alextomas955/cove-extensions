@@ -1,5 +1,8 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -23,6 +26,8 @@ public sealed class AddDefaultsProjectorTests
 
     private const string EmptyList = "[]";
 
+    private const string TwoRootFolders = """[{"id":1,"path":"/config/library"},{"id":2,"path":"/films/"}]""";
+
     private const string SceneOnTheProvider = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
     // A fresh instance is exactly this case, and an add then answers a conflict carrying a full
@@ -30,10 +35,10 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void AnEmptyRootFolderListRefusesAndComposesNothing()
     {
-        var resolved = AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList);
+        var resolved = Offered(MonitorHost.UnsortedProfiles, EmptyList);
 
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoRootFolder, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     // The order between the two stops is a decision: the user reads one sentence, and it names the
@@ -41,10 +46,10 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void BothListsEmptyAnswersTheProfileStopBecauseAProfileIsTheEarlierOne()
     {
-        var resolved = AddDefaultsProjector.From(EmptyList, EmptyList);
+        var resolved = Offered(EmptyList, EmptyList);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     // The fixture is ordered so the candidate answers differ: first as received is 4, lowest id is
@@ -52,17 +57,17 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void TheProfileTakenIsTheFirstOfferedAndNotTheLowestIdAndNotTheFirstByName()
     {
-        var asReceived = AddDefaultsProjector.From(
+        var asReceived = Offered(
             MonitorHost.UnsortedProfiles, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal);
-        Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
+        Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
+        Assert.Equal(4, asReceived.Add?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
-        var reversed = AddDefaultsProjector.From(SortedProfiles, MonitorHost.OneRootFolder);
+        var reversed = Offered(SortedProfiles, MonitorHost.OneRootFolder);
 
-        Assert.Equal(1, reversed.Defaults?.QualityProfileId);
+        Assert.Equal(1, reversed.Add?.QualityProfileId);
     }
 
     // A scene a refresh creates inherits its studio's own profile, so nothing here chooses a
@@ -70,12 +75,12 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void AFirstProfileThatIsAlsoTheStudiosOwnYieldsExactlyThatOneIdAndNoAmbiguity()
     {
-        var resolved = AddDefaultsProjector.From(
+        var resolved = Offered(
             StudiosOwnProfileOffered, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
-        Assert.Equal(7, resolved.Defaults?.QualityProfileId);
-        Assert.Equal("/config/library", resolved.Defaults?.RootFolderPath);
+        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
+        Assert.Equal(7, resolved.Add?.QualityProfileId);
+        Assert.Equal("/config/library", resolved.Add?.RootFolder);
     }
 
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
@@ -89,10 +94,10 @@ public sealed class AddDefaultsProjectorTests
     [InlineData("""[{"id":"4","name":"Any"}]""")]
     public void NoCompositionEverCarriesAProfileIdBelowOne(string offered)
     {
-        var resolved = AddDefaultsProjector.From(offered, MonitorHost.OneRootFolder);
+        var resolved = Offered(offered, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     [Theory]
@@ -107,7 +112,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(offered, MonitorHost.OneRootFolder).Refusal);
+            Offered(offered, MonitorHost.OneRootFolder).Refusal.Kind);
     }
 
     [Theory]
@@ -122,8 +127,60 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, offered).Refusal);
+            Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
     }
+
+    // The path is matched as Cove compares paths and sent as the instance spells it, because the
+    // instance takes an add only at exactly one of its own.
+    [Theory]
+    [InlineData("/films")]
+    [InlineData("/films/")]
+    public void TheChosenProfileAndRootFolderAreTakenOverTheFirstOffered(string rootFolder)
+    {
+        var resolved = AddDefaultsProjector.From(
+            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(1, rootFolder));
+
+        Assert.Equal(new RunWideAdd(1, "/films/"), resolved.Add);
+    }
+
+    [Fact]
+    public void AChosenProfileThatIsNotOfferedIsRefusedByNameAndNotReplaced()
+    {
+        var resolved = AddDefaultsProjector.From(
+            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(7, null));
+
+        Assert.Equal(new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, "HD Films"), resolved.Refusal);
+        Assert.Null(resolved.Add);
+    }
+
+    // Whether an add needs it is decided by the files of what is added.
+    [Fact]
+    public void AChosenRootFolderThatIsNotOfferedIsCarriedAsGone()
+    {
+        var resolved = AddDefaultsProjector.From(
+            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(1, "/gone"));
+
+        Assert.Equal(new RunWideAdd(1, "/gone", RootFolderIsGone: true), resolved.Add);
+    }
+
+    // An instance that offers nothing is a different fact from one that dropped a chosen value.
+    [Fact]
+    public void AnEmptyListIsTheSameStopWhateverWasChosen()
+    {
+        Assert.Equal(
+            MonitorRefusalKind.NoQualityProfile,
+            AddDefaultsProjector.From(EmptyList, TwoRootFolders, Chosen(1, "/films")).Refusal.Kind);
+        Assert.Equal(
+            MonitorRefusalKind.NoRootFolder,
+            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, Chosen(1, "/films"))
+                .Refusal.Kind);
+    }
+
+    private static AddChoices Chosen(int profileId, string? rootFolder)
+        => new(new ChosenQualityProfile { Id = profileId, Name = "HD Films" }, rootFolder);
+
+    private static RunWideResolution Offered(string? profiles, string? rootFolders)
+        => AddDefaultsProjector.From(profiles, rootFolders, new AddChoices(null, null));
 
     // The control the two emptiness assertions below rest on: this double does record what acted.
     // The add's own arguments are read back, because a count would hold for a call carrying the

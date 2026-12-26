@@ -23,6 +23,8 @@ import {
   CHANGE_DID_NOT_FINISH,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHANGE_WAS_REFUSED,
+  CHOSEN_QUALITY_PROFILE_GONE,
+  CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
@@ -34,6 +36,7 @@ import {
   METADATA_SOURCE_NOT_READ,
   monitoredScopeResult,
   monitorSelectionTitle,
+  namingTheChoice,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   callerMayNotRead,
@@ -185,6 +188,9 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  // describeMonitorRefusal states these two with the name the answer carries.
+  chosenQualityProfileGone: null,
+  chosenRootFolderGone: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -254,6 +260,8 @@ export type MonitorActionRoute =
  */
 export interface MonitorActionAnswer {
   readonly refusal: MonitorRefusalKind;
+  /** The stored choice a refusal names. Only a route that adds answers one. */
+  readonly goneChoice?: string | null;
   readonly jobId?: string | null;
   /** These three are answered by the routes that change the entity directly, with its view. */
   readonly present?: boolean | null;
@@ -302,11 +310,12 @@ const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL)
 /**
  * How a refusal reads, or null where nothing was refused.
  *
+ * @param answer the refusal, and the stored choice it names where it names one
  * @param about the entity the refusal is about, and the source its answer named
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 function describeMonitorRefusal(
-  kind: MonitorRefusalKind,
+  { refusal: kind, goneChoice }: Pick<MonitorActionAnswer, "refusal" | "goneChoice">,
   about: Pick<EntityMonitoringView, "kind" | "source">,
   after: "read" | "action",
 ): string | null {
@@ -319,6 +328,10 @@ function describeMonitorRefusal(
       return severalLinksFromTheInstanceSource(about.kind, about.source);
     case "instanceRefused":
       return after === "read" ? WHISPARR_REFUSED_THE_READ : REFUSALS[kind];
+    case "chosenQualityProfileGone":
+      return namingTheChoice(CHOSEN_QUALITY_PROFILE_GONE, goneChoice);
+    case "chosenRootFolderGone":
+      return namingTheChoice(CHOSEN_ROOT_FOLDER_GONE, goneChoice);
     default:
       return REFUSALS[kind];
   }
@@ -440,7 +453,7 @@ export function controlNotice({
   if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
   if (answered === null) return null;
 
-  const refused = describeMonitorRefusal(answered.answer.refusal, about, "action");
+  const refused = describeMonitorRefusal(answered.answer, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
 
   // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read
@@ -507,7 +520,7 @@ export function monitorMenu(
 ): MonitorMenu {
   // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
   // item can be offered against it.
-  const refused = describeMonitorRefusal(view.refusal, view, "read");
+  const refused = describeMonitorRefusal(view, view, "read");
   if (refused !== null) return refusedMenu(view.refusal, refused, setupReason);
 
   if (!canChange) {

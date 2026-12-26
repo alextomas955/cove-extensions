@@ -331,6 +331,22 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
 
+/** Whisparr no longer has the quality profile the settings name. `namingTheChoice` fills the name. */
+export const CHOSEN_QUALITY_PROFILE_GONE = `{choice} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
+
+/** Whisparr no longer has the root folder the settings name. `namingTheChoice` fills the path. */
+export const CHOSEN_ROOT_FOLDER_GONE = `{choice} is no longer a root folder in Whisparr. Choose another in ${SETTINGS_PATH}.`;
+
+/**
+ * Fills the `{choice}` slot of a sentence that has one.
+ *
+ * @param goneChoice the name or path the refused answer carries
+ */
+export function namingTheChoice(sentence: string, goneChoice: string | null | undefined): string {
+  // A function, because a replacement string gives `$` a meaning and a folder name can hold one.
+  return sentence.replace("{choice}", () => goneChoice ?? "");
+}
+
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR =
   "Cove could not reach Whisparr. Check that Whisparr is running.";

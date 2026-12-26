@@ -5,11 +5,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -70,7 +71,8 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
         if (resolved.Aiming is null)
         {
-            return TypedResults.Ok(new AddAllMissingEnqueued(null, resolved.Refusal));
+            return TypedResults.Ok(
+                new AddAllMissingEnqueued(null, resolved.Refusal.Kind, resolved.Refusal.GoneChoice));
         }
 
         return TypedResults.Accepted(
@@ -82,7 +84,7 @@ public sealed partial class WhisparrSync
 
     // Aiming is null on a refusal, and Refusal then says why.
     private sealed record AddAllMissingResolution(
-        AddAllMissingAiming? Aiming, MonitorRefusalKind Refusal);
+        AddAllMissingAiming? Aiming, Refusal Refusal);
 
     // Reached from the route and again when the run starts, minutes apart. The values it reads are
     // the instance's own and may change in between, so both paths resolve through this one method.
@@ -91,7 +93,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget target,
         IEntityIdentityPort identities,
-        Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         if (target.Source is not { } source)

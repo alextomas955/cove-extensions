@@ -40,8 +40,8 @@ function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailV
   return sceneDetail({ state: "monitored", ...overrides });
 }
 
-function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return { refusal: "none", searchIsWithWhisparr: false, ...overrides };
+function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneActionResult> {
+  return { refusal: "none", searchIsWithWhisparr: false, goneChoice: null, ...overrides };
 }
 
 async function mount(
@@ -553,6 +553,23 @@ test("a verb holds every control until it is answered, then the scene is read ba
   } finally {
     stop();
   }
+});
+
+test("an add refused because the chosen quality profile is gone names that profile", async () => {
+  onRoute(
+    "POST",
+    "scene/1/add",
+    answer({ refusal: "chosenQualityProfileGone", goneChoice: "Any 1080p" }),
+  );
+  await mount(view({ state: "notAdded" }));
+
+  await userEvent.setup().click(control("Add to Whisparr"));
+
+  await waitFor(() => {
+    expect(document.body.textContent).toContain(
+      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    );
+  });
 });
 
 test.each([

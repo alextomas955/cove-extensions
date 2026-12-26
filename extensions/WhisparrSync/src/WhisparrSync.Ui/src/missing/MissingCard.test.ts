@@ -32,6 +32,7 @@ const AT_REST: CardActionState = {
   inFlight: null,
   optimistic: null,
   refusal: null,
+  goneChoice: null,
   failed: false,
   searchSent: false,
 };

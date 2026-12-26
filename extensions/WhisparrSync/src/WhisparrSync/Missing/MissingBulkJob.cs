@@ -4,6 +4,7 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
@@ -41,9 +42,9 @@ internal enum MissingBulkRunOutcome
 // a Mark, Refusal says why a scene the instance holds no row for cannot be added.
 internal sealed record SceneMarking(
     Func<string, CancellationToken, Task<SceneRegistration>>? Mark,
-    MonitorRefusalKind Refusal = MonitorRefusalKind.None)
+    Refusal Refusal = default)
 {
-    internal static SceneMarking NotStarted(MonitorRefusalKind refusal) => new(null, refusal);
+    internal static SceneMarking NotStarted(Refusal refusal) => new(null, refusal);
 }
 
 // Counts only: a member listing the identifiers would grow with the selection. Refusal is why the run
@@ -58,17 +59,17 @@ internal sealed record MissingBulkRun(
     int Unanswered = 0,
     int NotHeld = 0,
     int NotAdded = 0,
-    MonitorRefusalKind Refusal = MonitorRefusalKind.None)
+    Refusal Refusal = default)
 {
     internal int Failed => Refused + Unanswered + NotAdded;
 
-    internal static MissingBulkRun NotStarted(MonitorRefusalKind refusal)
+    internal static MissingBulkRun NotStarted(Refusal refusal)
         => new(MissingBulkRunOutcome.NotStarted, Refusal: refusal);
 }
 
 // The counts one marking run keeps and the rule that reads its outcome off them, shared by the
 // selection run and the whole-catalogue run because both report through one result type.
-internal sealed class MissingBulkTally(MonitorRefusalKind addRefusal)
+internal sealed class MissingBulkTally(Refusal addRefusal)
 {
     private readonly RegistrationTally _counts = new();
     private int _offered;
@@ -188,7 +189,7 @@ public static class MissingBulkJob
                 (run.Unanswered, SummaryCounts.NoAnswer),
                 (run.NotAdded, "not added to Whisparr"))
             + ending + "."
-            + (run.NotAdded > 0 && run.Refusal is not MonitorRefusalKind.None
+            + (run.NotAdded > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
     }

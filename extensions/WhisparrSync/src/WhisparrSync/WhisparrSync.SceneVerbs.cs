@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
-            return ActionRefused(SceneRefusalFor(defaults.Refusal));
+            return ActionRefused(defaults.Refusal);
         }
 
         var added = await ContainedAsync(

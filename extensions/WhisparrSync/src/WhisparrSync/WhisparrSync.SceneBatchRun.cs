@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -41,12 +42,16 @@ public sealed partial class WhisparrSync
         // Read on the first scene an exclude reaches, and kept for the rest.
         IReadOnlyDictionary<string, WhisparrHeldCard>? held = null;
 
+        // The choice an add named that the instance no longer has. Each scene's unit carries only its
+        // own outcome, so the summary says it once.
+        Refusal? goneChoice = null;
+
         var run = await SceneBatchJob.RunAsync(
                 coveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
             .ConfigureAwait(false);
 
         // Set after the last unit, so the host shows this line rather than its own unit tally.
-        var summary = SceneBatchJob.SummaryOf(run, verb);
+        var summary = SceneBatchJob.SummaryOf(run, verb, goneChoice);
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
@@ -137,7 +142,18 @@ public sealed partial class WhisparrSync
                     $"{verb} is not a verb the scene selection carries."),
             };
 
+            goneChoice = GoneChoiceIn(acted) ?? goneChoice;
             return acted.Refusal;
         }
     }
+
+    private static Refusal? GoneChoiceIn(SceneActionResult acted)
+        => acted.Refusal switch
+        {
+            SceneRefusalKind.ChosenQualityProfileGone
+                => new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, acted.GoneChoice),
+            SceneRefusalKind.ChosenRootFolderGone
+                => new Refusal(MonitorRefusalKind.ChosenRootFolderGone, acted.GoneChoice),
+            _ => null,
+        };
 }

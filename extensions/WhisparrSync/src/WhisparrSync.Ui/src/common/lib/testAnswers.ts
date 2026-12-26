@@ -101,6 +101,8 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   webAddress: "",
   linkAfterScan: false,
   performersInWhisparr: "inScenesYouOwn",
+  qualityProfile: null,
+  rootFolder: null,
 };
 
 export const CONNECTED: ConnectionTestView = {
@@ -182,6 +184,7 @@ export function monitoringView(
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
+    goneChoice: null,
     ...overrides,
   };
 }

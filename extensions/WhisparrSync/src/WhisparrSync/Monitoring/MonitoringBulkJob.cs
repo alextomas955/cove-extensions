@@ -272,6 +272,8 @@ public static class MonitoringBulkJob
                 or MonitorRefusalKind.NoRootFolder
                 or MonitorRefusalKind.NoAgreedRootForThisEntity
                 or MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                or MonitorRefusalKind.ChosenQualityProfileGone
+                or MonitorRefusalKind.ChosenRootFolderGone
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),

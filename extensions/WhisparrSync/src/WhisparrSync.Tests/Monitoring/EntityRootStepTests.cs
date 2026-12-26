@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -18,7 +19,7 @@ public sealed class EntityRootStepTests
 
     private static readonly string[] BothRoots = [FirstRoot, SecondRoot];
 
-    private static readonly AddDefaults RunWide = new(4, "/config/library");
+    private static readonly RunWideAdd RunWide = new(4, "/config/library");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -71,8 +72,8 @@ public sealed class EntityRootStepTests
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = 0, [SecondRoot] = 0 }, asked);
 
-        Assert.Same(RunWide, resolved.Defaults);
-        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
+        Assert.Equal(new AddDefaults(4, "/config/library"), resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
         Assert.Empty(asked);
     }
 
@@ -81,7 +82,7 @@ public sealed class EntityRootStepTests
     {
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolderPath],
+            [RunWide.RootFolder],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
@@ -89,7 +90,7 @@ public sealed class EntityRootStepTests
             TestCt);
 
         Assert.Null(resolved.Defaults);
-        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal);
+        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal.Kind);
     }
 
     // The library root /library is /mnt/data on the instance. The instance lists /elsewhere first, so
@@ -132,8 +133,40 @@ public sealed class EntityRootStepTests
             expected is null
                 ? MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 : MonitorRefusalKind.None,
-            resolved.Refusal);
+            resolved.Refusal.Kind);
     }
+
+    // Nothing decides between the root folders inside the library root where none of them holds a file,
+    // so the run-wide one is taken if it is one of them.
+    [Theory]
+    [InlineData("/mnt/data/series", "/mnt/data/series")]
+    [InlineData("/elsewhere", "/mnt/data/films")]
+    public async Task WhereNoRootFolderHoldsAFileTheRunWideOneIsTakenIfItIsInsideTheLibraryRoot(
+        string runWide, string expected)
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(new RunWideAdd(4, runWide));
+
+        Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
+    }
+
+    // The files name a root folder of their own, so the add does not need the chosen one.
+    [Fact]
+    public async Task AChosenRootFolderThatIsGoneDoesNotStopAnEntityWithFiles()
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(
+            new RunWideAdd(4, "/gone", RootFolderIsGone: true));
+
+        Assert.Equal(new AddDefaults(4, "/mnt/data/films"), resolved.Defaults);
+    }
+
+    private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(RunWideAdd runWide)
+        => EntityRootStep.ComposeAsync(
+            runWide,
+            ["/elsewhere", "/mnt/data/films", "/mnt/data/series"],
+            ["/library"],
+            (folder, _, _) => Task.FromResult(folder == "/library" ? 3 : 0),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/mnt/data", null, coveRoot, [])),
+            TestCt);
 
     // That library root as the instance spells it.
     private static string Agreed(string coveRoot)
@@ -144,7 +177,7 @@ public sealed class EntityRootStepTests
         Dictionary<string, int> counts, List<string> asked)
         => EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolderPath, Agreed(FirstRoot), Agreed(SecondRoot)],
+            [RunWide.RootFolder, Agreed(FirstRoot), Agreed(SecondRoot)],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>

@@ -15,6 +15,8 @@ import {
   callerMayNotReach,
   callerMayNotRead,
   CHANGE_DID_NOT_FINISH,
+  CHOSEN_QUALITY_PROFILE_GONE,
+  CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
   DOWNLOAD_REASON_IS_IN_WHISPARR,
@@ -23,6 +25,7 @@ import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
+  namingTheChoice,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
@@ -190,6 +193,8 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   instanceOffersNoRootFolder: null,
   noAgreedRootForThisEntity: null,
   noRootFolderInThisLibraryPath: null,
+  chosenQualityProfileGone: null,
+  chosenRootFolderGone: null,
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -215,6 +220,8 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   instanceOffersNoRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
+  chosenRootFolderGone: CHOSEN_ROOT_FOLDER_GONE,
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -268,6 +275,8 @@ export interface SceneActionOutcome {
   /** The last verb produced no answer at all. */
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
+  /** The stored choice the refusal names, or null where it names none. */
+  readonly goneChoice: string | null;
   readonly source: MetadataSource | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
@@ -287,7 +296,9 @@ export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
     action.verb === "exclude" && action.refusal === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
       : verbRefusal(action.refusal, action.source);
-  if (refused !== null) return { sentence: refused, failed: true };
+  if (refused !== null) {
+    return { sentence: namingTheChoice(refused, action.goneChoice), failed: true };
+  }
   if (action.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false };
   }

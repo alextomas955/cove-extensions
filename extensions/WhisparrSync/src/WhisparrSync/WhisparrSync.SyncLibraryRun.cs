@@ -76,10 +76,8 @@ public sealed partial class WhisparrSync
 
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
-            var adding = await ComposeSceneAddAsync(
-                    owningKind: null, owningId: 0, monitored: false, reached, services, runCt)
-                .ConfigureAwait(false);
-            if (adding.Add is not { } register)
+            var (adding, _) = await ReadRunWideAddAsync(reached, _log, runCt).ConfigureAwait(false);
+            if (adding.Add is not { } runWide)
             {
                 throw NothingAdded(adding.Refusal, progress);
             }
@@ -97,7 +95,8 @@ public sealed partial class WhisparrSync
                         return SyncRegistration.HeldAs(held);
                     }
 
-                    return await register(identity, placement, sceneCt).ConfigureAwait(false);
+                    return await AddPlacedSceneAsync(reached, identity, runWide, placement, sceneCt)
+                        .ConfigureAwait(false);
                 },
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),

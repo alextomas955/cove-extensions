@@ -56,6 +56,57 @@ public sealed class SettingsEndpointTests : IDisposable
         Assert.Null(view.Connection.LastReachableAtUtc);
     }
 
+    [Fact]
+    public async Task AChosenProfileAndRootFolderAreKeptUntilASaveClearsThem()
+    {
+        var (_, options) = await SeededAsync();
+        _tables.Holding(StoredAddress, StoredKey);
+        var films = new QualityProfileChoice(7, "HD Films");
+
+        var before = await ReadAsync(options, Configure());
+        Assert.Null(before.QualityProfile);
+        Assert.Null(before.RootFolder);
+
+        var chosen = await SaveAsync(options, new(null, QualityProfile: films, RootFolder: "/films/"));
+        Assert.Equal(films, chosen.QualityProfile);
+        Assert.Equal("/films/", chosen.RootFolder);
+
+        // A save from another part of the page names neither, and the connection form can be saved
+        // with the address unchanged.
+        await SaveAsync(options, new(null, UpgradeBehavior: UpgradeBehavior.Replace));
+        await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Keep, null));
+        var kept = await ReadAsync(options, Configure());
+        Assert.Equal(films, kept.QualityProfile);
+        Assert.Equal("/films/", kept.RootFolder);
+        Assert.Equal("5.0.0.320", kept.Connection.RecordedVersion);
+
+        var profileCleared = await SaveAsync(options, new(null, QualityProfile: new(0, "")));
+        Assert.Null(profileCleared.QualityProfile);
+        Assert.Equal("/films/", profileCleared.RootFolder);
+
+        Assert.Null((await SaveAsync(options, new(null, RootFolder: ""))).RootFolder);
+    }
+
+    // Both name something in the instance the old address reached, the ones in the same save too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveThatMovesTheAddressClearsTheChosenProfileAndRootFolder(bool namedInTheSameSave)
+    {
+        var (_, options) = await SeededAsync();
+        _tables.Holding(StoredAddress, StoredKey);
+        var films = new QualityProfileChoice(7, "HD Films");
+        await SaveAsync(options, new(null, QualityProfile: films, RootFolder: "/films"));
+        var moving = Saving("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null);
+
+        var view = await SaveAsync(
+            options,
+            namedInTheSameSave ? moving with { QualityProfile = films, RootFolder = "/films" } : moving);
+
+        Assert.Null(view.QualityProfile);
+        Assert.Null(view.RootFolder);
+    }
+
     // The next request to the new address would carry the key, and whoever may save settings cannot
     // read it.
     [Theory]

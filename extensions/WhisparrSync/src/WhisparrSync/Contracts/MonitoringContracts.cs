@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
 using WhisparrSync.Identity;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Contracts;
 
@@ -68,7 +69,14 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// would be a number read before the run had offered anything.
 /// </para>
 /// </remarks>
-public sealed record AddAllMissingEnqueued(string? JobId, MonitorRefusalKind Refusal);
+/// <param name="JobId">The run that started, or null on a refusal.</param>
+/// <param name="Refusal">Why no run started.</param>
+/// <param name="GoneChoice">
+/// The name of the chosen quality profile, or the path of the chosen root folder, that the instance
+/// no longer has. Null beside every other refusal.
+/// </param>
+public sealed record AddAllMissingEnqueued(
+    string? JobId, MonitorRefusalKind Refusal, string? GoneChoice = null);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
 /// <remarks>
@@ -243,6 +251,18 @@ public enum MonitorRefusalKind
     /// </remarks>
     NoRootFolderInThisLibraryPath,
 
+    /// <summary>
+    /// The quality profile the settings choose is no longer in the instance, so nothing is added.
+    /// </summary>
+    /// <remarks>Another profile is never taken in its place: it can download the wrong quality.</remarks>
+    ChosenQualityProfileGone,
+
+    /// <summary>
+    /// No file decides the root folder, and the one the settings choose is no longer in the instance,
+    /// so no add can be composed.
+    /// </summary>
+    ChosenRootFolderGone,
+
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it is down
@@ -319,6 +339,10 @@ public enum MonitorRefusalKind
 /// <c>JobId</c> names the background run a monitor or a wider scope started, which links the
 /// entity's files and monitors the scenes the instance already lists. It is null where none started.
 /// </para>
+/// <para>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
@@ -329,7 +353,8 @@ public sealed record EntityMonitoringView(
     MetadataSource? Source,
     string? WhisparrUrl = null,
     bool? ReadsCatalogue = null,
-    string? JobId = null)
+    string? JobId = null,
+    string? GoneChoice = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
@@ -338,6 +363,9 @@ public sealed record EntityMonitoringView(
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
         => new(kind, null, false, refusal, null, null);
+
+    internal static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
+        => Refused(kind, refusal.Kind) with { GoneChoice = refusal.GoneChoice };
 
     /// <summary>
     /// A refusal from resolving the entity's own links, carrying the source they were resolved in.

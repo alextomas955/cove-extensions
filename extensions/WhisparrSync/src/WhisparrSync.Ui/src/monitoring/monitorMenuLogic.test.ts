@@ -52,6 +52,10 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
   noRootFolderInThisLibraryPath:
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
+  chosenQualityProfileGone:
+    "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+  chosenRootFolderGone:
+    "Any 1080p is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
@@ -273,7 +277,12 @@ describe("one refusal, one sentence", () => {
   // A studio whose answer named no source. The next test pins the sentences that name one.
   it("gives every refused read its own sentence and no row", () => {
     for (const kind of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null, true);
+      const menu = monitorMenu(
+        view({ kind: "studio", refusal: kind, goneChoice: "Any 1080p" }),
+        false,
+        null,
+        true,
+      );
 
       expect(menu.reason?.sentence, kind).toBe(EXPECTED_READ_NOTICE[kind]);
       expect(menu.items, kind).toEqual([]);
@@ -397,7 +406,7 @@ describe("the state beside the menu's heading", () => {
 describe("what an action refusal states", () => {
   it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const refusal of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      expect(noticeAfter("reflect-owned", { refusal }), refusal).toEqual({
+      expect(noticeAfter("reflect-owned", { refusal, goneChoice: "Any 1080p" }), refusal).toEqual({
         mark: "problem",
         sentence: EXPECTED_NOTICE[refusal],
       });

@@ -22,6 +22,7 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   ACTION_ADD_ALL_MISSING,
@@ -36,8 +37,8 @@ import {
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
+  type AddAllMissingEnqueued,
   type BulkJobState,
-  type ReflectOwnedEnqueued,
 } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
@@ -48,7 +49,7 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 type Answer<Given> = () => Given | Promise<Given>;
 let readAnswer: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
 let changeAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
-let jobAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/reflect-owned">>;
+let jobAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/add-all-missing">>;
 
 const ENTITIES_MOUNTED = [
   "studio/1",
@@ -60,8 +61,16 @@ const ENTITIES_MOUNTED = [
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
 const JOBS = ["reflect-owned", "add-all-missing"] as const;
 
-const STARTED: ReflectOwnedEnqueued = { jobId: "job-1", refusal: "none" };
-const DECLINED: ReflectOwnedEnqueued = { jobId: null, refusal: "instanceRefused" };
+const STARTED: Sent<AddAllMissingEnqueued> = {
+  jobId: "job-1",
+  refusal: "none",
+  goneChoice: null,
+};
+const DECLINED: Sent<AddAllMissingEnqueued> = {
+  jobId: null,
+  refusal: "instanceRefused",
+  goneChoice: null,
+};
 
 beforeEach(() => {
   resetHost();
@@ -1003,6 +1012,24 @@ test("a press refused for no quality profile keeps its reason after the read bac
   expect(notices()).toEqual([INSTANCE_OFFERS_NO_QUALITY_PROFILE]);
 });
 
+test("a press refused because the chosen root folder is gone names that folder", async () => {
+  const user = userEvent.setup();
+  changeAnswer = () =>
+    monitoringView({ present: null, refusal: "chosenRootFolderGone", goneChoice: "/data/media" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
+  await confirm(SCOPE_FUTURE_SCENES, user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual([
+      "/data/media is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+    ]);
+  });
+  await answered();
+});
+
 // The answer that is not an entity view, so the refusal is read off a second route's own type.
 test("a refused add all missing states the reason, on an answer carrying no view at all", async () => {
   const user = userEvent.setup();
@@ -1290,7 +1317,7 @@ test.each(PAGES)(
   "an action settling for a %s no longer on screen shows only when the reader comes back to it",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<ReflectOwnedEnqueued>();
+    const answer = Promise.withResolvers<Sent<AddAllMissingEnqueued>>();
     jobAnswer = () => answer.promise;
     readAnswer = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();

@@ -3,6 +3,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
+using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
@@ -20,6 +21,9 @@ public sealed partial class WhisparrSync
         => new(refusal, WhisparrEntityState.StatusUnknown, null, null, null, false, null, false);
 
     private static SceneActionResult ActionRefused(SceneRefusalKind refusal) => new(refusal, false);
+
+    private static SceneActionResult ActionRefused(Refusal refusal)
+        => new(SceneRefusalFor(refusal.Kind), false, refusal.GoneChoice);
 
     // A null answer is a request that produced none. What the instance then holds is read by the
     // browser's own re-read rather than claimed here.
@@ -39,6 +43,8 @@ public sealed partial class WhisparrSync
                 => SceneRefusalKind.NoAgreedRootForThisEntity,
             MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => SceneRefusalKind.NoRootFolderInThisLibraryPath,
+            MonitorRefusalKind.ChosenQualityProfileGone => SceneRefusalKind.ChosenQualityProfileGone,
+            MonitorRefusalKind.ChosenRootFolderGone => SceneRefusalKind.ChosenRootFolderGone,
             MonitorRefusalKind.DidNotReachWhisparr => SceneRefusalKind.DidNotReachWhisparr,
             MonitorRefusalKind.InstanceRefused => SceneRefusalKind.InstanceRefused,
             MonitorRefusalKind.AnswerTooLargeToRead => SceneRefusalKind.AnswerTooLargeToRead,

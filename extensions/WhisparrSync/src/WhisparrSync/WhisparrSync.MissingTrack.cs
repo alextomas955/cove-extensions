@@ -161,7 +161,7 @@ public sealed partial class WhisparrSync
                 cache.Forget();
             }
 
-            return new MissingTrackResult(OutcomeOf(monitoring.Refusal));
+            return new MissingTrackResult(OutcomeOf(monitoring.Refusal), monitoring.GoneChoice);
         }
 
         if (monitoring.Monitored)
@@ -199,6 +199,8 @@ public sealed partial class WhisparrSync
                 => MissingTrackOutcome.NoAgreedRootForThisEntity,
             MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => MissingTrackOutcome.NoRootFolderInThisLibraryPath,
+            MonitorRefusalKind.ChosenQualityProfileGone => MissingTrackOutcome.ChosenQualityProfileGone,
+            MonitorRefusalKind.ChosenRootFolderGone => MissingTrackOutcome.ChosenRootFolderGone,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.DidNotReachWhisparr
@@ -270,7 +272,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (read.Defaults is not { } defaults)
         {
-            return new MissingTrackResult(OutcomeOf(read.Refusal));
+            return new MissingTrackResult(OutcomeOf(read.Refusal.Kind), read.Refusal.GoneChoice);
         }
 
         WhisparrResponse answered;

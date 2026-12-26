@@ -14,10 +14,13 @@ import {
   ADD_TO_WHISPARR_NOT_CONFIRMED,
   catalogueCanStillGrow,
   catalogueStoppedShort,
+  CHOSEN_QUALITY_PROFILE_GONE,
+  CHOSEN_ROOT_FOLDER_GONE,
   ENTRY_OFFER_NOT_READ,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
   MISSING_TITLE,
+  namingTheChoice,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_PROVIDER_ID_FOR_ENTITY,
   ONLY_NEW_RELEASES_LISTED,
@@ -83,6 +86,8 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
+  chosenRootFolderGone: CHOSEN_ROOT_FOLDER_GONE,
   refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
@@ -108,7 +113,10 @@ function entryChoiceOf(
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
-    ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
+    ? namingTheChoice(
+        fillNames(TRACK_REFUSAL[track.outcome], provider, entityName),
+        track.goneChoice,
+      )
     : null;
 }
 

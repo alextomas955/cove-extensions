@@ -1,14 +1,15 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
 // The one place a studio or performer add body's root is composed. The quality profile stays the
 // run-wide value, but the root does not: registering an entity where none of its files sit leaves
-// the instance holding an entry that can never link anything. An entity owning no file keeps the
-// run-wide root, since it has nothing to derive one from. No folder is composed: folders are built
+// the instance holding an entry that can never link anything. An entity owning no file takes the
+// run-wide root, since it has nothing to derive one from, and is refused where that root was chosen
+// and is gone. No folder is composed: folders are built
 // for scenes.
 //
 // Cove stores no path on a studio, so the root is counted from the entity's files and only then
@@ -16,15 +17,15 @@ namespace WhisparrSync.Monitoring;
 //
 // The instance refuses an add at a path that is not exactly one of its root folders, and a library
 // root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
-// that holds the files, or one inside the library root where none does, never the library root's own
-// path.
+// that holds the files. Where none does, it names the run-wide root if that one is inside the library
+// root, and otherwise the first one that is. It never names the library root's own path.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
     // supplied list names first, which is the host's configured order, so two runs over one
     // configuration choose the same root. No file is moved and nothing is imported into it.
     internal static async Task<AddDefaultsResolution> ComposeAsync(
-        AddDefaults runWide,
+        RunWideAdd runWide,
         IReadOnlyList<string> instanceRoots,
         IReadOnlyList<string> coveRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
@@ -53,7 +54,7 @@ internal static class EntityRootStep
 
         if (chosen is null)
         {
-            return AddDefaultsResolution.At(runWide);
+            return runWide.WhereNoFileDecides();
         }
 
         var addressed = await agreedRoot(chosen, ct).ConfigureAwait(false);
@@ -64,14 +65,15 @@ internal static class EntityRootStep
         }
 
         return await RootFolderHoldingMostAsync(
-                chosen, atChosen, agreed, instanceRoots, countUnder, ct).ConfigureAwait(false)
-                is { } rootFolder
-            ? AddDefaultsResolution.At(runWide with { RootFolderPath = rootFolder })
+                chosen, atChosen, agreed, runWide.RootFolder, instanceRoots, countUnder, ct)
+                .ConfigureAwait(false) is { } rootFolder
+            ? AddDefaultsResolution.At(runWide.At(rootFolder))
             : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
     }
 
     // Files can be in the library root and in none of its root folders: a download for a scene with no
-    // file is placed at the top of the library root. The first root folder inside it then answers.
+    // file is placed at the top of the library root. The preferred one then answers where it is one of
+    // them, and the first one otherwise.
     // Null where no root folder is inside the library root or holds it.
     //
     // One count per root folder inside the library root, and none where there is no such folder.
@@ -79,6 +81,7 @@ internal static class EntityRootStep
         string coveRoot,
         int atCoveRoot,
         string agreed,
+        string preferred,
         IReadOnlyList<string> instanceRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
         CancellationToken ct)
@@ -125,6 +128,9 @@ internal static class EntityRootStep
             }
         }
 
-        return most ?? under.Select(one => one.RootFolder).FirstOrDefault();
+        return most
+            ?? (under.Exists(one => one.RootFolder == preferred)
+                ? preferred
+                : under.Select(one => one.RootFolder).FirstOrDefault());
     }
 }
