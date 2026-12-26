@@ -34,20 +34,6 @@ internal sealed class ExtensionTables : IDisposable
     // A port over a context of its own, for a consumer that may be reached alongside another.
     public CredentialPort NewCredentials() => new(NewContext());
 
-    // The row a saved connection leaves.
-    public ExtensionTables Holding(string address, string apiKey)
-    {
-        using var context = NewContext();
-        context.Set<WhisparrCredentialEntity>().Add(new WhisparrCredentialEntity
-        {
-            Name = WhisparrCredentialSchema.ConnectionName,
-            Address = address,
-            ApiKey = apiKey,
-        });
-        context.SaveChanges();
-        return this;
-    }
-
     public ExtensionTables HoldingSecret(string secret)
     {
         using var context = NewContext();
@@ -60,17 +46,7 @@ internal sealed class ExtensionTables : IDisposable
         return this;
     }
 
-    // What the credential row holds now, read through a context of its own so the answer is the
-    // table's rather than a tracker's.
-    public WhisparrStoredConnection? StoredConnection()
-    {
-        using var context = NewContext();
-        return context.Set<WhisparrCredentialEntity>()
-            .Where(row => row.Name == WhisparrCredentialSchema.ConnectionName)
-            .Select(row => new WhisparrStoredConnection(row.Address, row.ApiKey))
-            .SingleOrDefault();
-    }
-
+    // Read through a context of its own, so the answer is the table's rather than a tracker's.
     public string? StoredSecret()
     {
         using var context = NewContext();
