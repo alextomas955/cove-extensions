@@ -65,6 +65,28 @@ public sealed class RenamingRouteTests
             readings, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "system/status")));
     }
 
+    // One of two changes that was made is enough to put the first reading out of date.
+    [Theory]
+    [InlineData("config/naming")]
+    [InlineData("config/mediamanagement")]
+    public async Task ACheckThatTurnedOffOneOfTwoSettingsSaysWhichOneIsStillOn(string refused)
+    {
+        await using var host = await StartAsync(scenes: true, folders: true);
+        host.Renamer.Install();
+        host.Whisparr.Answering = sent =>
+            sent.Method == HttpMethod.Put && sent.Route.StartsWith(refused, StringComparison.Ordinal)
+                ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+                : null;
+
+        var view = await host.PostAsync<SetupCheckView>("setup/check");
+
+        var namingRefused = refused == "config/naming";
+        Assert.Equal(new WhisparrRenamingView(true, false, !namingRefused, namingRefused, false), view.Renaming);
+        Assert.Equal(
+            namingRefused ? SetupFailureReason.RenamingOn : SetupFailureReason.RenameFoldersOn,
+            view.Items.Single(item => item.Kind is SetupCheckKind.Renaming).Reason);
+    }
+
     // Anything asked after the connection check takes a whole request timeout of its own.
     [Fact]
     public async Task ACheckOfAWhisparrThatDoesNotAnswerAsksNothingAfterTheConnection()

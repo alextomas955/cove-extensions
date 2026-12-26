@@ -7,7 +7,6 @@ namespace WhisparrSync.Tests.TestSupport;
 
 public enum RenamerState
 {
-    Unresolvable,
     Absent,
     Disabled,
     Active,
@@ -30,37 +29,6 @@ internal sealed class RenamerHost
     public Func<Task> Handling { get; set; } = () => Task.CompletedTask;
 
     public ExtensionManager Manager => _manager;
-
-    public RenamerPresence Presence
-        => new(new ServiceCollection().AddSingleton(_manager).BuildServiceProvider());
-
-    public static RenamerHost WithoutRenamer() => new();
-
-    public static RenamerHost WithRenamer()
-    {
-        var host = new RenamerHost();
-        host.Install();
-        return host;
-    }
-
-    public static async Task<RenamerPresence> PresenceAsync(RenamerState state)
-    {
-        switch (state)
-        {
-            case RenamerState.Unresolvable:
-                return new RenamerPresence(new ServiceCollection().BuildServiceProvider());
-            case RenamerState.Absent:
-                return WithoutRenamer().Presence;
-            default:
-                var host = WithRenamer();
-                if (state is RenamerState.Disabled)
-                {
-                    await host.DisableAsync();
-                }
-
-                return host.Presence;
-        }
-    }
 
     public void Install() => _manager.Register(new NamedExtension(this));
 

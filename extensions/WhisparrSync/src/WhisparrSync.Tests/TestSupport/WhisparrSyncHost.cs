@@ -114,7 +114,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     public CoveConfiguration Configuration { get; }
         = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
 
-    public RenamerHost Renamer { get; } = RenamerHost.WithoutRenamer();
+    public RenamerHost Renamer { get; } = new();
 
     public RecordingJobService Jobs { get; } = new();
 
