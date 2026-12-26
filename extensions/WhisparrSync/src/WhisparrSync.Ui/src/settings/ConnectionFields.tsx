@@ -64,13 +64,16 @@ export function ConnectionFields({
   const { keyIsSet } = settings.connection;
   const invalid = invalidFieldOf(test);
   const webAddressErrorId = useId();
+  const removalId = useId();
   // Read as the field is left, so the disclosure does not open and close while a name is typed.
   const [leftAddress, setLeftAddress] = useState(draft.address);
   const webAddressError = webAddressRefusal(draft.webAddress);
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
-  let keyHelper = CONNECT_API_KEY_WHERE;
-  if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
+  let keyHelper: string | undefined = CONNECT_API_KEY_WHERE;
+  // The notice of the removal stands in the place of the help, which would contradict it.
+  if (draft.keyCleared) keyHelper = undefined;
+  else if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
   else if (keyIsSet)
     keyHelper = keyIsKept ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_FOR_NEW_ADDRESS;
 
@@ -103,17 +106,27 @@ export function ConnectionFields({
             {(id, helperId) => (
               <KeyField
                 id={id}
-                describedBy={idList(helperId, invalid === "key" ? resultId : undefined)}
+                describedBy={idList(
+                  helperId,
+                  draft.keyCleared ? removalId : undefined,
+                  invalid === "key" ? resultId : undefined,
+                )}
                 invalid={invalid === "key"}
                 value={draft.apiKey}
                 // A refused key is not one to keep, so the stored-key pill is not drawn beside it.
-                keyIsSet={keyIsKept && invalid !== "key"}
+                keyIsSet={keyIsKept && invalid !== "key" && !draft.keyCleared}
                 onChange={onKeyChange}
               />
             )}
           </Field>
           {onClearStoredKey === undefined ? null : (
             <div className="mt-1 space-y-1">
+              {/* What the next save would do to the key, which is not what is stored. */}
+              {draft.keyCleared ? (
+                <div id={removalId}>
+                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
+                </div>
+              ) : null}
               <button
                 type="button"
                 className="text-xs text-accent hover:underline"
@@ -123,8 +136,6 @@ export function ConnectionFields({
               >
                 {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
               </button>
-              {/* What the next save would do to the key, which is not what is stored. */}
-              {draft.keyCleared ? <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} /> : null}
             </div>
           )}
         </div>

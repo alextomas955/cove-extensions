@@ -255,14 +255,21 @@ test("the key field refuses the credential a browser saved for this origin", () 
   );
 });
 
-test("only a key the next save removes is stated apart from what is stored", () => {
-  const { container: typed } = render(section({ draft: { ...NO_DRAFT, apiKey: "typed" } }));
-  const { container: cleared } = render(section({ draft: { ...NO_DRAFT, keyCleared: true } }));
+test("a key marked for removal leaves the field empty, described by what the save does to it", () => {
+  const { container: host } = render(section({ draft: { ...NO_DRAFT, keyCleared: true } }));
 
-  // The stored state stays on the field whichever the draft holds; the removal is the extra line.
-  expect(typed.textContent).toContain(KEY_IS_SET);
-  expect(typed.textContent).not.toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
+  expect(host.textContent).not.toContain(KEY_IS_SET);
+  expect(host.textContent).not.toContain("Leave blank to keep the stored key.");
+  const key = within(host).getByLabelText(CONNECT_API_KEY);
+  expect(document.getElementById(key.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+    KEY_WILL_BE_REMOVED_ON_SAVE,
+  );
+  expect(within(host).getByRole("button", { name: "Keep stored key" })).toBeDefined();
+});
 
-  expect(cleared.textContent).toContain(KEY_IS_SET);
-  expect(cleared.textContent).toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
+test("a typed key leaves the stored one stated, and no removal", () => {
+  const { container: host } = render(section({ draft: { ...NO_DRAFT, apiKey: "typed" } }));
+
+  expect(host.textContent).toContain(KEY_IS_SET);
+  expect(host.textContent).not.toContain(KEY_WILL_BE_REMOVED_ON_SAVE);
 });
