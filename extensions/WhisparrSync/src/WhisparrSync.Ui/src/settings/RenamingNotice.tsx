@@ -31,7 +31,7 @@ import {
   RENAMING_TURN_ON,
   renamingTurnedOff,
 } from "./settingsCopy";
-import { useRenamingAction, type UseRenamingAction } from "./useRenamingAction";
+import { useRenamingAction, type RenamingPress } from "./useRenamingAction";
 
 export function RenamingNotice({
   renaming,
@@ -47,16 +47,16 @@ export function RenamingNotice({
 }>) {
   const titleId = useId();
   const { canChange } = useAccess();
-  const action = useRenamingAction();
+  const { press, act } = useRenamingAction();
+  const acting = press.kind === "inFlight" ? press.sent.body.action : null;
   const notice = renamingNotice(renaming);
-  const said = outcomeOf(action, notice);
+  const said = outcomeOf(press, notice);
 
   // The pressed button goes with the box.
   const wrapper = useKeptFocus(notice === null, said !== null);
 
   // Kept while an action is on its way, so the live region is there before its answer.
-  if (renaming === null || (notice === null && said === null && action.acting === null))
-    return null;
+  if (renaming === null || (notice === null && said === null && acting === null)) return null;
 
   const control = (
     does: RenamingAction,
@@ -67,11 +67,11 @@ export function RenamingNotice({
     <DisabledControl
       name={name}
       variant={variant}
-      reason={action.acting === null ? blocked : WAITING_FOR_WHISPARR}
-      busy={action.acting === does}
+      reason={acting === null ? blocked : WAITING_FOR_WHISPARR}
+      busy={acting === does}
       className="min-h-10 justify-center"
       onClick={() => {
-        action.act(does);
+        act(does);
       }}
     />
   );
@@ -118,26 +118,24 @@ export function RenamingNotice({
 }
 
 function outcomeOf(
-  { acting, answered, error }: UseRenamingAction,
+  press: RenamingPress,
   notice: ReturnType<typeof renamingNotice>,
 ): { kind: StatusKind; sentence: string } | null {
-  if (acting !== null) return null;
-  if (error !== null) {
-    return { kind: "error", sentence: requestFailure(error) };
-  }
-  switch (answered?.outcome) {
-    case undefined:
-      return null;
+  if (press.kind === "atRest" || press.kind === "inFlight") return null;
+  if (press.kind !== "answered") return { kind: "error", sentence: requestFailure(press) };
+  const { action } = press.sent.body;
+  const { outcome } = press.answer;
+  switch (outcome) {
     case "renamerActive":
       return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
     case "nothingTurnedOff":
       return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
     case "notAnswered":
     case "refused":
-      return { kind: "error", sentence: CHANGE_NOT_TAKEN[answered.outcome] };
+      return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome] };
     case "done":
       // Under a later offer it would seem to speak of that one.
-      return answered.action === "acknowledge" && notice !== null ? null : DONE[answered.action];
+      return action === "acknowledge" && notice !== null ? null : DONE[action];
   }
 }
 

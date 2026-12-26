@@ -9,17 +9,16 @@ import {
   type SetupSetting,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { pressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-import type { FixAnswer } from "./settingFixLogic";
+import type { FixPress } from "./settingFixLogic";
 
 export interface UseSettingFix {
-  /** The setting whose change is still on its way, or null. */
-  readonly fixing: SetupSetting | null;
   /**
-   * What came of the last change. Null once a later setup reading replaced the one after it, except
-   * for a refusal: its steps are read while going to Whisparr and back, which reads the setup again.
+   * The last change. At rest once a later setup reading replaced the one after it, except for a
+   * refusal: its steps are read while going to Whisparr and back, which reads the setup again.
    */
-  readonly answered: FixAnswer | null;
+  readonly press: FixPress;
   readonly fix: (setting: SetupSetting) => void;
   /** Drops what came of the last change. */
   readonly forget: () => void;
@@ -33,7 +32,7 @@ export function useSettingFix(checkedAt: string | undefined, address: string): U
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
   const [after, setAfter] = useState<{ checkedAt: string | undefined; address: string }>();
-  const { mutate, isPending, variables, data, error, reset } = useMutation({
+  const change = useMutation({
     ...whisparrSyncChangeSetupSettingMutation(),
     meta: OWN_FEEDBACK,
     onError: rereadSetup,
@@ -48,18 +47,14 @@ export function useSettingFix(checkedAt: string | undefined, address: string): U
       });
     },
   });
-  const outcome = data?.outcome ?? null;
   const stands =
-    after?.address === address && (after.checkedAt === checkedAt || outcome === "refused");
+    after?.address === address &&
+    (after.checkedAt === checkedAt || change.data?.outcome === "refused");
   return {
-    fixing: isPending ? variables.body.setting : null,
-    answered:
-      isPending || variables === undefined || !stands
-        ? null
-        : { setting: variables.body.setting, outcome, error },
+    press: change.isPending || stands ? pressOf(change) : { kind: "atRest" },
     fix: (setting) => {
-      if (!isPending) mutate({ body: { setting } });
+      if (!change.isPending) change.mutate({ body: { setting } });
     },
-    forget: reset,
+    forget: change.reset,
   };
 }

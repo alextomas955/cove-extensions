@@ -142,7 +142,7 @@ export function SetupStatusSection(props: Readonly<SetupStatusSectionProps>) {
 function CheckedSetup(props: Readonly<CheckedSetupProps>) {
   const { view } = props.setup;
   const fix = useSettingFix(view?.checkedAtUtc, props.settings.connection.address);
-  const outcome = fix.answered === null ? null : fixOutcome(fix.answered, view?.items ?? []);
+  const outcome = fixOutcome(fix.press, view?.items ?? []);
   const said = outcome === null || outcome.stillFails ? null : outcome;
   const line = useKeptFocus(said !== null, said !== null);
   return (
@@ -542,7 +542,7 @@ function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<
 }
 
 function CheckAgain({ setup, fix }: Readonly<{ setup: UseSetupCheck; fix: UseSettingFix }>) {
-  const waiting = fix.fixing === null ? null : WAITING_FOR_WHISPARR;
+  const waiting = fix.press.kind === "inFlight" ? WAITING_FOR_WHISPARR : null;
   return (
     <div className="flex items-center gap-3" aria-busy={setup.checking}>
       <DisabledControl

@@ -31,12 +31,14 @@ export function SettingFix({
   fix: UseSettingFix;
 }>) {
   const { canChange } = useAccess();
-  const answered = fix.answered?.setting === setting ? fix.answered : null;
+  const { press } = fix;
+  const isThis = press.kind !== "atRest" && press.sent.body.setting === setting;
   const { reason, why, button } = SETTING_FIX[setting];
-  const byHand = !canChange || answered?.outcome === "refused";
-  const said = answered === null ? null : fixOutcome(answered, items);
+  const byHand =
+    !canChange || (isThis && press.kind === "answered" && press.answer.outcome === "refused");
+  const said = isThis ? fixOutcome(press, items) : null;
   const line = useKeptFocus(!canChange, said !== null);
-  const waiting = fix.fixing === null ? null : WAITING_FOR_WHISPARR;
+  const waiting = press.kind === "inFlight" ? WAITING_FOR_WHISPARR : null;
 
   return (
     <>
@@ -53,7 +55,7 @@ export function SettingFix({
             name={button}
             variant="ghost"
             reason={checking ? SETUP_IS_BEING_CHECKED : waiting}
-            busy={fix.fixing === setting}
+            busy={isThis && press.kind === "inFlight"}
             onClick={() => {
               fix.fix(setting);
             }}

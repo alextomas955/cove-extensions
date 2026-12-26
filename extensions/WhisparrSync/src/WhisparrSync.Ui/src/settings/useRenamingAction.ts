@@ -5,26 +5,23 @@ import {
   whisparrSyncActOnRenamingMutation,
   whisparrSyncGetSetupCheckQueryKey,
   type RenamingAction,
-  type RenamingActionOutcome,
+  type RenamingActionRequest,
+  type RenamingActionResult,
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { pressOf, type Press } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 
-export interface UseRenamingAction {
-  /** The action still on its way, or null. */
-  readonly acting: RenamingAction | null;
-  /** What came of the last action, or null before one answered. */
-  readonly answered: { action: RenamingAction; outcome: RenamingActionOutcome } | null;
-  /** Why the last action did not reach Cove or was refused by it, or null. */
-  readonly error: unknown;
-  readonly act: (action: RenamingAction) => void;
-}
+export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
 
-export function useRenamingAction(): UseRenamingAction {
+export function useRenamingAction(): {
+  readonly press: RenamingPress;
+  readonly act: (action: RenamingAction) => void;
+} {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
-  const { mutate, isPending, variables, data, error } = useMutation({
+  const acting = useMutation({
     ...whisparrSyncActOnRenamingMutation(),
     meta: OWN_FEEDBACK,
     onSuccess: ({ renaming }) => {
@@ -39,11 +36,9 @@ export function useRenamingAction(): UseRenamingAction {
     },
   });
   return {
-    acting: isPending ? variables.body.action : null,
-    answered: data === undefined ? null : { action: variables.body.action, outcome: data.outcome },
-    error,
+    press: pressOf(acting),
     act: (action) => {
-      if (!isPending) mutate({ body: { action } });
+      if (!acting.isPending) acting.mutate({ body: { action } });
     },
   };
 }

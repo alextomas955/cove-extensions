@@ -1,14 +1,15 @@
 /** Pure rules for the setup checks Cove can settle by changing one Whisparr setting. */
-import type { SettingChangeOutcome, SetupCheckItem, SetupSetting } from "../wire";
+import type {
+  SetupCheckItem,
+  SetupSetting,
+  SetupSettingRequest,
+  SetupSettingResult,
+} from "../wire";
+import type { Press } from "../common/lib/pressLogic";
 import { CHANGE_NOT_TAKEN, requestFailure } from "./changeFailureLogic";
 import { SETTING_FIX } from "./settingsCopy";
 
-export interface FixAnswer {
-  readonly setting: SetupSetting;
-  /** Null where Cove did not answer or refused, which `error` says. */
-  readonly outcome: SettingChangeOutcome | null;
-  readonly error: unknown;
-}
+export type FixPress = Press<{ body: SetupSettingRequest }, SetupSettingResult>;
 
 /** The Whisparr setting Cove can change to settle a check, or null where it cannot settle it. */
 export function fixableSetting(item: SetupCheckItem): SetupSetting | null {
@@ -23,19 +24,22 @@ export function fixableSetting(item: SetupCheckItem): SetupSetting | null {
  * person made the change in Whisparr, so nothing is said of it.
  */
 export function fixOutcome(
-  { setting, outcome, error }: FixAnswer,
+  press: FixPress,
   items: readonly SetupCheckItem[],
 ): { kind: "success" | "error"; sentence: string; stillFails: boolean } | null {
+  if (press.kind === "atRest" || press.kind === "inFlight") return null;
+  const { setting } = press.sent.body;
   const { check, done } = SETTING_FIX[setting];
   const stillFails = items.some((item) => fixableSetting(item) === setting);
   const passes = items.some(
     (item) => item.kind === check && (item.state === "passed" || item.state === "warning"),
   );
+  const landed = { kind: "success", sentence: done, stillFails } as const;
+  if (press.kind !== "answered") {
+    return passes ? landed : { kind: "error", sentence: requestFailure(press), stillFails };
+  }
+  const { outcome } = press.answer;
   if (outcome === "refused" && passes) return null;
-  if (outcome === "done" || passes) return { kind: "success", sentence: done, stillFails };
-  return {
-    kind: "error",
-    sentence: outcome === null ? requestFailure(error) : CHANGE_NOT_TAKEN[outcome],
-    stillFails,
-  };
+  if (outcome === "done" || passes) return landed;
+  return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome], stillFails };
 }

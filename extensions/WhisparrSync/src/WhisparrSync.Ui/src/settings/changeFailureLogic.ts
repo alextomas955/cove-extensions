@@ -1,5 +1,5 @@
 import type { SettingChangeOutcome } from "../wire";
-import { isPermissionRefusal } from "../common/lib/wireErrors";
+import type { Press } from "../common/lib/pressLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
@@ -8,8 +8,10 @@ import {
 } from "../common/ui/copy";
 
 /** Why a request to change a Whisparr setting did not get as far as an answer. */
-export function requestFailure(error: unknown): string {
-  return isPermissionRefusal(error)
+export function requestFailure(
+  press: Extract<Press<unknown, unknown>, { kind: "unanswered" | "refused" }>,
+): string {
+  return press.kind === "refused" && press.by === "permission"
     ? CHANGE_NEEDS_CONFIGURE_PERMISSION
     : ACTION_DID_NOT_REACH_WHISPARR;
 }
