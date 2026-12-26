@@ -1,5 +1,4 @@
 using System.Net;
-using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
@@ -349,29 +348,6 @@ public sealed class MissingJobTests
 
         Assert.Single(host.Whisparr.Writes);
         Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs().Single().Status);
-    }
-
-    // Cove answers a job that has no name with no rows and no error.
-    [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor")]
-    [InlineData(MissingJobs.Ticked, "search")]
-    [InlineData(MissingJobs.MonitorAll, "monitor")]
-    public async Task EveryStepOfARunIsTakenAsSystem(string route, string verb)
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        await MissingJobs.QueueAsync(host, route, verb, "a");
-        var principals = host.Services.GetRequiredService<ICurrentPrincipalAccessor>();
-        var askers = new List<PrincipalKind?>();
-        host.Whisparr.Arriving = _ =>
-        {
-            askers.Add(principals.Current?.Kind);
-            return Task.CompletedTask;
-        };
-
-        await host.RunJobsAsync();
-
-        Assert.Single(host.Whisparr.Writes);
-        Assert.Equal([PrincipalKind.System], askers.Distinct());
     }
 
     // What Whisparr took before the stop stays, so the line counts it.

@@ -19,9 +19,11 @@ internal static class ExampleLibrary
 
     /// <param name="held">Whether Whisparr already holds all of it.</param>
     /// <param name="monitored">Whether Whisparr monitors what it holds.</param>
-    public static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
+    /// <param name="clock">The clock of the host, or none for the real one.</param>
+    public static async Task<WhisparrSyncHost> StartAsync(
+        bool held, bool monitored = true, TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync();
+        var host = await WhisparrSyncHost.StartAsync(clock: clock);
         var folder = await host.FinishSetupAsync();
         var studio = await host.Library.StudioAsync(Studio);
         var performer = await host.Library.PerformerAsync(Performer);
@@ -39,5 +41,22 @@ internal static class ExampleLibrary
         }
 
         return host;
+    }
+
+    /// <summary>Whisparr says that it finished a download of <see cref="OtherScene"/>.</summary>
+    public static async Task DeliverOtherSceneAsync(WhisparrSyncHost host)
+    {
+        Directory.CreateDirectory(host.LibraryFolder + "/arrived");
+        await File.WriteAllTextAsync(
+            host.LibraryFolder + "/arrived/scene.mp4",
+            "an invented download",
+            TestContext.Current.CancellationToken);
+        using var answered = await host.DeliverAsync(new
+        {
+            eventType = "Download",
+            movie = new { stashId = OtherScene, itemType = "Scene" },
+            movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
+        });
+        answered.EnsureSuccessStatusCode();
     }
 }

@@ -40,12 +40,13 @@ public sealed class ManifestSurfaceTests
 
     // The entity type is the spelling the host's selection bar passes: singular for a video
     // selection, plural for a studio or performer one. The wrong number makes the button not
-    // appear, with no error anywhere.
+    // appear, with no error anywhere. The job of each says in Cove's job list how it ended, so an alert
+    // would say it twice.
     private static readonly string[] Actions =
     [
-        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100",
-        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100",
-        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100",
+        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
+        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
+        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100|extensions.configure|no alert",
     ];
 
     // The host hides a widget from a person missing its permission, and draws one whose presentation
@@ -109,7 +110,9 @@ public sealed class ManifestSurfaceTests
             string.Join(',', action.EntityTypes),
             action.HandlerName ?? "no handler",
             action.ApiEndpoint ?? "no endpoint",
-            action.Order.ToString(CultureInfo.InvariantCulture)));
+            action.Order.ToString(CultureInfo.InvariantCulture),
+            action.RequiredPermission ?? "no permission",
+            action.SuppressSuccessAlert ? "no alert" : "an alert"));
 
     private static IEnumerable<string> WidgetsOf(global::Cove.Plugins.UIManifest manifest)
         => manifest.DashboardWidgets.Select(widget => string.Join(

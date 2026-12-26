@@ -90,7 +90,7 @@ public sealed class SearchRuleTests
             return null;
         };
 
-        await DeliverAsync(host, folder);
+        await ExampleLibrary.DeliverOtherSceneAsync(host);
         await host.EndLibraryScanAsync();
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var worker = host.Extension.RunAsync(host.Services, stopping.Token);
@@ -126,19 +126,6 @@ public sealed class SearchRuleTests
            from route in MountedRoutes.Cases
            from kind in route.Kinds
            select (holding.Held, holding.Monitored, route, kind);
-
-    private static async Task DeliverAsync(WhisparrSyncHost host, string folder)
-    {
-        Directory.CreateDirectory(folder + "/arrived");
-        await File.WriteAllTextAsync(folder + "/arrived/scene.mp4", "an invented download", Ct);
-        using var answered = await host.DeliverAsync(new
-        {
-            eventType = "Download",
-            movie = new { stashId = ExampleLibrary.OtherScene, itemType = "Scene" },
-            movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
-        });
-        answered.EnsureSuccessStatusCode();
-    }
 
     private static bool IsSearch(SentRequest write)
         => CommandOf(write)?.EndsWith("Search", StringComparison.Ordinal) is true;
