@@ -14,11 +14,14 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> ReadEntityAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
-        => kind == WhisparrEntityKind.Studio
-            ? GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct))
-            : GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct));
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct)),
+            WhisparrEntityKind.Performer => GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct)),
+            _ => throw NoRouteFor(kind),
+        };
 
     /// <summary>
     /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, monitored at
@@ -39,13 +42,16 @@ internal sealed partial class WhisparrInstance
         MonitorScope scope,
         AddDefaults defaults,
         CancellationToken ct)
-        => kind == WhisparrEntityKind.Studio
-            ? GeneratedSendAsync(
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
-                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct))
-            : GeneratedSendAsync(
+                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct)),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
-                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct));
+                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct)),
+            _ => throw NoRouteFor(kind),
+        };
 
     /// <summary>
     /// Sets the monitored flag on the <paramref name="kind"/> entity the instance numbers
@@ -60,13 +66,16 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> SetEntityMonitoredAsync(
         WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct)
-        => kind == WhisparrEntityKind.Studio
-            ? GeneratedSendAsync(
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
-                    WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct))
-            : GeneratedSendAsync(
+                    WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct)),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
-                    WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct));
+                    WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct)),
+            _ => throw NoRouteFor(kind),
+        };
 
     /// <summary>Sets only the monitored flag on the scene <paramref name="sceneId"/> names.</summary>
     /// <remarks>

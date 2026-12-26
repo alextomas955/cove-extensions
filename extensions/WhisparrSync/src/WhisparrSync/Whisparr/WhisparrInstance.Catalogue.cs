@@ -29,13 +29,16 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> TrackCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, AddDefaults defaults, CancellationToken ct)
-        => kind == WhisparrEntityKind.Studio
-            ? GeneratedSendAsync(
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
-                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct))
-            : GeneratedSendAsync(
+                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct)),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
-                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
+                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct)),
+            _ => throw NoRouteFor(kind),
+        };
 
     /// <summary>
     /// Turns the <paramref name="kind"/> entity <paramref name="entityId"/> names, which the instance
@@ -49,13 +52,16 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> TrackHeldEntityAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
-        => kind == WhisparrEntityKind.Studio
-            ? GeneratedSendAsync(
+        => kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
-                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct))
-            : GeneratedSendAsync(
+                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct)),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
                 api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
-                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
+                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct)),
+            _ => throw NoRouteFor(kind),
+        };
 
     /// <summary>Makes each performer <paramref name="performerIds"/> names visible on the instance's lists.</summary>
     /// <remarks>
@@ -122,9 +128,13 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
     {
-        var path = (kind == WhisparrEntityKind.Studio ? "api/v5/studio/" : "api/v5/performer/")
-            + Uri.EscapeDataString(Named(foreignId))
-            + "/works";
+        var route = kind switch
+        {
+            WhisparrEntityKind.Studio => "studio",
+            WhisparrEntityKind.Performer => "performer",
+            _ => throw NoRouteFor(kind),
+        };
+        var path = $"api/v5/{route}/{Uri.EscapeDataString(Named(foreignId))}/works";
 
         return WhisparrTransport.ReadAsync(() => transport.StreamAsync(
             binding.BaseAddress,
@@ -287,13 +297,14 @@ internal sealed partial class WhisparrInstance
         }
 
         List<string> wanted = [.. foreignIds];
-        var answered = kind == WhisparrEntityKind.Studio
-            ? await GeneratedReadAsync(
-                    api => api.Api<WhisparrApi.IStudioApi>().PostStudioListAsync(wanted, ct))
-                .ConfigureAwait(false)
-            : await GeneratedReadAsync(
-                    api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerListAsync(wanted, ct))
-                .ConfigureAwait(false);
+        var answered = await (kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().PostStudioListAsync(wanted, ct)),
+            WhisparrEntityKind.Performer => GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerListAsync(wanted, ct)),
+            _ => throw NoRouteFor(kind),
+        }).ConfigureAwait(false);
 
         return HeldIn(answered, foreignIds);
     }

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
 using GeneratedClient = Whisparr5.Net.Client;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -41,6 +42,10 @@ internal sealed partial class WhisparrInstance(
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
         return foreignId;
     }
+
+    // Sent on the route of another kind, a request would read or change an entity nobody named.
+    private static ArgumentOutOfRangeException NoRouteFor(WhisparrEntityKind kind)
+        => new(nameof(kind), kind, "Whisparr has no route for this kind of entity.");
 
     /// <summary>Reads the library roots the instance reports for itself.</summary>
     /// <remarks>
@@ -120,7 +125,6 @@ internal sealed partial class WhisparrInstance(
         return GeneratedReadAsync(
             api => api.Api<WhisparrApi.ICommandApi>().GetCommandByIdAsync(commandId, ct));
     }
-
 
     private Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
         Func<GeneratedClientRegistry.Lease, Task<TResponse>> call, TimeSpan? budget = null)

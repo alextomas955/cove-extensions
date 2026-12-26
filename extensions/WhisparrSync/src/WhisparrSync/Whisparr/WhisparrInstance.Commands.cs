@@ -32,8 +32,7 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrEntityKind.Studio => (WhisparrBodyProjector.RefreshStudiosCommand, "studioIds"),
             WhisparrEntityKind.Performer => (WhisparrBodyProjector.RefreshPerformersCommand, "performerIds"),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "Whisparr reads no catalogue for this kind."),
+            _ => throw NoRouteFor(kind),
         };
 
         try
