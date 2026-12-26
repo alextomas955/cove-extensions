@@ -61,6 +61,7 @@ const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   providerUnreachable: { failed: true },
   noMetadataProviderConfigured: { noAnswerIsPossible: true },
   noProviderIdForEntity: { noAnswerIsPossible: true },
+  severalProviderIdsForEntity: { noAnswerIsPossible: true },
   noInstanceConnected: { noAnswerIsPossible: true },
   // Whisparr lists scenes only for an entity it holds, so nothing else here can produce a list.
   entityNotInWhisparr: { addIsOffered: true },

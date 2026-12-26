@@ -109,6 +109,12 @@ public enum MissingRefusalKind
     /// </remarks>
     NoProviderIdForEntity,
 
+    /// <summary>
+    /// The library holds more than one identifier the provider issued for the entity, so nothing says
+    /// which catalogue to read.
+    /// </summary>
+    SeveralProviderIdsForEntity,
+
     /// <summary>The provider was asked and no whole answer arrived.</summary>
     ProviderUnreachable,
 

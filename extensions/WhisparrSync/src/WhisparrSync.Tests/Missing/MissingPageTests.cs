@@ -44,19 +44,29 @@ public sealed class MissingPageTests
     }
 
     // The name would settle on one of the two, and the reader has to say which is right.
-    [Fact]
-    public async Task AStudioWithTwoIdentifiersIsNotFoundByItsName()
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("performer")]
+    public async Task AnEntityWithTwoIdentifiersIsRefusedForThemAndNotFoundByItsName(string kind)
     {
-        await using var host = await StartAsync("a");
+        await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Studio 1", ExampleLibrary.Studio);
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Performer, "Performer 2", ExampleLibrary.Performer);
+        const string endpoint = "https://stashdb.org/graphql";
+        const string second = "11111111-1111-4111-8111-111111111112";
         await using (var db = host.NewContext())
         {
             (await db.Studios.Include(studio => studio.RemoteIds).SingleAsync(TestContext.Current.CancellationToken))
-                .RemoteIds.Add(new() { Endpoint = "https://stashdb.org/graphql", RemoteId = "11111111-1111-4111-8111-111111111112" });
+                .RemoteIds.Add(new() { Endpoint = endpoint, RemoteId = second });
+            (await db.Performers.Include(performer => performer.RemoteIds).SingleAsync(TestContext.Current.CancellationToken))
+                .RemoteIds.Add(new() { Endpoint = endpoint, RemoteId = second });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, (await host.MissingPageAsync()).Refusal);
+        var page = await host.MissingPageAsync(kind);
+
+        Assert.Equal((MissingRefusalKind.SeveralProviderIdsForEntity, "StashDB"), (page.Refusal, page.ProviderName));
+        Assert.Null(await CountAsync(host, kind));
         Assert.DoesNotContain(host.Whisparr.Requests, AsksForWorks);
     }
 

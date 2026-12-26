@@ -24,11 +24,11 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
     {
         var identity = await identities
             .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
-        if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
+        if (identity.ProviderEntityId is not { } foreignId)
         {
-            return identity.WasReached
-                ? MonitorRefusalKind.InstanceHoldsNoSuchEntity
-                : MonitorRefusalKind.DidNotReachWhisparr;
+            return identity.Refusal is MissingRefusalKind.ProviderUnreachable
+                ? MonitorRefusalKind.DidNotReachWhisparr
+                : MonitorRefusalKind.InstanceHoldsNoSuchEntity;
         }
 
         var catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)

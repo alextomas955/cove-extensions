@@ -16,7 +16,7 @@ import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/test
 import { whisparrSyncGetMissingPageQueryKey } from "../wire";
 import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
-import { WhisparrStudioMissingTab } from "./MissingTab";
+import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
@@ -93,6 +93,27 @@ test("a studio with no ID from the source has a Refresh, and no list to search o
   await waitFor(() => {
     expect(listPage()).toBeNull();
   });
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
+});
+
+test.each([
+  ["studio", WhisparrStudioMissingTab],
+  ["performer", WhisparrPerformerMissingTab],
+] as const)("a %s with several IDs from the source says which to remove", async (kind, Tab) => {
+  onRoute(
+    "GET",
+    `entity/${kind}/7/missing`,
+    missingPage({ refusal: "severalProviderIdsForEntity", providerName: "StashDB" }),
+  );
+  onRoute("GET", `entity/${kind}/7/monitoring`, monitoringView({ monitored: true }));
+  render(withQueryClient(<Tab entityId={7} />, createSetupQueryClient(SETUP_READY)));
+
+  expect(
+    await screen.findByText(
+      `This ${kind} has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the ${kind}'s Edit dialog.`,
+    ),
+  ).toBeDefined();
+  expect(listPage()).toBeNull();
   expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
 });
 

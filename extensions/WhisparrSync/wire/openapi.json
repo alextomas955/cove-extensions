@@ -4511,6 +4511,7 @@
           "noInstanceConnected",
           "noMetadataProviderConfigured",
           "noProviderIdForEntity",
+          "severalProviderIdsForEntity",
           "providerUnreachable",
           "entityNotInWhisparr",
           "whisparrCatalogueNotRead",

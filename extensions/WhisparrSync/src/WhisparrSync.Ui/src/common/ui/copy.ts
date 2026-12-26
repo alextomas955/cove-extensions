@@ -183,6 +183,16 @@ export function noLinkFromTheInstanceSource(
 }
 
 /**
+ * The entity carries several IDs from one source.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ * @param source the source as a reader knows it, such as StashDB
+ */
+export function severalIdsFrom(noun: "scene" | WhisparrEntityKind, source: string): string {
+  return `This ${holderOf(noun)} has more than one ${source} ID. Remove the wrong ones ${underRemoteIds(noun)}.`;
+}
+
+/**
  * The entity carries several IDs the connected instance would read as the same source, naming
  * different entities.
  *
@@ -193,11 +203,9 @@ export function severalLinksFromTheInstanceSource(
   noun: "scene" | WhisparrEntityKind,
   source: MetadataSource | null,
 ): string {
-  const links =
-    source === null
-      ? "IDs from the metadata source Whisparr uses that disagree"
-      : `more than one ${SOURCE_NAME[source]} ID`;
-  return `This ${holderOf(noun)} has ${links}. Remove the wrong ones ${underRemoteIds(noun)}.`;
+  return source === null
+    ? `This ${holderOf(noun)} has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones ${underRemoteIds(noun)}.`
+    : severalIdsFrom(noun, SOURCE_NAME[source]);
 }
 
 /** The instance offers no quality profile, so nothing could be composed to send. */

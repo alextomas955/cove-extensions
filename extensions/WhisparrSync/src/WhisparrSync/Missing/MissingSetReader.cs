@@ -47,15 +47,9 @@ internal sealed class MissingSetReader(
             .ResolveAsync(request.Kind, request.CoveId, context.Source, ct)
             .ConfigureAwait(false);
 
-        // A lookup that did not reach the source states nothing about which entity it holds, so it
-        // refuses as unreachable rather than as no identifier.
-        if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
+        if (identity.ProviderEntityId is not { } providerEntityId)
         {
-            return new MissingSet(
-                null,
-                identity.WasReached
-                    ? MissingRefusalKind.NoProviderIdForEntity
-                    : MissingRefusalKind.ProviderUnreachable);
+            return new MissingSet(null, identity.Refusal);
         }
 
         var remaining = await RemainingAsync(

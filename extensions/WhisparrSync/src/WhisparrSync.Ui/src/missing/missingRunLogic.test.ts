@@ -153,5 +153,7 @@ test.each<
 ])("%s", (_, press, run, running, nothing, outcome) => {
   expect(runningOf(press, run)).toEqual(running);
   expect(startedNothing(press)).toBe(nothing);
-  expect(runOutcome(press, run, { provider: "StashDB", entity: "this studio" })).toEqual(outcome);
+  expect(
+    runOutcome(press, run, { provider: "StashDB", kind: "studio", entity: "this studio" }),
+  ).toEqual(outcome);
 });

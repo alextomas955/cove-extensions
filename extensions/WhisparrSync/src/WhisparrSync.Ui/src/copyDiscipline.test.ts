@@ -25,7 +25,7 @@ const FORBIDDEN_ANYWHERE = [
   "older version",
 ];
 
-const NAMES = { provider: "the source", entity: "the entity" };
+const NAMES = { provider: "the source", kind: "studio", entity: "the entity" } as const;
 
 // Every string constant each copy module exports, and the reasons of the Missing tab's grid with
 // their names filled in. The other sentence-building functions are skipped. A new copy module is
