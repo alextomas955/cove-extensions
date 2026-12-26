@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Setup;
 
@@ -35,7 +36,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         ArgumentNullException.ThrowIfNull(services);
 
         var clock = services.GetRequiredService<TimeProvider>();
-        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        var scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
         var followUp = services.GetRequiredService<ImportFollowUp>();
         var renamer = services.GetRequiredService<RenamerPresence>();
 
@@ -123,7 +124,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
     // The scope is opened only for a batch that is due, so a worker with nothing to cover resolves
     // no host service and touches no database.
     private static async Task FollowUpAsync(
-        IServiceScopeFactory scopes, FollowUpScanCoalescer followUp, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, FollowUpScanCoalescer followUp, CancellationToken ct)
     {
         if (!followUp.ScanIsDue)
         {
@@ -136,7 +137,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             .ConfigureAwait(false);
     }
 
-    private static async Task PassAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    private static async Task PassAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
         => await RunAsSystem.RunInSystemScopeAsync(
                 scopes, scope => scope.GetRequiredService<BackstopPass>().RunAsync(ct))
             .ConfigureAwait(false);
@@ -152,20 +153,11 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         {
             return await step().ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
-            // Conditioned on the token: an outbound timeout raises TaskCanceledException, which
-            // derives from this, and the only handler a rethrow reaches admits a shutdown alone.
-            throw;
-        }
-#pragma warning disable CA1031 // A step that failed unexpectedly must not take the worker with it.
-        catch (Exception failure)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
             report(_log, failure);
             return whenContained;
         }
-#pragma warning restore CA1031
     }
 
     private async Task ContainedAsync(

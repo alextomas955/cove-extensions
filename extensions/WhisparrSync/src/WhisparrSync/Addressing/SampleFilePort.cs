@@ -1,6 +1,7 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
@@ -39,7 +40,7 @@ internal sealed class SampleFilePort(DbContext db)
 
         // The stored path is the forward-slash form, so a root configured with the other separator
         // would otherwise match nothing.
-        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
+        var prefix = PathText.PrefixOf(coveRoot);
 
         var first = await db.Set<VideoFile>()
             .AsNoTracking()

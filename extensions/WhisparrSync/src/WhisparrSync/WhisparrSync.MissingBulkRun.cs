@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
     // The run can start long after the request the setup gate let through, so setup is read again.
     private async Task RunMissingBulkAsync(
         MissingBulkBatch batch,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {

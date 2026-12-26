@@ -1,4 +1,5 @@
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -79,7 +80,7 @@ public sealed partial class WhisparrSync
     // its save commits nothing an import left unsaved. Every failure ends here, because a backstop
     // walk that raised would not store how far it read.
     private Task ListScenePerformersAsync(
-        IServiceScopeFactory scopes, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
         => ContainedAsync(
             () => RunAsSystem.RunInSystemScopeAsync(
                 scopes, services => ListScenePerformersAsync(services, remoteIds, ct)),

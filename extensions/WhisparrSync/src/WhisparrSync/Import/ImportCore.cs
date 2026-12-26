@@ -1,9 +1,11 @@
 using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 
@@ -17,25 +19,17 @@ internal sealed class ImportCore(
     OptionsWriting writing,
     ImportFollowUp followUp,
     ProviderEndpointPort providers,
+    SerialGate<ImportCore> gate,
     ILogger log)
 {
-    // Both channels can bring one file at the same moment. The second one has to read the library
-    // after the first has added the file, or it adds the file again once Renamer has moved it.
-    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
-
-    public async Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
+    // One at a time, because both channels can bring one file at the same moment. The second one has
+    // to read the library after the first has added the file, or it adds the file again once Renamer
+    // has moved it.
+    public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(candidate);
 
-        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            return await IngestAloneAsync(candidate, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            OneAtATime.Release();
-        }
+        return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
     }
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
@@ -320,7 +314,7 @@ internal sealed class ImportCore(
         var reading = PathCandidateGuard.Read(reportedPath, declared, libraryRoots);
         if (reading.Refusal is not PathCandidateRefusal.PathOutsideEveryReportedRoot
             || TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
-            || !declared.Any(root => PathCandidateGuard.TailBelow(root, holdingTheTree) is not null))
+            || !declared.Any(root => PathText.TailBelow(root, holdingTheTree) is not null))
         {
             return reading;
         }
@@ -400,25 +394,18 @@ internal sealed class ImportCore(
                     .ConfigureAwait(false)
                 && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
-            // Conditioned on the token: a source that does not answer in time raises the same type.
-            throw;
-        }
         catch (EnrichmentNotCommittedException failure)
         {
             WhisparrSyncLog.EnrichmentNotCommitted(log, identity.Source, failure);
         }
-#pragma warning disable CA1031 // Best-effort by the host's own documented contract.
-        catch (Exception failure)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
+            // Best-effort by the host's own documented contract.
             // A local rather than an argument: CA1873 reads a call in the argument of a line whose
             // level may be disabled as work that should not be done.
             var classified = WhisparrSyncLog.Classify(failure);
             WhisparrSyncLog.EnrichmentContained(log, identity.Source, classified);
         }
-#pragma warning restore CA1031
 
         return false;
     }

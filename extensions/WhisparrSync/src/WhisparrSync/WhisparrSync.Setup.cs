@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -19,7 +21,7 @@ public sealed partial class WhisparrSync
         // The read tier: every page whose controls change Whisparr reads it to say why they are off.
         endpoints.MapGet(SetupRoute,
             (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             IServiceScopeFactory scopes, CancellationToken ct)
+             IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => ReadSetupAsync(principal, hold, scopes, ct))
             .WithName("WhisparrSyncGetSetupCheck")
             .WithTags(WireTag)
@@ -27,7 +29,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SetupCheckRoute,
             (ICurrentPrincipalAccessor principal, WhisparrRenaming renaming, SetupReadingHold hold,
-             IServiceScopeFactory scopes, CancellationToken ct)
+             IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => CheckSetupAsync(principal, renaming, hold, scopes, ct))
             .WithName("WhisparrSyncRunSetupCheck")
             .WithTags(WireTag)
@@ -44,8 +46,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SetupSettingRoute,
             (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, CancellationToken ct)
-                => ChangeSetupSettingAsync(request, principal, whisparr, ct))
+             WhisparrAccess whisparr, SerialGate<SettingChange> gate, CancellationToken ct)
+                => ChangeSetupSettingAsync(request, principal, whisparr, gate, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -56,7 +58,7 @@ public sealed partial class WhisparrSync
         // repeating it adds at most one check to each unreachable lifetime.
         endpoints.MapPost(SetupReadAgainRoute,
             (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             IServiceScopeFactory scopes, CancellationToken ct)
+             IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => ReadSetupAgainAsync(principal, hold, scopes, ct))
             .WithName("WhisparrSyncReadSetupAgain")
             .WithTags(WireTag)
@@ -66,7 +68,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
         => HasReadPermission(principal)
             ? TypedResults.Ok((await hold.ReadAsync(scopes, ct).ConfigureAwait(false)).View)
@@ -76,7 +78,7 @@ public sealed partial class WhisparrSync
         ICurrentPrincipalAccessor principal,
         WhisparrRenaming renaming,
         SetupReadingHold hold,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -119,6 +121,7 @@ public sealed partial class WhisparrSync
         SetupSettingRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrAccess whisparr,
+        SerialGate<SettingChange> gate,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -133,14 +136,14 @@ public sealed partial class WhisparrSync
             : SettingChange.MediaManagement(SetupCheck.HardLinkSetting, enabled: true);
         return TypedResults.Ok(new SetupSettingResult(
             await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
-                ? await change.ApplyAsync(whisparr, binding, ct).ConfigureAwait(false)
+                ? await change.ApplyAsync(gate, whisparr, binding, ct).ConfigureAwait(false)
                 : SettingChangeOutcome.NotAnswered));
     }
 
     private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
         => HasReadPermission(principal)
             ? TypedResults.Ok((await hold.ReadAgainAsync(scopes, ct).ConfigureAwait(false)).View)
@@ -151,7 +154,7 @@ public sealed partial class WhisparrSync
     // copied in full and the run reports success. The address is the one the reading describes, which
     // the run passes on so that it acts on no other instance.
     private static async Task<(string? Refused, string? CheckedAddress)> RecheckSetupAsync(
-        IServiceScopeFactory scopes, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var reading = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()

@@ -99,15 +99,26 @@ public sealed class ImportArrivalTests
         await using var host = await StartAsync();
         var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now);
         Task? other = null;
-        var merging = host.Metadata.Merging;
-        host.Metadata.Merging = async video =>
+        using var both = new ManualResetEventSlim();
+        host.Scans.Refusing = _ =>
         {
             if (other is null)
             {
-                other = RunningWorker.RunOnePassAsync(host);
-                await ChangeAsync(host, Since.CopiedToAnotherDrive);
+                // Long enough for the pass to reach the importer too, where nothing holds it back.
+                other = Task.Run(() => RunningWorker.RunOnePassAsync(host), Ct);
+                both.Wait(TimeSpan.FromSeconds(1), Ct);
+            }
+            else
+            {
+                both.Set();
             }
 
+            return null;
+        };
+        var merging = host.Metadata.Merging;
+        host.Metadata.Merging = async video =>
+        {
+            await ChangeAsync(host, Since.CopiedToAnotherDrive);
             return await merging(video);
         };
 

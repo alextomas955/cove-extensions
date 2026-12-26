@@ -1,5 +1,6 @@
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
@@ -13,7 +14,7 @@ public sealed partial class WhisparrSync
 {
     // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing.
     private void StartLinkingDownloads(
-        IServiceProvider services, IServiceScopeFactory scopes, RenamerFollowUp renamer)
+        IServiceProvider services, IExtensionServiceScopeFactory scopes, RenamerFollowUp renamer)
     {
         if (!renamer.AnyToLink)
         {
@@ -39,7 +40,7 @@ public sealed partial class WhisparrSync
 
     private static async Task ReadSetupAgainAsync(
         IServiceProvider services,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         RenamerFollowUp renamer,
         CancellationToken ct)
     {
@@ -53,7 +54,7 @@ public sealed partial class WhisparrSync
 
     // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
     // Exclusive for the reason one scene's is.
-    private void EnqueueDownloadLink(IServiceScopeFactory scopes)
+    private void EnqueueDownloadLink(IExtensionServiceScopeFactory scopes)
     {
         using var scope = scopes.CreateScope();
         var jobs = scope.ServiceProvider.GetRequiredService<IJobService>();
@@ -77,7 +78,7 @@ public sealed partial class WhisparrSync
     // linked still needs its previews. They are noted once every rename has finished, because the scan
     // reads their names when it starts.
     private async Task RunDownloadLinkAsync(
-        IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var followUp = scope.ServiceProvider.GetRequiredService<ImportFollowUp>();

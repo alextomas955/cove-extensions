@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
@@ -12,8 +13,10 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
@@ -139,7 +142,7 @@ public static class ReflectOwnedJob
     internal static Task<ReflectOwnedRun> RunAsync(
         WhisparrEntityKind kind,
         int coveId,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         IJobProgress? progress,
         CancellationToken ct)
@@ -238,7 +241,7 @@ public static class ReflectOwnedJob
     // already records them in the tree. A scene it is not told of can be tried again.
     internal static Task<ReflectOwnedRun> RunScenesAsync(
         IReadOnlyList<SceneToLink> linking,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         Action<SceneToLink, bool> answered,
         CancellationToken ct)
@@ -370,7 +373,7 @@ public static class ReflectOwnedJob
     // has not read, it waits after reading the last one, and a lower row still being saved at that
     // moment is there when either pass reads identifiers.
     internal static Task<(ReflectOwnedRun Run, AddedFilesLeft? Left)> RunAddedFilesAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         int pageSize,
         bool afterScan,
@@ -729,7 +732,7 @@ public static class ReflectOwnedJob
             return (
                 Untaken with { LibraryPathsWithNoRootFolder = placed.LibraryPathsWithNoRootFolder },
                 placed.Unread
-                    ? PathCandidateGuard.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
+                    ? PathText.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
                     : null);
         }
 

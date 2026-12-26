@@ -1,4 +1,5 @@
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -22,7 +23,7 @@ public static class AddAllMissingJob
     internal static Task<AddAllMissingRun> RunAsync(
         WhisparrEntityKind kind,
         int coveId,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<AddAllMissingAiming>> aiming,
         CancellationToken ct)
     {

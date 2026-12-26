@@ -424,19 +424,12 @@ internal sealed class CoveLibraryPort(
         {
             await SaveAsync(ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
-            throw;
-        }
-#pragma warning disable CA1031 // Raised on as its own kind, never handled here.
-        catch (Exception failure)
+        catch (Exception failure) when (failure is not OperationCanceledException)
         {
             // The source has already answered here, so a caller told only that the call failed
             // would report the source, which is not what failed.
             throw new EnrichmentNotCommittedException(failure);
         }
-#pragma warning restore CA1031
 
         return true;
     }

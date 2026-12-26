@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -28,7 +28,7 @@ namespace WhisparrSync.Linking;
 /// first: both are names for one file and neither is a second set of the bytes.
 /// </para>
 /// <para>
-/// Pure, and performs no I/O. Every path is composed through <see cref="PathCandidateGuard"/>, so a
+/// Pure, and performs no I/O. Every path is composed through <see cref="PathText"/>, so a
 /// composition that would leave the folder it was built under answers null here as it does there.
 /// </para>
 /// </remarks>
@@ -55,7 +55,7 @@ public static class TreePathGuard
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        return PathCandidateGuard.CandidateUnder(coveRoot, TreeFolder);
+        return PathText.CandidateUnder(coveRoot, TreeFolder);
     }
 
     /// <summary>Where the entity <paramref name="remoteId"/> names keeps its links.</summary>
@@ -72,7 +72,7 @@ public static class TreePathGuard
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
 
-        return PathCandidateGuard.CandidateUnder(treeRoot, FolderNameFor(remoteId));
+        return PathText.CandidateUnder(treeRoot, FolderNameFor(remoteId));
     }
 
     /// <summary>What the link to <paramref name="libraryFilePath"/> is called in <paramref name="entityFolder"/>.</summary>
@@ -84,9 +84,9 @@ public static class TreePathGuard
         ArgumentException.ThrowIfNullOrWhiteSpace(entityFolder);
         ArgumentException.ThrowIfNullOrWhiteSpace(libraryFilePath);
 
-        return PathCandidateGuard.CandidateUnder(
+        return PathText.CandidateUnder(
             entityFolder,
-            Spelled(identity) + Path.GetExtension(PathCandidateGuard.Normalize(libraryFilePath)));
+            Spelled(identity) + Path.GetExtension(PathText.Normalize(libraryFilePath)));
     }
 
     /// <summary>
@@ -147,7 +147,7 @@ public static class TreePathGuard
         return coveRoots
             .Where(root => !string.IsNullOrWhiteSpace(root))
             .FirstOrDefault(root => TreeRootUnder(root) is { } tree
-                && PathCandidateGuard.TailBelow(path, tree) is not null);
+                && PathText.TailBelow(path, tree) is not null);
     }
 
     /// <summary>Whether <paramref name="path"/> sits inside a tree under one of <paramref name="coveRoots"/>.</summary>
@@ -166,7 +166,7 @@ public static class TreePathGuard
     {
         ArgumentNullException.ThrowIfNull(reportedPath);
 
-        var normalized = PathCandidateGuard.Canonicalize(PathCandidateGuard.Normalize(reportedPath));
+        var normalized = PathText.Canonicalize(PathText.Normalize(reportedPath));
         var tree = normalized.IndexOf("/" + TreeFolder + "/", StringComparison.OrdinalIgnoreCase);
         return tree > 0 ? normalized[..tree] : null;
     }
@@ -178,7 +178,7 @@ public static class TreePathGuard
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
 
-        return PathCandidateGuard.CandidateUnder(treeRoot, IgnoreFileName);
+        return PathText.CandidateUnder(treeRoot, IgnoreFileName);
     }
 
     // A file number means nothing without the volume it is on, so both halves are spelled.

@@ -1,5 +1,6 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -15,7 +16,11 @@ namespace WhisparrSync.Setup;
 /// on by itself.
 /// </remarks>
 internal sealed class WhisparrRenaming(
-    WhisparrAccess whisparr, RenamerPresence renamer, OptionsWriteGate gate, TimeProvider clock)
+    WhisparrAccess whisparr,
+    RenamerPresence renamer,
+    OptionsWriteGate gate,
+    SerialGate<SettingChange> changes,
+    TimeProvider clock)
 {
     /// <summary>
     /// Turns off every Whisparr setting that renames files where Renamer is active, or forgets a
@@ -156,7 +161,7 @@ internal sealed class WhisparrRenaming(
         }
 
         return await SettingChange.Renaming(recorded.Flags, enabled: true)
-                .ApplyAsync(whisparr, binding, ct).ConfigureAwait(false) switch
+                .ApplyAsync(changes, whisparr, binding, ct).ConfigureAwait(false) switch
         {
             SettingChangeOutcome.Done => Answering(
                 RenamingActionOutcome.Done,
@@ -182,7 +187,7 @@ internal sealed class WhisparrRenaming(
             return false;
         }
 
-        switch (await change.ApplyAsync(whisparr, binding, ct).ConfigureAwait(false))
+        switch (await change.ApplyAsync(changes, whisparr, binding, ct).ConfigureAwait(false))
         {
             case SettingChangeOutcome.Done:
                 WhisparrSyncLog.RenamingTurnedOff(whisparr.Log, binding.BaseAddress.Host);

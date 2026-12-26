@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -163,6 +163,6 @@ internal sealed class TreeReconcileStep
             TreePathGuard.IsComposedName(name, identity)
             && string.Equals(
                 Path.GetExtension(name), Path.GetExtension(linkPath), StringComparison.OrdinalIgnoreCase)
-            && PathCandidateGuard.CandidateUnder(entityFolder, name) is { } path
+            && PathText.CandidateUnder(entityFolder, name) is { } path
             && TreeLinkPort.Identify(path)?.Identity == identity);
 }

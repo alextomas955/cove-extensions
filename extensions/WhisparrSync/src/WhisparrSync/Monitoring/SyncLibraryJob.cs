@@ -1,5 +1,5 @@
-using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -7,7 +7,9 @@ using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
@@ -81,7 +83,7 @@ public static class SyncLibraryJob
     // files. The host's batching helper materializes its unit sequence before the first request, so
     // it is not used.
     internal static Task<SyncLibraryRun> RunAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SyncLibraryAiming>> aiming,
         IJobProgress progress,
         CancellationToken ct)
@@ -203,7 +205,7 @@ public static class SyncLibraryJob
         }
 
         private bool UnderAnUnreachableRoot(string folder)
-            => library.OutOfReach.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root));
+            => library.OutOfReach.Any(root => PathText.IsAtOrBelow(folder, root));
 
         // One folder, as the walk leaves it. The declared roots were read once for the whole walk
         // rather than once per folder. The files are the ones the library owns there, so the cost

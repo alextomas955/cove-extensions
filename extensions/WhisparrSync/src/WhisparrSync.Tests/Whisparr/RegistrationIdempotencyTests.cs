@@ -64,6 +64,27 @@ public sealed class RegistrationIdempotencyTests
             (Text(held, "implementation"), Text(held, "implementationName"), Text(held, "configContract")));
     }
 
+    // Whisparr takes a second webhook of the same name and address, and then sends every import twice.
+    [Fact]
+    public async Task TwoRegistrationsAtOnceLeaveOneWebhook()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        Task<CallbackView>? other = null;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (other is null && sent.Is(HttpMethod.Post, "notification"))
+            {
+                other = RegisterAsync(host, Host);
+                await Task.WhenAny(other, Task.Delay(TimeSpan.FromSeconds(1), Ct));
+            }
+        };
+
+        await RegisterAsync(host, Host);
+        await other!;
+
+        Assert.Single(host.Whisparr.Notifications);
+    }
+
     // An update replaces the whole entry, so what a person or Whisparr put in it is sent back with it.
     // The triggers an import arrives by are turned on again, and the others stay as they were.
     [Fact]

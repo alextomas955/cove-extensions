@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -27,7 +28,7 @@ namespace WhisparrSync.Linking;
 /// never held whole.
 /// </para>
 /// <para>
-/// Every path handed in is one <see cref="Import.PathCandidateGuard"/> composed. A removal takes
+/// Every path handed in is one <see cref="PathText"/> composed. A removal takes
 /// the tree root beside the path and is refused outside it, checked here as well as at the call
 /// site, because a removal is the one act here that cannot be undone.
 /// </para>
@@ -187,7 +188,7 @@ internal static partial class TreeLinkPort
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        if (PathCandidateGuard.TailBelow(path, treeRoot) is null)
+        if (PathText.TailBelow(path, treeRoot) is null)
         {
             return NameRemoval.Refused;
         }

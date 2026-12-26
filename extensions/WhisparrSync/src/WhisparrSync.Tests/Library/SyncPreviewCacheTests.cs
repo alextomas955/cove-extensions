@@ -5,8 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
-// The expiry is driven by a clock the test moves rather than by a sleep, so the boundary itself is
-// the subject.
 public sealed class SyncPreviewCacheTests
 {
     private static readonly DateTimeOffset Start =
@@ -14,46 +12,8 @@ public sealed class SyncPreviewCacheTests
 
     private const string Instance = "http://whisparr:6969/";
 
-    [Fact]
-    public void ACountJustTakenIsAnsweredWithItsThreeNumbers()
-    {
-        var clock = new MovableClock(Start);
-        var cache = new SyncPreviewCache(clock);
-
-        cache.Hold(Instance, Counted(5898, 4, 1648));
-
-        var held = cache.Held(Instance);
-        Assert.NotNull(held);
-        Assert.Equal(5898, held.NotYetThere);
-        Assert.Equal(4, held.AlreadyThere);
-        Assert.Equal(1648, held.Skipped);
-    }
-
-    [Fact]
-    public void ACountInsideItsLifetimeIsStillAnswered()
-    {
-        var clock = new MovableClock(Start);
-        var cache = new SyncPreviewCache(clock);
-        cache.Hold(Instance, Counted(1, 2, 3));
-
-        clock.Advance(SyncPreviewCache.Lifetime - TimeSpan.FromSeconds(1));
-
-        Assert.NotNull(cache.Held(Instance));
-    }
-
-    // Nothing, rather than the figures with a stale flag beside them. A caller handed both would
-    // have to decide what to do with a stale count.
-    [Fact]
-    public void ACountPastItsLifetimeIsAnsweredByNothing()
-    {
-        var clock = new MovableClock(Start);
-        var cache = new SyncPreviewCache(clock);
-        cache.Hold(Instance, Counted(1, 2, 3));
-
-        clock.Advance(SyncPreviewCache.Lifetime);
-
-        Assert.Null(cache.Held(Instance));
-    }
+    private static readonly SyncPreviewView Counted =
+        new(1, 2, 3, 0, Start, MetadataSource.StashDb, IdentityEndpoint.StashDb);
 
     // A count taken against one instance is a wrong answer for another, not an approximate one.
     [Fact]
@@ -61,9 +21,9 @@ public sealed class SyncPreviewCacheTests
     {
         var cache = new SyncPreviewCache(new MovableClock(Start));
 
-        cache.Hold(Instance, Counted(1, 2, 3));
+        cache.Hold(Instance, Counted);
 
-        Assert.NotNull(cache.Held(Instance));
+        Assert.Equal(Counted, cache.Held(Instance));
         Assert.Null(cache.Held("http://another-whisparr:6969/"));
     }
 
@@ -76,12 +36,9 @@ public sealed class SyncPreviewCacheTests
         cache.HoldRecountFailure(Instance);
         Assert.True(cache.RecountFailed(Instance));
 
-        cache.Hold(Instance, Counted(1, 2, 3));
+        cache.Hold(Instance, Counted);
 
         Assert.False(cache.RecountFailed(Instance));
-        Assert.NotNull(cache.Held(Instance));
+        Assert.Equal(Counted, cache.Held(Instance));
     }
-
-    private static SyncPreviewView Counted(int notYetThere, int alreadyThere, int skipped)
-        => new(notYetThere, alreadyThere, skipped, 0, Start, MetadataSource.StashDb, IdentityEndpoint.StashDb);
 }

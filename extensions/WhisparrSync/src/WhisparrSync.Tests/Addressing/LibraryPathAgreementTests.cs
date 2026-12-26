@@ -281,6 +281,33 @@ public sealed class LibraryPathAgreementTests
         Assert.Equal(2, host.Whisparr.FoldersListed.Count);
     }
 
+    // A folder that comes back in Whisparr is noticed soon. One that was found stays where it is for
+    // longer, because a run asks for it again for every folder it links.
+    [Theory]
+    [InlineData(true, 30)]
+    [InlineData(false, 2)]
+    public async Task WhereALibraryPathIsIsAskedAgainOnlyOnceTheAnswerIsOld(bool found, int minutes)
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        var library = host.AddLibraryFolder();
+        await host.AddFileAsync(library + "/a/scene.mp4");
+        if (!found)
+        {
+            host.Whisparr.Mount(WhisparrDouble.RootFolder, library + "/elsewhere");
+        }
+
+        await ReadAsync(host);
+        var once = host.Whisparr.FoldersListed.Count;
+        clock.Advance(TimeSpan.FromMinutes(minutes) - TimeSpan.FromSeconds(1));
+        await ReadAsync(host);
+        Assert.Equal(once, host.Whisparr.FoldersListed.Count);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await ReadAsync(host);
+        Assert.Equal(2 * once, host.Whisparr.FoldersListed.Count);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<FolderAgreementRootLine> ReadAsync(WhisparrSyncHost host)

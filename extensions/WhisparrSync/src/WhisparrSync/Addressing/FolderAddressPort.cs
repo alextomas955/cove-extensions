@@ -1,9 +1,9 @@
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
@@ -57,17 +57,15 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
     // folder loop, so a run over thousands of folders cannot re-probe per folder.
     internal static readonly TimeSpan RefusedLifetime = TimeSpan.FromMinutes(2);
 
-    private readonly ConcurrentDictionary<
-        (string Instance, string CoveRoot),
-        (DateTimeOffset ReadAt, TimeSpan For, string? Stated, FolderAgreementReading Reading)>
-        _entries = new();
+    private readonly ExpiringStore<
+        (string Instance, string CoveRoot), (string? Stated, FolderAgreementReading Reading)>
+        _readings = new(clock);
 
     internal FolderAgreementReading? Held(
         FolderAddressTarget target, string coveRoot, string? stated)
-        => _entries.TryGetValue(KeyFor(target, coveRoot), out var entry)
-            && clock.GetUtcNow() - entry.ReadAt < entry.For
-            && string.Equals(entry.Stated, stated, StringComparison.Ordinal)
-                ? entry.Reading
+        => _readings.TryGet(KeyFor(target, coveRoot), out var held)
+            && string.Equals(held.Stated, stated, StringComparison.Ordinal)
+                ? held.Reading
                 : null;
 
     internal void Hold(
@@ -75,23 +73,14 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
         string coveRoot,
         string? stated,
         FolderAgreementReading reading)
-        => _entries[KeyFor(target, coveRoot)] = (
-            clock.GetUtcNow(),
-            reading.Refusal is null ? Lifetime : RefusedLifetime,
-            stated,
-            reading);
+        => _readings.Set(
+            KeyFor(target, coveRoot),
+            (stated, reading),
+            reading.Refusal is null ? Lifetime : RefusedLifetime);
 
     internal void ForgetRefusals(string instance)
-    {
-        foreach (var (key, entry) in _entries)
-        {
-            if (entry.Reading.Refusal is not null
-                && string.Equals(key.Instance, instance, StringComparison.Ordinal))
-            {
-                _entries.TryRemove(key, out _);
-            }
-        }
-    }
+        => _readings.RemoveWhere((key, held) => held.Reading.Refusal is not null
+            && string.Equals(key.Instance, instance, StringComparison.Ordinal));
 
     // Keyed on the instance the reading came from, because what it holds is that instance's own
     // root, and on the Cove root it was read for.
@@ -133,7 +122,7 @@ internal sealed class FolderAddressPort(
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
         // carrying segments an instance root already holds, and the rebuilt candidate then names a
         // path neither system has.
-        if (PathCandidateGuard.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
+        if (PathText.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
         {
             return new AddressedFolder(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);
@@ -360,8 +349,8 @@ internal sealed class FolderAddressPort(
         {
             if ((file["path"] as JsonValue)?.GetValue<string>() is not { } path
                 || !string.Equals(
-                    PathCandidateGuard.Normalize(path),
-                    PathCandidateGuard.Normalize(candidate),
+                    PathText.Normalize(path),
+                    PathText.Normalize(candidate),
                     StringComparison.OrdinalIgnoreCase))
             {
                 continue;

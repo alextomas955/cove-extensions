@@ -1,3 +1,4 @@
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -20,7 +21,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         bool markListed,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -99,7 +100,7 @@ public sealed partial class WhisparrSync
     // One scene a reader asked to link. A setup check that failed is this run's whole result, so it
     // fails with that reason rather than ending as a link that worked.
     private async Task RunSceneLinkAsync(
-        SceneToLink scene, IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+        SceneToLink scene, IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
         if (await RunSceneLinksAsync([scene], scopes, (_, _) => { }, progress, ct).ConfigureAwait(false)
             is { } notReady)
@@ -113,7 +114,7 @@ public sealed partial class WhisparrSync
     // sent, and null otherwise.
     private async Task<string?> RunSceneLinksAsync(
         IReadOnlyList<SceneToLink> scenes,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Action<SceneToLink, bool> answered,
         CoreJobProgress progress,
         CancellationToken ct)
@@ -152,7 +153,7 @@ public sealed partial class WhisparrSync
     }
 
     private async Task RunAddedFilesLinkAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {

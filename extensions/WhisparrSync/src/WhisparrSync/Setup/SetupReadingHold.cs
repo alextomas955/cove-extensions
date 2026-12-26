@@ -1,4 +1,5 @@
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -27,11 +28,11 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     private int _generation;
 
     /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
-    public Task<SetupReading> ReadAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> ReadAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
         => ReadingAsync(scopes, fresh: false, ct);
 
     /// <summary>A fresh reading, which replaces the held one.</summary>
-    public Task<SetupReading> FreshAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> FreshAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
     {
         Drop();
         return ReadingAsync(scopes, fresh: true, ct);
@@ -51,7 +52,7 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     /// still finds the instance unreachable rather than sending a request of its own.
     /// </para>
     /// </remarks>
-    public Task<SetupReading> ReadAgainAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> ReadAgainAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
     {
         var held = Volatile.Read(ref _held);
         var claimed = held is { ReadAgainSpent: false }
@@ -88,7 +89,7 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     }
 
     private Task<SetupReading> ReadingAsync(
-        IServiceScopeFactory scopes, bool fresh, CancellationToken ct, bool readAgainSpent = false)
+        IExtensionServiceScopeFactory scopes, bool fresh, CancellationToken ct, bool readAgainSpent = false)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             if (!fresh && Volatile.Read(ref _held) is { } held && IsLive(held))

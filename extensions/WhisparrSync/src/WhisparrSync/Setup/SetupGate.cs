@@ -1,4 +1,5 @@
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,7 +90,7 @@ internal static class SetupGate
                 var services = context.HttpContext.RequestServices;
                 var reading = await services.GetRequiredService<SetupReadingHold>()
                     .ReadAsync(
-                        services.GetRequiredService<IServiceScopeFactory>(),
+                        services.GetRequiredService<IExtensionServiceScopeFactory>(),
                         context.HttpContext.RequestAborted)
                     .ConfigureAwait(false);
 

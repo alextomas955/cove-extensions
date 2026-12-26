@@ -1,9 +1,10 @@
 using Cove.Core.Interfaces;
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Scene;
 
@@ -64,7 +65,7 @@ public static class SceneBatchJob
     // failure here would report a shutdown as a fault.
     internal static async Task<SceneBatchRun> RunAsync(
         IReadOnlyList<int> coveIds,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<SceneBatchActed>> act,
         IJobProgress progress,

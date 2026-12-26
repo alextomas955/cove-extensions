@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Linking;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -65,7 +65,7 @@ internal sealed class SceneTreeLinking(
     {
         // The most specific root: a shallower one would put the entity's tree on a drive its
         // files are not on, where no link can reach them.
-        if (PathCandidateGuard.MostSpecificRoot(folder, tree.CoveRoots) is not { } coveRoot)
+        if (PathText.MostSpecificRoot(folder, tree.CoveRoots) is not { } coveRoot)
         {
             tally.Add(ReflectOwnedJob.Untaken with
             {
@@ -208,7 +208,7 @@ internal sealed class SceneTreeLinking(
         var only = onlyFile is null ? null : TreeLinkPort.Identify(onlyFile);
         foreach (var name in names)
         {
-            if (PathCandidateGuard.CandidateUnder(folder, name) is { } path
+            if (PathText.CandidateUnder(folder, name) is { } path
                 && TreeLinkPort.Identify(path) is { } file
                 && TreePathGuard.IsComposedName(name, file.Identity)
                 && (onlyFile is null || file.Equals(only)))

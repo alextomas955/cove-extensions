@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Library;
@@ -18,25 +17,18 @@ internal sealed class SyncPreviewCache(TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromDays(1);
 
-    private readonly ConcurrentDictionary<
-        string, (DateTimeOffset HeldAt, SyncPreviewView? Counts)> _entries =
-            new(StringComparer.OrdinalIgnoreCase);
+    private readonly ExpiringStore<string, SyncPreviewView?> _counts =
+        new(clock, StringComparer.OrdinalIgnoreCase);
 
-    internal SyncPreviewView? Held(string instance) => InDate(instance)?.Counts;
+    internal SyncPreviewView? Held(string instance)
+        => _counts.TryGet(instance, out var counts) ? counts : null;
 
-    internal bool RecountFailed(string instance) => InDate(instance) is { Counts: null };
+    internal bool RecountFailed(string instance)
+        => _counts.TryGet(instance, out var counts) && counts is null;
 
-    internal void Hold(string instance, SyncPreviewView counts)
-        => _entries[instance] = (clock.GetUtcNow(), counts);
+    internal void Hold(string instance, SyncPreviewView counts) => _counts.Set(instance, counts, Lifetime);
 
-    internal void HoldRecountFailure(string instance)
-        => _entries[instance] = (clock.GetUtcNow(), null);
+    internal void HoldRecountFailure(string instance) => _counts.Set(instance, null, Lifetime);
 
-    internal void Forget() => _entries.Clear();
-
-    private (DateTimeOffset HeldAt, SyncPreviewView? Counts)? InDate(string instance)
-        => _entries.TryGetValue(instance, out var entry)
-            && clock.GetUtcNow() - entry.HeldAt < Lifetime
-                ? entry
-                : null;
+    internal void Forget() => _counts.RemoveWhere((_, _) => true);
 }

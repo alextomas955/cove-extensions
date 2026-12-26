@@ -1,5 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
@@ -82,7 +83,7 @@ public static class FolderAgreement
         // one path, or the instance's root sits below the Cove root, no rebuilt candidate names the
         // file: the rebuild would carry segments the instance's own root already holds. It goes
         // last so a run reporting one of the paths it tried reports one the instance could hold.
-        var asTheLibrarySpellsIt = PathCandidateGuard.Normalize(sampleFilePath);
+        var asTheLibrarySpellsIt = PathText.Normalize(sampleFilePath);
 
         return new FolderCandidates(
             reading.Candidates.Contains(asTheLibrarySpellsIt, StringComparer.Ordinal)
@@ -113,7 +114,7 @@ public static class FolderAgreement
                 null, FolderAgreementRefusal.MoreThanOneResolved, tried);
         }
 
-        var tail = PathCandidateGuard.TailBelow(sampleFilePath, coveRoot);
+        var tail = PathText.TailBelow(sampleFilePath, coveRoot);
         var agreed = verified.Count == 1 && tail is not null
             ? RootOf(verified[0], tail)
             : null;
@@ -129,16 +130,16 @@ public static class FolderAgreement
     /// </summary>
     public static string? Address(string folder, string coveRoot, string instanceRoot)
     {
-        if (!PathCandidateGuard.IsAtOrBelow(folder, coveRoot))
+        if (!PathText.IsAtOrBelow(folder, coveRoot))
         {
             return null;
         }
 
         // The folder is the root itself, which a library uses for files as readily as any folder
         // under it. Its tail is empty rather than absent, and it addresses to the instance root.
-        var addressed = PathCandidateGuard.TailBelow(folder, coveRoot) is { } tail
-            ? PathCandidateGuard.CandidateUnder(instanceRoot, tail)
-            : PathCandidateGuard.Normalize(instanceRoot).TrimEnd('/');
+        var addressed = PathText.TailBelow(folder, coveRoot) is { } tail
+            ? PathText.CandidateUnder(instanceRoot, tail)
+            : PathText.Normalize(instanceRoot).TrimEnd('/');
         return addressed is null ? null : AsTheInstanceSpells(addressed);
     }
 
@@ -165,7 +166,7 @@ public static class FolderAgreement
     // produce by collapsing a parent segment.
     private static string? RootOf(string candidate, string tail)
     {
-        var suffix = "/" + PathCandidateGuard.Normalize(tail).TrimStart('/');
+        var suffix = "/" + PathText.Normalize(tail).TrimStart('/');
         return candidate.EndsWith(suffix, StringComparison.Ordinal)
             ? AsTheInstanceSpells(candidate[..^suffix.Length])
             : null;

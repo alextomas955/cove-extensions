@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -42,6 +42,6 @@ internal static class HandedOverLinkGuard
 
         return TreePathGuard.IsInsideATree(path, coveRoots)
             && read(path) is { } file
-            && TreePathGuard.IsComposedName(PathCandidateGuard.LeafOf(path), file.Identity);
+            && TreePathGuard.IsComposedName(PathText.LeafOf(path), file.Identity);
     }
 }

@@ -1,4 +1,5 @@
 using Cove.Core.Auth;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cove.Extensions.Shared;
@@ -14,7 +15,7 @@ namespace Cove.Extensions.Shared;
 /// A request path stays on its caller's principal, because elevating it would bypass per-user authz. A
 /// detached body carrying out a user's request still needs the elevation, and re-checks that caller's
 /// access explicitly against a snapshot of their principal rather than inferring it from the elevation.
-/// Prefer <see cref="RunInSystemScopeAsync{T}(IServiceScopeFactory, Func{IServiceProvider, Task{T}})"/>
+/// Prefer <see cref="RunInSystemScopeAsync{T}(IExtensionServiceScopeFactory, Func{IServiceProvider, Task{T}})"/>
 /// when the body needs its own scope: it hands out one already elevated.
 /// </para>
 /// </remarks>
@@ -64,6 +65,29 @@ public static class RunAsSystem
         await using var scope = scopes.CreateAsyncScope();
         return await RunAsSystemAsync(scope.ServiceProvider, () => body(scope.ServiceProvider));
     }
+
+    /// <summary>The same over the host's own factory, for a service that is handed one by injection.</summary>
+    /// <remarks>
+    /// The host keeps an extension's services for as long as a scope of this factory is open. A scope
+    /// of the container's own factory is not counted, so the host can dispose the services in use in
+    /// it. Once the extension is disabled this factory refuses a new scope with an
+    /// <see cref="InvalidOperationException"/>.
+    /// </remarks>
+    public static async Task<T> RunInSystemScopeAsync<T>(
+        IExtensionServiceScopeFactory scopes, Func<IServiceProvider, Task<T>> body)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await RunAsSystemAsync(scope.ServiceProvider, () => body(scope.ServiceProvider));
+    }
+
+    /// <summary>The void-returning form - same scope + elevation + restore contract as the generic one.</summary>
+    public static Task RunInSystemScopeAsync(
+        IExtensionServiceScopeFactory scopes, Func<IServiceProvider, Task> body)
+        => RunInSystemScopeAsync(scopes, async services =>
+        {
+            await body(services);
+            return true;
+        });
 
     /// <summary>The void-returning form - same scope + elevation + restore contract as the generic one.</summary>
     public static Task RunInSystemScopeAsync(IServiceScopeFactory scopes, Func<IServiceProvider, Task> body)

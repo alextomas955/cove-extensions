@@ -1,5 +1,5 @@
 using Cove.Extensions.Shared;
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -21,7 +21,7 @@ public sealed partial class WhisparrSync
     private async Task RunMissingBulkSearchAsync(
         MissingBulkBatch batch,
         string? checkedAddress,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {

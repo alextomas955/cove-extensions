@@ -44,7 +44,7 @@ internal sealed class NotificationPort(
 
     // The registration is found again by this name first, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
-    // under this name when the address matches, so RegistrationGate serialises find-then-write.
+    // under this name when the address matches, so its callers register one at a time.
     internal const string RegistrationName = "Cove Whisparr Sync";
 
     private const string FieldsMember = "fields";

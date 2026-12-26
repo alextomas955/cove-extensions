@@ -1,6 +1,6 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
@@ -83,7 +83,7 @@ internal static class EntityRootStep
         CancellationToken ct)
     {
         string[] instanceRoots = [.. rootFolders.Select(offered => offered.Path)];
-        var holdingAll = PathCandidateGuard.MostSpecificRoot(agreed, instanceRoots);
+        var holdingAll = PathText.MostSpecificRoot(agreed, instanceRoots);
         var under = new List<(string RootFolder, int Files)>();
         foreach (var rootFolder in instanceRoots)
         {
@@ -91,14 +91,14 @@ internal static class EntityRootStep
             {
                 under.Add((rootFolder, atCoveRoot));
             }
-            else if (PathCandidateGuard.TailBelow(rootFolder, agreed) is { } tail
-                && PathCandidateGuard.CandidateUnder(coveRoot, tail) is { } inLibrary)
+            else if (PathText.TailBelow(rootFolder, agreed) is { } tail
+                && PathText.CandidateUnder(coveRoot, tail) is { } inLibrary)
             {
                 // Two root folders that differ only in case are two folders, each with its own files.
                 var ignoreCase = !instanceRoots.Any(other => other != rootFolder
                     && string.Equals(
-                        PathCandidateGuard.PrefixOf(other),
-                        PathCandidateGuard.PrefixOf(rootFolder),
+                        PathText.PrefixOf(other),
+                        PathText.PrefixOf(rootFolder),
                         StringComparison.OrdinalIgnoreCase));
                 under.Add((
                     rootFolder, await countUnder(inLibrary, ignoreCase, ct).ConfigureAwait(false)));
@@ -111,10 +111,10 @@ internal static class EntityRootStep
         {
             // Root folders nest, and a file belongs to the deepest one that holds it.
             var deeper = under
-                .Where(other => rootFolder == PathCandidateGuard.MostSpecificRoot(
+                .Where(other => rootFolder == PathText.MostSpecificRoot(
                     other.RootFolder,
                     [.. under.Select(one => one.RootFolder)
-                        .Where(one => PathCandidateGuard.TailBelow(other.RootFolder, one) is not null)]))
+                        .Where(one => PathText.TailBelow(other.RootFolder, one) is not null)]))
                 .Sum(other => other.Files);
 
             // Strictly greater, so the first root folder of a tie keeps the choice.

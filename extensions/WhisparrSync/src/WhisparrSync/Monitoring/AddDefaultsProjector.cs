@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
@@ -60,16 +60,16 @@ internal static class AddDefaultsProjector
             }
         }
 
-        return PathCandidateGuard.MostSpecificRoot(instanceFolder, nearest) ?? nearest.FirstOrDefault();
+        return PathText.MostSpecificRoot(instanceFolder, nearest) ?? nearest.FirstOrDefault();
     }
 
     // Leading path segments the two have in common, compared the way the instance spells its own
     // filesystem.
     private static int SharedSegments(string folder, string root)
     {
-        var left = PathCandidateGuard.Normalize(folder)
+        var left = PathText.Normalize(folder)
             .Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var right = PathCandidateGuard.Normalize(root)
+        var right = PathText.Normalize(root)
             .Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         var shared = 0;

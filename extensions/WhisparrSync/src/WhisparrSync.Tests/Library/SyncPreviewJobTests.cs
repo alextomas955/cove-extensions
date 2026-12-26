@@ -149,6 +149,23 @@ public sealed class SyncPreviewJobTests
         Assert.Null((await ReadAsync(host)).View);
     }
 
+    // The page shows the age of a count, and a count of a day ago says little about the library now.
+    [Fact]
+    public async Task ACountCarriesTheTimeItWasTakenAndIsShownForOneDay()
+    {
+        var clock = new MovableClock(new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
+        await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+
+        clock.Advance(TimeSpan.FromDays(1) - TimeSpan.FromSeconds(1));
+        Assert.Equal(
+            new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero), (await ReadAsync(host)).View?.CountedAt);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null((await ReadAsync(host)).View);
+    }
+
     [Fact]
     public void TheJobLineSeparatesThousands()
         => Assert.Equal(

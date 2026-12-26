@@ -1,5 +1,5 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
@@ -88,7 +88,7 @@ internal static class TreeRelocationStep
     // is moved again on every run and the correction never converges.
     private static bool SamePlace(string registeredAt, string intended)
         => string.Equals(
-            PathCandidateGuard.Normalize(registeredAt),
-            PathCandidateGuard.Normalize(intended),
+            PathText.Normalize(registeredAt),
+            PathText.Normalize(intended),
             StringComparison.OrdinalIgnoreCase);
 }

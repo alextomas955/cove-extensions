@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -63,14 +64,14 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(ImportRetryRoute,
             (ImportRetryRequest request, ICurrentPrincipalAccessor principal,
-             IServiceScopeFactory scopes, CancellationToken ct)
+             IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => RetryImportAsync(request, principal, scopes, ct))
             .WithName("WhisparrSyncRetryImport")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapGet(FolderMappingsRoute,
-            (ICurrentPrincipalAccessor principal, IServiceScopeFactory scopes, CancellationToken ct)
+            (ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => ReadFolderMappingsAsync(principal, scopes, ct))
             .WithName("WhisparrSyncGetFolderMappings")
             .WithTags(WireTag)
@@ -249,7 +250,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
         ImportRetryRequest request,
         ICurrentPrincipalAccessor principal,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -303,7 +304,7 @@ public sealed partial class WhisparrSync
 
     private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
         ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal, IServiceScopeFactory scopes, CancellationToken ct)
+            ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
         => HasConfigurePermission(principal)
             ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
                 scopes,

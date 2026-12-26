@@ -1,10 +1,11 @@
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
 
@@ -121,7 +122,7 @@ public static class MissingBulkJob
     // catalogue and there is nothing to undo.
     internal static Task<MissingBulkRun> RunAsync(
         MissingBulkBatch batch,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SceneMarking>> aiming,
         IJobProgress progress,
         CancellationToken ct)
