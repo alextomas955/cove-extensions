@@ -4,162 +4,36 @@
  * The host spreads its slot context as top-level props. Only the Cove id is read; the identifier
  * Whisparr is given is re-resolved on the server.
  */
-import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check } from "lucide-react";
 import type { Performer, Studio } from "@cove/host/api/types";
-import { Spinner } from "@cove-extensions/ui-shared";
 
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import {
-  ChoiceOverlay,
-  type ChoiceNotice,
-  type ChoiceRow,
-  type RowIcon,
-} from "../common/ui/ChoiceOverlay";
-import { nameWithReason, WAITING_FOR_WHISPARR } from "../common/ui/copy";
-import {
-  MONITOR_SCOPE_FACT,
-  MONITOR_SCOPE_VALUE,
-  whisparrMonitoredName,
-  WHISPARR_IN_WHISPARR_NOT_MONITORED,
-  WHISPARR_MONITORED,
-  WHISPARR_NO_USABLE_ID,
-  WHISPARR_NOT_CONNECTED,
-  WHISPARR_NOT_MONITORED,
-  WHISPARR_STATUS_UNKNOWN,
-  WHISPARR_UNREAD,
-} from "./monitoringCopy";
+import { ChoiceOverlay } from "../common/ui/ChoiceOverlay";
+import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
 import { MarkedLine } from "../common/ui/MarkedLine";
-import { noticeTextOf } from "../common/ui/Notice";
-import type { Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { useAnchoredTo } from "../common/ui/useAnchoredTo";
-import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { WhisparrLogo } from "../common/ui/WhisparrLogo";
-import type { EntityMonitoringView } from "../wire";
 import {
   cannotBeUndone,
   menuState,
   monitorConfirmation,
   monitorMenu,
-  monitorMenuItemKey,
   readFailedMenu,
   routeFor,
-  type MenuReason,
   type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
-  type MonitorMenuItemKey,
   type SelectableKind,
 } from "./monitorMenuLogic";
 import { useMonitoring } from "./useMonitoring";
 import { controlNotice } from "./monitorPressLogic";
-
-/**
- * Cove's own action-row button styling, copied from the host because it cannot be imported across
- * repositories. Every class in it is one the host's source writes, so the host emits it.
- *
- * `border-border` is held out. The host's stylesheet declares that class twice, and the later rule
- * sets the `border` shorthand, which resets the colour. `border-accent` alongside it would compute
- * grey.
- */
-const HERO_ACTION_BUTTON_CLASS =
-  "inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-card text-secondary transition-colors";
-
-const HERO_ACTION_ENABLED_CLASS = "hover:border-accent hover:text-foreground";
-
-// The cursor cannot come from a class. The host declares `cursor: pointer` on every button outside
-// any layer, and an unlayered declaration beats every layered utility whatever its specificity.
-const CURSOR_FOR_A_DEAD_CONTROL = { cursor: "not-allowed" } as const;
-
-/** The surface an outcome is drawn on beneath the closed control, the same as the menu's own. */
-const NOTICE_SURFACE_CLASS = "rounded-lg border border-border bg-surface px-3 py-2 shadow-xl";
-
-/**
- * The glyph each item draws, read from the shared verb it carries out, so one verb keeps one glyph
- * wherever it is offered. Total by type, so an item added later fails the build rather than drawing
- * no glyph.
- */
-export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
-  "scope:futureScenes": VERB_GLYPH.monitorNewReleases,
-  "scope:allScenes": VERB_GLYPH.monitorBackCatalogue,
-  monitor: VERB_GLYPH.monitor,
-  unmonitor: VERB_GLYPH.unmonitor,
-  "secondary:addAllMissing": VERB_GLYPH.add,
-  "secondary:reflectOwned": VERB_GLYPH.reflectOwned,
-  "secondary:searchAllMonitored": VERB_GLYPH.search,
-};
-
-/** One row of the menu, which carries its item out against the entity. */
-type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
-
-function choiceOf(
-  item: MonitorMenuItem,
-  index: number,
-  items: readonly MonitorMenuItem[],
-): MenuChoice {
-  const key = monitorMenuItemKey(item);
-  return {
-    key,
-    label: item.label,
-    icon: MONITOR_ITEM_ICON[key],
-    detail: item.detail,
-    reason: item.reason,
-    checked: item.item === "scope" ? (item.selected ?? undefined) : undefined,
-    startsGroup: item.item === "secondary" && items[index - 1]?.item !== "secondary",
-    item,
-  };
-}
-
-function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
-  return kind === "problem"
-    ? { kind: "box", tone: "problem", text: noticeTextOf(sentence) }
-    : { kind: "line", mark: kind === "busy" ? "busy" : null, sentence };
-}
-
-/**
- * What stands in the panel, above the rows it is about. A problem that takes the rows away outranks
- * the last gesture's answer, because its box holds the way out. The menu's own reason is stated here
- * only, rather than beside the control on every entity page.
- */
-function menuNotice(reason: MenuReason | null, outcome: Outcome | null): ChoiceNotice | null {
-  if (reason !== null && (reason.kind !== "busy" || outcome === null)) return noticeOf(reason);
-  return outcome === null ? null : { kind: "line", ...outcome };
-}
-
-/**
- * Dismisses the notice that states `sentence` on a press or an Escape away from it and its control.
- *
- * In the capture phase, which the press or key that closed the menu has already passed, so the
- * notice that gesture moves beneath the control stays until the next one.
- */
-function useDismissal(
-  sentence: string | null,
-  notice: RefObject<HTMLElement | null>,
-  trigger: RefObject<HTMLElement | null>,
-  dismiss: (sentence: string) => void,
-) {
-  useEffect(() => {
-    if (sentence === null) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (notice.current?.contains(target) || trigger.current?.contains(target)) return;
-      dismiss(sentence);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss(sentence);
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [sentence, notice, trigger, dismiss]);
-}
+import { controlName, Trigger } from "./MonitorTrigger";
+import { useDismissal, NOTICE_SURFACE_CLASS } from "./MonitorNotice";
+import { type MenuChoice, choiceOf, menuNotice } from "./MonitorMenuOverlay";
 
 export function WhisparrStudioActions({ studio }: Readonly<{ studio: Pick<Studio, "id"> }>) {
   return <EntityMonitorControl kind="studio" coveId={studio.id} />;
@@ -169,86 +43,6 @@ export function WhisparrPerformerActions({
   performer,
 }: Readonly<{ performer: Pick<Performer, "id"> }>) {
   return <EntityMonitorControl kind="performer" coveId={performer.id} />;
-}
-
-// A read that has not answered names no state, so the control claims neither. A read answering a
-// refusal carries a monitored flag of false that no instance stated. An entity Whisparr has reads
-// apart from one it does not, so an add without monitoring is heard to have taken.
-function controlName(view: EntityMonitoringView | null, readFailed: boolean): string {
-  if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_UNREAD;
-  switch (view.refusal) {
-    case "none":
-      break;
-    case "notConfigured":
-      return WHISPARR_NOT_CONNECTED;
-    // Whisparr was never asked, so its state is not unknown.
-    case "noIdentityInThisNamespace":
-    case "severalIdentitiesInThisNamespace":
-      return WHISPARR_NO_USABLE_ID;
-    default:
-      return WHISPARR_STATUS_UNKNOWN;
-  }
-  if (view.monitored) {
-    return view.scope === null ? WHISPARR_MONITORED : whisparrMonitoredName(view.scope);
-  }
-  return view.present === true ? WHISPARR_IN_WHISPARR_NOT_MONITORED : WHISPARR_NOT_MONITORED;
-}
-
-/** The control itself. The tint and the tick wait for an answer. The mark is drawn without one. */
-function Trigger({
-  ref,
-  name,
-  monitored,
-  waiting,
-  open,
-  onPress,
-}: Readonly<{
-  ref: Ref<HTMLButtonElement>;
-  name: string;
-  monitored: boolean;
-  /** The first read is still on its way, so there is nothing to open. */
-  waiting: boolean;
-  open: boolean;
-  onPress: () => void;
-}>) {
-  const label = waiting ? nameWithReason(name, WAITING_FOR_WHISPARR) : name;
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className={[
-        "relative",
-        HERO_ACTION_BUTTON_CLASS,
-        monitored ? "border-accent" : "border-border",
-        waiting ? "opacity-60" : HERO_ACTION_ENABLED_CLASS,
-      ].join(" ")}
-      style={waiting ? CURSOR_FOR_A_DEAD_CONTROL : undefined}
-      aria-disabled={waiting ? "true" : undefined}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      // With no visible label the accessible name is the only name the control has. The hover
-      // text is that same string.
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        if (!waiting) onPress();
-      }}
-    >
-      {monitored && <span className="absolute inset-0 rounded-lg bg-accent/10" />}
-      {waiting ? (
-        <Spinner className="relative h-4 w-4" />
-      ) : (
-        <WhisparrLogo className="relative h-4 w-4" />
-      )}
-      {monitored && (
-        <Check
-          className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
-          strokeWidth={3}
-          aria-hidden="true"
-        />
-      )}
-    </button>
-  );
 }
 
 function EntityMonitorControl({
