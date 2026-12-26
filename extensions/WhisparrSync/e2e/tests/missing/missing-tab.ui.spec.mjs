@@ -5,13 +5,18 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  jobStatus,
   missingCard,
   missingPage,
   PERFORMER,
   SETUP_READY,
   SOURCE_UNREACHABLE,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  SETTINGS_PATH,
+  WORKING_IN_WHISPARR,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { MISSING_MONITOR_ALL } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
@@ -28,21 +33,14 @@ const SCENES_ON_A_PAGE = 4;
 const LARGEST_PAGE = 100;
 
 /**
- * Answers the tab's own reads with `sceneCount` scenes, a page at a time, under a setup that passes.
+ * Answers the reads that the tab of `studio` makes with `sceneCount` scenes, a page at a time.
  *
  * @param {Page} page
- * @param {string} baseUrl
- * @param {ApiClient} api
- * @param {{pageSize?: number, sceneCount?: number, unmatchedVideos?: MissingPageView["unmatchedVideos"]}} [listed]
- * @returns {Promise<{id: number, name: string}>} the studio the tab is open on
+ * @param {{id: number, name: string}} studio
+ * @param {number} sceneCount
+ * @param {MissingPageView["unmatchedVideos"]} [unmatchedVideos]
  */
-async function openTheTab(
-  page,
-  baseUrl,
-  api,
-  { pageSize = SCENES_ON_A_PAGE, sceneCount = pageSize * 2, unmatchedVideos = null } = {},
-) {
-  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+async function answerTheList(page, studio, sceneCount, unmatchedVideos = null) {
   const scenes = Array.from({ length: sceneCount }, (_, index) =>
     missingCard({
       providerSceneId: randomUUID(),
@@ -52,8 +50,6 @@ async function openTheTab(
       studioName: studio.name,
     }),
   );
-
-  await answerRoute(page, "GET", "setup", () => SETUP_READY);
   await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, (query) => {
     const size = Number(query.get("perPage"));
     const from = (Number(query.get("page")) - 1) * size;
@@ -64,6 +60,27 @@ async function openTheTab(
       unmatchedVideos,
     });
   });
+}
+
+/**
+ * Opens the tab of a new studio over a list of `sceneCount` scenes, under a setup that passes.
+ *
+ * @param {Page} page
+ * @param {string} baseUrl
+ * @param {ApiClient} api
+ * @param {{pageSize?: number, sceneCount?: number, unmatchedVideos?: MissingPageView["unmatchedVideos"], parentId?: number}} [listed]
+ * @returns {Promise<{id: number, name: string}>} the studio the tab is open on
+ */
+async function openTheTab(
+  page,
+  baseUrl,
+  api,
+  { pageSize = SCENES_ON_A_PAGE, sceneCount = pageSize * 2, unmatchedVideos, parentId } = {},
+) {
+  const name = `Studio ${randomUUID().slice(0, 8)}`;
+  const studio = await seedCoveStudio(api, { name, parentId });
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerTheList(page, studio, sceneCount, unmatchedVideos);
 
   await visit(
     page,
@@ -271,6 +288,39 @@ test("the videos that cannot be matched open on the studio's Videos tab, without
   await expect(page.getByText("Unmatched video", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Matched video", { exact: true })).toHaveCount(0);
   await expect(missingTab(page)).toHaveAttribute("aria-selected", "false");
+});
+
+test("the tab of another studio shows no run and no tick of the first", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const parent = await seedCoveStudio(api, { name: `Parent ${randomUUID().slice(0, 8)}` });
+  await answerTheList(page, parent, SCENES_ON_A_PAGE);
+  const studio = await openTheTab(page, baseUrl, api, { parentId: parent.id });
+  await answerRoute(
+    page,
+    "POST",
+    `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
+    () => ({ jobId: "job-1", refusal: /** @type {const} */ ("none") }),
+  );
+  await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("running"));
+  const cards = missingCards(page);
+  const working = cards.getByText(WORKING_IN_WHISPARR, { exact: true });
+
+  await cards.first().getByRole("button", { name: "Select scene" }).click();
+  await page.getByRole("button", { name: "Unmonitor", exact: true }).click();
+  await expect(working).toHaveCount(1);
+  await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: `Part of ${parent.name}`, exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/studio/${String(parent.id)}`);
+  await missingTab(page).click();
+
+  await expect(cards).toHaveCount(SCENES_ON_A_PAGE);
+  await expect(working).toHaveCount(0);
+  await expect(page.getByText(/^\d+ selected$/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true })).toBeEnabled();
 });
 
 // The underline is a class the host stylesheet has to declare. With no Whisparr connected the tab
