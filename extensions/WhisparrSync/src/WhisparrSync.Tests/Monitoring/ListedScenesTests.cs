@@ -157,6 +157,30 @@ public sealed class ListedScenesTests
         Assert.EndsWith(" 2 scenes monitored, 2 already monitored.", progress.Summaries[^1], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "refused by Whisparr")]
+    [InlineData(false, "not confirmed by Whisparr")]
+    public async Task ASelectionCountsTheScenesOfAllItsStudiosThatWhisparrDidNotTake(bool answers, string count)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
+        await StudioAsync(host, OtherStudio, "c", "d");
+        var sent = 0;
+        host.Whisparr.Answering = request =>
+        {
+            if (request.Method != HttpMethod.Patch || ++sent % 2 == 0)
+            {
+                return null;
+            }
+
+            return answers ? WhisparrDouble.Error() : WhisparrDouble.Lost();
+        };
+
+        var progress = await RunAsync(host, "bulk", [1, 2]);
+
+        Assert.EndsWith($" 2 scenes monitored, 2 {count}.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
     // The studio whose list was not read still needs the press again, in whichever order they are.
     [Theory]
     [InlineData(1, 2)]

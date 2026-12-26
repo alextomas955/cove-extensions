@@ -148,23 +148,49 @@ public sealed class ImportArrivalTests
     }
 
     // Outside the tree the name Whisparr reports is the library's own, so a rename leaves nothing there.
-    // The scene's file is the reported one where it has its size.
+    // The scene's file is the reported one where it has its size. The webhook and the history each give
+    // that size in their own way.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ARenamedDownloadIsListedAsMissingOnlyWhereItsSceneHasNoFileOfThatSize(bool sameSize)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task ARenamedDownloadIsListedAsMissingOnlyWhereItsSceneHasNoFileOfThatSize(
+        bool sameSize, bool byTheWebhook)
     {
         await using var host = await StartAsync();
         var held = await host.AddFileAsync(host.LibraryFolder + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
         var size = new FileInfo(held).Length + (sameSize ? 0 : 1);
-        host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", size, Now);
+        var delivery = host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", size, Now);
 
-        await RunningWorker.RunOnePassAsync(host);
+        if (byTheWebhook)
+        {
+            await host.DeliverTakenAsync(delivery);
+        }
+        else
+        {
+            await RunningWorker.RunOnePassAsync(host);
+        }
 
         Assert.Empty(host.Scans.Imported);
         Assert.Equal(
             sameSize ? [] : [ImportRefusalCause.NotFoundUnderAnyRoot],
             (await host.RefusedAsync()).Select(refused => refused.Cause));
+    }
+
+    // Nothing was read in the root folder for it, so the folder can still be one Cove does not reach.
+    [Fact]
+    public async Task ARenamedDownloadLeavesTheOtherFilesOfItsRootFolderListed()
+    {
+        await using var host = await StartAsync();
+        var held = await host.AddFileAsync(host.LibraryFolder + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
+        await host.DeliverTakenAsync(
+            host.Whisparr.Reports(ExampleLibrary.OwnedScene, Root + "/missing.mp4", 20, Now));
+
+        await host.DeliverTakenAsync(
+            host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", new FileInfo(held).Length, Now));
+
+        Assert.Equal(
+            [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
     // Whisparr reports each link it takes in like any import. Taken as one, the link would become a
