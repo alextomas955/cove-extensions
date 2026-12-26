@@ -20,6 +20,28 @@ public sealed class SceneRefusalPrecedenceTests
         Assert.Empty(host.Whisparr.Requests);
     }
 
+    [Theory]
+    [InlineData("add")]
+    [InlineData("monitor")]
+    [InlineData("unmonitor")]
+    [InlineData("search")]
+    [InlineData("exclude")]
+    [InlineData("remove-exclusion")]
+    public async Task ASceneWithNoLinkIsRefusedForThatAndNeverLookedFor(string pressed)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = await host.Library.SceneAsync();
+        await host.HoldSetupAsync();
+
+        var said = await host.PostAsync<SceneActionResult>($"scene/{scene}/{pressed}");
+
+        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, said.Refusal);
+        Assert.DoesNotContain(
+            host.Whisparr.Requests,
+            sent => sent.Route.StartsWith("movie", StringComparison.Ordinal)
+                || sent.Route.StartsWith("exclusions", StringComparison.Ordinal));
+    }
+
     // Two rows that name one scene are one link. A row of another source takes no part.
     [Theory]
     [InlineData("https://stashdb.org/graphql", ExampleLibrary.OtherScene, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]

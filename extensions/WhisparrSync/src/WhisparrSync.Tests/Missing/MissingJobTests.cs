@@ -217,9 +217,10 @@ public sealed class MissingJobTests
     }
 
     [Theory]
-    [InlineData(MissingJobs.Ticked, "Nothing was monitored.")]
-    [InlineData(MissingJobs.MonitorAll, "Nothing was monitored.")]
-    public async Task AListTooLongToReadIsNamedAsTheReason(string route, string nothing)
+    [InlineData(MissingJobs.Ticked, "monitor", "Nothing was monitored.")]
+    [InlineData(MissingJobs.Ticked, "search", "Nothing was searched.")]
+    [InlineData(MissingJobs.MonitorAll, "monitor", "Nothing was monitored.")]
+    public async Task AListTooLongToReadIsNamedAsTheReason(string route, string verb, string nothing)
     {
         await using var host = await MissingJobs.StartAsync("a");
         var rows = string.Join(',', Enumerable.Range(0, WhisparrInstance.MaxCatalogueScenes + 1)
@@ -227,9 +228,22 @@ public sealed class MissingJobTests
         host.Whisparr.Answering = sent
             => MissingJobs.IsWorks(sent) ? WhisparrDouble.Json(HttpStatusCode.OK, $"[{rows}]") : null;
 
-        var progress = await MissingJobs.RunAsync(host, route, "monitor", "a");
+        var progress = await MissingJobs.RunAsync(host, route, verb, "a");
 
         AssertEnded(host, progress, JobStatus.Failed, nothing + " Whisparr's answer is too large for Cove to read.");
+    }
+
+    // Whisparr can lose the last scene between the press and the job.
+    [Fact]
+    public async Task ARunOverAnEmptyListSaysThatThereWasNothingToSend()
+    {
+        await using var host = await MissingJobs.StartAsync();
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.MonitorAll, "monitor");
+
+        Assert.Empty(host.Whisparr.Writes);
+        AssertEnded(
+            host, progress, JobStatus.Completed, "Nothing was monitored. Cove found no scene to send to Whisparr.");
     }
 
     [Theory]

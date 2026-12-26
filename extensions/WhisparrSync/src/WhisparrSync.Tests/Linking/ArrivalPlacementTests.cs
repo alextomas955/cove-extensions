@@ -155,6 +155,23 @@ public sealed class ArrivalPlacementTests
             Assert.Single(await host.RefusedAsync()).Cause);
     }
 
+    // Imported where it is, the file would be in a folder that Cove's scan does not look in.
+    [Fact]
+    public async Task ADownloadThatNoFolderCanBeGivenIsListedAndNotImported()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
+        WhisparrSyncHost.UseUpTheNamesOf(download);
+
+        await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
+
+        Assert.Empty(host.Scans.Imported);
+        Assert.True(File.Exists(download));
+        Assert.Equal(
+            ImportRefusalCause.NotPlacedInLibrary,
+            Assert.Single(await host.RefusedAsync()).Cause);
+    }
+
     // Whisparr imports the link it was given and reports it like a download. Cove holds that file under
     // the reader's own name, whichever scene Whisparr has put it with.
     [Theory]

@@ -75,6 +75,16 @@ internal sealed partial class WhisparrSyncHost
         return same;
     }
 
+    /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
+    /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
+    public static void UseUpTheNamesOf(string path)
+    {
+        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}") is LinkOutcome.Linked; names++)
+        {
+            Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
+        }
+    }
+
     /// <summary>
     /// Leaves a file where the folder for links goes, so no link can be made. The rest of the library
     /// folder takes new files as before.

@@ -192,6 +192,18 @@ public sealed class LibraryPathAgreementTests
         }
     }
 
+    [Fact]
+    public async Task AWholeDriveOfWhisparrsIsAskedForWithOneSeparator()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.AddFileAsync(host.AddLibraryFolder() + "/scene.mp4");
+        host.Whisparr.RootFolders.Single()!["path"] = "E:\\";
+
+        await ReadAsync(host);
+
+        Assert.Equal("E:\\", host.Whisparr.FoldersListed[0]);
+    }
+
     // The path below the inner folder is the one Whisparr can have. Below the outer one it starts with a
     // folder that is already in Whisparr's own root folder.
     [Fact]

@@ -58,19 +58,32 @@ public sealed class ProviderNameLookupTests
     // Read as a name nobody has, a refusal would say Whisparr Sync cannot match the entity. The alias
     // would be asked for next if the search went on.
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "{}")]
-    [InlineData(HttpStatusCode.OK, """{"message":"Unauthenticated.","errors":[{"message":"not authorized"}]}""")]
-    public async Task ARefusalIsNotReadAsANameNobodyHas(HttpStatusCode status, string answer)
+    [InlineData(WhisparrEntityKind.Studio, HttpStatusCode.Unauthorized, "{}")]
+    [InlineData(WhisparrEntityKind.Performer, HttpStatusCode.Unauthorized, "{}")]
+    [InlineData(
+        WhisparrEntityKind.Studio, HttpStatusCode.OK,
+        """{"message":"Unauthenticated.","errors":[{"message":"not authorized"}]}""")]
+    public async Task ARefusalIsNotReadAsANameNobodyHas(
+        WhisparrEntityKind kind, HttpStatusCode status, string answer)
     {
         foreach (var fromThePornDb in new[] { false, true })
         {
-            await using var host = await StartAsync(
-                fromThePornDb, WhisparrEntityKind.Studio, "Brazzers", "Brazzers Exxtra");
+            await using var host = await StartAsync(fromThePornDb, kind, "Brazzers", "Brazzers Exxtra");
             host.Whisparr.Answering = sent => IsLookup(sent) ? WhisparrDouble.Json(status, answer) : null;
 
-            Assert.Equal(MissingRefusalKind.ProviderUnreachable, await RefusalAsync(host, WhisparrEntityKind.Studio));
+            Assert.Equal(MissingRefusalKind.ProviderUnreachable, await RefusalAsync(host, kind));
             Assert.Single(host.Whisparr.Requests, IsLookup);
         }
+    }
+
+    // Removed in Cove while its page was open.
+    [Fact]
+    public async Task AStudioThatIsNoLongerInCoveIsNotLookedUp()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+
+        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, await RefusalAsync(host, WhisparrEntityKind.Studio));
+        Assert.DoesNotContain(host.Whisparr.Requests, IsLookup);
     }
 
     // ThePornDB orders a search by relevance and answers it in pages. The limit keeps the cost of a

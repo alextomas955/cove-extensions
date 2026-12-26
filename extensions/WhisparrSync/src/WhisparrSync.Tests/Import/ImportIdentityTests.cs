@@ -1,4 +1,6 @@
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
@@ -154,6 +156,21 @@ public sealed class ImportIdentityTests
         Assert.Equal("Title from the provider", (await host.VideoAsync(scene)).Title);
         Assert.Equal(2, host.Metadata.Merged.Count);
         Assert.Single(host.Scans.Imported);
+    }
+
+    // The provider was never asked, so no line says that it gave nothing.
+    [Fact]
+    public async Task WhereCoveOffersNoReadingOfAProviderTheSceneIsImportedWithItsIdentifier()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(
+            alsoReplacing: services => services.AddScoped<IMetadataServerService>(_ => null!));
+
+        await host.DeliverTakenAsync(Download(host));
+
+        var video = await host.VideoAsync((await ArrivedAsync(host)).VideoId!.Value);
+        Assert.Equal(Scene, Assert.Single(video.RemoteIds).RemoteId);
+        Assert.Empty(await host.RefusedAsync());
+        Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("applied nothing", StringComparison.Ordinal));
     }
 
     // The provider answered. A line that names it would send the reader to the wrong place.

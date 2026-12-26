@@ -122,19 +122,19 @@ public sealed class RegistrationIdempotencyTests
             host.Whisparr.Notifications.Select(UrlOf));
     }
 
-    // Created on such an answer, a second webhook would stand beside the one the answer did not show.
-    [Fact]
-    public async Task AListThatCouldNotBeReadCreatesNothing()
+    // Created without the list, a second webhook would stand beside the one the answer did not show.
+    [Theory]
+    [InlineData("notification", "the instance did not return its list of connections")]
+    [InlineData("notification/schema", "the instance declared no Webhook connection")]
+    public async Task WhatARegistrationStartsFromThatCouldNotBeReadCreatesNothing(string unread, string refusal)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         AnswerWith(
-            host, HttpMethod.Get, "notification", HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>");
+            host, HttpMethod.Get, unread, HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>");
 
         var view = await RegisterAsync(host, Host);
 
-        Assert.Equal(
-            (RegistrationStatus.NotCheckedYet, "the instance did not return its list of connections"),
-            (view.Status, view.Refusal));
+        Assert.Equal((RegistrationStatus.NotCheckedYet, refusal), (view.Status, view.Refusal));
         Assert.Empty(host.Whisparr.Notifications);
     }
 

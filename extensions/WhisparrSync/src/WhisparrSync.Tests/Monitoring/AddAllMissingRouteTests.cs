@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -302,6 +303,8 @@ public sealed class AddAllMissingRouteTests
     [InlineData("quality profile", "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
     [InlineData("chosen quality profile", "Nothing was added. HD Films is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
     [InlineData("studio", "Nothing was added. Whisparr does not have this studio or performer.")]
+    [InlineData("ID", "Nothing was added. This studio or performer has no ID from the metadata source Whisparr uses. Add it under \"Remote IDs\" in its Edit dialog.")]
+    [InlineData("single ID", "Nothing was added. This studio or performer has more than one ID from the metadata source Whisparr uses. Remove the wrong ones under \"Remote IDs\" in its Edit dialog.")]
     public async Task WhatWentWhileTheJobWaitedStopsItBeforeTheFirstAdd(string gone, string said)
     {
         await using var host = await HeldAsync();
@@ -316,6 +319,27 @@ public sealed class AddAllMissingRouteTests
                 break;
             case "chosen quality profile":
                 await host.ChooseProfileAsync(id: 77);
+                break;
+            case "ID" or "single ID":
+                await using (var db = host.NewContext())
+                {
+                    if (gone == "ID")
+                    {
+                        db.RemoveRange(db.Set<StudioRemoteId>());
+                    }
+                    else
+                    {
+                        db.Add(new StudioRemoteId
+                        {
+                            StudioId = 1,
+                            Endpoint = LibrarySeed.StashDb,
+                            RemoteId = ExampleLibrary.OtherScene,
+                        });
+                    }
+
+                    await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+                }
+
                 break;
             default:
                 host.Whisparr.Studios.Clear();
