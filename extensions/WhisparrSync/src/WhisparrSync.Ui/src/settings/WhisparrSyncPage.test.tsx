@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
@@ -535,6 +535,51 @@ test("settings that could not be read draw no form over them, and Try again read
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+});
+
+test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    answerSetup(
+      setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+    );
+    render(withQueryClient(<WhisparrSyncPage />));
+    await screen.findByRole("heading", { name: "Connect to Whisparr" });
+
+    answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+
+    expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+    const asked = callsTo("GET", "setup").length;
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(callsTo("GET", "setup")).toHaveLength(asked);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a setup that could not be read keeps its sentence and the focus on Check again while it is asked for again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    onRoute("GET", "setup", errorAnswer(500));
+    render(withQueryClient(<WhisparrSyncPage />));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      "Cove could not check the Whisparr Sync setup. Select Check again.",
+    );
+    const checkAgain = screen.getByRole("button", { name: "Check again" });
+    checkAgain.focus();
+    const asked = callsTo("GET", "setup").length;
+
+    onRoute("GET", "setup", neverAnswers);
+    await act(() => vi.advanceTimersByTimeAsync(5_100));
+
+    expect(callsTo("GET", "setup")).toHaveLength(asked + 1);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(document.activeElement).toBe(checkAgain);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a setup read Cove refused for want of a permission names it, and offers no Check again", async () => {

@@ -1,5 +1,6 @@
 /**
- * The setup checklist's data layer: the held reading, and the press that takes a fresh one.
+ * The setup checklist's data layer: the held reading, which is asked for again while Whisparr does
+ * not answer, and the press that takes a fresh one.
  *
  * A fresh reading replaces the held one in the cache, so every surface that reads the setup sees
  * it without a second request. A reading also stores the webhook status and the folders whose
@@ -7,22 +8,21 @@
  * answers, so Whisparr's quality profiles are read again with them.
  */
 import { useEffect, useRef } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   whisparrSyncGetCallbackStatusQueryKey,
   whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetQualityProfilesQueryKey,
-  whisparrSyncGetSetupCheckOptions,
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncGetWhisparrHealthQueryKey,
   whisparrSyncRunSetupCheckMutation,
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
-import { retryUnlessRefused } from "../common/lib/wireErrors";
-import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { SetupState } from "../common/lib/setupLogic";
+import { useSetup } from "../common/lib/useSetup";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 
 export interface UseSetupCheck {
   readonly read: AsyncRead;
@@ -38,7 +38,10 @@ export interface UseSetupCheck {
 
 export function useSetupCheck(): UseSetupCheck {
   const queryClient = useQueryClient();
-  const query = useQuery({ ...whisparrSyncGetSetupCheckOptions(), retry: retryUnlessRefused });
+  const { state, query } = useSetup();
+  // A failed query that holds no data goes back to pending while it is asked again. The failure
+  // stands until an answer replaces it, or the card would lose its Check again at every ask.
+  const failed = query.isError || (query.isPending && query.errorUpdateCount > 0);
 
   // A reading already held at mount was stored before the records were read.
   const checkedAt = query.data?.checkedAtUtc;
@@ -62,8 +65,12 @@ export function useSetupCheck(): UseSetupCheck {
   });
 
   return {
-    read: asyncReadOf(query),
-    state: setupStateOf(query.data, query.error),
+    read: {
+      reading: query.isPending && !failed,
+      failed,
+      hasContent: query.data !== undefined,
+    },
+    state,
     view: query.data ?? null,
     checking: running.isPending,
     checkFailed: running.isError,
