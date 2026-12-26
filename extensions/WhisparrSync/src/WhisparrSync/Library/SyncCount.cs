@@ -22,6 +22,8 @@ internal sealed class SyncCount(
     // transport refuses outright rather than cutting the answer short.
     internal const int ScenesInOneQuestion = 1000;
 
+    internal const string NothingCompared = "Nothing was compared. ";
+
     // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the count,
     // because a count over the scenes that were answered would be wrong by an unknown number.
     internal async Task<SyncPreviewView?> CountAsync(CancellationToken ct)
@@ -33,7 +35,7 @@ internal sealed class SyncCount(
 
         if (target.Source is not { } source)
         {
-            throw new InvalidOperationException("Nothing was compared. " + RunRefusal.SourceNotRead);
+            throw new InvalidOperationException(NothingCompared + RunRefusal.SourceNotRead);
         }
 
         var notYetThere = 0;

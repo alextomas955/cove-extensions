@@ -1,4 +1,6 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Refusals;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Library;
@@ -11,9 +13,10 @@ internal sealed class CountWhatWouldSyncJob(SyncCount count)
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
-        if (await count.CountAsync(ct).ConfigureAwait(false) is { } counted)
-        {
-            new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
-        }
+        var counted = await count.CountAsync(ct).ConfigureAwait(false)
+            ?? throw RunReport.NothingDone(
+                SyncCount.NothingCompared + RunRefusal.SentenceFor(MonitorRefusalKind.NotConfigured), progress);
+
+        new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
     }
 }

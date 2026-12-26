@@ -131,7 +131,7 @@ public sealed class SyncCountTests
     }
 
     [Fact]
-    public async Task ACountWhoseConnectionWasRemovedBeforeItRanShowsNoCount()
+    public async Task ACountWhoseConnectionWasRemovedBeforeItRanFailsSayingSoAndShowsNoCount()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await AddScenesAsync(host, 1);
@@ -143,7 +143,11 @@ public sealed class SyncCountTests
 
         var ran = await host.RunJobsAsync();
 
-        Assert.Empty(ran.Summaries);
+        const string said =
+            "Nothing was compared. Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
+        Assert.Equal(said, Assert.Single(ran.Summaries));
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
         Assert.Empty(host.Whisparr.Requests);
         Assert.Equal(SyncRefusalKind.NoInstanceConnected, (await ReadAsync(host)).Refusal);
         Assert.Null((await ReadAsync(host)).View);

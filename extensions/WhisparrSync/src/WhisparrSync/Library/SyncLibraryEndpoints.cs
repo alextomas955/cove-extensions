@@ -70,10 +70,9 @@ internal static class SyncLibraryEndpoints
             return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.AlreadyRunning));
         }
 
-        var refused = await SyncRefusalFor(credentials, ct).ConfigureAwait(false);
-        if (refused is not SyncRefusalKind.None)
+        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is null)
         {
-            return TypedResults.Ok(new SyncEnqueued(null, refused));
+            return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.NoInstanceConnected));
         }
 
         var started = jobs.Enqueue<CountWhatWouldSyncJob>(
@@ -155,11 +154,4 @@ internal static class SyncLibraryEndpoints
     private static readonly JobStatus[] InFlight = [JobStatus.Pending, JobStatus.Running];
 
     private static JobInfo? SyncRunInFlight(JobQueue jobs) => jobs.Find(SyncLibraryJob.JobId, InFlight);
-
-    private static async Task<SyncRefusalKind> SyncRefusalFor(
-        CredentialPort credentials,
-        CancellationToken ct)
-        => await credentials.BindingAsync(ct).ConfigureAwait(false) is null
-            ? SyncRefusalKind.NoInstanceConnected
-            : SyncRefusalKind.None;
 }
