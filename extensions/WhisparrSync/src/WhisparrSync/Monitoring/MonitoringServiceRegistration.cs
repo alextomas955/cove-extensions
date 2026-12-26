@@ -11,6 +11,8 @@ internal static class MonitoringServiceRegistration
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<EntityFolderPort>();
         services.AddScoped<MonitoringEndpoints>();
+        services.AddScoped<BulkVerbs>();
+        services.AddScoped<BulkLinking>();
         services.AddScoped<MonitorSelectionJob>();
         services.AddScoped<AddMyScenesJob>();
         return services;

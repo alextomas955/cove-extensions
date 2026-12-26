@@ -59,13 +59,12 @@ internal static class AddAllMissingEndpoints
             return TypedResults.Ok(new AddAllMissingEnqueued(null, MonitorRefusalKind.NotConfigured));
         }
 
-        var resolved = await AddAllMissingAiming.ResolveAsync(
-            entityKind,
-            coveId,
+        var entity = new MonitoredEntity(entityKind, coveId);
+        var resolved = await AddMyScenesAim.ReadAsync(
+            entity,
             target,
             entities,
-            addCt => AddDefaultsResolver.ForEntityInRequestAsync(
-                scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
         if (resolved.Value is null)
         {
@@ -80,10 +79,10 @@ internal static class AddAllMissingEndpoints
             (string?)null,
             new AddAllMissingEnqueued(
                 await jobs.EnqueueAsync<AddMyScenesJob>(
-                    new MonitoredEntity(entityKind, coveId),
-                    AddAllMissingJob.JobId,
+                    entity,
+                    AddMyScenesJob.JobId,
                     "Add my scenes",
-                    (job, progress, runCt) => job.RunAsync(entityKind, coveId, progress, runCt),
+                    (job, progress, runCt) => job.RunAsync(entity, progress, runCt),
                     ct).ConfigureAwait(false),
                 MonitorRefusalKind.None));
     }
