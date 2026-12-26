@@ -4,9 +4,7 @@ namespace WhisparrSync.Import;
 /// <remarks>The size is null when there is no file to size.</remarks>
 public sealed record ProbedPath(bool Exists, long? Size);
 
-/// <summary>
-/// The one class through which this extension looks at the filesystem.
-/// </summary>
+/// <summary>Answers whether a file is at one path, and how long it is.</summary>
 /// <remarks>
 /// Narrow on purpose: no method moves, renames, deletes, opens or writes, so no call site can
 /// express one.

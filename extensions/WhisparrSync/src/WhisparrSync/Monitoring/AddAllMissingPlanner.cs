@@ -122,7 +122,7 @@ internal static class AddAllMissingPlanner
     // Transcribed from what the instance answers an add for a scene it already holds.
     internal const string AlreadyHeldErrorCode = "MovieExistsValidator";
 
-    // The answering seam's own refusal is read before the status, because the bounded read states a
+    // A refusal the client stated is read before the status, because the bounded read states a
     // refusal on a success status and an empty body: an answer this product could not hold says
     // nothing about whether the scene was registered.
     //
