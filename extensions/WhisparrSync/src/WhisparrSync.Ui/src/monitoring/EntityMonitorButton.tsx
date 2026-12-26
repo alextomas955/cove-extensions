@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import { useAccess } from "../common/lib/useAccess";
@@ -260,25 +261,14 @@ function Trigger({
       {waiting ? (
         <Spinner className="relative h-4 w-4" />
       ) : (
-        <span aria-hidden="true" className="relative flex">
-          <WhisparrLogo className="h-4 w-4" />
-        </span>
+        <WhisparrLogo className="relative h-4 w-4" />
       )}
       {monitored && (
-        <svg
-          viewBox="0 0 24 24"
+        <Check
           className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
+          strokeWidth={3}
           aria-hidden="true"
-          focusable="false"
-          role="presentation"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M20 6 9 17l-5-5" />
-        </svg>
+        />
       )}
     </button>
   );

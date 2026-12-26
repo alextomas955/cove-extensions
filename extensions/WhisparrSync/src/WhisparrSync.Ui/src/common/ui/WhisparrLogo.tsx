@@ -1,6 +1,7 @@
 /**
  * Whisparr's mark as a monochrome silhouette, knocked out through an SVG mask. The shape takes
- * `currentColor` from whatever draws it, so it can carry a state.
+ * `currentColor` from whatever draws it, so it can carry a state. Assistive technology does not
+ * meet it, because everything that draws it states the name itself.
  *
  * The mask id comes from `useId`, because two instances sharing one id would have the second
  * overwrite the first's mask in the document.
@@ -9,8 +10,6 @@
  * is page-global in this host.
  */
 import { useId } from "react";
-
-import { WHISPARR_LOGO_NAME } from "./copy";
 
 // Coordinates are cut to three decimals.
 const DISC = { cx: 600, cy: 600, rx: 566, ry: 566 };
@@ -28,8 +27,7 @@ export function WhisparrLogo({ className }: Readonly<{ className?: string }>) {
     <svg
       viewBox="0 0 1200 1200"
       className={className}
-      role="img"
-      aria-label={WHISPARR_LOGO_NAME}
+      aria-hidden="true"
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
     >
