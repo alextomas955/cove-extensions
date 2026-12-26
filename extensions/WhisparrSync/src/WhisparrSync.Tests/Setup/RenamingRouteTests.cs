@@ -138,6 +138,30 @@ public sealed class RenamingRouteTests
         Assert.Equal($$"""{"outcome":"{{outcome}}"}""", await ChangeAsync(host, "renameFolders"));
     }
 
+    // Whisparr takes these settings as one whole. A change that read them before the other was written
+    // would send the other's old value back.
+    [Fact]
+    public async Task TwoSettingsChangedAtOnceBothStand()
+    {
+        await using var host = await StartAsync(folders: true);
+        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
+        Task<string>? other = null;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (other is null && sent.Is(HttpMethod.Put, "config/mediamanagement"))
+            {
+                other = ChangeAsync(host, "hardLinks");
+                await Task.WhenAny(other, Task.Delay(TimeSpan.FromSeconds(1), Ct));
+            }
+        };
+
+        await ChangeAsync(host, "renameFolders");
+        await other!;
+
+        Assert.False(host.Whisparr.MediaManagement["autoRenameFolders"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.MediaManagement["copyUsingHardlinks"]!.GetValue<bool>());
+    }
+
     [Fact]
     public async Task SavingTheConnectionTurnsRenamingOffAndSavingAnotherSettingAsksNothing()
     {
