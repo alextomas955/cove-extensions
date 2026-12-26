@@ -164,7 +164,7 @@ public sealed class MissingJobTests
     [Theory]
     [InlineData("?q=pool", "a", "c")]
     [InlineData("?filters=status:unmonitored&q=pool", "a")]
-    [InlineData("?q=%20%20&filters=%20", "a", "b")]
+    [InlineData("?q=%20%20&filters=%20", "a", "b", "c")]
     public async Task EveryListedSceneIsTheOnesTheTabShows(string narrowing, params string[] shown)
     {
         await using var host = await MissingJobs.StartAsync();
@@ -181,10 +181,8 @@ public sealed class MissingJobTests
         host.Whisparr.Forget();
         var progress = await host.RunJobsAsync();
 
-        Assert.Equal(shown, progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal).Intersect(shown));
-        Assert.Equal(
-            page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal),
-            progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
+        Assert.Equal(shown, page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal));
+        Assert.Equal(shown, progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
         Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
     }
 
