@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Worker;
 
 /// <summary>How often the background worker wakes, and how often a wake reads Whisparr's history.</summary>
 internal static class WorkerSchedule
