@@ -52,14 +52,6 @@ export function isSetupRefusal(error: unknown): boolean {
 }
 
 /**
- * Whether a press was refused for a reason the control states once it reads again: a setup check
- * that failed, or a permission the account lost since the control last read it.
- */
-export function isReadinessRefusal(error: unknown): boolean {
-  return isSetupRefusal(error) || isPermissionRefusal(error);
-}
-
-/**
  * A query's `retry`: once, as Cove's own client retries, but never a permission refusal, which
  * would only be refused again and hold back the sentence that says why. Cove's default also skips a
  * timed-out request; an extension request has no timeout unless it sets one.

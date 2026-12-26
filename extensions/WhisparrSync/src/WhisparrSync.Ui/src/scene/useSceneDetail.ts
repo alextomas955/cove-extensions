@@ -1,5 +1,5 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
@@ -11,21 +11,18 @@ import {
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
   whisparrSyncUnmonitorScene,
+  type SceneBatchVerb,
   type SceneDetailView,
-  type SceneRefusalKind,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { pressOf } from "../common/lib/pressLogic";
 import { followRunOptions } from "../common/lib/runCompletion";
 import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
-import {
-  isPermissionRefusal,
-  isReadinessRefusal,
-  retryUnlessRefused,
-} from "../common/lib/wireErrors";
+import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { SceneVerb } from "./sceneControlLogic";
+import type { LinkFilePress, ScenePress } from "./sceneControlLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
@@ -33,33 +30,16 @@ export interface SceneDetail {
   readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: SceneDetailView | null;
-  /** The last verb pressed for this scene, or null. */
-  readonly actionVerb: SceneVerb | null;
-  /** A verb is in flight, so no control on the tab is pressable. */
-  readonly acting: boolean;
-  /**
-   * The last verb produced no answer at all. It holds no answer body: Whisparr can answer a
-   * refused verb with a body carrying a full stack trace.
-   */
-  readonly actionFailed: boolean;
-  readonly actionRefusal: SceneRefusalKind | null;
-  /** The stored quality profile that refusal names, or null where it names none. */
-  readonly actionGoneQualityProfile: string | null;
-  /** The library path that refusal names, or null where it names none. */
-  readonly actionLibraryPath: string | null;
-  /** The last search was read back off the instance under its own command id. */
-  readonly searchIsWithWhisparr: boolean;
+  /** The last verb pressed. */
+  readonly press: ScenePress;
   /** The last verb came after the last Link my file press and after what that press started. */
   readonly verbIsLatest: boolean;
   /** Carries out one verb for this scene and then reads its facts back. */
-  readonly act: (verb: SceneVerb) => void;
+  readonly act: (verb: SceneBatchVerb) => void;
   /** Reads the scene and the setup again, after a read that did not reach Whisparr. */
   readonly retry: () => void;
-  /** A Link my file press is on its way. */
-  readonly linking: boolean;
-  /** The last Link my file press produced no answer at all. */
-  readonly linkFailed: boolean;
-  readonly linkRefusal: SceneRefusalKind | null;
+  /** The last press on Link my file. */
+  readonly link: LinkFilePress;
   /** The run the last Link my file press started, or null where none was started. */
   readonly linkRun: FollowedRun | null;
   /** Starts the run that gives Whisparr the file Cove holds for this scene. */
@@ -74,7 +54,7 @@ const SCENE_VERBS = {
   search: whisparrSyncSearchScene,
   exclude: whisparrSyncExcludeScene,
   removeExclusion: whisparrSyncRemoveSceneExclusion,
-} satisfies Record<SceneVerb, unknown>;
+} satisfies Record<SceneBatchVerb, unknown>;
 
 const FILE_IMPORT_REREAD_MS = 2_000;
 
@@ -82,45 +62,35 @@ const FILE_IMPORT_REREAD_MS = 2_000;
 // not keep the tab asking.
 const FILE_IMPORT_WAIT_MS = 120_000;
 
-interface SceneAction {
-  readonly coveId: number;
-  readonly verb: SceneVerb;
-}
-
 export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
 
+  const markStale = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
+    });
+    // The badges on Cove's cards are not in the query cache.
+    announceCardsChanged("video", [coveId]);
+  }, [queryClient, coveId]);
+
   const mutation = useMutation({
-    mutationFn: async ({ coveId: id, verb }: SceneAction) =>
-      (await SCENE_VERBS[verb]({ path: { coveId: id }, throwOnError: true })).data,
+    mutationFn: async (verb: SceneBatchVerb) =>
+      (await SCENE_VERBS[verb]({ path: { coveId }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
-    // After a failure too: Exclude can unmonitor the scene and then get no answer.
-    onSettled: (_answer, _error, { coveId: id }) => {
-      // Not awaited: the controls are released when the verb is answered, not when the read lands.
-      void queryClient.invalidateQueries({
-        queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId: id } }),
-      });
-      // The card badge on the list this page was reached from is cached for the browser's
-      // lifetime, so without this it draws the state from before the verb once the reader
-      // navigates back.
-      announceCardsChanged("video", [id]);
-    },
+    // After a failure too: Exclude can unmonitor the scene and then get no answer. Not awaited: the
+    // controls are released when the verb is answered, not when the read lands.
+    onSettled: markStale,
     onError: rereadSetup,
   });
 
   const link = useMutation({
-    mutationFn: async (id: number) =>
-      (await whisparrSyncLinkSceneFile({ path: { coveId: id }, throwOnError: true })).data,
+    mutationFn: async () =>
+      (await whisparrSyncLinkSceneFile({ path: { coveId }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
     onError: rereadSetup,
   });
-
-  // The host keeps this tab across a navigation between two video pages, so a verb started on the
-  // first can settle after the second has mounted. Its outcome is not this video's.
-  const own = mutation.variables?.coveId === coveId ? mutation : null;
-  const ownLink = link.variables === coveId ? link : null;
-  const jobId = ownLink?.data?.jobId ?? null;
+  const jobId = link.data?.jobId ?? null;
 
   const status = useQuery(followRunOptions(jobId));
   const linkRun = followedRun(jobId, status);
@@ -145,12 +115,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
   });
 
   useEffect(() => {
-    if (!runEnded) return;
-    void queryClient.invalidateQueries({
-      queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
-    });
-    announceCardsChanged("video", [coveId]);
-  }, [runEnded, queryClient, coveId]);
+    if (runEnded) markStale();
+  }, [runEnded, markStale]);
 
   const setupAgain = useSetupReadAgain();
 
@@ -158,29 +124,19 @@ export function useSceneDetail(coveId: number): SceneDetail {
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    actionVerb: own?.variables?.verb ?? null,
-    acting: own?.isPending === true,
-    // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
-    // again.
-    actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
-    actionRefusal: own?.data?.refusal ?? null,
-    actionGoneQualityProfile: own?.data?.goneQualityProfile ?? null,
-    actionLibraryPath: own?.data?.libraryPath ?? null,
-    searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
-    verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
+    press: pressOf(mutation),
+    verbIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {
-      mutation.mutate({ coveId, verb });
+      mutation.mutate(verb);
     },
     retry: () => {
       setupAgain.readAgain(() => void query.refetch());
     },
-    linking: ownLink?.isPending === true,
-    linkFailed: ownLink?.isError === true && !isReadinessRefusal(ownLink.error),
-    linkRefusal: ownLink?.data?.refusal ?? null,
+    link: pressOf(link),
     linkRun,
     linkFile: () => {
       mutation.reset();
-      link.mutate(coveId);
+      link.mutate();
     },
   };
 }

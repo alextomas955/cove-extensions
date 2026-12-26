@@ -5,7 +5,7 @@
  * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
  * onto every host page.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ExternalLink } from "lucide-react";
 import { ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 
@@ -62,16 +62,40 @@ const QUIET_BUTTON_CLASS =
   "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
-  const scene = useSceneDetail(entityId);
+  const focused = useRef<Element | null>(null);
+  return (
+    <div
+      className="space-y-4"
+      onFocus={(event) => {
+        focused.current = event.target;
+      }}
+      onBlur={(event) => {
+        // The element stays active when only the window loses focus.
+        if (document.activeElement !== event.target) focused.current = null;
+      }}
+    >
+      {/* Cove keeps this tab when the reader goes to another video, and a press is about one. */}
+      <Scene key={entityId} coveId={entityId} focused={focused} />
+    </div>
+  );
+}
+
+function Scene({
+  coveId,
+  focused,
+}: Readonly<{
+  coveId: number;
+  /** The element in the tab that has focus, or had it when a press or another video removed it. */
+  focused: RefObject<Element | null>;
+}>) {
+  const scene = useSceneDetail(coveId);
   const { canChange, canOpenSettings: coveLinks } = useAccess();
   const heading = useRef<HTMLDivElement>(null);
-  const focused = useRef<Element | null>(null);
 
-  // A press can take away the button that was pressed, and the browser then drops focus to the top
-  // of the page. Focus goes to the heading, which names the new state.
+  // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
+  // the heading, which names the new state.
   useEffect(() => {
     if (focused.current?.isConnected !== false || document.activeElement !== document.body) return;
-    focused.current = null;
     heading.current?.focus();
   });
 
@@ -87,16 +111,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   );
 
   return (
-    <div
-      className="space-y-4"
-      onFocus={(event) => {
-        focused.current = event.target;
-      }}
-      onBlur={(event) => {
-        // The element stays active when only the window loses focus.
-        if (document.activeElement !== event.target) focused.current = null;
-      }}
-    >
+    <>
       <div
         ref={heading}
         role="group"
@@ -129,7 +144,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         empty={couldNotBeRead}
         failed={couldNotBeRead}
       />
-    </div>
+    </>
   );
 }
 
@@ -240,31 +255,12 @@ function ReadScene({
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
-  const acting = scene.acting || scene.linking;
+  const acting = scene.press.kind === "inFlight" || scene.link.kind === "inFlight";
   const checkingSetup = setup.kind === "checking";
   const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
 
-  const verbLine =
-    acting || !scene.verbIsLatest
-      ? null
-      : actionLine({
-          verb: scene.actionVerb,
-          state: view.state,
-          failed: scene.actionFailed,
-          refusal: scene.actionRefusal,
-          goneQualityProfile: scene.actionGoneQualityProfile,
-          libraryPath: scene.actionLibraryPath,
-          source: view.source,
-          searchIsWithWhisparr: scene.searchIsWithWhisparr,
-        });
-  const line = scene.verbIsLatest
-    ? verbLine
-    : fileLinkLine({
-        failed: scene.linkFailed,
-        refusal: scene.linkRefusal,
-        source: view.source,
-        run: scene.linkRun,
-      });
+  const verbLine = scene.verbIsLatest ? actionLine(scene.press, view) : null;
+  const line = scene.verbIsLatest ? verbLine : fileLinkLine(scene.link, scene.linkRun, view.source);
 
   // Not drawn for controls that cannot be pressed.
   const captions = setup.kind === "ready" ? captionsFor(offered, verbLine) : [];
