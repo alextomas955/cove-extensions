@@ -54,6 +54,34 @@ internal sealed class RecordingJobService : IJobService
         _jobs[jobId] = _jobs[jobId] with { Status = JobStatus.Completed };
     }
 
+    // In the order Cove would start them, down to the jobs those jobs queue. A job that throws is a
+    // failed job, as in Cove, and does not stop the ones behind it.
+    public async Task RunQueuedAsync(IJobProgress progress, CancellationToken ct)
+    {
+        for (var next = 0; next < _enqueuedIds.Count; next++)
+        {
+            var jobId = _enqueuedIds[next];
+            if (_jobs[jobId].Status != JobStatus.Pending)
+            {
+                continue;
+            }
+
+            Mark(jobId, JobStatus.Running);
+            try
+            {
+                await Enqueued[next].Work(progress, ct);
+                Mark(jobId, JobStatus.Completed);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                Mark(jobId, JobStatus.Failed, failure.Message);
+            }
+        }
+    }
+
+    private void Mark(string jobId, JobStatus status, string? error = null)
+        => _jobs[jobId] = _jobs[jobId] with { Status = status, Error = error };
+
     // The host drops a job cancelled before it started without calling its body.
     public bool Cancel(string jobId)
     {

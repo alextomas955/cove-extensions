@@ -1,0 +1,91 @@
+using System.Globalization;
+using Cove.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+/// <summary>Puts studios, performers, scenes and files into a host's library.</summary>
+/// <remarks>
+/// Each member saves through a context of its own, so a request reads what was stored rather than
+/// what a tracker still holds.
+/// </remarks>
+internal sealed class LibrarySeed(Func<DbContext> newContext)
+{
+    // Not the address this product prefers. Cove reads the two as one source, and a comparison of the
+    // two as strings answers that the entity carries no identity.
+    public const string StashDb = "stashdb.org/graphql";
+
+    private int _named;
+
+    public Task<int> StudioAsync(string? remoteId = null, string endpoint = StashDb)
+    {
+        var name = Named("Studio");
+        return SavedAsync(
+            new Studio
+            {
+                Name = name,
+                NameKey = name.ToLowerInvariant(),
+                RemoteIds = remoteId is null ? [] : [new StudioRemoteId { Endpoint = endpoint, RemoteId = remoteId }],
+            },
+            studio => studio.Id);
+    }
+
+    public Task<int> PerformerAsync(string? remoteId = null, string endpoint = StashDb)
+    {
+        var name = Named("Performer");
+        return SavedAsync(
+            new Performer
+            {
+                Name = name,
+                IdentityKey = name.ToLowerInvariant(),
+                RemoteIds = remoteId is null ? [] : [new PerformerRemoteId { Endpoint = endpoint, RemoteId = remoteId }],
+            },
+            performer => performer.Id);
+    }
+
+    public Task<int> SceneAsync(
+        string? remoteId = null, int? studioId = null, int? performerId = null, string endpoint = StashDb)
+        => SavedAsync(
+            new Video
+            {
+                Title = Named("Scene"),
+                StudioId = studioId,
+                RemoteIds = remoteId is null ? [] : [new VideoRemoteId { Endpoint = endpoint, RemoteId = remoteId }],
+                VideoPerformers = performerId is { } id ? [new VideoPerformer { PerformerId = id }] : [],
+            },
+            video => video.Id);
+
+    /// <summary>Records the file at <paramref name="path"/> and answers its row.</summary>
+    /// <remarks>Cove computes the stored path from the folder on save, so no path is given it.</remarks>
+    public async Task<int> FileAsync(string path, int? videoId = null, long size = 0)
+    {
+        var folderPath = path[..path.LastIndexOf('/')];
+        await using var db = newContext();
+        var folder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folderPath, Ct)
+            ?? new Folder { Path = folderPath };
+        var file = new VideoFile
+        {
+            Basename = path[(path.LastIndexOf('/') + 1)..],
+            ParentFolder = folder,
+            VideoId = videoId,
+            Size = size,
+        };
+        db.Add(file);
+        await db.SaveChangesAsync(Ct);
+        return file.Id;
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private string Named(string kind)
+        => kind + " " + (++_named).ToString(CultureInfo.InvariantCulture);
+
+    private async Task<int> SavedAsync<T>(T entity, Func<T, int> id)
+        where T : class
+    {
+        await using var db = newContext();
+        db.Add(entity);
+        await db.SaveChangesAsync(Ct);
+        return id(entity);
+    }
+}

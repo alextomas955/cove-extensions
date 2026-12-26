@@ -1,0 +1,79 @@
+using Cove.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+/// <summary>Cove's database with this extension's tables in it, one for each host.</summary>
+/// <remarks>
+/// Named, so that each context opens a connection of its own to it and parallel requests share none.
+/// The database is discarded when its last connection closes, so a host keeps one open.
+/// </remarks>
+internal static class HostDatabase
+{
+    // Building the tables is most of what a host costs, so they are built once and copied.
+    private static readonly Lazy<SqliteConnection> Built = new(Build);
+
+    public static SqliteConnection Create()
+    {
+        var connection = Open();
+        lock (Built)
+        {
+            Built.Value.BackupDatabase(connection);
+        }
+
+        return connection;
+    }
+
+    public static DbContextOptionsBuilder UseHostDatabase(
+        this DbContextOptionsBuilder options, string connectionString)
+        => options
+            .UseSqlite(CoveContextFactory.CreateConnection(connectionString), contextOwnsConnection: true)
+            .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
+
+    public static DbContextOptionsBuilder<CoveContext> UseHostDatabase(
+        this DbContextOptionsBuilder<CoveContext> options, string connectionString)
+    {
+        UseHostDatabase((DbContextOptionsBuilder)options, connectionString);
+        return options;
+    }
+
+    // The extension's own tables come from the statements it ships, so a table its model names and no
+    // statement creates is missing here as it would be in Cove.
+    private static SqliteConnection Build()
+    {
+        var connection = Open();
+        using var db = new CoveContext(
+            new DbContextOptionsBuilder<CoveContext>().UseHostDatabase(connection.ConnectionString).Options);
+        db.Database.EnsureCreated();
+        foreach (var table in db.Model.GetEntityTypes()
+            .Where(type => type.ClrType.Assembly == typeof(global::WhisparrSync.WhisparrSync).Assembly)
+            .Select(type => type.GetTableName()))
+        {
+            Execute(connection, $"DROP TABLE \"{table}\"");
+        }
+
+        foreach (var migration in WhisparrSyncFixture.Create().GetMigrations())
+        {
+            Execute(connection, migration.UpSql);
+        }
+
+        return connection;
+    }
+
+    private static SqliteConnection Open()
+    {
+        var connection = CoveContextFactory.CreateConnection(
+            $"Data Source=whisparrsync-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False");
+        connection.Open();
+        return connection;
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+}

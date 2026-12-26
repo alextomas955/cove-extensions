@@ -191,7 +191,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     // one request is the one every later request in the case reads.
     public MetadataSourcePort Sources { get; } = new(NullLogger<MetadataSourcePort>.Instance);
 
-    public RecordingAuthorizationService Authz { get; } = new();
+    public RecordingAuthorizationService Authz { get; } = new() { AdmitsAnyCaller = true };
 
     // The logger the route bundles carry, so a case can count the lines a contained failure emits.
     public CapturingLogger<MonitorHost> Log { get; } = new();

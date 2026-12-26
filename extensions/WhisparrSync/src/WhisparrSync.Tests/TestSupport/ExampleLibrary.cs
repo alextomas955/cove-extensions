@@ -1,0 +1,39 @@
+namespace WhisparrSync.Tests.TestSupport;
+
+/// <summary>
+/// A finished setup over one studio, one performer and one scene with a file, each with Cove id 1.
+/// Whisparr's metadata names that scene and one more, which Cove does not hold.
+/// </summary>
+internal static class ExampleLibrary
+{
+    public const string Studio = "11111111-1111-4111-8111-111111111111";
+
+    public const string Performer = "22222222-2222-4222-8222-222222222222";
+
+    public const string OwnedScene = "33333333-3333-4333-8333-333333333331";
+
+    public const string OtherScene = "33333333-3333-4333-8333-333333333332";
+
+    /// <param name="held">Whether Whisparr already holds and monitors all of it.</param>
+    public static async Task<WhisparrSyncHost> StartAsync(bool held)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        var folder = await host.FinishSetupAsync();
+        var studio = await host.Library.StudioAsync(Studio);
+        var performer = await host.Library.PerformerAsync(Performer);
+        var scene = await host.Library.SceneAsync(OwnedScene, studio, performer);
+        await host.AddFileAsync(folder + "/owned/scene.mp4", scene);
+
+        var owned = host.Whisparr.Knows(OwnedScene, Studio, [Performer], "Owned Scene");
+        var other = host.Whisparr.Knows(OtherScene, Studio, [Performer], "Other Scene");
+        if (held)
+        {
+            host.Whisparr.HoldsStudio(Studio);
+            host.Whisparr.HoldsPerformer(Performer);
+            host.Whisparr.Holds(owned);
+            host.Whisparr.Holds(other);
+        }
+
+        return host;
+    }
+}

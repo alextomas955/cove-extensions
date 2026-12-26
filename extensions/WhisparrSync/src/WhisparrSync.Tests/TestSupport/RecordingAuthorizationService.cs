@@ -10,8 +10,11 @@ internal sealed class RecordingAuthorizationService : IAuthorizationService
 {
     public List<(string Permission, string EntityKind, int EntityId)> Asked { get; } = [];
 
-    // The entities to deny; anything absent is allowed.
+    // The entities hidden from the caller. Any other needs the permission alone.
     private readonly HashSet<(string EntityKind, int EntityId)> _denied = [];
+
+    /// <summary>Whether a caller who lacks the permission is still let through, which Cove never does.</summary>
+    public bool AdmitsAnyCaller { get; init; }
 
     public RecordingAuthorizationService Denying(string entityKind, int entityId)
     {
@@ -30,7 +33,8 @@ internal sealed class RecordingAuthorizationService : IAuthorizationService
         var id = int.Parse(target.Id, CultureInfo.InvariantCulture);
         Asked.Add((permission, target.Kind, id));
 
-        return Task.FromResult(_denied.Contains((target.Kind, id))
+        return Task.FromResult((!AdmitsAnyCaller && principal?.Has(permission) != true)
+                || _denied.Contains((target.Kind, id))
             ? AuthorizationResult.Deny("denied by test", permission)
             : AuthorizationResult.Allow());
     }
