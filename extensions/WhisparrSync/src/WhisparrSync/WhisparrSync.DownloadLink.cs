@@ -38,15 +38,11 @@ public sealed partial class WhisparrSync
         }
     }
 
-    private static async Task ReadSetupAgainAsync(
-        IServiceProvider services,
-        IExtensionServiceScopeFactory scopes,
-        RenamerFollowUp renamer,
-        CancellationToken ct)
+    private static async Task ReadSetupForDownloadsAsync(
+        SetupReadingHold setup, RenamerFollowUp renamer, CancellationToken ct)
     {
         if (renamer.WaitsForSetup
-            && (await services.GetRequiredService<SetupReadingHold>().ReadAsync(scopes, ct)
-                .ConfigureAwait(false)).View.Ready)
+            && (await setup.ReadAsync(ct).ConfigureAwait(false)).View.Ready)
         {
             renamer.SetupIsReady();
         }
@@ -64,7 +60,7 @@ public sealed partial class WhisparrSync
         }
 
         jobs.Enqueue(
-            OwnJobTypePrefix + ReflectOwnedJob.DownloadsJobId,
+            Identity.JobTypePrefix + ReflectOwnedJob.DownloadsJobId,
             $"[{Name}] Link new downloads",
             (progress, ct) => RunDownloadLinkAsync(scopes, progress, ct),
             exclusive: true);

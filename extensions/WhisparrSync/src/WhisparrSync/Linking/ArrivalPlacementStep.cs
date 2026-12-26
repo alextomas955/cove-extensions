@@ -87,7 +87,7 @@ internal static class ArrivalPlacementStep
             // The arrival's own identity, not the held file's, so a second delivery of the arrival
             // composes the name the first one placed it under.
             if (TreeLinkPort.Identify(arrivalPath) is not { } arrival
-                || FolderOf(destination) is not { } folder
+                || PathText.FolderOf(destination) is not { } folder
                 || PathText.CandidateUnder(
                         folder, TreePathGuard.NameBesideAnother(name, arrival.Identity))
                     is not { } distinct)
@@ -146,7 +146,7 @@ internal static class ArrivalPlacementStep
         var held = await heldByTheItem(ct).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(held)
             || TreePathGuard.IsInsideATree(held, coveRoots)
-            || FolderOf(held) is not { } folder
+            || PathText.FolderOf(held) is not { } folder
                 ? null
                 : PathText.CandidateUnder(folder, name);
     }
@@ -155,12 +155,4 @@ internal static class ArrivalPlacementStep
         => TreeLinkPort.Identify(arrivalPath) is { } arrival
             && TreeLinkPort.Identify(destination) is { } there
             && arrival == there;
-
-    // Null for a path with no folder above it to speak of, which is the root itself.
-    private static string? FolderOf(string path)
-    {
-        var normalized = PathText.Normalize(path);
-        var cut = normalized.LastIndexOf('/');
-        return cut <= 0 ? null : normalized[..cut];
-    }
 }

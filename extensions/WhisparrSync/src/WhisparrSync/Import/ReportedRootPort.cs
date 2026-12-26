@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
@@ -9,11 +8,6 @@ namespace WhisparrSync.Import;
 // Holds what each instance last said about its roots, so a stream of deliveries costs one outbound
 // request rather than one per file. A singleton. An entry is keyed by the resolved address, because
 // an instance that moved answers about its own roots and not the previous one's.
-//
-// What it holds is one entry per instance contacted inside a lifetime, each a small list of
-// hand-created paths, with nothing per file or per delivery joining it. Expired entries are dropped
-// as a later one is written, so a reader editing the address repeatedly does not leave one entry
-// behind per spelling tried.
 //
 // An entry expires on its own rather than being invalidated by a writer, because a root added in
 // Whisparr is a change this extension is never told about.
@@ -26,53 +20,22 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     // request's timeout, so a burst during an outage cannot re-probe per delivery.
     internal static readonly TimeSpan NothingToReadLifetime = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentDictionary<
-        string,
-        (DateTimeOffset ReadAt, TimeSpan For, IReadOnlyList<string>? Roots)>
-        _entries = new();
+    private readonly ExpiringStore<string, IReadOnlyList<string>?> _entries = new(clock);
 
     // The roots are null on a held reading nothing could be established from, which is a different
     // fact from an instance declaring none.
-    internal bool TryHeld(
-        string instance, out IReadOnlyList<string>? roots)
-    {
-        roots = null;
-        if (_entries.TryGetValue(instance, out var entry)
-            && clock.GetUtcNow() - entry.ReadAt < entry.For)
-        {
-            roots = entry.Roots;
-            return true;
-        }
+    internal bool TryHeld(string instance, out IReadOnlyList<string>? roots)
+        => _entries.TryGet(instance, out roots);
 
-        return false;
-    }
-
-    internal void Hold(
-        string instance, IReadOnlyList<string> roots)
-        => Write(instance, Lifetime, roots);
+    internal void Hold(string instance, IReadOnlyList<string> roots)
+        => _entries.Set(instance, roots, Lifetime);
 
     // For a reader asking about the roots because they may just have changed them.
-    internal void Forget(string instance) => _entries.TryRemove(instance, out _);
+    internal void Forget(string instance)
+        => _entries.RemoveWhere((held, _) => string.Equals(held, instance, StringComparison.Ordinal));
 
     internal void HoldNothingToRead(string instance)
-        => Write(instance, NothingToReadLifetime, null);
-
-    private void Write(
-        string instance,
-        TimeSpan For,
-        IReadOnlyList<string>? roots)
-    {
-        var now = clock.GetUtcNow();
-        foreach (var (key, entry) in _entries)
-        {
-            if (now - entry.ReadAt >= entry.For)
-            {
-                _entries.TryRemove(key, out _);
-            }
-        }
-
-        _entries[instance] = (now, For, roots);
-    }
+        => _entries.Set(instance, null, NothingToReadLifetime);
 }
 
 /// <summary>
@@ -142,8 +105,8 @@ internal sealed class ReportedRootPort(
         return roots;
     }
 
-    // Null where the answer is not a list of roots. The shape comes from parsing, and a body that is not an array establishes nothing about what the
-    // instance declares, which is not the same as declaring none.
+    // Null where the answer is not a list of roots. A body that is not an array establishes nothing
+    // about what the instance declares, which is not the same as declaring none.
     private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
         => WhisparrPayloadReader.ArrayIn(response.Body) is not { } declared
             ? null

@@ -119,7 +119,7 @@ public sealed partial class WhisparrSync
 
     private bool HasPendingJob(IJobService jobs, string jobId)
         => jobs.GetAllJobs().Any(job =>
-            string.Equals(job.Type, OwnJobTypePrefix + jobId, StringComparison.Ordinal)
+            string.Equals(job.Type, Identity.JobTypePrefix + jobId, StringComparison.Ordinal)
             && job.Status is JobStatus.Pending);
 
     // The host dispatches events at the same time as each other, so the check and the enqueue are one
@@ -134,7 +134,7 @@ public sealed partial class WhisparrSync
             }
 
             work.Jobs.Enqueue(
-                OwnJobTypePrefix + ReflectOwnedJob.AddedFilesJobId,
+                Identity.JobTypePrefix + ReflectOwnedJob.AddedFilesJobId,
                 $"[{Name}] Link the files a Cove scan added",
                 (progress, runCt) => RunAddedFilesLinkAsync(work.Scopes, progress, runCt),
                 exclusive: true);

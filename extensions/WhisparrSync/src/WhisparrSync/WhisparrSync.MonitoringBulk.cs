@@ -85,7 +85,7 @@ public sealed partial class WhisparrSync
 
         // Exclusive so two batches over overlapping selections do not issue overlapping adds.
         var jobId = jobs.Enqueue(
-            OwnJobTypePrefix + MonitoringBulkJob.JobId,
+            Identity.JobTypePrefix + MonitoringBulkJob.JobId,
             $"[{Name}] {rowLabel}, {selected}",
             (progress, ct) => RunBulkMonitorAsync(batch, caller, scopes, progress, ct),
             exclusive: true);

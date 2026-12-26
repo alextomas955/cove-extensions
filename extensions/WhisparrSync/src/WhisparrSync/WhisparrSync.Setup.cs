@@ -21,16 +21,16 @@ public sealed partial class WhisparrSync
         // The read tier: every page whose controls change Whisparr reads it to say why they are off.
         endpoints.MapGet(SetupRoute,
             (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => ReadSetupAsync(principal, hold, scopes, ct))
+             CancellationToken ct)
+                => ReadSetupAsync(principal, hold, ct))
             .WithName("WhisparrSyncGetSetupCheck")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
 
         endpoints.MapPost(SetupCheckRoute,
             (ICurrentPrincipalAccessor principal, WhisparrRenaming renaming, SetupReadingHold hold,
-             IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => CheckSetupAsync(principal, renaming, hold, scopes, ct))
+             CancellationToken ct)
+                => CheckSetupAsync(principal, renaming, hold, ct))
             .WithName("WhisparrSyncRunSetupCheck")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -58,8 +58,8 @@ public sealed partial class WhisparrSync
         // repeating it adds at most one check to each unreachable lifetime.
         endpoints.MapPost(SetupReadAgainRoute,
             (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => ReadSetupAgainAsync(principal, hold, scopes, ct))
+             CancellationToken ct)
+                => ReadSetupAgainAsync(principal, hold, ct))
             .WithName("WhisparrSyncReadSetupAgain")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
@@ -68,17 +68,15 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
-        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
         => HasReadPermission(principal)
-            ? TypedResults.Ok((await hold.ReadAsync(scopes, ct).ConfigureAwait(false)).View)
+            ? TypedResults.Ok((await hold.ReadAsync(ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
     private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
         ICurrentPrincipalAccessor principal,
         WhisparrRenaming renaming,
         SetupReadingHold hold,
-        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -87,12 +85,12 @@ public sealed partial class WhisparrSync
         }
 
         // The connection check comes first, so an instance that does not answer is waited for once.
-        var view = (await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View;
+        var view = (await hold.FreshAsync(ct).ConfigureAwait(false)).View;
         var connected = view.Items.Any(item =>
             item is { Kind: SetupCheckKind.Connection, State: SetupCheckState.Passed });
         return TypedResults.Ok(
             connected && await renaming.SettleAsync(ct).ConfigureAwait(false)
-                ? (await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View
+                ? (await hold.FreshAsync(ct).ConfigureAwait(false)).View
                 : view);
     }
 
@@ -143,10 +141,9 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
-        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
         => HasReadPermission(principal)
-            ? TypedResults.Ok((await hold.ReadAgainAsync(scopes, ct).ConfigureAwait(false)).View)
+            ? TypedResults.Ok((await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
     // A fresh reading rather than the held one. A linking run starts minutes after the request
@@ -158,7 +155,7 @@ public sealed partial class WhisparrSync
     {
         using var scope = scopes.CreateScope();
         var reading = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()
-            .FreshAsync(scopes, ct)
+            .FreshAsync(ct)
             .ConfigureAwait(false);
 
         return (

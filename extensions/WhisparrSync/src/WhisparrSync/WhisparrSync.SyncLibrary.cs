@@ -80,7 +80,7 @@ public sealed partial class WhisparrSync
         }
 
         var started = jobs.Enqueue(
-            OwnJobTypePrefix + SyncPreviewJob.JobId,
+            Identity.JobTypePrefix + SyncPreviewJob.JobId,
             $"[{Name}] Count what would sync",
             (progress, runCt) => RunSyncPreviewAsync(scopes, progress, runCt),
             exclusive: false);
@@ -152,7 +152,7 @@ public sealed partial class WhisparrSync
             }
 
             var started = jobs.Enqueue(
-                OwnJobTypePrefix + SyncLibraryJob.JobId,
+                Identity.JobTypePrefix + SyncLibraryJob.JobId,
                 $"[{Name}] Sync library to Whisparr",
                 (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
                 exclusive: false);
@@ -165,7 +165,7 @@ public sealed partial class WhisparrSync
     private JobInfo? SyncRunInFlight(IJobService jobs)
         => jobs.GetAllJobs().FirstOrDefault(job =>
             string.Equals(
-                job.Type, OwnJobTypePrefix + SyncLibraryJob.JobId, StringComparison.Ordinal)
+                job.Type, Identity.JobTypePrefix + SyncLibraryJob.JobId, StringComparison.Ordinal)
             && job.Status is JobStatus.Pending or JobStatus.Running);
 
     private static async Task<SyncRefusalKind> SyncRefusalFor(

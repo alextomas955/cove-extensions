@@ -96,7 +96,7 @@ public sealed partial class WhisparrSync
         var entity = await OneEntityAsync(names, batch.Kind, batch.CoveId, ct).ConfigureAwait(false);
 
         return jobs.Enqueue(
-            OwnJobTypePrefix + MissingMonitorAllJob.JobId,
+            Identity.JobTypePrefix + MissingMonitorAllJob.JobId,
             $"[{Name}] {(batch.Verb == MissingBulkVerb.Monitor ? "Monitor" : "Unmonitor")} "
                 + $"every listed scene, {entity}",
             (progress, ct) => RunMissingMonitorAllAsync(batch, scopes, progress, ct),

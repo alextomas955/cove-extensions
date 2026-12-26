@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -32,11 +33,11 @@ public sealed record AddressTest(string CallbackAddress, string? Reason);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
 /// <remarks>
-/// <c>callbackRoute</c> is this extension's own callback route relative to the host root. A webhook
-/// whose address ends in it is this extension's, whatever it is named.
+/// A webhook whose address ends in this extension's own callback route is this extension's, whatever
+/// it is named.
 /// </remarks>
 internal sealed class NotificationPort(
-    WhisparrClientSource instances, string callbackRoute, ILogger<NotificationPort> log)
+    WhisparrClientSource instances, ExtensionIdentity extension, ILogger<NotificationPort> log)
 {
     // The custom header the registration asks the instance to send the secret under, which is what
     // this product's own callbacks are recognised by.
@@ -285,7 +286,8 @@ internal sealed class NotificationPort(
             && FieldValue(entry, UrlField) is JsonValue url
             && url.TryGetValue<string>(out var text)
             && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
-            && parsed.AbsolutePath.TrimEnd('/').EndsWith(callbackRoute, StringComparison.OrdinalIgnoreCase);
+            && parsed.AbsolutePath.TrimEnd('/').EndsWith(
+                CallbackAddress.RouteFor(extension.Id), StringComparison.OrdinalIgnoreCase);
 
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.

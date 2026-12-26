@@ -25,6 +25,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // (IManifestAware.ApplyManifest) before it reads any of them. The host reads each value straight
     // off the property, so an override declared here overrides the manifest silently.
 
+    private ExtensionIdentity Identity => new(Id, Name);
+
     // Null until InitializeAsync, which the host calls before it dispatches any event.
     private IExtensionServiceScopeFactory? _scopes;
 
@@ -50,6 +52,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         });
 
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(_ => Identity);
 
         services.AddScoped(services => new WhisparrAccess(
             services.GetRequiredService<OptionsStore>(),
@@ -62,19 +65,13 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<OptionsWriter>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
-        services.AddScoped(services => new CallbackRepair(
-            services.GetRequiredService<CallbackAddressing>(),
-            services.GetRequiredService<CallbackRegistering>(),
-            Id));
+        services.AddScoped<CallbackRepair>();
         services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
         services.AddScoped<CallbackSecretPort>();
-        services.AddScoped(services => new NotificationPort(
-            services.GetRequiredService<WhisparrClientSource>(),
-            CallbackRoute,
-            services.GetRequiredService<ILogger<NotificationPort>>()));
+        services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<EntityIdentityPort>();
         services.AddScoped<EntityFolderPort>();

@@ -147,7 +147,7 @@ public sealed partial class WhisparrSync
         var entity = await OneEntityAsync(names, kind, coveId, ct).ConfigureAwait(false);
 
         return jobs.Enqueue(
-            OwnJobTypePrefix + AddAllMissingJob.JobId,
+            Identity.JobTypePrefix + AddAllMissingJob.JobId,
             $"[{Name}] Add my scenes, {entity}",
             (progress, ct) => RunAddAllMissingAsync(kind, coveId, scopes, progress, ct),
             exclusive: true);

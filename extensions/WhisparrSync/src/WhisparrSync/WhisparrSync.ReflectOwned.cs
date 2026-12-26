@@ -88,7 +88,7 @@ public sealed partial class WhisparrSync
         var entity = await OneEntityAsync(names, kind, coveId, ct).ConfigureAwait(false);
 
         return jobs.Enqueue(
-            OwnJobTypePrefix + ReflectOwnedJob.JobId,
+            Identity.JobTypePrefix + ReflectOwnedJob.JobId,
             $"[{Name}] Link my files, {entity}",
             (progress, ct) => RunReflectOwnedAsync(kind, coveId, markListed, scopes, progress, ct),
             exclusive: true);

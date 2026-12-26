@@ -311,8 +311,7 @@ internal sealed class FolderAddressPort(
     private async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         FolderAddressTarget target, string candidate, CancellationToken ct)
     {
-        var separator = candidate.LastIndexOf('/');
-        if (separator < 1)
+        if (PathText.FolderOf(candidate) is not { } folder)
         {
             return (null, false);
         }
@@ -321,8 +320,7 @@ internal sealed class FolderAddressPort(
         try
         {
             answer = await target.Filesystem
-                .ReadInstanceFolderAsync(
-                    FolderAgreement.AsTheInstanceSpells(candidate[..separator]), ct)
+                .ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))

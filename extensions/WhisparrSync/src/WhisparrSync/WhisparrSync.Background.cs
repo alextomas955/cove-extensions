@@ -103,7 +103,8 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 }
 
                 await ContainedAsync(
-                    () => ReadSetupAgainAsync(services, scopes, followUp.Renamer, ct),
+                    () => ReadSetupForDownloadsAsync(
+                        services.GetRequiredService<SetupReadingHold>(), followUp.Renamer, ct),
                     WhisparrSyncLog.FollowUpFaulted,
                     ct).ConfigureAwait(false);
                 await ContainedAsync(

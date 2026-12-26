@@ -89,7 +89,7 @@ public sealed partial class WhisparrSync
             : "one scene";
 
         return jobs.Enqueue(
-            OwnJobTypePrefix + ReflectOwnedJob.JobId,
+            Identity.JobTypePrefix + ReflectOwnedJob.JobId,
             $"[{Name}] Link my file, {scene}",
             (progress, ct) => RunSceneLinkAsync(new SceneToLink(coveId, remoteId), scopes, progress, ct),
             exclusive: true);

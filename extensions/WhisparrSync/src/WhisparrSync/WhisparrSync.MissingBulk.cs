@@ -89,7 +89,7 @@ public sealed partial class WhisparrSync
         var scenes = Selected(batch.ProviderSceneIds.Count, "scene", "scenes");
 
         return jobs.Enqueue(
-            OwnJobTypePrefix + MissingBulkJob.JobId,
+            Identity.JobTypePrefix + MissingBulkJob.JobId,
             $"[{Name}] {VerbLabelOf(batch.Verb)} {scenes}, {entity}",
             (progress, ct) => RunMissingBulkAsync(batch, scopes, progress, ct),
             exclusive: true);

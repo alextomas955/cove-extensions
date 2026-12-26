@@ -80,7 +80,7 @@ public sealed partial class WhisparrSync
         };
 
         var jobId = jobs.Enqueue(
-            OwnJobTypePrefix + SceneBatchJob.JobId,
+            Identity.JobTypePrefix + SceneBatchJob.JobId,
             $"[{Name}] {verbLabel}, {Selected(coveIds.Length, "scene", "scenes")}",
             (progress, ct) => RunSceneBatchAsync(verb, coveIds, caller, scopes, progress, ct),
             exclusive: true);
