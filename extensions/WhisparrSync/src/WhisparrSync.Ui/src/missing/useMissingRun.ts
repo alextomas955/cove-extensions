@@ -72,8 +72,7 @@ export function useMissingRun(
   });
 
   const jobId = press.kind === "answered" ? press.answer.jobId : null;
-  const isSearch = press.kind === "answered" && press.sent.verb === "search";
-  const run = followedRun(jobId, useQuery(followRunOptions(jobId)), isSearch);
+  const run = followedRun(jobId, useQuery(followRunOptions(jobId)));
 
   return { run, send: mutate };
 }
