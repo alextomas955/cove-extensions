@@ -214,6 +214,22 @@ public sealed class RegistrationIdempotencyTests
             host.Log.Lines.Count(line => line.Message.Contains("not JSON", StringComparison.Ordinal)));
     }
 
+    // The reason is shown on the page and written in the log, and a reader copies both.
+    [Fact]
+    public async Task AnAddressWhisparrDidNotReachIsNamedWithoutTheSecret()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var secret = (await host.GetAsync<CallbackView>("callback/status")).Secret;
+        AnswerWith(
+            host, HttpMethod.Post, "notification/test", HttpStatusCode.BadRequest,
+            $$"""[{"errorMessage":"Unable to send test message: Invalid URI: http://cove/callback?s={{secret}}"}]""");
+
+        var view = await RegisterAsync(host, Host);
+
+        Assert.Equal("Invalid URI: http://cove/callback?s=(secret)", Assert.Single(view.Unreached).Reason);
+        Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains(secret, StringComparison.Ordinal));
+    }
+
     private static Task<CallbackView> RegisterAsync(WhisparrSyncHost host, string address)
         => host.PostAsync<CallbackView>(
             "callback/register", new { callbackAddress = address + host.Route("callback") });
