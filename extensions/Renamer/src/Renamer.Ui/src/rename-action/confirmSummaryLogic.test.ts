@@ -59,7 +59,7 @@ for (const { bytes, reads } of SIZE_CASES) {
       }),
     );
     assert.ok(
-      text.includes(`↪ 1 item (${reads}) move from D: to E:.`),
+      text.includes(`↪ 1 item (${reads}) moves from D: to E:.`),
       `the blast line did not read as ${reads}. Full text:
 ${text}`,
     );
@@ -188,14 +188,10 @@ test("a single-kind skip still collapses to the compact reason form", () => {
 
 // Each cause asks the user for something else, so each has its own words in both forms of the line.
 test.each([
-  ["skipGated", "needs a required field", "need a required field"],
-  ["skipNotOrganized", "not organized", "are not organized"],
-  [
-    "skipKindOff",
-    "this kind is excluded in Renamer's settings",
-    "are of a kind excluded in Renamer's settings",
-  ],
-])("%s names its own cause, alone and beside another", (status, reason, clause) => {
+  ["skipGated", "needs a required field"],
+  ["skipNotOrganized", "not organized"],
+  ["skipKindOff", "this kind is excluded in Renamer's settings"],
+])("%s names its own cause, alone and beside another", (status, reason) => {
   const alone = buildConfirmSummary([skipped(status), skipped(status)], summary({ totalCount: 2 }));
   assert.ok(alone.text.includes(`⚠ 2 skipped (${reason}).`), alone.text);
 
@@ -203,19 +199,15 @@ test.each([
     [skipped(status), skipped(status), skipped("skipTooLong")],
     summary({ totalCount: 3 }),
   );
-  assert.ok(
-    mixed.text.includes(`⚠ 3 skipped: 2 ${clause}, 1 would make too long a path.`),
-    mixed.text,
-  );
+  assert.ok(mixed.text.includes(`⚠ 3 skipped: ${reason} (2), path too long (1).`), mixed.text);
 });
 
-test("two kinds are listed as clauses behind one total", () => {
-  const { text } = buildConfirmSummary(
-    [skipped("skipGated"), skipped("skipTooLong")],
-    summary({ totalCount: 2 }),
-  );
+test.each([
+  [1, "Nothing will be renamed: the selected item is skipped or already named correctly."],
+  [2, "Nothing will be renamed: all 2 selected items are skipped or already named correctly."],
+])("a selection of %i with nothing to rename says so", (count, sentence) => {
+  const items = Array.from({ length: count }, () => skipped("skipExcluded"));
+  const { text } = buildConfirmSummary(items, summary({ totalCount: count }));
 
-  assert.match(text, /⚠ 2 skipped: /);
-  assert.match(text, /1 need a required field/);
-  assert.match(text, /1 would make too long a path/);
+  assert.ok(text.startsWith(sentence), text);
 });

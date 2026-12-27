@@ -212,7 +212,7 @@ export function DryRunModal({
           disabled={dirty || scanIsStale || renaming || !counts || counts.willChange === 0}
         >
           {renaming ? <Spinner /> : null}
-          Rename {counts?.willChange ?? 0} files
+          Rename {counts?.willChange ?? 0} {counts?.willChange === 1 ? "file" : "files"}
         </Button>
       </div>
     </Dialog>
