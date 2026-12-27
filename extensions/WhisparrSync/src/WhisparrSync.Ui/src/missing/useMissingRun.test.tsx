@@ -269,6 +269,28 @@ test("a run that ends after its tab closed has the list read again on the next v
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();
 });
 
+test("a tab opened again marks the scenes its job still covers, and then says what the job left", async () => {
+  const user = userEvent.setup();
+  const { client, unmount } = tabOver(missingPage({ cards: [CARD, OLDER], catalogueSize: 2 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-of-a-tab-left" });
+  onRoute("GET", "job-status/job-of-a-tab-left", jobStatus("running"));
+  await monitorTheSelection(user);
+  await screen.findByText(WORKING_IN_WHISPARR);
+
+  unmount();
+  render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
+  expect(screen.getAllByText(WORKING_IN_WHISPARR)).toHaveLength(1);
+  const left = "0 scenes monitored, 1 refused by Whisparr.";
+  onRoute(
+    "GET",
+    "job-status/job-of-a-tab-left",
+    jobStatus("completed", { summary: left, entitiesRefused: 1 }),
+  );
+
+  expect(await screen.findByText(left, {}, { timeout: 3000 })).toBeDefined();
+  expect(screen.queryByText(WORKING_IN_WHISPARR)).toBeNull();
+});
+
 test.each([
   [
     "whose start got no answer",

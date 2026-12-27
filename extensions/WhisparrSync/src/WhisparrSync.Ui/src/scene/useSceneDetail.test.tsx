@@ -177,7 +177,7 @@ test.each([
   ["another video", (page: ReactElement) => page],
   ["a page with no Whisparr tab", () => <p>Studios</p>],
 ])(
-  "a link job that ends after the reader went to %s has its video read again",
+  "a link job that ends after the reader went to %s has its video read again, and is told on the next visit",
   async (_to, next) => {
     const user = userEvent.setup();
     onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
@@ -203,6 +203,7 @@ test.each([
       expect(screen.queryByText(FILE_WARNING)).toBeNull();
     });
     expect(callsTo("GET", "scene/1")).toHaveLength(2);
+    expect(screen.getByText(LINK_RESULT)).toBeTruthy();
   },
 );
 

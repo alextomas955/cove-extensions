@@ -4,7 +4,7 @@
  * Loading, answered and failed stay distinct all the way through, because a control that is still
  * reading must never paint the state it does not have yet.
  */
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddMyScenes,
@@ -22,6 +22,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { keptRuns } from "../common/lib/keptRuns";
 import { pressOf } from "../common/lib/pressLogic";
 import { followedRun, type Run } from "../common/lib/run";
 import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
@@ -76,6 +77,8 @@ const MONITOR_ACTIONS = {
   ) => Promise<{ data: MonitorActionAnswer }>
 >;
 
+const runs = keptRuns<MonitorPress>("monitoring");
+
 export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
@@ -105,8 +108,10 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     meta: OWN_FEEDBACK,
     // The run changes what the entity's read and its Missing tab answer, and it ends long after the
     // answer that started it.
-    onSuccess: ({ jobId }) => {
-      if (jobId != null) whenFollowedRunEnds(queryClient, jobId, markStale);
+    onSuccess: (answer, sent) => {
+      if (answer.jobId == null) return;
+      runs.keep(queryClient, [kind, coveId], { kind: "answered", sent, answer });
+      whenFollowedRunEnds(queryClient, answer.jobId, markStale);
     },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
@@ -115,9 +120,12 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     },
   });
 
-  const jobId = mutation.data?.jobId ?? null;
+  const [left] = useState(() => runs.left(queryClient, [kind, coveId]));
+  const press = mutation.isIdle && left !== undefined ? left : pressOf(mutation);
+  const jobId = press.kind === "answered" ? (press.answer.jobId ?? null) : null;
   const status = useQuery(followRunOptions(jobId));
   const run = followedRun(jobId, status);
+  runs.useForgetOnceOver([kind, coveId], run);
 
   const setupAgain = useSetupReadAgain();
 
@@ -125,7 +133,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    press: pressOf(mutation),
+    press,
     run,
     act: (verb, scope) => {
       mutation.mutate({

@@ -3,12 +3,13 @@
  * entity id and a navigate callback, so each page type has a component of its own.
  *
  * Cove mounts either page anew for each entity, so nothing under the tab outlives the entity it was
- * read or pressed for.
+ * read or pressed for. A run goes on, so the tab picks up the one it left.
  *
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
@@ -37,7 +38,7 @@ import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";
 import { useMissingPage } from "./useMissingPage";
-import { useMissingRun } from "./useMissingRun";
+import { missingRuns, useMissingRun } from "./useMissingRun";
 import { useMissingUrlState } from "./useMissingUrlState";
 import { useTicks } from "./useTicks";
 
@@ -51,7 +52,11 @@ export function WhisparrPerformerMissingTab({ entityId }: Readonly<{ entityId: n
 
 function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
-  const [presses, dispatch] = useReducer(afterEvent, NO_PRESSES);
+  const queryClient = useQueryClient();
+  const [presses, dispatch] = useReducer(afterEvent, NO_PRESSES, (none) => ({
+    ...none,
+    run: missingRuns.left(queryClient, [kind, coveId]) ?? none.run,
+  }));
 
   const { run, send } = useMissingRun(kind, coveId, presses.run, dispatch);
   const running = runningOf(presses.run, run);

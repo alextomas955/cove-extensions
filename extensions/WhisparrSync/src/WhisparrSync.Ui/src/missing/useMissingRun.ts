@@ -9,6 +9,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
+import { keptRuns } from "../common/lib/keptRuns";
 import { failedPressOf } from "../common/lib/pressLogic";
 import { followedRun, type Run } from "../common/lib/run";
 import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
@@ -41,6 +42,9 @@ async function start(path: { kind: WhisparrEntityKind; coveId: number }, run: Mi
   return data;
 }
 
+/** Holds the last press whose run no visit to the tab has shown the end of. */
+export const missingRuns = keptRuns<RunPress>("missing");
+
 /**
  * @param press the last press that asked for a run
  * @returns the job that press started, or null where it started none, and what starts the next
@@ -62,7 +66,9 @@ export function useMissingRun(
       dispatch({ type: "runPress", press: { kind: "inFlight", sent: run } });
     },
     onSuccess: (answer, run) => {
-      dispatch({ type: "runPress", press: { kind: "answered", sent: run, answer } });
+      const press: RunPress = { kind: "answered", sent: run, answer };
+      dispatch({ type: "runPress", press });
+      missingRuns.keep(queryClient, [kind, coveId], press);
       whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
     },
     onError: (error, run) => {
@@ -73,6 +79,7 @@ export function useMissingRun(
 
   const jobId = press.kind === "answered" ? press.answer.jobId : null;
   const run = followedRun(jobId, useQuery(followRunOptions(jobId)));
+  missingRuns.useForgetOnceOver([kind, coveId], run);
 
   return { run, send: mutate };
 }

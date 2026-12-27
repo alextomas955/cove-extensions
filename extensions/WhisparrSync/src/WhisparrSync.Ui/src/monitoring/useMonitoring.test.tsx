@@ -12,7 +12,7 @@ import {
   monitoringView,
 } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
-import { SCOPE_ALL_SCENES } from "../common/ui/copy";
+import { RUN_IS_RUNNING, SCOPE_ALL_SCENES } from "../common/ui/copy";
 import {
   ACTION_LINK_MY_FILES,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
@@ -45,6 +45,9 @@ import {
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+// The status of a run that goes on is read again after a wait that grows.
+const RUN_BUDGET = { timeout: 3000 };
 
 beforeEach(answerEntityRoutes);
 
@@ -320,4 +323,33 @@ test("a run that ends after its page closed has the entity and its Missing tab r
     expect(client.getQueryState(monitoring)?.isInvalidated).toBe(true);
   });
   expect(client.getQueryState(missing)?.isInvalidated).toBe(true);
+});
+
+test("a page opened again shows the job it left, and then its result until the page closes", async () => {
+  const user = userEvent.setup();
+  const ran = "3 linked, 0 refused by Whisparr.";
+  answers.read = () => monitoringView({ monitored: true });
+  answers.job = () => ({ ...STARTED, jobId: "job-of-a-page-left" });
+  onRoute("GET", "job-status/job-of-a-page-left", jobStatus("running"));
+  const client = createSetupQueryClient();
+  const open = () =>
+    render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client)).unmount;
+  const leave = open();
+  await pressLinkFiles(user);
+  await waitFor(() => {
+    expect(notices()).toEqual([RUN_IS_RUNNING]);
+  });
+
+  leave();
+  const leaveAgain = open();
+  expect(notices()).toEqual([RUN_IS_RUNNING]);
+  onRoute("GET", "job-status/job-of-a-page-left", jobStatus("completed", { summary: ran }));
+  await waitFor(() => {
+    expect(notices()).toEqual([ran]);
+  }, RUN_BUDGET);
+
+  leaveAgain();
+  open();
+  await answered();
+  expect(notices()).toEqual([]);
 });
