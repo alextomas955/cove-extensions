@@ -186,6 +186,11 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
       `${call.method.toUpperCase()} ${call.path} answered ${refused.status} to a caller holding no ` +
         `renamer permission at all: ${refused.text}`,
     ).toBe(403);
+    // Only the host names what is missing. A refusal by a handler carries no such list.
+    expect(
+      refused.json?.missing,
+      `${call.method.toUpperCase()} ${call.path} was not refused by the host: ${refused.text}`,
+    ).toEqual(expect.arrayContaining([expect.any(String)]));
   }
 
   // Driven as the owner too: the refusals above would all pass against an endpoint broken for
@@ -206,6 +211,31 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
     summary.status,
     `GET last-scan as the owner answered ${summary.status}: ${summary.text}`,
   ).toBe(200);
+});
+
+test("the host admits a caller to the read routes and refuses it the write and the configure routes", async ({
+  harness,
+}) => {
+  const reader = await harness.createRestrictedUser({
+    username: "e2e-reader",
+    roleName: "e2e-reader",
+    permissions: ["videos.read"],
+  });
+  const asReader = createApiClient(() => harness.baseUrl, reader.token);
+
+  const admitted = await asReader.get(`${ROUTE}/library-paths`);
+  expect(admitted.status, admitted.text).toBe(200);
+
+  const write = await asReader.post(`${ROUTE}/renamer-library`, {});
+  expect(write.status, write.text).toBe(403);
+  expect(write.json).toEqual({
+    code: "FORBIDDEN",
+    missing: ["videos.write", "images.write", "audios.write", "texts.write"],
+  });
+
+  const configure = await asReader.get(`${ROUTE}/options`);
+  expect(configure.status, configure.text).toBe(403);
+  expect(configure.json).toEqual({ code: "FORBIDDEN", missing: ["extensions.configure"] });
 });
 
 test("a scoped account still reaches what is its own: its rules, and a job it started", async ({

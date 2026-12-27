@@ -20,8 +20,9 @@ namespace Cove.Extensions.Shared.Testing;
 /// a denial against a schema it does not match.
 /// <para>
 /// A transformer rather than endpoint metadata, because the API-description layer keeps one response
-/// per status code: the <c>403</c> here and the handler's own <c>ForbiddenProblem</c> are both
-/// reachable and differ in media type, which only the document can hold.
+/// per status code. On a route whose handler checks a permission of its own, the <c>403</c> here and the
+/// handler's <c>ForbiddenProblem</c> are both reachable and differ in media type, which only the
+/// document can hold.
 /// </para>
 /// </remarks>
 internal static class HostWrittenResponses
@@ -73,14 +74,18 @@ internal static class HostWrittenResponses
                     + "the host; the extension is never reached. A host with authentication off, which is "
                     + "its default, never answers this.");
 
+            const string HostRefusal =
+                "The caller does not hold the permission the route declares. Written by the host as "
+                    + "application/json; the extension is never reached.";
+
             AddJsonBody(
                 responses,
                 StatusCodes.Status403Forbidden,
                 denial,
-                "The caller holds none of the permissions the route declares, so the Cove host refused it "
-                    + "as application/json, or the extension's own handler refused the narrower permission "
-                    + "the request names, as application/problem+json. Both are reachable, and the media "
-                    + "type is what tells them apart.");
+                responses.ContainsKey("403")
+                    ? HostRefusal + " The extension's own handler also refuses, as application/problem+json, "
+                        + "a caller who may not do what the request asks for. The media type tells the two apart."
+                    : HostRefusal);
         }
 
         if (operation.RequestBody is null)

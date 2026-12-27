@@ -24,9 +24,9 @@ public sealed class HttpAnswersMatchTheWireDocumentTests
         Permissions.ExtensionsConfigure,
     ];
 
-    // Two callers, because the refusals differ: one holding everything reaches each handler, and one
-    // holding nothing reaches the refusal every handler shares. A route's own 403 is the only one this
-    // seam produces - Cove's middleware, which writes the other, is not mounted here.
+    // Two callers, because the answers differ: one holding everything passes the check a handler makes
+    // for the kind a request names, and one holding nothing is refused by it. Cove's middleware, which
+    // writes the 403 for the route's own declaration, is not mounted here.
     [Fact]
     public async Task EveryAnswerIsDeclaredForItsRoute()
     {

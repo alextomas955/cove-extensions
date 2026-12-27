@@ -56,25 +56,20 @@ internal static class ScanEndpoints
     // dry run on unsaved edits; with no body it scans the saved options. The candidate ids are
     // server-derived per kind inside the job, so there are no ids in the request to bound.
     //
-    // Returns 403 before any enqueue, then captures the principal's held read kinds into the job
-    // closure: the detached job cannot re-resolve the principal, and this is how it applies the same
-    // per-kind skip a partial-permission caller sees from a preview. A copy of the principal itself
-    // is captured beside them, because holding a kind's read permission does not grant read access to
-    // every entity of that kind and the job authorizes each candidate it derives.
+    // Captures the principal's held read kinds into the job closure: the detached job cannot re-resolve
+    // the principal, and this is how it applies the same per-kind skip a partial-permission caller sees
+    // from a preview. A copy of the principal itself is captured beside them, because holding a kind's
+    // read permission does not grant read access to every entity of that kind and the job authorizes each
+    // candidate it derives.
     //
     // The run id is minted here rather than taken from Enqueue, whose id is not available to the job
     // body before it returns, and it is what the caller reads the figures back by. The owner key is
     // captured with it: the aggregate covers only the entities this caller could read, so it is this
     // caller's to read back and nobody else's.
-    internal static Results<Accepted<ScanEnqueued>, ForbiddenProblem> ScanLibraryEnqueue(
+    internal static Accepted<ScanEnqueued> ScanLibraryEnqueue(
         ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, JobQueue jobs, LibraryScanJob scan,
         OptionsStore options)
     {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var overrideOptions = body?.Options is { } unsaved ? options.Repair(unsaved) : null;
 
         var readableKinds = RoutePermissions.HeldKinds(principal, write: false);
@@ -91,14 +86,9 @@ internal static class ScanEndpoints
 
     // Reads back one whole-library scan's counts, summed over the kinds the caller may read: a run of
     // the caller's own may still span kinds they have since lost.
-    internal static async Task<Results<Ok<ScanSummaryView>, NotFound, ForbiddenProblem>> ScanLibraryResultAsync(
+    internal static async Task<Results<Ok<ScanSummaryView>, NotFound>> ScanLibraryResultAsync(
         string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
     {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var summary = await summaries.ReadScanAsync(runId, RoutePermissions.OwnerKeyOf(principal), ct);
         return summary is null
             ? TypedResults.NotFound()
@@ -111,15 +101,10 @@ internal static class ScanEndpoints
     // A live preview, not a snapshot read: the page is planned with the options in the request,
     // falling back to the saved ones, so a caller sending the options it sent to /scan-library sees rows
     // consistent with that scan without the scan storing them.
-    internal static async Task<Results<Ok<ScanRowsPage>, ForbiddenProblem>> ScanRowsAsync(
+    internal static async Task<Ok<ScanRowsPage>> ScanRowsAsync(
         ScanRowsRequest? body, ICurrentPrincipalAccessor principal, ScanRowPager pager, OptionsStore options,
         ILogger<RouteLookups> log, CancellationToken ct)
     {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var cursor = body?.Kind is { } cursorKind
             ? new ScanCursor(cursorKind, Math.Max(body.AfterEntityId ?? 0, 0))
             : null;
@@ -129,8 +114,8 @@ internal static class ScanEndpoints
         // A kind turned off is dropped before the walk, exactly as the scan drops it. Left in,
         // it would fill the table with library-many rows saying the kind is off while the counts beside
         // that table exclude it. A cursor minted while the kind was on resumes at the next kind.
-        var kinds = RenamableKinds.All
-            .Where(k => principal.Current!.Has(EntityAccessGuard.PermissionsFor(k).Read) && scanOptions.IsKindEnabled(k))
+        var kinds = RoutePermissions.HeldKinds(principal, write: false)
+            .Where(scanOptions.IsKindEnabled)
             .ToArray();
 
         var page = await pager.PageAsync(

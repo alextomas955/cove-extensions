@@ -18,7 +18,6 @@ public sealed class UndoEndpointTests
 
 
 
-
     [Fact]
     public async Task Undo_RoundTrip_RestoresDiskAndDb_PublishesEntityEvent_AndConsumesBatch()
     {
@@ -189,15 +188,13 @@ public sealed class UndoEndpointTests
 
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, TitleOptions, new CapturingEventBus());
 
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-
-        var empty = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var empty = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.False(empty.HasBatch);
         Assert.Equal(0, empty.Count);
 
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(summary.HasBatch);
         Assert.Equal(1, summary.Count);
         Assert.False(summary.Consumed);
@@ -206,7 +203,7 @@ public sealed class UndoEndpointTests
         await ext.UndoAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
             new RecordingAuthorizationService(), default);
-        var consumed = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var consumed = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(consumed.HasBatch);
         Assert.True(consumed.Consumed);
     }
@@ -225,11 +222,10 @@ public sealed class UndoEndpointTests
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, TitleOptions, new CapturingEventBus());
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(summary.ExpiresAtUtcTicks > summary.WrittenAtUtcTicks);
 
         var expiresAt = new DateTime(summary.ExpiresAtUtcTicks, DateTimeKind.Utc);
@@ -237,10 +233,10 @@ public sealed class UndoEndpointTests
         // At the advertised moment the batch is still there: the sweep drops what opened strictly
         // before the cutoff, so the panel withholding the button here is early rather than wrong.
         await new CoveRevertJournal(db).PurgeExpiredAsync(expiresAt);
-        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default)).HasBatch);
+        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default)).HasBatch);
 
         await new CoveRevertJournal(db).PurgeExpiredAsync(expiresAt.AddTicks(1));
-        Assert.False(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default)).HasBatch);
+        Assert.False(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default)).HasBatch);
     }
 
     [Fact]

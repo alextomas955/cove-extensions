@@ -13,8 +13,7 @@ public sealed partial class Renamer
     //
     // Each action declares a handler name and no ApiEndpoint, so the host dispatches the JS handler
     // the bundle registers, which previews and confirms before anything touches disk.
-    // RequiredPermission is a UI affordance; the endpoints re-check the request kind's permission
-    // server-side.
+    // RequiredPermission is a UI affordance; the endpoints check the request kind's permission.
     public override UIManifest GetUIManifest()
         => ManifestBuilder()
             .AddAction(

@@ -220,34 +220,6 @@ public sealed class OptionsEndpointTests
         Assert.Equal(0, store.SetCallCount);
     }
 
-    // A caller who may rename videos may not reconfigure the extension: one settings document decides
-    // how every kind is named and where it is moved, and the auto-rename it can switch on runs later as
-    // System.
-    [Fact]
-    public async Task Put_WithMediaWriteButNotExtensionsConfigure_IsForbiddenAndWritesNothing()
-    {
-        var store = new FakeStore();
-        await using var host = await TransportHost.BootAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
-            store);
-
-        var put = await host.Client.PutAsync(Route, JsonBody("""{"FilenameTemplate":"$title"}"""));
-
-        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
-        Assert.Equal(0, store.SetCallCount);
-    }
-
-    [Fact]
-    public async Task Get_WithMediaReadButNotExtensionsConfigure_IsForbidden()
-    {
-        await using var host = await TransportHost.BootAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var resp = await host.Client.GetAsync(Route);
-
-        Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
-    }
-
     // A stored blob can carry a present key with no value: the store's non-null restore does not reach
     // inside a collection, so the entry survives the load and the serializer writes it out. The
     // generated client takes its nullability from the declaration, so the declaration has to admit it.

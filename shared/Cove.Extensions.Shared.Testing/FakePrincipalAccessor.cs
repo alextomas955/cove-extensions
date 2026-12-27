@@ -4,9 +4,8 @@ namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
 /// A settable <see cref="ICurrentPrincipalAccessor"/> fake, so a test can hand a handler a principal
-/// that has or lacks a permission key without a request pipeline. The host's
-/// <c>[RequiresPermission]</c> attribute is an MVC filter and does not apply to a minimal-API route,
-/// so what these tests drive is the in-handler gate in <c>MinimalApiPermissions</c>.
+/// that has or lacks a permission key without a request pipeline. Cove's own check of what a route
+/// declares does not run here, so such a test drives only what the handler checks itself.
 /// </summary>
 public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
 {

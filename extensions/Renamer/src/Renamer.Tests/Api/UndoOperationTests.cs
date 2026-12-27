@@ -59,8 +59,7 @@ public sealed class UndoOperationTests
             Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
             [RenamerFileKind.Video, RenamerFileKind.Image], new FakeJobProgress(), default);
 
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
 
         // Both kinds' files, summed - not the last kind's batch alone. A run whose kinds opened
         // batches under different operations would report only the latest kind's one file here.
@@ -162,8 +161,7 @@ public sealed class UndoOperationTests
         Assert.Equal("raw.jpg", imageBasename);
         Assert.True(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
 
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default)).Consumed);
+        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default)).Consumed);
     }
 
     [Fact]

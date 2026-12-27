@@ -2,15 +2,15 @@ using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Renamer.Contracts;
-using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
+// What a handler checks itself: the permission of the kind the request names, which a route cannot
+// declare.
 public sealed class EndpointPermissionTests
 {
-
     [Fact]
     public async Task PreviewAsync_ImageRequest_RequiresImagesRead_NotVideosRead()
     {
@@ -77,16 +77,5 @@ public sealed class EndpointPermissionTests
         Assert.Equal(202, StatusOf(allowed));
         var (_, _, exclusive) = Assert.Single(jobs.Enqueued);
         Assert.True(exclusive);
-    }
-
-    [Fact]
-    public async Task LastBatchAsync_AdmitsACallerWhoCanReadOnlyTexts()
-    {
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions());
-
-        var result = await ext.LastBatchAsync(FakePrincipalAccessor.WithPermissions(Permissions.TextsRead), default);
-
-        Assert.IsType<Ok<LastBatchSummary>>(result.Result);
     }
 }

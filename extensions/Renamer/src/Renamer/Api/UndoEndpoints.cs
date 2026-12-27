@@ -30,8 +30,7 @@ internal static class UndoEndpoints
                 "Moves the files of the most recent batch back to the names they had. Every arm that answers carries counts, including the one where there was nothing left to undo, so a caller never has to infer what happened. A refusal is the exception and answers 403 with none: the caller may hold no write permission at all, or not the permission for a kind the batch touched, or not the right to an entity in it.");
 
         routes.MapGet(LastBatchRoute,
-            (ICurrentPrincipalAccessor principal, CoveRevertJournal journal, CancellationToken ct)
-                => LastBatchAsync(principal, journal, ct))
+            (CoveRevertJournal journal, CancellationToken ct) => LastBatchAsync(journal, ct))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
             .WithName("RenamerGetLastBatch")
             .WithSummary("Summarize the last rename batch")
@@ -39,12 +38,10 @@ internal static class UndoEndpoints
                 "What an undo would act on, and whether it still can: a batch expires, and one already undone reports as consumed.");
     }
 
-    // Refuses a caller holding no write permission before any journal read or disk touch, so an
-    // unauthorized caller cannot learn whether a batch exists. The run checks the batch's own kinds and
-    // entities.
+    // The route cannot name the kinds and entities of the last batch, so the run checks those.
     internal static async Task<Results<Ok<UndoResult>, ForbiddenProblem>> UndoAsync(
         ICurrentPrincipalAccessor principal, UndoRun undo, CancellationToken ct)
-        => RoutePermissions.HasAnyWrite(principal) && await undo.RunAsync(principal.Current, ct) is { } result
+        => await undo.RunAsync(principal.Current, ct) is { } result
             ? TypedResults.Ok(result)
             : new ForbiddenProblem();
 
@@ -54,16 +51,11 @@ internal static class UndoEndpoints
     // Spent is derived from the aggregate, not stored: a row exists exactly while its file still
     // needs restoring, so "nothing remains" and "already undone" are one fact and cannot disagree.
     // Reads the batch rows only and never pages the row table, so the response size is fixed
-    // whatever the rename's size.
-    internal static async Task<Results<Ok<LastBatchSummary>, ForbiddenProblem>> LastBatchAsync(
-        ICurrentPrincipalAccessor principal, CoveRevertJournal journal, CancellationToken ct)
+    // whatever the rename's size. It carries no paths and no kind, so any kind's read permission
+    // admits it.
+    internal static async Task<Ok<LastBatchSummary>> LastBatchAsync(
+        CoveRevertJournal journal, CancellationToken ct)
     {
-        // The summary carries no paths and no kind, so any kind's read permission admits it.
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         // The same read /undo names its target with, so the line this feeds describes the work the
         // button will do.
         var summary = await journal.ReadUndoTargetAsync(ct);

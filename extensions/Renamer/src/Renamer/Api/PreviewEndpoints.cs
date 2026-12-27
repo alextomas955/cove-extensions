@@ -37,8 +37,8 @@ internal static class PreviewEndpoints
         // cannot express. No parameter declares the body, so .Accepts<> is what puts its schema in the
         // emitted document and under its drift check.
         routes.MapPost(PreviewSampleRoute,
-            (HttpContext http, ICurrentPrincipalAccessor principal, OptionsStore store, CancellationToken ct)
-                => PreviewSampleAsync(http.Request, principal, store, ct))
+            (HttpContext http, OptionsStore store, CancellationToken ct)
+                => PreviewSampleAsync(http.Request, store, ct))
             // isOptional, because the handler reads the raw body and treats an absent one as the
             // defaults. The overload without it declares the body required, which would tell a
             // generated client the defaults cannot be asked for without sending a dummy object.
@@ -114,17 +114,11 @@ internal static class PreviewEndpoints
 
     // Runs the template engine over fixed samples with the in-flight options from the request body.
     // Selection-less and pure: no planner, no database, no disk, so a hostile template cannot escape
-    // or amplify. The permission is enforced before any body read or engine work. An empty or
-    // null-options body takes the defaults; malformed JSON is a 400.
-    internal static async Task<Results<Ok<IReadOnlyList<PreviewSampleResult>>, BadRequestProblem, ForbiddenProblem>> PreviewSampleAsync(
-        HttpRequest httpReq, ICurrentPrincipalAccessor principal, OptionsStore store, CancellationToken ct)
+    // or amplify, and any kind's read permission admits it. An empty or null-options body takes the
+    // defaults; malformed JSON is a 400.
+    internal static async Task<Results<Ok<IReadOnlyList<PreviewSampleResult>>, BadRequestProblem>> PreviewSampleAsync(
+        HttpRequest httpReq, OptionsStore store, CancellationToken ct)
     {
-        // The samples are fixed and touch no library data, so any kind's read permission admits them.
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         // Read to a string first to tell "no content", which takes the defaults, from "content
         // present but malformed", which is a 400. System.Text.Json throws on a zero-length stream.
         string body;

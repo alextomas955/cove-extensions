@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,16 +28,9 @@ internal static class JobStatusEndpoints
 
     // A job another extension or the host started is reported as not found. Answering forbidden would
     // confirm that id names a real job, which is the fact the host's own route withholds.
-    internal static Results<Ok<RenamerJobStatus>, NotFound, ForbiddenProblem> JobStatus(
+    internal static Results<Ok<RenamerJobStatus>, NotFound> JobStatus(
         string jobId, ICurrentPrincipalAccessor principal, JobQueue jobs)
-    {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        return jobs.Find(principal.Current, jobId) is { } job
+        => jobs.Find(principal.Current, jobId) is { } job
             ? TypedResults.Ok(RenamerJobStatus.From(job))
             : TypedResults.NotFound();
-    }
 }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
+using Microsoft.AspNetCore.Routing;
 using Renamer.Contracts;
 using Renamer.Jobs;
 using Renamer.Planner;
@@ -12,66 +13,53 @@ using Renamer.Tests.TestSupport;
 namespace Renamer.Tests.Api;
 
 // Drives Renamer's real minimal-API transport boundary over HTTP: MapEndpoints is mounted in an
-// in-process WebApplication/TestServer. Pins that every route the host mounts is gated, and that a
+// in-process WebApplication/TestServer. Pins what every route declares to Cove, and that a
 // representative response round-trips its DTO.
 public sealed class TransportSmokeTests
 {
     private const string Base = TransportHost.BaseRoute;
 
-    // Every route is driven off the mounted table, so a route added to MapEndpoints joins these tests on
-    // its own. A list written beside the registration would be a copy of it, and the only thing keeping
-    // such a copy current is a test comparing the two.
-    //
-    // The host lets any signed-in account call a route that declares no Cove authorization convention.
+    // Written apart from the registration on purpose. A handler does not repeat the check, so a route that
+    // declares too little lets a caller in and nothing else here fails.
     [Fact]
-    public async Task EveryMountedRoute_DeclaresACovePermission()
+    public async Task EveryMountedRoute_DeclaresThePermissionWrittenDownForIt()
     {
+        const string anyRead = "Any of videos.read, images.read, audios.read, texts.read";
+        const string anyWrite = "Any of videos.write, images.write, audios.write, texts.write";
+        const string configure = "All of extensions.configure";
+
         await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.None());
 
-        // The route data source is empty until the host has started, and an empty table passes.
-        Assert.NotEmpty(host.Endpoints);
-        Assert.All(host.Endpoints, endpoint =>
-            Assert.True(
-                endpoint.Metadata.GetMetadata<CovePermissionRequirementMetadata>() is not null,
-                $"{endpoint.RoutePattern.RawText} declares no Cove permission"));
+        Assert.Equal(
+            new[]
+            {
+                $"GET /job-status/{{jobId}}: {anyRead}",
+                $"GET /last-batch: {anyRead}",
+                $"GET /last-library-rename/{{runId}}: {anyRead}",
+                $"GET /last-scan/{{runId}}: {anyRead}",
+                $"GET /library-paths: {anyRead}",
+                $"GET /options: {configure}",
+                $"GET /orphaned-rules: {anyRead}",
+                $"POST /preview-sample: {anyRead}",
+                $"POST /preview: {anyRead}",
+                $"POST /renamer-library: {anyWrite}",
+                $"POST /renamer: {anyWrite}",
+                $"POST /scan-library: {anyRead}",
+                $"POST /scan-rows: {anyRead}",
+                $"POST /undo: {anyWrite}",
+                $"PUT /options: {configure}",
+            }.Order(StringComparer.Ordinal),
+            host.Endpoints.Select(Declared).Order(StringComparer.Ordinal));
     }
 
-    // The route policy admits any caller holding one kind's permission, so each handler checks again.
-    // An anonymous caller is the one every handler must refuse, whatever the route does once admitted.
-    [Fact]
-    public async Task EveryMountedRoute_RefusesAnAnonymousCaller_AndDoesNoWork()
+    private static string Declared(RouteEndpoint route)
     {
-        var store = new FakeStore();
-        await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.None(), store);
-        Assert.NotEmpty(host.MountedRoutes);
-
-        var admitted = new List<string>();
-        foreach ((string method, string pattern) in host.MountedRoutes)
-        {
-            using var request = new HttpRequestMessage(new HttpMethod(method), FillRouteValues(pattern));
-            if (method is "POST" or "PUT")
-            {
-                request.Content = JsonContent.Create(new { entityType = "video", entityIds = new[] { 1 } });
-            }
-
-            var response = await host.Client.SendAsync(request);
-            if (response.StatusCode != HttpStatusCode.Forbidden)
-            {
-                admitted.Add($"{method} {pattern} answered {(int)response.StatusCode}");
-            }
-        }
-
-        Assert.Empty(admitted);
-        Assert.Equal(0, host.EnqueuedJobs);
-        Assert.Equal(0, store.SetCallCount);
+        var method = Assert.Single(route.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods);
+        var path = route.RoutePattern.RawText!.Replace(Base, "", StringComparison.Ordinal);
+        var gates = route.Metadata.GetOrderedMetadata<CovePermissionRequirementMetadata>()
+            .Select(gate => $"{gate.Mode} of {string.Join(", ", gate.Permissions)}");
+        return $"{method} {path}: {string.Join(" and ", gates)}";
     }
-
-    // A route parameter stands for a value the caller supplies, and every one of these routes takes an
-    // id it answers for whether or not that id names anything, so one literal serves them all.
-    private static string FillRouteValues(string pattern)
-        => string.Join(
-            '/',
-            pattern.Split('/').Select(segment => segment.StartsWith('{') ? "1" : segment));
 
     [Fact]
     public async Task LastBatch_Authorized_RoundTripsToSummary()

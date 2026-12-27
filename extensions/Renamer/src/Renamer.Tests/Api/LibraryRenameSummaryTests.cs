@@ -163,13 +163,4 @@ public sealed class LibraryRenameSummaryTests
 
         Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
-
-    [Fact]
-    public async Task ACallerHoldingNoReadPermission_IsRefused()
-    {
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (ext, _) = await NewExtensionAsync(db);
-        Assert.Equal(403, StatusOf(await ext.LibraryRenameResultAsync(
-            RunId, FakePrincipalAccessor.WithPermissions(), default)));
-    }
 }

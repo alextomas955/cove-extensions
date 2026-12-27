@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -35,8 +34,7 @@ public sealed class PreviewSampleEndpointTests
     private static IReadOnlyList<PreviewSampleResult> PreviewRaw(string json)
     {
         var ext = RenamerFixture.CreateWithStore();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-        var result = ext.PreviewSampleAsync(RequestWithBody(json), principal, default).GetAwaiter().GetResult();
+        var result = ext.PreviewSampleAsync(RequestWithBody(json), default).GetAwaiter().GetResult();
         var ok = Assert.IsType<Ok<IReadOnlyList<PreviewSampleResult>>>(Unwrap(result));
         return ok.Value!;
     }
@@ -169,57 +167,13 @@ public sealed class PreviewSampleEndpointTests
     }
 
     [Fact]
-    public async Task PreviewSample_WithNoReadPermission_Returns403_BeforeReadingBody()
-    {
-        var ext = RenamerFixture.CreateWithStore();
-
-        // Hand a body stream that would throw if read, proving the 403 short-circuits before any
-        // body read (permission is enforced before work - including deserialization).
-        var ctx = new DefaultHttpContext();
-        ctx.Request.Body = new ThrowingStream();
-        ctx.Request.ContentType = "application/json";
-
-        var result = await ext.PreviewSampleAsync(ctx.Request, FakePrincipalAccessor.None(), default);
-
-        Assert.Equal(403, StatusOf(result));
-    }
-
-    [Fact]
-    public async Task PreviewSample_AdmitsACallerWhoCanReadOnlyTexts()
-    {
-        var ext = RenamerFixture.CreateWithStore();
-        var textsOnly = FakePrincipalAccessor.WithPermissions(Permissions.TextsRead);
-
-        var result = await ext.PreviewSampleAsync(RequestWithBody(PascalCaseEnvelope), textsOnly, default);
-
-        Assert.IsType<Ok<IReadOnlyList<PreviewSampleResult>>>(Unwrap(result));
-    }
-
-    [Fact]
     public async Task PreviewSample_MalformedJson_Returns400()
     {
         var ext = RenamerFixture.CreateWithStore();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-        var result = await ext.PreviewSampleAsync(RequestWithBody("{ not valid json "), principal, default);
+        var result = await ext.PreviewSampleAsync(RequestWithBody("{ not valid json "), default);
 
         var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
         Assert.Equal("INVALID_BODY", bad.Problem.Code);
-    }
-
-    private sealed class ThrowingStream : Stream
-    {
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => 0; set => throw new NotSupportedException(); }
-        public override void Flush() { }
-        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("body must not be read");
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => throw new IOException("body must not be read");
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("body must not be read");
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

@@ -91,18 +91,13 @@ internal static class RenameEndpoints
     }
 
     // Enqueues the whole-library rename. No body and no caller-supplied id array, on the same terms
-    // as the scan. Returns 403 before any enqueue, then captures the principal's held write kinds
-    // into the job closure, because the detached job cannot re-resolve the principal. A copy of the
-    // principal is captured beside them, because holding a kind's write permission does not grant
-    // write access to every entity of that kind and the job authorizes each candidate it derives.
-    internal static Results<Accepted<LibraryRenameEnqueued>, ForbiddenProblem> RenamerLibraryEnqueue(
+    // as the scan. Captures the principal's held write kinds into the job closure, because the detached
+    // job cannot re-resolve the principal. A copy of the principal is captured beside them, because
+    // holding a kind's write permission does not grant write access to every entity of that kind and the
+    // job authorizes each candidate it derives.
+    internal static Accepted<LibraryRenameEnqueued> RenamerLibraryEnqueue(
         ICurrentPrincipalAccessor principal, JobQueue jobs, LibraryRenameJob rename)
     {
-        if (!RoutePermissions.HasAnyWrite(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var writableKinds = RoutePermissions.HeldKinds(principal, write: true);
         var caller = EntityAuthorization.Snapshot(principal.Current);
         var runId = Guid.NewGuid().ToString("N");
@@ -118,14 +113,9 @@ internal static class RenameEndpoints
     }
 
     // Reads back one whole-library rename's counts, on the same terms as /last-scan.
-    internal static async Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
+    internal static async Task<Results<Ok<LibraryRenameSummaryView>, NotFound>> LibraryRenameResultAsync(
         string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
     {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var summary = await summaries.ReadLibraryRenameAsync(runId, RoutePermissions.OwnerKeyOf(principal), ct);
         return summary is null
             ? TypedResults.NotFound()

@@ -26,9 +26,6 @@ public sealed class MinimalApiPermissionsTests
         Assert.NotNull(MinimalApiPermissions.Forbidden(FakePrincipalAccessor.None(), Required));
     }
 
-    // The window this gate exists for. A host with its own authentication off hands an extension a
-    // principal that carries nothing, and on a fresh install there is no principal at all - so the
-    // route's own declaration has already been satisfied and this is the only check left.
     [Fact]
     public void NoPrincipalAtAll_IsRefused_RatherThanTreatedAsUnrestricted()
     {
