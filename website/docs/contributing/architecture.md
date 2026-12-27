@@ -13,11 +13,11 @@ extension, read [Extension authoring patterns](./authoring-patterns).
 Declare an extension in `extensions/catalog.json`. CI builds, tests and releases every entry, so a new
 entry needs no workflow edit. The paths of an extension's projects, manifest, UI and tests are not in
 that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry's `path`, `name` and
-`id`, and `scripts/validate-extension-repo.mjs` fails when a project or the UI folder is missing.
+`id`, and `scripts/validate-extension-repo.mjs` fails when a project, the UI folder or the
+`e2e` folder is missing.
 
 - An extension whose `extension.json` declares a `jsBundle` gets the frontend steps.
-- An extension with an `e2e` folder gets the end-to-end job. Without that folder the job skips every
-  step and still reports success.
+- Every extension needs an `e2e` folder. The end-to-end job runs the suite in it.
 - `artifacts` is the exact file set that ships. The packer copies those files and nothing else, and it
   fails when one is missing.
 - Every C# project of an entry must also be in `CoveExtensions.slnx`. The format and analyzer checks

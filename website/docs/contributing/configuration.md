@@ -119,11 +119,11 @@ raise them.
 `npm run <script>` uses the nearest `package.json`, so **the same script name does different things in
 different directories**:
 
-| Script          | At the repo root                 | In a UI project or `shared/ui-shared/`               | Elsewhere                                                               |
-| --------------- | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
-| `test`          | Tests the scripts in `scripts/`. | Generates the wire types, then runs Vitest.          | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. |
-| `generate:wire` | Generates for every extension.   | Generates for that extension.                        | -                                                                       |
-| `build`         | Not defined.                     | Generates the wire types, then builds the UI bundle. | `website/` builds the docs site.                                        |
+| Script          | At the repo root                               | In a UI project                                      | Elsewhere                                                                                                |
+| --------------- | ---------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `test`          | Tests `scripts/` and the ESLint configuration. | Generates the wire types, then runs Vitest.          | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. `shared/ui-shared/` runs Vitest. |
+| `generate:wire` | Generates for every extension.                 | Generates for that extension.                        | -                                                                                                        |
+| `build`         | Not defined.                                   | Generates the wire types, then builds the UI bundle. | `website/` builds the docs site.                                                                         |
 
 ### Installs
 
