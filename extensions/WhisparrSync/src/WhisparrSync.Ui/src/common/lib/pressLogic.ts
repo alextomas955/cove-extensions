@@ -1,10 +1,5 @@
 /** One press of a control that sends a request, from the press to what came of it. */
-import {
-  isPermissionRefusal,
-  isRefusal,
-  isSetupRefusal,
-  isUnreachableRefusal,
-} from "./wireErrors";
+import { isPermissionRefusal, isRefusal, isSetupRefusal, isUnreachableRefusal } from "./wireErrors";
 
 export type Press<TSent, TAnswer> =
   | { readonly kind: "atRest" }

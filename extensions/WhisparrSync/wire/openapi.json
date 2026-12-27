@@ -3911,8 +3911,7 @@
       "FolderMappingSaveResult": {
         "required": [
           "outcome",
-          "refusal",
-          "tried"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -3928,12 +3927,6 @@
                 "$ref": "#/components/schemas/FolderAgreementRefusal"
               }
             ]
-          },
-          "tried": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },

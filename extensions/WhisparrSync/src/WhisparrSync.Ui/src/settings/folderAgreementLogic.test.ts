@@ -181,7 +181,6 @@ describe("the closed row", () => {
   });
 });
 
-
 test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; settled: boolean }>([
   {
     comes: "stored",
