@@ -339,7 +339,7 @@ export const WEBHOOK_CONNECT = "Connect Whisparr to Cove";
 
 export const WEBHOOK_CONNECTING = "Connecting";
 
-export const WEBHOOK_TRYING = "Whisparr is trying the addresses this computer has.";
+export const WEBHOOK_TRYING = "Whisparr is trying the addresses of the computer Cove runs on.";
 
 /** @param address the address Whisparr was given for Cove, without the webhook's path */
 export function webhookReachedSentence(address: string): string {

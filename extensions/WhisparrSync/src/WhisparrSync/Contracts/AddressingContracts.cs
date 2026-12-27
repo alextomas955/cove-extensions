@@ -40,15 +40,13 @@ public enum FolderMappingSaveOutcome
 /// </param>
 public sealed record FolderMappingSaveRequest(string CoveRoot, string InstancePath);
 
-/// <summary>What one save came to, and what the instance was asked about.</summary>
+/// <summary>What one save came to.</summary>
 /// <remarks>
 /// <c>Refusal</c> says why the root did not resolve, and is null where nothing was refused.
-/// <c>Tried</c> holds the paths the instance was asked about, and is empty where no probe ran.
 /// </remarks>
 public sealed record FolderMappingSaveResult(
     FolderMappingSaveOutcome Outcome,
-    FolderAgreementRefusal? Refusal,
-    IReadOnlyList<string> Tried);
+    FolderAgreementRefusal? Refusal);
 
 /// <summary>Why one Cove library root has no agreed spelling on the connected instance.</summary>
 /// <remarks>

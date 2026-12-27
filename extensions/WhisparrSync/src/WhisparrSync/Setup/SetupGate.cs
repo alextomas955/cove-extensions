@@ -20,6 +20,8 @@ internal static class SetupGate
 {
     internal const string ProblemCode = "SETUP_INCOMPLETE";
 
+    internal const string UnreachableCode = "WHISPARR_UNREACHABLE";
+
     internal const string ConnectionChangedCode = "CONNECTION_CHANGED";
 
     /// <summary>Refuses with a <c>409</c> unless every setup check passed.</summary>
@@ -67,8 +69,15 @@ internal static class SetupGate
             return RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr);
         }
 
+        var failing = FirstFailing(view);
+        if (failing is { Kind: SetupCheckKind.Connection, Reason: SetupFailureReason.KeyRejected })
+        {
+            return "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into "
+                + "Settings → Extensions → Whisparr Sync.";
+        }
+
         return "Whisparr Sync setup is not finished. "
-            + (FirstFailing(view) is { } failing
+            + (failing is not null
                 ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
             + "Finish the setup in Settings → Extensions → Whisparr Sync.";
@@ -107,7 +116,7 @@ internal static class SetupGate
                 if (refusing(reading.View) is not null)
                 {
                     return new ConflictProblem(
-                        ProblemCode,
+                        SetupReadingHold.UnreachableIn(reading.View) ? UnreachableCode : ProblemCode,
                         NothingChangedSentence + " " + IncompleteSentence(reading.View));
                 }
 

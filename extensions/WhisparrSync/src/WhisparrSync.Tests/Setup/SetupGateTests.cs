@@ -16,16 +16,16 @@ public sealed class SetupGateTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // A run has only its one line. Where Whisparr is off, no setting has to change.
+    // A run has only its one line, so that line says what to do.
     [Theory]
     [InlineData(
         SetupFailureReason.Unreachable,
         "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.")]
     [InlineData(
         SetupFailureReason.KeyRejected,
-        "Nothing was changed. Whisparr Sync setup is not finished. The Whisparr connection check "
-            + "failed. Finish the setup in Settings → Extensions → Whisparr Sync.")]
-    public async Task ARunSaysThatWhisparrIsOffOnlyWhereItGaveNoAnswer(
+        "Nothing was changed. Whisparr refused the API key. Copy the key from Whisparr's Settings → General "
+            + "into Settings → Extensions → Whisparr Sync.")]
+    public async Task ARunSaysWhyTheConnectionFailed(
         SetupFailureReason reason, string expected)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
@@ -108,11 +108,13 @@ public sealed class SetupGateTests
         await using var host = await UnfinishedAsync();
         host.Whisparr.Unreachable = true;
 
-        var answered = await RegisterAsync(host);
+        var answered = await RefusalAsync(await RegisterAsync(host));
 
         Assert.Equal(
-            "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
-            (await RefusalAsync(answered)).Detail);
+            (
+                "WHISPARR_UNREACHABLE",
+                "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running."),
+            (answered.Code, answered.Detail));
         AssertNothingWasDone(host);
     }
 

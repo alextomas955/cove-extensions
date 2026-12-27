@@ -181,26 +181,25 @@ describe("the closed row", () => {
   });
 });
 
-const TRIED = ["/wrong/media/scene/clip.mp4"];
 
 test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; settled: boolean }>([
   {
     comes: "stored",
-    press: answered({ outcome: "stored", refusal: null, tried: TRIED }),
+    press: answered({ outcome: "stored", refusal: null }),
     kind: "success",
     sentence: "Path saved. To use it for scenes already in Whisparr, run Library sync below.",
     settled: true,
   },
   {
     comes: "removed",
-    press: answered({ outcome: "removed", refusal: null, tried: [] }),
+    press: answered({ outcome: "removed", refusal: null }),
     kind: "success",
     sentence: "Path removed.",
     settled: true,
   },
   {
     comes: "refused, with the typed path and not the files tried under it",
-    press: answered({ outcome: "refused", refusal: "nothingResolved", tried: TRIED }),
+    press: answered({ outcome: "refused", refusal: "nothingResolved" }),
     kind: "error",
     sentence:
       "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
@@ -208,21 +207,21 @@ test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; s
   },
   {
     comes: "refused for more than one path, without the paths",
-    press: answered({ outcome: "refused", refusal: "moreThanOneResolved", tried: TRIED }),
+    press: answered({ outcome: "refused", refusal: "moreThanOneResolved" }),
     kind: "error",
     sentence: "Cove found this folder at more than one path in Whisparr. Enter the right one.",
     settled: false,
   },
   {
     comes: "a path that is none of Cove's folders",
-    press: answered({ outcome: "notALibraryRoot", refusal: null, tried: [] }),
+    press: answered({ outcome: "notALibraryRoot", refusal: null }),
     kind: "error",
     sentence: "That folder is not a Cove library path. Nothing was saved.",
     settled: false,
   },
   {
     comes: "no Whisparr to ask",
-    press: answered({ outcome: "notConfigured", refusal: null, tried: [] }),
+    press: answered({ outcome: "notConfigured", refusal: null }),
     kind: "error",
     sentence: "Whisparr is not connected. Cove could not check the path.",
     settled: false,

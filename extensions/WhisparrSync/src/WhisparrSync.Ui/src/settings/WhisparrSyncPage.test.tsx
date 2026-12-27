@@ -700,7 +700,9 @@ test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is tryi
 
   const running = screen.getByRole("button", { name: /^Connecting/ });
   expect(running.getAttribute("aria-disabled")).toBe("true");
-  expect(screen.getByText("Whisparr is trying the addresses this computer has.")).toBeDefined();
+  expect(
+    screen.getByText("Whisparr is trying the addresses of the computer Cove runs on."),
+  ).toBeDefined();
   expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
     { callbackAddress: null },
   ]);
@@ -1276,7 +1278,7 @@ test("a root folder added in Whisparr itself has its path asked for once a backg
 test("a path saved in the setup card moves the folder to the connection card, which opens on the answer", async () => {
   answerSetup(PATH_ASKED_FOR);
   onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
-  onRoute("PUT", "addressing/folder-mappings", { outcome: "stored", refusal: null, tried: [] });
+  onRoute("PUT", "addressing/folder-mappings", { outcome: "stored", refusal: null });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await user.type(
@@ -1389,7 +1391,7 @@ test("removing the set path of the only listed folder, no longer a library path,
       { ...NEEDS_A_PATH, state: "noLongerALibraryPath", refusal: null, mapping: "/data/other" },
     ],
   });
-  onRoute("PUT", "addressing/folder-mappings", { outcome: "removed", refusal: null, tried: [] });
+  onRoute("PUT", "addressing/folder-mappings", { outcome: "removed", refusal: null });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Show Library paths" }));

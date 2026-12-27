@@ -462,5 +462,6 @@ export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setu
 /** What a press that Cove did not take says, by what stopped it. */
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
+  unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
   permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
 };

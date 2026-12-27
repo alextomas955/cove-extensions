@@ -28,7 +28,7 @@ test("Remove this path under the open field takes the set path off and closes th
     viewOf(settledLineFor("/media", "/data/media")),
     viewOf({ ...settledLineFor("/media", "/found/media"), mapping: null }),
   );
-  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
+  answerSaves({ "/media": { outcome: "removed", refusal: null } });
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -63,7 +63,7 @@ test.each([
   },
 ])("removing $row keeps the keyboard focus on the answer", async ({ before, after }) => {
   answerReads(viewOf(before), viewOf(after));
-  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
+  answerSaves({ "/media": { outcome: "removed", refusal: null } });
 
   const page = await mount();
   const change = page.changeFor("/media");
@@ -81,7 +81,7 @@ test.each([
 test("a save that did not resolve leaves the prompt standing and says what was tried, as an error", async () => {
   answerReads(viewOf(lineFor("/media")));
   answerSaves({
-    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] },
+    "/media": { outcome: "refused", refusal: "nothingResolved" },
   });
 
   const page = await mount();
@@ -98,8 +98,8 @@ test("a save that did not resolve leaves the prompt standing and says what was t
 test("each folder keeps the answer to its own last save", async () => {
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
   answerSaves({
-    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/first/media"] },
-    "/archive": { outcome: "refused", refusal: "nothingResolved", tried: ["/second/archive"] },
+    "/media": { outcome: "refused", refusal: "nothingResolved" },
+    "/archive": { outcome: "refused", refusal: "nothingResolved" },
   });
 
   const page = await mount();
@@ -116,7 +116,7 @@ test("each folder keeps the answer to its own last save", async () => {
 
 test("a stored path reads as a success, and Change then opens the field holding it", async () => {
   answerReads(viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media")));
-  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
+  answerSaves({ "/media": { outcome: "stored", refusal: null } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -136,7 +136,7 @@ test("a stored path reads as a success, and Change then opens the field holding 
 
 test("the answer to a saved path goes once another path is typed", async () => {
   answerReads(viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media")));
-  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
+  answerSaves({ "/media": { outcome: "stored", refusal: null } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");

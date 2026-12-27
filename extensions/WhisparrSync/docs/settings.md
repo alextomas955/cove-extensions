@@ -368,7 +368,7 @@ The address Whisparr calls when it finishes an import.
 
 **Connect** in the first setup step does this after it saves the connection. In the second setup
 step, **Connect Whisparr to Cove** does it again. While it runs, the button reads **Connecting**, and
-the page says _Whisparr is trying the addresses this computer has._ Cove asks Whisparr to test these
+the page says _Whisparr is trying the addresses of the computer Cove runs on._ Cove asks Whisparr to test these
 addresses, in this order:
 
 1. The address Whisparr last reached Cove at. Before Whisparr has reached one, the address your
