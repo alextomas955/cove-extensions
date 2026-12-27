@@ -16,7 +16,7 @@ const MAX_BACKOFF_MS = 4000;
  * How many failed reads in a row end the follow, about two minutes of them. A shorter allowance would
  * report a rename as unconfirmed when Cove was only slow to answer.
  */
-export const FAILED_READ_ALLOWANCE = 30;
+const FAILED_READ_ALLOWANCE = 30;
 
 /** @param jobId the job to follow, or null to stay idle. */
 export function followJobOptions(jobId: string | null) {
