@@ -139,6 +139,7 @@ release ships.
 // from e.g. extensions/<YourExtension>/e2e/tests/your-test.spec.mjs
 import { test, expect } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { visit } from "@cove-extensions/e2e/visit";
 
 test.use({
   extension: resolveExtensionPaths(import.meta.url, {
@@ -146,19 +147,20 @@ test.use({
   }),
 });
 
-test("your extension does the thing", async ({ api, page }) => {
+test("your extension does the thing", async ({ api, page, baseUrl }) => {
   // api.get/post/put/delete talk straight to the running instance's REST API - no browser needed.
   const { json } = await api.get("/api/extensions");
 
   // page is a real Playwright page already navigated to the running instance's home page, past the
   // first-run wizard (see "Signing in" below) - use it for anything needing the real UI.
-  await page.goto(`${page.url()}settings`);
+  const heading = page.getByRole("heading", { name: "Your Extension" });
+  await visit(page, `${baseUrl}/settings/your-extension`, heading, "the settings page");
 });
 ```
 
 Open a page of the app with `visit()` from [`lib/visit.mjs`](lib/visit.mjs). It waits for an element that
-only the loaded page draws. It loads the page again only when Cove itself failed to load it, so a page
-that stays blank fails the test.
+only the loaded page draws. It loads the page again only when Cove itself failed to load it or the
+machine's network changed during the load, so a page that stays blank fails the test.
 
 ### What the `extension` fixture option does
 

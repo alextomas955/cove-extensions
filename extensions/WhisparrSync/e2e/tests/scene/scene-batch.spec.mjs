@@ -15,8 +15,7 @@ import {
   confirmAction,
   selectFirstCards,
 } from "../../lib/page-steps.mjs";
-import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
-import { searching } from "../../lib/whisparr-instance.mjs";
+import { commandNamesWhenIdle, sceneResource, searching } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
@@ -99,8 +98,8 @@ test.describe("scene batch", () => {
     });
 
     for (const { remoteId } of scenes) {
-      const held = await instance.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
-      expect(held.json[0]?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
+      const held = await sceneResource(instance, remoteId);
+      expect(held?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
     }
 
     expect(

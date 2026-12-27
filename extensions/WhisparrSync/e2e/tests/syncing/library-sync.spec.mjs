@@ -115,7 +115,6 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     `${baseUrl}${SETTINGS_PAGE_PATH}`,
     page.getByRole("button", { name: new RegExp(`^(${COUNT}|${RECOUNT})$`) }),
     "the sync section",
-    { budgetMs: PAGE_BUDGET_MS },
   );
 
   const counted = await countAndRead(page, COUNT);

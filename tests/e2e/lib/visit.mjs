@@ -26,10 +26,9 @@ const NETWORK_CHANGED = "net::ERR_NETWORK_CHANGED";
  * @param {string} url
  * @param {Locator} ready - something only the loaded page draws
  * @param {string} label - what the caller opens, named in the failure
- * @param {{ budgetMs?: number }} [options] - the time for the whole visit
  */
-export async function visit(page, url, ready, label, { budgetMs = VISIT_BUDGET_MS } = {}) {
-  const deadline = Date.now() + remainingVisitBudgetMs(budgetMs);
+export async function visit(page, url, ready, label) {
+  const deadline = Date.now() + remainingVisitBudgetMs(VISIT_BUDGET_MS);
   const { pathname } = new URL(url);
   const causes = [];
   for (;;) {

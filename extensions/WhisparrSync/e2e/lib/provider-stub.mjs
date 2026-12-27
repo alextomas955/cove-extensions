@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const IMAGE = process.env.PROVIDER_STUB_IMAGE ?? "node:22-alpine";
 
-/** The name the service answers to, which is also the alias this container takes on the network. */
+/** The name the service answers to, which this container also takes on the network. */
 const STASHDB_HOST = "stashdb.org";
 const PORT = 80;
 
@@ -35,7 +35,7 @@ export const STASHDB_STUB_SERVER = {
 /** The address a Whisparr on the stub's network reads its scenes from. */
 export const WHISPARR_METADATA_URL = `http://${WHISPARR_METADATA_HOST}/whisparr/{route}`;
 
-/** Starts the stub on `networkName` under the service's own name. */
+/** Starts the stub on `networkName`, under the service's own name and the one Whisparr reads. */
 export async function startProviderStub({ networkName }) {
   const container = await new GenericContainer(IMAGE)
     .withNetworkMode(networkName)

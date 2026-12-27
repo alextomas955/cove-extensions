@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -12,9 +13,9 @@ import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   fileRowsAfter,
+  instanceRead,
   sceneResource,
   searching,
-  untilLoggedAsUnknown,
   whisparrActivity,
 } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -146,7 +147,19 @@ test.describe("scene tab", () => {
       await openSceneTab(page, baseUrl, unknown.id);
       await sceneControl(page, ADD).click();
       await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
-      await untilLoggedAsUnknown(instance, remoteId);
+      // A press refused for another reason leaves no such line in Whisparr's log.
+      await pollUntil(
+        () =>
+          instanceRead(
+            instance,
+            "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending&level=error",
+            "log page",
+            (json) => Array.isArray(json?.records),
+          ),
+        ({ records }) =>
+          records.some(({ message }) => message.startsWith(`${remoteId} was not found`)),
+        { timeoutMs: 30_000, label: `Whisparr's log to say that ${remoteId} was not found` },
+      );
       await expectState(page, instance, remoteId, NOT_ADDED);
     });
 
@@ -208,7 +221,7 @@ test.describe("scene tab", () => {
   });
 
   test.describe("for a scene whose file only Cove has", () => {
-    test.use({ ownedMedia: true, stashdbStub: false });
+    test.use({ ownedMedia: true });
 
     test("the missing-file notice clears after Link my file, with no reload", async ({
       page,

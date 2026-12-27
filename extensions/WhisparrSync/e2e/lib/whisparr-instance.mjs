@@ -41,6 +41,22 @@ export async function whisparrActivity(api) {
   };
 }
 
+const UNFINISHED = new Set(["queued", "started"]);
+const IDLE_BUDGET_MS = 60_000;
+
+/**
+ * The names of every command the instance lists, once none is queued or running. A finished command
+ * can no longer start another, so a name absent then was never asked for.
+ */
+export async function commandNamesWhenIdle(api) {
+  const commands = await pollUntil(
+    () => instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray),
+    (listed) => !listed.some((command) => UNFINISHED.has(command.status)),
+    { timeoutMs: IDLE_BUDGET_MS, intervalMs: 500, label: "Whisparr to finish its commands" },
+  );
+  return commands.map((command) => command.name);
+}
+
 /** The ids of the commands of one name the instance has been sent. */
 export const commandsNamed = async (api, name) =>
   (await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray))
@@ -134,20 +150,6 @@ export const sceneResource = async (api, foreignId) =>
       isList,
     )
   )[0];
-
-/**
- * Waits until the instance's own log says that its metadata source does not know the scene. A press
- * refused for another reason leaves no such line.
- */
-export async function untilLoggedAsUnknown(api, foreignId) {
-  const route = "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending&level=error";
-  await pollUntil(
-    () => instanceRead(api, route, "log page", (json) => Array.isArray(json?.records)),
-    ({ records }) =>
-      records.some(({ message }) => message.startsWith(`${foreignId} was not found`)),
-    { timeoutMs: 30_000, label: `Whisparr's log to say that ${foreignId} was not found` },
-  );
-}
 
 const isHistoryPage = (json) =>
   Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);

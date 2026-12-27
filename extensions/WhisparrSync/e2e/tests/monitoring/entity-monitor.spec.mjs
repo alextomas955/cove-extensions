@@ -20,8 +20,8 @@ import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
-import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
 import {
+  commandNamesWhenIdle,
   sceneResource,
   searching,
   whisparrAcquisitionSurface,
