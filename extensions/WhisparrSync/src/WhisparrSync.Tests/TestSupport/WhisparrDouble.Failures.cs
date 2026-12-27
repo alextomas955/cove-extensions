@@ -34,4 +34,21 @@ internal sealed partial class WhisparrDouble
     /// </summary>
     public void AnswersAfterAWrite(string route, Func<HttpResponseMessage?> answer)
         => Answering = sent => sent.Is(HttpMethod.Get, route) && Writes.Count > 0 ? answer() : null;
+
+    /// <summary>Answers with what <paramref name="answer"/> gives once a setup check has read all it reads.</summary>
+    public void AnswersAfterTheChecks(Func<SentRequest, HttpResponseMessage?> answer)
+    {
+        var checkedAll = false;
+        Answering = sent =>
+        {
+            checkedAll |= IsLastOfTheChecks(sent);
+            return checkedAll ? answer(sent) : null;
+        };
+    }
+
+    /// <summary>Awaits <paramref name="act"/> as a setup check sends its last request.</summary>
+    public void AtTheEndOfTheChecks(Func<Task> act)
+        => Arriving = sent => IsLastOfTheChecks(sent) ? act() : Task.CompletedTask;
+
+    private static bool IsLastOfTheChecks(SentRequest sent) => sent.Is(HttpMethod.Get, "config/host");
 }

@@ -226,8 +226,8 @@ public sealed class MissingJobTests
         await using var host = await MissingJobs.StartAsync("a");
         host.Whisparr.MetadataSource["locked"] = false;
         await MissingJobs.QueueAsync(host, route, verb, "a", "b");
-        MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
 
         var progress = await host.RunJobsAsync();
 
@@ -349,13 +349,7 @@ public sealed class MissingJobTests
     {
         await using var host = await MissingJobs.StartAsync("a");
         await MissingJobs.QueueAsync(host, route, verb, "a");
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "config/host"))
-            {
-                await host.MoveConnectionAsync("http://elsewhere:6969");
-            }
-        };
+        host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
 
         await host.RunJobsAsync();
 
@@ -532,8 +526,8 @@ public sealed class MissingJobTests
         await using var host = await MissingJobs.StartAsync("a");
         host.Whisparr.MetadataSource["locked"] = false;
         await MissingJobs.QueueAsync(host, MissingJobs.Ticked, "search", "a");
-        MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
 
         var progress = await host.RunJobsAsync();
 

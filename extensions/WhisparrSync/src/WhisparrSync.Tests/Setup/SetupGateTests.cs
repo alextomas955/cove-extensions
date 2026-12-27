@@ -74,13 +74,7 @@ public sealed class SetupGateTests
         await using var host = await UnfinishedAsync();
         await RegisterAsync(host);
         host.Whisparr.Forget();
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "config/host"))
-            {
-                await host.MoveConnectionAsync("http://elsewhere:6969");
-            }
-        };
+        host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
 
         var answered = await PostAsync(host, below, "{}");
 

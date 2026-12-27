@@ -395,15 +395,13 @@ public sealed class AddedFilesLinkTests
         await AddAsync(host, One);
         await host.EndLibraryScanAsync();
         host.Whisparr.Forget();
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "rootfolder")
-            && host.Whisparr.Requests.Count(earlier => earlier.Is(HttpMethod.Get, "rootfolder")) > 1
-                ? WhisparrDouble.Json(HttpStatusCode.OK, "{}")
-                : null;
-        host.Whisparr.Arriving = sent =>
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "rootfolder") ? WhisparrDouble.Json(HttpStatusCode.OK, "{}") : null);
+        host.Whisparr.AtTheEndOfTheChecks(() =>
         {
-            clock.Ahead += sent.Is(HttpMethod.Get, "config/host") ? TimeSpan.FromMinutes(5) : TimeSpan.Zero;
+            clock.Ahead += TimeSpan.FromMinutes(5);
             return Task.CompletedTask;
-        };
+        });
 
         var said = (await host.RunJobsAsync()).Summaries[^1];
 

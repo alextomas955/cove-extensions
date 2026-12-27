@@ -60,7 +60,7 @@ public sealed class LinkEntityFilesTests
         bool allScenes, string nothingDone)
     {
         await using var host = await PressedAsync(allScenes, locked: false);
-        OnlyTheSetupCheckReads(host, "config/metadatasource", "{}");
+        OnlyTheSetupCheckReads(host, "config/metadatasource");
 
         await host.RunJobsAsync();
 
@@ -76,12 +76,12 @@ public sealed class LinkEntityFilesTests
         var clock = new MovableClock(DateTimeOffset.UtcNow);
         await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
         await FillAsync(host);
-        OnlyTheSetupCheckReads(host, "rootfolder", "{}");
-        host.Whisparr.Arriving = sent =>
+        OnlyTheSetupCheckReads(host, "rootfolder");
+        host.Whisparr.AtTheEndOfTheChecks(() =>
         {
-            clock.Advance(sent.Is(HttpMethod.Get, "config/host") ? TimeSpan.FromMinutes(5) : TimeSpan.Zero);
+            clock.Advance(TimeSpan.FromMinutes(5));
             return Task.CompletedTask;
-        };
+        });
 
         var progress = await host.LinkEntityAsync();
 
@@ -300,10 +300,9 @@ public sealed class LinkEntityFilesTests
         return foreignId;
     }
 
-    private static void OnlyTheSetupCheckReads(WhisparrSyncHost host, string route, string then)
-        => host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, route) && Asked(host, route) > 1
-            ? WhisparrDouble.Json(HttpStatusCode.OK, then)
-            : null;
+    private static void OnlyTheSetupCheckReads(WhisparrSyncHost host, string route)
+        => host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, route) ? WhisparrDouble.Json(HttpStatusCode.OK, "{}") : null);
 
     private static int Asked(WhisparrSyncHost host, string route)
         => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, route));

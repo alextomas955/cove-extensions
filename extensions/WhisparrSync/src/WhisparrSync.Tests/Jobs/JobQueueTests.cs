@@ -93,9 +93,7 @@ public sealed class JobQueueTests
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         await host.PostAsync<JsonObject>(route, body is null ? null : JsonNode.Parse(body));
         host.Whisparr.Forget();
-        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "config/host")
-            ? host.MoveConnectionAsync("http://elsewhere:6969")
-            : Task.CompletedTask;
+        host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
 
         await host.RunJobsAsync();
 

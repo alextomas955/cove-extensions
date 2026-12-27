@@ -124,18 +124,15 @@ public sealed class SceneLinkRouteTests
         AssertNothingWasDone(host);
     }
 
-    // The source is read once for the setup and once for the job itself. An unlocked source is not
-    // kept, so the job asks.
+    // An unlocked source is not kept, so the job asks again after the setup check.
     [Fact]
     public async Task AJobThatCannotReadTheMetadataSourceLinksNothingAndSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.MetadataSource["locked"] = false;
         await PressAsync(host);
-        var asked = 0;
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource") && ++asked > 1
-            ? WhisparrDouble.Lost()
-            : null;
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "config/metadatasource") ? WhisparrDouble.Lost() : null);
 
         await host.RunJobsAsync();
 

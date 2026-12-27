@@ -51,17 +51,6 @@ internal static class MissingJobs
         return await host.RunJobsAsync();
     }
 
-    /// <summary>What Whisparr answers from the moment the job has checked the setup again.</summary>
-    public static void AnswersAfterTheChecks(WhisparrSyncHost host, Func<SentRequest, HttpResponseMessage?> answer)
-    {
-        var read = false;
-        host.Whisparr.Answering = sent =>
-        {
-            read |= sent.Is(HttpMethod.Get, "config/host");
-            return read ? answer(sent) : null;
-        };
-    }
-
     public static bool IsWorks(SentRequest sent) => sent.Route == $"studio/{ExampleLibrary.Studio}/works";
 
     /// <summary>The number Whisparr has given the scene.</summary>

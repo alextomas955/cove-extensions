@@ -402,10 +402,8 @@ public sealed class SyncLibraryRouteTests
         host.Whisparr.MetadataSource["locked"] = false;
         await PressAsync(host);
         host.Whisparr.Forget();
-        host.Whisparr.Answering = _ => host.Whisparr.Requests
-            .Count(sent => sent.Is(HttpMethod.Get, "config/metadatasource")) > 1
-                ? WhisparrDouble.Lost()
-                : null;
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "config/metadatasource") ? WhisparrDouble.Lost() : null);
 
         var ran = await host.RunJobsAsync();
 
