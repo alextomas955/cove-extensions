@@ -16,6 +16,7 @@ import {
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
 } from "../common/ui/copy";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./missingCardLogic";
 
@@ -69,18 +70,21 @@ function mountCard(
   } = {},
 ) {
   const { container } = render(
-    createElement(MissingCard, {
-      card: { ...SCENE, ...over },
-      provider: "StashDB",
-      selected: props.selected ?? false,
-      selecting: false,
-      onToggleSelect: () => undefined,
-      lastPress: props.lastPress,
-      inARun: props.inARun ?? false,
-      onPress: props.onPress ?? (() => undefined),
-      setupReason: props.setupReason ?? null,
-      coveLinks: true,
-    }),
+    createElement(
+      CoveLinksContext,
+      { value: true },
+      createElement(MissingCard, {
+        card: { ...SCENE, ...over },
+        provider: "StashDB",
+        selected: props.selected ?? false,
+        selecting: false,
+        onToggleSelect: () => undefined,
+        lastPress: props.lastPress,
+        inARun: props.inARun ?? false,
+        onPress: props.onPress ?? (() => undefined),
+        setupReason: props.setupReason ?? null,
+      }),
+    ),
   );
   return container;
 }

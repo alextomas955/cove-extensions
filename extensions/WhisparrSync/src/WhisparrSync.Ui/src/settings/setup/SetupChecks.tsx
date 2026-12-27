@@ -95,7 +95,7 @@ export function Reason({
 }: Readonly<{ item: SetupCheckItem; address: string; whisparrBase: string; failed: boolean }>) {
   const sentence = sentenceFor(item, address);
   if (sentence === null) return null;
-  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks />;
+  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
     <div className="flex items-start gap-2">
       <HueText hue="red">

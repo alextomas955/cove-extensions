@@ -5,16 +5,14 @@ import { TRY_AGAIN } from "../common/ui/copy";
 
 export function SceneProblem({
   reason,
-  coveLinks,
   onTryAgain = null,
 }: Readonly<{
   reason: string;
-  coveLinks: boolean;
   /** Null where a new read would answer the same. */
   onTryAgain?: (() => void) | null;
 }>) {
   return (
-    <Notice tone="problem" text={noticeTextOf(reason)} coveLinks={coveLinks}>
+    <Notice tone="problem" text={noticeTextOf(reason)}>
       {onTryAgain !== null && (
         <DisabledControl name={TRY_AGAIN} reason={null} onClick={onTryAgain} variant="ghost" fill />
       )}

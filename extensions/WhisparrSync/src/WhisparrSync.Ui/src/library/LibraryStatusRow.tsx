@@ -12,6 +12,7 @@ import { useSetupReadAgain } from "../common/lib/useSetup";
 import { TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import {
   FILE_MARKER,
   NOT_LINKED_MARKER,
@@ -85,13 +86,7 @@ function ShownStatusRow({
   // every card read from it, so the setup is read again before the cards are.
   const notice =
     refusalSentence === null || plainReason !== null ? null : (
-      <Notice
-        tone="problem"
-        text={noticeTextOf(refusalSentence)}
-        coveLinks={coveLinks}
-        wide
-        heading="h2"
-      >
+      <Notice tone="problem" text={noticeTextOf(refusalSentence)} wide heading="h2">
         {PAGE_REFUSAL_READS_AGAIN[refusal] && (
           <DisabledControl
             name={TRY_AGAIN}
@@ -109,7 +104,7 @@ function ShownStatusRow({
     );
 
   return (
-    <>
+    <CoveLinksContext value={coveLinks}>
       {(drawsStrip || notice !== null) && (
         // The toolbar of a list page is inset from its container, and the one in a detail page is not.
         <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
@@ -133,7 +128,7 @@ function ShownStatusRow({
       <div role="status" aria-live="polite" className="sr-only">
         <Announcement state={state} figures={figures} reason={refusalSentence} />
       </div>
-    </>
+    </CoveLinksContext>
   );
 }
 

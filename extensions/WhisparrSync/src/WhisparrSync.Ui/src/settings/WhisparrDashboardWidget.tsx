@@ -199,7 +199,7 @@ function Values({
 
 function WidgetNotice({ text, children }: Readonly<{ text: NoticeText; children: ReactNode }>) {
   return (
-    <Notice tone="problem" text={text} coveLinks={false} heading="h3">
+    <Notice tone="problem" text={text} heading="h3">
       {children}
     </Notice>
   );

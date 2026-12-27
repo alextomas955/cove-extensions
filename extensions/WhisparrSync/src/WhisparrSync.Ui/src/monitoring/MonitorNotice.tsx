@@ -48,13 +48,11 @@ function useDismissal(
  */
 export function MonitorNotice({
   outcome,
-  coveLinks,
   trigger,
   onDismiss,
 }: Readonly<{
   /** Null when there is nothing to say, and while the open menu says it. */
   outcome: Outcome | null;
-  coveLinks: boolean;
   trigger: RefObject<HTMLElement | null>;
   onDismiss: (sentence: string) => void;
 }>) {
@@ -70,7 +68,7 @@ export function MonitorNotice({
         aria-live="polite"
         className={outcome === null ? undefined : NOTICE_SURFACE_CLASS}
       >
-        {outcome !== null && <MarkedLine {...outcome} coveLinks={coveLinks} />}
+        {outcome !== null && <MarkedLine {...outcome} />}
       </p>
     </div>,
     document.body,

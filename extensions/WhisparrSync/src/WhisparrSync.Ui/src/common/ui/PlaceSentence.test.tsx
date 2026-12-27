@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { PlaceSentence } from "./PlaceSentence";
+import { CoveLinksContext, PlaceSentence } from "./PlaceSentence";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
@@ -19,9 +19,17 @@ const TWO_COVE_PLACES =
 const WHISPARR_PLACE =
   "Whisparr refused the API key. Copy the API key from Whisparr's Settings → General.";
 
+function draw(sentence: string, coveLinks = true) {
+  return render(
+    <CoveLinksContext value={coveLinks}>
+      <PlaceSentence sentence={sentence} />
+    </CoveLinksContext>,
+  );
+}
+
 test("every Cove place in the sentence links to its route in this tab", async () => {
   const user = userEvent.setup();
-  const { container } = render(<PlaceSentence sentence={TWO_COVE_PLACES} coveLinks />);
+  const { container } = draw(TWO_COVE_PLACES);
 
   const servers = screen.getByRole("link", {
     name: "Settings → Data Sources & Data → Metadata Servers",
@@ -36,9 +44,16 @@ test("every Cove place in the sentence links to its route in this tab", async ()
   expect(navigateToUrl.mock.calls).toEqual([["/settings/system-info/logs"]]);
 });
 
+test("a Cove place is plain text for an account that cannot open settings", () => {
+  const { container } = draw(TWO_COVE_PLACES, false);
+
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(container.textContent).toBe(TWO_COVE_PLACES);
+});
+
 test("a modified press on a Cove place leaves it to the browser", async () => {
   const user = userEvent.setup();
-  render(<PlaceSentence sentence={TWO_COVE_PLACES} coveLinks />);
+  draw(TWO_COVE_PLACES);
 
   await user.keyboard("{Control>}");
   await user.click(screen.getByRole("link", { name: "Settings → System Info → Logs" }));
@@ -48,7 +63,7 @@ test("a modified press on a Cove place leaves it to the browser", async () => {
 });
 
 test("a Whisparr place is plain text where Whisparr's web address is not known", () => {
-  const { container } = render(<PlaceSentence sentence={WHISPARR_PLACE} coveLinks />);
+  const { container } = draw(WHISPARR_PLACE);
 
   expect(screen.queryByRole("link")).toBeNull();
   expect(container.textContent).toBe(WHISPARR_PLACE);
@@ -59,7 +74,7 @@ test("a Whisparr place opens that page of Whisparr in a new tab and says so", ()
     <>
       {/* From the host's stylesheet. A name puts a space before an element out of the text's flow. */}
       <style>{".sr-only { position: absolute }"}</style>
-      <PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" coveLinks />
+      <PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" />
     </>,
   );
 

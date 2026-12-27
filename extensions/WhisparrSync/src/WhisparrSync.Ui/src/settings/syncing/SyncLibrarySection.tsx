@@ -167,16 +167,12 @@ export function SyncLibrarySection({
             <span className="flex items-center gap-2 text-sm text-secondary">
               <Spinner className="h-4 w-4 shrink-0" />
               <span className="min-w-0">
-                <PlaceSentence sentence={SYNC_ALREADY_RUNNING} coveLinks />
+                <PlaceSentence sentence={SYNC_ALREADY_RUNNING} />
               </span>
             </span>
           )}
         </div>
-        <OutcomeLine
-          kind={outcome?.kind ?? "muted"}
-          sentence={outcome?.sentence ?? null}
-          coveLinks
-        />
+        <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
       </div>
 
       {confirming && counts !== null && (

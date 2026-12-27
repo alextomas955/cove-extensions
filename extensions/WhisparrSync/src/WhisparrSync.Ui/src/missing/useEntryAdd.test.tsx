@@ -151,46 +151,6 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-test.each([
-  [true, ["/settings/whisparr-sync"]],
-  [false, []],
-])(
-  "an add Whisparr cannot place links the settings path only for an account that can open settings (%s)",
-  async (canOpenSettings, addresses) => {
-    const user = userEvent.setup();
-    tabOver(
-      missingPage({ refusal: "entityNotInWhisparr" }),
-      "allScenes",
-      "/studios/7",
-      SETUP_READY,
-      {
-        canChangeWhisparr: true,
-        canOpenSettings,
-      },
-    );
-    onRoute("POST", `${MISSING}/track`, {
-      outcome: "notAdded",
-      refusal: "noAgreedRootForThisEntity",
-      goneQualityProfile: null,
-      libraryPath: null,
-    });
-
-    await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-    await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-    const sentence =
-      'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
-    expect(
-      await screen.findByText(
-        (_, element) =>
-          element?.getAttribute("role") === "status" && element.textContent === sentence,
-      ),
-    ).toBeDefined();
-    const links = screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(addresses);
-  },
-);
-
 test.each<[MonitorRefusalKind, string]>([
   [
     "severalIdentitiesInThisNamespace",

@@ -15,7 +15,7 @@ import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { CHANGE_NEEDS_CONFIGURE_PERMISSION } from "../common/ui/copy";
-import { InAppLink } from "../common/ui/PlaceSentence";
+import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
@@ -68,7 +68,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
 
   const setup = useSetup().state;
-  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  const { canChange, canOpenSettings } = useAccess();
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
 
@@ -149,7 +149,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           failure: addFailed,
         }}
         setupReason={setupReason}
-        coveLinks={coveLinks}
       />
     );
 
@@ -172,79 +171,78 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           narrowing={view}
           onPress={pressCard}
           setupReason={setupReason}
-          coveLinks={coveLinks}
         />
       )}
     </>
   );
 
   return (
-    <div>
-      {layout !== "reasonAlone" && (
-        <>
-          {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
-            <CatalogueNotice
-              gap={gap}
-              entityName={names.entity}
-              canChange={canChange}
-              setupReason={setupReason}
-              coveLinks={coveLinks}
-              inFlight={adding}
-              failure={addFailed}
-              onAdd={() => {
-                entryAdd.add("trackOnly");
-              }}
-            />
-          )}
-          {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
-          {setupReason !== null && (
-            <div className="mb-3">
-              <RefusalNotice reason={setupReason} coveLinks={coveLinks} />
-            </div>
-          )}
-          {/* Cove's own panel for a failed list takes no sentence of ours, so the cause is here. */}
-          {listNotRead !== null && (
-            <p role="alert" className="mb-3 text-sm text-secondary">
-              {listNotRead}
-            </p>
-          )}
-        </>
-      )}
-      {layout === "list" ? (
-        <MissingList
-          list={list}
-          entityName={names.entity}
-          gap={gap}
-          notRead={listNotRead}
-          view={view}
-          onChangeView={changeView}
-          ticks={ticks}
-          running={running}
-          outcome={outcome}
-          onSend={send}
-          toolbar={toolbar}
-          setupReason={setupReason}
-          coveLinks={coveLinks}
-        >
-          {content}
-        </MissingList>
-      ) : (
-        <>
-          {layout === "refreshOnly" && <div className="mb-4 flex justify-end">{toolbar}</div>}
-          {content}
-        </>
-      )}
-      {choosingAt !== null && (
-        <MissingEntryDialog
-          kind={kind}
-          anchor={choosingAt}
-          onChoose={(mode) => {
-            setChoosingAt(null);
-            if (mode !== null) entryAdd.add(mode);
-          }}
-        />
-      )}
-    </div>
+    <CoveLinksContext value={canOpenSettings}>
+      <div>
+        {layout !== "reasonAlone" && (
+          <>
+            {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
+              <CatalogueNotice
+                gap={gap}
+                entityName={names.entity}
+                canChange={canChange}
+                setupReason={setupReason}
+                inFlight={adding}
+                failure={addFailed}
+                onAdd={() => {
+                  entryAdd.add("trackOnly");
+                }}
+              />
+            )}
+            {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
+            {setupReason !== null && (
+              <div className="mb-3">
+                <RefusalNotice reason={setupReason} />
+              </div>
+            )}
+            {/* Cove's own panel for a failed list takes no sentence of ours, so the cause is here. */}
+            {listNotRead !== null && (
+              <p role="alert" className="mb-3 text-sm text-secondary">
+                {listNotRead}
+              </p>
+            )}
+          </>
+        )}
+        {layout === "list" ? (
+          <MissingList
+            list={list}
+            entityName={names.entity}
+            gap={gap}
+            notRead={listNotRead}
+            view={view}
+            onChangeView={changeView}
+            ticks={ticks}
+            running={running}
+            outcome={outcome}
+            onSend={send}
+            toolbar={toolbar}
+            setupReason={setupReason}
+          >
+            {content}
+          </MissingList>
+        ) : (
+          <>
+            {layout === "refreshOnly" && <div className="mb-4 flex justify-end">{toolbar}</div>}
+            {content}
+          </>
+        )}
+        {choosingAt !== null && (
+          <MissingEntryDialog
+            kind={kind}
+            anchor={choosingAt}
+            onChoose={(mode) => {
+              setChoosingAt(null);
+              if (mode !== null) entryAdd.add(mode);
+            }}
+          />
+        )}
+      </div>
+    </CoveLinksContext>
   );
 }
 

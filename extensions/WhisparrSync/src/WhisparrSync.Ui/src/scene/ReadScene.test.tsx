@@ -237,37 +237,6 @@ test("Monitor with no answer states no failure once the scene is in the state it
   expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
 });
 
-test.each([
-  [true, ["/settings/whisparr-sync"]],
-  [false, []],
-])(
-  "a refused add links the settings path only for an account that can open settings (%s)",
-  async (canOpenSettings, links) => {
-    const user = userEvent.setup();
-    onRoute("POST", "scene/1/add", answer({ refusal: "noAgreedRootForThisEntity" }));
-    await mount(
-      view({ state: "notAdded" }),
-      createSetupQueryClient(undefined, { canChangeWhisparr: true, canOpenSettings }),
-    );
-
-    await user.click(control(sceneCopy.SCENE_ADD));
-
-    const sentence =
-      'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
-    expect(
-      await screen.findByText(
-        (_, element) =>
-          element?.getAttribute("role") === "status" && element.textContent === sentence,
-      ),
-    ).toBeDefined();
-    expect(
-      screen
-        .queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(links);
-  },
-);
-
 test("a confirmed search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));

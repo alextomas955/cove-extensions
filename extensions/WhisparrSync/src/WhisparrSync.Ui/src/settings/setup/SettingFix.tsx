@@ -44,7 +44,7 @@ export function SettingFix({
     <>
       <p className={HELPER_CLASS}>
         {byHand ? (
-          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} coveLinks />
+          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} />
         ) : (
           why
         )}
@@ -67,7 +67,6 @@ export function SettingFix({
           kind={said?.kind ?? "muted"}
           sentence={said?.sentence ?? null}
           whisparrBase={whisparrBase}
-          coveLinks
         />
       </div>
     </>

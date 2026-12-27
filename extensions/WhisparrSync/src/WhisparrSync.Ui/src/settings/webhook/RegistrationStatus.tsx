@@ -44,7 +44,7 @@ export function RegistrationStatus({
       )}
       {view !== null && shouldShowLessPrivateFormNote(view) && (
         <div className="w-full">
-          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} coveLinks />
+          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
         </div>
       )}
     </>
@@ -53,7 +53,7 @@ export function RegistrationStatus({
     <AsyncRegion
       state={deriveAsyncRegionState(registrationRead(view, readFailed))}
       reading={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
+      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
       content={status}
       failed={
         <p>

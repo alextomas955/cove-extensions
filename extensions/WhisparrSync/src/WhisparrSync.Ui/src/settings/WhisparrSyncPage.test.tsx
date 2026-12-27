@@ -350,6 +350,23 @@ test("the files that did not arrive stand above the status", async () => {
   ).toEqual(["Cove did not import these files from Whisparr", "Connected to Whisparr"]);
 });
 
+test("a Cove settings page that a sentence names is a link", async () => {
+  answerSetup(
+    setupFailing({
+      kind: "metadataServer",
+      subject: null,
+      reason: "noMetadataServer",
+      agreement: null,
+    }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+
+  const link = await screen.findByRole("link", {
+    name: "Settings → Data Sources & Data → Metadata Servers",
+  });
+  expect(link.getAttribute("href")).toBe("/settings/data-sources/metadata-servers");
+});
+
 test("before the first library sync the status leads to the Library sync card", async () => {
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();

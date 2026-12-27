@@ -17,7 +17,6 @@ export function MissingGrid({
   narrowing,
   onPress,
   setupReason,
-  coveLinks,
 }: Readonly<{
   cards: readonly MissingCardView[];
   provider: string;
@@ -31,8 +30,6 @@ export function MissingGrid({
   onPress: PressCard;
   /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
 }>) {
   return (
     // The narrowest a card is drawn is the card size of Cove's list page around it.
@@ -51,7 +48,6 @@ export function MissingGrid({
           inARun={runCovers(running, card.providerSceneId, narrowing)}
           onPress={onPress}
           setupReason={setupReason}
-          coveLinks={coveLinks}
         />
       ))}
     </EntityCardGrid>

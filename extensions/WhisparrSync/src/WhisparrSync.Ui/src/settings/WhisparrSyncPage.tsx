@@ -27,6 +27,7 @@ import {
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { TRY_AGAIN } from "../common/ui/copy";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { ConnectionRow } from "./connection/ConnectionRow";
 import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
 import { FolderPrompts } from "./library-paths/FolderAgreementSection";
@@ -85,7 +86,13 @@ export function WhisparrSyncPage() {
           </div>
         </SectionCard>
       }
-      content={query.data === undefined ? null : <Settings settings={query.data} />}
+      content={
+        query.data === undefined ? null : (
+          <CoveLinksContext value={true}>
+            <Settings settings={query.data} />
+          </CoveLinksContext>
+        )
+      }
       failed={
         <SectionCard>
           <div className="flex flex-wrap items-center gap-3">

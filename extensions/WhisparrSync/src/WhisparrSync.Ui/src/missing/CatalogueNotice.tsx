@@ -30,7 +30,6 @@ export function CatalogueNotice({
   entityName,
   canChange,
   setupReason,
-  coveLinks,
   inFlight,
   failure,
   onAdd,
@@ -41,8 +40,6 @@ export function CatalogueNotice({
   canChange: boolean;
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   /** Whether an add waits for its answer. */
   inFlight: boolean;
   /** Why the last add did not take, or null. */
@@ -68,9 +65,7 @@ export function CatalogueNotice({
               <p>{offersAdd ? `${body} ${ADD_THEM_ALL}` : body}</p>
             </div>
             {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
-            {offersAdd ? (
-              <OutcomeLine kind="error" sentence={failure} coveLinks={coveLinks} />
-            ) : null}
+            {offersAdd ? <OutcomeLine kind="error" sentence={failure} /> : null}
           </>
         }
       >

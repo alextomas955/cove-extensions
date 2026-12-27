@@ -67,7 +67,7 @@ export function WebhookForm({
   // Directly above the control it warns about.
   const lockOutNote =
     view !== null && !view.registrationIsSafe ? (
-      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />
+      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
     ) : null;
 
   return (
@@ -85,7 +85,7 @@ export function WebhookForm({
               onClick={registration.connect}
             />
           </div>
-          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} coveLinks />
+          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} />
         </div>
       )}
 
@@ -93,7 +93,6 @@ export function WebhookForm({
         kind={said?.kind ?? "muted"}
         sentence={said?.sentence ?? null}
         whisparrBase={whisparrBase}
-        coveLinks
       />
 
       {unreached.length !== 0 && (

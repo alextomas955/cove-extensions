@@ -71,7 +71,6 @@ export function MissingEntryDialog({
       notice={null}
       anchor={anchor}
       // Only a notice holds a link.
-      coveLinks={false}
       onChoose={(row) => {
         if (row === null) {
           onChoose(null);

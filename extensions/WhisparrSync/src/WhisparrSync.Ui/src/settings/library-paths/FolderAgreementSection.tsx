@@ -284,7 +284,7 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
 
       {reason === null ? null : (
         <p className={HELPER_CLASS}>
-          <PlaceSentence sentence={reason} coveLinks />
+          <PlaceSentence sentence={reason} />
         </p>
       )}
 

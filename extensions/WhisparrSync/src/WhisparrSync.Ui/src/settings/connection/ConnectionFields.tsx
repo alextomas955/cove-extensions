@@ -111,7 +111,7 @@ export function ConnectionFields({
               {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
                 <div id={removalId}>
-                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} coveLinks />
+                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
                 </div>
               ) : null}
               <button

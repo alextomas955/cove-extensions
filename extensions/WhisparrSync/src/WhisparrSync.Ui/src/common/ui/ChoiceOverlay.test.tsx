@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 
 import { choicePanel } from "./testChoicePanel";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
+import { CoveLinksContext } from "./PlaceSentence";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
@@ -35,16 +36,17 @@ function draw({
   chosen?: (row: ChoiceRow | null) => void;
 }) {
   render(
-    <ChoiceOverlay<ChoiceRow>
-      name="Whisparr, 2 selected"
-      rows={rows}
-      whisparrUrl={whisparrUrl}
-      notice={notice}
-      tryAgain={tryAgain}
-      onChoose={chosen}
-      anchor={anchor}
-      coveLinks
-    />,
+    <CoveLinksContext value={true}>
+      <ChoiceOverlay<ChoiceRow>
+        name="Whisparr, 2 selected"
+        rows={rows}
+        whisparrUrl={whisparrUrl}
+        notice={notice}
+        tryAgain={tryAgain}
+        onChoose={chosen}
+        anchor={anchor}
+      />
+    </CoveLinksContext>,
   );
 }
 

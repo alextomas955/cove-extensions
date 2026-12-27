@@ -81,7 +81,6 @@ export function MonitorMenuOverlay({
   readFailed,
   outcome,
   canChange,
-  coveLinks,
   anchor,
   onChoose,
 }: Readonly<{
@@ -93,7 +92,6 @@ export function MonitorMenuOverlay({
   /** What the last press came to, or null when there is nothing to say. */
   outcome: Outcome | null;
   canChange: boolean;
-  coveLinks: boolean;
   anchor: ComponentProps<typeof ChoiceOverlay>["anchor"];
   /** Null for a press on what is no row, which closes the menu. */
   onChoose: (item: MonitorMenuItem | null) => void;
@@ -113,7 +111,6 @@ export function MonitorMenuOverlay({
           ? { reason: read.reading ? WAITING_FOR_WHISPARR : null, onPress: readAgain }
           : null
       }
-      coveLinks={coveLinks}
       anchor={anchor}
       onChoose={(choice) => {
         onChoose(choice?.item ?? null);

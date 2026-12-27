@@ -10,6 +10,7 @@ import type { Performer, Studio } from "@cove/host/api/types";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import type { WhisparrEntityKind } from "../wire";
 import {
@@ -44,7 +45,7 @@ function EntityMonitorControl({
 }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
   const setup = useSetup().state;
-  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  const { canChange, canOpenSettings } = useAccess();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
@@ -111,55 +112,55 @@ function EntityMonitorControl({
   };
 
   return (
-    <div>
-      <MonitorTrigger
-        ref={triggerRef}
-        name={name}
-        monitored={monitored}
-        waiting={menu === null}
-        open={open}
-        onPress={() => {
-          setOpen(!open);
-        }}
-      />
-
-      {openMenu !== null && (
-        <MonitorMenuOverlay
+    <CoveLinksContext value={canOpenSettings}>
+      <div>
+        <MonitorTrigger
+          ref={triggerRef}
           name={name}
-          menu={openMenu}
-          monitoring={monitoring}
-          readFailed={readFailed}
-          outcome={outcome}
-          canChange={canChange}
-          coveLinks={coveLinks}
-          anchor={triggerRef}
-          onChoose={choose}
-        />
-      )}
-
-      {confirming !== null && (
-        <PortaledConfirm
-          label={confirming.item.label}
-          message={confirming.message}
-          destructive={cannotBeUndone(confirming.item)}
-          onConfirm={() => {
-            act(confirming.route, confirming.item);
-            setConfirming(null);
-            triggerRef.current?.focus();
-          }}
-          onCancel={() => {
-            setConfirming(null);
-            triggerRef.current?.focus();
+          monitored={monitored}
+          waiting={menu === null}
+          open={open}
+          onPress={() => {
+            setOpen(!open);
           }}
         />
-      )}
 
-      <MonitorNotice
-        outcome={openMenu === null ? outcome : null}
-        coveLinks={coveLinks}
-        trigger={triggerRef}
-        onDismiss={setDismissedSentence}
-      />
-    </div>
+        {openMenu !== null && (
+          <MonitorMenuOverlay
+            name={name}
+            menu={openMenu}
+            monitoring={monitoring}
+            readFailed={readFailed}
+            outcome={outcome}
+            canChange={canChange}
+            anchor={triggerRef}
+            onChoose={choose}
+          />
+        )}
+
+        {confirming !== null && (
+          <PortaledConfirm
+            label={confirming.item.label}
+            message={confirming.message}
+            destructive={cannotBeUndone(confirming.item)}
+            onConfirm={() => {
+              act(confirming.route, confirming.item);
+              setConfirming(null);
+              triggerRef.current?.focus();
+            }}
+            onCancel={() => {
+              setConfirming(null);
+              triggerRef.current?.focus();
+            }}
+          />
+        )}
+
+        <MonitorNotice
+          outcome={openMenu === null ? outcome : null}
+          trigger={triggerRef}
+          onDismiss={setDismissedSentence}
+        />
+      </div>
+    </CoveLinksContext>
   );
 }

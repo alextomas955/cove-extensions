@@ -36,7 +36,6 @@ export function StatedReason({
   onClearSearch,
   add,
   setupReason,
-  coveLinks,
 }: Readonly<{
   kind: GridReason["kind"];
   sentence: string;
@@ -47,14 +46,12 @@ export function StatedReason({
   add: OfferedAdd;
   /** Why no add can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
 }>) {
   const { failed, replacesTheGrid, clearingIsOffered, addIsOffered } = lookOf(kind);
   if (!replacesTheGrid) {
     return (
       <div className="mb-3">
-        <RefusalNotice reason={sentence} coveLinks={coveLinks} />
+        <RefusalNotice reason={sentence} />
       </div>
     );
   }
@@ -64,7 +61,7 @@ export function StatedReason({
       {/* The library row and the entity menu draw this refusal with the same mark. */}
       {kind === "noInstanceConnected" ? (
         <div className="text-sm" style={SENTENCE_WIDTH}>
-          <RefusalNotice reason={sentence} coveLinks={coveLinks} />
+          <RefusalNotice reason={sentence} />
         </div>
       ) : (
         <p
@@ -72,10 +69,10 @@ export function StatedReason({
           className="text-sm text-secondary"
           style={SENTENCE_WIDTH}
         >
-          <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
+          <PlaceSentence sentence={sentence} />
         </p>
       )}
-      {addIsOffered && <OutcomeLine kind="error" sentence={add.failure} coveLinks={coveLinks} />}
+      {addIsOffered && <OutcomeLine kind="error" sentence={add.failure} />}
       <div className="flex items-center gap-2">
         {clearingIsOffered && onClearFilters !== null && (
           <DisabledControl

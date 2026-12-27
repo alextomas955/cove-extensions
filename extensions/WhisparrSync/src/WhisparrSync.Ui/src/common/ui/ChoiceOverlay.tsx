@@ -129,26 +129,17 @@ function Row<TRow extends ChoiceRow>({
 function PanelNotice({
   notice,
   tryAgain,
-  coveLinks,
   onFollow,
 }: Readonly<{
   notice: ChoiceNotice;
   tryAgain: TryAgain | null;
-  coveLinks: boolean;
   onFollow: () => void;
 }>) {
   if (notice.kind === "line") {
-    return (
-      <MarkedLine
-        mark={notice.mark}
-        sentence={notice.sentence}
-        coveLinks={coveLinks}
-        onFollow={onFollow}
-      />
-    );
+    return <MarkedLine mark={notice.mark} sentence={notice.sentence} onFollow={onFollow} />;
   }
   return (
-    <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={onFollow}>
+    <Notice tone={notice.tone} text={notice.text} onFollow={onFollow}>
       {tryAgain !== null && (
         <DisabledControl
           name={TRY_AGAIN}
@@ -170,7 +161,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   notice,
   tryAgain = null,
   children,
-  coveLinks,
   onChoose,
   anchor,
 }: Readonly<{
@@ -187,8 +177,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   tryAgain?: TryAgain | null;
   /** Facts the panel states between its heading and its notice. */
   children?: ReactNode;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
   /**
@@ -242,9 +230,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       id={noticeId}
       className={notice === null ? undefined : "px-3 pb-2"}
     >
-      {notice !== null && (
-        <PanelNotice notice={notice} tryAgain={tryAgain} coveLinks={coveLinks} onFollow={leave} />
-      )}
+      {notice !== null && <PanelNotice notice={notice} tryAgain={tryAgain} onFollow={leave} />}
     </div>
   );
 

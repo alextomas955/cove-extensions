@@ -8,7 +8,7 @@
  * The sentence stays one string because the same string is also a control's hover title and its
  * accessible name, where a link cannot go.
  */
-import type { MouseEvent, ReactNode } from "react";
+import { createContext, use, type MouseEvent, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
@@ -41,6 +41,14 @@ const WHISPARR_PLACES: readonly (readonly [string, string])[] = [
  */
 export const IN_TEXT_LINK_CLASS =
   "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
+
+/**
+ * Whether a Cove place is drawn as a link. False for an account Cove shows no settings page to: every
+ * Cove place named here is a settings page, and Cove would send that account to its own page.
+ *
+ * Each root the host or an overlay mounts provides it. A root that does not draws plain text.
+ */
+export const CoveLinksContext = createContext(false);
 
 interface Place {
   at: number;
@@ -126,19 +134,14 @@ export function PlaceSentence({
   sentence,
   whisparrBase,
   onFollow,
-  coveLinks,
 }: Readonly<{
   sentence: string;
   /** Where a browser opens Whisparr. Given only on the settings page, where it is known. */
   whisparrBase?: string;
   /** Called once a Cove place's page opens, for an overlay the host does not unmount with the page. */
   onFollow?: () => void;
-  /**
-   * False for an account Cove shows no settings page to, which a Cove place would send to its own
-   * account page. Every Cove place named here is a settings page.
-   */
-  coveLinks: boolean;
 }>) {
+  const coveLinks = use(CoveLinksContext);
   const parts: ReactNode[] = [];
   let rest = sentence;
   let key = 0;

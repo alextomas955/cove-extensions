@@ -81,7 +81,6 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
           sentence={said?.sentence ?? null}
           whisparrBase={props.whisparrBase}
           className={said === null ? undefined : "mt-2"}
-          coveLinks
         />
       </div>
     </div>
@@ -155,7 +154,7 @@ function Card({
             </StatusText>
           </p>
         )}
-        {region.outage && <RefusalNotice reason={READ_IS_STALE} coveLinks />}
+        {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
         <RegistrationStatus
           registration={registration}
           now={now}
@@ -206,7 +205,7 @@ function Card({
             {connectionControls}
           </div>
         }
-        outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
+        outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
         content={
           <SetupSteps
             steps={steps}

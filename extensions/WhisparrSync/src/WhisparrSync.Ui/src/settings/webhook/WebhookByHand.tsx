@@ -54,7 +54,7 @@ export function ByHand({
   return (
     <div className="space-y-4">
       <p className={HELPER_CLASS}>
-        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} coveLinks />
+        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
       </p>
       <Field label={WEBHOOK_URL}>
         {(id, describedBy) => (
@@ -117,11 +117,5 @@ function CopyOutcome({
       sentence =
         target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
   }
-  return (
-    <OutcomeLine
-      kind={result?.copied === true ? "success" : "error"}
-      sentence={sentence}
-      coveLinks
-    />
-  );
+  return <OutcomeLine kind={result?.copied === true ? "success" : "error"} sentence={sentence} />;
 }
