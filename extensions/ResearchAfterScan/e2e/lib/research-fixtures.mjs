@@ -1,8 +1,4 @@
-// Research After Scan's wiring on top of the shared harness at tests/e2e/: the extension's own build
-// paths, a metadata server for Cove to ask, and the steps every spec takes.
-//
-// This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
-// caller's own module URL.
+// This file must stay in e2e/lib/, because resolveExtensionPaths goes up a fixed number of folders from it.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
@@ -48,7 +44,6 @@ export const test = baseTest.extend({
   ],
 });
 
-/** Makes `endpoints` the metadata servers Cove asks. */
 export async function useMetadataServers(api, endpoints) {
   await setMetadataServers(
     api,
@@ -99,7 +94,6 @@ async function researchRuns(api) {
   return (await hostJobs(api)).filter((job) => job.description === "Research unmatched videos");
 }
 
-/** Waits until Cove's own Research job runs, and returns it. */
 export async function runningResearchJob(api) {
   const find = (jobs) => jobs.find((job) => job.type === "identify" && job.status === "running");
   const jobs = await pollUntil(() => hostJobs(api), find, {
@@ -109,7 +103,6 @@ export async function runningResearchJob(api) {
   return find(jobs);
 }
 
-/** The one video that holds the file at `path`. */
 export async function videoAt(api, path) {
   const videos = await videosIn(api);
   const held = videos.filter((video) => video.files.some((file) => file.path === path));

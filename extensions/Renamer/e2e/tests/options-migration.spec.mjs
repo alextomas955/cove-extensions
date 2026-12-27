@@ -1,14 +1,5 @@
-// The one-time name→id options conversion, against a real containerized Cove started on top of a
-// stored legacy blob, with the outcome read off the settings panel a user would open.
-//
-// Three things the backend tier replaces with a double are real only here: that the host runs
-// InitializeAsync before it serves the panel; that the elevated library read returns rows through
-// Cove's own authorization filters, which exist only under Npgsql and so are absent from the SQLite
-// unit tier; and that the panel renders converted ids as entity names rather than as numbers, empty
-// fields, or the host's "Loading tag..." placeholder. The rename at the end covers an exclude that
-// converted but stopped matching, which is invisible in the blob.
-//
-// The blob below is written by this test rather than taken from a real installation.
+// The conversion of rules stored by name into rules by id, on a real Cove. The read of the library must pass
+// Cove's permission filters, which exist only on PostgreSQL.
 import { test as base, isolatedHarnessFixtures } from "@cove-extensions/e2e";
 import {
   expect,
@@ -22,31 +13,17 @@ import {
 import { renameVideos } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 
-// Its own Cove instance, because the conversion runs only while the schema stamp is unset, and a
-// host start over options another test stored sets it. The fixture installs the extension with no
-// stored blob, and the conversion returns before stamping when there is nothing to convert.
+// Its own Cove, because the conversion runs only once for each install.
 const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
 
-/**
- * A titled card, by the name it exposes. Every card names its `<section>` after its own heading, so
- * this is one query rather than a count of the elements between the two - a count follows a restyle
- * onto the wrong element instead of failing.
- */
 function card(page, title) {
   return page.getByRole("region", { name: title, exact: true });
 }
 
-// A `Field` renders a `<label>` and a `FieldGroup` a `<fieldset>`, so either shape is a candidate, and
-// a candidate containing another candidate is not one: `hasText` matches an ancestor as readily as a
-// leaf, and `PerKindRows` wraps fields of its own in a `<fieldset>` row.
+// A matching element that contains another one is not a field.
 const FIELD_SELECTOR = "label:not(:has(label, fieldset)), fieldset:not(:has(label, fieldset))";
 
-/**
- * One `Field` within a scope. Two selector fields share the Performers card and two share the Tags
- * card, so the card alone cannot separate a whitelist chip from a blacklist chip. The exclusion in
- * {@link FIELD_SELECTOR}, not the absence of a second match, is what keeps this the narrowest scope
- * that can; resolving strictly is what says so when it stops being true.
- */
+/** Two fields share the Performers card and two share the Tags card, so the card alone is not enough. */
 function field(scope, label) {
   return scope.locator(FIELD_SELECTOR).filter({ hasText: label });
 }
@@ -56,17 +33,14 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   isolatedHarness,
   api,
 }) => {
-  // Two container lifecycles (a boot for the isolated instance, then a full restart on top of it)
-  // plus a browser-driven panel run do not fit the project's default per-test budget.
+  // Two starts of Cove and a run in the browser.
   test.setTimeout(360_000);
 
   const stamp = Date.now();
 
   const names = {
     tagKeep: `Qzmig Keep Tag ${stamp}`,
-    // Two performers differing only by letter case, created in this order deliberately: the
-    // converter keeps the lowest id, and Postgres hands out ascending ids, so `caseFirst` is the
-    // predictable survivor.
+    // In this order, because the conversion keeps the lowest id.
     caseFirst: `qzmig case performer ${stamp}`,
     caseSecond: `QZMIG CASE PERFORMER ${stamp}`,
     tagRoute: `Qzmig Route Tag ${stamp}`,
@@ -74,8 +48,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     performerKeep: `Qzmig Keep Performer ${stamp}`,
     performerBlock: `Qzmig Block Performer ${stamp}`,
   };
-  // Named by the blob, deliberately never created - a rule pointing at something the library no
-  // longer has, which every real upgrade carries at least one of.
+  // Never created. A rule can name something the library no longer has.
   const vanishedTag = `Qzmig Vanished Tag ${stamp}`;
 
   const ids = {};
@@ -95,8 +68,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     ).toBe(true);
     ids[key] = created.json.id;
   }
-  // A performer's identity is the name key paired with the disambiguation key, so the host holds
-  // both spellings only because each carries its own disambiguation.
+  // Cove holds two performers with one name only when their disambiguations differ.
   for (const key of ["caseFirst", "caseSecond"]) {
     const created = await api.post("/api/performers", {
       name: names[key],
@@ -113,8 +85,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     `the case-variant performers were created as ${ids.caseFirst} and ${ids.caseSecond} - not ascending, so the collapse below has no predictable survivor`,
   ).toBe(true);
 
-  // One video carries the tag the stored exclusion names and one carries nothing, which is what
-  // proves the run would have renamed the first.
+  // The second one shows that the run would have renamed the first.
   const renameSubjects = {};
   for (const key of ["excluded", "control"]) {
     const video = await seedVideo(isolatedHarness);
@@ -136,14 +107,11 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     "the excluded video must actually carry the tag, or its staying put below proves nothing",
   ).toContain(ids.tagExclude);
 
-  // All six migrated fields in their name-keyed form, both groups carrying both legacy keys
-  // including the empty array a real install always emitted, and three fields the converter does
-  // not model. The template names $performers and $tags because the panel renders those two token
-  // cards only for tokens the template uses. The two routing toggles are on because a toggle card
-  // renders no children while it is off.
+  // Every field stored by name, and three that the conversion does not touch. The panel shows the performers
+  // and tags cards only when the template uses those tokens, and a routing card only when its switch is on.
   const legacyBlob = {
     FilenameTemplate: "$title - $performers [$tags]",
-    // A key the current model no longer has: an old blob must still load, with this ignored.
+    // A key that the options no longer have.
     AllowedRoots: ["/data"],
     PathDestinations: [{ Pattern: "/data/legacy", Dest: "/data/archive", IsRegex: false }],
     EnableAdvancedRouting: true,
@@ -156,7 +124,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     ExcludeTags: [names.tagExclude, vanishedTag],
     TagDestinations: { [names.tagRoute]: "/data/routed" },
   };
-  // Single JSON.stringify: the [FromBody] string binder wants exactly one JSON string literal.
+  // The route takes one JSON string.
   const seeded = await api.put(
     `/api/extensions/${EXTENSION_ID}/data/options`,
     JSON.stringify(legacyBlob),
@@ -166,12 +134,10 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     `seeding the legacy options blob answered ${seeded.status}: ${seeded.text}`,
   ).toBe(true);
 
-  // The conversion runs at InitializeAsync and nowhere else, so there is no way to reach it while
-  // the host stays up.
+  // The conversion runs only when Cove loads the extension.
   await isolatedHarness.restart();
 
-  // Read from the store rather than from the panel: the panel mounts once and would then show the
-  // pre-conversion state forever, so a page opened too early would fail for the wrong reason.
+  // The panel reads the options once, so it must not be opened before the conversion.
   await pollUntil(
     () => storedOptions(api),
     (o) => o !== undefined && Array.isArray(o.Performers?.WhitelistIds),
@@ -230,8 +196,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   ).toBeVisible();
 
   await page.getByRole("button", { name: /^Excludes/ }).click();
-  // The tag exclude names itself through its own `Field` rather than through a card heading, so that
-  // block is the narrowest scope that holds its chips.
   const excludeTagCard = field(page, "Exclude by tag");
   await expect(
     excludeTagCard.getByRole("button", { name: `Remove ${names.tagExclude}`, exact: true }),
@@ -250,8 +214,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     "a chip is stuck on the host loading placeholder, which is what an id resolving to no entity looks like - the conversion wrote an id the library does not have",
   ).not.toContain("Loading tag...");
 
-  // A `<label>` forwards a click anywhere inside it to the first labelable descendant, and the host
-  // selector renders each chip's Remove button ahead of its input.
+  // A <label> passes a click on to its first control, and in Cove's selector that is a chip's Remove button.
   await expect(
     excludeTagCard,
     "the exclusion field no longer resolves to exactly one block, so everything scoped to it below is being read off some other part of the page",
@@ -271,10 +234,8 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   ).toHaveCount(1);
 
   const tagDestinations = card(page, "Per-tag destinations");
-  // The committed row, addressed by the remove button its own map key names. The `has:` locator is
-  // rooted on `page` rather than on the card: Playwright re-anchors an inner locator at each candidate,
-  // so one built from the card would require the card's heading to sit inside the row. `.last()` picks
-  // the innermost matching div, i.e. the row itself rather than the editor wrapping it.
+  // `has` must start at the page, because Playwright looks for it inside each candidate. `last` is the row
+  // itself.
   const routedRow = tagDestinations
     .locator("div")
     .filter({ has: page.getByRole("button", { name: `Remove ${ids.tagRoute}`, exact: true }) })
@@ -287,8 +248,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     routedRow.getByText(names.tagRoute, { exact: true }),
     "the destination row shows its opaque id rather than the tag name the host resolves it to",
   ).toBeVisible();
-  // A destination now names one of Cove's library paths plus a folder rendered under it, so the
-  // single legacy string has to split into the library path that holds it and the remainder.
   await expect(
     routedRow.getByRole("combobox"),
     "the stored path did not become the library path holding it",
@@ -307,7 +266,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     advancedRouting.getByRole("textbox", { name: "Source path" }),
     "the stored source-path rule did not survive the conversion",
   ).toHaveValue("/data/legacy");
-  // This rule's destination splits the same way the per-tag one above does.
   await expect(
     advancedRouting.getByRole("combobox", { name: "Under" }),
     "the source-path rule survived but its destination root did not",
@@ -317,8 +275,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     "the source-path rule's destination root survived but the folder under it did not",
   ).toHaveValue("archive");
 
-  // `htmlFor` carries the label-to-control pairing, so this holds whether or not the label wraps
-  // its control.
   await advancedRouting.getByText("Source path", { exact: true }).click();
   await expect(
     advancedRouting.getByRole("textbox", { name: "Source path" }),

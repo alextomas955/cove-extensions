@@ -98,7 +98,6 @@ internal sealed class CoveHost : IAsyncDisposable
         Assert.Null(Jobs.GetJob(scan)!.Error);
     }
 
-    /// <summary>Waits for the newest run to end.</summary>
     public async Task<JobInfo> RunEndAsync()
     {
         await WaitUntilAsync(() => Run.Info.Status != JobStatus.Running);
@@ -107,7 +106,7 @@ internal sealed class CoveHost : IAsyncDisposable
 
     public RunningJobService.Job Run => Jobs.OfType(RunType)[^1];
 
-    /// <summary>Adds videos that a run takes, each after <paramref name="change"/>, and answers their ids.</summary>
+    /// <summary>Adds videos that a run takes, each after <paramref name="change"/>.</summary>
     public async Task<List<int>> AddVideosAsync(int count, Action<Video>? change = null)
     {
         await using var db = NewContext();

@@ -1,13 +1,7 @@
-// Whether the extension behaves as a unit the host can switch off and on, and whether the settings
-// UI follows that state. Uninstall and reinstall are exercised in undo-restore.spec.mjs, on the
-// journal tables they have to leave behind.
-//
-// `@smoke` - part of the selection core-paths.spec.mjs explains.
 import { remainingVisitBudgetMs } from "@cove-extensions/e2e";
 import { test, expect, pollUntil, EXTENSION_ID, ROUTE } from "../lib/renamer-fixtures.mjs";
 
-// The first browser navigation to a settings route pays for the host fetching that route's chunk,
-// which the default assertion timeout does not cover.
+// The first visit makes Cove load the script of the page.
 const COLD_START_BUDGET_MS = 120_000;
 
 test(
@@ -22,19 +16,15 @@ test(
 
     const afterDisable = await api.get("/api/extensions");
     const disabledEntry = afterDisable.json.find((e) => e.id === EXTENSION_ID);
-    // Disable retires the extension's service provider and leaves the registry entry, so the listing
-    // still carries it. Only uninstall drops the entry. Accepting an absent one as well would let a
-    // host that forgot the extension entirely pass as a correct disable.
+    // Disable keeps the entry in the list. Only uninstall removes it.
     expect(
       disabledEntry,
       "a disabled extension left the listing, which is uninstall's job",
     ).toBeDefined();
     expect(disabledEntry.enabled).toBe(false);
 
-    // The settings tab must no longer exist. Its absence alone proves nothing while the host is still
-    // loading extensions, because the tab is absent then too. The host holds an unknown settings key
-    // only until that load finishes, then rewrites the address to one of its own tabs, so the rewrite
-    // is the signal that the load settled without Renamer's tab in it.
+    // The tab is also missing while Cove still loads its extensions. Cove changes the address of an unknown tab
+    // only after that.
     await page.goto(`${baseUrl}/settings/renamer`);
     await page.waitForURL((url) => !url.pathname.startsWith("/settings/renamer"), {
       timeout: remainingVisitBudgetMs(COLD_START_BUDGET_MS),
@@ -52,7 +42,7 @@ test(
       timeout: remainingVisitBudgetMs(COLD_START_BUDGET_MS),
     });
 
-    // The routes come back a moment after the enable answers, and the next test on this Cove needs them.
+    // The routes come back a moment after the enable answers, and the next test needs them.
     await pollUntil(
       () => api.get(`${ROUTE}/options`).then((answered) => answered.status),
       (status) => status === 200,

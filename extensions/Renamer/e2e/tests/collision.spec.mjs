@@ -1,12 +1,4 @@
-// No-clobber collision handling against the released host: its Postgres unique index and the file
-// rows its own routes return.
-//
-// A target-name collision does not skip the second item. It auto-suffixes it through
-// DuplicateSuffixFormat, default " ({n})", so both items end up renamed. `SkipCollision` exists as
-// a status but is not what a plain duplicate-title collision produces.
-//
-// It saves a global "$title" filename template, so it takes `restoredOptions`.
-// `@smoke` - part of the selection core-paths.spec.mjs explains.
+// Two items with one name are both renamed: the second gets a number.
 import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { renameVideos } from "../lib/job-steps.mjs";
 import { assertRenamedTo, fileExists } from "../lib/rename-assertions.mjs";
@@ -17,8 +9,6 @@ test(
   async ({ harness, api, restoredOptions: _restoredOptions }) => {
     const container = harness.container;
 
-    // A "$title"-only template makes both items' computed target basename exactly "<title>.mp4",
-    // so the auto-suffixed second name can be asserted exactly.
     const setTemplate = await api.put(
       `${ROUTE}/data/options`,
       JSON.stringify({ FilenameTemplate: "$title" }),
@@ -32,8 +22,7 @@ test(
       destName: `collision-b-${Date.now()}.mp4`,
     });
 
-    // FilenameAsTitle defaults to true, so without an explicit Title each item's $title falls back
-    // to its own distinct source basename and no collision occurs.
+    // Without a title each item would use its own filename, and there would be no collision.
     const sharedTitle = `Collision Test ${Date.now()}`;
     for (const video of [first, second]) {
       const update = await api.put(`/api/videos/${video.id}`, { Title: sharedTitle });
@@ -50,7 +39,6 @@ test(
       originalPath: first.files[0].path,
     });
 
-    // /preview stays read-only whatever it reports, which the stored path below checks.
     const preview = await api.post(`${ROUTE}/preview`, {
       EntityType: "video",
       EntityIds: [second.id],
@@ -60,7 +48,7 @@ test(
     expect(preview.json.items[0].newFullPath).not.toBe(firstNewPath);
 
     const afterPreview = await api.get(`/api/videos/${second.id}`);
-    expect(afterPreview.json.files[0].path).toBe(second.files[0].path); // preview touched nothing
+    expect(afterPreview.json.files[0].path).toBe(second.files[0].path);
 
     await renameVideos(api, [second.id]);
     await assertRenamedTo({
@@ -71,7 +59,6 @@ test(
       originalPath: second.files[0].path,
     });
 
-    // Both renamed files on disk is what says the second never overwrote the first.
     expect(
       await fileExists(container, firstNewPath),
       `First item's renamed file ${firstNewPath} is missing - clobbered`,
@@ -79,7 +66,7 @@ test(
   },
 );
 
-// One request runs its items at the same time, which the two separate jobs above never do.
+// One request runs its items at the same time, which the two jobs above never do.
 test("items with one title in one request are all renamed, each to its own number", async ({
   harness,
   api,
@@ -104,7 +91,6 @@ test("items with one title in one request are all renamed, each to its own numbe
   }
   const ids = videos.map((v) => v.id);
 
-  // The confirmation is worded from this answer, so it has to name what the rename then does.
   const preview = await api.post(`${ROUTE}/preview`, { EntityType: "video", EntityIds: ids });
   expect(preview.json.items.map((item) => item.newBasename)).toEqual(names);
 

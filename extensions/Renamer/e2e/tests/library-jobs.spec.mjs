@@ -1,4 +1,3 @@
-// The whole-library Dry Run job, driven through the job-polling API.
 import { test, expect, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { followJob } from "../lib/job-steps.mjs";
@@ -7,8 +6,7 @@ test("scan-library aggregates and pages every seeded item without mutating any o
   harness,
   api,
 }) => {
-  // Distinct, searchable basenames: the search case below needs a fragment that matches exactly one
-  // of the two, which a shared `scan-` prefix would not give.
+  // The search below needs a part that only one name has.
   const stamp = Date.now();
   const names = [`scanalpha-${stamp}.mp4`, `scanbravo-${stamp}.mp4`];
   const videos = await Promise.all(names.map((destName) => seedVideo(harness, { destName })));
@@ -22,16 +20,13 @@ test("scan-library aggregates and pages every seeded item without mutating any o
 
   await followJob(api, jobId);
 
-  // The scan persists an aggregate, read back by the run the enqueue minted; the rows come from the
-  // page query, planned on demand.
   const result = await api.get(`${ROUTE}/last-scan/${runId}`);
   expect(result.status).toBe(200);
   expect(result.json.totalFiles).toBeGreaterThanOrEqual(seededFileIds.length);
   const { willChange, attention, noChange } = result.json;
   expect(willChange + attention + noChange).toBe(result.json.totalFiles);
 
-  // Only this run's figures are served. Another run id reads as 404 rather than as these counts, so a
-  // scan a second caller finished can never be reported as this one's.
+  // Another run's id must not give this run's counts.
   const otherRun = await api.get(`${ROUTE}/last-scan/${"0".repeat(32)}`);
   expect(
     otherRun.status,
@@ -45,14 +40,12 @@ test("scan-library aggregates and pages every seeded item without mutating any o
     expect(scannedFileIds).toContain(fileId);
   }
 
-  // The path search runs server-side. A fragment unique to the first name returns that row only.
   const searched = await api.post(`${ROUTE}/scan-rows`, { Take: 500, Query: `scanalpha-${stamp}` });
   expect(searched.status).toBe(200);
   const matchedFileIds = searched.json.rows.map((row) => row.fileId);
   expect(matchedFileIds).toContain(seededFileIds[0]);
   expect(matchedFileIds).not.toContain(seededFileIds[1]);
 
-  // Scan is read-only - every seeded item's file must be untouched on disk/DB.
   for (let i = 0; i < videos.length; i++) {
     const current = await api.get(`/api/videos/${videos[i].id}`);
     expect(current.json.files[0].path).toBe(originalPaths[i]);
