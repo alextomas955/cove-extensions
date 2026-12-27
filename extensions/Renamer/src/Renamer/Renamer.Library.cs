@@ -102,25 +102,13 @@ public sealed partial class Renamer
             // library. Each page is batch-loaded, and its entity graphs are released with the page. The
             // batch load returns database order, so each page is re-ordered by the ascending id list to
             // hold the progress cadence.
-            int afterId = 0;
-            while (true)
+            var pages = AllowedPagesAsync(
+                kind,
+                (after, token) => port.LoadEntityIdPageAsync(kind, after, IRenamerDataPort.LoadChunkSize, token),
+                allowedIds,
+                ct);
+            await foreach (var readable in pages)
             {
-                var chunk = await port.LoadEntityIdPageAsync(kind, afterId, IRenamerDataPort.LoadChunkSize, ct);
-                if (chunk.Count == 0)
-                {
-                    break;
-                }
-
-                afterId = chunk[^1];
-
-                // The cursor is already past the whole database page, so a page the caller may read
-                // none of moves the walk on rather than ending it.
-                var readable = await allowedIds(kind, chunk, ct);
-                if (readable.Count == 0)
-                {
-                    continue;
-                }
-
                 var loaded = await port.LoadEntitiesAsync(kind, readable, ct);
                 var byId = loaded.ToDictionary(e => e.EntityId);
 

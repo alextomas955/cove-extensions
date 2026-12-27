@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
@@ -111,17 +112,9 @@ public sealed partial class Renamer
 
         var options = await StoredOptions.LoadAsync(ct);
 
-        int taken = 0;
-        Task<IReadOnlyList<int>> NextChunk(CancellationToken token)
-        {
-            IReadOnlyList<int> chunk = [.. ids.Skip(taken).Take(RenameChunkEntities)];
-            taken += chunk.Count;
-            return Task.FromResult(chunk);
-        }
-
         var run = new RenameRun(
             kind, ids.Count, Guid.NewGuid().ToString("N"), options, freeSpaceProbe);
-        await RunRenameChunksAsync(run, NextChunk, progress, ct);
+        await RunRenameChunksAsync(run, ids.Chunk(RenameChunkEntities).ToAsyncEnumerable(), progress, ct);
     }
 
     // Renames every entity of one kind, walking its ids a page at a time through the same chunk the
@@ -132,67 +125,50 @@ public sealed partial class Renamer
     // undoable.
     internal Task<RunTally> RunRenamerKindAsync(
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
-    {
-        int after = 0;
-
-        // Allowed ids one chunk had no room for. Bounded by a single database page, so it does not
-        // grow with the library.
-        var carried = new Queue<int>();
-
-        // The cursor advances by the database page, never by what survives the caller's per-entity
-        // write check, so no id is examined twice. Pages are drawn until the chunk is full or the
-        // kind runs out, because a short chunk is how the run below reads exhaustion: returning a
-        // partly denied page directly would end the walk at the first denial. Ids are carried only by
-        // an iteration that fills the chunk, so a chunk shorter than chunkEntities still implies an
-        // empty queue and an exhausted kind.
-        async Task<IReadOnlyList<int>> NextPageAsync(CancellationToken token)
-        {
-            var allowed = new List<int>(run.ChunkEntities);
-            while (allowed.Count < run.ChunkEntities && carried.Count > 0)
-            {
-                allowed.Add(carried.Dequeue());
-            }
-
-            while (allowed.Count < run.ChunkEntities)
-            {
-                var page = await RunAsSystem.RunInSystemScopeAsync(
+        => RunRenameChunksAsync(
+            run,
+            AllowedPagesAsync(
+                run.Kind,
+                (after, token) => RunAsSystem.RunInSystemScopeAsync(
                     ScopeFactory,
                     services => new CoveRenamerDataPort(services.GetRequiredService<DbContext>(), _coveConfig)
-                        .LoadEntityIdPageAsync(run.Kind, after, run.ChunkEntities, token));
+                        .LoadEntityIdPageAsync(run.Kind, after, run.ChunkEntities, token)),
+                allowedIds,
+                ct),
+            progress,
+            ct);
 
-                if (page.Count == 0)
-                {
-                    break;
-                }
-
-                after = page[^1];
-                Distribute(await allowedIds(run.Kind, page, token), allowed, carried, run.ChunkEntities);
-            }
-
-            return allowed;
-        }
-
-        return RunRenameChunksAsync(run, NextPageAsync, progress, ct);
-    }
-
-    private static void Distribute(IEnumerable<int> ids, List<int> chunk, Queue<int> carried, int capacity)
+    // Walks one kind's ids a database page at a time and yields what the caller may act on. The cursor
+    // moves past the whole page, so no id is examined twice, and a page with no allowed id is skipped
+    // rather than ending the walk.
+    private static async IAsyncEnumerable<IReadOnlyList<int>> AllowedPagesAsync(
+        RenamerFileKind kind,
+        Func<int, CancellationToken, Task<IReadOnlyList<int>>> loadPageAfter,
+        AllowedIds allowedIds,
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        foreach (int id in ids)
+        int after = 0;
+        while (true)
         {
-            if (chunk.Count < capacity)
+            var page = await loadPageAfter(after, ct);
+            if (page.Count == 0)
             {
-                chunk.Add(id);
+                yield break;
             }
-            else
+
+            after = page[^1];
+
+            var allowed = await allowedIds(kind, page, ct);
+            if (allowed.Count > 0)
             {
-                carried.Enqueue(id);
+                yield return allowed;
             }
         }
     }
 
     private async Task<RunTally> RunRenameChunksAsync(
         RenameRun run,
-        Func<CancellationToken, Task<IReadOnlyList<int>>> nextChunk,
+        IAsyncEnumerable<IReadOnlyList<int>> chunks,
         IJobProgress progress,
         CancellationToken ct)
     {
@@ -216,17 +192,11 @@ public sealed partial class Renamer
         int renamed = 0, skipped = 0, failed = 0, contested = 0, planSkipped = 0, entitiesDone = 0;
         string? shortfall = null;
 
-        while (true)
+        await foreach (var chunk in chunks.WithCancellation(ct))
         {
             // Checked between chunks as well as inside them, so a cancellation stops the run cleanly
             // with everything already renamed still renamed and still journalled.
             ct.ThrowIfCancellationRequested();
-
-            var chunk = await nextChunk(ct);
-            if (chunk.Count == 0)
-            {
-                break;
-            }
 
             var outcome = await RunRenameChunkAsync(
                 run, chunk, lookups, journal, freeSpaceProbe,
@@ -242,11 +212,6 @@ public sealed partial class Renamer
             if (outcome.Shortfall is not null)
             {
                 shortfall = outcome.Shortfall;
-                break;
-            }
-
-            if (chunk.Count < run.ChunkEntities)
-            {
                 break;
             }
         }
