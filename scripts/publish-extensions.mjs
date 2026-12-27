@@ -18,9 +18,9 @@ import { readCatalog } from "./repo-files.mjs";
 // yields a leading-slash form which resolves to a doubled drive prefix.
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-// Where the output lands is not this script's choice: tests/e2e/lib/resolve-extension.mjs derives
-// <extension>/artifacts/publish from an extension's own fixtures module, and the harness looks
-// nowhere else.
+// Where an extension's build output lands, under its catalog path. The browser test harness
+// (tests/e2e/lib/resolve-extension.mjs) and deploy-dev.mjs read it from here. ci.yml spells the same
+// path itself when it places the downloaded build output, so a change here needs one there.
 export const PUBLISH_SEGMENTS = ["artifacts", "publish"];
 
 // No shell, so an argument stays one argv element and never becomes text something else parses. stdio
