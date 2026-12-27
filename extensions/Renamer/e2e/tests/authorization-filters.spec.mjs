@@ -4,16 +4,14 @@
 // The filters install only under Npgsql: `CoveContext.OnModelCreating` configures them inside its
 // provider branch, so a SQLite-backed test has no filters to observe at all. The suite's containers
 // run auth off by default, so every request there resolves to a bypass principal whatever it
-// carries. The flag is instance-global, so this file boots an auth-on instance of its own. A test that
+// carries. The flag is instance-global, so this file runs on an auth-on instance of its own. A test that
 // needs sign-in on goes in this file and shares it.
 //
 // Which principal discriminates, and why this role holds a write permission and still sees nothing,
 // are on the harness's `createRestrictedUser`. Hence this spec's first assertions, which are that
 // the principal it drives is not the bypass one.
-import { test as base, expect, createApiClient, loginThroughUi } from "@cove-extensions/e2e";
-import { startHarness } from "@cove-extensions/e2e/harness";
-import { seedVideo } from "@cove-extensions/e2e/seed-media";
-import { RENAMER_EXTENSION } from "../lib/renamer-fixtures.mjs";
+import { createApiClient, loginThroughUi } from "@cove-extensions/e2e";
+import { test as base, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 import { readFileSync } from "node:fs";
@@ -22,9 +20,6 @@ import path from "node:path";
 const WIRE_DOCUMENT = JSON.parse(
   readFileSync(path.join(import.meta.dirname, "..", "..", "wire", "openapi.json"), "utf8"),
 );
-const WIRE_ROUTE_BASE = `/api/extensions/${
-  JSON.parse(readFileSync(RENAMER_EXTENSION.manifestPath, "utf8")).id
-}`;
 
 // Every assertion below compares two live responses to each other, so nothing depends on this
 // number beyond the library being provably non-empty for the owner, which is what makes the
@@ -41,44 +36,31 @@ const test = base.extend({
   // Worker-scoped: no test changes what another one reads, and the file runs them in order on one worker
   // below. A failed test restarts the worker, so a retry gets an instance of its own.
   authz: [
-    async ({}, use) => {
-      const harness = await startHarness({ env: { COVE_E2E_AUTH_ENABLED: "true" } });
-      try {
-        await harness.bootstrapOwner();
-        const { id: extensionId } = await harness.installExtension(RENAMER_EXTENSION);
-
-        const videoIds = [];
-        const fileIds = [];
-        for (let i = 0; i < SEEDED_VIDEOS; i++) {
-          const video = await seedVideo(harness);
-          videoIds.push(video.id);
-          fileIds.push(video.files[0].id);
-        }
-
-        const restricted = await harness.createRestrictedUser({
-          permissions: RESTRICTED_PERMISSIONS,
-          denyReadEntityKinds: ["video"],
-        });
-
-        await use({
-          harness,
-          routeBase: `/api/extensions/${extensionId}`,
-          videoIds,
-          fileIds,
-          owner: harness.api,
-          restricted: createApiClient(() => harness.baseUrl, restricted.token),
-        });
-      } finally {
-        await harness.stop();
+    async ({ harness }, use) => {
+      const videoIds = [];
+      const fileIds = [];
+      for (let i = 0; i < SEEDED_VIDEOS; i++) {
+        const video = await seedVideo(harness);
+        videoIds.push(video.id);
+        fileIds.push(video.files[0].id);
       }
+
+      const restricted = await harness.createRestrictedUser({
+        permissions: RESTRICTED_PERMISSIONS,
+        denyReadEntityKinds: ["video"],
+      });
+
+      await use({
+        videoIds,
+        fileIds,
+        restricted: createApiClient(() => harness.baseUrl, restricted.token),
+      });
     },
     { scope: "worker" },
   ],
-  // The shared `page` fixture opens and diagnoses this address, so it never boots the auth-off Cove.
-  baseUrl: async ({ authz }, use) => {
-    await use(authz.harness.baseUrl);
-  },
 });
+
+test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } });
 
 test.describe.configure({ mode: "default" });
 
@@ -94,9 +76,10 @@ async function readVideoTotal(api, who) {
 }
 
 test("a preview driven as a restricted principal plans none of the videos its role cannot read", async ({
+  api,
   authz,
 }) => {
-  const { owner, restricted, routeBase, videoIds, fileIds } = authz;
+  const { restricted, videoIds, fileIds } = authz;
 
   // The principal being driven has to be one the filters apply to. Without this pair, the spec
   // reports green while the host does nothing.
@@ -124,7 +107,7 @@ test("a preview driven as a restricted principal plans none of the videos its ro
     "the restricted role carries a read grant for videos, so the deny rule is not the only thing deciding",
   ).not.toContain("video");
 
-  const ownerTotal = await readVideoTotal(owner, "the owner");
+  const ownerTotal = await readVideoTotal(api, "the owner");
   const restrictedTotal = await readVideoTotal(restricted, "the restricted user");
 
   expect(
@@ -139,9 +122,9 @@ test("a preview driven as a restricted principal plans none of the videos its ro
   // The extension's own read, over the same ids. The handler plans from the caller's request-scoped
   // context, so the filters above must reach it; a handler reading as System would plan every video
   // for a caller who can read none of them.
-  const preview = (api) =>
-    api.post(`${routeBase}/preview`, { EntityType: "video", EntityIds: videoIds });
-  const ownerPreview = await preview(owner);
+  const preview = (client) =>
+    client.post(`${ROUTE}/preview`, { EntityType: "video", EntityIds: videoIds });
+  const ownerPreview = await preview(api);
   expect(ownerPreview.status, `preview as the owner answered ${ownerPreview.status}`).toBe(200);
   expect(
     ownerPreview.json.items.map((item) => item.fileId).sort(),
@@ -160,10 +143,9 @@ test("a preview driven as a restricted principal plans none of the videos its ro
 });
 
 test("every endpoint refuses a caller holding no renamer permission, and answers the owner", async ({
-  authz,
+  harness,
+  api,
 }) => {
-  const { owner, harness, routeBase } = authz;
-
   // `RequireCovePermission` is evaluated against the caller's permissions alone and never consults
   // role content rules. So it refuses a caller holding no permission, and it does not refuse one
   // that holds the permission while a content rule denies it rows. The `restricted` fixture user is
@@ -186,7 +168,7 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
   const everyRoute = Object.entries(WIRE_DOCUMENT.paths).flatMap(([route, operations]) =>
     Object.keys(operations).map((method) => ({
       method,
-      path: route.replace(WIRE_ROUTE_BASE, routeBase).replace(/\{[^}]+\}/g, "no-such-id"),
+      path: route.replace(/\{[^}]+\}/g, "no-such-id"),
     })),
   );
   expect(
@@ -208,7 +190,7 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
 
   // Driven as the owner too: the refusals above would all pass against an endpoint broken for
   // everyone. `renamer-library` is left out, because this is the boundary and not a rename.
-  const asOwner = await owner.post(`${routeBase}/scan-library`, {});
+  const asOwner = await api.post(`${ROUTE}/scan-library`, {});
   expect(
     asOwner.status,
     `POST scan-library as the owner answered ${asOwner.status}: ${asOwner.text}`,
@@ -217,13 +199,13 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
   const runId = asOwner.json?.runId;
   expect(typeof jobId, `the enqueue carried no jobId: ${asOwner.text}`).toBe("string");
   expect(typeof runId, `the enqueue carried no runId: ${asOwner.text}`).toBe("string");
-  const job = await pollRenamerJob(owner, routeBase, jobId, { timeoutMs: 120_000 });
+  const job = await pollRenamerJob(api, ROUTE, jobId, { timeoutMs: 120_000 });
   expect(
     job?.status?.toLowerCase(),
     `the scan job did not complete (status ${job?.status}, error ${job?.error})`,
   ).toBe("completed");
 
-  const summary = await owner.get(`${routeBase}/last-scan/${runId}`);
+  const summary = await api.get(`${ROUTE}/last-scan/${runId}`);
   expect(
     summary.status,
     `GET last-scan as the owner answered ${summary.status}: ${summary.text}`,
@@ -233,17 +215,17 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
 test("a scoped account still reaches what is its own: its rules, and a job it started", async ({
   authz,
 }) => {
-  const { restricted, routeBase } = authz;
+  const { restricted } = authz;
 
   // This caller holds a renamer permission; what limits it is a role content rule denying it rows.
   // A permission policy does not consult those, so it passes every door the previous test refuses.
-  const ownState = await restricted.get(`${routeBase}/orphaned-rules`);
+  const ownState = await restricted.get(`${ROUTE}/orphaned-rules`);
   expect(
     ownState.status,
     `GET orphaned-rules as the restricted user answered ${ownState.status}: ${ownState.text}`,
   ).toBe(200);
 
-  const roots = await restricted.get(`${routeBase}/library-paths`);
+  const roots = await restricted.get(`${ROUTE}/library-paths`);
   expect(
     roots.status,
     `GET library-paths as the restricted user answered ${roots.status}: ${roots.text}`,
@@ -255,7 +237,7 @@ test("a scoped account still reaches what is its own: its rules, and a job it st
   // Asked with an id no job answers to, deliberately. 403 would mean the caller never got past
   // authorization, while 404 is the handler's own-jobs check answering, so 404 proves reachability
   // without needing a job to exist.
-  const status = await restricted.get(`${routeBase}/job-status/no-such-job`);
+  const status = await restricted.get(`${ROUTE}/job-status/no-such-job`);
   expect(
     status.status,
     `GET job-status as the restricted user answered ${status.status}; 403 would mean the door refused ` +
@@ -325,22 +307,21 @@ async function saveAndAwaitWrite(page, settings, optionsPathname) {
 test("the settings panel reads and writes its options through an authenticated request", async ({
   page,
   baseUrl,
-  authz,
+  api,
 }) => {
-  const { owner, routeBase } = authz;
   // The host's store route, which this test uses to seed and read the blob out of band.
-  const storeRoute = `${routeBase}/data`;
+  const storeRoute = `${ROUTE}/data`;
   // The extension's own settings route, which is the one the panel itself reads and writes.
-  const optionsPathname = `${routeBase}/options`;
+  const optionsPathname = `${ROUTE}/options`;
   /** The stored options blob as the raw string the host holds. */
   const readStoredOptions = async () => {
-    const stored = await owner.get(storeRoute);
+    const stored = await api.get(storeRoute);
     expect(stored.status, `reading the options blob answered ${stored.status}`).toBe(200);
     return stored.json.options;
   };
 
   const seededTemplate = `$title [authenticated-${Date.now()}]`;
-  const seeded = await owner.put(
+  const seeded = await api.put(
     `${storeRoute}/options`,
     JSON.stringify({ FilenameTemplate: seededTemplate }),
   );

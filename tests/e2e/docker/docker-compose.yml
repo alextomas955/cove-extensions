@@ -85,9 +85,8 @@ services:
       # below for why a spec needs that and why the other two cannot serve.
       COVE__CovePaths__2__Path: /shared
       # Authentication is OFF by default, which is what every spec but the auth one runs against. A
-      # spec needing a real credential flow opts in with
-      # `startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })`. The flip is instance-global, so it
-      # belongs to an isolated harness and never to a worker-shared one.
+      # spec file needing a real credential flow opts in with
+      # `test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } })`, which gives it a Cove of its own.
       COVE__Auth__Enabled: "${COVE_E2E_AUTH_ENABLED:-false}"
       # Read by the Whisparr Sync extension, not by Cove, which is why it carries no COVE__ prefix.
       # How often that extension's worker wakes. Empty unless its fixtures set it, and honoured downward

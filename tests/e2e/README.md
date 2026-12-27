@@ -299,17 +299,17 @@ only tier that exercises a shipped extension against a running host, so it cover
 can see. For how it sits against the C# tiers, see
 [`Renamer.Tests/README.md`](../../extensions/Renamer/src/Renamer.Tests/README.md).
 
-**Authentication is off by default, and a spec that needs it on provisions its own instance.** The
-worker-shared instances run `COVE__Auth__Enabled=false`, where every request resolves to a bypass
+**Authentication is off by default, and a spec file that needs it on says so.** The worker-shared
+instances run `COVE__Auth__Enabled=false`, where every request resolves to a bypass
 principal carrying wildcard permissions - so nothing about credentials or row-level authorization is
-falsifiable there. The flag is instance-global, hence a separate
-`startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })` in a worker-scoped fixture of the spec's own;
-`createRestrictedUser()` then mints the non-owner principal Cove's row-level filters actually apply
-to, which the owner's own token bypasses - pass its token to `createApiClient` to drive a spec as
-that user while the harness handle keeps the owner's. Renamer's `authorization-filters.spec.mjs` is the
-worked example of the instance setup, including the assertion that keeps such a spec from passing for
-the trivial reason that authentication was never on: the restricted principal must not hold the
-wildcard permission the bypass principal carries.
+falsifiable there. `test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } })` at the top of a spec file
+gives that file a worker and a Cove of its own with authentication on, and `harness`, `api`, `baseUrl`
+and `page` all address it. `harness.createRestrictedUser()` then mints the non-owner principal Cove's
+row-level filters actually apply to, which the owner's own token bypasses - pass its token to
+`createApiClient` to drive a spec as that user while `api` stays the owner's. Renamer's
+`authorization-filters.spec.mjs` is the worked example, including the assertion that keeps such a spec
+from passing for the trivial reason that authentication was never on: the restricted principal must
+not hold the wildcard permission the bypass principal carries.
 
 It does not (yet):
 

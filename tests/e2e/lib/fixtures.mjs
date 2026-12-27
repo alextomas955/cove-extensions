@@ -76,6 +76,10 @@ export const test = base.extend({
   // one worker, since it reuses a worker only across files whose worker fixtures match.
   extension: [undefined, { scope: "worker", option: true }],
 
+  // Variables docker-compose.yml substitutes, such as `COVE_E2E_AUTH_ENABLED`, for the Cove this file's
+  // tests share. A file that sets it gets a worker, and so a Cove, of its own.
+  coveEnv: [undefined, { scope: "worker", option: true }],
+
   // Records the start of the budget a visit has to finish inside. Dependency-free so the
   // runner sets it up before the fixtures that boot containers.
   testClock: [
@@ -87,8 +91,8 @@ export const test = base.extend({
   ],
 
   harness: [
-    async ({ extension }, use) => {
-      const harness = await startHarness();
+    async ({ extension, coveEnv }, use) => {
+      const harness = await startHarness({ env: coveEnv });
       try {
         harness.owner = await harness.bootstrapOwner();
         // A spec that adds or removes an install takes `isolatedHarnessFixtures` and a container of its
