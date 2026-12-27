@@ -70,6 +70,7 @@ public sealed class TransportHost : IAsyncDisposable
 
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store ?? new FakeStore());
+        builder.Services.AddShipped(ext);
 
         var app = builder.Build();
         // Initialized the way the host does: the undo endpoints resolve a scope of their own, so a

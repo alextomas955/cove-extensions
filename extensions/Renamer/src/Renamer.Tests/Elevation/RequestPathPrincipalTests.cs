@@ -105,8 +105,8 @@ public sealed class RequestPathPrincipalTests
         Permissions = new HashSet<string>(permissions),
     };
 
-    private static async Task<Renamer> LoadedExtensionAsync(LibraryDatabase library) =>
+    private static async Task<RenamerHost> LoadedExtensionAsync(LibraryDatabase library) =>
         (await ExtensionHarness.CreateOverAsync(
-            library.BuildProvider(),
+            library.HostServices(),
             new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 })).Extension;
 }

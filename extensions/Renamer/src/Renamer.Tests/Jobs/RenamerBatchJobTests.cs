@@ -11,7 +11,7 @@ public sealed class RenamerBatchJobTests
     // A context per scope, because the batch opens one scope per worker and a DbContext is not
     // thread-safe. One worker, because those contexts share one connection.
     // "$title" keeps the seed videos, which have no height, from gaining a resolution suffix.
-    private static async Task<Renamer> BuildExtensionAsync(DbContext db, IEventBus bus)
+    private static async Task<RenamerHost> BuildExtensionAsync(DbContext db, IEventBus bus)
     {
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
             () => CoveContextFactory.NewContextBeside(db),

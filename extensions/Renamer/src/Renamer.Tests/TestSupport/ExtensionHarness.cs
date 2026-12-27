@@ -12,8 +12,33 @@ namespace Renamer.Tests.TestSupport;
 // Builds the extension with options saved to its store.
 internal static class ExtensionHarness
 {
-    // For a path that needs the saved options and none of the seams InitializeAsync captures.
-    internal static async Task<(Renamer Extension, FakeStore Store)> CreateUninitializedAsync(RenamerOptions options)
+    // For a path that needs the saved options and no database.
+    internal static async Task<(RenamerHost Extension, FakeStore Store)> CreateUninitializedAsync(RenamerOptions options)
+    {
+        var (extension, store) = await WithSavedOptionsAsync(options);
+        return (new RenamerHost(extension, WithoutADatabase().BuildShipped(extension)), store);
+    }
+
+    internal static RenamerHost CreateUninitialized(FakeStore store)
+    {
+        var extension = RenamerFixture.Create();
+        ((IStatefulExtension)extension).SetStore(store);
+        return new RenamerHost(extension, WithoutADatabase().BuildShipped(extension));
+    }
+
+    internal static async Task<(RenamerHost Extension, FakeStore Store)> CreateOverAsync(
+        IServiceCollection services, RenamerOptions options)
+    {
+        var (extension, store) = await WithSavedOptionsAsync(options);
+        var provider = services.BuildShipped(extension);
+        await extension.InitializeAsync(provider);
+        return (new RenamerHost(extension, provider), store);
+    }
+
+    private static IServiceCollection WithoutADatabase()
+        => new ServiceCollection().AddSingleton<IEventBus>(new CapturingEventBus()).AddExtensionScopes();
+
+    private static async Task<(Renamer Extension, FakeStore Store)> WithSavedOptionsAsync(RenamerOptions options)
     {
         var store = new FakeStore();
         await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
@@ -23,42 +48,33 @@ internal static class ExtensionHarness
         return (extension, store);
     }
 
-    internal static async Task<(Renamer Extension, FakeStore Store)> CreateOverAsync(
-        IServiceProvider services, RenamerOptions options)
-    {
-        var created = await CreateUninitializedAsync(options);
-        await created.Extension.InitializeAsync(services);
-        return created;
-    }
-
     // Every scope resolves the one seeded context the test also reads, so a test asserts on the rows
     // the extension wrote. Only single-scope paths may use it: a path that opens one scope per worker
     // would race on a DbContext that is not thread-safe.
-    internal static Task<(Renamer Extension, FakeStore Store)> CreateWithSharedContextAsync(
+    internal static Task<(RenamerHost Extension, FakeStore Store)> CreateWithSharedContextAsync(
         DbContext db, RenamerOptions options, params string[] libraryPaths)
         => CreateWithSharedContextAsync(db, options, new CapturingEventBus(), libraryPaths);
 
-    internal static Task<(Renamer Extension, FakeStore Store)> CreateWithSharedContextAsync(
+    internal static Task<(RenamerHost Extension, FakeStore Store)> CreateWithSharedContextAsync(
         DbContext db, RenamerOptions options, IEventBus bus, params string[] libraryPaths)
         => CreateOverAsync(
             new ServiceCollection()
                 .AddSingleton(db)
                 .AddSingleton(bus)
                 .AddLibraryPaths(libraryPaths)
-                .AddExtensionScopes()
-                .BuildServiceProvider(),
+                .AddExtensionScopes(),
             options);
 
     // Every scope resolves a context of its own, the production shape. Give the contexts a connection
     // each, from SharedCacheSqlite, and the parallel workers of a batch genuinely run at once. Contexts
     // that share one connection need SameVolumeConcurrency = 1.
-    internal static Task<(Renamer Extension, FakeStore Store)> CreateWithScopedContextsAsync(
+    internal static Task<(RenamerHost Extension, FakeStore Store)> CreateWithScopedContextsAsync(
         Func<DbContext> newContext,
         RenamerOptions options,
         string[]? libraryPaths = null,
         IEventBus? bus = null,
         IAuthorizationService? authorization = null,
-        ILogger<Renamer>? log = null)
+        ILogger? log = null)
     {
         var services = new ServiceCollection()
             .AddScoped(_ => newContext())
@@ -72,9 +88,9 @@ internal static class ExtensionHarness
 
         if (log is not null)
         {
-            services.AddSingleton(log);
+            services.AddCapturedLog(log);
         }
 
-        return CreateOverAsync(services.BuildServiceProvider(), options);
+        return CreateOverAsync(services, options);
     }
 }

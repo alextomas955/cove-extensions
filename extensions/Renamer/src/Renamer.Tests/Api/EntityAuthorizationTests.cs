@@ -100,9 +100,9 @@ public sealed class EntityAuthorizationTests
         Assert.Empty(authz.Asked);
     }
 
-    private static Task<(Renamer Ext, FakeStore Store)> LoadedExtensionAsync(LibraryDatabase library) =>
+    private static Task<(RenamerHost Ext, FakeStore Store)> LoadedExtensionAsync(LibraryDatabase library) =>
         ExtensionHarness.CreateOverAsync(
-            library.BuildProvider(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
+            library.HostServices(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
     // Seeds two single-file videos in one folder with real bytes, and returns their entity ids.
     private static async Task<(int First, int Second)> SeedTwoVideosAsync(LibraryDatabase library, TempDir dir)

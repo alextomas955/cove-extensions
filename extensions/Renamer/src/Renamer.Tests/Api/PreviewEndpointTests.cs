@@ -15,7 +15,7 @@ namespace Renamer.Tests.Api;
 public sealed class PreviewEndpointTests
 {
     // "$title" keeps the seeded video, which has no height, from gaining a resolution suffix.
-    private static async Task<Renamer> BuildExtensionAsync() =>
+    private static async Task<RenamerHost> BuildExtensionAsync() =>
         (await ExtensionHarness.CreateUninitializedAsync(new RenamerOptions { FilenameTemplate = "$title" })).Extension;
 
     private static string SrcRoot =>
@@ -27,7 +27,7 @@ public sealed class PreviewEndpointTests
     // shape the route answers with. Asserted as the Ok variant, because the refusal this endpoint
     // also returns is an IValueHttpResult too.
     private static async Task<PreviewResponse> PreviewVideoAsync(
-        Renamer ext, DbContext db, int videoId)
+        RenamerHost ext, DbContext db, int videoId)
     {
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var result = await ext.PreviewAsync(

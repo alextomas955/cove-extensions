@@ -13,7 +13,7 @@ public sealed class RenamableKindsTests
     [InlineData(RenamerFileKind.Text, Permissions.TextsRead, Permissions.TextsWrite)]
     public void EveryRenamableKind_IsGatedOnItsOwnPermissionPair(RenamerFileKind kind, string read, string write)
     {
-        Assert.Equal((read, write), Renamer.PermissionsFor(kind));
+        Assert.Equal((read, write), EntityAccessGuard.PermissionsFor(kind));
     }
 
     [Theory]

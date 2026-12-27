@@ -20,6 +20,16 @@ internal static class EntityAccessGuard
         RenamerFileKind.Video => EntityKinds.Video,
     };
 
+    // Cove models entity permissions per kind, so renaming an image requires images.write, never the
+    // video permission.
+    internal static (string Read, string Write) PermissionsFor(RenamerFileKind kind) => kind switch
+    {
+        RenamerFileKind.Image => (Permissions.ImagesRead, Permissions.ImagesWrite),
+        RenamerFileKind.Audio => (Permissions.AudiosRead, Permissions.AudiosWrite),
+        RenamerFileKind.Text => (Permissions.TextsRead, Permissions.TextsWrite),
+        RenamerFileKind.Video => (Permissions.VideosRead, Permissions.VideosWrite),
+    };
+
     internal static Task<IReadOnlyList<int>> AllowedOnlyAsync(
         IAuthorizationService authz, CovePrincipal? caller, RenamerFileKind kind, string permission,
         IReadOnlyList<int> ids, CancellationToken ct)

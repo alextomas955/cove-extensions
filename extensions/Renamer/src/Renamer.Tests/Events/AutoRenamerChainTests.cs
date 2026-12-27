@@ -16,7 +16,7 @@ public sealed class AutoRenamerChainTests
     // Delivers every event the hook raised, round by round, until a round raises nothing. Returns how
     // many rounds that took.
     private static async Task<int> DeliverUntilSettledAsync(
-        Renamer ext, CapturingEventBus bus, int videoId)
+        RenamerHost ext, CapturingEventBus bus, int videoId)
     {
         int delivered = 0;
         int generations = 0;

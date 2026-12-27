@@ -1,4 +1,3 @@
-using Cove.Core.Auth;
 using Cove.Core.Events;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -31,6 +30,17 @@ public sealed partial class Renamer : FullExtensionBase
     // the source-generated [LoggerMessage] methods never dereference null and a missing host logger
     // never blocks a rename. The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
+
+    public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        base.ConfigureServices(services, context);
+
+        services.AddScoped<IRenamerDataPort, CoveRenamerDataPort>();
+        services.AddScoped<CoveRevertJournal>();
+        services.AddScoped<UndoReplayer>();
+        services.AddScoped<UndoRun>();
+    }
 
     private IExtensionServiceScopeFactory ScopeFactory =>
         _scopeFactory ?? throw new InvalidOperationException(
@@ -272,14 +282,4 @@ public sealed partial class Renamer : FullExtensionBase
             default: kind = default; return false;
         }
     }
-
-    // Cove models entity permissions per kind, so renaming an image requires images.write, never the
-    // video permission.
-    internal static (string Read, string Write) PermissionsFor(RenamerFileKind kind) => kind switch
-    {
-        RenamerFileKind.Image => (Permissions.ImagesRead, Permissions.ImagesWrite),
-        RenamerFileKind.Audio => (Permissions.AudiosRead, Permissions.AudiosWrite),
-        RenamerFileKind.Text => (Permissions.TextsRead, Permissions.TextsWrite),
-        RenamerFileKind.Video => (Permissions.VideosRead, Permissions.VideosWrite),
-    };
 }

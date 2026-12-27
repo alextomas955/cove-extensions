@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Cove.Plugins;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Planner;
@@ -18,16 +17,6 @@ public sealed class ScanAggregateScaleTests
 
     private static int Ceiling(int kinds) =>
         512 + (kinds * BytesPerEntry * (Enum.GetValues<RenamerStatus>().Length + 1));
-
-    // An extension wired with a store and nothing else. The scan core takes its data port as a
-    // parameter and needs neither the scope factory nor the event bus, so InitializeAsync is skipped.
-    private static (Renamer Ext, FakeStore Store) NewExtension()
-    {
-        var ext = RenamerFixture.Create();
-        var store = new FakeStore();
-        ((IStatefulExtension)ext).SetStore(store);
-        return (ext, store);
-    }
 
     // Seeds single-file entities spread evenly across the renamable kinds. Every entity renames in
     // place, so the aggregate's acting counts are the file count.
@@ -64,7 +53,8 @@ public sealed class ScanAggregateScaleTests
     private static async Task<(string Json, ScanSummary Summary, FakeStore Store)> ScanAsync(
         FakeRenamerDataPort port, RenamerOptions? options = null)
     {
-        var (ext, store) = NewExtension();
+        var store = new FakeStore();
+        var ext = ExtensionHarness.CreateUninitialized(store);
         await ext.RunScanCoreAsync(
             port, RenamableKinds.All, options ?? new RenamerOptions { FilenameTemplate = "$title" },
             AllowAll,

@@ -75,9 +75,9 @@ public sealed class AutoRenamerFailureContainmentTests
             .AddExtensionScopes()
             .AddSingleton(db)
             .AddSingleton<IEventBus>(new CapturingEventBus())
-            .AddSingleton<ILogger<Renamer>>(log);
+            .AddCapturedLog(log);
         var (ext, _) = await ExtensionHarness.CreateOverAsync(
-            services.BuildServiceProvider(),
+            services,
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
         // Host shutdown reaches the hook as a cancelled token, which is not a failed rename.

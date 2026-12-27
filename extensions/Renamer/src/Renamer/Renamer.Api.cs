@@ -25,31 +25,35 @@ namespace Renamer;
 
 /// <summary>
 /// The Cove-facing surface of the extension: the "Rename selected" bulk action, the job
-/// registrations, and the minimal-API endpoints. Each job body lives with the work it runs, in
-/// <c>Renamer.Batch.cs</c>, <c>Renamer.Library.cs</c> and <c>Renamer.Undo.cs</c>.
+/// registrations, and the minimal-API endpoints. Each job body lives with the work it runs.
 /// </summary>
 public sealed partial class Renamer
 {
     // The route prefix mirrors how the host mounts an extension's IApiExtension endpoints:
     // /api/extensions/{id}/…
     //
-    // Instance members because Id comes from extension.json: reading a route before the host has
+    // An instance member because Id comes from extension.json: reading a route before the host has
     // applied the manifest throws instead of mounting the endpoints under the wrong id.
     private string RouteBase => "/api/extensions/" + Id;
-    private string RenamerRoute => RouteBase + "/renamer";
-    private string PreviewRoute => RouteBase + "/preview";
-    private string PreviewSampleRoute => RouteBase + "/preview-sample";
-    private string UndoRoute => RouteBase + "/undo";
-    private string LastBatchRoute => RouteBase + "/last-batch";
-    private string ScanLibraryRoute => RouteBase + "/scan-library";
-    private string LastScanRoute => RouteBase + "/last-scan/{runId}";
-    private string LastLibraryRenameRoute => RouteBase + "/last-library-rename/{runId}";
-    private string ScanRowsRoute => RouteBase + "/scan-rows";
-    private string RenamerLibraryRoute => RouteBase + "/renamer-library";
-    private string LibraryPathsRoute => RouteBase + "/library-paths";
-    private string JobStatusRoute => RouteBase + "/job-status/{jobId}";
-    private string OrphanedRulesRoute => RouteBase + "/orphaned-rules";
-    private string OptionsRoute => RouteBase + "/options";
+
+    // Stated, not inferred: an inferred tag falls back to the entry assembly for a handler that
+    // captures nothing, so it would change with the process that emits the wire document.
+    private const string WireTag = "Renamer";
+
+    private const string RenamerRoute = "/renamer";
+    private const string PreviewRoute = "/preview";
+    private const string PreviewSampleRoute = "/preview-sample";
+    private const string UndoRoute = "/undo";
+    private const string LastBatchRoute = "/last-batch";
+    private const string ScanLibraryRoute = "/scan-library";
+    private const string LastScanRoute = "/last-scan/{runId}";
+    private const string LastLibraryRenameRoute = "/last-library-rename/{runId}";
+    private const string ScanRowsRoute = "/scan-rows";
+    private const string RenamerLibraryRoute = "/renamer-library";
+    private const string LibraryPathsRoute = "/library-paths";
+    private const string JobStatusRoute = "/job-status/{jobId}";
+    private const string OrphanedRulesRoute = "/orphaned-rules";
+    private const string OptionsRoute = "/options";
 
     // Keys that only older versions wrote. The first held one scan row per file, and the other two held
     // the undo journal before it had its own tables.
@@ -150,7 +154,11 @@ public sealed partial class Renamer
     // renames a symbol in the generated client.
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(PreviewRoute,
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        var routes = endpoints.MapGroup(RouteBase).WithTags(WireTag);
+
+        routes.MapPost(PreviewRoute,
             (RenamerRequest req, DbContext db, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => PreviewAsync(req, db, principal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -159,7 +167,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Plans every file of the given entities against the saved settings and returns the planned move for each, plus the totals a confirmation needs. Touches no disk.");
 
-        endpoints.MapPost(RenamerRoute,
+        routes.MapPost(RenamerRoute,
             (RenamerRequest req, ICurrentPrincipalAccessor principal, IJobService jobs,
                 IAuthorizationService authz, CancellationToken ct)
                 => RenamerEnqueue(req, principal, jobs, authz, ct))
@@ -172,7 +180,7 @@ public sealed partial class Renamer
         // The handler reads the raw request so an empty body means the defaults, which typed binding
         // cannot express. No parameter declares the body, so .Accepts<> is what puts its schema in the
         // emitted document and under its drift check.
-        endpoints.MapPost(PreviewSampleRoute,
+        routes.MapPost(PreviewSampleRoute,
             (HttpContext http, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => PreviewSampleAsync(http.Request, principal, ct))
             // isOptional, because the handler reads the raw body and treats an absent one as the
@@ -187,24 +195,25 @@ public sealed partial class Renamer
 
         // /undo takes no request body: it operates on "the last batch", and binding no body avoids
         // the host's enum-converter 400 trap.
-        endpoints.MapPost(UndoRoute,
-            (ICurrentPrincipalAccessor principal, IAuthorizationService authz, CancellationToken ct)
-                => UndoAsync(principal, authz, ct))
+        routes.MapPost(UndoRoute,
+            (ICurrentPrincipalAccessor principal, UndoRun undo, CancellationToken ct)
+                => UndoAsync(principal, undo, ct))
             .RequireCovePermission(PermissionMode.Any, AnyWritePermissions)
             .WithName("RenamerUndo")
             .WithSummary("Undo the last rename batch")
             .WithDescription(
                 "Moves the files of the most recent batch back to the names they had. Every arm that answers carries counts, including the one where there was nothing left to undo, so a caller never has to infer what happened. A refusal is the exception and answers 403 with none: the caller may hold no write permission at all, or not the permission for a kind the batch touched, or not the right to an entity in it.");
 
-        endpoints.MapGet(LastBatchRoute,
-            (ICurrentPrincipalAccessor principal, CancellationToken ct) => LastBatchAsync(principal, ct))
+        routes.MapGet(LastBatchRoute,
+            (ICurrentPrincipalAccessor principal, CoveRevertJournal journal, CancellationToken ct)
+                => LastBatchAsync(principal, journal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerGetLastBatch")
             .WithSummary("Summarize the last rename batch")
             .WithDescription(
                 "What an undo would act on, and whether it still can: a batch expires, and one already undone reports as consumed.");
 
-        endpoints.MapPost(ScanLibraryRoute,
+        routes.MapPost(ScanLibraryRoute,
             (ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs) =>
                 ScanLibraryEnqueue(body, principal, jobs))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -213,7 +222,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Enqueues the scan and returns the job to poll, along with the run id its totals are later read under. Rows are not read by run: they are paged from the settings the scan ran with.");
 
-        endpoints.MapGet(LastScanRoute,
+        routes.MapGet(LastScanRoute,
             (string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => ScanLibraryResultAsync(runId, principal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -222,7 +231,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Only the most recent run's figures are kept, so a run replaced by a later scan answers 404.");
 
-        endpoints.MapPost(ScanRowsRoute,
+        routes.MapPost(ScanRowsRoute,
             (ScanRowsRequest? body, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => ScanRowsAsync(body, principal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -231,7 +240,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "A POST because the cursor, the search and the settings the scan ran under travel in the body. A page carries the cursor the next one resumes from; a page without one ends the walk. A page may also stop on the server's per-request budget with the library only partly examined, which is not the same as having no more results.");
 
-        endpoints.MapGet(LastLibraryRenameRoute,
+        routes.MapGet(LastLibraryRenameRoute,
             (string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => LibraryRenameResultAsync(runId, principal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -240,7 +249,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Only the most recent run's counts are kept, so a run replaced by a later rename answers 404.");
 
-        endpoints.MapPost(RenamerLibraryRoute,
+        routes.MapPost(RenamerLibraryRoute,
             (ICurrentPrincipalAccessor principal, IJobService jobs) => RenamerLibraryEnqueue(principal, jobs))
             .RequireCovePermission(PermissionMode.Any, AnyWritePermissions)
             .WithName("RenamerRenameLibrary")
@@ -248,7 +257,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Enqueues the rename of every entity the caller may write and returns the job to poll.");
 
-        endpoints.MapGet(LibraryPathsRoute,
+        routes.MapGet(LibraryPathsRoute,
             (ICurrentPrincipalAccessor principal) => LibraryPaths(principal))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerGetLibraryPaths")
@@ -256,7 +265,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "The roots a destination rule may send files to. Host configuration, not library data.");
 
-        endpoints.MapGet(JobStatusRoute,
+        routes.MapGet(JobStatusRoute,
             (string jobId, ICurrentPrincipalAccessor principal, IJobService jobs)
                 => JobStatus(jobId, principal, jobs))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -265,7 +274,7 @@ public sealed partial class Renamer
             .WithDescription(
                 "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The extension answers this itself because the host's own job route requires unrestricted read, which a scoped account does not have.");
 
-        endpoints.MapGet(OrphanedRulesRoute,
+        routes.MapGet(OrphanedRulesRoute,
             (ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => OrphanedRulesAsync(principal, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
@@ -278,7 +287,7 @@ public sealed partial class Renamer
         // every kind is named and where it is moved, and the auto-rename it can switch on runs later as
         // System. Holding write over one kind is not consent to reconfigure the extension. This is the
         // permission Cove's own extension-data routes carry, which is where these settings lived.
-        endpoints.MapGet(OptionsRoute,
+        routes.MapGet(OptionsRoute,
             (ICurrentPrincipalAccessor principal, CancellationToken ct) => GetOptionsAsync(principal, ct))
             .RequireCovePermission(Permissions.ExtensionsConfigure)
             .WithName("RenamerGetOptions")
@@ -289,7 +298,7 @@ public sealed partial class Renamer
         // Binds the raw HttpContext so the pending-conversion refusal comes before the body is read and
         // a malformed body is this route's own 400. .Accepts<> is what puts the request schema in the
         // document.
-        endpoints.MapPut(OptionsRoute,
+        routes.MapPut(OptionsRoute,
             (HttpContext http, ICurrentPrincipalAccessor principal, CancellationToken ct)
                 => SaveOptionsAsync(http.Request, principal, ct))
             .Accepts<RenamerOptions>("application/json")
@@ -487,7 +496,7 @@ public sealed partial class Renamer
             return UnsupportedEntityType();
         }
 
-        var (readPermission, _) = PermissionsFor(kind);
+        var (readPermission, _) = EntityAccessGuard.PermissionsFor(kind);
         if (Forbidden(principal, readPermission) is { } denied)
         {
             return denied;
@@ -554,7 +563,7 @@ public sealed partial class Renamer
             return UnsupportedEntityType();
         }
 
-        var (_, writePermission) = PermissionsFor(kind);
+        var (_, writePermission) = EntityAccessGuard.PermissionsFor(kind);
         if (Forbidden(principal, writePermission) is { } denied)
         {
             return denied;
@@ -583,6 +592,15 @@ public sealed partial class Renamer
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }
 
+    // Refuses a caller holding no write permission before any journal read or disk touch, so an
+    // unauthorized caller cannot learn whether a batch exists. The run checks the batch's own kinds and
+    // entities.
+    internal static async Task<Results<Ok<UndoResult>, ForbiddenProblem>> UndoAsync(
+        ICurrentPrincipalAccessor principal, UndoRun undo, CancellationToken ct)
+        => HasAnyWritePermission(principal) && await undo.RunAsync(principal.Current, ct) is { } result
+            ? TypedResults.Ok(result)
+            : new ForbiddenProblem();
+
     // The summary of the rename an undo would act on, totalled over every batch that rename opened,
     // so a whole-library run reports what one press puts back.
     //
@@ -590,19 +608,14 @@ public sealed partial class Renamer
     // needs restoring, so "nothing remains" and "already undone" are one fact and cannot disagree.
     // Reads the batch rows only and never pages the row table, so the response size is fixed
     // whatever the rename's size.
-    internal async Task<Results<Ok<LastBatchSummary>, ForbiddenProblem>> LastBatchAsync(
-        ICurrentPrincipalAccessor principal, CancellationToken ct)
+    internal static async Task<Results<Ok<LastBatchSummary>, ForbiddenProblem>> LastBatchAsync(
+        ICurrentPrincipalAccessor principal, CoveRevertJournal journal, CancellationToken ct)
     {
         // The summary carries no paths and no kind, so any kind's read permission admits it.
         if (!HasAnyReadPermission(principal))
         {
             return new ForbiddenProblem();
         }
-
-        await using var scope = ScopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<DbContext>();
-
-        await using var journal = new CoveRevertJournal(db);
 
         // The same read /undo names its target with, so the line this feeds describes the work the
         // button will do.
@@ -624,15 +637,15 @@ public sealed partial class Renamer
     // One array, read by the route declaration and by the handler. An endpoint advertising one gate
     // to the host while enforcing another still passes every test that drives the handler directly.
     private static readonly string[] AnyReadPermissions =
-        [.. RenamableKinds.All.Select(k => PermissionsFor(k).Read)];
+        [.. RenamableKinds.All.Select(k => EntityAccessGuard.PermissionsFor(k).Read)];
 
     // The write gate, on the same terms.
     private static readonly string[] AnyWritePermissions =
-        [.. RenamableKinds.All.Select(k => PermissionsFor(k).Write)];
+        [.. RenamableKinds.All.Select(k => EntityAccessGuard.PermissionsFor(k).Write)];
 
     private static RenamerFileKind[] HeldKinds(ICurrentPrincipalAccessor principal, bool write) =>
         [.. RenamableKinds.All.Where(k => principal.Current is { } current
-            && current.Has(write ? PermissionsFor(k).Write : PermissionsFor(k).Read))];
+            && current.Has(write ? EntityAccessGuard.PermissionsFor(k).Write : EntityAccessGuard.PermissionsFor(k).Read))];
 
     private static bool HasAnyReadPermission(ICurrentPrincipalAccessor principal)
         => principal.Current is { } current && Array.Exists(AnyReadPermissions, current.Has);
@@ -814,7 +827,7 @@ public sealed partial class Renamer
         // it would fill the table with library-many rows saying the kind is off while the counts beside
         // that table exclude it. A cursor minted while the kind was on resumes at the next kind.
         var kinds = RenamableKinds.All
-            .Where(k => principal.Current!.Has(PermissionsFor(k).Read) && options.IsKindEnabled(k))
+            .Where(k => principal.Current!.Has(EntityAccessGuard.PermissionsFor(k).Read) && options.IsKindEnabled(k))
             .ToArray();
 
         await using var scope = ScopeFactory.CreateAsyncScope();

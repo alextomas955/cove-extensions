@@ -22,7 +22,7 @@ internal sealed class JournalOnlyDatabase : IAsyncDisposable
         return new JournalOnlyDatabase(db);
     }
 
-    public ServiceProvider BuildProvider(ILogger<Renamer>? log = null)
+    public IServiceCollection HostServices(ILogger? log = null)
     {
         var services = new ServiceCollection();
         services.AddExtensionScopes();
@@ -30,10 +30,10 @@ internal sealed class JournalOnlyDatabase : IAsyncDisposable
         services.AddSingleton<IEventBus>(new CapturingEventBus());
         if (log is not null)
         {
-            services.AddSingleton(log);
+            services.AddCapturedLog(log);
         }
 
-        return services.BuildServiceProvider();
+        return services;
     }
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();

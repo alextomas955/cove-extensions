@@ -23,7 +23,7 @@ public sealed class RunLogSizeTests
     private static Task<int> LinesOfARenameAsync(int videos) => LinesOfAsync(videos, (ext, ids) =>
         ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, new FakeJobProgress(), default));
 
-    private static async Task<int> LinesOfAsync(int videos, Func<Renamer, IReadOnlyList<int>, Task> run)
+    private static async Task<int> LinesOfAsync(int videos, Func<RenamerHost, IReadOnlyList<int>, Task> run)
     {
         using var dir = new TempDir();
         await using var library = await LibraryDatabase.CreateAsync();
@@ -43,7 +43,7 @@ public sealed class RunLogSizeTests
         }
 
         var (ext, _) = await ExtensionHarness.CreateOverAsync(
-            library.BuildProvider(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
+            library.HostServices(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
         log.Entries.Clear();
         await run(ext, ids);

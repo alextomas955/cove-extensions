@@ -16,14 +16,15 @@ public sealed class RenamerOpenApiDocumentTests : ExtensionOpenApiDocumentTests
         return extension;
     }
 
-    // Registration-time binding only. Minimal-API binding resolves an unregistered complex type as a
-    // body parameter, and /preview already has one, so leaving DbContext out throws while the route is
-    // being mapped. Nothing here is ever dereferenced, so the emit never opens a database.
+    // The shipped registrations, after what Cove registers itself. Minimal-API binding takes an
+    // unregistered type for a body parameter, so a route that takes a service neither of them has fails
+    // to mount here, as it would in Cove. No service is resolved.
     protected override void ConfigureBindingServices(IServiceCollection services)
     {
         services.AddSingleton<DbContext>(_ => null!);
         services.AddSingleton<ICurrentPrincipalAccessor>(_ => null!);
         services.AddSingleton<IJobService>(_ => null!);
         services.AddSingleton<IAuthorizationService>(_ => null!);
+        services.AddShipped(RenamerFixture.Create());
     }
 }

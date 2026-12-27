@@ -44,7 +44,7 @@ public sealed partial class Renamer
         await using var authzScope = ScopeFactory.CreateAsyncScope();
         var authz = authzScope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         AllowedIds allowedIds = (kind, ids, token) => EntityAccessGuard.AllowedOnlyAsync(
-            authz, caller, kind, PermissionsFor(kind).Read, ids, token);
+            authz, caller, kind, EntityAccessGuard.PermissionsFor(kind).Read, ids, token);
 
         // The whole body is elevated because RunScanCoreAsync takes a port, not a service provider,
         // so there is no narrower seam to wrap here.
@@ -180,7 +180,7 @@ public sealed partial class Renamer
         await using var authzScope = ScopeFactory.CreateAsyncScope();
         var authz = authzScope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         AllowedIds allowedIds = (kind, ids, token) => EntityAccessGuard.AllowedOnlyAsync(
-            authz, caller, kind, PermissionsFor(kind).Write, ids, token);
+            authz, caller, kind, EntityAccessGuard.PermissionsFor(kind).Write, ids, token);
 
         var countByKind = new List<(RenamerFileKind Kind, int Count)>(writableKinds.Count);
         foreach (var kind in writableKinds.Where(options.IsKindEnabled))

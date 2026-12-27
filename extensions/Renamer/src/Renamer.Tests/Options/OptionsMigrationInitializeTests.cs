@@ -21,7 +21,7 @@ public sealed class OptionsMigrationInitializeTests
     {
         var ext = new Renamer();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider(libraryPaths));
+        await ext.InitializeAsync(library.HostServices(libraryPaths).BuildShipped(ext));
         return ext;
     }
 
@@ -32,7 +32,7 @@ public sealed class OptionsMigrationInitializeTests
     {
         var ext = new Renamer();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(db.BuildProvider());
+        await ext.InitializeAsync(db.HostServices().BuildShipped(ext));
     }
 
     private static async Task SeedTagsAsync(LibraryDatabase library, params (int Id, string Name)[] tags)

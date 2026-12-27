@@ -15,7 +15,7 @@ public sealed class RenamerLibraryEndpointTests
 {
     // Pins a stable title-only template so seeded (height-less) rows render a deterministic name,
     // independent of the shipped default template.
-    private static async Task<Renamer> NewExtensionAsync(
+    private static async Task<RenamerHost> NewExtensionAsync(
         DbContext db, RenamerOptions? options = null, string[]? libraryPaths = null,
         IAuthorizationService? authorization = null)
     {

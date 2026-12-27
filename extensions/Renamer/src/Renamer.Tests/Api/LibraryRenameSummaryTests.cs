@@ -24,7 +24,7 @@ public sealed class LibraryRenameSummaryTests
 
     // Without the filename fallback an untitled item is missing its required title, so the planner
     // skips it.
-    private static Task<(Renamer Ext, FakeStore Store)> NewExtensionAsync(
+    private static Task<(RenamerHost Ext, FakeStore Store)> NewExtensionAsync(
         DbContext db, ILogger<Renamer>? log = null)
         => ExtensionHarness.CreateWithScopedContextsAsync(
             () => CoveContextFactory.NewContextBeside(db),
@@ -53,7 +53,7 @@ public sealed class LibraryRenameSummaryTests
         }
     }
 
-    private static Task RunLibraryAsync(Renamer ext) =>
+    private static Task RunLibraryAsync(RenamerHost ext) =>
         ext.RunRenamerLibraryJobAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite).Current,
             [RenamerFileKind.Video], new FakeJobProgress(), default, runId: RunId, ownerKey: OwnerKey);

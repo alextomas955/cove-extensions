@@ -158,32 +158,6 @@ public sealed partial class Renamer
         Message = "[Renamer] the undo journal table '{Table}' cannot be read; refusing to load rather than rename unjournalled")]
     private partial void LogJournalUnreachable(Exception ex, string table);
 
-    // A sidecar that could not go back leaves its entry restored, so no counted bucket records it.
-    [LoggerMessage(
-        EventId = 1065, Level = LogLevel.Warning,
-        Message = "[Renamer] undo {RunId}: file id={FileId} restored, but a companion file could not be: {Detail}")]
-    private partial void LogUndoSidecarStranded(string runId, int fileId, string detail);
-
-    [LoggerMessage(
-        EventId = 1010, Level = LogLevel.Information,
-        Message = "[Renamer] undo {RunId}: {Kind} id={EntityId} restored to '{Old}'")]
-    private partial void LogUndoRestored(string runId, RenamerFileKind kind, int entityId, string old);
-
-    [LoggerMessage(
-        EventId = 1011, Level = LogLevel.Information,
-        Message = "[Renamer] undo {RunId}: file id={FileId} skipped: {Reason}")]
-    private partial void LogUndoSkipped(string runId, int fileId, string reason);
-
-    [LoggerMessage(
-        EventId = 1012, Level = LogLevel.Warning,
-        Message = "[Renamer] undo {RunId}: file id={FileId} FAILED: {Reason}")]
-    private partial void LogUndoFailed(string runId, int fileId, string reason);
-
-    [LoggerMessage(
-        EventId = 1013, Level = LogLevel.Information,
-        Message = "[Renamer] undo {RunId} done: {Undone} restored, {Skipped} skipped, {Failed} failed")]
-    private partial void LogUndoDone(string runId, int undone, int skipped, int failed);
-
     [LoggerMessage(
         EventId = 1020, Level = LogLevel.Information,
         Message = "[Renamer] auto-renamer: {Kind} id={EntityId} {Status} '{Old}' -> '{New}'")]

@@ -21,11 +21,11 @@ public sealed class ScanLibraryEndpointTests
     // independent of the shipped default template.
     private static RenamerOptions TitleOptions => new() { FilenameTemplate = "$title" };
 
-    private static Task<(Renamer ext, FakeStore store)> NewExtensionAsync() =>
+    private static Task<(RenamerHost ext, FakeStore store)> NewExtensionAsync() =>
         ExtensionHarness.CreateUninitializedAsync(TitleOptions);
 
     // For a test that runs the job, which opens scopes of its own over the database the test seeded.
-    private static Task<(Renamer ext, FakeStore store)> NewExtensionOverAsync(
+    private static Task<(RenamerHost ext, FakeStore store)> NewExtensionOverAsync(
         DbContext db, IAuthorizationService? authorization = null) =>
         ExtensionHarness.CreateWithScopedContextsAsync(
             () => CoveContextFactory.NewContextBeside(db), TitleOptions,
@@ -242,7 +242,7 @@ public sealed class ScanLibraryEndpointTests
     }
 
     private static async Task<ScanSummaryView> ReadSummaryAsync(
-        Renamer ext, ICurrentPrincipalAccessor principal, string runId = RunId)
+        RenamerHost ext, ICurrentPrincipalAccessor principal, string runId = RunId)
     {
         var result = await ext.ScanLibraryResultAsync(runId, principal, default);
         return Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!;
@@ -257,7 +257,7 @@ public sealed class ScanLibraryEndpointTests
             Assert.IsType<IValueHttpResult>(Unwrap(accepted), exactMatch: false).Value).RunId;
 
     private static async Task<ScanRowsPage> ReadRowsAsync(
-        Renamer ext, ICurrentPrincipalAccessor principal,
+        RenamerHost ext, ICurrentPrincipalAccessor principal,
         ScanRowsRequest? body = null)
     {
         var result = await ext.ScanRowsAsync(body, principal, default);

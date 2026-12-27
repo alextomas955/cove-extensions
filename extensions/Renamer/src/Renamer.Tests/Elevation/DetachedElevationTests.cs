@@ -21,7 +21,7 @@ public sealed class DetachedElevationTests
         library.Principals.Set(CovePrincipal.Anonymous());
         library.CommandsExecuted.Clear();
 
-        await ext.InitializeAsync(library.BuildProvider());
+        await ext.InitializeAsync(library.HostServices().BuildShipped(ext));
 
         // An empty store leaves the options conversion with nothing to do, so what this case observes is the reachability assertion's own read.
         AssertRanEntirelyAsSystem(library);
@@ -215,10 +215,10 @@ public sealed class DetachedElevationTests
 
     // Armed for observation after the load: the caller's principal set to a present-but-unprivileged
     // one and the recording cleared, so a case asserts on its own exercise and not the load.
-    private static async Task<(Renamer ext, FakeStore store)> LoadedExtensionAsync(
+    private static async Task<(RenamerHost ext, FakeStore store)> LoadedExtensionAsync(
         LibraryDatabase library, RenamerOptions options, params string[] libraryRoots)
     {
-        var loaded = await ExtensionHarness.CreateOverAsync(library.BuildProvider(libraryRoots), options);
+        var loaded = await ExtensionHarness.CreateOverAsync(library.HostServices(libraryRoots), options);
 
         library.Principals.Set(CovePrincipal.Anonymous());
         library.CommandsExecuted.Clear();

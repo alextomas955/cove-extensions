@@ -10,14 +10,14 @@ public sealed class InitializeAsyncTests
     // The catch that keeps a load completing when an obsolete value cannot be deleted.
     private const int ObsoleteValuePurgeFailedEvent = 1053;
 
-    private static async Task InitializeWithStoreAsync(FakeStore store, ILogger<Renamer>? log = null)
+    private static async Task InitializeWithStoreAsync(FakeStore store, ILogger? log = null)
     {
         // A database carrying the journal and nothing else: the extension refuses to load without a
         // readable journal, and these tests are about what load does to the store.
         await using var journalDb = await JournalOnlyDatabase.CreateAsync();
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(journalDb.BuildProvider(log));
+        await ext.InitializeAsync(journalDb.HostServices(log).BuildShipped(ext));
     }
 
     [Theory]

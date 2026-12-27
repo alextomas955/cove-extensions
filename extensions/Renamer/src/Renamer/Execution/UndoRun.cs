@@ -1,39 +1,23 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Renamer.Contracts;
-using Renamer.Execution;
-using static Cove.Extensions.Shared.MinimalApiPermissions;
 
-namespace Renamer;
+namespace Renamer.Execution;
 
 /// <summary>
 /// Undo: replays the last recorded rename operation backwards, moving each file back to the path the
 /// journal recorded for it.
 /// </summary>
-public sealed partial class Renamer
+/// <remarks>It runs in the request, on the caller's own principal, and is never elevated.</remarks>
+internal sealed partial class UndoRun(
+    CoveRevertJournal journal, UndoReplayer replayer, IAuthorizationService authz, ILogger<UndoRun> log)
 {
-    // The journal rows an undo reads per page, in both the authorization walk and the replay.
-    internal int UndoPageSize { get; set; } = CoveRevertJournal.DefaultPageSize;
+    // The journal rows read per page, in both the authorization walk and the replay.
+    internal int PageSize { get; set; } = CoveRevertJournal.DefaultPageSize;
 
-    internal async Task<Results<Ok<UndoResult>, ForbiddenProblem>> UndoAsync(
-        ICurrentPrincipalAccessor principal, IAuthorizationService authz, CancellationToken ct)
+    /// <summary>Undoes the last operation, or answers null with no file moved where the caller may not.</summary>
+    internal async Task<UndoResult?> RunAsync(CovePrincipal? caller, CancellationToken ct)
     {
-        // Refuse a caller holding no write permission before any journal read or disk touch, so an
-        // unauthorized caller cannot learn whether a batch exists. The per-kind check below needs the
-        // batch's kinds, so it cannot be this gate.
-        if (!HasAnyWritePermission(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        await using var scope = ScopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<DbContext>();
-        await using var journal = new CoveRevertJournal(db);
-
         // A library nobody renames keeps its last batch replayable past the retention window, and the
         // panel already refuses that batch on the same constant. A restore the panel calls expired
         // must not succeed for a caller reaching the API directly.
@@ -42,7 +26,7 @@ public sealed partial class Renamer
         var target = await journal.ReadUndoTargetAsync(ct);
         if (target is null)
         {
-            return TypedResults.Ok(new UndoRunAccumulator().ToResult());
+            return new UndoRunAccumulator().ToResult();
         }
 
         string operationId = target.Value.OperationId;
@@ -53,7 +37,7 @@ public sealed partial class Renamer
             operationId, CoveRevertJournal.FirstBatchTicks, CoveRevertJournal.FirstBatchRunId, ct);
         if (batch is null)
         {
-            return TypedResults.Ok(new UndoRunAccumulator().ToResult());
+            return new UndoRunAccumulator().ToResult();
         }
 
         // Every kind the operation renamed, all or nothing: undoing only the kinds a caller holds
@@ -61,10 +45,10 @@ public sealed partial class Renamer
         // Still before any disk touch, so an under-permissioned caller mutates nothing.
         foreach (var operationKind in await journal.ReadOperationKindsAsync(operationId, ct))
         {
-            var (read, write) = PermissionsFor(operationKind);
-            if ((Forbidden(principal, read) ?? Forbidden(principal, write)) is { } denied)
+            var (read, write) = EntityAccessGuard.PermissionsFor(operationKind);
+            if (caller is null || !caller.Has(read) || !caller.Has(write))
             {
-                return denied;
+                return null;
             }
         }
 
@@ -72,18 +56,14 @@ public sealed partial class Renamer
         // read and the write scope apart, so both are asked. A caller who can read an entity may be
         // denied the file it would move back. One who can write but not read it sees no entity at all,
         // which the replay takes for a file that left the library and answers by deleting its row. Every
-        // entity the operation would restore is authorized here, before the replayer exists, so a refusal
+        // entity the operation would restore is authorized here, before the replay starts, so a refusal
         // has moved nothing.
         // One denied entity refuses the whole undo: restoring the rest leaves one user action half
         // reversed. The refusal names nothing, so it discloses no id.
-        if (!await AuthorizeOperationEntitiesAsync(
-                journal, operationId, batch.Value, principal, authz, UndoPageSize, ct))
+        if (!await AuthorizeOperationEntitiesAsync(operationId, batch.Value, caller, ct))
         {
-            return new ForbiddenProblem();
+            return null;
         }
-
-        // Undo restores the paths the journal recorded and renders no name, so it loads no options.
-        var replayer = new UndoReplayer(new CoveRenamerDataPort(db, _coveConfig), EventBus);
 
         // One accumulator for the whole operation: a per-batch one would report the last kind's
         // outcome as the run's. Pages fold into totals plus a bounded sample, because retaining every
@@ -91,26 +71,25 @@ public sealed partial class Renamer
         // receives the full detail per page.
         var accumulated = new UndoRunAccumulator();
 
-        await ReplayOperationAsync(journal, replayer, operationId, batch.Value, accumulated, ct);
+        await ReplayOperationAsync(operationId, batch.Value, accumulated, ct);
 
         var result = accumulated.ToResult();
         LogUndoDone(operationId, result.Undone, result.SkippedCount, result.FailedCount);
 
-        return TypedResults.Ok(result);
+        return result;
     }
 
-    private static async Task<bool> AuthorizeOperationEntitiesAsync(
-        CoveRevertJournal journal, string operationId, RevertBatchSummary first,
-        ICurrentPrincipalAccessor principal, IAuthorizationService authz, int pageSize, CancellationToken ct)
+    private async Task<bool> AuthorizeOperationEntitiesAsync(
+        string operationId, RevertBatchSummary first, CovePrincipal? caller, CancellationToken ct)
     {
         RevertBatchSummary? authorizing = first;
         while (authorizing is not null)
         {
             var current = authorizing.Value;
-            var (read, write) = PermissionsFor(current.Kind);
+            var (read, write) = EntityAccessGuard.PermissionsFor(current.Kind);
 
             var page = await journal.ReadBatchPageAsync(
-                current.RunId, belowSeq: long.MaxValue, pageSize, ct);
+                current.RunId, belowSeq: long.MaxValue, PageSize, ct);
 
             while (page.Count > 0)
             {
@@ -125,7 +104,7 @@ public sealed partial class Renamer
                 foreach (string permission in new[] { read, write })
                 {
                     var allowed = await EntityAccessGuard.AllowedOnlyAsync(
-                        authz, principal.Current, current.Kind, permission, pageIds, ct);
+                        authz, caller, current.Kind, permission, pageIds, ct);
                     if (allowed.Count != pageIds.Count)
                     {
                         return false;
@@ -133,7 +112,7 @@ public sealed partial class Renamer
                 }
 
                 page = await journal.ReadBatchPageAsync(
-                    current.RunId, page[^1].Seq, pageSize, ct);
+                    current.RunId, page[^1].Seq, PageSize, ct);
             }
 
             // Its own cursor, so the replay still starts at the batch already read.
@@ -145,8 +124,7 @@ public sealed partial class Renamer
     }
 
     private async Task ReplayOperationAsync(
-        CoveRevertJournal journal, UndoReplayer replayer, string operationId, RevertBatchSummary first,
-        UndoRunAccumulator accumulated, CancellationToken ct)
+        string operationId, RevertBatchSummary first, UndoRunAccumulator accumulated, CancellationToken ct)
     {
         // Newest batch of the operation first, then strictly older ones. A batch whose rows all failed
         // for a clearable reason still holds them, so the cursor moves the loop on, not their absence.
@@ -155,7 +133,7 @@ public sealed partial class Renamer
         {
             var current = batch.Value;
             var page = await journal.ReadBatchPageAsync(
-                current.RunId, belowSeq: long.MaxValue, UndoPageSize, ct);
+                current.RunId, belowSeq: long.MaxValue, PageSize, ct);
 
             while (page.Count > 0)
             {
@@ -191,7 +169,7 @@ public sealed partial class Renamer
                 // rows strictly below it, so it decreases and the loop terminates whatever the outcomes
                 // were.
                 page = await journal.ReadBatchPageAsync(
-                    current.RunId, page[^1].Seq, UndoPageSize, ct);
+                    current.RunId, page[^1].Seq, PageSize, ct);
             }
 
             // The outer cursor is this batch's (opened, run id) and decreases the same way.
@@ -221,4 +199,30 @@ public sealed partial class Renamer
             LogUndoSidecarStranded(runId, w.FileId, w.Detail);
         }
     }
+
+    [LoggerMessage(
+        EventId = 1010, Level = LogLevel.Information,
+        Message = "[Renamer] undo {RunId}: {Kind} id={EntityId} restored to '{Old}'")]
+    private partial void LogUndoRestored(string runId, RenamerFileKind kind, int entityId, string old);
+
+    [LoggerMessage(
+        EventId = 1011, Level = LogLevel.Information,
+        Message = "[Renamer] undo {RunId}: file id={FileId} skipped: {Reason}")]
+    private partial void LogUndoSkipped(string runId, int fileId, string reason);
+
+    [LoggerMessage(
+        EventId = 1012, Level = LogLevel.Warning,
+        Message = "[Renamer] undo {RunId}: file id={FileId} FAILED: {Reason}")]
+    private partial void LogUndoFailed(string runId, int fileId, string reason);
+
+    [LoggerMessage(
+        EventId = 1013, Level = LogLevel.Information,
+        Message = "[Renamer] undo {RunId} done: {Undone} restored, {Skipped} skipped, {Failed} failed")]
+    private partial void LogUndoDone(string runId, int undone, int skipped, int failed);
+
+    // A sidecar that could not go back leaves its entry restored, so no counted bucket records it.
+    [LoggerMessage(
+        EventId = 1065, Level = LogLevel.Warning,
+        Message = "[Renamer] undo {RunId}: file id={FileId} restored, but a companion file could not be: {Detail}")]
+    private partial void LogUndoSidecarStranded(string runId, int fileId, string detail);
 }

@@ -27,12 +27,7 @@ internal static class RenamerFixture
         return extension;
     }
 
-    internal static Renamer CreateWithStore()
-    {
-        var extension = Create();
-        ((IStatefulExtension)extension).SetStore(new FakeStore());
-        return extension;
-    }
+    internal static RenamerHost CreateWithStore() => ExtensionHarness.CreateUninitialized(new FakeStore());
 
     private static ExtensionManifestFile LoadManifest()
     {

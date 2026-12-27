@@ -11,7 +11,7 @@ namespace Renamer.Tests.Api;
 
 public sealed class UndoOperationTests
 {
-    private static async Task<Renamer> NewExtensionAsync(
+    private static async Task<RenamerHost> NewExtensionAsync(
         DbContext db, RecordingAuthorizationService authz, RenamerOptions? options = null,
         params string[] libraryPaths)
     {
