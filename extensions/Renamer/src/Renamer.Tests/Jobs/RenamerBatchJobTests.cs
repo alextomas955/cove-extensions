@@ -8,9 +8,8 @@ namespace Renamer.Tests.Jobs;
 
 public sealed class RenamerBatchJobTests
 {
-    // A context per scope, because the batch opens one scope per worker and a DbContext is not
-    // thread-safe. One worker, because those contexts share one connection.
-    // "$title" keeps the seed videos, which have no height, from gaining a resolution suffix.
+    // A context for each scope, because a DbContext is not thread-safe. One worker, because the contexts share
+    // one connection.
     private static async Task<RenamerHost> BuildExtensionAsync(DbContext db, IEventBus bus)
     {
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
@@ -67,8 +66,7 @@ public sealed class RenamerBatchJobTests
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, v1, file1) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "First Film");
 
-        // A second folder row for the same directory, spelled with a trailing separator, carrying
-        // its own file row for the same basename.
+        // The same directory with a slash at the end, holding a row for the same file.
         var twin = new Folder { Path = folderPath + "/", ModTime = DateTime.UtcNow };
         db.Set<Folder>().Add(twin);
         await db.SaveChangesAsync();

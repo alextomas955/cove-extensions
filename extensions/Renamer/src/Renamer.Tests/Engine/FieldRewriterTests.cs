@@ -101,9 +101,7 @@ public class FieldRewriterTests
     [Fact]
     public void Order_FieldReplacer_RunsBefore_ArticleStrip()
     {
-        // The field-replacer turns "Teh Matrix" -> "The Matrix"; the article strip then drops the
-        // leading "The". If the order were reversed, "Teh" would not be an article and nothing would
-        // strip.
+        // "Teh" becomes "The" first. In the other order "Teh" is no article, and nothing is removed.
         var o = new RenamerOptions
         {
             FieldReplacers = [new FieldReplaceRule { TargetToken = "title", Find = "Teh", Replace = "The" }],

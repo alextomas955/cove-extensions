@@ -11,16 +11,12 @@ public sealed class ScanAggregateScaleTests
 {
     private const int LargeFixture = 10_000;
 
-    // The ceiling the stored blob must stay under, derived from the shape rather than asserted as a
-    // number: per kind, one status entry per RenamerStatus member, each entry generously allowed this
-    // many bytes of names, digits and JSON punctuation.
+    // Room for one entry per kind and status, whatever the library holds.
     private const int BytesPerEntry = 160;
 
     private static int Ceiling(int kinds) =>
         512 + (kinds * BytesPerEntry * (Enum.GetValues<RenamerStatus>().Length + 1));
 
-    // Seeds single-file entities spread evenly across the renamable kinds. Every entity renames in
-    // place, so the aggregate's acting counts are the file count.
     private static FakeRenamerDataPort SeedLibrary(int files, string folder = "/lib")
     {
         var port = new FakeRenamerDataPort();
@@ -48,7 +44,6 @@ public sealed class ScanAggregateScaleTests
         return port;
     }
 
-    // Nothing is denied here: this suite's subject is that the stored aggregate stays bounded.
     private static readonly AllowedIds AllowAll = (_, ids, _) => Task.FromResult(ids);
 
     private static async Task<(string Json, ScanSummary Summary, FakeStore Store)> ScanAsync(
@@ -61,8 +56,7 @@ public sealed class ScanAggregateScaleTests
             AllowAll,
             new ScanRun("scale-run", null), new FakeJobProgress(), default);
 
-        // Read the raw stored string: parsing is exactly what would hide growth, and the byte length
-        // is what these cases bound.
+        // The raw text, because its length is what must stay bounded.
         string json = (await store.GetAsync(RunSummaryStore.ScanKey))!;
         var summary = JsonSerializer.Deserialize<ScanSummary>(
             json, JsonSerializerOptions.Web)!;
@@ -97,8 +91,6 @@ public sealed class ScanAggregateScaleTests
 
         int perKind = LargeFixture / RenamableKinds.All.Length;
 
-        // IRenamerDataPort offers no whole-kind read, so the compiler already rules one out.
-        // What is left to assert is that the pages are narrow and that there are several per kind.
         Assert.True(port.IdPageRequests.Count > RenamableKinds.All.Length,
             "a kind of 2500 entities cannot be walked in one page");
         Assert.All(port.IdPageRequests, r => Assert.InRange(r.Take, 1, perKind - 1));
@@ -119,7 +111,6 @@ public sealed class ScanAggregateScaleTests
 
         var view = ScanSummaryView.From(summary, RenamableKinds.All);
 
-        // Every seeded entity renames in place.
         Assert.Equal(
             new ScanSummaryView(LargeFixture, WillChange: LargeFixture, Attention: 0, NoChange: 0), view);
     }

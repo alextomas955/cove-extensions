@@ -6,8 +6,6 @@ namespace Renamer.Tests.Options;
 
 public sealed class OptionsMigrationSortTests
 {
-    // A blob the pre-conversion settings panel could have saved: a performer sort that no longer
-    // names a declared member, beside settings the user chose.
     private const string PerformerBlob = """
         {"FilenameTemplate":"$studio/$title","FilenameMax":120,"Case":"Title",
          "ExcludeTagIds":[13],
@@ -41,8 +39,6 @@ public sealed class OptionsMigrationSortTests
     [Fact]
     public void ATagSortNamingTheDroppedMember_ConvertsToo()
     {
-        // Tags never honoured the performer sorts, but a hand-edited or previously-saved blob can
-        // carry one under Tags and it breaks the bind from there just the same.
         const string blob = """{"Tags":{"Sort":"FavoriteFirst"}}""";
 
         var result = OptionsMigration.ConvertDroppedSorts(blob);
@@ -54,8 +50,7 @@ public sealed class OptionsMigrationSortTests
     [Fact]
     public void AGroupKeyAndValueDifferingInCase_ConvertToo()
     {
-        // RenamerOptions.JsonOptions binds case-insensitively, so this is a blob the model accepts.
-        // A case-sensitive lookup would leave it unconverted while the stamp recorded it as done.
+        // The options bind without regard to case, so this spelling is valid.
         const string blob = """{"performers":{"sort":"favoriteFirst"}}""";
 
         var result = OptionsMigration.ConvertDroppedSorts(blob);
@@ -82,8 +77,6 @@ public sealed class OptionsMigrationSortTests
 
         var options = JsonSerializer.Deserialize<RenamerOptions>(result.Json, RenamerOptions.JsonOptions);
 
-        // The preservation of every other stored key is pinned above. What is unique here is that the
-        // result binds at all and that Sort arrives as the replacement member.
         Assert.NotNull(options);
         Assert.Equal(120, options.FilenameMax);
         Assert.Equal(SortOrder.NameAsc, options.Performers.Sort);

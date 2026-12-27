@@ -9,7 +9,6 @@ namespace Renamer.Tests.Options;
 
 public sealed class OptionsMigrationInitializeTests
 {
-    // The library path every stored destination in these blobs lives under.
     private const string DramaRoot = "/drama";
 
     private const string LegacyBlob = """
@@ -25,9 +24,7 @@ public sealed class OptionsMigrationInitializeTests
         return ext;
     }
 
-    // Loads against a database holding the undo journal and nothing else, so the load itself
-    // completes and every library read throws. A conversion that reached one is visible as the
-    // seam's failure path.
+    // The journal tables alone, so every read of a library table throws.
     private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, FakeStore store)
     {
         var ext = new Renamer();
@@ -49,10 +46,7 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task NoTagRows_DefersWithoutWriting_AndALaterLoadOnceTheTableIsReadableConverts()
     {
-        // Converting against an empty table resolves every name to nothing and writes the user's rules
-        // away permanently, because the stamp would stop it ever being retried. The deferral has to be
-        // a retry rather than a give-up, or the first load on an empty library would leave a
-        // permanently unreadable configuration.
+        // Every name resolves to nothing in an empty table, and a conversion would delete the user's rules.
         await using var library = await LibraryDatabase.CreateAsync();
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, LegacyBlob);
@@ -84,8 +78,6 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task IdKeyedRulesWithBarePathDestinations_ConvertOnlyTheDestinations_AndStamp()
     {
-        // Rules already keyed by id need no entity read, but a destination still stored as a bare path
-        // does not bind, so the destination half alone rewrites the blob.
         const string idKeyed = """
             {"FilenameTemplate":"$title","ExcludeTagIds":[13],"TagDestinations":{"14":"/drama"}}
             """;
@@ -137,14 +129,10 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task WhenTheLibraryReadThrows_WritesNothingAndDoesNotStamp()
     {
-        // The deferral above covers a read that succeeds and is empty. A read that throws is the other
-        // way the table can be unavailable, and it arrives as an exception the load has to step over
-        // rather than as a value the conversion can inspect.
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, LegacyBlob);
         int setsBefore = store.SetCallCount;
 
-        // The undo journal and nothing else, so the load completes and the conversion's own read throws.
         await using var db = await JournalOnlyDatabase.CreateAsync();
         await LoadWithoutLibraryTablesAsync(db, store);
 
@@ -156,14 +144,13 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task OnceStamped_TheStoredBlobIsNotEvenRead()
     {
-        // What the stamp buys beyond the already-converted shape check: the stored blob, the whole of the
-        // user's settings, is not read and re-parsed on every load.
+        // Without the stamp every load would read and parse the settings again.
         var store = new FakeStore();
         await store.SetAsync(OptionsStore.Key, LegacyBlob);
         await store.SetAsync(OptionsMigration.SchemaKey, OptionsMigration.CurrentSchema);
         store.GetKeys.Clear();
 
-        // No library tables: a stamp that failed to short-circuit would read one and throw.
+        // No library tables, so a read of one would throw.
         await using var db = await JournalOnlyDatabase.CreateAsync();
         await LoadWithoutLibraryTablesAsync(db, store);
 
@@ -173,8 +160,7 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task AnAlreadyIdKeyedStore_IsStampedWithoutAnyLibraryRead()
     {
-        // A fresh install already stores ids and destination objects. It must not pay for a library read,
-        // and - the dangerous half - its int-spelled TagDestinations keys must never be re-read as names.
+        // These keys are ids already and must not be read as names.
         var store = new FakeStore();
         await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions
@@ -185,15 +171,13 @@ public sealed class OptionsMigrationInitializeTests
         string? saved = await store.GetAsync(OptionsStore.Key);
         int setsBefore = store.SetCallCount;
 
-        // No library tables, so any read throws; the seam answers a throw by not stamping. A stamp is
-        // therefore proof the conversion reached its end without touching a library table.
+        // No library tables, so the stamp shows that none was read.
         await using var db = await JournalOnlyDatabase.CreateAsync();
         await LoadWithoutLibraryTablesAsync(db, store);
 
         Assert.Equal(OptionsMigration.CurrentSchema, await store.GetAsync(OptionsMigration.SchemaKey));
         Assert.Equal(saved, await store.GetAsync(OptionsStore.Key));
 
-        // The stamp is the one write: the settings blob was left alone rather than rewritten identically.
         Assert.Equal(setsBefore + 1, store.SetCallCount);
 
         var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
@@ -206,9 +190,7 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task WhenTheStampWriteFails_TheRewriteAndItsDroppedNamesAreStillOnTheRecord()
     {
-        // A store write is a database write and can fail on its own. The conversion keeps no copy of the
-        // originals, so the dropped-name line is the only trace of what it discarded: recording it after
-        // both writes would throw that trace away on exactly the run that rewrote the settings.
+        // The log line is the only record of a dropped name, so it must come before the writes, which can fail.
         var store = new FakeStore();
         await store.SetAsync(
             OptionsStore.Key, """{"ExcludeTags":["spoiler","tag-that-no-longer-exists"]}""");
@@ -226,7 +208,6 @@ public sealed class OptionsMigrationInitializeTests
         Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
         Assert.Contains(log.Entries, e => e.EventId == RuleDroppedEvent);
 
-        // The store is left unstamped so a later load retries.
         Assert.Contains(log.Entries, e => e.EventId == MigrationFailedEvent);
         Assert.Null(await store.GetAsync(OptionsMigration.SchemaKey));
     }
@@ -234,10 +215,7 @@ public sealed class OptionsMigrationInitializeTests
     [Fact]
     public async Task AStoreStampedAtThePreviousSchema_StillHasItsDroppedSortConverted()
     {
-        // The stamp short-circuits the whole conversion, so a blob converted under the earlier stamp
-        // is never looked at again unless the stamp moves. The previous value is written as a literal:
-        // a test re-reading CurrentSchema passes whatever that value becomes and cannot see a missing
-        // bump.
+        // Written out. Read from CurrentSchema it could not show that the number was not raised.
         const string previousSchema = "3";
         const string blob = """{"FilenameTemplate":"$title","Performers":{"Sort":"FavoriteFirst"}}""";
         var store = new FakeStore();
@@ -253,9 +231,7 @@ public sealed class OptionsMigrationInitializeTests
         Assert.Equal("$title", (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).FilenameTemplate);
     }
 
-    // The dropped-rule warning, the only trace of a rule the conversion discarded.
     private const int RuleDroppedEvent = 1068;
 
-    // The load-time catch that reports a conversion which could not complete.
     private const int MigrationFailedEvent = 1066;
 }

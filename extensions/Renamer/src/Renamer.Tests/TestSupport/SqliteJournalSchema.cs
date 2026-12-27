@@ -3,12 +3,8 @@ using Renamer.Execution;
 
 namespace Renamer.Tests.TestSupport;
 
-// Builds the journal schema on a SQLite test database. The first migration ships portable SQL and
-// is executed here as the host executes it. The second ships PostgreSQL syntax, because the host
-// runs on PostgreSQL alone, and SQLite cannot parse its ADD COLUMN IF NOT EXISTS - so the column is
-// added here by an equivalent SQLite statement. That makes this setup, not coverage: nothing in the
-// SQLite suite executes the second migration's shipped string, and a test here cannot report that
-// it drifted. What the string does is verified against a real PostgreSQL host.
+// The first migration runs here as shipped. The second is PostgreSQL syntax that SQLite cannot parse, so an
+// equivalent statement adds the column, and no test here covers the shipped text.
 internal static class SqliteJournalSchema
 {
     private const string AddOperationIdSql =

@@ -16,7 +16,7 @@ public sealed class RollbackTests
         string folderPath = dir.Root.Replace('\\', '/');
         var (folderId, videoId, fileA) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
-        // A second row occupies "taken.mkv", so saving a.mkv onto it hits the unique index.
+        // Saving a.mkv under this name breaks the unique index.
         await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, videoId, "taken.mkv");
 
         string oldA = Path.Combine(dir.Root, "a.mkv");
@@ -110,8 +110,7 @@ public sealed class RollbackTests
                 RenamerStatus.Rename, "b.mkv", folderPath),
         ]);
 
-        // Port that commits the real save (new basename persisted) but reports a RecomputedPath that
-        // does not match the on-disk destination, tripping the post-save assertion.
+        // Commits the save and reports a path the file is not at.
         var port = new MisreportingSaveDataPort(db);
         var bus = new CapturingEventBus();
         var journal = new CoveRevertJournal(db);
@@ -171,7 +170,7 @@ public sealed class RollbackTests
         Assert.NotNull(renamedItem.Reason);
         Assert.Contains("revert-log entry not written", renamedItem.Reason);
 
-        // The rename committed, so the host is still told to reindex it.
+        // The rename is committed, so Cove must still hear of it.
         Assert.Single(bus.Published);
 
         Assert.True(File.Exists(newPath), "a committed move must survive a post-save failure");
@@ -247,8 +246,7 @@ public sealed class RollbackTests
                 RenamerStatus.Rename, "b.mkv", folderPath),
         ]);
 
-        // The port runs after the disk move and before the rollback, so occupying the caption's old
-        // slot there makes the sidecar rollback warn while the primary's own slot stays free.
+        // Takes the caption's old name after the move, so only the caption cannot go back.
         var executor = new RenamerExecutor(
             new ReoccupySlotThenMisreportDataPort(db, oldCaption), new CapturingEventBus(),
             new CoveRevertJournal(db), "run-test");
@@ -293,7 +291,6 @@ public sealed class RollbackTests
         Assert.Contains("rename event not published", renamedItem.Reason);
         Assert.DoesNotContain("revert-log entry not written", renamedItem.Reason);
 
-        // The undo record is there, which is what the warning must not deny.
         var row = Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
         Assert.Equal(fileA, row.FileId);
         Assert.Equal(folderPath + "/a.mkv", row.OldPath);

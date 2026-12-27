@@ -6,8 +6,6 @@ using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
-// Both entity routes refuse a kind this extension does not rename. The refusal is decided before the
-// permission check, because the permission to require is chosen per kind.
 public sealed class UnsupportedEntityTypeTests
 {
     private const string Unsupported = "gallery";

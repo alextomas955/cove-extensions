@@ -11,8 +11,7 @@ public enum SaveEnd
     CommitsAnotherPath,
 }
 
-// Cancels the run while the first save is in flight, after the disk move. The save itself does not see
-// the cancel, so what is under test is only the work that follows it.
+// Cancels the run during the first save. The save itself does not see the cancel.
 internal sealed class CancelDuringSaveDataPort(DbContext db, CancellationTokenSource run, SaveEnd end)
     : CoveRenamerDataPort(db)
 {

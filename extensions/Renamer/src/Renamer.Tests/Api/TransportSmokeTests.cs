@@ -12,9 +12,6 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Api;
 
-// Drives Renamer's real minimal-API transport boundary over HTTP: MapEndpoints is mounted in an
-// in-process WebApplication/TestServer. Pins what every route declares to Cove, and that a
-// representative response round-trips its DTO.
 public sealed class TransportSmokeTests
 {
     private const string Base = TransportHost.BaseRoute;
@@ -69,8 +66,7 @@ public sealed class TransportSmokeTests
         var resp = await host.Client.GetAsync(Base + "/last-batch");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
-        // Read as the raw body: the Web deserializer ignores case, and false is what a missing member
-        // reads as, so a typed read would pass on a PascalCase or an empty body.
+        // The raw text. The Web deserializer ignores case and reads a missing member as false.
         var json = await resp.Content.ReadAsStringAsync();
         Assert.Contains("\"hasBatch\":false", json, StringComparison.Ordinal);
         Assert.Contains("\"remainingCount\":0", json, StringComparison.Ordinal);
@@ -98,8 +94,6 @@ public sealed class TransportSmokeTests
             await resp.Content.ReadAsStringAsync());
     }
 
-    // A numeric enum is the defect the converter on the type prevents: the panel looks each value up by
-    // its name.
     [Fact]
     public async Task PreviewSample_WritesItsFlagsAsCamelCaseStrings()
     {
@@ -114,8 +108,6 @@ public sealed class TransportSmokeTests
 
     private const string SmokeRunId = "smoke-run";
 
-    // Built from the records directly rather than through the planner: these cases are about the
-    // bytes on the way out.
     private static ScanSummary SeededScanSummary(string? ownerKey) => new(
         ScanSummary.CurrentSchemaVersion,
         RunId: SmokeRunId,

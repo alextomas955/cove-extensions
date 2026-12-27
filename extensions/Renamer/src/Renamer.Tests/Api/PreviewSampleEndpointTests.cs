@@ -13,8 +13,7 @@ namespace Renamer.Tests.Api;
 public sealed class PreviewSampleEndpointTests
 {
 
-    // The endpoint binds the raw request and parses the body itself, so tests hand it a real body
-    // stream rather than a pre-bound typed record.
+    // The handler reads the raw request and parses the body itself.
     private static HttpRequest RequestWithBody(string json)
     {
         var ctx = new DefaultHttpContext();
@@ -25,8 +24,6 @@ public sealed class PreviewSampleEndpointTests
 
     private static IReadOnlyList<PreviewSampleResult> Preview(RenamerOptions? options)
     {
-        // Serialize the body exactly as the panel/host would, via the converter-aware options, so the
-        // round-trip mirrors production (string enums, case-insensitive props).
         var json = JsonSerializer.Serialize(new PreviewSampleRequest(options), RenamerOptions.JsonOptions);
         return PreviewRaw(json);
     }
@@ -42,10 +39,8 @@ public sealed class PreviewSampleEndpointTests
     private static PreviewSampleResult Sample(IEnumerable<PreviewSampleResult> all, string label)
         => all.Single(r => r.SampleLabel == label);
 
-    // Both spellings of the one envelope the route declares with .Accepts<PreviewSampleRequest>. The
-    // handler binds the raw request and parses it with RenamerOptions.JsonOptions, so the declared body
-    // is never bound by the host - and the wire document describes the enum in the camelCase spelling
-    // while the persisted blob uses the member name.
+    // The document describes the camelCase spelling, and the stored options use the member names. The
+    // handler accepts both.
     private const string PascalCaseEnvelope = """{ "Options": { "FilenameTemplate": "$title", "Case": "Lower" } }""";
     private const string CamelCaseEnvelope = """{ "options": { "filenameTemplate": "$title", "case": "lower" } }""";
 
@@ -54,9 +49,7 @@ public sealed class PreviewSampleEndpointTests
     [InlineData(CamelCaseEnvelope)]
     public void PreviewSample_AcceptsEitherCasingOfTheDeclaredBody(string body)
     {
-        // The Video sample's title lower-cased. Transcribed rather than rendered: an expectation asked of
-        // the engine would agree with it however far the posted `case` drifted from reaching it, and a
-        // value that never arrived would come back "The Example.mp4".
+        // Written out. An expectation from the engine would agree with it even if the posted case never arrived.
         var video = Sample(PreviewRaw(body), "Video");
 
         Assert.Equal("the example.mp4", video.NewName);
@@ -81,16 +74,11 @@ public sealed class PreviewSampleEndpointTests
     }
 
     [Theory]
-    // The default template is "{$date - }$title{ [$resolution]}". The Video sample has date
-    // 2021-03-14 and 3840 x 2160, which the engine buckets to $resolution "4K", so both groups
-    // render.
+    // The default template is "{$date - }$title{ [$resolution]}".
     [InlineData("Video", "2021-03-14 - The Example [4K].mp4")]
-    // The Audio sample has a date but no height (so no $resolution), so the "{ [$resolution]}"
-    // group collapses entirely (leading space + brackets + token) while the "{$date - }" prefix
-    // stays: no dangling brackets and no empty " []".
+    // No height, so the resolution group collapses with its space and brackets.
     [InlineData("Audio", "2020-01-09 - Track One.flac")]
-    // The Image sample's 6000 x 4000 frame takes its label from the short edge, which outranks the
-    // 6K its long edge buckets to. No other sample carries that branch through the endpoint.
+    // 6000 x 4000 takes its label from the short edge, which outranks the 6K of the long one.
     [InlineData("Image", "2022-07-01 - Sunset [7K].jpg")]
     public void PreviewSample_DefaultOptions_RendersEachSampleWithNoFlags(string label, string expectedName)
     {
@@ -107,7 +95,6 @@ public sealed class PreviewSampleEndpointTests
         var all = Preview(new RenamerOptions { FilenameTemplate = "$studio - $title [$resolution]" });
 
         var video = Sample(all, "Video");
-        // The engine buckets the Video sample's 3840 x 2160 frame to $resolution "4K".
         Assert.Equal("Acme Studios - The Example [4K].mp4", video.NewName);
         Assert.Empty(video.Flags);
     }
@@ -115,19 +102,16 @@ public sealed class PreviewSampleEndpointTests
     [Fact]
     public void PreviewSample_TinyFilenameMax_FlagsLengthReduced_WithNamedDroppedFields()
     {
-        // A template that uses early DropOrder fields + a tiny cap forces the reducer to drop them;
-        // the flag is proven truthful by asserting the named dropped fields, not just the boolean.
         var all = Preview(new RenamerOptions
         {
             FilenameTemplate = "$title $videoCodec $audioCodec $resolution",
-            FilenameMax = 14, // "The Example" (11) + ".mp4" (4) = 15 > 14 still needs more drops
+            FilenameMax = 14, // "The Example" (11) + ".mp4" (4) = 15, one more than fits
         });
 
         var video = Sample(all, "Video");
         Assert.Contains(PreviewSampleWarning.LengthReduced, video.Flags);
         Assert.NotEmpty(video.DroppedFields);
-        // videoCodec/audioCodec/resolution are early in the default DropOrder and present in the
-        // template - they must be among the named dropped fields.
+        // These come first in the default DropOrder.
         Assert.Contains("videoCodec", video.DroppedFields);
         Assert.Contains("audioCodec", video.DroppedFields);
     }
@@ -135,7 +119,6 @@ public sealed class PreviewSampleEndpointTests
     [Fact]
     public void PreviewSample_RequiredFieldMissing_FlagsGatingSkip()
     {
-        // Only the Video sample carries a videoCodec, so only it survives the gate.
         var all = Preview(new RenamerOptions { RequiredFields = ["videoCodec"] });
 
         Assert.Contains(PreviewSampleWarning.GatingSkip, Sample(all, "Image").Flags);
@@ -146,7 +129,6 @@ public sealed class PreviewSampleEndpointTests
     [Fact]
     public void PreviewSample_IllegalCharTemplate_FlagsSanitized()
     {
-        // ':' is illegal, so the sanitizer strips it and the rendered name differs from the raw one.
         var all = Preview(new RenamerOptions { FilenameTemplate = "$title: x" });
 
         var video = Sample(all, "Video");
@@ -161,8 +143,6 @@ public sealed class PreviewSampleEndpointTests
     [InlineData("{}")]
     public void PreviewSample_NoOptionsInTheBody_RendersTheDefaults(string body)
     {
-        // The default template "{$date - }$title{ [$resolution]}" over the Video sample's date and its
-        // 2160-high frame.
         Assert.Equal("2021-03-14 - The Example [4K].mp4", Sample(PreviewRaw(body), "Video").NewName);
     }
 

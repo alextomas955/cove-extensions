@@ -16,9 +16,8 @@ public sealed class RenamerOpenApiDocumentTests : ExtensionOpenApiDocumentTests
         return extension;
     }
 
-    // The shipped registrations, after what Cove registers itself. Minimal-API binding takes an
-    // unregistered type for a body parameter, so a route that takes a service neither of them has fails
-    // to mount here, as it would in Cove. No service is resolved.
+    // Cove's services and the extension's own. A route that takes any other service fails to mount here, as it
+    // would in Cove.
     protected override void ConfigureBindingServices(IServiceCollection services)
     {
         services.AddSingleton<DbContext>(_ => null!);

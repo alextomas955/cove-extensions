@@ -2,10 +2,8 @@ using Renamer.Planner;
 
 namespace Renamer.Tests.TestSupport;
 
-// A directory on a different filesystem from the temp tree, so a move into it takes the
-// cross-volume path. In precedence order: the COVE_TEST_SECOND_VOLUME directory (the only arm on
-// macOS), a subst drive on Windows, a directory under the /dev/shm tmpfs on Linux. It is a second
-// filesystem, not a second physical disk.
+// A directory on another filesystem than the temp folder: the one in COVE_TEST_SECOND_VOLUME (the only way
+// on macOS), a subst drive on Windows, or /dev/shm on Linux.
 public sealed class SecondVolume : IDisposable
 {
     private const string ShmRoot = "/dev/shm";
@@ -42,7 +40,7 @@ public sealed class SecondVolume : IDisposable
             AssertExists(overrideRoot);
             AssertDistinctVolume(overrideRoot);
 
-            // Parallel fixtures each get their own subdirectory, which is all Dispose removes.
+            // Dispose removes only this subdirectory.
             _directory = CreateInstanceDirectory(overrideRoot);
             Root = _directory;
             return;
@@ -71,7 +69,7 @@ public sealed class SecondVolume : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // A leaked directory under /dev/shm is gone at reboot.
+                // Everything under /dev/shm is gone at reboot.
             }
         }
     }
@@ -91,8 +89,7 @@ public sealed class SecondVolume : IDisposable
         }
     }
 
-    // An override on the temp tree's own volume would run every gated test down the same-volume
-    // path. The check uses the production classifier, so it agrees with the code under test.
+    // On the volume of the temp folder every test here would take the wrong path.
     private static void AssertDistinctVolume(string overrideRoot)
     {
         string tempPath = Path.GetTempPath();

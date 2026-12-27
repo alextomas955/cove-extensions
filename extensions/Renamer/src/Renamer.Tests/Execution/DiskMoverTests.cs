@@ -14,7 +14,6 @@ public sealed class DiskMoverTests
         var old = dir.Touch("clip.mkv", "data");
         var dest = Path.Combine(dir.Root, "Renamed.mkv");
 
-        // Hold the source open exclusively so File.Move throws IOException (ERROR_SHARING_VIOLATION).
         using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             var result = DiskMover.Move(old, dest);
@@ -66,9 +65,7 @@ public sealed class DiskMoverTests
 
         var result = DiskMover.Move(old, dest);
 
-        // The 2-arg File.Move throws when the destination exists; the helper surfaces a skip. The
-        // IOException alone cannot say which cause it met, so the destination decides - and here it is
-        // present, which is what separates this case from the locked-source one above.
+        // The IOException does not say why, so the mover looks at the destination, which is there.
         Assert.False(result.Moved);
         Assert.Equal(MoveOutcome.TargetExists, result.Outcome);
         Assert.Equal("original", File.ReadAllText(dest));

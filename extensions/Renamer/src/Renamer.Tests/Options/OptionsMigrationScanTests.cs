@@ -23,9 +23,8 @@ public sealed class OptionsMigrationScanTests
     [Fact]
     public void EmptyLegacyCollections_NeedNothing()
     {
-        // The pre-conversion panel serialized its whole defaults object, so a user who configured no
-        // rule at all still stored these keys empty. Treating a present-but-empty key as work would
-        // defer the conversion forever on such an install.
+        // Older versions stored every key, also the empty ones. Taken as work, they would defer the conversion for
+        // ever.
         const string json = """
             {
               "Tags": { "Whitelist": [], "Blacklist": [] },
@@ -88,8 +87,7 @@ public sealed class OptionsMigrationScanTests
     [Fact]
     public void LegacyKeyInAnotherCasing_IsStillFound()
     {
-        // RenamerOptions.JsonOptions binds case-insensitively, so a blob spelled this way is one the
-        // model accepts. Missing it here would stamp it as converted and leave its rules unbindable.
+        // The options bind without regard to case, so this spelling is valid.
         const string json = """
             {
               "tags": { "whitelist": ["anime"] },
@@ -122,9 +120,7 @@ public sealed class OptionsMigrationScanTests
     [InlineData("Anime", true)]
     public void DestinationKeySpelling_DecidesNameOrId(string key, bool isName)
     {
-        // The settings endpoint reports this scan's answer as the pending conversion, and refuses a
-        // save while it reports work, so a spelling read the wrong way either blocks every save or lets
-        // one write over rules still stored by name.
+        // The settings endpoint refuses a save while this reports work.
         var root = new JsonObject
         {
             ["TagDestinations"] = new JsonObject { [key] = "D:/x" },

@@ -12,7 +12,7 @@ public sealed class PathConfinementTests
         => PathConfinement.Resolve(Root, folder, basename, options ?? new RenamerOptions());
 
     [Theory]
-    [InlineData("", "/media/videos")]                           // empty folder: in place, at the root
+    [InlineData("", "/media/videos")] // in place, at the root
     [InlineData("Acme/2024", "/media/videos/Acme/2024")]
     public void ARelativeFolder_IsAccepted_UnderTheRoot(string destinationFolder, string expectedSuffix)
     {
@@ -57,8 +57,7 @@ public sealed class PathConfinementTests
     [Fact]
     public void Sibling_NotMistakenForChild_Rejected()
     {
-        // Resolving "../videosEvil" from "media/videos" lands on a sibling "media/videosEvil"
-        // whose absolute form shares the textual prefix of the root but is not under it.
+        // A sibling that starts with the root's text and is not under it.
         var r = Resolve("../videosEvil");
 
         Assert.Equal(PathConfinement.ConfinementRejection.NotAllowed, r.Rejection);
@@ -76,8 +75,7 @@ public sealed class PathConfinementTests
     [Fact]
     public void EscapeAndOverLength_ReportsTheEscape_NotTheLength()
     {
-        // A destination refused outright must never be reported as merely too long: the two ask a
-        // user for opposite actions.
+        // "Too long" would send the user to the wrong setting.
         var r = Resolve("../../escape", new string('x', 300) + ".mkv", new RenamerOptions { FullPathMax = 40 });
 
         Assert.Equal(PathConfinement.ConfinementRejection.NotAllowed, r.Rejection);

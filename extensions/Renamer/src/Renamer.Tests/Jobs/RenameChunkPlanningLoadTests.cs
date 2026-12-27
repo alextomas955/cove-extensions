@@ -7,10 +7,7 @@ namespace Renamer.Tests.Jobs;
 
 public sealed class RenameChunkPlanningLoadTests
 {
-    // Plans unorganized entities under the only-organized gate and returns how many reader
-    // commands the run issued. The gate makes every file plan as a skip, so the chunk acts on
-    // nothing and the reads counted are the planning pass's own. The count is taken after the
-    // extension is built, so it excludes setup.
+    // Every file is a skip, so only the reads of the planning are counted.
     private static async Task<int> PlanningReadsAsync(int entities)
     {
         using var dir = new TempDir();
@@ -35,9 +32,7 @@ public sealed class RenameChunkPlanningLoadTests
     [Fact]
     public async Task PlanningPass_CostsTheSameReads_ForTenTimesAsManyEntitiesInOneLoadChunk()
     {
-        // Both populations sit inside a single IRenamerDataPort.LoadChunkSize, so a bulk load plans
-        // either in the same number of round-trips. Ten times the entities for the same reads is the
-        // property under test - a read per id would make the larger run cost ten times the smaller.
+        // Both fit in one IRenamerDataPort.LoadChunkSize.
         const int few = 12;
         const int many = 120;
         Assert.True(many <= IRenamerDataPort.LoadChunkSize, "both populations must fit one load chunk");
@@ -67,8 +62,6 @@ public sealed class RenameChunkPlanningLoadTests
         File.WriteAllText(Path.Combine(dir.Root, "raw one.mkv"), "bytes-1");
         File.WriteAllText(Path.Combine(dir.Root, "raw two.mkv"), "bytes-2");
 
-        // One worker executes the units in planned order, so the entity planned first takes the
-        // shared name and the other is suffixed.
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
             () => CoveContextFactory.NewContextBeside(db),
             new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
@@ -87,8 +80,6 @@ public sealed class RenameChunkPlanningLoadTests
         Assert.Equal("Twin (1).mkv", firstBasename);
         Assert.Equal("Twin.mkv", secondBasename);
 
-        // Every id ticks the planning bar, the absent one included, so the bar matches the count
-        // the caller asked for.
         var planning = progress.Reports
             .Where(r => r.Message is not null && r.Message.StartsWith("Planning ", StringComparison.Ordinal))
             .Select(r => r.Message)

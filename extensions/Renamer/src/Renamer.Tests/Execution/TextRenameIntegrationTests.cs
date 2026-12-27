@@ -45,7 +45,6 @@ public sealed class TextRenameIntegrationTests
         Assert.Equal("library/docs", file.ParentFolderPath);
         Assert.Equal("pdf", file.Format);
 
-        // A text file carries none of the media tokens, so each is null and the projector omits it.
         Assert.Null(file.Width);
         Assert.Null(file.Height);
         Assert.Null(file.Duration);
@@ -131,7 +130,7 @@ public sealed class TextRenameIntegrationTests
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal("raw scan.pdf", basename);
 
-        // The undo path takes the kind from the batch header rather than from the forward run.
+        // The kind comes from the batch.
         var evt = Assert.IsType<EntityEvent>(Assert.Single(undoBus.Published));
         Assert.Equal(EventType.TextUpdated, evt.Type);
         Assert.Equal("Text", evt.EntityType);

@@ -5,13 +5,8 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Execution.CrossVolume;
 
-// A failed content verify is the cause chosen here because it is the one the movers can be made to
-// produce on demand, through CrossVolumeMover's own post-copy fault seam, rather than by arranging
-// a lock or a permission the host may or may not honour. The expected status is transcribed from
-// the mapping by hand: asking the classifier would agree with the executor however far either
-// drifts from the other.
-// It maps a subst drive of its own, so it joins the classes that must not map one concurrently: a
-// letter freed by a sibling mid-test is one this class can take back before that sibling asserts.
+// A failed verify, because the seam after the copy can cause one on every platform. The collection is there
+// because it maps a drive letter.
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class MoveOutcomeReportingTests
 {
@@ -37,8 +32,6 @@ public sealed class MoveOutcomeReportingTests
             "precondition: the destination must be on a second filesystem, or the same-volume mover "
                 + "runs and there is no copy to verify");
 
-        // Corrupting the closed in-flight copy makes the post-copy verify disagree with the source,
-        // which is what the mover classifies as VerifyFailed.
         var cross = new CrossVolumeMover(
             (inFlight, ct) => File.WriteAllTextAsync(inFlight, "corrupted", ct));
         var executor = new RenamerExecutor(

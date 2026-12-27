@@ -40,8 +40,6 @@ public sealed class CrossVolumeMoverTests
         Assert.Equal("original", File.ReadAllText(dest));
         Assert.True(File.Exists(old));
         Assert.Equal("new bytes", File.ReadAllText(old));
-        // The no-clobber pre-check returns before anything is minted, so the directory holds exactly
-        // the two files the test put there.
         Assert.Equal(new[] { dest, old }.Order(), Directory.GetFiles(dir.Root).Order());
     }
 
@@ -53,10 +51,8 @@ public sealed class CrossVolumeMoverTests
         var dest = Path.Combine(dir.Root, "Taken.mkv");
         var minted = new List<string>();
 
-        // The one race the up-front pre-check cannot see: the destination is free when the pre-check
-        // reads it and occupied by the time the promote asks for it, so the promote's own IOException is
-        // the only place left to classify it. The post-copy seam is the single point between the two,
-        // which is why the racing writer is played from there.
+        // The destination is free at the first check and taken before the promote. The seam after the copy is the
+        // only point between the two.
         var mover = new CrossVolumeMover((inFlight, _) =>
         {
             minted.Add(inFlight);
@@ -84,8 +80,7 @@ public sealed class CrossVolumeMoverTests
         var dest = Path.Combine(dir.Root, "moved", "clip.mkv");
         var minted = new List<string>();
 
-        // Fault seam: corrupt the in-flight copy between copy and verify. The seam also hands the
-        // test the minted path, which is the only way to know it.
+        // The seam also gives the test the random name of the copy.
         var mover = new CrossVolumeMover((inFlight, _) =>
         {
             minted.Add(inFlight);
@@ -105,7 +100,7 @@ public sealed class CrossVolumeMoverTests
 
     public static TheoryData<string, Action<string>> VerifyDefeatingCorruptions() => new()
     {
-        // The hash half: same length, different bytes. A size-only verify would false-pass.
+        // Same length, other bytes.
         {
             "size-equal-hash-differs",
             path =>
@@ -116,7 +111,6 @@ public sealed class CrossVolumeMoverTests
             }
         },
 
-        // The size half: a torn or short write, shorter than the source.
         {
             "truncated-dest",
             path =>
@@ -150,7 +144,6 @@ public sealed class CrossVolumeMoverTests
         var dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
         var mover = new CrossVolumeMover();
 
-        // Hold the source open exclusively so the copy's source FileStream throws IOException.
         using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
@@ -174,16 +167,13 @@ public sealed class CrossVolumeMoverTests
         var old = Path.Combine(srcDir.FullName, "clip.mkv");
         File.WriteAllText(old, "data");
 
-        // Created up front, because the copy has to be able to write here after the source directory
-        // is made undeletable below.
+        // Created now, because the source directory is made read-only below.
         var destDir = Directory.CreateDirectory(Path.Combine(dir.Root, "sub"));
         var dest = Path.Combine(destDir.FullName, "Renamed.mkv");
         var mover = new CrossVolumeMover();
 
-        // Refusing a delete is platform-specific. Windows refuses it for a file opened without
-        // FileShare.Delete; Unix ignores an open handle and refuses the unlink only when the
-        // containing directory is not writable. Both leave the source readable, so the copy, the
-        // verify and the promote all succeed and only the delete is refused.
+        // Windows refuses to delete a file opened without FileShare.Delete. Unix refuses only when the folder is
+        // not writable. Both leave the source readable.
         FileStream? windowsLock = null;
         bool restoreUnixMode = false;
         try
@@ -201,8 +191,8 @@ public sealed class CrossVolumeMoverTests
 
             var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
 
-            // The file is at its destination, verified and durable, so the move happened. Reporting it
-            // as a skip leaves the caller's row naming the source, and the next run copies it again.
+            // The file is verified at its destination. A skip would leave the row naming the source, and the next run
+            // would copy it again.
             Assert.True(result.Moved);
             Assert.Equal(MoveOutcome.Moved, result.Outcome);
             Assert.Contains(result.Warnings, w => w.Contains(old, StringComparison.Ordinal));
@@ -216,7 +206,6 @@ public sealed class CrossVolumeMoverTests
             windowsLock?.Dispose();
             if (!OperatingSystem.IsWindows() && restoreUnixMode)
             {
-                // Restored so the fixture can remove the directory it created.
                 File.SetUnixFileMode(
                     srcDir.FullName,
                     UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -231,7 +220,6 @@ public sealed class CrossVolumeMoverTests
         var old = dir.Touch("clip.mkv", "primary bytes");
         var dest = Path.Combine(dir.Root, "moved", "clip.mkv");
 
-        // One sidecar whose target is free (should move) and one whose target already exists (skip).
         var freeFrom = dir.Touch("clip.en.srt", "free sidecar");
         var freeTo = Path.Combine(dir.Root, "moved", "clip.en.srt");
         var takenFrom = dir.Touch("clip.fr.srt", "taken sidecar source");
@@ -270,7 +258,7 @@ public sealed class CrossVolumeMoverTests
         var mover = new CrossVolumeMover();
 
         using var cts = new CancellationTokenSource();
-        cts.Cancel(); // cancelled before the copy's first ReadAsync
+        cts.Cancel();
 
         var result = await mover.MoveAsync(old, dest, sidecars: null, cts.Token);
 
@@ -280,8 +268,6 @@ public sealed class CrossVolumeMoverTests
         Assert.True(File.Exists(old), "a cancelled move must leave the source untouched");
         Assert.Equal("the bytes that must survive a cancel", File.ReadAllText(old));
         Assert.False(File.Exists(dest), "no destination must be promoted on a cancel");
-        // The cancel throws out of the read loop after the in-flight file was opened CreateNew, so an
-        // empty directory here is the proof it was removed. The seam is never reached on this path.
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(dest)!));
     }
 
@@ -292,7 +278,7 @@ public sealed class CrossVolumeMoverTests
         var old = dir.Touch("clip.mkv", "the genuine bytes");
         var dest = Path.Combine(dir.Root, "moved", "clip.mkv");
 
-        // An unverified in-flight copy orphaned by a crashed prior run, at a name that run minted.
+        // Left by a run that crashed.
         const string orphanContent = "ORPHANED UNVERIFIED BYTES - must never be promoted";
         var orphan = dest + ".rnm0cf1c5d4";
         Directory.CreateDirectory(Path.GetDirectoryName(orphan)!);
@@ -306,8 +292,7 @@ public sealed class CrossVolumeMoverTests
         Assert.Equal(MoveOutcome.Moved, result.Outcome);
         Assert.Equal("the genuine bytes", File.ReadAllText(dest));
         Assert.False(File.Exists(old));
-        // The orphan is inert, not garbage to collect: this call minted a different name, so it is
-        // neither promoted nor collided with - and the mover deletes only what it created.
+        // The mover deletes only what it created.
         Assert.DoesNotContain(orphan, minted);
         Assert.True(File.Exists(orphan), "an orphan the mover did not create must be left alone");
         Assert.Equal(orphanContent, File.ReadAllText(orphan));
@@ -326,35 +311,24 @@ public sealed class CrossVolumeMoverTests
             var src = dir.Touch($"clip{i}.mkv", $"bytes {i}");
             var result = await mover.MoveAsync(src, dest, sidecars: null, CancellationToken.None);
             Assert.True(result.Moved);
-            // Clear the final so the second attempt reaches the copy rather than the no-clobber
-            // pre-check, which would return before minting anything.
+            // With the name taken the second attempt would stop before it copies.
             File.Delete(dest);
         }
 
-        // Distinct names of one length: a fixed suffix of the right length would pass the length check
-        // alone, and a fixed, guessable in-flight name is what the safety contract rules out.
+        // Different names of one length. A name that can be guessed is not safe.
         Assert.Equal(2, minted.Count);
         Assert.Distinct(minted);
         foreach (var path in minted)
         {
-            // Beside the final name, so the promote stays a same-directory atomic rename, and exactly as
-            // much longer as the planner measures a cross-volume destination against.
+            // In the same directory, so the promote is an atomic rename.
             Assert.StartsWith(dest, path, StringComparison.Ordinal);
-            // The literal, not PathOps.InFlightSuffixLength: that constant is the sum of the two the
-            // minting uses, so reading it back here would agree with any value they took.
+            // Written out, because the constant is the sum the code itself uses.
             Assert.Equal(12, path.Length - dest.Length);
             Assert.Equal(Path.GetDirectoryName(dest), Path.GetDirectoryName(path));
         }
     }
 
-    // A file already present in the destination directory is untouched by a cross-volume move,
-    // whether the move succeeds or its verify fails. The mover deletes only paths it minted inside
-    // that same call.
-    //
-    // What a random in-flight name lets these cases assert: the name is minted per call from a
-    // cryptographic random source, so no fixed path can be pre-planted to collide with the next one.
-    // These cases cannot demonstrate a near-miss. The planted files are named in the shape a minted
-    // in-flight file takes, which is the most a test can pin here.
+    // The mover deletes only paths it made in the same call. The planted files have the shape of such a path.
 
     private const string UserContent = "a user's own file, valid data the mover has no claim on";
 
@@ -365,8 +339,6 @@ public sealed class CrossVolumeMoverTests
         var src = dir.Touch("clip.mkv", "the bytes being moved");
         var dest = Path.Combine(dir.Root, "moved", "Renamed.mkv");
 
-        // Two files the user owns, both in the destination directory, both shaped like an in-flight
-        // copy: one hung off the exact final path the move targets, one off a different final name.
         var plantedOnTarget = dir.Touch("moved/Renamed.mkv.rnm0cf1c5d4", UserContent);
         var plantedElsewhere = dir.Touch("moved/Holiday.mkv.rnmc15381a0", UserContent);
 
@@ -393,8 +365,7 @@ public sealed class CrossVolumeMoverTests
         var plantedOnTarget = dir.Touch("moved/Renamed.mkv.rnm0cf1c5d4", UserContent);
         var plantedElsewhere = dir.Touch("moved/Holiday.mkv.rnmc15381a0", UserContent);
 
-        // Corrupt the in-flight copy between copy and verify, so the failure arm - the one that does
-        // delete - runs. It must reach the minted path and nothing else.
+        // The failed verify is the path that deletes.
         var minted = new List<string>();
         var mover = new CrossVolumeMover((inFlight, _) =>
         {
@@ -426,11 +397,9 @@ public sealed class CrossVolumeMoverTests
         }
     }
 
-    // The other half of the ownership claim: what the mover did mint is gone, so the planted files
-    // surviving is not merely the mover having deleted nothing at all.
     private static void AssertOnlyMintedPathsWereRemoved(List<string> minted, params string[] planted)
     {
-        Assert.NotEmpty(minted); // the seam must have fired, or the loop below asserts nothing
+        Assert.NotEmpty(minted);
         foreach (var path in minted)
         {
             Assert.DoesNotContain(path, planted);

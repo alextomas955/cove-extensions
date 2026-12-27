@@ -5,10 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
 
-// A database carrying the undo journal and nothing else: the extension can complete the load-time
-// check that reads the journal, and every read of a library table throws. The journal is created
-// from the shipped migrations rather than from the entity model, so this fixture is wrong in the
-// same way production would be wrong, rather than in its own way.
+// Only the journal tables, from the shipped migrations. Every read of a library table throws.
 internal sealed class JournalOnlyDatabase : IAsyncDisposable
 {
     private readonly DbContext _db;

@@ -4,7 +4,6 @@ namespace Renamer.Tests.Planner;
 
 public sealed class ScanBucketTests
 {
-    // Every status but these three needs a look, a value this build does not know among them.
     [Fact]
     public void Of_PutsEveryStatusButTheThreeQuietOnesUnderAttention()
     {

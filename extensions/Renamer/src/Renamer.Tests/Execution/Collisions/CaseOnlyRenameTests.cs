@@ -18,12 +18,9 @@ public sealed class CaseOnlyRenameTests
         var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "movie.mkv", "My Film");
 
-        // Disk: only the lower-case source exists. On a case-insensitive volume File.Exists of the
-        // case-variant target is True, but it is the source occupying its own slot - not a clobber.
+        // On a volume that ignores case the target "exists", but it is the source itself.
         File.WriteAllText(Path.Combine(dir.Root, "movie.mkv"), "movie-bytes");
 
-        // A hand-built in-place plan renaming movie.mkv to Movie.mkv, so the executor's collision
-        // seam runs with no planner in the way.
         var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
         [
             new RenamerPlanItem(fileId, folderPath + "/movie.mkv", folderPath + "/Movie.mkv",
@@ -43,8 +40,7 @@ public sealed class CaseOnlyRenameTests
         Assert.EndsWith("Movie.mkv", renamedItem.NewPath);
         Assert.DoesNotContain("(1)", renamedItem.NewPath);
 
-        // DB read-back confirms the corrected basename (asserted via the row, not a case-blind
-        // File.Exists which would be True for both spellings on this volume).
+        // The row, because File.Exists answers true for both spellings.
         var (basename, path) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal("Movie.mkv", basename);
         Assert.Equal(folderPath + "/Movie.mkv", path);
@@ -83,9 +79,7 @@ public sealed class CaseOnlyRenameTests
         var (_, videoId, sourceId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "other.mkv", "My Film");
 
-        // The occupant is on disk with no file row, so the disk-side check is the only thing that
-        // can see it. The source is not a case-variant of the target, so the self-path exclusion
-        // must not apply.
+        // The file has no row, so only the check on disk can see it.
         File.WriteAllText(Path.Combine(dir.Root, "other.mkv"), "source-bytes");
         File.WriteAllText(Path.Combine(dir.Root, "Movie.mkv"), "different-file-bytes");
         bool caseInsensitiveVolume = File.Exists(Path.Combine(dir.Root, "MOVIE.mkv"));
@@ -101,8 +95,7 @@ public sealed class CaseOnlyRenameTests
 
         var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
-        // Where MOVIE.mkv and Movie.mkv are one slot the occupant takes it, so the loop suffixes;
-        // where they are two, MOVIE.mkv is a free name of its own.
+        // Where case matters MOVIE.mkv is a free name.
         string expectedBasename = caseInsensitiveVolume ? "MOVIE (1).mkv" : "MOVIE.mkv";
         var renamed = Assert.Single(result.Renamed);
         Assert.Equal(folderPath + "/" + expectedBasename, renamed.NewPath);

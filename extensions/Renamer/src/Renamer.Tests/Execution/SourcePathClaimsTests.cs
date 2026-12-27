@@ -25,8 +25,7 @@ public sealed class SourcePathClaimsTests
         await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Lower");
         await ExecutorTestSeed.SeedVideoAsync(db, "Media", "Clip.mkv", "Upper");
 
-        // Observed, not read off PathOps: production picks its comparison from the same flag, so a
-        // flag that answered wrongly for this host would rewrite the expectation to match it.
+        // Observed, because PathOps reads the same flag as the code under test.
         File.WriteAllText(Path.Combine(dir.Root, "probe.mkv"), "probe");
         bool caseInsensitiveVolume = File.Exists(Path.Combine(dir.Root, "PROBE.mkv"));
 

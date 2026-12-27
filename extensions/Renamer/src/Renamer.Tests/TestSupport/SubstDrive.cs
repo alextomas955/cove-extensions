@@ -3,16 +3,10 @@ using System.Diagnostics;
 
 namespace Renamer.Tests.TestSupport;
 
-// A Windows-only test fixture that maps a free drive letter to a real backing directory via subst,
-// giving a second path root that resolves to the same physical volume. This lets the executor's
-// VolumeClassifier branch report a cross-volume move (distinct GetPathRoot(string) values) and
-// exercise the real CrossVolumeMover end-to-end on one machine - no second physical drive required
-// (a real two-drive run remains a manual cross-platform check). The backing directory is created
-// under the temp tree; both it and the subst mapping are torn down on dispose. A free drive letter
-// is probed at construction so parallel tests do not collide.
+// Maps a free drive letter to a temp folder. The extension then sees two volumes and takes the cross-volume
+// path, on one disk.
 public sealed class SubstDrive : IDisposable
 {
-    // The mapped drive root, e.g. "P:\" - a distinct path root from the temp dir.
     public string Root { get; }
 
     private readonly char _letter;
@@ -24,11 +18,7 @@ public sealed class SubstDrive : IDisposable
         _backing = Directory.CreateDirectory(
             Path.Combine(Path.GetTempPath(), "renamer-subst-" + Guid.NewGuid().ToString("N"))).FullName;
 
-        // Probe-then-subst is a TOCTOU race: with multiple SubstDrive instances constructing in
-        // parallel (xUnit runs test classes concurrently), two can pick the same "free" letter between
-        // the probe and the subst call, and the loser's `subst` fails with a drive-already-mapped error.
-        // Re-probe and retry on failure across the candidate range so a collision just moves on to the
-        // next free letter instead of failing the test.
+        // A test in another class can take the letter between the check and the subst call, so a failure tries the next one.
         _letter = MapFreeDriveWithRetry(_backing);
         _mapped = true;
         Root = _letter + ":\\";
@@ -52,8 +42,6 @@ public sealed class SubstDrive : IDisposable
         var tried = new HashSet<char>();
         Exception? last = null;
 
-        // Bounded by the candidate range (P..Z); each iteration re-probes so a letter another instance
-        // just claimed is excluded on the next pass.
         for (int attempt = 0; attempt < 11; attempt++)
         {
             char? candidate = FindFreeDriveLetter(tried);
@@ -83,7 +71,7 @@ public sealed class SubstDrive : IDisposable
             .Select(d => char.ToUpperInvariant(d.Name[0]))
             .ToHashSet();
 
-        // Probe high letters first to avoid clashing with real volumes.
+        // High letters first, to stay away from real drives.
         for (char c = 'Z'; c >= 'P'; c--)
         {
             if (!used.Contains(c) && !exclude.Contains(c))

@@ -88,7 +88,6 @@ public sealed class ScanRowPagerTests
         var port = new FakeRenamerDataPort();
         Seed(port, RenamerFileKind.Video, [1, 2, 3]);
 
-        // The old path holds "raw2-0.mkv"; the rendered new path holds "Title2.mkv".
         var byOldPath = await WalkAsync(port, [RenamerFileKind.Video], take: 50, query: "  RAW2-0  ");
         var byNewName = await WalkAsync(port, [RenamerFileKind.Video], take: 50, query: "title3");
 
@@ -112,7 +111,6 @@ public sealed class ScanRowPagerTests
     {
         var port = new FakeRenamerDataPort();
         Seed(port, RenamerFileKind.Video, [1, 2]);
-        // A missing source is an attention row; the other entity still renames.
         port.SeedMissingSource("/lib/video/raw2-0.mkv");
 
         var willChange = await WalkAsync(port, [RenamerFileKind.Video], take: 50, bucket: ScanBucketKind.WillChange);
@@ -160,7 +158,7 @@ public sealed class ScanRowPagerTests
         Seed(port, RenamerFileKind.Video, [1, 2]);
         Seed(port, RenamerFileKind.Audio, [5, 6]);
 
-        // A stale/hand-crafted cursor pointing into Image, which this caller cannot read.
+        // Points into Image, which this caller cannot read.
         var page = await PageAsync(
             port, [RenamerFileKind.Video, RenamerFileKind.Audio],
             new ScanCursor(RenamerFileKind.Image, 999), take: 50);
@@ -198,31 +196,24 @@ public sealed class ScanRowPagerTests
         Assert.Equal(ScanRowPager.DefaultTake, negative.Rows.Count);
     }
 
-    // Volume identity is per-platform: the path root on Windows, the enclosing mount point on Unix. Both
-    // spellings are four characters, which is what lets one arithmetic land on the same absolute length on
-    // both - a Windows root is otherwise longer than its Unix twin.
+    // The two roots have one length, so the path lengths below are the same on both platforms.
     private static string SourceRoot => OperatingSystem.IsWindows() ? @"C:\s" : "/sss";
     private static string DestRoot => OperatingSystem.IsWindows() ? @"D:\d" : "/ddd";
 
-    // On Unix every path under "/" shares one volume, so the destination root has to be a mount for the
-    // cross-volume arm to exist. On Windows the drive letters already carry that difference.
+    // On Unix the destination root must be a mount, or both paths share one volume.
     private static readonly IReadOnlyCollection<string>? Mounts =
         OperatingSystem.IsWindows() ? null : ["/", "/ddd"];
 
-    // Above the shipped default nothing would fit; well under it the field-dropping reducer stays out of
-    // the way. Every length below is positioned relative to this and to the minted segment's own
-    // declaration.
+    // Large enough that no field is dropped from the name.
     private const int Budget = 60;
 
     private const string Folder = "S";
 
-    // root(4) + "/" + Folder(1) + "/" - the fixed part of every resolved path below. Hand-counted, and
-    // asserted against the planner's own output before any flag is read.
+    // root(4) + "/" + Folder(1) + "/"
     private const int PathPrefixLength = 7;
 
     private const string Extension = ".mkv";
 
-    // A title whose rendered absolute path is exactly pathLength characters.
     private static string TitleForPathLength(int pathLength) =>
         new('a', pathLength - PathPrefixLength - Extension.Length);
 
@@ -243,8 +234,6 @@ public sealed class ScanRowPagerTests
         FullPathMax = Budget,
     };
 
-    // Routing by studio, so one fixture reaches a cross-volume destination and a same-volume one without
-    // the two differing in any other way.
     private static RouteLookups OverflowLookups() =>
         new(
             new Dictionary<int, Destination>
@@ -259,9 +248,8 @@ public sealed class ScanRowPagerTests
     [Fact]
     public async Task PagedRows_CarryTheOverflowFlag_OnlyForTheCrossVolumeRowPastTheBoundary()
     {
-        // The longest final path whose cross-volume copy still fits: the copy is minted
-        // PathOps.InFlightSuffixLength characters longer beside the destination before being
-        // promoted, and the planner budgets only the final path.
+        // The copy between volumes gets a name InFlightSuffixLength longer, and the planner limits only the final
+        // path.
         int longestThatFits = Budget - PathOps.InFlightSuffixLength;
 
         var port = new FakeRenamerDataPort();
@@ -279,16 +267,13 @@ public sealed class ScanRowPagerTests
         var byFileId = page.Rows.ToDictionary(r => r.FileId);
         Assert.Equal(3, byFileId.Count);
 
-        // The lengths and the volumes the three rows claim, read off the planner's own output. Without
-        // these a slip in the path arithmetic would put every row on the same side of the boundary and
-        // leave three false flags looking like a correct answer.
+        // Checked first, because a wrong length would put every row on one side of the limit.
         Assert.Equal(Budget, byFileId[1].NewFullPath.Length);
         Assert.Equal(longestThatFits, byFileId[2].NewFullPath.Length);
         Assert.Equal(Budget, byFileId[3].NewFullPath.Length);
         Assert.False(VolumeClassifier.SameVolume(byFileId[1].OldFullPath, byFileId[1].NewFullPath, Mounts));
         Assert.True(VolumeClassifier.SameVolume(byFileId[3].OldFullPath, byFileId[3].NewFullPath, Mounts));
 
-        // Every row is a real acting plan, so no flag below is false merely because its row was skipped.
         Assert.All(page.Rows, r => Assert.Equal(RenamerStatus.Move, r.Status));
 
         Assert.True(byFileId[1].InFlightPathOverflow);

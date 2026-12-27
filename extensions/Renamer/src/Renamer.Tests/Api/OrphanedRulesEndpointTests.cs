@@ -12,7 +12,6 @@ public sealed class OrphanedRulesEndpointTests
     public async Task NamesOnlyTheRuleKeysNoEntityAnswersTo()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Two studios and one tag exist; the rules also name ids nothing was seeded for.
         db.Add(new Studio { Id = 7, Name = "Kept" });
         db.Add(new Studio { Id = 8, Name = "Also kept" });
         db.Add(new Tag { Id = 30, Name = "Kept tag" });

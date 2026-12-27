@@ -42,8 +42,7 @@ public sealed class FreeSpaceGuardTests
 
         { [(OnVol("C", "a.mkv"), OnVol("D", "a.mkv"), 1L << 30)], 1L << 30, 1L << 30, "D", 2L << 30 },
 
-        // The probe returns 1 byte for every volume, so summing these same-volume moves would report
-        // a shortfall.
+        // Every volume has one free byte, and moves within one volume need none.
         {
             [
                 (OnVol("C", "a.mkv"), OnVol("C", "renamed.mkv"), 5L << 30),
@@ -52,8 +51,7 @@ public sealed class FreeSpaceGuardTests
             0, 1L, null, 0
         },
 
-        // Mixed: dest volume D has exactly the 1 GiB the cross-volume move needs, so the 5 GiB
-        // same-volume move must not push it over budget.
+        // D has exactly the 1 GiB the move between volumes needs.
         {
             [
                 (OnVol("C", "stay.mkv"), OnVol("C", "stay-renamed.mkv"), 5L << 30),
@@ -72,7 +70,6 @@ public sealed class FreeSpaceGuardTests
             (OnVol("C", "small.mkv"), OnVol("E", "small.mkv"), 1L << 30),
         };
 
-        // D and E each have 2 GiB free: D needs 5 GiB (over), E needs 1 GiB (under).
         var result = FreeSpaceGuard.Shortfall(moves, headroomBytes: 0, _ => 2L << 30, Mounts);
 
         var entry = Assert.Single(result);

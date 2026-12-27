@@ -9,10 +9,8 @@ using Renamer.Options;
 
 namespace Renamer.Tests.TestSupport;
 
-// Builds the extension with options saved to its store.
 internal static class ExtensionHarness
 {
-    // For a path that needs the saved options and no database.
     internal static async Task<(RenamerHost Extension, FakeStore Store)> CreateUninitializedAsync(RenamerOptions options)
     {
         var (extension, store) = await WithSavedOptionsAsync(options);
@@ -35,7 +33,7 @@ internal static class ExtensionHarness
         return (new RenamerHost(extension, provider), store);
     }
 
-    // The context names no provider, so it can be handed out but every read of it throws.
+    // No provider, so every read of the context throws.
     private static IServiceCollection WithoutADatabase()
         => new ServiceCollection()
             .AddScoped(_ => new DbContext(new DbContextOptions<DbContext>()))
@@ -52,9 +50,7 @@ internal static class ExtensionHarness
         return (extension, store);
     }
 
-    // Every scope resolves the one seeded context the test also reads, so a test asserts on the rows
-    // the extension wrote. Only single-scope paths may use it: a path that opens one scope per worker
-    // would race on a DbContext that is not thread-safe.
+    // Every scope gets the one context the test reads. A path with a scope for each worker would race on it.
     internal static Task<(RenamerHost Extension, FakeStore Store)> CreateWithSharedContextAsync(
         DbContext db, RenamerOptions options, params string[] libraryPaths)
         => CreateWithSharedContextAsync(db, options, new CapturingEventBus(), libraryPaths);
@@ -69,9 +65,8 @@ internal static class ExtensionHarness
                 .AddExtensionScopes(),
             options);
 
-    // Every scope resolves a context of its own, the production shape. Give the contexts a connection
-    // each, from SharedCacheSqlite, and the parallel workers of a batch genuinely run at once. Contexts
-    // that share one connection need SameVolumeConcurrency = 1.
+    // Every scope gets its own context, as in Cove. Contexts that share one connection need
+    // SameVolumeConcurrency = 1.
     internal static Task<(RenamerHost Extension, FakeStore Store)> CreateWithScopedContextsAsync(
         Func<DbContext> newContext,
         RenamerOptions options,

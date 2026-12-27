@@ -4,8 +4,6 @@ namespace Renamer.Tests.Execution;
 
 public sealed class RevertDeltaTests
 {
-    // A rename that moved a tracked caption and a configured neighbour, then rewrote the caption's
-    // stored filename - transcribed by hand from the records the executor's capture point produces.
     private const string TwoSidecarsAndACaption =
         "s|/media/in/clip.en.vtt|/media/out/My Film.en.vtt\n"
         + "s|/media/in/clip.srt|/media/out/My Film.srt\n"
@@ -31,7 +29,7 @@ public sealed class RevertDeltaTests
 
         var caption = Assert.Single(delta.Captions);
         Assert.Equal(4218, caption.CaptionId);
-        // The original stored filename, which is the value undo writes back - not the renamed one.
+        // The original name, which undo writes back.
         Assert.Equal("clip.en.vtt", caption.OriginalFilename);
     }
 
@@ -51,7 +49,6 @@ public sealed class RevertDeltaTests
     [Fact]
     public void ARenameThatMovedNothing_IsTheEmptyMarkerTheColumnAlreadyDefaultsTo()
     {
-        // Same bytes for "no sidecars" and for "written before deltas existed" - one state, not two.
         Assert.Equal("", RevertDelta.Empty.Serialize());
 
         Assert.False(RevertDelta.TryParse("", out var fromEmpty));
@@ -64,9 +61,7 @@ public sealed class RevertDeltaTests
     }
 
     [Theory]
-    // A pipe, a backslash and a newline are all legal in a filename on the platforms Cove runs, so
-    // an unescaped one would split a single path across two fields - and undo would then move a
-    // file to a path that never existed.
+    // All three characters are legal in a filename. Unescaped, one would split a path into two fields.
     [InlineData(
         @"s|/media/a\pb/c\\d/e\nf.srt|/media/out/My Film.srt",
         "/media/a|b/c\\d/e\nf.srt",
@@ -89,9 +84,7 @@ public sealed class RevertDeltaTests
     [Fact]
     public void AValueFromAnUnknownVariant_YieldsWhatItCanAndDropsTheRest()
     {
-        // Hand-written as a future or corrupted writer might leave it: a record shape this code does
-        // not know, a truncated one, a caption whose id is not a number, and a good record carrying an
-        // extra trailing field. A row that cannot be read in full must still restore the file it names.
+        // Unknown shape, too short, an id that is no number, and an extra field. The rest must still be read.
         const string mixed =
             "x|something|this code has never seen\n"
             + "s|/media/in/only-one-field\n"
@@ -123,9 +116,7 @@ public sealed class RevertDeltaTests
     [Fact]
     public void AnUnknownEscapeAndATrailingLoneBackslash_DegradeInsteadOfThrowing()
     {
-        // \q names no escape this code defines, so the escaped character survives and the backslash is
-        // dropped - "cl\qip" reads back as "clqip". A lone trailing backslash names nothing at all and
-        // goes away. Neither throws, which is what keeps a row with a damaged delta restorable.
+        // \q is no known escape, so only the backslash is dropped, and so is one at the end.
         Assert.True(RevertDelta.TryParse(@"s|/media/in/cl\qip.srt|/media/out/film.srt\", out var delta));
 
         var sidecar = Assert.Single(delta.Sidecars);

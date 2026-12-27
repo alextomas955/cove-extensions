@@ -14,7 +14,6 @@ public sealed class AutoRenamerGateTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        // The name differs from the "$title" render, so only the off flag can be why nothing happens.
         var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
@@ -42,8 +41,7 @@ public sealed class AutoRenamerGateTests
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", title: "");
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
-        // The filename-as-title fallback would rescue the empty title, so it is off and the
-        // require-fields gate skips the item.
+        // The filename fallback would supply the title.
         var options = new RenamerOptions
         {
             AutoRenamerOnUpdate = true,
@@ -60,8 +58,7 @@ public sealed class AutoRenamerGateTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
         Assert.Empty(bus.Published);
 
-        // The executor would rename nothing here either, so the batch is what shows the hook
-        // stopped before it.
+        // A batch would show that the hook went on to the executor.
         Assert.Equal(0, await db.Set<RevertBatchEntity>().AsNoTracking().CountAsync());
     }
 }

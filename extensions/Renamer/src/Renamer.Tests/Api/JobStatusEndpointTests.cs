@@ -28,7 +28,6 @@ public sealed class JobStatusEndpointTests
     private static RenamerJobStatus OkView(IResult result)
         => Assert.IsType<Ok<RenamerJobStatus>>(Unwrap(result)).Value!;
 
-    // The caller these tests act as, and the owner the host would have stamped on a job they started.
     private static FakePrincipalAccessor Reader => FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
     private static JobOwner OwnerOfReader => JobOwner.FromPrincipal(Reader.Current)!;
@@ -57,8 +56,7 @@ public sealed class JobStatusEndpointTests
 
         var result = ext.JobStatus("job-2", Reader, jobs);
 
-        // not found rather than forbidden: answering "forbidden" confirms the id names a real job,
-        // which is the fact the host's own gate withholds from this caller.
+        // Not a 403, which would confirm that the id names a real job.
         Assert.IsType<NotFound>(Unwrap(result));
     }
 
@@ -66,16 +64,12 @@ public sealed class JobStatusEndpointTests
     public void UnknownJobId_IsNotFound()
     {
         var ext = RenamerFixture.CreateWithStore();
-        // A real job this caller owns, under a different id. With no job at all the owner check
-        // refuses first and the id is never compared, so the name would not be what produced the 404.
+        // With no job at all the owner check refuses first, and the id is never compared.
         var jobs = new RecordingJobService(Job("job-7", OwnScanJob, JobStatus.Running), OwnerOfReader);
 
         Assert.IsType<NotFound>(Unwrap(ext.JobStatus("no-such-job", Reader, jobs)));
     }
 
-    // A run's progress, sub-task text and error say what someone is doing with their own library, so
-    // holding a job id is not enough to read one. The host records the principal that enqueued it and
-    // answers anyone else with nothing.
     [Fact]
     public void AJobStartedByAnotherPrincipal_IsNotFound()
     {
@@ -86,8 +80,6 @@ public sealed class JobStatusEndpointTests
         Assert.IsType<NotFound>(Unwrap(ext.JobStatus("job-4", Reader, jobs)));
     }
 
-    // A job the host started for itself carries no owner. Nothing the panel polls is enqueued that
-    // way, and serving one to a caller the host does name would be the hole this route closes.
     [Fact]
     public void AJobWithNoOwner_IsNotFoundToACallerTheHostNames()
     {
@@ -97,9 +89,8 @@ public sealed class JobStatusEndpointTests
         Assert.IsType<NotFound>(Unwrap(ext.JobStatus("job-5", Reader, jobs)));
     }
 
-    // With authentication disabled the host hands every request one bypass principal of kind System,
-    // and JobOwner names no owner for it - so the job it enqueued has none either. Asking by owner
-    // there would refuse the only user the instance has, which is the whole panel's job polling.
+    // With authentication off every caller is one System principal, for which JobOwner names no owner. A
+    // lookup by owner would then refuse the only user there is.
     [Fact]
     public void WithNoOwnerAtEitherEnd_TheRunIsStillReadable()
     {
@@ -111,7 +102,7 @@ public sealed class JobStatusEndpointTests
         {
             UserId = 1,
             Username = "owner",
-            // The kind is what makes JobOwner decline, whatever user id sits beside it.
+            // The kind makes JobOwner decline, whatever the user id is.
             Kind = PrincipalKind.System,
             Roles = new HashSet<string>(),
             Permissions = new HashSet<string> { Permissions.VideosRead },

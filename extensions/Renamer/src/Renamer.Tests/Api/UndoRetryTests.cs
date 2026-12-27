@@ -21,8 +21,7 @@ public sealed class UndoRetryTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (ext, comes, stays) = await RenameTwoAsync(db, dir);
 
-        // Occupy the restore slot of the second file, which is a cause the world can clear: the
-        // reverse move refuses to clobber, so that entry stops and its row must survive.
+        // Undo does not overwrite this, so the entry fails and its row stays.
         File.WriteAllText(stays.OldFull, "someone else's file");
 
         var undo = ValueOf<UndoResult>(await ext.UndoAsync(Write, new RecordingAuthorizationService(), default));
@@ -35,8 +34,6 @@ public sealed class UndoRetryTests
         Assert.True(File.Exists(comes.OldFull), "the restorable file is back");
         Assert.True(File.Exists(stays.NewFull), "the blocked file never moved");
 
-        // The table is the record of what is left - exactly the row that did not come back. Row
-        // presence is the state, so the read that feeds the button must still return this batch.
         await using var journal = new CoveRevertJournal(db);
         var open = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
         Assert.NotNull(open);
@@ -54,8 +51,7 @@ public sealed class UndoRetryTests
         var bus = new CapturingEventBus { OnPublish = request.Cancel };
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions(), bus);
 
-        // The event follows the save of the first restored file, so the caller leaves with one file
-        // back and one still renamed.
+        // The event follows the save of the first restored file, so one is back and one is still renamed.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => ext.UndoAsync(Write, new RecordingAuthorizationService(), request.Token));
 
@@ -80,8 +76,7 @@ public sealed class UndoRetryTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (ext, comes, gone) = await RenameTwoAsync(db, dir);
 
-        // The row outlives its file: nothing carries that id any more, so no later attempt can find
-        // a current path to move back from. This is the one stop no retry can improve on.
+        // Nothing carries this id any more, so no later attempt can succeed.
         db.Set<VideoFile>().Remove(await db.Set<VideoFile>().SingleAsync(f => f.Id == gone.FileId));
         await db.SaveChangesAsync();
 
@@ -94,11 +89,8 @@ public sealed class UndoRetryTests
 
         await using var journal = new CoveRevertJournal(db);
 
-        // Both rows are gone - the terminal one too, so the batch can reach spent instead of
-        // offering an undo that could never complete.
         Assert.Null(await JournalPageReader.ReadWholeUndoTargetAsync(journal));
 
-        // The aggregate still says how it ended, on the counter that keeps the two apart.
         var summary = await journal.ReadUndoTargetAsync();
         Assert.NotNull(summary);
         Assert.Equal(2, summary.Value.OriginalCount);
@@ -113,8 +105,7 @@ public sealed class UndoRetryTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Three files, one per outcome: one comes back, one can never come back, one is blocked for
-        // now. Together they exercise every counter the aggregate has.
+        // One comes back, one never can, and one is blocked for now.
         var (ext, seeded) = await RenameManyAsync(db, dir, ["comes", "gone", "blocked"]);
         var (comes, gone, blocked) = (seeded[0], seeded[1], seeded[2]);
 
@@ -138,7 +129,6 @@ public sealed class UndoRetryTests
 
         var afterRetry = await journal.ReadUndoTargetAsync();
         Assert.NotNull(afterRetry);
-        // The count of what the run journalled never moves; only how it was settled does.
         Assert.Equal(3, afterRetry.Value.OriginalCount);
         Assert.Equal(2, afterRetry.Value.RestoredCount);
         Assert.Equal(1, afterRetry.Value.UnrestorableCount);

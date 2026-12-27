@@ -48,7 +48,6 @@ public sealed class BatchPreviewTests
         var summary = BatchPreview.Summarize(items, sizes, Budget, Mounts);
 
         Assert.Empty(summary.VolumePairs);
-        // Same-drive renames are cheap/reversible - never escalate beyond Light regardless of size.
         Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
     }
 
@@ -91,7 +90,6 @@ public sealed class BatchPreviewTests
         Assert.Equal(1L << 30, pair.Bytes);
     }
 
-    // Every item moves off volume C, dealt round-robin across destVolumes.
     [Theory]
     [MemberData(nameof(CrossVolumeBatches))]
     public void CrossVolumeBatch_ConfirmLevel_RisesOnItemCount_Bytes_OrDestinationVolumeCount(
@@ -114,27 +112,20 @@ public sealed class BatchPreviewTests
 
     public static TheoryData<int, long, string[], ConfirmLevel> CrossVolumeBatches() => new()
     {
-        // A handful of items, a few GiB, one destination volume: neither Light nor Heavy.
         { 2, 1L << 30, ["D"], ConfirmLevel.Standard },
 
-        // >= 50 cross-volume items is Heavy on the item count alone, at a byte per item.
         { 50, 1L, ["D"], ConfirmLevel.Heavy },
 
-        // >= 10 GiB in a single cross-volume move is Heavy on the byte total.
         { 1, 10L << 30, ["D"], ConfirmLevel.Heavy },
 
-        // Two destination volumes is Heavy on the volume count, at a byte per item.
         { 2, 1L, ["D", "E"], ConfirmLevel.Heavy },
     };
 
     [Fact]
     public void CrossVolumeMove_IsFlagged_OneCharacterPastTheBudgetLessTheMintedSegment()
     {
-        // A cross-volume move copies to a name PathOps.InFlightSuffixLength characters longer
-        // beside the destination and promotes it, so the longest final path whose copy still fits is
-        // Budget - InFlightSuffixLength. One character past that the copy overruns a real platform limit -
-        // no "\?\" extended-length prefix is ever applied - while the planner, which budgets only the
-        // final path, accepted the plan the user is about to approve.
+        // The copy between volumes gets a name InFlightSuffixLength longer, and the planner limits only the final
+        // path.
         int longestThatFits = Budget - PathOps.InFlightSuffixLength;
 
         var fits = Item(
@@ -144,8 +135,7 @@ public sealed class BatchPreviewTests
             2, OnVol("C", "b.mkv"), OnVol("D", NameForPathLength(longestThatFits + 1)),
             RenamerStatus.Move);
 
-        // The lengths the two cases claim to have, so a slip in the path arithmetic fails here rather than
-        // silently moving both items to the same side of the boundary.
+        // Checked first, because a wrong length would put both items on one side of the limit.
         Assert.Equal(longestThatFits, fits.NewFullPath.Length);
         Assert.Equal(longestThatFits + 1, overflows.NewFullPath.Length);
 
@@ -160,9 +150,7 @@ public sealed class BatchPreviewTests
     [Fact]
     public void SameVolumeMove_OfTheIdenticalOverBoundaryLength_IsNotFlagged()
     {
-        // DiskMover mints no temporary name for a same-volume move - it is one atomic rename - so a
-        // path length that overruns when copied across drives is fine in place. A warning here
-        // would fire on a correct plan, and most plans are same-volume.
+        // A move within one volume makes no temporary name.
         string overLength = NameForPathLength(Budget - PathOps.InFlightSuffixLength + 1);
 
         var sameVolume = Item(
@@ -170,7 +158,6 @@ public sealed class BatchPreviewTests
         var crossVolume = Item(
             2, OnVol("C", "b.mkv"), OnVol("D", overLength), RenamerStatus.Move);
 
-        // The two destinations are the same length, so the only difference between them is the volume.
         Assert.Equal(crossVolume.NewFullPath.Length, sameVolume.NewFullPath.Length);
 
         Assert.False(BatchPreview.InFlightPathOverflows(sameVolume, Budget, Mounts));
@@ -185,8 +172,6 @@ public sealed class BatchPreviewTests
     [Fact]
     public void ANonActingItemPastTheBoundary_IsNotFlagged()
     {
-        // A skip copies nothing, so it has no in-flight path to overrun, and it already carries its own
-        // reason. Two warnings on one row, one of which describes work that will not happen, is noise.
         var skipped = Item(
             1,
             OnVol("C", "a.mkv"),

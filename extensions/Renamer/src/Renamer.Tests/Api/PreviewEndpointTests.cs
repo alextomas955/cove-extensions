@@ -13,7 +13,6 @@ namespace Renamer.Tests.Api;
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class PreviewEndpointTests
 {
-    // "$title" keeps the seeded video, which has no height, from gaining a resolution suffix.
     private static async Task<RenamerHost> BuildExtensionAsync() =>
         (await ExtensionHarness.CreateUninitializedAsync(new RenamerOptions { FilenameTemplate = "$title" })).Extension;
 
@@ -22,9 +21,7 @@ public sealed class PreviewEndpointTests
 
     private static string Fwd(string p) => p.Replace('\\', '/');
 
-    // Drives /preview for one video as a caller who may read videos, and unwraps the one success
-    // shape the route answers with. Asserted as the Ok variant, because the refusal this endpoint
-    // also returns is an IValueHttpResult too.
+    // Asserted as Ok, because the refusal is an IValueHttpResult too.
     private static async Task<PreviewResponse> PreviewVideoAsync(
         RenamerHost ext, DbContext db, int videoId)
     {
@@ -35,8 +32,6 @@ public sealed class PreviewEndpointTests
         return Assert.IsType<Ok<PreviewResponse>>(Unwrap(result)).Value!;
     }
 
-    // Preview plans and answers; it writes nothing. The row is read before the call and compared
-    // after, so a write is caught at the row rather than inferred from the response.
     private static async Task AssertFileUnchangedAsync(
         DbContext db, int fileId, (string Basename, string Path) before)
     {
@@ -48,8 +43,7 @@ public sealed class PreviewEndpointTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Preview probes the source on disk, so the seeded row needs a matching on-disk file for
-        // the item to classify as a real rename (a gone source would be SkipMissingSource).
+        // The source must exist on disk, or the item is a skip.
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath, "raw one.mkv", "First Film");
@@ -64,24 +58,19 @@ public sealed class PreviewEndpointTests
         Assert.Equal("First Film.mkv", item.NewBasename);
         Assert.Equal(RenamerStatus.Rename, item.Status);
 
-        // The UI's confirm summary reads it.status === "rename" and it.fileId, so a numeric enum or a
-        // PascalCase key reads as nothing to rename and the rename never fires.
         var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
         Assert.Contains("\"status\":\"rename\"", json);
         Assert.Contains("\"fileId\":", json);
         Assert.DoesNotContain("\"status\":0", json);
         Assert.DoesNotContain("\"Status\":", json);
 
-        // The in-flight overflow signals reach the wire, and an ordinary same-volume rename carries
-        // neither of them: DiskMover mints no temporary name, so a warning here would fire on a
-        // correct plan, which is the failure that teaches a user to ignore the badge. The positive
-        // arm needs two volumes, so it lives in the pager suite, which injects a mount table.
+        // A same-volume rename makes no temporary name, so a warning here would be wrong. The case with a
+        // warning needs two volumes and is in ScanRowPagerTests, which injects a mount table.
         Assert.Contains("\"inFlightPathOverflow\":false", json);
         Assert.Contains("\"inFlightPathOverflowCount\":0", json);
         Assert.False(item.InFlightPathOverflow);
         Assert.Equal(0, response.Summary.InFlightPathOverflowCount);
 
-        // A same-volume rename is the lightest blast radius the confirm step shows.
         var summary = response.Summary;
         Assert.Empty(summary.VolumePairs);
         Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
@@ -120,8 +109,7 @@ public sealed class PreviewEndpointTests
 
         var ext = await BuildExtensionAsync();
         var response = await PreviewVideoAsync(ext, db, videoId);
-        // One plan item per physical file of the entity, never just the first file. Neither file is
-        // on disk, so both are missing-source skips: the item list still names each one.
+        // Neither file is on disk, so both are skips, and each one is still listed.
         Assert.Equal([firstFileId, secondFileId], response.Items.Select(i => i.FileId).Order());
         Assert.All(response.Items, i => Assert.Equal(RenamerStatus.SkipMissingSource, i.Status));
     }
@@ -129,8 +117,7 @@ public sealed class PreviewEndpointTests
     [Fact]
     public async Task PreviewAsync_RoutedItem_ReportsTheRoutedDestination_AndMutatesNothing()
     {
-        // Both ends live in real temp dirs, because preview looks for them on disk: a gone source or
-        // destination root would be a skip, not the routed Move asserted below.
+        // Preview looks for both ends on disk, and a missing one would be a skip.
         using var srcDir = new TempDir();
         using var destDir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -140,8 +127,6 @@ public sealed class PreviewEndpointTests
         File.WriteAllText(Path.Combine(srcDir.Root, "raw.mkv"), "video-bytes");
         var before = await ExecutorTestSeed.ReadFileAsync(db, fileId);
 
-        // An exact source-path rule and an allowed destination root, so a preview that reads the
-        // saved routes anchors the move on that root.
         var options = new RenamerOptions
         {
             FilenameTemplate = "$title",
@@ -172,8 +157,7 @@ public sealed class PreviewEndpointTests
     {
         Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
 
-        // Preview probes the source on disk, so it lives in a real temp dir. The summary classifies
-        // volumes against the real mount table, so the destination must be a second filesystem.
+        // The summary reads the real mount table, so the destination must be a second filesystem.
         using var srcDir = new TempDir();
         using var destVolume = new SecondVolume();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -209,8 +193,6 @@ public sealed class PreviewEndpointTests
         Assert.Equal(SizeBytes, pair.Bytes);
         Assert.Equal(ConfirmLevel.Standard, response.Summary.ConfirmLevel);
 
-        // The UI matches on camelCase keys and camelCase enum strings, so a PascalCase key or a
-        // numeric enum reads as nothing to do.
         var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
         Assert.Contains("\"items\":", json);
         Assert.Contains("\"summary\":", json);
@@ -248,7 +230,6 @@ public sealed class PreviewEndpointTests
         Assert.NotNull(item.Reason);
         Assert.Contains("Exclude:Path:exact", item.Reason);
 
-        // A skip does not act, so the blast radius counts nothing.
         Assert.Empty(response.Summary.VolumePairs);
 
         var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);

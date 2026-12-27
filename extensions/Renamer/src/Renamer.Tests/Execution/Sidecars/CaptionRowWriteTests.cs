@@ -32,10 +32,7 @@ public sealed class CaptionRowWriteTests
         File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
         File.WriteAllText(Path.Combine(dir.Root, "clip.en.vtt"), "caption");
 
-        // Seeding through this context leaves the caption tracked, and relationship fix-up then
-        // populates the file's Captions navigation - state production never has, because every
-        // read the port makes is AsNoTracking and each batch worker saves through a context that
-        // has loaded nothing.
+        // A tracked caption would fill the file's Captions, which no production read does.
         db.ChangeTracker.Clear();
 
         var result = await RealExecutor(db).ExecuteAsync(

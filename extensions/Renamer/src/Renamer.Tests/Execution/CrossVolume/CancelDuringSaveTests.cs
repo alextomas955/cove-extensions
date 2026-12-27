@@ -50,7 +50,6 @@ public sealed class CancelDuringSaveTests
             plan.Items[0].OldFullPath, (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
     }
 
-    // The run may end by throwing the cancel. What it leaves behind is what each case asserts.
     private static async Task RunCancelledAsync(DbContext db, CoveRevertJournal journal, RenamerPlan plan, SaveEnd end)
     {
         using var run = new CancellationTokenSource();

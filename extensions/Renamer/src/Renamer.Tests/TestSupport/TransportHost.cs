@@ -10,25 +10,20 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Renamer.Tests.TestSupport;
 
-// Mounts the extension's own MapEndpoints in an in-process WebApplication/TestServer over a real
-// CoveContext, and hands back an HttpClient that speaks to it. A handler called directly receives
-// whatever arguments the test constructs, so a test written that way proves nothing about what the
-// host's model binding actually produces for a given request body. Anything asserting on the wire -
-// the bound request shape, the status code, the response bytes - belongs on this seam.
+// The extension's routes over real HTTP. Use it for anything about the wire, because a handler called
+// directly skips the binding of the request.
 public sealed class TransportHost : IAsyncDisposable
 {
-    // The route prefix the host mounts an extension's endpoints under.
     public const string BaseRoute = "/api/extensions/com.alextomas955.renamer";
 
     private readonly WebApplication _app;
     private readonly DbContext _db;
     private readonly RecordingJobService _jobs;
 
-    // A client bound to the in-process server; request paths start at BaseRoute.
+    // Request paths start at BaseRoute.
     public HttpClient Client { get; }
 
-    // Every route the extension mounted, as an HTTP method paired with the route pattern as written
-    // (so a parameterised route reads /job-status/{jobId}, not a request path).
+    // The pattern as written, such as /job-status/{jobId}.
     public IReadOnlyList<(string Method, string Pattern)> MountedRoutes { get; }
 
     public IReadOnlyList<RouteEndpoint> Endpoints { get; }
@@ -73,8 +68,7 @@ public sealed class TransportHost : IAsyncDisposable
         builder.Services.AddShipped(ext);
 
         var app = builder.Build();
-        // Initialized the way the host does: the undo endpoints resolve a scope of their own, so a
-        // handler reached without this throws before it can answer.
+        // The undo endpoints open a scope of their own, which exists only after this.
         await ext.InitializeAsync(app.Services);
         ext.MapEndpoints(app);
         await app.StartAsync();

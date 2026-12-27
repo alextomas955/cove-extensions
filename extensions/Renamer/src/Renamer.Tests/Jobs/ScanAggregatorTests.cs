@@ -66,9 +66,7 @@ public sealed class ScanAggregatorTests
     [Fact]
     public void ToSummary_SerializedLength_DoesNotGrowWithEntitiesFolded()
     {
-        // The aggregator's retained state is observed through the summary it materialises: entities
-        // of the same shape serialize to the same structure whatever their number, differing only by
-        // the digits of the counts.
+        // Only the digits of the counts may differ.
         static string Summarize(int entities)
         {
             var aggregator = new ScanAggregator();

@@ -11,7 +11,6 @@ namespace Renamer.Tests.Events;
 
 public sealed class AutoRenamerFailureContainmentTests
 {
-    // The auto-renamer's own error event, raised when the hook swallows an exception.
     private const int AutoRenamerErrorEventId = 1022;
 
     [Fact]
@@ -24,8 +23,7 @@ public sealed class AutoRenamerFailureContainmentTests
         store.Reading = _ => throw new InvalidOperationException("store unavailable");
         log.Entries.Clear();
 
-        // The inner option load throws. The host's dispatch loop would be handed an exception
-        // naming no item, so the handler records the entity and swallows it.
+        // Cove would log the exception without naming the item, so the handler logs it and swallows it.
         var thrown = await Record.ExceptionAsync(
             () => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", 1)));
         Assert.Null(thrown);
@@ -35,8 +33,7 @@ public sealed class AutoRenamerFailureContainmentTests
         Assert.Equal("store unavailable", entry.Error?.Message);
     }
 
-    // Cancels the hook's token on the first command after the undo batch is opened, which is the first
-    // read the executor makes. By then the hook has claimed the entity's next update event as its own.
+    // The first command after the batch opens, when the hook already waits for the event of its own save.
     private sealed class CancelAfterBatchOpens(CancellationTokenSource cts) : DbCommandInterceptor
     {
         private bool _opened;
@@ -80,7 +77,6 @@ public sealed class AutoRenamerFailureContainmentTests
             services,
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
-        // Host shutdown reaches the hook as a cancelled token, which is not a failed rename.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId), cts.Token));
 
@@ -88,7 +84,7 @@ public sealed class AutoRenamerFailureContainmentTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
         Assert.DoesNotContain(log.Entries, e => e.EventId == AutoRenamerErrorEventId);
 
-        // A claim left behind would swallow this genuine edit as the hook's own save.
+        // A mark left behind would swallow this edit as the hook's own save.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")),

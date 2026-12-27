@@ -9,7 +9,6 @@ public sealed class CoveRenamerDataPortReadCountTests
     [Fact]
     public async Task LoadEntitiesAsync_IssuesCeilOverChunk_ReaderQueries_NotOnePerId()
     {
-        // More ids than one chunk, so a per-id load and a per-chunk load give different reader counts.
         var interceptor = new CommandCountingInterceptor();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync(interceptor);
         int n = IRenamerDataPort.LoadChunkSize + 25;
@@ -21,9 +20,7 @@ public sealed class CoveRenamerDataPortReadCountTests
 
         Assert.Equal(n, loaded.Count);
         int expectedChunks = (n + IRenamerDataPort.LoadChunkSize - 1) / IRenamerDataPort.LoadChunkSize;
-        // The video query is a split query: one reader for the roots and one for each collection it
-        // includes (files, their captions, performers, tags). That count is set by the query's shape,
-        // not by the population.
+        // A split query: one reader for the videos and one for each included collection.
         const int readersPerChunk = 5;
         Assert.True(interceptor.ReaderCount <= expectedChunks * readersPerChunk,
             $"expected ~{expectedChunks} chunk queries, got {interceptor.ReaderCount} readers for {n} ids");

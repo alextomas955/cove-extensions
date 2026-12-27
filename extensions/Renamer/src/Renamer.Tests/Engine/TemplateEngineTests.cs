@@ -62,8 +62,6 @@ public class TemplateEngineTests
             ["performers"] = new[] { "Bob", "Alice" },
         };
         var r = Render("$performers", multi: multi);
-        // default Performers sort = NameAsc, separator = " " (default; the "," in a comma separator
-        // would be stripped anyway by the default RemoveCharacters = ",#").
         Assert.Equal("Alice Bob", r.Filename);
     }
 
@@ -75,7 +73,6 @@ public class TemplateEngineTests
             ["tags"] = new[] { "hd", "action" },
         };
         var r = Render("$tags", multi: multi);
-        // default Tags separator = " "
         Assert.Equal("action hd", r.Filename);
     }
 
@@ -108,7 +105,7 @@ public class TemplateEngineTests
     public void OptionalGroup_AllEmpty_NoDanglingSeparator_PrefixForm()
     {
         var r = Render("prefix {$performers}", NoTokens);
-        Assert.Equal("prefix", r.Filename); // trailing space trimmed by sanitizer
+        Assert.Equal("prefix", r.Filename);
     }
 
     [Fact]
@@ -213,9 +210,8 @@ public class TemplateEngineTests
     [InlineData("//nas/share/$studio", "nas/share/Acme")]
     public void FolderTemplate_ThatLooksRooted_StillRendersRelative(string template, string expected)
     {
-        // A destination names its root by choosing one of Cove's library paths, so a template never
-        // does: the per-segment sanitizer strips ':' and empty segments drop, which leaves a typed root
-        // as ordinary folder names under whichever root the destination chose.
+        // Only a destination chooses a root, from Cove's library paths. A root typed into a template becomes
+        // ordinary folder names.
         var tokens = new Dictionary<string, string> { ["studio"] = "Acme" };
 
         Assert.Equal(expected, Render("x", tokens, folder: template).FolderPath);
@@ -224,8 +220,7 @@ public class TemplateEngineTests
     [Fact]
     public void FolderTemplate_ATokenValue_CannotMakeTheDestinationAbsolute()
     {
-        // A studio name is metadata, and metadata choosing a drive would be a path injection. The value
-        // is sanitized into one ordinary segment.
+        // A studio name comes from metadata, so it must not choose a drive.
         var tokens = new Dictionary<string, string> { ["studio"] = @"C:\Windows" };
 
         Assert.Equal("Archive/CWindows", Render("x", tokens, folder: "Archive/$studio").FolderPath);
@@ -285,7 +280,7 @@ public class TemplateEngineTests
         {
             FilenameTemplate = "$performers",
             PreventTitlePerformer = true,
-            RemoveCharacters = "", // keep the comma separator (default ",#" would strip it)
+            RemoveCharacters = "", // the default would remove the comma separator
             Performers = new MultiValueOptions
             {
                 Separator = ", ",
@@ -313,7 +308,7 @@ public class TemplateEngineTests
             FilenameTemplate = "$performers",
             PreventTitlePerformer = true,
             StripLeadingArticles = true,
-            RemoveCharacters = "", // keep the comma separator (default ",#" would strip it)
+            RemoveCharacters = "", // the default would remove the comma separator
             Performers = new MultiValueOptions { Separator = ", ", Sort = SortOrder.None },
         };
 
@@ -341,7 +336,6 @@ public class TemplateEngineTests
     [Fact]
     public void PreventConsecutive_DoesNotCollapse_InFilename()
     {
-        // A filename is one segment with no '/', so the duplicate text is not collapsed.
         var tokens = new Dictionary<string, string> { ["studio"] = "Foo" };
         var o = new RenamerOptions
         {
@@ -371,7 +365,7 @@ public class TemplateEngineTests
         var o = new RenamerOptions
         {
             FilenameTemplate = "$performers",
-            RemoveCharacters = "", // keep the comma separator (default ",#" would strip it)
+            RemoveCharacters = "", // the default would remove the comma separator
             Performers = new MultiValueOptions
             {
                 Separator = ", ",
@@ -412,8 +406,7 @@ public class TemplateEngineTests
     [Fact]
     public void Performers_RecordPath_DropsTitlePerformer_ThenOrders()
     {
-        // The title performer drops by name before the limit, and the id sort then orders only the
-        // survivors. Id order differs from name order, so the name-only list would render "Bob, Carol".
+        // Id order differs from name order here. By name the result would be "Bob, Carol".
         var tokens = new Dictionary<string, string> { ["title"] = "Eve Goes Home" };
         var multi = new Dictionary<string, IReadOnlyList<string>>
         {
@@ -429,7 +422,7 @@ public class TemplateEngineTests
         {
             FilenameTemplate = "$performers",
             PreventTitlePerformer = true,
-            RemoveCharacters = "", // keep the comma separator (default ",#" would strip it)
+            RemoveCharacters = "", // the default would remove the comma separator
             Performers = new MultiValueOptions
             {
                 Separator = ", ",
@@ -446,10 +439,9 @@ public class TemplateEngineTests
 
     [Theory]
     [InlineData("It’s Here", "It's Here")]
-    // The folded straight double-quote is OS-illegal, so the clean step removes it afterwards.
+    // The straight quote is illegal in a filename, so the clean removes it after the fold.
     [InlineData("“Hi”", "Hi")]
     [InlineData("A–B", "A-B")]
-    // Mid-title, so the folded dots are not trimmed as trailing-edge dots.
     [InlineData("Wait… What", "Wait... What")]
     public void NormalizePunctuation_OnByDefault_FoldsBeforeTheClean(string title, string expected)
     {

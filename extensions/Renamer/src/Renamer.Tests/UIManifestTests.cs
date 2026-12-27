@@ -13,9 +13,7 @@ public sealed class UIManifestTests
     {
         var manifest = Manifest();
 
-        // The bulk action is registered once per kind (video, image, text) so each carries the matching
-        // RequiredPermission - the host's action model allows only a single permission per action and
-        // filters visibility by both entity-type context and that permission.
+        // Once for each kind, because an action in Cove has only one required permission.
         Assert.Equal(3, manifest.Actions.Count);
 
         var video = Assert.Single(manifest.Actions, a => a.Id == "renamer-selected-video");
@@ -23,8 +21,7 @@ public sealed class UIManifestTests
         Assert.Equal("com.alextomas955.renamer", video.ExtensionId);
         Assert.Equal("bulk", video.ActionType);
         Assert.Equal(["video"], video.EntityTypes);
-        // The action dispatches the JS handler instead of POSTing directly, so the host can gate
-        // execution behind a preview and a confirm.
+        // The handler shows the preview and asks first. With an ApiEndpoint Cove would post directly.
         Assert.Equal("renamerSelected", video.HandlerName);
         Assert.Null(video.ApiEndpoint);
         Assert.Equal(Permissions.VideosWrite, video.RequiredPermission);
@@ -38,16 +35,14 @@ public sealed class UIManifestTests
 
         var text = Assert.Single(manifest.Actions, a => a.Id == "renamer-selected-text");
         Assert.Equal("Rename selected", text.Label);
-        // Both spellings: the host singularizes only "videos" and "images" before matching an action's
-        // entity types, so a texts list hands it the plural.
+        // Cove makes only "videos" and "images" singular before it matches, so a list of texts passes the plural.
         Assert.Equal(["text", "texts"], text.EntityTypes);
         Assert.Equal("renamerSelected", text.HandlerName);
         Assert.Null(text.ApiEndpoint);
         Assert.Equal(Permissions.TextsWrite, text.RequiredPermission);
     }
 
-    // The rename reports into the host's job drawer, so the host's native "queued" alert would be a
-    // second, blocking notice of the same thing.
+    // Cove's job drawer shows the rename already.
     [Fact]
     public void GetUIManifest_EveryBulkAction_SuppressesTheHostsSuccessAlert()
     {
@@ -73,7 +68,6 @@ public sealed class UIManifestTests
         Assert.Equal("renamer", tab.Key);
         Assert.Equal("Renamer", tab.Label);
         Assert.Equal("com.alextomas955.renamer", tab.ExtensionId);
-        // Page layout renders the panel full-width with no card chrome; the default stacks it in a card.
         Assert.Equal(SettingsTabLayout.Page, tab.Layout);
     }
 
@@ -82,8 +76,7 @@ public sealed class UIManifestTests
     {
         var panel = Assert.Single(Manifest().SettingsPanels);
         Assert.Equal("renamer", panel.TargetTab);
-        // This literal must match the bundle entry's components map key, or the host mounts
-        // nothing and reports nothing.
+        // Must match the key in the bundle's components map. Otherwise Cove mounts nothing and reports nothing.
         Assert.Equal("RenamerPage", panel.ComponentName);
     }
 

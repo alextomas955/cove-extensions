@@ -3,8 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Renamer.Tests.TestSupport;
 
-// Registers the host configuration the library anchor is read from, so an integration test can
-// declare which folders Cove treats as library paths.
 internal static class LibraryPathsFixture
 {
     internal static IServiceCollection AddLibraryPaths(

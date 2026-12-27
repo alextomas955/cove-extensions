@@ -4,9 +4,7 @@ using Renamer.Planner;
 
 namespace Renamer.Tests.TestSupport;
 
-// Misreports the saved path, as MisreportingSaveDataPort does, and re-occupies slot between the save
-// and the rollback that follows - so the file cannot get back to it and the caller meets the arm where
-// the rollback itself could not complete.
+// Takes the old name after the save, so the rollback cannot put the file back.
 internal sealed class ReoccupySlotThenMisreportDataPort(DbContext db, string slot)
     : CoveRenamerDataPort(db)
 {

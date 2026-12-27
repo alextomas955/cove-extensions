@@ -29,7 +29,7 @@ public class TokenizerTests
         },
         { "cost $ each", [new Segment(SegKind.Literal, "cost $ each")] },
         {
-            // '-' is not a name char, so the token name is "studio".
+            // A token name cannot hold '-'.
             "$studio-x",
             [new Segment(SegKind.Token, "studio"), new Segment(SegKind.Literal, "-x")]
         },

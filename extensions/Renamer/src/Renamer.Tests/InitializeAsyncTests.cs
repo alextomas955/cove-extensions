@@ -5,16 +5,13 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests;
 
-// What a load does to the values only older versions wrote to the store.
 public sealed class InitializeAsyncTests
 {
-    // The catch that keeps a load completing when an obsolete value cannot be deleted.
     private const int ObsoleteValuePurgeFailedEvent = 1053;
 
     private static async Task InitializeWithStoreAsync(FakeStore store, ILogger? log = null)
     {
-        // A database carrying the journal and nothing else: the extension refuses to load without a
-        // readable journal, and these tests are about what load does to the store.
+        // The journal alone, because the extension does not load without one.
         await using var journalDb = await JournalOnlyDatabase.CreateAsync();
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
@@ -33,8 +30,7 @@ public sealed class InitializeAsyncTests
 
         await InitializeWithStoreAsync(store);
 
-        // Reading the value to decide whether to delete it is the one operation guaranteed to hurt: the
-        // host's bulk read already fails on it, and its own delete materializes the row it removes.
+        // Reading the value is what fails: it can be too large.
         Assert.DoesNotContain(key, store.GetKeys);
         Assert.Null(await store.GetAsync(key));
     }
@@ -66,7 +62,6 @@ public sealed class InitializeAsyncTests
     [Fact]
     public async Task InitializeAsync_WhenTheDeleteThrows_CompletesAndLogsTheFailureOnce()
     {
-        // A load that refuses to finish because the cleanup failed leaves the user strictly worse off.
         var log = new CapturingLogger<Renamer>();
         var store = new FakeStore { Deleting = _ => throw new InvalidOperationException("store unavailable") };
 

@@ -12,15 +12,12 @@ namespace Renamer.Tests.Api;
 
 public sealed class EntityIdsCapTests
 {
-    // The bound the route publishes, transcribed rather than read from the handler. Read from it, this
-    // would sit on both sides of the assertions below and agree with any value the handler declares,
-    // including one that lifts the fan-out limit the refusal exists to impose.
+    // Written out, because a value read from the handler would agree with any limit.
     private const int Cap = 1000;
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
 
-    // The cap's own refusal, not one of the other 400s, carrying the bound so a caller can batch to fit.
     private static void AssertTooManyIds(IResult result)
     {
         var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
@@ -66,7 +63,6 @@ public sealed class EntityIdsCapTests
     [Fact]
     public async Task RenamerEnqueue_AtCapIds_PassesTheBound_AndEnqueues()
     {
-        // Exactly at the cap is allowed - the bound rejects only what exceeds it.
         var ext = RenamerFixture.CreateWithStore();
         var jobs = new RecordingJobService();
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
@@ -107,7 +103,6 @@ public sealed class EntityIdsCapTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        // Read off the wire, so this also holds the body to the problem envelope the document declares.
         Assert.Equal(Problems.MediaType, response.Content.Headers.ContentType?.MediaType);
         var problem = JsonSerializer.Deserialize<JsonElement>(
             await response.Content.ReadAsStringAsync(), Web);

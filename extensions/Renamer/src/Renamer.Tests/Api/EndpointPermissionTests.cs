@@ -7,8 +7,6 @@ using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
-// What a handler checks itself: the permission of the kind the request names, which a route cannot
-// declare.
 public sealed class EndpointPermissionTests
 {
     [Fact]
@@ -21,8 +19,7 @@ public sealed class EndpointPermissionTests
             new RenamerRequest("image", [1]), db, videoOnly, default);
         Assert.Equal(403, StatusOf(denied));
 
-        // The matching images.read principal is not forbidden and the preview proceeds. Asserted as
-        // the Ok variant, because the refusal this endpoint also returns is an IValueHttpResult too.
+        // Asserted as Ok, because the refusal is an IValueHttpResult too.
         var imageOk = FakePrincipalAccessor.WithPermissions(Permissions.ImagesRead);
         var allowed = await ext.PreviewAsync(
             new RenamerRequest("image", [1]), db, imageOk, default);
@@ -48,7 +45,6 @@ public sealed class EndpointPermissionTests
 
         var (type, _, exclusive) = Assert.Single(jobs.Enqueued);
         Assert.Equal("ext:com.alextomas955.renamer:renamer-batch", type);
-        // The destructive renamer job must enqueue exclusive so two batches cannot run at once.
         Assert.True(exclusive);
     }
 

@@ -11,10 +11,9 @@ public sealed class ExtensionManifestFileTests
 
         Assert.Equal("com.alextomas955.renamer", manifest.Id);
         Assert.Equal("Renamer", manifest.Name);
-        // entryDll/jsBundle are the key-links the host uses to load the assembly and bundle.
         Assert.Equal(typeof(Renamer).Assembly.GetName().Name + ".dll", manifest.EntryDll);
         Assert.Equal("index.mjs", manifest.JsBundle);
-        // The host adds every enabled cssBundle to every page it serves, the host's own pages included.
+        // Cove adds an extension's stylesheet to every page.
         Assert.Null(manifest.CssBundle);
     }
 
@@ -23,8 +22,6 @@ public sealed class ExtensionManifestFileTests
     {
         var manifest = ShippedExtension.Manifest;
 
-        // The extension touches files on disk and the DB only - it makes no network calls and runs no
-        // scraper/downloader code, so all three runtime-permission buckets the host models are empty.
         Assert.NotNull(manifest.Permissions);
         Assert.Empty(manifest.Permissions.Network);
         Assert.Empty(manifest.Permissions.ScraperRuntime);

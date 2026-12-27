@@ -4,14 +4,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Renamer.Tests.TestSupport;
 
-// A named, shared-cache in-memory SQLite database for the parallel-batch concurrency proofs. A bare
-// Data Source=:memory: database is private to its one connection, so per-worker scopes that each
-// open their own context over one shared connection serialize onto a single SQLite connection and
-// throw "database is locked" the moment two workers query at once. A named Mode=Memory;Cache=Shared
-// database instead lets each context open its own connection to the same database - the production
-// shape (every scope gets its own pooled connection) - so the workers run genuinely in parallel.
-// One kept-open keep-alive connection holds the database alive for the fixture's lifetime; a
-// per-connection busy_timeout makes a writer that briefly contends wait rather than fail.
+// With one shared connection parallel workers fail with "database is locked". A named shared-cache database
+// lets each context open its own, as in Cove. One open connection keeps the database alive, and
+// busy_timeout makes a writer wait instead of fail.
 internal sealed class SharedCacheSqlite : IAsyncDisposable
 {
     private readonly SqliteConnection _keepAlive;
@@ -38,8 +33,6 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
 
     public DbContext NewContext() => CoveContextFactory.NewContext(OpenConnection(), contextOwnsConnection: true);
 
-    // Every context a run resolves has to carry the same interceptor, because the work being
-    // counted is spread over the per-worker scopes.
     public DbContext NewContext(IInterceptor interceptor) =>
         CoveContextFactory.NewContext(OpenConnection(), interceptor: interceptor, contextOwnsConnection: true);
 

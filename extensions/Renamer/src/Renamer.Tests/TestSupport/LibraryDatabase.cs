@@ -9,14 +9,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
 
-// A throwaway SQLite-backed Cove database and the services an extension loads against it. Its
-// contexts are scoped, not a shared singleton, because the paths under test open scopes of their
-// own; the connection is what keeps the one in-memory database alive across them. The journal
-// tables come from Cove's own model under the run-wide data-extension registration, which is the
-// host's own behaviour rather than a fixture-only shortcut. Under SQLite the row-level consequence
-// of getting elevation wrong cannot be reproduced - CoveContext installs its authorization filters
-// only under Npgsql - so the proof available at this tier is the principal at the command, which is
-// the fact those filters consult. Assert on CommandsExecuted, never on a row count.
+// CoveContext adds its permission filters only on PostgreSQL. So a test here checks the principal of each
+// command in CommandsExecuted, never the number of rows. Contexts are scoped, because the code under test
+// opens its own scopes. The connection keeps the database alive.
 internal sealed class LibraryDatabase : IAsyncDisposable
 {
     private readonly SqliteConnection _conn;
@@ -25,17 +20,12 @@ internal sealed class LibraryDatabase : IAsyncDisposable
 
     public FakePrincipalAccessor Principals { get; } = new();
 
-    // Registered as one instance for the fixture, where the host registers the service scoped, so
-    // the asks a run makes across its scopes are observable in one place. Nothing on these paths
-    // reads the service's lifetime.
+    // One instance for every scope, so all questions are seen in one place. Cove registers it scoped.
     public RecordingAuthorizationService Authorization { get; } = new();
 
-    // Principal is null when none was set. Sql is what tells one scope's read from another's: a
-    // body may hold several scopes with different elevation, so "which principal" is only half the
-    // observation.
+    // Principal is null when none was set.
     public readonly record struct ExecutedCommand(PrincipalKind? Principal, string Sql);
 
-    // Every command the contexts executed, oldest first.
     public List<ExecutedCommand> CommandsExecuted { get; } = [];
 
     public static async Task<LibraryDatabase> CreateAsync()
@@ -49,7 +39,6 @@ internal sealed class LibraryDatabase : IAsyncDisposable
     public DbContext NewContext() =>
         CoveContextFactory.NewContext(_conn, Principals, new PrincipalRecorder(Principals, CommandsExecuted));
 
-    // Receives everything the extension logs, when set.
     public ILogger? Log { get; set; }
 
     public IServiceCollection HostServices(params string[] libraryPaths)
@@ -84,9 +73,7 @@ internal sealed class LibraryDatabase : IAsyncDisposable
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
 
-        // A bulk ExecuteDelete/ExecuteUpdate carries no reader, so without this override a statement that
-        // ran under the wrong principal would leave no trace at all - the observation would be silently
-        // incomplete for exactly the writes a background body performs.
+        // ExecuteDelete and ExecuteUpdate use no reader, so without this they would leave no trace.
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
             DbCommand command,
             CommandEventData eventData,

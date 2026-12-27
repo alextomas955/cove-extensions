@@ -17,11 +17,8 @@ using IJobProgress = Cove.Plugins.IJobProgress;
 
 namespace Renamer.Tests.TestSupport;
 
-// The extension over a container of its shipped registrations. Each entry point runs with the
-// services that container gives it, so a test names only the values it is about.
 internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
 {
-    // The journal rows an undo reads per page.
     public int UndoPageSize { get; set; } = CoveRevertJournal.DefaultPageSize;
 
     public Task OnEventAsync(ExtensionEvent evt, CancellationToken ct = default) => extension.OnEventAsync(evt, ct);

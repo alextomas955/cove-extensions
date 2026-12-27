@@ -14,8 +14,7 @@ public sealed class PreviewPurityTests
         new(EntityId: 10, Kind: RenamerFileKind.Video, Title: "My Film", Code: null, StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: files);
 
-    // A folder-template move: the rendered subfolder makes this a Move whose destination folder
-    // ("media/videos/Archive") is not seeded in the fake port, so a get-or-create would mint+record it.
+    // The destination folder is not seeded, so creating it would be recorded.
     private static RenamerOptions MoveOptions() =>
         new() { FilenameTemplate = "$title", FolderTemplate = "Archive" };
 

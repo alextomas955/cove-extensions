@@ -4,7 +4,7 @@ namespace Renamer.Tests.Planner;
 
 public sealed class VolumeClassifierTests
 {
-    // The real mount table's stand-in. The Unix cases need no second drive.
+    // Stands in for the real mount table.
     private static readonly string[] Mounts = ["/", "/mnt/media", "/mnt/media2", "/srv/archive"];
 
     private static void WindowsOnly()
@@ -16,7 +16,6 @@ public sealed class VolumeClassifierTests
     [Theory]
     [InlineData(@"C:\media\a.mkv", @"C:\archive\b.mkv", true)]
     [InlineData(@"C:\media\a.mkv", @"D:\media\a.mkv", false)]
-    // Drive-letter case is ignored on Windows.
     [InlineData(@"C:\x\a.mkv", @"c:\y\b.mkv", true)]
     [InlineData(@"\\server\share\a.mkv", @"\\server\share\b.mkv", true)]
     [InlineData(@"\\server\share\a.mkv", @"C:\a.mkv", false)]
@@ -29,8 +28,8 @@ public sealed class VolumeClassifierTests
     [Theory]
     [InlineData("/mnt/media/a.mkv", "/mnt/media/sub/b.mkv", true)]
     [InlineData("/mnt/media/a.mkv", "/srv/archive/a.mkv", false)]
-    // "/mnt/media2" must not be read as living under "/mnt/media", or a distinct disk would take the
-    // atomic path and skip the free-space and verification spine.
+    // "/mnt/media2" is not under "/mnt/media". Read as one volume, the move would skip the free-space check
+    // and the verify.
     [InlineData("/mnt/media/a.mkv", "/mnt/media2/a.mkv", false)]
     public void OnUnix_TheVolumeIsTheEnclosingMount(string a, string b, bool sameVolume)
     {
@@ -38,12 +37,8 @@ public sealed class VolumeClassifierTests
         Assert.Equal(sameVolume, VolumeClassifier.SameVolume(a, b, Mounts));
     }
 
-    // The key itself, not just the same-volume answer it feeds. It is published: VolumePairDelta
-    // carries it as `from` and `to`, so the panel renders these strings. SameVolume compares two keys
-    // and agrees with itself whatever they spell, which is why the spelling is stated here.
-    // A UNC root carries no trailing separator and a drive root does, which Path.GetPathRoot decides
-    // and this asserts rather than tidies: the key is only ever compared with another key built the
-    // same way, so the asymmetry is harmless, and a reader who "fixes" it changes what the panel shows.
+    // The panel shows this text. A UNC root has no slash at the end and a drive root has one, as
+    // Path.GetPathRoot returns them.
     [Theory]
     [InlineData(@"C:\media\a.mkv", @"C:\")]
     [InlineData(@"c:\media\a.mkv", @"c:\")]
@@ -75,7 +70,7 @@ public sealed class VolumeClassifierTests
         UnixOnly();
         Assert.SkipUnless(Directory.Exists("/dev/shm"), "needs /dev/shm as a second real mount");
 
-        // No mountPoints argument anywhere below - this is the production default path.
+        // No mount table is passed here, as in production.
         Assert.Equal("/dev/shm", VolumeClassifier.VolumeKey("/dev/shm/clip.mkv"));
         Assert.False(
             VolumeClassifier.SameVolume("/tmp/clip.mkv", "/dev/shm/clip.mkv"),

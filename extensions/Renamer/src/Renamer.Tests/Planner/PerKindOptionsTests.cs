@@ -109,7 +109,6 @@ public sealed class PerKindOptionsTests
             },
         };
 
-        // The routing maps reach the resolver through the per-batch lookups, not off the options.
         var lookups = new RouteLookups(
             new Dictionary<int, Destination>(),
             new Dictionary<int, Destination> { [7] = Dest.At(TagRoot, "Manuals") },
