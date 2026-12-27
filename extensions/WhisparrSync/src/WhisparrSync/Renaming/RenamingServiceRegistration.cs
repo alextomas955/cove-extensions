@@ -9,9 +9,6 @@ internal static class RenamingServiceRegistration
     {
         services.AddSingleton<RenamerPresence>();
         services.AddScoped<WhisparrRenaming>();
-
-        // Written by a delivery and read by the worker and a job.
-        services.AddSingleton<RenamerFollowUp>();
         return services;
     }
 }

@@ -23,11 +23,11 @@ internal static class LinkingServiceRegistration
         services.AddScoped<LinkSceneFileJob>();
         services.AddScoped<LinkAddedFilesJob>();
         services.AddScoped<LinkDownloadsJob>();
-        services.AddSingleton<DownloadLinkQueue>();
         services.AddSingleton<AddedFilesLinkQueue>();
 
         // Each is written in one scope and read in another.
         services.AddSingleton<ArrivedScenes>();
+        services.AddSingleton<DownloadsToLink>();
         services.AddSingleton<AddedFilesLinkState>();
         return services;
     }

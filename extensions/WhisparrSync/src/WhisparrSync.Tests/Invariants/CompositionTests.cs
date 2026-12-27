@@ -11,7 +11,6 @@ using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
-using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -49,7 +48,7 @@ public sealed class CompositionTests
     [InlineData(typeof(ProviderPacer))]
     [InlineData(typeof(ArrivedScenes))]
     [InlineData(typeof(AddedFilesLinkState))]
-    [InlineData(typeof(RenamerFollowUp))]
+    [InlineData(typeof(DownloadsToLink))]
     public async Task WhatIsHeldBetweenRequestsIsOneObjectForAllOfThem(Type held)
     {
         await using var host = await WhisparrSyncHost.StartAsync();

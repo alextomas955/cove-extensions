@@ -2,7 +2,10 @@ using Cove.Plugins;
 
 namespace WhisparrSync.Renaming;
 
-/// <summary>Answers whether the Renamer extension is installed and enabled in this Cove.</summary>
+/// <summary>
+/// Answers whether the Renamer extension is installed and enabled in this Cove, and raises the event its
+/// automatic rename acts on.
+/// </summary>
 /// <remarks>
 /// Asks the host's <see cref="ExtensionManager"/>, which is public in the Cove.Plugins package but is
 /// not in Cove's extension guide. The guide's own route between extensions is
@@ -11,7 +14,7 @@ namespace WhisparrSync.Renaming;
 /// manifest dependency does not fit either, because it would make Renamer required.
 /// <para>
 /// The host raises no event when an extension is enabled, disabled or removed, so a caller asks at
-/// each point of use. It changes nothing through the manager.
+/// each point of use.
 /// </para>
 /// </remarks>
 internal sealed class RenamerPresence(ExtensionManager manager)
@@ -26,4 +29,9 @@ internal sealed class RenamerPresence(ExtensionManager manager)
         // Both questions are needed. The manager reports an extension it has never seen as enabled,
         // and it keeps a disabled one registered.
         => manager.GetExtension(RenamerId) is not null && manager.IsEnabled(RenamerId);
+
+    // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
+    // once that rename has, which Cove's own event bus does not tell.
+    public Task RaiseUpdatedAsync(int videoId)
+        => Task.Run(() => manager.DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId)));
 }

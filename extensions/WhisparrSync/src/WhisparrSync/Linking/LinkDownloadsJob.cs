@@ -1,4 +1,5 @@
 using WhisparrSync.Import;
+using WhisparrSync.Renaming;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
@@ -11,13 +12,17 @@ namespace WhisparrSync.Linking;
 // linked still needs its previews. They are noted once every rename has finished, because the scan
 // reads their names when it starts.
 internal sealed class LinkDownloadsJob(
-    SceneLinking linking, ImportFollowUp followUp, VideoDetailsPort videos)
+    SceneLinking linking,
+    DownloadsToLink toLink,
+    RenamerPresence renamer,
+    FollowUpScanCoalescer scan,
+    VideoDetailsPort videos)
 {
     internal const string JobId = "link-new-downloads";
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
-        var downloads = followUp.Renamer.Take();
+        var downloads = toLink.Take();
         var linked = new HashSet<int>();
         var answered = new HashSet<int>();
         var setupIsReady = true;
@@ -39,18 +44,18 @@ internal sealed class LinkDownloadsJob(
                 .ConfigureAwait(false) is null;
             if (setupIsReady)
             {
-                followUp.Renamer.SetupIsReady();
+                toLink.SetupIsReady();
             }
             else
             {
-                followUp.Renamer.WaitForSetup(downloads);
+                toLink.WaitForSetup(downloads);
             }
         }
         finally
         {
             if (setupIsReady && !ct.IsCancellationRequested)
             {
-                followUp.Renamer.Unanswered(
+                toLink.Unanswered(
                     downloads.Where(download => !answered.Contains(download.VideoId)));
             }
 
@@ -62,13 +67,13 @@ internal sealed class LinkDownloadsJob(
                     && !await videos.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                         .ConfigureAwait(false))
                 {
-                    await followUp.Renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
+                    await renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
                 }
             }
 
             foreach (var download in downloads)
             {
-                followUp.Scan.Note(download.FileId);
+                scan.Note(download.FileId);
             }
         }
     }

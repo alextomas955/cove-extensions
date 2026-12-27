@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
+using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -10,7 +11,7 @@ namespace WhisparrSync.Import;
 internal readonly record struct BackstopMark(DateTimeOffset At, long? NewestRecordId);
 
 // Reads the history back to the mark, a page at a time, and takes each import it lists.
-internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILogger<BackstopWalk> log)
+internal sealed class BackstopWalk(ImportCore core, ArrivedScenes arrived, ILogger<BackstopWalk> log)
 {
     // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count
     // would drop history the mark says is unread and then move the mark past it.
@@ -55,7 +56,7 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
             contained += ingested.Contained;
             refused |= ingested.Refused;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
-            performersListed &= await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
+            performersListed &= await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Stopped is { } stopped)
             {
                 return Ended(stopped);

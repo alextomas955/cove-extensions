@@ -25,13 +25,7 @@ internal sealed class ImportCore(
     public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
         => gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
 
-    // Scans what the ingests since the last scan imported. With Renamer active the batch waits its
-    // quiet period instead, so the renames those imports caused run before the scan reads where the
-    // files are.
-    public Task ScanImportedAsync(CancellationToken ct)
-        => followUp.RenamerPresence.IsActive()
-            ? followUp.Scan.FlushIfQuietAsync(library, ct)
-            : followUp.Scan.FlushAsync(library, ct);
+    public Task ScanImportedAsync(CancellationToken ct) => followUp.ScanImportedAsync(library, ct);
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
@@ -281,22 +275,19 @@ internal sealed class ImportCore(
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
-            // after the host committed and before it could be noted. An earlier pass that read the
-            // same record has covered it, except for what waited on the item's details.
-            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.RenamerPresence.IsActive()))
-            {
-                await followUp.StartAsync(
-                        new TakenFile(
-                            holder,
-                            row.FileId,
-                            identity?.RemoteId,
-                            InATree: reading.Candidates.Any(files.IsInsideATree),
-                            MayBeNew: true,
-                            detailsSaved),
-                        library,
-                        ct)
-                    .ConfigureAwait(false);
-            }
+            // after the host committed and before it could be noted.
+            await followUp.StartAsync(
+                    new TakenFile(
+                        holder,
+                        row.FileId,
+                        identity?.RemoteId,
+                        InATree: reading.Candidates.Any(files.IsInsideATree),
+                        MayBeNew: true,
+                        detailsSaved,
+                        FollowedBefore: candidate.ReadByAnEarlierPass),
+                    library,
+                    ct)
+                .ConfigureAwait(false);
 
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.InLibrary;
@@ -377,7 +368,7 @@ internal sealed class ImportCore(
 
         if (!string.IsNullOrWhiteSpace(candidate.RemoteId))
         {
-            followUp.Arrived.Note(candidate.RemoteId);
+            followUp.NoteScene(candidate.RemoteId);
         }
     }
 
