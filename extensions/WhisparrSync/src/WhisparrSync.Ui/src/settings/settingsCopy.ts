@@ -10,11 +10,7 @@ export function listWithAnd(items: readonly string[]): string {
 
 const SELECT_CHECK_AGAIN_ABOVE = "Select Check again above.";
 
-/**
- * `sentence`, followed by where to try again.
- *
- * @param offered whether the page has a Check again control
- */
+/** `sentence`, followed by where to try again if the page offers a Check again control. */
 export function thenCheckAgain(sentence: string, offered: boolean): string {
   return offered ? `${sentence} ${SELECT_CHECK_AGAIN_ABOVE}` : sentence;
 }
@@ -157,7 +153,6 @@ export const SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS =
 
 export const SETTINGS_SAVED = "Settings saved.";
 
-/** What a save left out, because it was chosen from the profiles of the Whisparr stored before. */
 export const QUALITY_PROFILE_NOT_SAVED =
   "The quality profile was not saved, because the Whisparr address changed. Choose it again.";
 
@@ -236,7 +231,6 @@ export const WIDGET_NO_IMPORT = "None yet";
 
 export const WIDGET_OPEN_SETTINGS = "Open settings";
 
-/** @param field the field's own label */
 export function fullAddressNeeded(field: string): string {
   return `Enter the full ${field}, with http:// or https://.`;
 }
@@ -246,11 +240,7 @@ const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[
 /** The reasons whose sentence names the address, which `connectionFailure` words. */
 export type AddressFailureReason = "unreachable" | "notWhisparr";
 
-/**
- * Worded the same for the connection test and for the stored setup check.
- *
- * @param address the address Cove tried
- */
+/** Worded the same for the connection test and for the stored setup check. */
 export function connectionFailure(reason: AddressFailureReason, address: string): string {
   switch (reason) {
     case "unreachable":

@@ -39,7 +39,6 @@ export const LIBRARY_PATHS_ONLY_IF_USED = "Set a path only if Whisparr uses this
 export const LIBRARY_PATHS_NONE_IN_COVE =
   "Cove has no library path. Add one in Settings → Library → Paths & Storage.";
 
-/** Whisparr has none of the library paths, which a setup check reports as failed. */
 export const LIBRARY_PATHS_NONE_FOUND = "None found in Whisparr. Finish the setup above.";
 
 export function libraryPathsNeedAPath(count: number): string {
@@ -98,7 +97,6 @@ export const FOLDER_AGREEMENT_NEEDS_A_VIDEO = "Needs a scanned video";
 export const FOLDER_NOTHING_RESOLVED =
   "Cove did not find this folder in Whisparr. Enter its path so that Cove can link these files.";
 
-/** Several candidates held one, so which of them the folder means was not settled. */
 export const FOLDER_MORE_THAN_ONE_RESOLVED =
   "Cove found this folder at more than one path in Whisparr. Enter the right one.";
 

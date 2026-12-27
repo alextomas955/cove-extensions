@@ -1,6 +1,4 @@
-/**
- * What the sync section's confirmation covers, and why its sync control cannot be pressed.
- */
+/** What the sync section's confirmation covers, and why its sync control cannot be pressed. */
 import type { SyncPreviewView } from "../../wire";
 import {
   SYNC_ALSO_MONITORS_EACH,

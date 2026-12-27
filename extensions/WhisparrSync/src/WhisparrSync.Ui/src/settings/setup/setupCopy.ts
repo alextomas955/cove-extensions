@@ -17,11 +17,7 @@ export function connectedInstanceSentence(version: string | null, address: strin
   return version === null ? `Whisparr at ${address}.` : `Whisparr ${version} at ${address}.`;
 }
 
-/**
- * Other requests to Whisparr do not move this time, so the sentence names the test.
- *
- * @param when how long ago it answered, as the page words an age
- */
+/** Other requests to Whisparr do not move this time, so the sentence names the test. */
 export function lastReachableSentence(when: string): string {
   return `Last successful connection test: ${when}.`;
 }

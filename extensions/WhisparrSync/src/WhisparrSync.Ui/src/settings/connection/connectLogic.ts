@@ -1,6 +1,4 @@
-/**
- * Pure rules for the connect surface: why a test cannot be pressed, and what the last one says.
- */
+/** Pure rules for the connect surface: why a test cannot be pressed, and what the last one says. */
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { KEY_REFUSED } from "../../common/ui/copy";

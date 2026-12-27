@@ -67,7 +67,6 @@ export function connectTestingSentence(address: string): string {
   return `Cove is testing ${address}.`;
 }
 
-/** The test itself never ran, which says nothing about the instance. */
 export const CONNECT_TEST_DID_NOT_RUN = "Cove could not run the test. Try again.";
 
 export function connectedSentence(version: string | null): string {

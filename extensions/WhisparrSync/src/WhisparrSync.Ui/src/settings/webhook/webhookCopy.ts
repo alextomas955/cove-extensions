@@ -30,7 +30,6 @@ export const WEBHOOK_TRY = "Try this address";
 
 export const WEBHOOK_BY_HAND_TITLE = "Add the webhook in Whisparr yourself";
 
-/** The full webhook URL to paste into Whisparr, in Whisparr's own field name. */
 export const WEBHOOK_URL = "Webhook URL";
 
 export const WEBHOOK_COPY = "Copy URL";
@@ -58,7 +57,6 @@ export const WEBHOOK_CLIPBOARD_NOT_REACHED =
 export const WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED =
   "Cove could not copy. Select the value and copy it yourself.";
 
-/** Nothing was sent to Whisparr. */
 export const WEBHOOK_REGISTRATION_FAILED = "Cove could not register the webhook. Try again.";
 
 /** What stopped a registration, where no words of Whisparr's own belong to it. */
@@ -74,8 +72,6 @@ export const WEBHOOK_NOT_REGISTERED: Record<Exclude<RegistrationRefusalKind, "re
 };
 
 /**
- * Whisparr answered and declined.
- *
  * @param said Whisparr's own words, or null where it gave none
  * @param keepsEarlierWebhook whether the webhook it had goes on delivering
  */
@@ -100,11 +96,7 @@ export const CALLBACK_NOT_REGISTERED = "Whisparr does not have Cove's import web
 
 export const CALLBACK_REGISTERED_WITH_NO_EVENTS = "No import yet.";
 
-/**
- * Whisparr's own test of the address is not an import and does not count.
- *
- * @param when how long ago it arrived, as the page words an age
- */
+/** Whisparr's own test of the address is not an import and does not count. */
 export function callbackLastImportSentence(when: string): string {
   return `Last import: ${when}.`;
 }

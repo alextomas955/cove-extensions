@@ -21,7 +21,6 @@ export const IMPORT_TRYING_AGAIN = "Trying again";
 /** The import ran again for this file and refused it again. Its group's heading says why. */
 export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import this file.";
 
-/** The import ran again and was held: Cove has no metadata server for Whisparr's source. */
 export const IMPORT_TRIED_AGAIN_HELD =
   "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.";
 

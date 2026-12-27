@@ -52,7 +52,6 @@ export const SYNC_COUNTED_BEFORE_LAST_SYNC = "These figures are from before the 
 
 export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try again.";
 
-/** The count a sync takes when it ends, when that count did not finish. */
 export const SYNC_RECOUNT_DID_NOT_FINISH =
   "Cove could not count again after the sync. Select Count again.";
 
@@ -63,12 +62,9 @@ export const SYNC_LIBRARY = "Sync library to Whisparr";
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
   "Adds the scenes you have to Whisparr and links your files to them, so Whisparr does not show them as missing.";
 
-/** The monitor choice, made at press time rather than stored. */
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
-/**
- * A run adds scenes and then links files, so there is nothing left only once both are done.
- */
+/** A run adds scenes and then links files, so there is nothing left only once both are done. */
 export const SYNC_NOTHING_LEFT_TO_SYNC =
   "Every identified scene in your library is already in Whisparr, with a file.";
 
@@ -109,13 +105,7 @@ export function syncOffersScenes(adds: number, alreadyThere: number): string {
     : `${added} ${linked} and to the ${groupThousands(alreadyThere)} already there`;
 }
 
-/**
- * What the confirmation says about the entries the run passes over, where the count found any.
- *
- * Follows what the run covers rather than standing alone, so it opens on a comma.
- *
- * @param source the source the count was read in
- */
+/** Follows what the run covers rather than standing alone, so it opens on a comma. */
 export function syncSkips(count: number, source: MetadataSource): string {
   return `, skipping ${groupThousands(count)} with no ${SOURCE_NAME[source]} ID`;
 }
