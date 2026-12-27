@@ -33,7 +33,8 @@ npm run format:cs
 ```
 
 [Format and lint](https://alextomas955.github.io/cove-extensions/contributing/development#format-and-lint)
-says why, and each extension's `README.md` has its own test commands.
+says why. [Testing](https://alextomas955.github.io/cove-extensions/contributing/testing) has the test
+commands.
 
 ## Add an extension
 
