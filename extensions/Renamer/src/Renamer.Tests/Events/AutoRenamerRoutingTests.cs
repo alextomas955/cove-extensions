@@ -17,6 +17,7 @@ public sealed class AutoRenamerRoutingTests
             string srcFolder = Path.Combine(dir.Root, "incoming");
             string destRoot = Path.Combine(dir.Root, "sorted");
             Directory.CreateDirectory(srcFolder);
+            Directory.CreateDirectory(destRoot);
 
             string srcPathFwd = srcFolder.Replace('\\', '/');
             string destRootFwd = destRoot.Replace('\\', '/');
@@ -68,6 +69,7 @@ public sealed class AutoRenamerRoutingTests
             string srcFolder = Path.Combine(dir.Root, "incoming");
             string defaultRoot = Path.Combine(dir.Root, "overflow");
             Directory.CreateDirectory(srcFolder);
+            Directory.CreateDirectory(defaultRoot);
 
             string srcPathFwd = srcFolder.Replace('\\', '/');
             string defaultRootFwd = defaultRoot.Replace('\\', '/');

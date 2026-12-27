@@ -26,10 +26,6 @@ public sealed class PreviewEndpointTests
         return ext;
     }
 
-    // A fictional destination root on a different drive than the temp source, so routing anchors on a
-    // distinct root; only the source needs to exist on disk, because preview probes the source.
-    private static string PathRoot => OperatingSystem.IsWindows() ? @"F:\by-source" : "/mnt/by-source";
-
     private static string SrcRoot =>
         OperatingSystem.IsWindows() ? @"C:\library\incoming" : "/srv/library/incoming";
 
@@ -169,9 +165,10 @@ public sealed class PreviewEndpointTests
     [Fact]
     public async Task PreviewAsync_RoutedItem_ReportsTheRoutedDestination_AndMutatesNothing()
     {
-        // The source lives in a real temp dir so preview's on-disk source probe finds it: a gone
-        // source would be SkipMissingSource, not the routed Move asserted below.
+        // Both ends live in real temp dirs, because preview looks for them on disk: a gone source or
+        // destination root would be a skip, not the routed Move asserted below.
         using var srcDir = new TempDir();
+        using var destDir = new TempDir();
         var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
         try
         {
@@ -182,7 +179,7 @@ public sealed class PreviewEndpointTests
             var before = await ExecutorTestSeed.ReadFileAsync(db, fileId);
 
             // An exact source-path rule and an allowed destination root, so a preview that reads the
-            // saved routes anchors the move on PathRoot.
+            // saved routes anchors the move on that root.
             var options = new RenamerOptions
             {
                 FilenameTemplate = "$title",
@@ -191,19 +188,19 @@ public sealed class PreviewEndpointTests
                 [
                     new PathDestinationRule
                     {
-                        Pattern = srcFolder, Dest = Dest.At(PathRoot, "Sorted"), IsRegex = false,
+                        Pattern = srcFolder, Dest = Dest.At(destDir.Root, "Sorted"), IsRegex = false,
                     },
                 ],
             };
 
             var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
-                db, options, srcFolder, PathRoot);
+                db, options, srcFolder, destDir.Root);
 
             var response = await PreviewVideoAsync(ext, db, videoId);
             var item = Assert.Single(response.Items);
 
             Assert.Equal(RenamerStatus.Move, item.Status);
-            Assert.Equal(Fwd(PathRoot), item.ResolvedDestinationRoot);
+            Assert.Equal(Fwd(destDir.Root), item.ResolvedDestinationRoot);
             Assert.Equal("SourcePath:exact", item.MatchedRule);
 
             await AssertFileUnchangedAsync(db, fileId, before);

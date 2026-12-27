@@ -392,6 +392,9 @@ public class CoveRenamerDataPort : IRenamerDataPort
         return Task.FromResult(File.Exists(PathOps.ToNative(fullPath)));
     }
 
+    public Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default)
+        => Task.FromResult(Directory.Exists(PathOps.ToNative(folderPath)));
+
     // Creates and saves a folder row when the path has none.
     private async Task<Folder> GetOrCreateFolderAsync(string folderPath, CancellationToken ct = default)
     {

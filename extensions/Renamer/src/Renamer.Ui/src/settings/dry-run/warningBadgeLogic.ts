@@ -34,10 +34,7 @@ const STATUS_BADGES: Record<RenamerStatus, Badge | null> = {
   skipMissingSource: { label: "File missing on disk", variant: "amber" },
   failed: { label: "Failed and rolled back", variant: "red" },
   skipUnanchored: { label: "File is outside your Cove library", variant: "amber" },
-  skipRootMissing: {
-    label: "The rule's destination is no longer a library path",
-    variant: "amber",
-  },
+  skipRootMissing: { label: "The rule's destination folder is not available", variant: "amber" },
   skipNotAllowed: { label: "Destination outside its own root", variant: "amber" },
   skipTooLong: { label: "Path too long", variant: "amber" },
   skipPermissionDenied: { label: "Permission denied", variant: "amber" },

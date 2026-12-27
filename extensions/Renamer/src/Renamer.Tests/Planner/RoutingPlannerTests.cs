@@ -338,6 +338,28 @@ public sealed class RoutingPlannerTests
     }
 
     [Fact]
+    public async Task ChosenRootNotOnDisk_IsSkipRootMissing_ForEveryFile()
+    {
+        var port = Port(SrcRoot, StudioRoot);
+        port.MissingFolders.Add(StudioRoot);
+        port.SeedEntity(Entity(
+            VideoFile(1, "a.mkv", SrcRoot),
+            VideoFile(2, "b.mkv", SrcRoot)) with
+        { StudioId = 42, TagRefs = [] });
+        var lk = Lookups(studio: new Dictionary<int, Destination> { [42] = Dest.At(StudioRoot) });
+
+        var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, 10, MoveOptions(), lk, default);
+
+        Assert.Equal(2, plan.Items.Count);
+        Assert.All(plan.Items, item =>
+        {
+            Assert.Equal(RenamerStatus.SkipRootMissing, item.Status);
+            Assert.Equal(item.OldFullPath, item.NewFullPath);
+            Assert.Contains("is not there now", item.Reason);
+        });
+    }
+
+    [Fact]
     public async Task Excluded_ProducesSkipExcluded_ForEveryFile_NotSkipGated()
     {
         var port = Port(SrcRoot);

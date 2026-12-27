@@ -31,7 +31,7 @@ const SKIP_REASONS: Record<RenamerStatus, string | null> = {
   skipRuleTimedOut: "a regex rule timed out",
   skipMissingSource: "missing on disk",
   skipUnanchored: "outside your Cove library",
-  skipRootMissing: "destination is no longer a library path",
+  skipRootMissing: "destination folder is not available",
   skipNotAllowed: "destination outside its own root",
   skipTooLong: "path too long",
   // The executor produces this one at move time, past this gate, so no preview item carries it. The

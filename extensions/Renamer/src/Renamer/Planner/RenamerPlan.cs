@@ -57,9 +57,10 @@ public enum RenamerStatus
     // lies under none of them. Fixed by adding the folder to Cove's library.
     SkipUnanchored,
 
-    // Planner-only: the destination's chosen root is no longer one of Cove's library paths. The item is
-    // skipped rather than sent to the default destination, which would relocate files in bulk because
-    // of an unrelated edit in Cove's settings. Fixed by re-picking the root in Renamer.
+    // Planner-only: the destination's chosen root is no longer one of Cove's library paths, or its folder
+    // is not on disk now. The item is skipped rather than sent to the default destination, which would
+    // relocate files in bulk because of an unrelated edit in Cove's settings. Fixed by re-picking the
+    // root in Renamer, or by connecting its drive.
     SkipRootMissing,
 
     // Planner-only: the rendered destination lies outside the area the configuration permits writing

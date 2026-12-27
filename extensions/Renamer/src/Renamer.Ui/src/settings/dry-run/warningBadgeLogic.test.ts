@@ -24,7 +24,7 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   skipMissingSource: "File missing on disk",
   failed: "Failed and rolled back",
   skipUnanchored: "File is outside your Cove library",
-  skipRootMissing: "The rule's destination is no longer a library path",
+  skipRootMissing: "The rule's destination folder is not available",
   skipNotAllowed: "Destination outside its own root",
   skipTooLong: "Path too long",
   skipPermissionDenied: "Permission denied",

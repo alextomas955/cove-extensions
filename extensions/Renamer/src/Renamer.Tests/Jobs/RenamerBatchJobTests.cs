@@ -70,6 +70,33 @@ public sealed class RenamerBatchJobTests
     }
 
     [Fact]
+    public async Task ADestinationWhoseDriveIsNotConnected_IsNotCreated_AndTheFileStays()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string source = Path.Combine(dir.Root, "source");
+            string unmounted = Path.Combine(dir.Root, "unmounted");
+            Directory.CreateDirectory(source);
+            var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, source, "raw.mkv", "My Film");
+            File.WriteAllText(Path.Combine(source, "raw.mkv"), "bytes");
+
+            var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+                db, new RenamerOptions { FilenameTemplate = "$title", FolderRoot = unmounted }, source, unmounted);
+            await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
+
+            Assert.True(File.Exists(Path.Combine(source, "raw.mkv")));
+            Assert.False(Directory.Exists(unmounted));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task TwoRowsNamingOneSourceFile_RenameNeither_LeaveTheFileAlone()
     {
         using var dir = new TempDir();

@@ -95,6 +95,20 @@ public sealed class RenamerPlanner
             return new RenamerPlan(entity.EntityId, entity.Kind, orphaned);
         }
 
+        // A move creates every missing folder above its target. For a drive that is not connected that
+        // would make the library folder on the system disk and fill it, and the files would be hidden once
+        // the drive is back. An empty mount-point folder still passes this check.
+        if (destination.Root.Length > 0 && !await _port.FolderExistsAsync(destination.Root, ct))
+        {
+            var unavailable = entity.Files
+                .Select(f => SkipItem(
+                    f, RenamerStatus.SkipRootMissing,
+                    $"skipped: the destination root '{destination.Root}' chosen for rule "
+                        + $"'{route.MatchedRule}' is not there now - its drive may not be connected"))
+                .ToList();
+            return new RenamerPlan(entity.EntityId, entity.Kind, unavailable);
+        }
+
         // The resolved template is substituted into the options so every downstream consumer reads the
         // one effective value of FolderTemplate.
         var effective = options with { FolderTemplate = destination.Template };
