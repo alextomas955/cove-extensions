@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -45,25 +44,15 @@ internal static class SetupEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
-    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
-        ICurrentPrincipalAccessor principal,
-        SetupReadingHold hold,
-        CancellationToken ct)
-        => RoutePermissions.MayRead(principal)
-            ? TypedResults.Ok((await hold.ReadAsync(ct).ConfigureAwait(false)).View)
-            : new ForbiddenProblem();
+    private static async Task<Ok<SetupCheckView>> ReadSetupAsync(
+        SetupReadingHold hold, CancellationToken ct)
+        => TypedResults.Ok((await hold.ReadAsync(ct).ConfigureAwait(false)).View);
 
-    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
-        ICurrentPrincipalAccessor principal,
+    private static async Task<Ok<SetupCheckView>> CheckSetupAsync(
         WhisparrRenaming renaming,
         SetupReadingHold hold,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         // The connection check comes first, so an instance that does not answer is waited for once.
         var view = (await hold.FreshAsync(ct).ConfigureAwait(false)).View;
         var connected = view.Items.Any(item =>
@@ -74,17 +63,11 @@ internal static class SetupEndpoints
                 : view);
     }
 
-    private static async Task<Results<Ok<RenamingActionResult>, ForbiddenProblem>> ActOnRenamingAsync(
+    private static async Task<Ok<RenamingActionResult>> ActOnRenamingAsync(
         RenamingActionRequest request,
-        ICurrentPrincipalAccessor principal,
         WhisparrRenaming renaming,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         return TypedResults.Ok(await (request.Action switch
@@ -96,20 +79,14 @@ internal static class SetupEndpoints
         }).ConfigureAwait(false));
     }
 
-    private static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
+    private static async Task<Ok<SetupSettingResult>> ChangeSetupSettingAsync(
         SetupSettingRequest request,
-        ICurrentPrincipalAccessor principal,
         WhisparrTargets targets,
         SerialGate<SettingChange> gate,
         SetupReadingHold hold,
         ILogger<SettingChange> log,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         var change = SettingChange.MediaManagement(
@@ -120,11 +97,7 @@ internal static class SetupEndpoints
                 : SettingChangeOutcome.NotAnswered));
     }
 
-    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
-        ICurrentPrincipalAccessor principal,
-        SetupReadingHold hold,
-        CancellationToken ct)
-        => RoutePermissions.MayRead(principal)
-            ? TypedResults.Ok((await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View)
-            : new ForbiddenProblem();
+    private static async Task<Ok<SetupCheckView>> ReadSetupAgainAsync(
+        SetupReadingHold hold, CancellationToken ct)
+        => TypedResults.Ok((await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View);
 }

@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
@@ -29,40 +28,37 @@ internal sealed class MonitoringEndpoints(
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/entity/{kind}/{coveId}/monitoring",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
-             MonitoringEndpoints routes, CancellationToken ct)
-                => routes.ReadAsync(route, principal, ct))
+            ([AsParameters] EntityRoute route, MonitoringEndpoints routes, CancellationToken ct)
+                => routes.ReadAsync(route, ct))
             .WithName("WhisparrSyncGetMonitoring")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapPost("/entity/{kind}/{coveId}/monitor",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, MonitoringEndpoints routes, CancellationToken ct)
-                => routes.MonitorAsync(route, request, principal, ct))
+             MonitoringEndpoints routes, CancellationToken ct)
+                => routes.MonitorAsync(route, request, ct))
             .WithName("WhisparrSyncMonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/unmonitor",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
-             MonitoringEndpoints routes, CancellationToken ct)
-                => routes.UnmonitorAsync(route, principal, ct))
+            ([AsParameters] EntityRoute route, MonitoringEndpoints routes, CancellationToken ct)
+                => routes.UnmonitorAsync(route, ct))
             .WithName("WhisparrSyncUnmonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/search-all-monitored",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
-             MonitoringEndpoints routes, CancellationToken ct)
-                => routes.SearchAllMonitoredAsync(route, principal, ct))
+            ([AsParameters] EntityRoute route, MonitoringEndpoints routes, CancellationToken ct)
+                => routes.SearchAllMonitoredAsync(route, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/scope",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, MonitoringEndpoints routes, CancellationToken ct)
-                => routes.SetScopeAsync(route, request, principal, ct))
+             MonitoringEndpoints routes, CancellationToken ct)
+                => routes.SetScopeAsync(route, request, ct))
             .WithName("WhisparrSyncSetMonitorScope")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -70,20 +66,10 @@ internal sealed class MonitoringEndpoints(
 
     // Live on every read, holding nothing: no cache and no stored per-entity row, which would be a
     // table growing with the library.
-    //
-    // The read tier, checked before the store, so a principal without it causes no read.
-    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        ReadAsync(
-            EntityRoute route,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
+        ReadAsync(EntityRoute route, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
@@ -102,25 +88,16 @@ internal sealed class MonitoringEndpoints(
     }
 
     // The body carries a scope and nothing else: the entity comes from the stored identity row, so
-    // an identifier in the body reaches nothing. The gate is checked before the body is read.
+    // an identifier in the body reaches nothing.
     //
     // Order: identity, so a refusal costs no request; then the entity, because one the instance
     // holds keeps its own add defaults and reading them would invite sending them over a user's
     // values; then the defaults. An accepted monitor enqueues the linking job rather than
     // awaiting it, which would make the click as long as the entity.
-    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        MonitorAsync(
-            EntityRoute route,
-            MonitorEntityRequest request,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
+        MonitorAsync(EntityRoute route, MonitorEntityRequest request, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         ArgumentNullException.ThrowIfNull(request);
 
@@ -162,18 +139,10 @@ internal sealed class MonitoringEndpoints(
     // Setting the flag false governs what a later catalogue addition does and retracts nothing
     // already wanted. An entity the instance does not hold is already not monitored, so that answers
     // the current state rather than a refusal and nothing is sent.
-    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        UnmonitorAsync(
-            EntityRoute route,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
+        UnmonitorAsync(EntityRoute route, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
@@ -194,18 +163,10 @@ internal sealed class MonitoringEndpoints(
     // default; the entity comes from the route segment and the instance's id from the stored
     // identity row. The entity is read first, so one the instance does not hold refuses instead of
     // sending.
-    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        SearchAllMonitoredAsync(
-            EntityRoute route,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
+        SearchAllMonitoredAsync(EntityRoute route, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
@@ -249,19 +210,10 @@ internal sealed class MonitoringEndpoints(
     //
     // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
     // starts, because the instance leaves the scenes it already lists unmonitored either way.
-    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        SetScopeAsync(
-            EntityRoute route,
-            MonitorEntityRequest request,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
+        SetScopeAsync(EntityRoute route, MonitorEntityRequest request, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         ArgumentNullException.ThrowIfNull(request);
 

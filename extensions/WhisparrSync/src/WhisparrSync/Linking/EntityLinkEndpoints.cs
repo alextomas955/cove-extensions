@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -29,21 +28,15 @@ internal static class EntityLinkEndpoints
     // the identity from stored rows, so a caller supplies nothing the outbound request carries.
     // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
     // an entity's folder set.
-    private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest>>
         LinkEntityFilesAsync(
             [AsParameters] EntityRoute route,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             EntityIdentityPort identities,
             EntityJobs jobs,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {

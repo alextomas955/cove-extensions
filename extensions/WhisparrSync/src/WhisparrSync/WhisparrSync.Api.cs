@@ -24,11 +24,7 @@ public sealed partial class WhisparrSync
     // captures nothing, so it would change with the process that emits the wire document.
     private const string WireTag = "WhisparrSync";
 
-    /// <summary>Registers every endpoint, each declaring the gate its own handler re-checks.</summary>
-    /// <remarks>
-    /// The host enforces and audits each declaration before the handler runs, and each handler checks
-    /// the same array again.
-    /// </remarks>
+    /// <summary>Registers every endpoint, each declaring the permission Cove enforces for it.</summary>
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);

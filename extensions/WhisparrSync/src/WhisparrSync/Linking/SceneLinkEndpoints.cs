@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -28,21 +27,15 @@ internal static class SceneLinkEndpoints
 
     // The identifier is resolved here, in the caller's own scope, so a scene the caller cannot see
     // starts no run. The run itself acts as System.
-    private static async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest>>
         LinkSceneFileAsync(
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneReader scenes,
             LibraryCardIdentityPort sceneCards,
             JobQueue jobs,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();

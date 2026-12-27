@@ -12,8 +12,7 @@ namespace WhisparrSync.Setup;
 /// <summary>Refuses a route that changes Whisparr until the setup reading is ready.</summary>
 /// <remarks>
 /// A filter rather than a step in each handler, so a route is gated by one line beside its
-/// permission declaration. The host enforces the permission before the filter runs; the handler
-/// still checks the principal itself.
+/// permission declaration. The host enforces the permission before the filter runs.
 /// </remarks>
 internal static class SetupGate
 {

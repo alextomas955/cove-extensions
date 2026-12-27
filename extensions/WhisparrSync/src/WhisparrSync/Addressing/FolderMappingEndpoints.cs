@@ -32,35 +32,26 @@ internal static class FolderMappingEndpoints
             .DropsSetupReading();
     }
 
-    private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
-        ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
-                scopes,
-                services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
-                .ConfigureAwait(false))
-            : new ForbiddenProblem();
+    private static async Task<Ok<FolderAgreementView>> ReadFolderMappingsAsync(
+        IExtensionServiceScopeFactory scopes, CancellationToken ct)
+        => TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
+            scopes,
+            services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
+            .ConfigureAwait(false));
 
     // A typed mapping is stored only where the probe found the library's own sample file at the
     // size the library holds. A path taken on trust would attach the wrong file to a scene with
     // nothing downstream to reveal it. A save that resolved also clears that root's stored
     // refusal, so the next run does not report a refusal that no longer holds.
-    private static async Task<Results<Ok<FolderMappingSaveResult>, ForbiddenProblem>>
+    private static async Task<Ok<FolderMappingSaveResult>>
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             OptionsWriter options,
             LibraryRoots libraryRoots,
             FolderAddressPort addressing,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be

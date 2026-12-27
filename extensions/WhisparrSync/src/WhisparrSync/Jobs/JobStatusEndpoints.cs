@@ -1,6 +1,5 @@
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,14 +21,9 @@ internal static class JobStatusEndpoints
 
     // Cove's own job route is in no wire document here, so a poller would have no generated type or
     // client for it, and it also answers for jobs this extension did not start.
-    private static Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
+    private static Results<Ok<BulkJobStatus>, NotFound> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         // A job the caller may not read is answered not found, not forbidden: forbidden would confirm
         // the id names a real job, which is what the host's own route withholds.
         return ReadableJob(jobId, principal, jobs, extension) is { } job

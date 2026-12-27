@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -27,21 +26,15 @@ internal static class LibraryStatusEndpoints
 
     // One row per requested identifier, in the order requested. The row count is the caller's and
     // never the library's.
-    private static async Task<Results<Ok<LibraryStatusView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<LibraryStatusView>, BadRequest>>
         ReadLibraryStatusAsync(
             string kind,
             LibraryStatusRequest request,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             LibraryStatusPort cards,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (!RouteInput.TryReadKind<LibraryCardKind>(kind, out var card)
             || request is not { CoveIds.Count: > 0 }
             || request.CoveIds.Any(coveId => coveId < 1))

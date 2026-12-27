@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -23,14 +22,9 @@ internal static class ActivityEndpoints
 
     // The instance's queue status answers counts rather than rows, so the read stays one small
     // object however long the queue is.
-    private static async Task<Results<Ok<WhisparrActivityView>, ForbiddenProblem>> ReadActivityAsync(
-        ICurrentPrincipalAccessor principal, OptionsStore options, WhisparrTargets targets, CancellationToken ct)
+    private static async Task<Ok<WhisparrActivityView>> ReadActivityAsync(
+        OptionsStore options, WhisparrTargets targets, CancellationToken ct)
     {
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var lastImport = stored.Connection?.LastImportAtUtc;
 

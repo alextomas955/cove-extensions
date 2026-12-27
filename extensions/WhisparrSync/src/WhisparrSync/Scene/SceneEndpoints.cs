@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -35,9 +34,8 @@ internal static class SceneEndpoints
     private static void MapAction(
         IEndpointRouteBuilder endpoints, string action, string name, SceneBatchVerb verb)
         => endpoints.MapPost("/scene/{coveId}/" + action,
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneActions actions, CancellationToken ct)
-                => ActAsync(verb, coveId, principal, targets, actions, ct))
+            (int coveId, WhisparrTargets targets, SceneActions actions, CancellationToken ct)
+                => ActAsync(verb, coveId, targets, actions, ct))
             .WithName(name)
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -46,20 +44,14 @@ internal static class SceneEndpoints
     // The exclusion list is read as well as the scene, because the state vocabulary tests exclusion
     // first: an unread list would let an excluded scene read as monitored, so a list that answered
     // nothing refuses the whole read.
-    private static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneDetailView>, BadRequest>>
         SceneDetailAsync(
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneReader scenes,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();
@@ -101,20 +93,14 @@ internal static class SceneEndpoints
         });
     }
 
-    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest>>
         ActAsync(
             SceneBatchVerb verb,
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneActions actions,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();

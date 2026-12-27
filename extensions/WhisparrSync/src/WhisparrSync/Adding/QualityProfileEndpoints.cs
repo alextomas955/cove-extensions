@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -20,14 +19,9 @@ internal static class QualityProfileEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
     // An instance the held setup reading calls unreachable is not asked.
-    private static async Task<Results<Ok<QualityProfilesView>, ForbiddenProblem>> ReadAsync(
-        ICurrentPrincipalAccessor principal, WhisparrTargets targets, SetupReadingHold setup, CancellationToken ct)
+    private static async Task<Ok<QualityProfilesView>> ReadAsync(
+        WhisparrTargets targets, SetupReadingHold setup, CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var instance = await targets.ClientAsync(ct).ConfigureAwait(false);
         var profiles = instance is null || setup.UnreachableAt(instance.Binding.BaseAddress.ToString())
             ? null

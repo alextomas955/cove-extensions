@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -28,21 +27,15 @@ internal static class AddMyScenesEndpoints
     // Takes no body: the entity comes from the route and every outbound value is read from the
     // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
     // caller holds a request thread for the length of an entity's catalogue.
-    private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest>>
         EnqueueAsync(
             [AsParameters] EntityRoute route,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             AddMyScenesAimReader aims,
             EntityJobs jobs,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {

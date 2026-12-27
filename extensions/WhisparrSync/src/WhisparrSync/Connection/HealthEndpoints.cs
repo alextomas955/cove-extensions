@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,14 +21,9 @@ internal static class HealthEndpoints
 
     // Nothing is cached: the instance re-runs its checks on its own schedule, and the page states
     // what it reports at the moment of the read.
-    private static async Task<Results<Ok<WhisparrHealthView>, ForbiddenProblem>> ReadHealthAsync(
-        ICurrentPrincipalAccessor principal, WhisparrTargets targets, CancellationToken ct)
+    private static async Task<Ok<WhisparrHealthView>> ReadHealthAsync(
+        WhisparrTargets targets, CancellationToken ct)
     {
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return TypedResults.Ok(new WhisparrHealthView(HealthReadOutcome.NoInstanceConnected, []));

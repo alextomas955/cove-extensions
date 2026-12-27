@@ -24,16 +24,11 @@ internal static class SceneBatchEndpoints
     }
 
     // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
-    private static Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
+    private static Results<Accepted<JobEnqueued>, BadRequestProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
         ICurrentPrincipalAccessor principal,
         JobQueue jobs)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.EntityType != SelectionInput.VideosType)

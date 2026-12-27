@@ -23,16 +23,11 @@ internal static class MonitoringBulkEndpoints
             .RequiresSetup();
     }
 
-    private static Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
+    private static Results<Accepted<JobEnqueued>, BadRequestProblem> BulkMonitorEnqueue(
         MonitorBulkRequest request,
         ICurrentPrincipalAccessor principal,
         JobQueue jobs)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         if (!TryParseSelectionType(request.EntityType, out var kind))

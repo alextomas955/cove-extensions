@@ -26,26 +26,30 @@ test.describe.configure({ mode: "default" });
 // callback into the library. `ci.yml` selects them with `--grep @smoke` on the newest-GA leg, where
 // the subject is the host. A test whose answer comes from Whisparr does not belong in the selection.
 test(
-  "the host admits a caller to the read tier and refuses it the configure tier",
+  "the host admits a caller to the tier its permission names and refuses it the other",
   { tag: "@smoke" },
   async ({ harness }) => {
     const anonymous = createApiClient(() => harness.baseUrl);
     expect((await anonymous.get(ACCESS_ROUTE)).status).toBe(401);
 
-    const reader = await harness.createRestrictedUser({
-      username: "e2e-read-tier",
-      roleName: "e2e-read-tier",
-      permissions: ["videos.read"],
-    });
-    const asReader = createApiClient(() => harness.baseUrl, reader.token);
+    for (const [tier, permission, admittedTo, refusedAt, missing] of [
+      ["read", "videos.read", ACCESS_ROUTE, SETTINGS_ROUTE, "extensions.configure"],
+      ["configure", "extensions.configure", SETTINGS_ROUTE, ACCESS_ROUTE, "videos.read"],
+    ]) {
+      const { token } = await harness.createRestrictedUser({
+        username: `e2e-${tier}-tier`,
+        roleName: `e2e-${tier}-tier`,
+        permissions: [permission],
+      });
+      const caller = createApiClient(() => harness.baseUrl, token);
 
-    const admitted = await asReader.get(ACCESS_ROUTE);
-    expect(admitted.status, admitted.text).toBe(200);
+      const admitted = await caller.get(admittedTo);
+      expect(admitted.status, `GET ${admittedTo} answered: ${admitted.text}`).toBe(200);
 
-    // The handler refuses with the same status and code. Only the host names what is missing.
-    const refused = await asReader.get(SETTINGS_ROUTE);
-    expect(refused.status, refused.text).toBe(403);
-    expect(refused.json).toEqual({ code: "FORBIDDEN", missing: ["extensions.configure"] });
+      const refused = await caller.get(refusedAt);
+      expect(refused.status, `GET ${refusedAt} answered: ${refused.text}`).toBe(403);
+      expect(refused.json).toEqual({ code: "FORBIDDEN", missing: [missing] });
+    }
   },
 );
 

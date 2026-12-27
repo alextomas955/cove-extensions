@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -37,19 +36,11 @@ internal static class SettingsEndpoints
 
     // A request naming neither an address nor a key tests the stored connection, which is the one
     // call allowed to record what it read: another pair may not reach the stored instance.
-    // The gate is checked before the body is read, so a caller who cannot configure this extension
-    // causes no outbound request and learns nothing about an address of their choosing.
-    private static async Task<Results<Ok<ConnectionTestView>, ForbiddenProblem>> ConnectionTestAsync(
+    private static async Task<Ok<ConnectionTestView>> ConnectionTestAsync(
         ConnectionTestRequest request,
-        ICurrentPrincipalAccessor principal,
         ConnectionTestRunner runner,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         if (!string.IsNullOrWhiteSpace(request.Address) || !string.IsNullOrWhiteSpace(request.ApiKey))
@@ -63,32 +54,23 @@ internal static class SettingsEndpoints
 
     // The answer cannot carry an API key: the view has no member that could hold one, and only a
     // key's presence is read.
-    private static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> ReadSettingsAsync(
-        ICurrentPrincipalAccessor principal,
+    private static async Task<Ok<WhisparrSyncSettingsView>> ReadSettingsAsync(
         OptionsStore options,
         CredentialPort credentials,
         CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(
-                await ProjectSettingsAsync(
-                    await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
-                    .ConfigureAwait(false))
-            : new ForbiddenProblem();
+        => TypedResults.Ok(
+            await ProjectSettingsAsync(
+                await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
+                .ConfigureAwait(false));
 
-    private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
+    private static async Task<Ok<WhisparrSyncSettingsSaveResult>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
-        ICurrentPrincipalAccessor principal,
         CredentialPort credentials,
         OptionsWriter options,
         TimeProvider clock,
         WhisparrRenaming renaming,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         // The address is written with the key, in one row, before the options blob. An outbound

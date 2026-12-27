@@ -39,16 +39,9 @@ internal static class ImportBannerEndpoints
     // The configure tier, which is what Cove's own bulk extension-data route already requires to
     // read these same stored values. The answer's size is the stored aggregate's, not the
     // library's.
-    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> ReadImportBannerAsync(
-        ICurrentPrincipalAccessor principal,
-        OptionsStore options,
-        CancellationToken ct)
+    private static async Task<Ok<ImportBannerView>> ReadImportBannerAsync(
+        OptionsStore options, CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
         return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.RecordsContained));
@@ -56,17 +49,11 @@ internal static class ImportBannerEndpoints
 
     // Forgets what the page showed. A refusal recorded after the page read the banner stays listed,
     // because nobody has seen it. Nothing is imported or retried.
-    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
+    private static async Task<Ok<ImportBannerView>> DismissImportBannerAsync(
         ImportBannerView shown,
-        ICurrentPrincipalAccessor principal,
         OptionsWriter options,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(shown);
 
         var persisted = await options.MutateAsync(
@@ -87,17 +74,11 @@ internal static class ImportBannerEndpoints
     // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
     // like they do: the caller names a listed refusal, not a library item, and the ingest's dedupe
     // has to read the whole library whatever the caller may read.
-    private static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
+    private static async Task<Ok<ImportRetryResult>> RetryImportAsync(
         ImportRetryRequest request,
-        ICurrentPrincipalAccessor principal,
         IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         return TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>

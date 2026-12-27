@@ -129,11 +129,6 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
         Func<MonitoredEntity, Task<string>> enqueue,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (!RouteInput.TryReadEntity(route, out var kind) || !readable)
         {
             return TypedResults.BadRequest();

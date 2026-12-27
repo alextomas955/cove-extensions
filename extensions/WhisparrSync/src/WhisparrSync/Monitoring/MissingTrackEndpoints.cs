@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
@@ -34,8 +33,8 @@ internal sealed class MissingTrackEndpoints(
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
-             ICurrentPrincipalAccessor principal, MissingTrackEndpoints routes, CancellationToken ct)
-                => routes.AddEntityAsync(route, request, principal, ct))
+             MissingTrackEndpoints routes, CancellationToken ct)
+                => routes.AddEntityAsync(route, request, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -44,19 +43,10 @@ internal sealed class MissingTrackEndpoints(
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
-        AddEntityAsync(
-            EntityRoute route,
-            MissingEntryRequest request,
-            ICurrentPrincipalAccessor principal,
-            CancellationToken ct)
+    private async Task<Results<Ok<MissingTrackResult>, BadRequest>>
+        AddEntityAsync(EntityRoute route, MissingEntryRequest request, CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind)
             || (request.Mode is MissingEntryMode.MonitorNewReleases && !EntityMonitoring.ExpressesAScope(entityKind)))
