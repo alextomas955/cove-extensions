@@ -81,18 +81,45 @@ public sealed class JobQueueTests
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Port == new Uri(WhisparrDouble.Address).Port);
     }
 
+    // A route for each job that a person starts and that changes something in Whisparr.
+    public static TheoryData<string, string?> EveryJob => new()
+    {
+        { "entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""" },
+        { "entities/bulk-monitor", """{"entityType":"studios","verb":"searchAllMonitored","entityIds":[1]}""" },
+        { "scenes/batch", """{"entityType":"video","verb":"unmonitor","coveIds":[1]}""" },
+        { "entity/studio/1/add-my-scenes", null },
+        { "entity/studio/1/link-files", null },
+        { "scene/1/link-file", null },
+        { "entity/studio/1/missing/bulk-monitor", Missing("unmonitor") },
+        { "entity/studio/1/missing/bulk-monitor", Missing("search") },
+        { "entity/studio/1/missing/unmonitor-all", null },
+        { "sync/run", null },
+    };
+
+    // A job can wait behind a long one. Without hard links Whisparr would copy every file in full.
+    [Theory]
+    [MemberData(nameof(EveryJob))]
+    public async Task AJobWhoseSetupIsUndoneBeforeItStartsSendsNothingAndSaysWhy(string route, string? body)
+    {
+        await using var host = await QueuedAsync(route, body);
+        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
+
+        var ran = await host.RunJobsAsync();
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        var said = Assert.Single(ran.Summaries);
+        Assert.Contains(" Whisparr Sync setup is not finished. The Hard links check failed. ", said, StringComparison.Ordinal);
+        Assert.Single(host.Jobs.Enqueued);
+        host.AssertFailed(said);
+    }
+
     // A save between the checks of a job and its first request would act on a Whisparr that nothing checked.
     [Theory]
-    [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""")]
-    [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"searchAllMonitored","entityIds":[1]}""")]
-    [InlineData("scenes/batch", """{"entityType":"video","verb":"unmonitor","coveIds":[1]}""")]
-    [InlineData("entity/studio/1/add-my-scenes", null)]
-    [InlineData("entity/studio/1/link-files", null)]
+    [MemberData(nameof(EveryJob))]
     public async Task AJobWhoseWhisparrIsReplacedAfterItsChecksSendsNothingToTheOther(string route, string? body)
     {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
-        await host.PostAsync<JsonObject>(route, body is null ? null : JsonNode.Parse(body));
-        host.Whisparr.Forget();
+        await using var host = await QueuedAsync(route, body);
         host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
 
         await host.RunJobsAsync();
@@ -101,6 +128,17 @@ public sealed class JobQueueTests
         Assert.Empty(host.Whisparr.Writes);
         var job = Assert.Single(host.Jobs.GetAllJobs());
         Assert.Equal((JobStatus.Failed, ConnectionChangedException.Reason), (job.Status, job.Error));
+    }
+
+    private static string Missing(string verb)
+        => $$"""{"verb":"{{verb}}","providerSceneIds":["{{ExampleLibrary.OtherScene}}"]}""";
+
+    private static async Task<WhisparrSyncHost> QueuedAsync(string route, string? body)
+    {
+        var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await host.PostAsync<JsonObject>(route, body is null ? null : JsonNode.Parse(body));
+        host.Whisparr.Forget();
+        return host;
     }
 
     private static JobQueue Queue(WhisparrSyncHost host) => host.Services.GetRequiredService<JobQueue>();

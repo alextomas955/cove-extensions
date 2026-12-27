@@ -1,7 +1,6 @@
 using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -317,46 +316,6 @@ public sealed class MissingJobTests
 
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Method == HttpMethod.Post);
         AssertEnded(host, progress, status, line);
-    }
-
-    // The job can wait behind another for hours, so what the press checked can have changed.
-    [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor")]
-    [InlineData(MissingJobs.Ticked, "search")]
-    [InlineData(MissingJobs.MonitorAll, "monitor")]
-    public async Task ARunWhoseSetupIsNoLongerFinishedChangesNothingAndSaysWhatToDo(string route, string verb)
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        await MissingJobs.QueueAsync(host, route, verb, "a");
-        host.Whisparr.Notifications.Clear();
-
-        var progress = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        AssertEnded(
-            host,
-            progress,
-            JobStatus.Failed,
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. "
-                + "Finish the setup in Settings → Extensions → Whisparr Sync.");
-    }
-
-    [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor")]
-    [InlineData(MissingJobs.Ticked, "search")]
-    [InlineData(MissingJobs.MonitorAll, "monitor")]
-    public async Task ARunWhoseWhisparrIsReplacedAfterItsChecksSendsNothingToTheOther(string route, string verb)
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        await MissingJobs.QueueAsync(host, route, verb, "a");
-        host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
-
-        await host.RunJobsAsync();
-
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
-        Assert.Empty(host.Whisparr.Writes);
-        var job = host.Jobs.GetAllJobs().Single();
-        Assert.Equal((JobStatus.Failed, ConnectionChangedException.Reason), (job.Status, job.Error));
     }
 
     // A page can find Whisparr down and hold that for a few seconds, while it is answering again.

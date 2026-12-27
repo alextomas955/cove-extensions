@@ -105,25 +105,6 @@ public sealed class SceneLinkRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // The scene tab reads the status of the job, and nothing was linked.
-    [Fact]
-    public async Task AJobThatFindsTheSetupNoLongerReadyLinksNothingAndFails()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        await PressAsync(host);
-        host.Whisparr.Notifications.Clear();
-
-        var ran = await host.RunJobsAsync();
-
-        var job = Assert.Single(host.Jobs.GetAllJobs());
-        Assert.Equal(JobStatus.Failed, job.Status);
-        Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.", job.Error, StringComparison.Ordinal);
-        Assert.Equal(job.Error, Assert.Single(ran.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        AssertNothingWasDone(host);
-    }
-
     // An unlocked source is not kept, so the job asks again after the setup check.
     [Fact]
     public async Task AJobThatCannotReadTheMetadataSourceLinksNothingAndSaysSo()

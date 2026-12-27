@@ -359,7 +359,6 @@ public sealed class AddMyScenesRouteTests
 
     // The job can wait behind others for a long time after the press.
     [Theory]
-    [InlineData("setup", "Nothing was changed. Whisparr Sync setup is not finished.")]
     [InlineData("quality profile", "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
     [InlineData("chosen quality profile", "Nothing was added. HD Films is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
     [InlineData("studio", "Nothing was added. Whisparr does not have this studio or performer.")]
@@ -371,9 +370,6 @@ public sealed class AddMyScenesRouteTests
         await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
         switch (gone)
         {
-            case "setup":
-                host.Whisparr.Notifications.Clear();
-                break;
             case "quality profile":
                 host.Whisparr.QualityProfiles.Clear();
                 break;

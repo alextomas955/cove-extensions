@@ -231,46 +231,6 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(1, read.View?.NotYetThere);
     }
 
-    // The run starts minutes after the press. Without hard links Whisparr would copy every file in full.
-    [Fact]
-    public async Task ARunWhoseSetupIsNotFinishedWhenItStartsSendsNothingAndSaysWhy()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        await OwnsAsync(host, First);
-        await PressAsync(host);
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
-        host.Whisparr.Forget();
-
-        var ran = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.",
-            Assert.Single(ran.Summaries),
-            StringComparison.Ordinal);
-        host.AssertFailed(ran.Summaries[0]);
-    }
-
-    // A save between the checks of a run and its first request would send the library to a Whisparr that
-    // nothing checked.
-    [Fact]
-    public async Task ARunWhoseConnectionMovedAfterItsChecksSendsNothing()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        await OwnsAsync(host, First);
-        await PressAsync(host);
-        host.Whisparr.Forget();
-        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "config/mediamanagement")
-            ? host.MoveConnectionAsync("http://another-whisparr:6969")
-            : Task.CompletedTask;
-
-        await host.RunJobsAsync();
-
-        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
-        Assert.Empty(host.Whisparr.Writes);
-        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Host == "another-whisparr");
-    }
-
     [Fact]
     public async Task ACountIsForgottenAtThePressAndTakenAgainWhenTheRunEnds()
     {
