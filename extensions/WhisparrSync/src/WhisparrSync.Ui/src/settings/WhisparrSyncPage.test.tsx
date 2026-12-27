@@ -572,9 +572,7 @@ test("a connection that now fails for another reason than the last test says the
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
-  expect(
-    await screen.findByRole("link", { name: /Whisparr's Settings → General/ }),
-  ).toBeDefined();
+  expect(await screen.findByRole("link", { name: /Whisparr's Settings → General/ })).toBeDefined();
 });
 
 test("clearing the stored key returns to a first run that claims no connection", async () => {
