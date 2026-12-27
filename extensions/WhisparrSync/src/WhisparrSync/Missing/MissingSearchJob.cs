@@ -4,7 +4,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
-using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
@@ -67,11 +66,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
         MissingBulkSearchRun run;
         try
         {
-            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-            if (refused is not null)
-            {
-                throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-            }
+            var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
             run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
         }

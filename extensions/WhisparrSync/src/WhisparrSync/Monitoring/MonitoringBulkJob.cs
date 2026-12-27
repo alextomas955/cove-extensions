@@ -5,7 +5,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Setup;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -35,11 +34,7 @@ internal sealed class MonitoringBulkJob(
 
     internal async Task RunAsync(MonitorBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
-        var (setupRefusal, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (setupRefusal is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + setupRefusal, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
             .ConfigureAwait(false);

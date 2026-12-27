@@ -2,7 +2,6 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Jobs;
 using WhisparrSync.Options;
-using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -21,11 +20,7 @@ internal sealed class SyncLibraryJob(
 
     internal async Task RunAsync(bool alsoMonitor, CoreJobProgress progress, CancellationToken ct)
     {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var aim = await aiming.AimAsync(alsoMonitor, checkedAddress, progress, ct).ConfigureAwait(false);
         var run = await walk.RunAsync(aim, progress, ct).ConfigureAwait(false);

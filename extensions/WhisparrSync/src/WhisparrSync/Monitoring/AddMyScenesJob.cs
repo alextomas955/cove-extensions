@@ -7,7 +7,6 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
-using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -50,11 +49,7 @@ internal sealed class AddMyScenesJob(
 
     internal async Task RunAsync(MonitoredEntity entity, CoreJobProgress progress, CancellationToken ct)
     {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
         {

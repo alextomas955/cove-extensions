@@ -41,12 +41,8 @@ internal sealed class LinkEntityFilesJob(
         CancellationToken ct)
     {
         var nothingLinked = LinkAiming.NothingLinkedSentence(markListed);
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            // A monitor can have started the run, so the line names only what the run left undone.
-            throw RunReport.NothingDone(nothingLinked + " " + refused, progress);
-        }
+        // A monitor can have started the run, so the line names only what the run left undone.
+        var checkedAddress = await setup.RequireAsync(progress, ct, nothingLinked).ConfigureAwait(false);
 
         var run = await linking.RunAsync(
                 await aiming.AtAsync(checkedAddress, nothingLinked, ct).ConfigureAwait(false),
