@@ -4,15 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
-    <!-- The single declared host floor, from which an extension without its own manifest floor takes
-         its SDK package version. It names the host release the extensions are built and tested
-         against, which is not necessarily the oldest one that would work: raising it drops users
-         below it, so it moves on purpose, never incidentally.
-
-         Declaration order is load-bearing. MSBuild evaluates properties top to bottom, so a floor
-         declared after the derivation below expands before it holds a value, every Cove package
-         reference takes an empty version, and restore fails with NU1604. -->
-    <CoveMinVersion Condition="'$(CoveMinVersion)' == ''">1.5.0</CoveMinVersion>
+    <!-- The lowest host version an extension here declares. The shared projects, which have no manifest,
+         compile against it. It must stay above CoveSdkVersion: MSBuild evaluates properties top to
+         bottom, and an empty version makes restore fail with NU1604. -->
+    <CoveMinVersion Condition="'$(CoveMinVersion)' == ''">1.9.0</CoveMinVersion>
   </PropertyGroup>
 
   <!--
