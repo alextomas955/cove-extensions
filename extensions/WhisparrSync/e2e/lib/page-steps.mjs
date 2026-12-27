@@ -15,7 +15,7 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/setup/setupCopy.ts";
 import { SETTINGS_PAGE_PATH } from "./contract.mjs";
 
 /**

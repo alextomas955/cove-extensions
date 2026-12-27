@@ -11,7 +11,7 @@ import {
   FOLDER_AGREEMENT_SAVE_IS_RUNNING,
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_ONLY_IF_USED,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { pathInForce, pathSaveRefusal } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 

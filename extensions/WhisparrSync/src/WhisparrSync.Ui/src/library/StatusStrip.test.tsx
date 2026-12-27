@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { useState } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { onRoute, resetHost } from "../common/lib/testHost";
+import { onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
@@ -31,14 +31,7 @@ import {
   answering,
 } from "./testLibraryRow";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 

@@ -20,15 +20,13 @@ import {
   SETUP_CHECK_AGAIN_FAILED,
   SETUP_COULD_NOT_BE_READ,
   SETUP_STOPPED,
-  SETUP_TITLE,
   connectedInstanceSentence,
-  connectedTitle,
   lastReachableSentence,
   NEXT_STEP,
   NEXT_STEP_SYNC,
   STATUS_TITLE,
-  webhookReachedSentence,
-} from "../settingsCopy";
+} from "./setupCopy";
+import { SETUP_TITLE, connectedTitle, webhookReachedSentence } from "../settingsCopy";
 import { hasFailed } from "../changeFailureLogic";
 import { describeInstant } from "../relativeTimeLogic";
 import { SettingFix } from "./SettingFix";
@@ -81,7 +79,6 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
           sentence={said?.sentence ?? null}
           whisparrBase={props.whisparrBase}
           className={said === null ? undefined : "mt-2"}
-          coveLinks
         />
       </div>
     </div>
@@ -155,7 +152,7 @@ function Card({
             </StatusText>
           </p>
         )}
-        {region.outage && <RefusalNotice reason={READ_IS_STALE} coveLinks />}
+        {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
         <RegistrationStatus
           registration={registration}
           now={now}
@@ -206,7 +203,7 @@ function Card({
             {connectionControls}
           </div>
         }
-        outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
+        outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
         content={
           <SetupSteps
             steps={steps}

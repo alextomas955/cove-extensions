@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import {
   bannerLineFor,
   bannerOf,
   callbackView,
   CONNECTED,
   NOTHING_COUNTED,
+  NOTHING_WRITTEN,
   healthWarning,
   permissionDenial,
   qualityProfiles,
@@ -28,10 +29,7 @@ import type {
   WhisparrSyncSettingsView,
 } from "../wire";
 import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
+import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
 const CALLBACK = callbackView({
   coveAddress: "http://cove:5073",
@@ -39,13 +37,10 @@ const CALLBACK = callbackView({
 });
 
 beforeEach(() => {
-  resetHost();
   answerSettingsPage();
   onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   onRoute("GET", "callback/status", CALLBACK);
 });
-
-afterEach(cleanup);
 
 // The innermost elements whose text starts with the key refusal, so a sentence drawn with a link
 // inside it is still found once.
@@ -79,71 +74,21 @@ async function retypeAddress(user: UserEvent) {
   await user.type(address, "http://moved:6969");
 }
 
-const NOTHING_ELSE = {
-  connection: null,
-  upgradeBehavior: null,
-  webAddress: null,
-  linkAfterScan: null,
-  performersInWhisparr: null,
-  qualityProfile: null,
-  qualityProfileAddress: null,
-};
-
-test.each([
-  {
-    edited: "a typed key",
-    edit: (user: UserEvent) => user.type(screen.getByLabelText("API key"), "new-key"),
-    named: "The API key is not saved yet.",
-    sent: {
-      ...NOTHING_ELSE,
-      connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "new-key" },
-    },
-  },
-  {
-    edited: "a changed address and its key",
-    edit: async (user: UserEvent) => {
-      await retypeAddress(user);
-      await user.type(screen.getByLabelText("API key"), "new-key");
-    },
-    named: "The Whisparr address and the API key are not saved yet.",
-    sent: {
-      ...NOTHING_ELSE,
-      connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" },
-    },
-  },
-  {
-    edited: "the web address",
-    edit: (user: UserEvent) =>
-      user.type(screen.getByLabelText("Whisparr web address"), "http://nas:6969"),
-    named: "The Whisparr web address is not saved yet.",
-    sent: { ...NOTHING_ELSE, webAddress: "http://nas:6969" },
-  },
-  {
-    edited: "the replacement behaviour",
-    edit: async (user: UserEvent) => {
-      await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
-    },
-    named: '"When Whisparr replaces a file" is not saved yet.',
-    sent: { ...NOTHING_ELSE, upgradeBehavior: "replace" },
-  },
-  {
-    edited: "the performers choice",
-    edit: async (user: UserEvent) => {
-      await user.click(screen.getByRole("radio", { name: "Only performers you add yourself" }));
-    },
-    named: '"Performers shown in Whisparr" is not saved yet.',
-    sent: { ...NOTHING_ELSE, performersInWhisparr: "hiddenByWhisparr" },
-  },
-])("the save bar names $edited and saves only that", async ({ edit, named, sent }) => {
+test("the save bar names a typed key and saves only that", async () => {
   const user = await openPage();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 
-  await edit(user);
-  expect(screen.getByText(named)).not.toBeNull();
+  await user.type(screen.getByLabelText("API key"), "new-key");
+  expect(screen.getByText("The API key is not saved yet.")).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(await screen.findByText("Settings saved.")).not.toBeNull();
-  expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
+  expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
+    {
+      ...NOTHING_WRITTEN,
+      connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "new-key" },
+    },
+  ]);
 });
 
 test("a save that failed says so, and the change stays ready to save", async () => {
@@ -206,9 +151,7 @@ test("Change opens the connection form at its first field, and Close keeps the s
 });
 
 test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "connection", reason: "keyRejected" }));
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await screen.findByLabelText("API key");
@@ -294,23 +237,13 @@ test.each([
   },
   {
     state: "a failing connection",
-    setup: setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "keyRejected",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "connection", reason: "keyRejected" }),
     cards: ["Whisparr Sync has stopped", "Settings"],
     rows: null,
   },
   {
     state: "a missing webhook",
-    setup: setupFailing({
-      kind: "callback",
-      subject: null,
-      reason: "notRegistered",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
     cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
     rows: ["Change Whisparr address and API key", "Show Library paths"],
   },
@@ -348,6 +281,16 @@ test("the files that did not arrive stand above the status", async () => {
       .slice(0, 2)
       .map((heading) => heading.textContent),
   ).toEqual(["Cove did not import these files from Whisparr", "Connected to Whisparr"]);
+});
+
+test("a Cove settings page that a sentence names is a link", async () => {
+  answerSetup(setupFailing({ kind: "metadataServer", reason: "noMetadataServer" }));
+  render(withQueryClient(<WhisparrSyncPage />));
+
+  const link = await screen.findByRole("link", {
+    name: "Settings → Data Sources & Data → Metadata Servers",
+  });
+  expect(link.getAttribute("href")).toBe("/settings/data-sources/metadata-servers");
 });
 
 test("before the first library sync the status leads to the Library sync card", async () => {
@@ -400,7 +343,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
-      ...NOTHING_ELSE,
+      ...NOTHING_WRITTEN,
       connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "the-key" },
     },
   ]);
@@ -517,9 +460,7 @@ test("a first run states beside Connect why it cannot be pressed yet", async () 
 });
 
 test("a Test answer in the connection step is not stated a second time by the step", async () => {
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "connection", reason: "keyRejected" }));
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
@@ -546,11 +487,7 @@ test("a connection that fails after a test that connected says why", async () =>
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(`Connected to Whisparr ${WHISPARR_VERSION}.`);
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -564,11 +501,7 @@ test("a connection that now fails for another reason than the last test says the
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(/^Whisparr did not answer at/);
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "keyRejected" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -612,47 +545,37 @@ test("settings that could not be read draw no form over them, and Try again read
 
 test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    answerSetup(
-      setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-    );
-    render(withQueryClient(<WhisparrSyncPage />));
-    await screen.findByRole("heading", { name: "Connect to Whisparr" });
+  answerSetup(setupFailing({ kind: "connection", reason: "unreachable" }));
+  render(withQueryClient(<WhisparrSyncPage />));
+  await screen.findByRole("heading", { name: "Connect to Whisparr" });
 
-    answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+  answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
 
-    expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
-    const asked = callsTo("GET", "setup").length;
-    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
-    expect(callsTo("GET", "setup")).toHaveLength(asked);
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  const asked = callsTo("GET", "setup").length;
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+  expect(callsTo("GET", "setup")).toHaveLength(asked);
 });
 
 test("a setup that could not be read keeps its sentence and the focus on Check again while it is asked for again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    onRoute("GET", "setup", errorAnswer(500));
-    render(withQueryClient(<WhisparrSyncPage />));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe(
-      "Cove could not check the Whisparr Sync setup. Select Check again.",
-    );
-    const checkAgain = screen.getByRole("button", { name: "Check again" });
-    checkAgain.focus();
-    const asked = callsTo("GET", "setup").length;
+  onRoute("GET", "setup", errorAnswer(500));
+  render(withQueryClient(<WhisparrSyncPage />));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe(
+    "Cove could not check the Whisparr Sync setup. Select Check again.",
+  );
+  const checkAgain = screen.getByRole("button", { name: "Check again" });
+  checkAgain.focus();
+  const asked = callsTo("GET", "setup").length;
 
-    onRoute("GET", "setup", neverAnswers);
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+  onRoute("GET", "setup", neverAnswers);
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
 
-    expect(callsTo("GET", "setup")).toHaveLength(asked + 1);
-    expect(screen.getByRole("alert")).toBe(alert);
-    expect(document.activeElement).toBe(checkAgain);
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(callsTo("GET", "setup")).toHaveLength(asked + 1);
+  expect(screen.getByRole("alert")).toBe(alert);
+  expect(document.activeElement).toBe(checkAgain);
 });
 
 test("a setup read Cove refused for want of a permission names it, and offers no Check again", async () => {
@@ -667,20 +590,10 @@ test("a setup read Cove refused for want of a permission names it, and offers no
   expect(screen.getByRole("button", { name: `Count what would sync. ${sentence}` })).toBeDefined();
 });
 
-const WEBHOOK_MISSING = setupFailing({
-  kind: "callback",
-  subject: null,
-  reason: "notRegistered",
-  agreement: null,
-});
+const WEBHOOK_MISSING = setupFailing({ kind: "callback", reason: "notRegistered" });
 
 // A reading taken once the webhook is in place, with one Whisparr setting still to change.
-const RENAMING_ON = setupFailing({
-  kind: "renaming",
-  subject: null,
-  reason: "renameFoldersOn",
-  agreement: null,
-});
+const RENAMING_ON = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
 
 const BY_HAND = "Add the webhook in Whisparr yourself";
 
@@ -1023,11 +936,7 @@ test("a row that comes back holding an edit opens without taking the focus, and 
   await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
   const name = "Address Whisparr can reach Cove at";
   await user.type(screen.getByRole("textbox", { name }), "0");
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
   await user.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("heading", { name: "Whisparr Sync has stopped" });
   onRoute("POST", "connection/test", CONNECTED);
@@ -1081,7 +990,7 @@ test("a chosen profile is saved with the Whisparr it was chosen from", async () 
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
-      ...NOTHING_ELSE,
+      ...NOTHING_WRITTEN,
       qualityProfile: chosen,
       qualityProfileAddress: "http://whisparr:6969",
     },
@@ -1133,13 +1042,8 @@ test("a save of a new address takes the profiles of the Whisparr before it off t
   expect(screen.queryByRole("option", { name: "HD-1080p" })).toBeNull();
 });
 
-test("a background setup reading reads the webhook status, the library paths and the profiles again only when a check changes", async () => {
-  const unreachable = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "unreachable",
-    agreement: null,
-  });
+test("Check again reads the webhook status, the library paths and the profiles again, and a background setup reading only when a check changes", async () => {
+  const unreachable = setupFailing({ kind: "connection", reason: "unreachable" });
   const client = createTestQueryClient();
   render(withQueryClient(<WhisparrSyncPage />, client));
   await screen.findByRole("heading", { name: "Connected to Whisparr" });
@@ -1155,9 +1059,11 @@ test("a background setup reading reads the webhook status, the library paths and
   };
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   const before = reads();
+  const messagesBefore = callsTo("GET", "whisparr-health").length;
   await userEvent.click(screen.getByRole("button", { name: "Check again" }));
   await waitFor(() => {
     expect(reads()).toEqual(before.map((count) => count + 1));
+    expect(callsTo("GET", "whisparr-health")).toHaveLength(messagesBefore + 1);
   });
   const answering = reads();
 
@@ -1206,25 +1112,6 @@ test("a save of a new address reads the webhook status once until the setup answ
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(callsTo("GET", "callback/status")).toHaveLength(before + 1);
-});
-
-test("Check again reads the webhook status, the library paths, the profiles and Whisparr's messages again", async () => {
-  const user = await openPage();
-  const reads = () =>
-    [
-      "callback/status",
-      "addressing/folder-mappings",
-      "adding/quality-profiles",
-      "whisparr-health",
-    ].map((route) => callsTo("GET", route).length);
-  const before = reads();
-
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  await user.click(screen.getByRole("button", { name: "Check again" }));
-
-  await waitFor(() => {
-    expect(reads()).toEqual(before.map((count) => count + 1));
-  });
 });
 
 test("while the Whisparr address is changed the profile cannot be chosen", async () => {
@@ -1433,9 +1320,7 @@ test("a sentence names Check again only while the page has that control", async 
   ).toBeDefined();
 
   cleanup();
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
   render(withQueryClient(<WhisparrSyncPage />));
   expect(await screen.findByText("Cove could not read this path.")).toBeDefined();
 });

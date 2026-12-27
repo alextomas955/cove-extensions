@@ -1,9 +1,4 @@
-/**
- * Pure rules for the connect surface: why a test cannot be pressed, and what the last one says.
- *
- * Relative imports only, so this module runs with no environment. The wire types arrive as
- * `import type`, which erases at runtime.
- */
+/** Pure rules for the connect surface: why a test cannot be pressed, and what the last one says. */
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { KEY_REFUSED } from "../../common/ui/copy";
@@ -11,15 +6,17 @@ import type { StatusOutcome } from "../../common/ui/OutcomeLine";
 import {
   connectionFailure,
   fullAddressNeeded,
+  CONNECT_NEEDS_AN_ADDRESS_FIRST,
+} from "../settingsCopy";
+import {
   CONNECT_ADDRESS,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
-  CONNECT_NEEDS_AN_ADDRESS_FIRST,
   CONNECT_TEST_DID_NOT_RUN,
   connectedSentence,
   connectTestingSentence,
   connectVersionNotManagedSentence,
   TEST_IS_STILL_RUNNING,
-} from "../settingsCopy";
+} from "./connectionCopy";
 
 export type TestPress = Press<{ readonly body: ConnectionTestRequest }, ConnectionTestView>;
 

@@ -9,7 +9,7 @@ import {
   importedFile,
   importNoLongerListed,
   type ImportReason,
-} from "../settingsCopy";
+} from "./importCopy";
 
 export interface ImportGroup extends ImportReason {
   readonly key: string;

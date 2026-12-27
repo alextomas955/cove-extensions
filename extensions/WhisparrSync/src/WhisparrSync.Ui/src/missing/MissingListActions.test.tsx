@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { missingPage } from "../common/lib/testAnswers";
@@ -21,8 +21,6 @@ import type { MissingPageView } from "../wire";
 const READ: AsyncRead = { reading: false, failed: false, hasContent: true };
 
 const NOT_YET_READ: AsyncRead = { reading: true, failed: false, hasContent: false };
-
-afterEach(cleanup);
 
 interface Over {
   catalogueSize?: number;

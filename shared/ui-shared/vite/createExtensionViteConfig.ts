@@ -25,7 +25,7 @@ import HOST_EXTERNALS from "./host-externals.json";
 const factoryDir = path.dirname(fileURLToPath(import.meta.url));
 
 /** The Vitest options every UI package shares, this one included. */
-export const uiTestOptions: ViteUserConfig["test"] = {
+export const uiTestOptions = {
   include: ["src/**/*.test.{ts,tsx}"],
   environment: "node",
   // Cove's import map serves these two and a bundle externalizes them, so a test resolves them to
@@ -50,7 +50,7 @@ export const uiTestOptions: ViteUserConfig["test"] = {
       "**/src/**/test[A-Z]*.{ts,tsx}",
     ],
   },
-};
+} satisfies ViteUserConfig["test"];
 
 /**
  * The Vite library-mode config every extension UI bundle shares: React plugin, the host import-map

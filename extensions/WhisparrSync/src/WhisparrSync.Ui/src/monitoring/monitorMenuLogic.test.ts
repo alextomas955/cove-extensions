@@ -12,13 +12,11 @@ import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
 import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
+import { MONITOR_ACTIONS, routeFor } from "./monitorActionsLogic";
 import {
   menuState,
-  monitorConfirmation,
   monitorMenu,
-  monitorMenuItemKey,
   readFailedMenu,
-  routeFor,
   type MenuReason,
   type MonitorMenu,
   type MonitorMenuItem,
@@ -27,7 +25,7 @@ import {
 const READY = setupStateOf(SETUP_READY, null);
 
 const WEBHOOK_FAILS = setupStateOf(
-  setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  setupFailing({ kind: "callback", reason: "notRegistered" }),
   null,
 );
 
@@ -50,41 +48,27 @@ function menuFor(
   return monitorMenu(view(over), inFlight, setup, canChange);
 }
 
-/** The rows as the menu orders them, each by its key. */
-function keysOf(items: readonly MonitorMenuItem[]): readonly string[] {
-  return items.map(monitorMenuItemKey);
-}
-
 function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
-  return items.flatMap((item) => (item.item === "scope" && item.selected ? [item.label] : []));
+  return items.flatMap((item) => (item.selected ? [MONITOR_ACTIONS[item.id].label] : []));
 }
 
-const SECONDARY_KEYS = [
-  "secondary:addMyScenes",
-  "secondary:linkFiles",
-  "secondary:searchAllMonitored",
-];
+const HELD_ROWS = ["addMyScenes", "linkFiles", "searchAllMonitored"];
 
 describe("the rows the menu offers", () => {
   // The scopes read in one order whatever the state. Whisparr can hold an entity it does not
   // monitor, and its answer can leave out whether it does.
   it.each([
-    ["studio", false, false, ["scope:futureScenes", "scope:allScenes"]],
-    ["studio", null, false, ["scope:futureScenes", "scope:allScenes"]],
-    ["studio", true, false, ["scope:futureScenes", "scope:allScenes", ...SECONDARY_KEYS]],
-    [
-      "studio",
-      true,
-      true,
-      ["scope:futureScenes", "scope:allScenes", "unmonitor", ...SECONDARY_KEYS],
-    ],
+    ["studio", false, false, ["monitorNewReleases", "monitorAllScenes"]],
+    ["studio", null, false, ["monitorNewReleases", "monitorAllScenes"]],
+    ["studio", true, false, ["monitorNewReleases", "monitorAllScenes", ...HELD_ROWS]],
+    ["studio", true, true, ["monitorNewReleases", "monitorAllScenes", "unmonitor", ...HELD_ROWS]],
     // A performer expresses no scope, so it is offered no choice of one.
     ["performer", false, false, ["monitor"]],
     ["performer", null, false, ["monitor"]],
-    ["performer", true, false, ["monitor", ...SECONDARY_KEYS]],
-    ["performer", true, true, ["unmonitor", ...SECONDARY_KEYS]],
-  ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, keys) => {
-    expect(keysOf(menuFor({ kind, present, monitored }).items)).toEqual(keys);
+    ["performer", true, false, ["monitor", ...HELD_ROWS]],
+    ["performer", true, true, ["unmonitor", ...HELD_ROWS]],
+  ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, ids) => {
+    expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids);
   });
 
   // Every row can be pressed once the setup passes.
@@ -111,7 +95,9 @@ describe("the rows the menu offers", () => {
   ] as const)("name what each does on a %s", (kind, rows, monitored) => {
     const { items } = menuFor({ kind, monitored });
 
-    expect(items.map(({ label, detail }) => [label, detail])).toEqual(rows);
+    expect(items.map(({ id }) => [MONITOR_ACTIONS[id].label, MONITOR_ACTIONS[id].detail])).toEqual(
+      rows,
+    );
     expect(items.map((item) => item.reason)).toEqual(items.map(() => null));
   });
 });
@@ -122,10 +108,8 @@ describe("the scope pair", () => {
     for (const scope of [null, "futureScenes", "allScenes"] as const) {
       const menu = menuFor({ kind: "studio", present: true, monitored: false, scope });
 
-      expect(
-        menu.items.flatMap((item) => (item.item === "scope" ? [item.selected] : [])),
-        String(scope),
-      ).toEqual([null, null]);
+      expect(menu.items.length, String(scope)).toBeGreaterThan(0);
+      for (const item of menu.items) expect(item.selected, String(scope)).toBeUndefined();
     }
   });
 
@@ -197,10 +181,7 @@ describe("a refused read", () => {
     const menu = monitorMenu(
       refused,
       false,
-      setupStateOf(
-        setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-        null,
-      ),
+      setupStateOf(setupFailing({ kind: "connection", reason: "keyRejected" }), null),
       true,
     );
     expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });
@@ -274,7 +255,7 @@ describe("an action already on its way", () => {
 
         expect(menu.items.length, `${kind} ${String(monitored)}`).toBeGreaterThan(0);
         for (const item of menu.items) {
-          expect(item.reason, `${kind} ${item.label}`).toBe(WAITING_FOR_WHISPARR);
+          expect(item.reason, `${kind} ${item.id}`).toBe(WAITING_FOR_WHISPARR);
         }
       }
     }
@@ -297,7 +278,7 @@ describe("a setup check that fails", () => {
 
         expect(menu.items.length, kind).toBeGreaterThan(0);
         for (const item of menu.items) {
-          expect(item.reason, `${kind} ${item.label}`).toBe(SETUP_FAILED);
+          expect(item.reason, `${kind} ${item.id}`).toBe(SETUP_FAILED);
         }
         expect(menu.reason, kind).toEqual({ kind: "problem", sentence: SETUP_FAILED });
       }
@@ -334,7 +315,7 @@ describe("the verbs this build carries out", () => {
     for (const kind of ["studio", "performer"] as const) {
       for (const monitored of [false, true]) {
         for (const item of menuFor({ kind, present: true, monitored }).items) {
-          verbs.add(routeFor(item, monitored));
+          verbs.add(routeFor(item.id, monitored));
         }
       }
     }
@@ -346,30 +327,17 @@ describe("the verbs this build carries out", () => {
   });
 
   it.each([
-    ["scope", true, "scope"],
-    ["scope", false, "monitor"],
+    ["monitorNewReleases", true, "scope"],
+    ["monitorNewReleases", false, "monitor"],
+    ["monitorAllScenes", true, "scope"],
+    ["monitorAllScenes", false, "monitor"],
     ["monitor", false, "monitor"],
     ["unmonitor", true, "unmonitor"],
-  ] as const)(
-    "carries the %s row of an entity monitored: %s out at %s",
-    (item, monitored, route) => {
-      const kind = item === "monitor" ? "performer" : "studio";
-      const row = menuFor({ kind, monitored }).items.find((one) => one.item === item);
-
-      expect(row && routeFor(row, monitored)).toBe(route);
-    },
-  );
-
-  it.each([
-    ["addMyScenes", "add-my-scenes"],
-    ["linkFiles", "link-files"],
-    ["searchAllMonitored", "search-all-monitored"],
-  ] as const)("carries %s out at its own route", (action, route) => {
-    const row = menuFor({ kind: "studio", monitored: true }).items.find(
-      (one) => one.item === "secondary" && one.action === action,
-    );
-
-    expect(row && routeFor(row, true)).toBe(route);
+    ["addMyScenes", true, "add-my-scenes"],
+    ["linkFiles", true, "link-files"],
+    ["searchAllMonitored", true, "search-all-monitored"],
+  ] as const)("carries %s of an entity monitored: %s out at %s", (id, monitored, route) => {
+    expect(routeFor(id, monitored)).toBe(route);
   });
 });
 
@@ -383,26 +351,24 @@ const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";
 
 describe("the rows that are confirmed before they are sent", () => {
-  it("confirms the two scopes and the search on a studio, and nothing else", () => {
-    const menu = menuFor({ kind: "studio", monitored: true });
+  it.each([
+    ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE, true],
+    ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
+    // A performer has no narrower scope to go back to.
+    ["monitor", "performer", ALL_SCENES_FOR_ONE, false],
+    ["unmonitor", "studio", null, false],
+    ["addMyScenes", "studio", null, false],
+    ["linkFiles", "studio", null, false],
+    [
+      "searchAllMonitored",
+      "studio",
+      "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
+      false,
+    ],
+  ] as const)("%s of a %s", (id, kind, confirmation, cannotBeUndone) => {
+    const action = MONITOR_ACTIONS[id];
 
-    expect(
-      Object.fromEntries(
-        menu.items.map((item) => [item.label, monitorConfirmation(item, 1, "studio")]),
-      ),
-    ).toEqual({
-      "Monitor new releases": NEW_RELEASES_FOR_ONE,
-      "Monitor all scenes": `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`,
-      Unmonitor: null,
-      "Add my scenes": null,
-      "Link my files": null,
-      "Search all monitored":
-        "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
-    });
-  });
-
-  // A performer has no narrower scope to go back to.
-  it("confirms a performer's one plain monitor item with no word about narrowing a scope", () => {
-    expect(monitorConfirmation({ item: "monitor" }, 1, "performer")).toBe(ALL_SCENES_FOR_ONE);
+    expect(action.confirmation?.(1, kind) ?? null).toBe(confirmation);
+    expect(action.cannotBeUndone).toBe(cannotBeUndone);
   });
 });

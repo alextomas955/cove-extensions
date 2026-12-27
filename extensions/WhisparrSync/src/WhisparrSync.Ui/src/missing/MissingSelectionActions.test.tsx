@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 // The bar's verbs are the same verbs the entity menu and the batch overlay offer, so they draw the
 // shared table's marks.
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MissingSelectionActions } from "./MissingSelectionActions";
 import type { MissingRun } from "./missingRunLogic";
-
-afterEach(cleanup);
 
 type ActionsProps = Parameters<typeof MissingSelectionActions>[0];
 

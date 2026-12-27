@@ -12,10 +12,10 @@ import {
   CONNECT_SAVE_FAILED,
   CONNECT_TEST,
   CONNECT_TESTING,
-  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   SETUP_CONNECT,
   SETUP_CONNECTING,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import { webAddressRefusal } from "../addressLogic";
 import { hasFailed } from "../changeFailureLogic";
 import { testUnavailability, testOutcome } from "./connectLogic";
@@ -46,7 +46,7 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields settings={settings} form={form} resultId={resultId} />
       </fieldset>
-      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />}
+      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl
           name={connecting ? SETUP_CONNECTING : SETUP_CONNECT}
@@ -111,7 +111,7 @@ function TestResult({
       : { kind: "error", sentence: failure };
   return (
     <div id={id}>
-      <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} coveLinks />
+      <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
     </div>
   );
 }

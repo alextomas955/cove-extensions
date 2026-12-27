@@ -1,84 +1,29 @@
-/**
- * Pure rules for the entity monitor menu: which items exist at all, which of them can be pressed,
- * and what each one is called.
- *
- * Every row is labelled from the menu set rather than from the scene tab's, because the menu above
- * the rows is already headed with the product's name.
- */
-import type {
-  EntityMonitoringView,
-  MonitorScope,
-  WhisparrEntityKind,
-  WhisparrEntityState,
-} from "../wire";
+/** Pure rules for the entity monitor menu: which items it offers and which of them can be pressed. */
+import type { EntityMonitoringView, WhisparrEntityKind, WhisparrEntityState } from "../wire";
 import {
-  ALL_SCENES_DETAIL,
-  allScenesConfirmation,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
-  newReleasesConfirmation,
-  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  SCOPE_ALL_SCENES,
-  SCOPE_FUTURE_SCENES,
   statusNotRead,
   STATUS_NEEDS_VIDEOS_VIEW,
-  VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
-import {
-  ACTION_ADD_MY_SCENES,
-  ADD_MY_SCENES_DETAIL,
-  ACTION_LINK_MY_FILES,
-  ACTION_SEARCH_ALL_MONITORED,
-  LINK_MY_FILES_DETAIL,
-  UNMONITOR_KEEPS_MONITORED_SCENES,
-  SEARCH_ALL_MONITORED_DETAIL,
-  searchAllMonitoredConfirmation,
-} from "./monitoringCopy";
 import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
-import { membersOf } from "../common/lib/totalTableLogic";
+import { actionsFor, MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 
-/**
- * The items that appear only once Whisparr has the entity.
- *
- * An action added here has to be classified in every table keyed by this type before the build
- * passes.
- */
-export type SecondaryAction = "addMyScenes" | "linkFiles" | "searchAllMonitored";
-
-/**
- * What every row carries, however it is pressed.
- *
- * The reason is the only representation of whether the row can be pressed: a reason disables it and
- * an absent reason enables it. There is no second boolean, so a row that is dimmed with nothing to
- * hear cannot be expressed.
- */
-interface MenuItemFace {
-  readonly label: string;
-  /** The one sentence saying why it cannot be pressed, or null when it can. */
+/** One item the menu offers. `MONITOR_ACTIONS` holds what it is called and does. */
+export interface MonitorMenuItem {
+  readonly id: MonitorActionId;
+  /**
+   * The one sentence saying why it cannot be pressed, or null when it can. There is no second
+   * boolean, so a row that is dimmed with nothing to hear cannot be expressed.
+   */
   readonly reason: string | null;
-  /** What the item does that its name does not say, or null where the name says it all. */
-  readonly detail: string | null;
+  /**
+   * Whether Whisparr monitors the entity at this item's scope. Absent on an item with no scope, and
+   * while the entity is not monitored, when the scopes are two ways to start.
+   */
+  readonly selected?: boolean;
 }
-
-/** Which row an item is, apart from how it reads. The menu and the selection overlay share it. */
-export type MenuRow =
-  | { readonly item: "scope"; readonly scope: MonitorScope }
-  | { readonly item: "monitor" }
-  | { readonly item: "unmonitor" }
-  | { readonly item: "secondary"; readonly action: SecondaryAction };
-
-/** One item the menu offers. */
-export type MonitorMenuItem =
-  | (MenuItemFace & {
-      readonly item: "scope";
-      readonly scope: MonitorScope;
-      /** Null while the entity is not monitored, when the scopes are two ways to start. */
-      readonly selected: boolean | null;
-    })
-  | (MenuItemFace & { readonly item: "monitor" })
-  | (MenuItemFace & { readonly item: "unmonitor" })
-  | (MenuItemFace & { readonly item: "secondary"; readonly action: SecondaryAction });
 
 /** Why the menu offers less than it could, and how strongly it is said. */
 export interface MenuReason {
@@ -139,101 +84,6 @@ export function menuState(
   return view.present === true ? "unmonitored" : "notAdded";
 }
 
-/**
- * Which kinds express a narrower scope, and so are offered the pair rather than one plain toggle.
- *
- * Total by type. A performer expresses no date gate, so monitoring one is All-Scenes behaviour and
- * a pair would offer a choice that does not exist.
- */
-export const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
-  studio: true,
-  performer: false,
-};
-
-/** What each secondary action is called. */
-export const SECONDARY_LABEL: Record<SecondaryAction, string> = {
-  addMyScenes: ACTION_ADD_MY_SCENES,
-  linkFiles: ACTION_LINK_MY_FILES,
-  searchAllMonitored: ACTION_SEARCH_ALL_MONITORED,
-};
-
-// The two that both read as "put what I own into Whisparr" say which they are.
-export const SECONDARY_DETAIL: Record<SecondaryAction, string | null> = {
-  addMyScenes: ADD_MY_SCENES_DETAIL,
-  linkFiles: LINK_MY_FILES_DETAIL,
-  searchAllMonitored: SEARCH_ALL_MONITORED_DETAIL,
-};
-
-/** One route an action is carried out at, off the entity's own base. */
-export type MonitorActionRoute =
-  "monitor" | "unmonitor" | "scope" | "search-all-monitored" | "link-files" | "add-my-scenes";
-
-/** Which route each secondary action is served at. Total by type. */
-const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
-  addMyScenes: "add-my-scenes",
-  linkFiles: "link-files",
-  searchAllMonitored: "search-all-monitored",
-};
-
-export const SCOPE_LABEL: Record<MonitorScope, string> = {
-  futureScenes: SCOPE_FUTURE_SCENES,
-  allScenes: SCOPE_ALL_SCENES,
-};
-
-export const SCOPE_DETAIL: Record<MonitorScope, string> = {
-  futureScenes: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  allScenes: ALL_SCENES_DETAIL,
-};
-
-/**
- * The scopes, in the order they render.
- *
- * The order is the label table's own rather than derived from the state: a varying order puts the
- * cheap option under the cursor sometimes and the expensive one others.
- */
-export const SCOPE_ORDER: readonly MonitorScope[] = membersOf(SCOPE_LABEL);
-
-/** The secondary actions, in the order they render. */
-export const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
-
-/**
- * Whether pressing `item` asks Whisparr for the whole back catalogue.
- *
- * True of the wider scope row, and of the standalone monitor row, which is what a kind expressing no
- * scope pair is offered and covers the back catalogue with no scope to name.
- */
-function addsTheBackCatalogue(item: MenuRow): boolean {
-  return item.item === "monitor" || (item.item === "scope" && item.scope === "allScenes");
-}
-
-/**
- * What the confirmation in front of `item` states, or null where it is sent on the first press.
- *
- * Every row confirmed here starts downloads or cannot be undone from Cove: the wider scope asks for
- * a whole back catalogue, the narrower one adds studios and excludes their older scenes, and the
- * search downloads. Unmonitor is the undo, so it is not confirmed.
- *
- * @param count how many entities the choice covers
- * @param kind the kind of entity the choice covers
- */
-export function monitorConfirmation(
-  item: MenuRow,
-  count: number,
-  kind: WhisparrEntityKind,
-): string | null {
-  if (addsTheBackCatalogue(item)) return allScenesConfirmation(count, kind);
-  if (item.item === "scope") return newReleasesConfirmation(count);
-  if (item.item === "secondary" && item.action === "searchAllMonitored") {
-    return searchAllMonitoredConfirmation(count, kind);
-  }
-  return null;
-}
-
-/** Whether `item` does something Cove cannot undo: it puts older scenes on the exclusion list. */
-export function cannotBeUndone(item: MenuRow): boolean {
-  return item.item === "scope" && item.scope === "futureScenes";
-}
-
 function refusedMenu(
   refusal: EntityMonitoringView["refusal"],
   sentence: string,
@@ -250,6 +100,23 @@ function refusedMenu(
     offersReadAgain:
       refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && keyRefused === null),
   };
+}
+
+/** Whether an entity in the state `view` reports is offered `id`. */
+function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
+  switch (id) {
+    case "monitorNewReleases":
+    case "monitorAllScenes":
+      return true;
+    case "monitor":
+      return !view.monitored;
+    case "unmonitor":
+      return view.monitored;
+    case "addMyScenes":
+    case "linkFiles":
+    case "searchAllMonitored":
+      return view.present === true;
+  }
 }
 
 /**
@@ -282,88 +149,21 @@ export function monitorMenu(
   }
 
   const blocked = setup.sentence ?? (inFlight ? WAITING_FOR_WHISPARR : null);
-  const face = (label: string, detail: string | null) => ({ label, reason: blocked, detail });
-
-  // The same two rows mean two different things. On an unmonitored entity they are the monitor
-  // gesture. On a monitored entity they report what Whisparr holds, so an answer that named no
-  // scope must leave every row unmarked.
-  const offersAScopePair = OFFERS_A_SCOPE_PAIR[view.kind];
-  const scopes: MonitorMenuItem[] = offersAScopePair
-    ? SCOPE_ORDER.map((scope) => ({
-        ...face(SCOPE_LABEL[scope], SCOPE_DETAIL[scope]),
-        item: "scope" as const,
-        scope,
-        selected: view.monitored ? scope === view.scope : null,
-      }))
-    : [];
-
-  const monitor: MonitorMenuItem[] =
-    scopes.length === 0 && !view.monitored
-      ? [{ ...face(VERB_LABEL.monitor, ALL_SCENES_DETAIL), item: "monitor" }]
-      : [];
-
-  const unmonitor: MonitorMenuItem[] = view.monitored
-    ? [{ ...face(VERB_LABEL.unmonitor, UNMONITOR_KEEPS_MONITORED_SCENES), item: "unmonitor" }]
-    : [];
-
-  const secondary: MonitorMenuItem[] =
-    view.present === true
-      ? SECONDARY_ACTIONS.map((action) => ({
-          ...face(SECONDARY_LABEL[action], SECONDARY_DETAIL[action]),
-          item: "secondary" as const,
-          action,
-        }))
-      : [];
+  const items = actionsFor(view.kind)
+    .filter((id) => isOffered(id, view))
+    .map((id): MonitorMenuItem => {
+      const { scope } = MONITOR_ACTIONS[id];
+      return view.monitored && scope !== null
+        ? { id, reason: blocked, selected: scope === view.scope }
+        : { id, reason: blocked };
+    });
 
   return {
     reason:
       setup.kind === "ready"
         ? null
         : { kind: setup.kind === "checking" ? "busy" : "problem", sentence: setup.sentence },
-    items: [...scopes, ...monitor, ...unmonitor, ...secondary],
+    items,
     offersReadAgain: false,
   };
-}
-
-/**
- * The route `item` is carried out at.
- *
- * A scope row is two different verbs depending on the state: on an unmonitored entity it is the
- * monitor gesture carrying that scope, and on a monitored one it changes the scope and leaves the
- * flag alone.
- *
- * @param item the menu item pressed
- * @param monitored whether the connected instance already monitors the entity
- */
-export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActionRoute {
-  switch (item.item) {
-    case "monitor":
-      return "monitor";
-    case "unmonitor":
-      return "unmonitor";
-    case "scope":
-      return monitored ? "scope" : "monitor";
-    default:
-      return SECONDARY_ACTION_ROUTES[item.action];
-  }
-}
-
-/**
- * A stable key for one item, so two secondary actions are not the same row.
- *
- * Its own union type rather than a bare string, so a table keyed by it is total and an item added
- * later fails the build rather than drawing a row with no glyph.
- */
-export type MonitorMenuItemKey =
-  `scope:${MonitorScope}` | "monitor" | "unmonitor" | `secondary:${SecondaryAction}`;
-
-export function monitorMenuItemKey(item: MenuRow): MonitorMenuItemKey {
-  switch (item.item) {
-    case "scope":
-      return `scope:${item.scope}`;
-    case "secondary":
-      return `secondary:${item.action}`;
-    default:
-      return item.item;
-  }
 }

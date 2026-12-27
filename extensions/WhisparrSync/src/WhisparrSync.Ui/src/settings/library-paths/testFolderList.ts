@@ -15,7 +15,7 @@ import {
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { FolderList } from "./FolderAgreementSection";
 import { useFolderAgreement } from "./useFolderAgreement";
 

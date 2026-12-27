@@ -25,7 +25,6 @@ export function noticeTextOf(reason: string): NoticeText {
 export function Notice({
   tone,
   text,
-  coveLinks,
   wide = false,
   heading: Heading = "h4",
   onFollow,
@@ -33,8 +32,6 @@ export function Notice({
 }: Readonly<{
   tone: "problem" | "info";
   text: NoticeText;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
   heading?: "h2" | "h3" | "h4";
@@ -65,7 +62,7 @@ export function Notice({
           </Heading>
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
-              <PlaceSentence sentence={text.body} coveLinks={coveLinks} onFollow={onFollow} />
+              <PlaceSentence sentence={text.body} onFollow={onFollow} />
             </p>
           )}
         </div>

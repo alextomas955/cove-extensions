@@ -1,21 +1,18 @@
 /**
  * Pure rules for the setup card: which step a reading puts the person on and what each check says to
  * change.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type { SetupCheckItem } from "../../wire";
 import type { SetupState } from "../../common/lib/setupLogic";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { connectionFailure, FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
 import {
-  connectionFailure,
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
   unavailableUntilCheckPasses,
-  FOLDER_PROBE_COULD_NOT_BE_READ,
-} from "../settingsCopy";
+} from "./setupCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 

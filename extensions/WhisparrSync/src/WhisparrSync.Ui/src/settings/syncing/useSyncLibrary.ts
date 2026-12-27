@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
 import { pressOf } from "../../common/lib/pressLogic";
 import { followedRun } from "../../common/lib/run";
-import { followRunOptions, pollDelayMs, runHasStopped } from "../../common/lib/runCompletion";
+import { followRunOptions, pollDelayMs, whenFollowedRunEnds } from "../../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 
 import {
@@ -87,40 +87,23 @@ export function useSyncLibrary() {
   });
 
   const rereadSetup = useRereadSetupOnRefusal();
+  const rereadPreview = () => {
+    void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+  };
   const startRun = useMutation({
     ...whisparrSyncStartSyncRunMutation(),
     meta: OWN_FEEDBACK,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+    // The run goes on long after this answer, and the server holds new counts only when it ends.
+    onSuccess: ({ jobId }) => {
+      rereadPreview();
+      if (jobId !== null) whenFollowedRunEnds(queryClient, jobId, rereadPreview);
     },
     onError: (error) => {
       void rereadSetup(error);
     },
   });
   const syncJob = startRun.data?.jobId ?? null;
-
-  // The run goes on after the enqueue answers. Without this poll the counts beside it, and the
-  // control's own state, stay at what they were before the run for as long as the page is open, so
-  // a reader is left unable to tell a long run from one that never started. A status that cannot be
-  // read any more ends the wait as well, because the host's own job drawer reports the run.
-  const syncJobQuery = useQuery({
-    ...followRunOptions(syncJob),
-    queryFn: async ({ signal }) => {
-      try {
-        const { data: run } = await whisparrSyncGetJobStatus({
-          path: { jobId: syncJob ?? "" },
-          signal,
-          throwOnError: true,
-        });
-        if (runHasStopped(run.status)) void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
-        return run;
-      } catch (error) {
-        void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
-        throw error;
-      }
-    },
-  });
-  const run = followedRun(syncJob, syncJobQuery);
+  const run = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
 
   // A failed mount read leaves the preview empty rather than failed, because the count control
   // beside it is the way on from both.
@@ -162,7 +145,7 @@ export function useSyncLibrary() {
             if (refusal !== "alreadyRunning") return;
             setCountMetASync(true);
             startCount.reset();
-            void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+            rereadPreview();
           },
         },
       );

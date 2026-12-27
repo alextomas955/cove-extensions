@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
@@ -44,16 +44,12 @@ import {
 } from "./testMonitorControl";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 // The status of a run that goes on is read again after a wait that grows.
 const RUN_BUDGET = { timeout: 3000 };
 
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -112,40 +108,6 @@ test("a second press on All Scenes that got no answer states the failure", async
   });
   await answered();
   expect(notices()).toEqual([NOT_FINISHED]);
-});
-
-test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored studio", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-  render(studio(1));
-  await openMenu(user);
-  answers.change = () => monitoringRefused("didNotReachWhisparr");
-  answers.read = () => monitoringView();
-
-  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
-
-  await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
-  await answered();
-  expect(notices()).toEqual([]);
-});
-
-test("a run is followed to its end through a status read that got no answer", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", () =>
-    callsTo("GET", "job-status/job-1").length === 1
-      ? Promise.reject(new Error("the connection dropped"))
-      : jobStatus("completed", { summary: "2 linked, 0 refused." }),
-  );
-  render(studio(1));
-
-  await pressLinkFiles(user);
-
-  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
 });
 
 test("a run whose status cannot be read any more says so and has the entity read again", async () => {

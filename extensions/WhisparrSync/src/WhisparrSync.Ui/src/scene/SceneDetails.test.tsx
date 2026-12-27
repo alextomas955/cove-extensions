@@ -1,21 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen } from "@testing-library/react";
 
-import { resetHost } from "../common/lib/testHost";
 import * as sceneCopy from "./sceneCopy";
 import { view, mount, notices, values, labels } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 test("the instance's own names are drawn verbatim, with the full text reachable", async () => {
   await mount(

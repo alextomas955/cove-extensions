@@ -2,7 +2,7 @@
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph, type GlyphKey } from "../../common/ui/StateGlyph";
-import { FOLDER_AGREEMENT_NEEDS_A_PATH, FOLDER_AGREEMENT_NEEDS_A_VIDEO } from "../settingsCopy";
+import { FOLDER_AGREEMENT_NEEDS_A_PATH, FOLDER_AGREEMENT_NEEDS_A_VIDEO } from "./libraryPathsCopy";
 import type { FolderNeed } from "./folderAgreementLogic";
 
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.

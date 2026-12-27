@@ -4,7 +4,7 @@
  * Loading, answered and failed stay distinct all the way through, because a control that is still
  * reading must never paint the state it does not have yet.
  */
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddMyScenes,
@@ -21,16 +21,16 @@ import {
   type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
+import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
 import { pressOf } from "../common/lib/pressLogic";
-import { followedRun, type Run } from "../common/lib/run";
-import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
+import type { Run } from "../common/lib/run";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MonitorActionRoute } from "./monitorMenuLogic";
+import type { MonitorActionRoute } from "./monitorActionsLogic";
 import {
   showsStateAskedFor,
   type MonitorAction,
@@ -62,7 +62,7 @@ export interface Monitoring {
   readonly readAgain: () => void;
 }
 
-const MONITOR_ACTIONS = {
+const ROUTE_REQUEST = {
   monitor: (path, body) => whisparrSyncMonitor({ path, body, throwOnError: true }),
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
   scope: (path, body) => whisparrSyncSetMonitorScope({ path, body, throwOnError: true }),
@@ -92,7 +92,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const rereadSetup = useRereadSetupOnRefusal();
 
   // The Missing tab beside this control lists what the reader does not own, and a verb here changes
-  // that list too.
+  // that list too. It also changes videos listed under the control, and no answer says which ones.
   const markStale = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
@@ -100,18 +100,17 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }),
     });
+    announceCardsChanged("video", "all");
   }, [queryClient, kind, coveId]);
 
   const mutation = useMutation({
     mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
-      (await MONITOR_ACTIONS[verb]({ kind, coveId }, { scope })).data,
+      (await ROUTE_REQUEST[verb]({ kind, coveId }, { scope })).data,
     meta: OWN_FEEDBACK,
     // The run changes what the entity's read and its Missing tab answer, and it ends long after the
     // answer that started it.
     onSuccess: (answer, sent) => {
-      if (answer.jobId == null) return;
-      runs.keep(queryClient, [kind, coveId], { kind: "answered", sent, answer });
-      whenFollowedRunEnds(queryClient, answer.jobId, markStale);
+      runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale);
     },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
@@ -120,12 +119,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     },
   });
 
-  const [left] = useState(() => runs.left(queryClient, [kind, coveId]));
-  const press = mutation.isIdle && left !== undefined ? left : pressOf(mutation);
-  const jobId = press.kind === "answered" ? (press.answer.jobId ?? null) : null;
-  const status = useQuery(followRunOptions(jobId));
-  const run = followedRun(jobId, status);
-  runs.useForgetOnceOver([kind, coveId], run);
+  const press = runs.usePress([kind, coveId], pressOf(mutation));
+  const { run } = runs.useRun([kind, coveId], press);
 
   const setupAgain = useSetupReadAgain();
 

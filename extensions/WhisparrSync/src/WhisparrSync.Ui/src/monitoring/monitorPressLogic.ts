@@ -22,7 +22,8 @@ import {
   scopeNeedsMonitoring,
   stoppedMonitoringResult,
 } from "./monitoringCopy";
-import { OFFERS_A_SCOPE_PAIR, type MenuReason, type MonitorActionRoute } from "./monitorMenuLogic";
+import { OFFERS_A_SCOPE_PAIR, type MonitorActionRoute } from "./monitorActionsLogic";
+import type { MenuReason } from "./monitorMenuLogic";
 import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 
 /**

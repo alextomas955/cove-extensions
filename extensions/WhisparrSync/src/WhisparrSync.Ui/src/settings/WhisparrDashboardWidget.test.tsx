@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -8,7 +8,6 @@ import {
   errorAnswer,
   neverAnswers,
   onRoute,
-  resetHost,
   type RouteAnswer,
 } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
@@ -20,44 +19,24 @@ import {
 } from "../common/lib/testAnswers";
 import { answerSetup } from "../common/lib/testSetup";
 import type { SetupCheckView } from "../wire";
+import { WhisparrDashboardWidget } from "./WhisparrDashboardWidget";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrDashboardWidget } = await import("./WhisparrDashboardWidget");
 
 beforeEach(() => {
-  resetHost();
   navigateToUrl.mockClear();
 });
-
-afterEach(cleanup);
 
 // Over a day old, so it reads as a date rather than an age, and midday UTC, so every timezone
 // within eleven hours of it reads the same date.
 const LAST_IMPORT = "2026-03-14T12:00:00Z";
 
-const NOT_CONNECTED = setupFailing({
-  kind: "connection",
-  subject: null,
-  reason: "notConfigured",
-  agreement: null,
-});
+const NOT_CONNECTED = setupFailing({ kind: "connection", reason: "notConfigured" });
 
-const UNREACHABLE = setupFailing({
-  kind: "connection",
-  subject: null,
-  reason: "unreachable",
-  agreement: null,
-});
+const UNREACHABLE = setupFailing({ kind: "connection", reason: "unreachable" });
 
-const WEBHOOK_FAILS = setupFailing({
-  kind: "callback",
-  subject: null,
-  reason: "notRegistered",
-  agreement: null,
-});
+const WEBHOOK_FAILS = setupFailing({ kind: "callback", reason: "notRegistered" });
 
 function mount(
   activity: RouteAnswer<"GET", "activity">,
@@ -132,7 +111,7 @@ test.each([
   [
     "Whisparr Sync setup is not finished",
     "The Whisparr connection check failed.",
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+    setupFailing({ kind: "connection", reason: "keyRejected" }),
   ],
 ])("only the notice stands in the widget: %s %s", async (title, body, setup) => {
   const user = userEvent.setup();
@@ -204,20 +183,16 @@ test("a failed read while the setup is incomplete is not read again", async () =
 
 test("a queue not read while Whisparr was unreachable is read again once the setup passes", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    mount({ queueCount: null, lastImportAtUtc: null }, UNREACHABLE);
-    await screen.findByText("Cove could not reach Whisparr");
+  mount({ queueCount: null, lastImportAtUtc: null }, UNREACHABLE);
+  await screen.findByText("Cove could not reach Whisparr");
 
-    answerSetup(SETUP_READY);
-    onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
-    await act(() => vi.advanceTimersByTimeAsync(5_000));
-    await screen.findByText("Could not read");
-    await act(() => vi.advanceTimersByTimeAsync(5_000));
+  answerSetup(SETUP_READY);
+  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await screen.findByText("Could not read");
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-    expect(await screen.findByText("3 items")).not.toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(await screen.findByText("3 items")).not.toBeNull();
 });
 
 test.each([
@@ -232,25 +207,21 @@ test.each([
 
 test("a queue route that keeps failing is asked at growing waits, then left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    mount(errorAnswer(500));
-    await screen.findAllByText("Could not read");
+  mount(errorAnswer(500));
+  await screen.findAllByText("Could not read");
 
-    for (const [wait, expectedReads] of [
-      [5_100, 2],
-      [5_100, 2],
-      [5_100, 3],
-      [20_000, 4],
-    ] as const) {
-      await act(() => vi.advanceTimersByTimeAsync(wait));
-      expect(callsTo("GET", "activity")).toHaveLength(expectedReads);
-    }
-
-    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
-    expect(callsTo("GET", "activity")).toHaveLength(13);
-  } finally {
-    vi.useRealTimers();
+  for (const [wait, expectedReads] of [
+    [5_100, 2],
+    [5_100, 2],
+    [5_100, 3],
+    [20_000, 4],
+  ] as const) {
+    await act(() => vi.advanceTimersByTimeAsync(wait));
+    expect(callsTo("GET", "activity")).toHaveLength(expectedReads);
   }
+
+  await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+  expect(callsTo("GET", "activity")).toHaveLength(13);
 });
 
 test("the header link opens this extension's settings tab", async () => {

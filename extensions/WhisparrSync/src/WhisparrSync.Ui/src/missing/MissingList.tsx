@@ -42,7 +42,6 @@ export function MissingList({
   onSend,
   toolbar,
   setupReason,
-  coveLinks,
   children,
 }: Readonly<{
   list: PageRead;
@@ -61,8 +60,6 @@ export function MissingList({
   toolbar: ReactNode;
   /** Why no verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   children: ReactNode;
 }>) {
   const { page, pageIsOutgoing } = list;
@@ -108,11 +105,7 @@ export function MissingList({
       onInvertSelection={ticks.invert}
       onSelectNone={ticks.selectNone}
       selectionMetadata={
-        <OutcomeLine
-          kind={outcome?.kind ?? "muted"}
-          sentence={outcome?.sentence ?? null}
-          coveLinks={coveLinks}
-        />
+        <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
       }
       selectionActions={
         <MissingSelectionActions
@@ -129,7 +122,6 @@ export function MissingList({
       <OutcomeLine
         kind={outcomeAbove?.kind ?? "muted"}
         sentence={outcomeAbove?.sentence ?? null}
-        coveLinks={coveLinks}
         className={outcomeAbove === null ? undefined : "mb-2"}
       />
       {aboveTheCards !== null && (

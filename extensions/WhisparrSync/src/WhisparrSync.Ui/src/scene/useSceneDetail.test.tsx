@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { jobStatus } from "../common/lib/testAnswers";
+import { jobStatus, sceneActionResult } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { whisparrSyncGetSceneDetailQueryKey, type SceneActionResult } from "../wire";
@@ -17,22 +17,10 @@ import {
   LINK_RESULT,
   FILE_WARNING,
   RUN_BUDGET,
-  answer,
   control,
   mount,
   NOT_REACHED,
 } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 // The run completes at once, and the read made as it ends still finds no file, because Whisparr
 // has not yet run its import. Answers when the run was reported ended.
@@ -157,9 +145,9 @@ test("a press on one video states nothing on another, and its answer has the fir
     expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
   });
 
-  const changed: number[][] = [];
-  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
-  settled.resolve(answer({ refusal: "instanceRefused" }));
+  const changed: unknown[] = [];
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
+  settled.resolve(sceneActionResult({ refusal: "instanceRefused" }));
   await waitFor(() => {
     expect(changed).toEqual([[1]]);
   });
@@ -188,8 +176,8 @@ test.each([
     const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
     await user.click(await screen.findByRole("button", { name: "Link my file" }));
     await screen.findByRole("button", { name: /^Linking your file/ });
-    const changed: number[][] = [];
-    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+    const changed: unknown[] = [];
+    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
 
     rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
     onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));

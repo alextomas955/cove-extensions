@@ -7,6 +7,7 @@ import type { LibraryCardKind } from "../../wire";
 import { selectionPanelName, tooManySelected } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf, type NoticeText } from "./Notice";
+import { CoveLinksContext } from "./PlaceSentence";
 import { PortaledConfirm } from "./PortaledConfirm";
 
 // Cove's list page wraps its selection bar in this class. The handler is called with no event, so
@@ -32,14 +33,15 @@ export async function stateOverSelection(
   const anchor = pressedSelectionButton();
   const links = await coveLinks;
   await presentOverlay<ChoiceRow>((finish) => (
-    <ChoiceOverlay
-      name={selectionPanelName(count)}
-      rows={[]}
-      notice={{ kind: "box", tone, text }}
-      coveLinks={links}
-      onChoose={finish}
-      anchor={anchor}
-    />
+    <CoveLinksContext value={links}>
+      <ChoiceOverlay
+        name={selectionPanelName(count)}
+        rows={[]}
+        notice={{ kind: "box", tone, text }}
+        onChoose={finish}
+        anchor={anchor}
+      />
+    </CoveLinksContext>
   ));
 }
 
@@ -108,13 +110,14 @@ function SelectionChoice<TRow extends ChoiceRow>({
   }, [setup, coveLinks]);
 
   return (
-    <ChoiceOverlay
-      name={selectionPanelName(offer.count)}
-      {...offered(offer, read.setup)}
-      coveLinks={read.links}
-      onChoose={onChoose}
-      anchor={anchor}
-    />
+    <CoveLinksContext value={read.links}>
+      <ChoiceOverlay
+        name={selectionPanelName(offer.count)}
+        {...offered(offer, read.setup)}
+        onChoose={onChoose}
+        anchor={anchor}
+      />
+    </CoveLinksContext>
   );
 }
 

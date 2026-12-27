@@ -18,24 +18,16 @@ export interface Outcome {
 /** An outcome as its mark beside plain text. */
 export function MarkedOutcomeLine({
   outcome,
-  coveLinks,
   size = "sm",
 }: Readonly<{
   /** Null while there is nothing to say. The region stays mounted and empty. */
   outcome: Outcome | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   size?: "xs" | "sm";
 }>) {
   return (
     <p role="status" aria-live="polite">
       {outcome === null ? null : (
-        <MarkedLine
-          mark={outcome.mark}
-          sentence={outcome.sentence}
-          coveLinks={coveLinks}
-          size={size}
-        />
+        <MarkedLine mark={outcome.mark} sentence={outcome.sentence} size={size} />
       )}
     </p>
   );
@@ -51,7 +43,6 @@ export function OutcomeLine({
   kind,
   sentence,
   whisparrBase,
-  coveLinks,
   className,
 }: Readonly<{
   kind: StatusKind;
@@ -59,15 +50,13 @@ export function OutcomeLine({
   sentence: string | null;
   /** Where a browser opens Whisparr, on the settings page only. */
   whisparrBase?: string;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   className?: string;
 }>) {
   return (
     <p role="status" aria-live="polite" className={className}>
       {sentence === null ? null : (
         <StatusText kind={kind}>
-          <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks={coveLinks} />
+          <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />
         </StatusText>
       )}
     </p>

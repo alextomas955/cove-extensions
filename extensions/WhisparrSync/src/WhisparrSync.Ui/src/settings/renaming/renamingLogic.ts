@@ -1,8 +1,6 @@
 /**
  * Pure rules for the rename settings Cove turned off in Whisparr: which notice it owes the person
  * about them, and what came of the decision taken there.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type {
   RenamingAction,
@@ -19,7 +17,7 @@ import {
   RENAMING_DISMISSED,
   RENAMING_IS_ON_AGAIN,
   RENAMING_STAYS_OFF,
-} from "../settingsCopy";
+} from "./renamingCopy";
 
 export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
 

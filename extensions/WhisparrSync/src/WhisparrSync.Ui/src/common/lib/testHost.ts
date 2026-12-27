@@ -1,10 +1,7 @@
 /**
  * A stand-in for the host's `extensionFetch`, for a test that drives the real generated client.
  *
- * A test mocks the host module with this one and scripts an answer per route it expects:
- *
- *   vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
- *
+ * Every test resolves `@cove/runtime/api` to this module and scripts an answer per route it expects.
  * A request nobody scripted is refused, so a test cannot pass on a call it did not mean to make.
  * Importing this module also registers the error interceptor, as the bundle entry does, so a
  * refusal reaches the code under test as the `ApiError` or `ProblemError` it meets in production.

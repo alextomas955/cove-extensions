@@ -1,17 +1,18 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
 import type { LibraryCardReading, LibraryStatusView } from "../wire";
-import { callsTo, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, type HostCall, hostCalls, onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
 
 import { announceCardsChanged } from "../common/lib/cardsChanged";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+import {
+  cardStatusOf,
+  pageStatusOf,
+  requestCardStatus,
+  subscribeCardStatus,
+} from "./cardStatusStore";
 
 const STATUS = "library/studio/status";
-
-const { cardStatusOf, pageStatusOf, requestCardStatus, subscribeCardStatus } =
-  await import("./cardStatusStore");
 
 // Held so each test leaves the module-scope store empty.
 let releases: (() => void)[] = [];
@@ -29,10 +30,6 @@ function idsSent(call: number): number[] {
 async function settle(): Promise<void> {
   await new Promise((resume) => setTimeout(resume, 0));
 }
-
-beforeEach(() => {
-  resetHost();
-});
 
 afterEach(() => {
   for (const release of releases) release();

@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, within } from "@testing-library/react";
 
-import { CONNECT_API_KEY, KEY_IS_SET } from "../settingsCopy";
+import { CONNECT_API_KEY, KEY_IS_SET } from "./connectionCopy";
 import { section, NO_DRAFT, STORED } from "./testConnectionControls";
-
-afterEach(cleanup);
 
 test("the key pill reports that a key is set without disclosing any of it", () => {
   const { container: set } = render(section({ stored: STORED }));

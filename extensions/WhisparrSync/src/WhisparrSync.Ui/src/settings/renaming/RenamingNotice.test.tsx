@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../../common/lib/testHost";
 import { withQueryClient } from "../../common/lib/testQueryClient";
 import {
   FULL_ACCESS,
@@ -13,18 +13,12 @@ import {
 } from "../../common/lib/testAnswers";
 import { answerSettingsPage, answerSetup } from "../../common/lib/testSetup";
 import type { RenamingActionOutcome, SetupCheckView, WhisparrRenamingView } from "../../wire";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { WhisparrSyncPage } = await import("../WhisparrSyncPage");
+import { WhisparrSyncPage } from "../WhisparrSyncPage";
 
 beforeEach(() => {
-  resetHost();
   answerSettingsPage();
   onRoute("GET", "access", FULL_ACCESS);
 });
-
-afterEach(cleanup);
 
 const NOTHING: WhisparrRenamingView = {
   renamerActive: false,
@@ -238,12 +232,7 @@ test.each([
 test("while Whisparr is not reached, turning its renaming on is unavailable and leaving it off is not", async () => {
   await openPage(
     {
-      ...setupFailing({
-        kind: "connection",
-        subject: null,
-        reason: "unreachable",
-        agreement: null,
-      }),
+      ...setupFailing({ kind: "connection", reason: "unreachable" }),
       renaming: RENAMER_OFF.renaming,
     },
     "Set up Whisparr Sync",

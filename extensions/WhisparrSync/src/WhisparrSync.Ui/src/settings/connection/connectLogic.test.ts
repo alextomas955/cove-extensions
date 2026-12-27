@@ -2,11 +2,8 @@ import { describe, expect, it, test } from "vitest";
 
 import { CONNECTED } from "../../common/lib/testAnswers";
 import type { ConnectionFailureKind, ConnectionTestView } from "../../wire";
-import {
-  CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
-  CONNECT_NEEDS_AN_ADDRESS_FIRST,
-  TEST_IS_STILL_RUNNING,
-} from "../settingsCopy";
+import { CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS, TEST_IS_STILL_RUNNING } from "./connectionCopy";
+import { CONNECT_NEEDS_AN_ADDRESS_FIRST } from "../settingsCopy";
 import { testOutcome, testUnavailability } from "./connectLogic";
 
 const WHISPARR = "http://whisparr:6969";

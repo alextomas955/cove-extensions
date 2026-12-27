@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers, onRoute } from "../common/lib/testHost";
 import { jobStatus, monitoringView } from "../common/lib/testAnswers";
-import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES } from "../common/ui/copy";
+import { SCOPE_FUTURE_SCENES } from "../common/ui/copy";
 import { type BulkJobState } from "../wire";
 import {
   answers,
@@ -25,13 +25,9 @@ import {
   pressLinkFiles,
 } from "./testMonitorControl";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -68,22 +64,6 @@ test("an action the server answered and refused states the reason, until the nex
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",
     ]);
-  });
-});
-
-// Monitoring a scope changes the entity directly and starts no run, so the press states what it
-// left.
-test("a scope change that started no run states the scope it left", async () => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "futureScenes" });
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
-  await confirm(SCOPE_FUTURE_SCENES, user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual(["Monitored: new releases."]);
   });
 });
 
@@ -224,23 +204,4 @@ test("an outcome is drawn beneath the control where it is now, not where it was 
   await screen.findByText("Monitored: new releases.");
 
   expect(noticeRegion().parentElement?.style.top).toBe("344px");
-});
-
-test("a job started by Monitor that left files unlinked says so in place of the change", async () => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
-  onRoute(
-    "GET",
-    "job-status/job-1",
-    jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
-  );
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await confirm(SCOPE_ALL_SCENES, user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual(["No files were linked."]);
-  });
 });

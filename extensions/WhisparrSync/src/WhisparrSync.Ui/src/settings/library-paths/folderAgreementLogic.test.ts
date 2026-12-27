@@ -5,6 +5,9 @@ import type {
   FolderAgreementRootLine,
   FolderMappingSaveResult,
 } from "../../wire";
+import { membersOf } from "../../common/lib/totalTableLogic";
+import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../../common/ui/copy";
+import { FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
 import {
   opensItsField,
   pathSaveRefusal,
@@ -14,18 +17,14 @@ import {
   summaryOf,
   type FolderPress,
 } from "./folderAgreementLogic";
+import {
+  FOLDER_MORE_THAN_ONE_RESOLVED,
+  FOLDER_NOTHING_RESOLVED,
+  FOLDER_UNDER_NO_LIBRARY_ROOT,
+  folderNeedsAVideo,
+} from "./libraryPathsCopy";
 
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;
-
-// Transcribed by hand from the C# enum. A list derived from the module under test would always agree.
-const FOLDER_AGREEMENT_REFUSALS: readonly FolderRefusal[] = [
-  "instanceDeclaresNoRoot",
-  "noFileToProbeWith",
-  "nothingResolved",
-  "moreThanOneResolved",
-  "probeCouldNotBeRead",
-  "folderUnderNoLibraryRoot",
-];
 
 function lineFor(
   root: string,
@@ -52,13 +51,17 @@ const inState = (state: FolderAgreementRootLine["state"], mapping: string | null
 });
 
 describe("each folder says why it needs something", () => {
-  it("gives a sentence for every refusal", () => {
-    const sentences = FOLDER_AGREEMENT_REFUSALS.map((refusal) =>
-      reasonFor(lineFor("/media", refusal), true),
-    );
+  const STATED: Record<FolderRefusal, string> = {
+    instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
+    noFileToProbeWith: folderNeedsAVideo(true),
+    nothingResolved: FOLDER_NOTHING_RESOLVED,
+    moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
+    probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
+    folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
+  };
 
-    expect(new Set(sentences).size).toBe(FOLDER_AGREEMENT_REFUSALS.length);
-    expect(sentences).not.toContain(null);
+  it.each(membersOf(STATED))("gives a sentence for %s", (refusal) => {
+    expect(reasonFor(lineFor("/media", refusal), true)).toBe(STATED[refusal]);
   });
 
   it("names the stated path that Whisparr does not have the files at", () => {

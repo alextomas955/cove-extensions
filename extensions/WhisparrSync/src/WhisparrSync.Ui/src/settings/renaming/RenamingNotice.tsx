@@ -22,7 +22,7 @@ import {
   RENAMING_LEAVE_OFF,
   RENAMING_TURN_ON,
   renamingTurnedOff,
-} from "../settingsCopy";
+} from "./renamingCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import { useRenamingAction } from "./useRenamingAction";
 
@@ -104,7 +104,6 @@ export function RenamingNotice({
         sentence={said?.sentence ?? null}
         whisparrBase={whisparrBase}
         className={notice === null || said === null ? undefined : "mt-2"}
-        coveLinks
       />
     </div>
   );

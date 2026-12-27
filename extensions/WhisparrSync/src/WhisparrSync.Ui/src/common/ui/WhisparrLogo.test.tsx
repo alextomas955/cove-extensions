@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render } from "@testing-library/react";
 
 import { WhisparrLogo } from "./WhisparrLogo";
-
-afterEach(cleanup);
 
 test("each instance masks through an id of its own", () => {
   const { container } = render(

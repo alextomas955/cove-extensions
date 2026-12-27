@@ -2,7 +2,7 @@
 import { INPUT_CLASS, StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph } from "../../common/ui/StateGlyph";
-import { KEY_IS_SET } from "../settingsCopy";
+import { KEY_IS_SET } from "./connectionCopy";
 
 /**
  * The width the key pill draws at, measured against the host's own stylesheet, and the offset it is

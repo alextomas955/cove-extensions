@@ -7,15 +7,12 @@ import { DOWNLOAD_STAGE } from "../common/ui/copy";
 import { SCENE_FACT_PROFILE, SCENE_FACT_QUALITY, SCENE_FACT_UPGRADES } from "./sceneCopy";
 import { downloadNotice } from "./sceneControlLogic";
 
-export function Download({
-  download,
-  coveLinks,
-}: Readonly<{ download: SceneDownload; coveLinks: boolean }>) {
+export function Download({ download }: Readonly<{ download: SceneDownload }>) {
   const blocked = downloadNotice(download);
   return blocked === null ? (
     <DownloadProgress download={download} />
   ) : (
-    <Notice tone="problem" text={blocked} coveLinks={coveLinks} />
+    <Notice tone="problem" text={blocked} />
   );
 }
 

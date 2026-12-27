@@ -22,7 +22,7 @@ import {
   HEALTH_UNREADABLE,
   HEALTH_WIKI,
   healthSummary,
-} from "../settingsCopy";
+} from "./setupCopy";
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0";
 
@@ -76,7 +76,7 @@ export function WhisparrMessages({
 
   return (
     <>
-      {query.isError ? <RefusalNotice reason={READ_IS_STALE} coveLinks /> : null}
+      {query.isError ? <RefusalNotice reason={READ_IS_STALE} /> : null}
       <Disclosure
         summary={healthSummary(view.messages.length)}
         icon={
@@ -114,7 +114,7 @@ export function WhisparrMessages({
             ))}
           </ul>
           <p className="text-secondary">
-            <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} coveLinks />
+            <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
           </p>
         </div>
       </Disclosure>

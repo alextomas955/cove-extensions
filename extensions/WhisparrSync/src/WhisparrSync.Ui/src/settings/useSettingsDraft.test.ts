@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
-import {
-  callsTo,
-  errorAnswer,
-  hostCalls,
-  onRoute,
-  resetHost,
-  TRUNCATED_ANSWER,
-} from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute, TRUNCATED_ANSWER } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import {
   callbackView,
@@ -30,23 +23,18 @@ import {
   type ConnectionTestView,
   type WhisparrSyncSettingsSaveResult,
 } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { useSettingsDraft } = await import("./useSettingsDraft");
-const { useRegistration } = await import("./webhook/useRegistration");
-const { useFolderAgreement } = await import("./library-paths/useFolderAgreement");
-const { useSyncLibrary } = await import("./syncing/useSyncLibrary");
+import { draftFor } from "./settingsDraftLogic";
+import { useSettingsDraft } from "./useSettingsDraft";
+import { useRegistration } from "./webhook/useRegistration";
+import { useFolderAgreement } from "./library-paths/useFolderAgreement";
+import { useSyncLibrary } from "./syncing/useSyncLibrary";
 
 // A save that stored everything it sent.
 const SAVED = { kind: "answered", answer: { qualityProfileRefused: false } };
 
 beforeEach(() => {
-  resetHost();
   onRoute("POST", "connection/test", CONNECTED);
 });
-
-afterEach(cleanup);
 
 // The draft over the settings read, as the page composes them once that read has answered.
 function useDraft(): ReturnType<typeof useSettingsDraft> {
@@ -555,22 +543,10 @@ test("discarding returns every member of the draft to what is stored", async () 
   act(() => {
     hook.result.current.edit({ upgradeBehavior: "replace" });
   });
-  const stored = {
-    address: "http://whisparr:6969",
-    apiKey: "",
-    keyCleared: false,
-    webAddress: "",
-    qualityProfile: null,
-    qualityProfileAddress: null,
-    upgradeBehavior: "add",
-    linkAfterScan: false,
-    performersInWhisparr: "inScenesYouOwn",
-  };
-
   act(() => {
     hook.result.current.discard();
   });
-  expect(hook.result.current.draft).toEqual(stored);
+  expect(hook.result.current.draft).toEqual(draftFor(STORED_SETTINGS));
 
   act(() => {
     hook.result.current.clearStoredKey(true);
@@ -578,7 +554,7 @@ test("discarding returns every member of the draft to what is stored", async () 
   act(() => {
     hook.result.current.discard();
   });
-  expect(hook.result.current.draft).toEqual(stored);
+  expect(hook.result.current.draft).toEqual(draftFor(STORED_SETTINGS));
 });
 
 // The bar reports a save until something is unsaved again, and it cannot report both at once.
@@ -634,23 +610,19 @@ test.each([
   const hook = await mount();
   onRoute("PUT", "settings", { ...savedAs(STORED_SETTINGS), qualityProfileRefused });
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    act(() => {
-      hook.result.current.edit({ upgradeBehavior: "replace" });
-    });
-    act(() => {
-      hook.result.current.save();
-    });
-    await waitFor(() => {
-      expect(hook.result.current.savePress.kind).toBe("answered");
-    });
+  act(() => {
+    hook.result.current.edit({ upgradeBehavior: "replace" });
+  });
+  act(() => {
+    hook.result.current.save();
+  });
+  await waitFor(() => {
+    expect(hook.result.current.savePress.kind).toBe("answered");
+  });
 
-    act(() => {
-      vi.advanceTimersByTime(SAVED_REPORT_MS);
-    });
+  act(() => {
+    vi.advanceTimersByTime(SAVED_REPORT_MS);
+  });
 
-    expect(hook.result.current.savePress.kind).toBe(later);
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(hook.result.current.savePress.kind).toBe(later);
 });

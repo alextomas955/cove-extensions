@@ -68,6 +68,8 @@ Write the expected value as a literal copied from its source of truth: the serve
 spec. An expected value computed with the module under test, or with a copy of its rule, agrees
 with the code by construction.
 
+One test pins a UI sentence as a literal, and every other test imports it from the copy module.
+
 ## Drive the production entry point
 
 A test that re-implements a production loop, query or lookup in test code tests the copy. When a

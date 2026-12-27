@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { createElement } from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
 import { bannerLineFor, bannerOf, permissionDenial } from "../../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../../wire";
 import { ImportBanner } from "./ImportBanner";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-afterEach(cleanup);
 
 const CARD = "Cove did not import these files from Whisparr";
 const NOT_CHECKED = "Cove could not check for files it did not import";

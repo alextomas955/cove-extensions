@@ -11,7 +11,7 @@ import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { fixOutcome } from "./settingFixLogic";
-import { SETUP_FAILURE, SETTING_FIX } from "../settingsCopy";
+import { SETUP_FAILURE, SETTING_FIX } from "./setupCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSettingFix } from "./useSettingFix";
 
@@ -44,7 +44,7 @@ export function SettingFix({
     <>
       <p className={HELPER_CLASS}>
         {byHand ? (
-          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} coveLinks />
+          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} />
         ) : (
           why
         )}
@@ -67,7 +67,6 @@ export function SettingFix({
           kind={said?.kind ?? "muted"}
           sentence={said?.sentence ?? null}
           whisparrBase={whisparrBase}
-          coveLinks
         />
       </div>
     </>

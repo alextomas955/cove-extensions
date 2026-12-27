@@ -9,7 +9,7 @@ import {
   SETUP_READY,
   STORED_SETTINGS,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/connection/connectionCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";

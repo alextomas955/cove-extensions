@@ -1,8 +1,4 @@
-/**
- * What the sync section's confirmation covers, and why its sync control cannot be pressed.
- *
- * Relative imports only, so this module runs with no environment.
- */
+/** What the sync section's confirmation covers, and why its sync control cannot be pressed. */
 import type { SyncPreviewView } from "../../wire";
 import {
   SYNC_ALSO_MONITORS_EACH,
@@ -13,7 +9,7 @@ import {
   SYNC_NOTHING_MONITORED_OR_DOWNLOADED,
   syncOffersScenes,
   syncSkips,
-} from "../settingsCopy";
+} from "./syncCopy";
 
 /**
  * Cove's Videos page in its Tagger view, filtered to the videos with no Remote ID under `endpoint`.

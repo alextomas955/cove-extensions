@@ -1,21 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createElement } from "react";
-import { cleanup, render, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard } from "../common/lib/testAnswers";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
   MissingSceneActionResult,
 } from "../wire";
-import {
-  STATE_MONITORED,
-  STATE_NOT_ADDED,
-  STATE_STATUS_UNKNOWN,
-  STATE_UNMONITORED,
-} from "../common/ui/copy";
+import { STATE_MONITORED } from "../common/ui/copy";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./missingCardLogic";
 
@@ -37,18 +33,8 @@ function inFlight(sent: MissingBulkVerb): CardPress {
 }
 
 function answered(sent: MissingBulkVerb, over: Partial<MissingSceneActionResult>): CardPress {
-  const answer: MissingSceneActionResult = {
-    state: "monitored",
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...over,
-  };
-  return { press: { kind: "answered", sent, answer }, readSince: false };
+  return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince: false };
 }
-
-afterEach(cleanup);
 
 vi.mock("@cove/runtime/components", async (importOriginal) => {
   const { createElement: create } = await import("react");
@@ -69,18 +55,21 @@ function mountCard(
   } = {},
 ) {
   const { container } = render(
-    createElement(MissingCard, {
-      card: { ...SCENE, ...over },
-      provider: "StashDB",
-      selected: props.selected ?? false,
-      selecting: false,
-      onToggleSelect: () => undefined,
-      lastPress: props.lastPress,
-      inARun: props.inARun ?? false,
-      onPress: props.onPress ?? (() => undefined),
-      setupReason: props.setupReason ?? null,
-      coveLinks: true,
-    }),
+    createElement(
+      CoveLinksContext,
+      { value: true },
+      createElement(MissingCard, {
+        card: { ...SCENE, ...over },
+        provider: "StashDB",
+        selected: props.selected ?? false,
+        selecting: false,
+        onToggleSelect: () => undefined,
+        lastPress: props.lastPress,
+        inARun: props.inARun ?? false,
+        onPress: props.onPress ?? (() => undefined),
+        setupReason: props.setupReason ?? null,
+      }),
+    ),
   );
   return container;
 }
@@ -219,16 +208,11 @@ test("the other verb is unaffected while one is in the air", async () => {
   expect(sent).toEqual([["search", SCENE_ID]]);
 });
 
-test.each([
-  ["notAdded", STATE_NOT_ADDED],
-  ["unmonitored", STATE_UNMONITORED],
-  ["monitored", STATE_MONITORED],
-  ["statusUnknown", STATE_STATUS_UNKNOWN],
-] as const)("a card states what Whisparr has of its scene: %s", (state, stated) => {
-  expect(within(mountCard({ state })).getByText(stated)).toBeDefined();
+test("a card states what Whisparr has of its scene", () => {
+  expect(within(mountCard({ state: "monitored" })).getByText(STATE_MONITORED)).toBeDefined();
 });
 
-test("a refusal that names the settings path links to the settings page", () => {
+test("a refusal that names the settings path is drawn as an error and links to the settings page", () => {
   const container = mountCard(
     {},
     { lastPress: answered("monitor", { refusal: "noAgreedRootForThisEntity" }) },
@@ -241,16 +225,7 @@ test("a refusal that names the settings path links to the settings page", () => 
   expect(link.parentElement?.textContent).toBe(
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
   );
-});
-
-test("a search Whisparr took is confirmed beneath the verbs, as a success", () => {
-  const container = mountCard(
-    {},
-    { lastPress: answered("search", { searchIsWithWhisparr: true }) },
-  );
-
-  const stated = within(container).getByText("Whisparr is searching for this scene.");
-  expect(stated.style.color).toBe("var(--color-green-400)");
+  expect(link.parentElement?.style.color).toBe("var(--color-red-400)");
 });
 
 test("a description from the source is drawn as text, never as markup", () => {

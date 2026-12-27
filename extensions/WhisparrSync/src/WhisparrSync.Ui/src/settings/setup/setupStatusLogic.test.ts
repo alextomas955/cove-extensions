@@ -164,24 +164,14 @@ test.each([
   { reading: "every check passed", setup: SETUP_READY, error: null, change: null, connect: null },
   {
     reading: "the webhook check failed",
-    setup: setupFailing({
-      kind: "callback",
-      subject: null,
-      reason: "notRegistered",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
     error: null,
     change: "Unavailable until the Import webhook check passes.",
     connect: null,
   },
   {
     reading: "the connection check failed",
-    setup: setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "notConfigured",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "connection", reason: "notConfigured" }),
     error: null,
     change: "Unavailable until the Whisparr connection check passes.",
     connect: "Unavailable until the Whisparr connection check passes.",

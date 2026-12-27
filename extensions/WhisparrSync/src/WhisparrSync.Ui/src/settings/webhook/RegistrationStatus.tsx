@@ -5,7 +5,7 @@ import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
 import { READ_IS_STALE } from "../../common/ui/copy";
-import { LESS_PRIVATE_FORM_NOTE, WEBHOOK_STATUS_NOT_READ } from "../settingsCopy";
+import { LESS_PRIVATE_FORM_NOTE, WEBHOOK_STATUS_NOT_READ } from "./webhookCopy";
 import {
   describeRegistration,
   registrationRead,
@@ -44,7 +44,7 @@ export function RegistrationStatus({
       )}
       {view !== null && shouldShowLessPrivateFormNote(view) && (
         <div className="w-full">
-          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} coveLinks />
+          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
         </div>
       )}
     </>
@@ -53,7 +53,7 @@ export function RegistrationStatus({
     <AsyncRegion
       state={deriveAsyncRegionState(registrationRead(view, readFailed))}
       reading={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
+      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
       content={status}
       failed={
         <p>

@@ -28,14 +28,12 @@ const QUIET_BUTTON_CLASS =
 export function ReadScene({
   scene,
   view,
-  coveLinks,
   canChange,
   setup,
   tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
-  coveLinks: boolean;
   canChange: boolean;
   setup: SetupState;
   tryAgain: (() => void) | null;
@@ -61,14 +59,12 @@ export function ReadScene({
       {offered.explanation !== null && (
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
-      {unread !== null && (
-        <SceneProblem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />
-      )}
+      {unread !== null && <SceneProblem reason={unread} onTryAgain={tryAgain} />}
       {canChange && setup.sentence !== null && !checkingSetup && (
-        <SceneProblem reason={setup.sentence} coveLinks={coveLinks} />
+        <SceneProblem reason={setup.sentence} />
       )}
       {file !== null && (
-        <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
+        <Notice tone={file.tone} text={file.text}>
           <DisabledControl
             name={underWay?.controlName ?? SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
@@ -79,7 +75,7 @@ export function ReadScene({
         </Notice>
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
-      {view.download !== null && <Download download={view.download} coveLinks={coveLinks} />}
+      {view.download !== null && <Download download={view.download} />}
       {isHeld(view.state) && <SceneFacts view={view} />}
       {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
@@ -114,7 +110,7 @@ export function ReadScene({
             underWay !== null && <span className="sr-only">{underWay.sentence}</span>
           )}
         </p>
-        <MarkedOutcomeLine outcome={line} coveLinks={coveLinks} />
+        <MarkedOutcomeLine outcome={line} />
       </div>
       <SceneFooter
         whisparrUrl={view.whisparrUrl}

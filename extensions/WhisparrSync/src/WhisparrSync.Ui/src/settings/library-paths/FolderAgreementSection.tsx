@@ -21,10 +21,8 @@ import {
   LIBRARY_PATHS_SET_BY_YOU,
   LIBRARY_PATHS_WHISPARR,
   libraryPathName,
-  ROW_CANCEL,
-  ROW_CHANGE,
-  ROW_CLOSE,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
+import { ROW_CANCEL, ROW_CHANGE, ROW_CLOSE } from "../settingsCopy";
 import {
   needOf,
   opensItsField,
@@ -284,7 +282,7 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
 
       {reason === null ? null : (
         <p className={HELPER_CLASS}>
-          <PlaceSentence sentence={reason} coveLinks />
+          <PlaceSentence sentence={reason} />
         </p>
       )}
 

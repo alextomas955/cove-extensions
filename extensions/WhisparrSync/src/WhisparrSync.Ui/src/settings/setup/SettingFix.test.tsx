@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
 import {
   HEALTHY,
@@ -14,14 +14,9 @@ import {
 import type { SetupCheckItem, SetupCheckView, SetupSettingResult } from "../../wire";
 import { Status, RENAMING_ON, check, UNREACHABLE, reading } from "./testSetupStatusCard";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
 beforeEach(() => {
-  resetHost();
   onRoute("GET", "whisparr-health", HEALTHY);
 });
-
-afterEach(cleanup);
 
 const BY_HAND = {
   renameFolders:

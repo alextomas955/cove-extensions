@@ -1,10 +1,14 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
 import { jobStatus } from "./testAnswers";
-import { callsTo, onRoute, resetHost } from "./testHost";
-
-vi.mock("@cove/runtime/api", () => import("./testHost"));
+import { callsTo, errorAnswer, onRoute } from "./testHost";
+import {
+  announceCardsChanged,
+  announceWhenRunEnds,
+  onCardsChanged,
+  onCardsRunning,
+} from "./cardsChanged";
 
 function answeringJob(jobId: string, answers: BulkJobState[]): void {
   onRoute("GET", `job-status/${jobId}`, () => {
@@ -16,22 +20,14 @@ function answeringJob(jobId: string, answers: BulkJobState[]): void {
 }
 
 beforeEach(() => {
-  resetHost();
   vi.useFakeTimers();
 });
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const { announceCardsChanged, announceWhenRunEnds, onCardsChanged, onCardsRunning } =
-  await import("./cardsChanged");
 
 // Everything the two kinds of announcement say, in the order they say it.
 function listen(): { heard: string[]; stop: () => void } {
   const heard: string[] = [];
   const stops = [
-    onCardsChanged((kind, coveIds) => heard.push(`${kind} ${coveIds.join(",")} changed`)),
+    onCardsChanged((kind, coveIds) => heard.push(`${kind} ${coveIds.toString()} changed`)),
     onCardsRunning((kind, coveIds, running) =>
       heard.push(`${kind} ${coveIds.join(",")} ${running ? "running" : "stopped"}`),
     ),
@@ -104,6 +100,19 @@ test("polls that keep failing still announce the end, with no status", async () 
   await vi.advanceTimersByTimeAsync(12_000);
 
   await expect(waiting).resolves.toBeNull();
+  expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
+  stop();
+});
+
+test("a run Cove holds no longer is announced as over after one poll", async () => {
+  onRoute("GET", "job-status/job-4", errorAnswer(404));
+  const { heard, stop } = listen();
+
+  const waiting = announceWhenRunEnds("studio", [1], "job-4");
+  await vi.advanceTimersByTimeAsync(12_000);
+
+  await expect(waiting).resolves.toBeNull();
+  expect(callsTo("GET", "job-status/job-4")).toHaveLength(1);
   expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
   stop();
 });

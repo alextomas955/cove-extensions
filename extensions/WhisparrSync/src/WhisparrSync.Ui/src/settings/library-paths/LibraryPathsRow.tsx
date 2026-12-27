@@ -20,7 +20,7 @@ import {
   LIBRARY_PATHS_SHOW,
   libraryPathsNeedAPath,
   libraryPathsNeedAVideo,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { summaryOf } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "../useKeptFocus";
@@ -116,7 +116,7 @@ export function LibraryPathsRow({
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
           <div className="hidden sm:block" />
           <div className="min-w-0 py-1 sm:col-span-2">
-            <RefusalNotice reason={READ_IS_STALE} coveLinks />
+            <RefusalNotice reason={READ_IS_STALE} />
           </div>
         </div>
       )}
@@ -157,7 +157,7 @@ function Summary({
 function Line({ sentence }: Readonly<{ sentence: string }>) {
   return (
     <p className="min-w-0 break-words py-1 text-sm text-secondary">
-      <PlaceSentence sentence={sentence} coveLinks />
+      <PlaceSentence sentence={sentence} />
     </p>
   );
 }

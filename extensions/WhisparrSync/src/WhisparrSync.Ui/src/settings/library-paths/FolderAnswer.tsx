@@ -66,7 +66,6 @@ function AnswerLine({
         kind={said?.kind ?? "muted"}
         sentence={said?.sentence ?? null}
         className={said === null ? undefined : "pt-2"}
-        coveLinks
       />
     </div>
   );

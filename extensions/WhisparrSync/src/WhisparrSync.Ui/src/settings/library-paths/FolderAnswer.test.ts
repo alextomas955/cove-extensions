@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 
-import { resetHost } from "../../common/lib/testHost";
-import { FOLDER_SAVE_STORED } from "../settingsCopy";
+import { FOLDER_SAVE_STORED } from "./libraryPathsCopy";
 import {
   press,
   typeInto,
@@ -16,12 +15,6 @@ import {
   lineWithNoVideoFor,
   puts,
 } from "./testFolderList";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-
-afterEach(cleanup);
 
 test("Remove this path under the open field takes the set path off and closes the field", async () => {
   answerReads(

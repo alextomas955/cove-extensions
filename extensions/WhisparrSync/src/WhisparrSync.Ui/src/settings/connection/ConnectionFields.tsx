@@ -21,11 +21,11 @@ import {
   CONNECT_CLEAR_STORED_KEY,
   CONNECT_KEEP_STORED_KEY,
   CONNECT_STORED_ADDRESS_HELPER,
-  CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { isAddressEdit, isBareName, webAddressRefusal } from "../addressLogic";
 import { invalidFieldOf } from "./connectLogic";
 import { isFirstRun } from "../settingsDraftLogic";
@@ -111,7 +111,7 @@ export function ConnectionFields({
               {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
                 <div id={removalId}>
-                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} coveLinks />
+                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
                 </div>
               ) : null}
               <button

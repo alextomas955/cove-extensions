@@ -10,15 +10,18 @@ import type { Performer, Studio } from "@cove/host/api/types";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import type { WhisparrEntityKind } from "../wire";
 import {
-  cannotBeUndone,
-  monitorConfirmation,
+  MONITOR_ACTIONS,
+  routeFor,
+  type MonitorActionId,
+  type MonitorActionRoute,
+} from "./monitorActionsLogic";
+import {
   monitorMenu,
   readFailedMenu,
-  routeFor,
-  type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
 } from "./monitorMenuLogic";
@@ -44,10 +47,10 @@ function EntityMonitorControl({
 }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
   const setup = useSetup().state;
-  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  const { canChange, canOpenSettings } = useAccess();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
-    item: MonitorMenuItem;
+    id: MonitorActionId;
     route: MonitorActionRoute;
     message: string;
   } | null>(null);
@@ -82,10 +85,9 @@ function EntityMonitorControl({
   // One representation of "the menu is on screen", so the outcome's two homes cannot both render.
   const openMenu = open ? menu : null;
 
-  const act = (route: MonitorActionRoute, item: MonitorMenuItem) => {
+  const act = (route: MonitorActionRoute, id: MonitorActionId) => {
     setDismissedSentence(null);
-    // An item expressing no scope sends none rather than a default.
-    monitoring.act(route, item.item === "scope" ? item.scope : null);
+    monitoring.act(route, MONITOR_ACTIONS[id].scope);
   };
 
   const choose = (item: MonitorMenuItem | null) => {
@@ -93,73 +95,74 @@ function EntityMonitorControl({
       setOpen(false);
       return;
     }
+    const { id, selected } = item;
     // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
-    if (item.item === "scope" && item.selected && item.scope !== "allScenes") return;
-    const route = routeFor(item, monitored);
-    const message = monitorConfirmation(item, 1, kind);
+    if (id === "monitorNewReleases" && selected) return;
+    const route = routeFor(id, monitored);
+    const message = MONITOR_ACTIONS[id].confirmation?.(1, kind) ?? null;
     // The menu closes first: it draws above the dialog's backdrop. A confirmed action then reports
     // beneath the control.
     if (message !== null) {
       setOpen(false);
-      setConfirming({ item, route, message });
+      setConfirming({ id, route, message });
       return;
     }
     // A job's result comes later, so it is stated under the control. Unmonitor leaves the menu open
     // with the rows for its new state.
-    if (item.item === "secondary") setOpen(false);
-    act(route, item);
+    if (id !== "unmonitor") setOpen(false);
+    act(route, id);
   };
 
   return (
-    <div>
-      <MonitorTrigger
-        ref={triggerRef}
-        name={name}
-        monitored={monitored}
-        waiting={menu === null}
-        open={open}
-        onPress={() => {
-          setOpen(!open);
-        }}
-      />
-
-      {openMenu !== null && (
-        <MonitorMenuOverlay
+    <CoveLinksContext value={canOpenSettings}>
+      <div>
+        <MonitorTrigger
+          ref={triggerRef}
           name={name}
-          menu={openMenu}
-          monitoring={monitoring}
-          readFailed={readFailed}
-          outcome={outcome}
-          canChange={canChange}
-          coveLinks={coveLinks}
-          anchor={triggerRef}
-          onChoose={choose}
-        />
-      )}
-
-      {confirming !== null && (
-        <PortaledConfirm
-          label={confirming.item.label}
-          message={confirming.message}
-          destructive={cannotBeUndone(confirming.item)}
-          onConfirm={() => {
-            act(confirming.route, confirming.item);
-            setConfirming(null);
-            triggerRef.current?.focus();
-          }}
-          onCancel={() => {
-            setConfirming(null);
-            triggerRef.current?.focus();
+          monitored={monitored}
+          waiting={menu === null}
+          open={open}
+          onPress={() => {
+            setOpen(!open);
           }}
         />
-      )}
 
-      <MonitorNotice
-        outcome={openMenu === null ? outcome : null}
-        coveLinks={coveLinks}
-        trigger={triggerRef}
-        onDismiss={setDismissedSentence}
-      />
-    </div>
+        {openMenu !== null && (
+          <MonitorMenuOverlay
+            name={name}
+            menu={openMenu}
+            monitoring={monitoring}
+            readFailed={readFailed}
+            outcome={outcome}
+            canChange={canChange}
+            anchor={triggerRef}
+            onChoose={choose}
+          />
+        )}
+
+        {confirming !== null && (
+          <PortaledConfirm
+            label={MONITOR_ACTIONS[confirming.id].label}
+            message={confirming.message}
+            destructive={MONITOR_ACTIONS[confirming.id].cannotBeUndone}
+            onConfirm={() => {
+              act(confirming.route, confirming.id);
+              setConfirming(null);
+              triggerRef.current?.focus();
+            }}
+            onCancel={() => {
+              setConfirming(null);
+              triggerRef.current?.focus();
+            }}
+          />
+        )}
+
+        <MonitorNotice
+          outcome={openMenu === null ? outcome : null}
+          trigger={triggerRef}
+          onDismiss={setDismissedSentence}
+        />
+      </div>
+    </CoveLinksContext>
   );
 }

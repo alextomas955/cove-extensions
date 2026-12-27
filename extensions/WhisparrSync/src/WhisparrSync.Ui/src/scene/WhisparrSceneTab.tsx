@@ -13,6 +13,7 @@ import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
@@ -60,7 +61,7 @@ function Scene({
   focused: RefObject<Element | null>;
 }>) {
   const scene = useSceneDetail(coveId);
-  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  const { canChange, canOpenSettings } = useAccess();
   const heading = useRef<HTMLFieldSetElement>(null);
 
   // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
@@ -76,7 +77,7 @@ function Scene({
   const mark = sceneMark(view, region.status === "reading");
 
   return (
-    <>
+    <CoveLinksContext value={canOpenSettings}>
       <fieldset
         ref={heading}
         aria-label={
@@ -94,24 +95,17 @@ function Scene({
         state={region}
         content={
           view === null ? null : (
-            <SceneSurface
-              scene={scene}
-              view={view}
-              stale={region.outage}
-              coveLinks={coveLinks}
-              canChange={canChange}
-            />
+            <SceneSurface scene={scene} view={view} stale={region.outage} canChange={canChange} />
           )
         }
         failed={
           <SceneProblem
             reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
-            coveLinks={coveLinks}
             onTryAgain={scene.readRefused ? null : scene.readAgain}
           />
         }
       />
-    </>
+    </CoveLinksContext>
   );
 }
 
@@ -127,15 +121,12 @@ function SceneSurface({
   scene,
   view,
   stale,
-  coveLinks,
   canChange,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   /** False for an account that cannot change Whisparr. */
   canChange: boolean;
 }>) {
@@ -154,7 +145,6 @@ function SceneSurface({
       {stale && (
         <SceneProblem
           reason={staleReason}
-          coveLinks={coveLinks}
           onTryAgain={scene.readRefused ? null : scene.readAgain}
         />
       )}
@@ -162,7 +152,6 @@ function SceneSurface({
         <ReadScene
           scene={scene}
           view={view}
-          coveLinks={coveLinks}
           canChange={canChange}
           setup={setup}
           tryAgain={tryAgain}
@@ -170,7 +159,6 @@ function SceneSurface({
       ) : (
         <SceneProblem
           reason={refusal}
-          coveLinks={coveLinks}
           // Every other refusal answers the same way when asked again.
           onTryAgain={
             view.refusal === "didNotReachWhisparr" && keyRefused === null ? tryAgain : null

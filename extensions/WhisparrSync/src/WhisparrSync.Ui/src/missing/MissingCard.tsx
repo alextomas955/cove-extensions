@@ -107,7 +107,6 @@ export function MissingCard({
   inARun,
   onPress,
   setupReason,
-  coveLinks,
 }: Readonly<{
   card: MissingCardView;
   /** The source the page was read from, which the cover and title lead out to. */
@@ -123,8 +122,6 @@ export function MissingCard({
   onPress: PressCard;
   /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
 }>) {
   const rows = deriveCardRows(card);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
@@ -215,7 +212,6 @@ export function MissingCard({
       <OutcomeLine
         kind={line?.kind ?? "muted"}
         sentence={line?.sentence ?? null}
-        coveLinks={coveLinks}
         className={line === null ? undefined : "px-2.5 pb-2"}
       />
     </article>

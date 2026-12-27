@@ -16,7 +16,7 @@ import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
 import { Disclosure } from "../Disclosure";
 import { isDrawnAsFailed, sentenceFor } from "./setupStatusLogic";
-import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "../settingsCopy";
+import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "./setupCopy";
 
 export function PassedChecks({
   items,
@@ -95,7 +95,7 @@ export function Reason({
 }: Readonly<{ item: SetupCheckItem; address: string; whisparrBase: string; failed: boolean }>) {
   const sentence = sentenceFor(item, address);
   if (sentence === null) return null;
-  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks />;
+  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
     <div className="flex items-start gap-2">
       <HueText hue="red">

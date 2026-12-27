@@ -12,7 +12,7 @@ import {
   SETUP_STEP_CONNECT,
   SETUP_STEP_DONE,
   SETUP_STEP_WEBHOOK,
-} from "../settingsCopy";
+} from "./setupCopy";
 import type { SetupProgress, StepState } from "./setupStatusLogic";
 
 const STEPS = [

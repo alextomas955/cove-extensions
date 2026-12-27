@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   missingPage,
   monitoringView,
@@ -18,16 +18,9 @@ import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   window.history.replaceState({}, "", "/");
 });
 
@@ -160,41 +153,22 @@ test("alerts that Whisparr lists more scenes than Cove can read, without asking 
 test.each([
   [
     "noMetadataProviderConfigured",
-    true,
     "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
-    ["Settings → Data Sources & Data → Metadata Servers"],
-  ],
-  [
-    "noMetadataProviderConfigured",
-    false,
-    "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
-    [],
   ],
   [
     "providerRefusedKey",
-    true,
     "StashDB refused Cove's API key. Check it in Settings → Data Sources & Data → Metadata Servers.",
-    ["Settings → Data Sources & Data → Metadata Servers"],
   ],
-] as const)(
-  "for %s, the place is a link only to an account that can open settings (%s)",
-  async (refusal, canOpenSettings, sentence, links) => {
-    tabOver(
-      missingPage({ refusal, providerName: "StashDB" }),
-      "allScenes",
-      "/studios/7",
-      SETUP_READY,
-      { canChangeWhisparr: canOpenSettings, canOpenSettings },
-    );
+] as const)("for %s, says what to change and where", async (refusal, sentence) => {
+  tabOver(missingPage({ refusal, providerName: "StashDB" }));
 
-    expect(
-      await screen.findByText(
-        (_, element) => element?.tagName === "P" && element.textContent === sentence,
-      ),
-    ).toBeDefined();
-    expect(screen.queryAllByRole("link").map((link) => link.textContent)).toEqual(links);
-  },
-);
+  // A place the sentence names is a link, so only the line around it holds the whole sentence.
+  expect(
+    await screen.findByText(
+      (_, element) => element?.tagName === "P" && element.textContent === sentence,
+    ),
+  ).toBeDefined();
+});
 
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
@@ -316,7 +290,7 @@ test("with nothing connected the tab says so once, in place of the cards and the
     missingPage({ refusal: "noInstanceConnected" }),
     "allScenes",
     "/studios/7",
-    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
+    setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
 
   // The toolbar draws until the page answers that nothing is connected.

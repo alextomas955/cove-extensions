@@ -8,7 +8,12 @@
     },
     "extensions/*/src/*.Ui": {
       "vite": false,
-      "entry": ["src/index.ts", "src/common/lib/wireClient.ts", "vite.config.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/common/lib/wireClient.ts",
+        "src/testSetupFile.ts",
+        "vite.config.ts"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {

@@ -28,7 +28,7 @@ import {
   IMPORT_THESE_FILES,
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
-} from "../settingsCopy";
+} from "./importCopy";
 import { hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   hasUnlistedFiles,
@@ -58,14 +58,9 @@ export function ImportBanner({
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {onCard !== null && <MarkedOutcomeLine outcome={onCard} coveLinks size="xs" />}
+        {onCard !== null && <MarkedOutcomeLine outcome={onCard} size="xs" />}
         {(state.status === "failed" || state.outage) && (
-          <Notice
-            tone="problem"
-            text={{ title: IMPORT_NOT_CHECKED, body: null }}
-            coveLinks
-            heading="h3"
-          >
+          <Notice tone="problem" text={{ title: IMPORT_NOT_CHECKED, body: null }} heading="h3">
             <Button variant="ghost" onClick={readAgain}>
               {TRY_AGAIN}
             </Button>
@@ -95,11 +90,11 @@ export function ImportBanner({
       {/* One block, so the empty live region adds no gap of its own. */}
       <div>
         <div className={said === null ? undefined : "pb-4"}>
-          <MarkedOutcomeLine outcome={said} coveLinks size="xs" />
+          <MarkedOutcomeLine outcome={said} size="xs" />
         </div>
         <div className="space-y-4">
           {state.outage && (
-            <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
+            <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)}>
               <Button variant="ghost" onClick={readAgain}>
                 {TRY_AGAIN}
               </Button>
@@ -110,7 +105,7 @@ export function ImportBanner({
               <div className="space-y-1">
                 <h4 className={NOTICE_TITLE_CLASS}>{group.heading}</h4>
                 <p className="text-sm text-secondary">
-                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} coveLinks />
+                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} />
                 </p>
               </div>
               <ul className="list-none space-y-3">
@@ -130,7 +125,7 @@ export function ImportBanner({
           <div className="flex flex-col gap-x-6 gap-y-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
             {unlisted && (
               <p className="min-w-0 flex-1 text-sm text-secondary">
-                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} coveLinks />
+                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} />
               </p>
             )}
             <DisabledControl
@@ -185,7 +180,7 @@ function ImportFileRow({
         <p className="break-words font-mono text-sm text-foreground">{file.path}</p>
         {file.canRetry ? (
           <div className={outcome === null ? undefined : "mt-1"}>
-            <MarkedOutcomeLine outcome={outcome} coveLinks size="xs" />
+            <MarkedOutcomeLine outcome={outcome} size="xs" />
           </div>
         ) : (
           <p className={`mt-1 ${HELPER_CLASS}`}>{IMPORT_CANNOT_TRY_AGAIN}</p>
