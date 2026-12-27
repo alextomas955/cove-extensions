@@ -69,20 +69,16 @@ internal sealed record WhisparrBinding
         [NotNullWhen(true)] out Uri? baseAddress)
         => TryReadAddress(address, out baseAddress) && !string.IsNullOrWhiteSpace(apiKey);
 
-    // Strips surrounding space and trailing separators only. Nothing is added: an address with no
-    // scheme is left without one, so it is refused rather than guessed at.
+    // The address a request would use, without its trailing separators. Text that is no address a
+    // request can use is only trimmed: one with no scheme is left without one, so it is refused rather
+    // than guessed at.
     internal static string NormaliseAddress(string? address)
-        => (address ?? "").Trim().TrimEnd('/');
+        => (TryReadAddress(address, out var read) ? read.AbsoluteUri : address ?? "").Trim().TrimEnd('/');
 
     // A trailing separator, letter case and a scheme's default port do not count as an edit, so none
-    // of them discards a reading taken against the address before it. A binding holds its address
-    // without the default port, and the stored text is as it was typed.
+    // of them discards a reading taken against the address before it.
     internal static bool IsSameAddress(string? left, string? right)
-        => string.Equals(Comparable(left), Comparable(right), StringComparison.OrdinalIgnoreCase);
-
-    private static string Comparable(string? address)
-        => NormaliseAddress(
-            TryReadAddress(address, out var read) ? read.ToString() : address);
+        => string.Equals(NormaliseAddress(left), NormaliseAddress(right), StringComparison.OrdinalIgnoreCase);
 
     public Uri BaseAddress { get; }
 
