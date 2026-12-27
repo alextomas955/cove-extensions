@@ -23,6 +23,7 @@ import {
   type ConnectionTestView,
   type WhisparrSyncSettingsSaveResult,
 } from "../wire";
+import { draftFor } from "./settingsDraftLogic";
 import { useSettingsDraft } from "./useSettingsDraft";
 import { useRegistration } from "./webhook/useRegistration";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";
@@ -542,22 +543,10 @@ test("discarding returns every member of the draft to what is stored", async () 
   act(() => {
     hook.result.current.edit({ upgradeBehavior: "replace" });
   });
-  const stored = {
-    address: "http://whisparr:6969",
-    apiKey: "",
-    keyCleared: false,
-    webAddress: "",
-    qualityProfile: null,
-    qualityProfileAddress: null,
-    upgradeBehavior: "add",
-    linkAfterScan: false,
-    performersInWhisparr: "inScenesYouOwn",
-  };
-
   act(() => {
     hook.result.current.discard();
   });
-  expect(hook.result.current.draft).toEqual(stored);
+  expect(hook.result.current.draft).toEqual(draftFor(STORED_SETTINGS));
 
   act(() => {
     hook.result.current.clearStoredKey(true);
@@ -565,7 +554,7 @@ test("discarding returns every member of the draft to what is stored", async () 
   act(() => {
     hook.result.current.discard();
   });
-  expect(hook.result.current.draft).toEqual(stored);
+  expect(hook.result.current.draft).toEqual(draftFor(STORED_SETTINGS));
 });
 
 // The bar reports a save until something is unsaved again, and it cannot report both at once.

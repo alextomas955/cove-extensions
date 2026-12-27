@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { STORED_SETTINGS } from "../common/lib/testAnswers";
-import type { WhisparrSyncSettingsView } from "../wire";
+import { NOTHING_WRITTEN, STORED_SETTINGS } from "../common/lib/testAnswers";
+import type { WhisparrSyncSettingsSaveRequest, WhisparrSyncSettingsView } from "../wire";
 import {
   draftFor,
   isFirstRun,
+  type SettingsDraft,
   testsStoredConnection,
   unsavedFields,
   unsavedSummary,
@@ -53,15 +54,6 @@ describe("which members of a draft are unsaved", () => {
       "apiKey",
     ]);
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "" })).toEqual([]);
-  });
-
-  it("is linking after a scan for a choice other than the stored one", () => {
-    expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual([
-      "linkAfterScan",
-    ]);
-    expect(unsavedSummary(["linkAfterScan"])).toBe(
-      "Linking new files after a scan is not saved yet.",
-    );
   });
 });
 
@@ -141,15 +133,43 @@ describe("the three things a save can do to the stored key", () => {
 });
 
 describe("what one save writes", () => {
-  const NOTHING_WRITTEN = {
-    connection: null,
-    upgradeBehavior: null,
-    webAddress: null,
-    linkAfterScan: null,
-    performersInWhisparr: null,
-    qualityProfile: null,
-    qualityProfileAddress: null,
-  };
+  it.each<[string, Partial<SettingsDraft>, string, Partial<WhisparrSyncSettingsSaveRequest>]>([
+    [
+      "a changed address and its key",
+      { address: "http://moved:6969", apiKey: "new-key" },
+      "The Whisparr address and the API key are not saved yet.",
+      { connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" } },
+    ],
+    [
+      "the web address",
+      { webAddress: "http://nas:6969" },
+      "The Whisparr web address is not saved yet.",
+      { webAddress: "http://nas:6969" },
+    ],
+    [
+      "the replacement behaviour",
+      { upgradeBehavior: "replace" },
+      '"When Whisparr replaces a file" is not saved yet.',
+      { upgradeBehavior: "replace" },
+    ],
+    [
+      "linking after a scan",
+      { linkAfterScan: true },
+      "Linking new files after a scan is not saved yet.",
+      { linkAfterScan: true },
+    ],
+    [
+      "the performers choice",
+      { performersInWhisparr: "hiddenByWhisparr" },
+      '"Performers shown in Whisparr" is not saved yet.',
+      { performersInWhisparr: "hiddenByWhisparr" },
+    ],
+  ])("is %s alone, which the bar names", (_, change, named, written) => {
+    const draft = { ...SAVED_DRAFT, ...change };
+
+    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, draft))).toBe(named);
+    expect(writeRequestFor(STORED_SETTINGS, draft)).toEqual({ ...NOTHING_WRITTEN, ...written });
+  });
 
   // The address travels in the spelling the field holds, and a spelling the server reads as the
   // same address reports nothing unsaved, so a save of some other field must not carry it.
@@ -161,13 +181,6 @@ describe("what one save writes", () => {
     });
 
     expect(request.connection).toBeNull();
-  });
-
-  it("writes linking after a scan alone for a save of it alone", () => {
-    expect(writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual({
-      ...NOTHING_WRITTEN,
-      linkAfterScan: true,
-    });
   });
 });
 

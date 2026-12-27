@@ -29,6 +29,7 @@ import type {
   SetupCheckView,
   SyncPreviewRead,
   WhisparrHealthView,
+  WhisparrSyncSettingsSaveRequest,
   WhisparrSyncSettingsSaveResult,
   WhisparrSyncSettingsView,
 } from "../../wire";
@@ -102,6 +103,17 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   linkAfterScan: false,
   performersInWhisparr: "inScenesYouOwn",
   qualityProfile: null,
+};
+
+/** A save that writes nothing, for a test to add what its save writes. */
+export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
+  connection: null,
+  upgradeBehavior: null,
+  webAddress: null,
+  linkAfterScan: null,
+  performersInWhisparr: null,
+  qualityProfile: null,
+  qualityProfileAddress: null,
 };
 
 /** What a save answers that left `settings` stored. */

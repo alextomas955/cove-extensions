@@ -10,6 +10,7 @@ import {
   callbackView,
   CONNECTED,
   NOTHING_COUNTED,
+  NOTHING_WRITTEN,
   healthWarning,
   permissionDenial,
   qualityProfiles,
@@ -73,71 +74,21 @@ async function retypeAddress(user: UserEvent) {
   await user.type(address, "http://moved:6969");
 }
 
-const NOTHING_ELSE = {
-  connection: null,
-  upgradeBehavior: null,
-  webAddress: null,
-  linkAfterScan: null,
-  performersInWhisparr: null,
-  qualityProfile: null,
-  qualityProfileAddress: null,
-};
-
-test.each([
-  {
-    edited: "a typed key",
-    edit: (user: UserEvent) => user.type(screen.getByLabelText("API key"), "new-key"),
-    named: "The API key is not saved yet.",
-    sent: {
-      ...NOTHING_ELSE,
-      connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "new-key" },
-    },
-  },
-  {
-    edited: "a changed address and its key",
-    edit: async (user: UserEvent) => {
-      await retypeAddress(user);
-      await user.type(screen.getByLabelText("API key"), "new-key");
-    },
-    named: "The Whisparr address and the API key are not saved yet.",
-    sent: {
-      ...NOTHING_ELSE,
-      connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" },
-    },
-  },
-  {
-    edited: "the web address",
-    edit: (user: UserEvent) =>
-      user.type(screen.getByLabelText("Whisparr web address"), "http://nas:6969"),
-    named: "The Whisparr web address is not saved yet.",
-    sent: { ...NOTHING_ELSE, webAddress: "http://nas:6969" },
-  },
-  {
-    edited: "the replacement behaviour",
-    edit: async (user: UserEvent) => {
-      await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
-    },
-    named: '"When Whisparr replaces a file" is not saved yet.',
-    sent: { ...NOTHING_ELSE, upgradeBehavior: "replace" },
-  },
-  {
-    edited: "the performers choice",
-    edit: async (user: UserEvent) => {
-      await user.click(screen.getByRole("radio", { name: "Only performers you add yourself" }));
-    },
-    named: '"Performers shown in Whisparr" is not saved yet.',
-    sent: { ...NOTHING_ELSE, performersInWhisparr: "hiddenByWhisparr" },
-  },
-])("the save bar names $edited and saves only that", async ({ edit, named, sent }) => {
+test("the save bar names a typed key and saves only that", async () => {
   const user = await openPage();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 
-  await edit(user);
-  expect(screen.getByText(named)).not.toBeNull();
+  await user.type(screen.getByLabelText("API key"), "new-key");
+  expect(screen.getByText("The API key is not saved yet.")).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(await screen.findByText("Settings saved.")).not.toBeNull();
-  expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
+  expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
+    {
+      ...NOTHING_WRITTEN,
+      connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "new-key" },
+    },
+  ]);
 });
 
 test("a save that failed says so, and the change stays ready to save", async () => {
@@ -411,7 +362,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
-      ...NOTHING_ELSE,
+      ...NOTHING_WRITTEN,
       connection: { address: "http://whisparr:6969", keyWrite: "replace", apiKey: "the-key" },
     },
   ]);
@@ -1084,7 +1035,7 @@ test("a chosen profile is saved with the Whisparr it was chosen from", async () 
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
-      ...NOTHING_ELSE,
+      ...NOTHING_WRITTEN,
       qualityProfile: chosen,
       qualityProfileAddress: "http://whisparr:6969",
     },
