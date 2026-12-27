@@ -1,8 +1,5 @@
-/**
- * Cove gives an action handler no dialog API, so the question is `window.confirm`. Cove shows the
- * error when this throws.
- */
-import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
+/** Cove shows the error when this throws. */
+import { askToConfirm, type ActionPayload, type HandlerResult } from "@cove-extensions/ui-shared";
 import { renamerPreview, renamerRenameSelected } from "../wire";
 import { buildConfirmSummary } from "./confirmSummaryLogic";
 import type { RenamerRequest } from "../wire";
@@ -18,12 +15,16 @@ export async function renameSelected(
 
   const { data: response } = await renamerPreview({ body: requestBody, throwOnError: true });
 
-  const { text, willRenameCount } = buildConfirmSummary(response.items, response.summary);
+  const { title, message, willRenameCount } = buildConfirmSummary(response.items, response.summary);
+  const renames = willRenameCount > 0;
 
-  if (!window.confirm(text)) {
-    return { cancelled: true };
-  }
-  if (willRenameCount === 0) {
+  const confirmed = await askToConfirm({
+    title,
+    message,
+    confirmLabel: renames ? "Rename" : "Close",
+    destructive: false,
+  });
+  if (!confirmed || !renames) {
     return { cancelled: true };
   }
 

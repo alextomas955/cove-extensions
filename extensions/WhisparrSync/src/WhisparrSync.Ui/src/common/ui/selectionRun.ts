@@ -2,7 +2,7 @@
  * Leaving without choosing, and every refusal, answers the cancelled result, so Cove shows no toast
  * of its own.
  */
-import type { HandlerResult } from "@cove-extensions/ui-shared";
+import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
 import { failedPressOf } from "../lib/pressLogic";
@@ -11,7 +11,7 @@ import { setupStateOf, type SetupState } from "../lib/setupLogic";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf } from "./Notice";
-import { chooseOverSelection, confirmOverSelection, stateOverSelection } from "./selectionPanel";
+import { chooseOverSelection, stateOverSelection } from "./selectionPanel";
 
 const CANCELLED = { cancelled: true } as const;
 
@@ -57,7 +57,10 @@ export async function runOverSelection(
   if (row === null) return CANCELLED;
 
   const { label, title, confirmation: message, destructive } = row;
-  if (message !== null && !(await confirmOverSelection({ label, title, message, destructive }))) {
+  if (
+    message !== null &&
+    !(await askToConfirm({ title, message, confirmLabel: label, destructive }))
+  ) {
     return CANCELLED;
   }
 

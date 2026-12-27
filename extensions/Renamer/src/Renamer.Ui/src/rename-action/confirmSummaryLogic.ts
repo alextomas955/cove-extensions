@@ -27,18 +27,18 @@ function buildBlastLines(summary?: PreviewSummary): string[] {
   );
 }
 
-function confirmCallToAction(level: ConfirmLevel): string {
-  const reversibility = `You can undo this afterwards.`;
+function closingLine(level: ConfirmLevel): string {
+  const reversibility = "You can undo this afterwards.";
   switch (level) {
     case "heavy":
       return (
-        `This is a LARGE cross-drive move. Files will be COPIED across drives, which can take a while. ` +
-        `Click OK only if you are sure; Cancel to stop. ${reversibility}`
+        "This is a large move to another drive. The files are copied, which can take a while. " +
+        reversibility
       );
     case "standard":
-      return `This moves files across drives. Click OK to proceed, or Cancel to stop. ${reversibility}`;
+      return `This moves files to another drive. ${reversibility}`;
     default:
-      return `Click OK to rename, or Cancel to stop. ${reversibility}`;
+      return reversibility;
   }
 }
 
@@ -85,8 +85,7 @@ function warningLines(
   summary?: PreviewSummary,
 ): string[] {
   const lines: string[] = [];
-  // First, because these files cannot be moved at all. A count and not a list, because a selection
-  // can be the whole library and this dialog does not scroll.
+  // First, because these files cannot be moved at all.
   const inFlightOverflow = summary?.inFlightPathOverflowCount ?? 0;
   if (inFlightOverflow > 0) {
     const them = inFlightOverflow === 1 ? "it" : "them";
@@ -106,54 +105,52 @@ function warningLines(
   return lines;
 }
 
-/** A count of zero still returns text, and the handler then cancels even when the user accepts. */
+/** With a count of zero there is nothing to confirm, and the text says why. */
 export function buildConfirmSummary(
   items: PreviewItemView[],
   summary?: PreviewSummary,
 ): {
-  text: string;
+  title: string;
+  message: string;
   willRenameCount: number;
 } {
   const willRename = items.filter((it) => it.status === "rename" || it.status === "move");
   const n = willRename.length;
   const m = items.length;
 
-  const warnings = warningLines(items, willRename, summary);
-
-  const blastLines = buildBlastLines(summary);
-
-  const warningBlock = warnings.length > 0 ? `${warnings.join("\n")}\n\n` : "";
-  const blastBlock = blastLines.length > 0 ? `${blastLines.join("\n")}\n\n` : "";
+  const warnings = warningLines(items, willRename, summary).join("\n");
 
   if (n === 0) {
-    const selection = m === 1 ? "the selected item is" : `all ${m} selected items are`;
-    const text =
-      `Nothing will be renamed: ${selection} skipped or already named correctly.\n\n` +
-      warningBlock +
-      `Click OK to dismiss.`;
-    return { text, willRenameCount: 0 };
+    const selection = m === 1 ? "The selected item is" : `All ${m} selected items are`;
+    return {
+      title: "Nothing to rename",
+      message: paragraphs(`${selection} skipped or already named correctly.`, warnings),
+      willRenameCount: 0,
+    };
   }
 
-  const header =
-    n === m ? `Rename ${n} selected item${plural(n)}?` : `Rename ${n} of ${m} selected items?`;
-
+  // Cove's dialog is narrow and collapses spaces, so each new name starts its own line.
   const examples = willRename.slice(0, SAMPLE_LIMIT).map((it) => {
     const oldName = basename(it.oldFullPath);
     const newName = it.newBasename || basename(it.newFullPath);
-    return `  ${oldName}  →  ${newName}`;
+    return `${oldName}\n→ ${newName}`;
   });
   const remaining = n - examples.length;
-  if (remaining > 0) examples.push(`  … and ${remaining} more.`);
+  if (remaining > 0) examples.push(`… and ${remaining} more.`);
 
-  const level: ConfirmLevel = summary?.confirmLevel ?? "light";
-  const callToAction = confirmCallToAction(level);
+  return {
+    title:
+      n === m ? `Rename ${n} selected item${plural(n)}?` : `Rename ${n} of ${m} selected items?`,
+    message: paragraphs(
+      warnings,
+      buildBlastLines(summary).join("\n"),
+      `Examples:\n${examples.join("\n")}`,
+      closingLine(summary?.confirmLevel ?? "light"),
+    ),
+    willRenameCount: n,
+  };
+}
 
-  const text =
-    `${header}\n\n` +
-    warningBlock +
-    blastBlock +
-    `Examples:\n${examples.join("\n")}\n\n` +
-    callToAction;
-
-  return { text, willRenameCount: n };
+function paragraphs(...blocks: string[]): string {
+  return blocks.filter((block) => block !== "").join("\n\n");
 }

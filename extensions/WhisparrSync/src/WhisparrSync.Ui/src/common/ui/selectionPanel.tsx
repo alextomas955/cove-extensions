@@ -7,7 +7,6 @@ import { selectionPanelName, tooManySelected } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf, type NoticeText } from "./Notice";
 import { CoveLinksContext } from "./PlaceSentence";
-import { PortaledConfirm } from "./PortaledConfirm";
 
 // Cove's list page wraps its selection bar in this class. The handler is called with no event, so
 // the button that still holds focus is the only trace of which one was pressed.
@@ -130,21 +129,4 @@ export function chooseOverSelection<TRow extends ChoiceRow>(
   return presentOverlay<TRow>((finish) => (
     <SelectionChoice offer={offer} anchor={anchor} onChoose={finish} />
   ));
-}
-
-/**
- * A second overlay after the chooser has resolved, because a selection-bar handler owns no React
- * tree.
- */
-export async function confirmOverSelection(question: {
-  readonly label: string;
-  readonly title: string;
-  readonly message: string;
-  readonly destructive: boolean;
-}): Promise<boolean> {
-  const answer = await presentOverlay<true>((finish) => (
-    <PortaledConfirm {...question} onConfirm={() => finish(true)} onCancel={() => finish(null)} />
-  ));
-
-  return answer === true;
 }
