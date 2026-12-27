@@ -42,9 +42,44 @@ internal sealed class EntityIdentityPort(DbContext db)
     /// </exception>
     public async Task<IReadOnlyDictionary<int, Resolved<string>>> ResolveEachAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
+        => await NamedAsync(CarriedBy(kind, coveIds), coveIds, source, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// What the scene <paramref name="coveId"/> names is known as in <paramref name="source"/>'s
+    /// namespace.
+    /// </summary>
+    public async Task<Resolved<string>> ResolveSceneAsync(int coveId, MetadataSource source, CancellationToken ct)
+        => (await NamedAsync(CarriedByScenes([coveId]), [coveId], source, ct).ConfigureAwait(false))[coveId];
+
+    /// <summary>
+    /// The identifier each scene of <paramref name="coveIds"/> is known by, in the order they were
+    /// given, from one query.
+    /// </summary>
+    /// <remarks>
+    /// A scene with no single identifier is left out, so a caller has nothing to send for it.
+    /// </remarks>
+    public async Task<IReadOnlyList<(int CoveId, string RemoteId)>> ResolveScenesAsync(
+        IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
+    {
+        var named = await NamedAsync(CarriedByScenes(coveIds), coveIds, source, ct).ConfigureAwait(false);
+
+        List<(int CoveId, string RemoteId)> identified = [];
+        foreach (var coveId in coveIds.Distinct())
+        {
+            if (named[coveId].Value is { } remoteId)
+            {
+                identified.Add((coveId, remoteId));
+            }
+        }
+
+        return identified;
+    }
+
+    private static async Task<IReadOnlyDictionary<int, Resolved<string>>> NamedAsync(
+        IQueryable<CarriedIdentity> rows, IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var carried = await CarriedBy(kind, coveIds).ToListAsync(ct).ConfigureAwait(false);
+        var carried = await rows.ToListAsync(ct).ConfigureAwait(false);
 
         // The endpoint rule is the host's and no provider can translate it into a query, so it is
         // applied in memory. Comparing the two spellings as strings would report an entity the host
@@ -82,6 +117,13 @@ internal sealed class EntityIdentityPort(DbContext db)
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
+
+    // Not a kind of its own: the studio and performer routes read the kind from the address, so one for
+    // scenes would open every one of them to a scene.
+    private IQueryable<CarriedIdentity> CarriedByScenes(IReadOnlyList<int> coveIds)
+        => db.Set<VideoRemoteId>()
+            .Where(row => coveIds.Contains(row.VideoId))
+            .Select(row => new CarriedIdentity(row.VideoId, row.Endpoint, row.RemoteId));
 
     private sealed record CarriedIdentity(int CoveId, string Endpoint, string RemoteId);
 }

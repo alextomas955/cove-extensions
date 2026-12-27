@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Options;
 
@@ -7,7 +8,10 @@ namespace WhisparrSync.Linking;
 
 /// <summary>Hands over one page of videos, and steps past a scene Whisparr always fails on.</summary>
 internal sealed class AddedFilesHandOver(
-    LibraryCardIdentityPort cards, SceneHandOver scenes, ILogger<AddedFilesHandOver> log)
+    EntityIdentityPort identities,
+    EntityFiles files,
+    SceneHandOver scenes,
+    ILogger<AddedFilesHandOver> log)
 {
     internal const int FailedRunsBeforeSteppingPast = 3;
 
@@ -18,7 +22,7 @@ internal sealed class AddedFilesHandOver(
         AddedFilesRun run, IReadOnlyList<int?> page, CancellationToken ct)
     {
         int[] videos = [.. page.OfType<int>().Distinct()];
-        var identified = (await cards.ResolveAsync(videos, run.Pass.Target.Source, ct).ConfigureAwait(false))
+        var identified = (await identities.ResolveScenesAsync(videos, run.Pass.Target.Source, ct).ConfigureAwait(false))
             .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
         if (identified.Count < videos.Length)
         {
@@ -30,7 +34,7 @@ internal sealed class AddedFilesHandOver(
             if (page[index] is not { } videoId
                 || !identified.TryGetValue(videoId, out var remoteId)
                 || !run.HandedOver.Add(videoId)
-                || await cards.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
+                || await files.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
             {
                 continue;
             }

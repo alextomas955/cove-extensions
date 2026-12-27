@@ -106,7 +106,6 @@ public sealed partial class WhisparrSync
 
         // Library
         services.AddScoped<LibraryStatusPort>();
-        services.AddScoped<LibraryCardIdentityPort>();
         services.AddScoped<LibrarySceneIdentityPort>();
         services.AddScoped<EntityFiles>();
         services.AddScoped<OwnedScenePort>();

@@ -14,7 +14,7 @@ internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId);
 internal sealed class SceneLinking(
     SetupRecheck setup,
     LinkAiming aiming,
-    LibraryCardIdentityPort cards,
+    EntityFiles files,
     SceneHandOver scenes)
 {
     // Answers why where a setup check failed and nothing was sent, and null otherwise.
@@ -89,13 +89,13 @@ internal sealed class SceneLinking(
         string? folder;
         if (scene.FileId is { } fileId)
         {
-            var file = await cards.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false);
+            var file = await files.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false);
             folder = file?.Folder;
             onlyFile = file?.Path;
         }
         else
         {
-            folder = await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false);
+            folder = await files.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false);
         }
 
         return folder is null

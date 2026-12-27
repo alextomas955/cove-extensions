@@ -49,7 +49,7 @@ internal static class SceneEndpoints
             int coveId,
             WhisparrTargets targets,
             SceneReader scenes,
-            LibraryCardIdentityPort sceneCards,
+            EntityFiles files,
             CancellationToken ct)
     {
         if (coveId < 1)
@@ -73,7 +73,7 @@ internal static class SceneEndpoints
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
         var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
 
-        var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
+        var coveFolder = await files.FolderOfAsync(coveId, ct).ConfigureAwait(false);
         var view = SceneDetailProjector.Project(
             row,
             profiles,

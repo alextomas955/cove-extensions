@@ -41,4 +41,13 @@ internal sealed class EntityNamePort(DbContext db)
                 .ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
+
+    /// <summary>The title the library gives the scene <paramref name="coveId"/>, or null.</summary>
+    /// <remarks>Null where the library holds no title for it, or no such scene.</remarks>
+    public Task<string?> ReadSceneTitleAsync(int coveId, CancellationToken ct)
+        => db.Set<Video>()
+            .AsNoTracking()
+            .Where(video => video.Id == coveId)
+            .Select(video => video.Title)
+            .FirstOrDefaultAsync(ct);
 }

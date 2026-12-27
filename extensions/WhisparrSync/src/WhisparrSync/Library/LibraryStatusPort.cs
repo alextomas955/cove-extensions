@@ -65,7 +65,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
     public static async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             WhisparrInstance reading,
-            IReadOnlyList<LibraryCardIdentity> identities,
+            IReadOnlyList<(int CoveId, string RemoteId)> identities,
             CancellationToken ct)
     {
         // An exclusion list that did not arrive whole drops the read: every card would otherwise

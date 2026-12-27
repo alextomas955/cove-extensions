@@ -1,7 +1,7 @@
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Library;
+using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -13,7 +13,7 @@ internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row
 internal sealed record SceneExclusionGround(SceneVerbTarget Resolved, SceneExclusionLookup Held);
 
 /// <summary>Reads what Whisparr holds of the scenes of this library.</summary>
-internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
+internal sealed class SceneReader(EntityIdentityPort identities)
 {
     // The identity is resolved server-side off the library's own stored row, so no scene identifier
     // a browser supplied reaches a request. It is bounded here, the last point before one could.
@@ -33,11 +33,11 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
             return (null, RefusalKind.DidNotReachWhisparr);
         }
 
-        var identity = await sceneCards.ResolveOneAsync(coveId, source, ct)
+        var identity = await identities.ResolveSceneAsync(coveId, source, ct)
             .ConfigureAwait(false);
-        if (identity.RemoteId is not { } remoteId)
+        if (identity.Value is not { } remoteId)
         {
-            return (null, identity.Refusal);
+            return (null, identity.Refusal.Kind);
         }
 
         if (!RouteInput.IsBoundedSceneId(remoteId))
@@ -100,10 +100,10 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
             return new WhisparrAnswer<IReadOnlySet<string>>(WhisparrOutcome.NoAnswer, null, null);
         }
 
-        var identities = await sceneCards.ResolveAsync(coveIds, source, ct).ConfigureAwait(false);
+        var identified = await identities.ResolveScenesAsync(coveIds, source, ct).ConfigureAwait(false);
 
         return await target.Instance
-            .ReduceExclusionsAsync([.. identities.Select(identity => identity.RemoteId)], ct)
+            .ReduceExclusionsAsync([.. identified.Select(scene => scene.RemoteId)], ct)
             .ConfigureAwait(false);
     }
 
@@ -124,10 +124,10 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
             return null;
         }
 
-        var identities = await sceneCards.ResolveAsync(coveIds, source, ct).ConfigureAwait(false);
+        var identified = await identities.ResolveScenesAsync(coveIds, source, ct).ConfigureAwait(false);
 
         return await ReadHeldAsync(
-            [.. identities.Select(identity => identity.RemoteId).Distinct()], target, ct)
+            [.. identified.Select(scene => scene.RemoteId).Distinct()], target, ct)
             .ConfigureAwait(false);
     }
 }

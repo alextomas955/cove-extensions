@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Library;
 
@@ -32,7 +33,7 @@ internal static class LibraryStatusEndpoints
             LibraryStatusRequest request,
             WhisparrTargets targets,
             LibraryStatusPort cards,
-            LibraryCardIdentityPort sceneCards,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         if (!RouteInput.TryReadKind<LibraryCardKind>(kind, out var card)
@@ -63,7 +64,7 @@ internal static class LibraryStatusEndpoints
         }
 
         var answered = card == LibraryCardKind.Video
-            ? await ReadSceneCardsAsync(sceneCards, target, source, asked, ct)
+            ? await ReadSceneCardsAsync(identities, target, source, asked, ct)
                 .ConfigureAwait(false)
             : await cards
                 .ReadEntityCardsAsync(
@@ -87,16 +88,16 @@ internal static class LibraryStatusEndpoints
     // carries a null reading.
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
-            LibraryCardIdentityPort sceneCards,
+            EntityIdentityPort identities,
             WhisparrTarget target,
             MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
-        var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
+        var identified = await identities.ResolveScenesAsync(coveIds, source, ct)
             .ConfigureAwait(false);
 
-        var answered = await LibraryStatusPort.ReadSceneCardsAsync(target.Instance, identities, ct)
+        var answered = await LibraryStatusPort.ReadSceneCardsAsync(target.Instance, identified, ct)
             .ConfigureAwait(false);
 
         return (

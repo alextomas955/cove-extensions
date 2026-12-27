@@ -3,7 +3,7 @@ using Cove.Plugins;
 using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Library;
+using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -16,7 +16,7 @@ internal sealed record SceneSelectionReading(
 /// <summary>The actions on one scene of the library.</summary>
 /// <remarks>A click and a selection both come through here, so the two cannot behave differently.</remarks>
 internal sealed class SceneActions(
-    SceneReader scenes, LibraryCardIdentityPort sceneCards, IExtensionServiceScopeFactory scopes)
+    SceneReader scenes, EntityNamePort names, IExtensionServiceScopeFactory scopes)
 {
     /// <summary>Carries out one verb on one scene.</summary>
     /// <remarks>
@@ -187,7 +187,7 @@ internal sealed class SceneActions(
             return Refused(RefusalKind.SceneIsAlreadyExcluded);
         }
 
-        var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
+        var title = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false);
 
         var excluded = target.Counted(
             await (ground.Held.ExclusionId is { } exclusionId

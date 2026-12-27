@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
-using WhisparrSync.Library;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
@@ -32,7 +32,7 @@ internal static class SceneLinkEndpoints
             int coveId,
             WhisparrTargets targets,
             SceneReader scenes,
-            LibraryCardIdentityPort sceneCards,
+            EntityNamePort names,
             JobQueue jobs,
             CancellationToken ct)
     {
@@ -51,7 +51,7 @@ internal static class SceneLinkEndpoints
         return TypedResults.Accepted(
             (string?)null,
             new SceneLinkEnqueued(
-                await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, resolved.RemoteId, ct)
+                await EnqueueSceneLinkAsync(jobs, names, coveId, resolved.RemoteId, ct)
                     .ConfigureAwait(false),
                 RefusalKind.None));
     }
@@ -59,10 +59,10 @@ internal static class SceneLinkEndpoints
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
     // for its studio or one of its performers.
     private static async Task<string> EnqueueSceneLinkAsync(
-        JobQueue jobs, LibraryCardIdentityPort sceneCards, int coveId, string remoteId,
+        JobQueue jobs, EntityNamePort names, int coveId, string remoteId,
         CancellationToken ct)
     {
-        var scene = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false)
+        var scene = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false)
             is { Length: > 0 } title
             ? title
             : "one scene";
