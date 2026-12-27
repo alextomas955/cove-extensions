@@ -106,7 +106,8 @@ the file in Whisparr to get the space back.
 | files linked                  | Your files that have their second name, from this run or an earlier one.                                           |
 | imported by Whisparr          | Files Whisparr now has. A file it already had counts too.                                                          |
 | folders created               | Folders Cove made in `.wsync`, one for each scene.                                                                 |
-| folders refused               | Scenes whose folder or files Whisparr refused, or gave no answer about.                                            |
+| refused by Whisparr           | Scenes that Whisparr did not move to the folder with the second names.                                             |
+| not confirmed by Whisparr     | Scenes that Whisparr gave no clear answer about.                                                                   |
 | not imported                  | Files Whisparr did not take.                                                                                       |
 | links removed                 | Second names a library sync removed, because you deleted the file or moved it to another drive.                    |
 | waiting for a later job       | Second names of deleted files that changed in the last hour. A later library sync removes them.                    |
