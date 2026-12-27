@@ -74,8 +74,9 @@ has the rest of the rules.
 ## Update the docs in the same pull request
 
 A change to settings, options, the public API or what the user sees updates
-`extensions/<Name>/docs/`, its `README.md` and its `CHANGELOG.md`. No CI job checks this. If a change
-needs no docs update, say so in the pull request and tick the box.
+`extensions/<Name>/docs/` and its `README.md`. No CI job checks this. If a change needs no docs update,
+say so in the pull request and tick the box. Do not edit `CHANGELOG.md`. The maintainer writes the entry
+when a release is prepared.
 
 ## Release
 
