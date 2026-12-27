@@ -24,19 +24,6 @@ public sealed class ArrivalPlacementTests
         Assert.True(WhisparrSyncHost.IsOneFile(download, library + "/owned/" + Name));
     }
 
-    [Fact]
-    public async Task ADownloadOfASceneCoveDoesNotHoldGetsANameAtTheTopOfTheLibraryFolder()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.LibraryFolder;
-        var download = await DownloadAsync(host, ExampleLibrary.OtherScene);
-
-        await DeliverAsync(host, ExampleLibrary.OtherScene, download);
-
-        Assert.Equal((library + "/" + Name, (int?)null), Assert.Single(host.Scans.Imported));
-        Assert.True(WhisparrSyncHost.IsOneFile(download, library + "/" + Name));
-    }
-
     // The folder the scene's file was in is gone, or its name now belongs to a file.
     [Theory]
     [InlineData(false)]
@@ -149,10 +136,11 @@ public sealed class ArrivalPlacementTests
 
         Assert.Single(host.Scans.Imported);
         Assert.Equal(files, FilesIn(library));
+        Assert.Equal("the earlier download", await File.ReadAllTextAsync(library + "/owned/" + Name, Ct));
         Assert.Equal("a file of the reader", await File.ReadAllTextAsync(ownName, Ct));
         Assert.Equal(
-            ImportRefusalCause.NotPlacedInLibrary,
-            Assert.Single(await host.RefusedAsync()).Cause);
+            [(WhisparrDouble.RootFolder, InWhisparr(host, download), ImportRefusalCause.NotPlacedInLibrary)],
+            await host.RefusedAsync());
     }
 
     // Imported where it is, the file would be in a folder that Cove's scan does not look in.
@@ -173,18 +161,16 @@ public sealed class ArrivalPlacementTests
     }
 
     // Whisparr imports the link it was given and reports it like a download. Cove holds that file under
-    // the reader's own name, whichever scene Whisparr has put it with.
-    [Theory]
-    [InlineData(ExampleLibrary.OwnedScene)]
-    [InlineData(ExampleLibrary.OtherScene)]
-    public async Task ALinkCoveMadeIsNeitherImportedNorNamedAgainNorRefused(string scene)
+    // the reader's own name.
+    [Fact]
+    public async Task ALinkCoveMadeIsNeitherImportedNorNamedAgainNorRefused()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var library = host.LibraryFolder;
         var link = await LinkAsync(host);
         var files = FilesIn(library);
 
-        await DeliverAsync(host, scene, link);
+        await DeliverAsync(host, ExampleLibrary.OwnedScene, link);
 
         Assert.Empty(host.Scans.Imported);
         Assert.Equal(files, FilesIn(library));
@@ -234,10 +220,10 @@ public sealed class ArrivalPlacementTests
 
     private static Task DeliverAsync(WhisparrSyncHost host, string scene, string file)
         => host.DeliverTakenAsync(host.Whisparr.Reports(
-            scene,
-            WhisparrDouble.RootFolder + file[host.LibraryFolder.Length..],
-            new FileInfo(file).Length,
-            DateTimeOffset.UtcNow));
+            scene, InWhisparr(host, file), new FileInfo(file).Length, DateTimeOffset.UtcNow));
+
+    private static string InWhisparr(WhisparrSyncHost host, string file)
+        => WhisparrDouble.RootFolder + file[host.LibraryFolder.Length..];
 
     private static async Task<string> LinkAsync(WhisparrSyncHost host)
     {

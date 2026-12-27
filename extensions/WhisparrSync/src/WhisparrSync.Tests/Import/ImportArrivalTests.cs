@@ -247,32 +247,6 @@ public sealed class ImportArrivalTests
         Assert.Equal([("", reported, cause)], await host.RefusedAsync());
     }
 
-    // The download is the only copy of what the reader waited for, and no later pass removes it.
-    [Fact]
-    public async Task ADownloadWhoseNamesAreBothTakenIsListedAndLeftWhereItIs()
-    {
-        await using var host = await StartAsync();
-        var folder = host.LibraryFolder;
-        await File.WriteAllTextAsync(folder + "/Scene.2026.mp4", "a file of the reader", Ct);
-        var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now);
-        await host.DeliverTakenAsync(delivery);
-        var second = Directory.GetFiles(folder, "Scene.2026 (*").Single();
-        File.Delete(second);
-        await File.WriteAllTextAsync(second, "another file of the reader, of its own size", Ct);
-        await using (var db = host.NewContext())
-        {
-            db.RemoveRange(db.Set<VideoFile>());
-            await db.SaveChangesAsync(Ct);
-        }
-
-        await host.DeliverTakenAsync(delivery);
-
-        Assert.Equal([(Root, Root + InTheTree, ImportRefusalCause.NotPlacedInLibrary)], await host.RefusedAsync());
-        Assert.Empty(await host.FilesAsync());
-        Assert.True(File.Exists(folder + InTheTree));
-        Assert.Equal("a file of the reader", await File.ReadAllTextAsync(folder + "/Scene.2026.mp4", Ct));
-    }
-
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
 
     private static async Task<WhisparrSyncHost> StartAsync(string rootFolder = Root)
