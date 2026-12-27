@@ -96,6 +96,34 @@ public sealed class SyncLibraryRunTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // The settings page asks for a path of a library path only once a job needed it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALibraryPathWhisparrDoesNotSeeIsRememberedForTheSettingsPage(bool cancelled)
+    {
+        await using var host = await StartAsync();
+        var unseen = host.AddLibraryFolder("/not/a/root/folder");
+        foreach (var scene in new[] { First, Second })
+        {
+            host.Whisparr.Knows(scene);
+            await host.AddFileAsync($"{unseen}/unseen/{scene}.mp4", await host.Library.SceneAsync(scene));
+        }
+
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => cancelled
+            && sent.Is(HttpMethod.Post, "movie/list")
+            && sent.Json!.ToJsonString().Contains(Second, StringComparison.Ordinal)
+                ? stopping.CancelAsync()
+                : Task.CompletedTask;
+
+        await host.SyncLibraryAsync(stopping: stopping);
+
+        Assert.Equal(cancelled, stopping.IsCancellationRequested);
+        Assert.Equal(
+            unseen, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+    }
+
     [Fact]
     public async Task ACancelledRunKeepsWhatItAddedAndSaysSo()
     {

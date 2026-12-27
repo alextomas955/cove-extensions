@@ -1,6 +1,7 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -15,6 +16,7 @@ internal sealed class SyncLibraryJob(
     SyncLibraryAiming aiming,
     SyncLibraryWalk walk,
     SyncCount count,
+    OutboundRefusals refusals,
     IExtensionServiceScopeFactory scopes)
 {
     internal const string JobId = "sync-library";
@@ -25,6 +27,7 @@ internal sealed class SyncLibraryJob(
 
         var aim = await aiming.AimAsync(alsoMonitor, checkedAddress, progress, ct).ConfigureAwait(false);
         var run = await walk.RunAsync(aim, progress, ct).ConfigureAwait(false);
+        await refusals.RecordAsync(run.Linked.AddressRefusals).ConfigureAwait(false);
 
         try
         {
