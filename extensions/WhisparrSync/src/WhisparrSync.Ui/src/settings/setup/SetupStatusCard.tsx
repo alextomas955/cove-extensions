@@ -5,6 +5,7 @@ import { HueText, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 import type { SetupCheckItem, SetupCheckKind, WhisparrSyncSettingsView } from "../../wire";
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
+import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { IN_TEXT_LINK_CLASS } from "../../common/ui/PlaceSentence";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
@@ -135,10 +136,8 @@ function Card({
     return (
       <ReadyCard version={settings.connection.recordedVersion} checkAgain={checkAgain}>
         {hasFailed(setup.press) && (
-          <p>
-            <StatusText kind="error" size="sm">
-              {SETUP_CHECK_AGAIN_FAILED}
-            </StatusText>
+          <p role="alert">
+            <MarkedLine mark="problem" sentence={SETUP_CHECK_AGAIN_FAILED} size="sm" />
           </p>
         )}
         {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
@@ -178,9 +177,9 @@ function Card({
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
       {hasFailed(setup.press) && view !== null && (
-        <div>
-          <StatusText kind="error">{SETUP_CHECK_AGAIN_FAILED}</StatusText>
-        </div>
+        <p role="alert">
+          <MarkedLine mark="problem" sentence={SETUP_CHECK_AGAIN_FAILED} />
+        </p>
       )}
       <AsyncRegion
         state={region}

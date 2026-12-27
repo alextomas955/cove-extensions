@@ -3,15 +3,10 @@
  * its place once Whisparr reached none. The connection card always draws the field.
  */
 import { useState } from "react";
-import {
-  Field,
-  HELPER_CLASS,
-  StatusText,
-  TextInput,
-  VALUE_MONO_CLASS,
-} from "@cove-extensions/ui-shared";
+import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
+import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { Disclosure } from "../Disclosure";
@@ -85,7 +80,7 @@ export function WebhookForm({
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">
-          <StatusText kind="error">{WEBHOOK_UNREACHED}</StatusText>
+          <MarkedLine mark="problem" sentence={WEBHOOK_UNREACHED} />
           <ul className="list-none space-y-1">
             {unreached.map((line) => (
               <li key={line.address} className={`break-all ${VALUE_MONO_CLASS}`}>
