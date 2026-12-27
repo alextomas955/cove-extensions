@@ -94,7 +94,7 @@ public sealed record FieldReplaceRule
 /// </summary>
 /// <remarks>
 /// <see cref="Root"/> is a reference into Cove's library paths, re-read on every plan, so a root the
-/// user has since removed from Cove stops the rule with
+/// user has since removed from Cove, or whose folder is not on disk, stops the rule with
 /// <see cref="Planner.RenamerStatus.SkipRootMissing"/>. The two empty values are defaults, not two
 /// spellings of "unset": an empty <see cref="Root"/> means the library path containing the file, and
 /// an empty <see cref="Template"/> means the root itself. Both empty moves nothing.

@@ -66,13 +66,7 @@ function barOutcome(state: SaveBarState): SaveOutcome {
         message: `Couldn't save settings: ${state.detail}. Your changes are still here; try Save again.`,
       };
     case "saved":
-      // The reason the read failed is on the notice above the panel.
-      return {
-        kind: "saved",
-        message: state.unconfirmed
-          ? "Settings saved. The page couldn't read them back, so what's shown is what was sent."
-          : "Settings saved.",
-      };
+      return { kind: "saved", message: "Settings saved." };
     case "recovered":
     case "blocked":
     case "unsaved":
@@ -172,6 +166,30 @@ export function RenamePage() {
         </StatusText>
       ) : null}
 
+      {recoveredFromBadBlob ? (
+        <StatusText kind="error">
+          Your saved settings couldn't be read and have been reset to defaults. Review the options
+          below and save to store a clean copy.
+        </StatusText>
+      ) : null}
+
+      {pendingNameMigration ? (
+        <StatusText kind="error">
+          Your tag and performer rules are still stored by name and are waiting for a one-time
+          conversion that runs when Cove starts. Saving is disabled until then, because this page
+          can't show those rules and would replace them. Restart Cove, then reload this page.
+        </StatusText>
+      ) : null}
+
+      {pendingDestinationMigration ? (
+        <StatusText kind="error">
+          Your destination folders are still stored as plain paths and are waiting for a one-time
+          conversion that runs when Cove starts. Saving is disabled until then, because this page
+          can't show those folders and would replace them. The conversion needs at least one library
+          path configured in Cove; add one if there is none, then restart Cove and reload this page.
+        </StatusText>
+      ) : null}
+
       {/* Every other panel renders as a full-width sibling below this grid, so the preview's sticky
           containing block is that column's height, not the whole page. Standard grid-cols-3 and
           col-span-2 only: the host stylesheet carries no arbitrary [..] values. */}
@@ -185,9 +203,6 @@ export function RenamePage() {
           folderRef={folderRef}
           activeTemplateRef={activeTemplateRef}
           emptySamples={emptySamples}
-          recoveredFromBadBlob={recoveredFromBadBlob}
-          pendingNameMigration={pendingNameMigration}
-          pendingDestinationMigration={pendingDestinationMigration}
         />
         <LivePreviewPane preview={preview} previewError={previewError} />
       </div>
@@ -243,7 +258,7 @@ export function RenamePage() {
           canDiscard={saveBar.kind !== "recovered"}
           summary={barSummary(saveBar)}
           outcome={barOutcome(saveBar)}
-          onSave={() => void onSave()}
+          onSave={onSave}
           onDiscard={discard}
         />
       )}

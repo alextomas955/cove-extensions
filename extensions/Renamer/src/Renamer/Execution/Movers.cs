@@ -25,10 +25,10 @@ internal static class Movers
 
     public static async Task<IReadOnlyList<string>> RollbackAsync(
         bool sameVolume, CrossVolumeMover cross, string oldFull, string newFull,
-        IReadOnlyList<SidecarMove> movedSidecars, CancellationToken ct)
+        IReadOnlyList<SidecarMove> movedSidecars)
         => sameVolume
             ? DiskMover.Rollback(oldFull, newFull, movedSidecars)
-            : await cross.RollbackAsync(oldFull, newFull, movedSidecars, ct);
+            : await cross.RollbackAsync(oldFull, newFull, movedSidecars);
 
     private static readonly Lock[] MoveGates = [.. Enumerable.Range(0, 64).Select(_ => new Lock())];
 

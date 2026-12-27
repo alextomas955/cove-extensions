@@ -26,7 +26,7 @@ public sealed class OptionsWriterTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var parked = new Parked();
-        host.Store.Reading = parked.ArriveAsync;
+        host.Store.Reading = _ => parked.ArriveAsync();
 
         var web = SaveAsync(host, new { webAddress = "https://whisparr.example.net" });
         await parked.Begun;
@@ -50,7 +50,7 @@ public sealed class OptionsWriterTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var parked = new Parked();
-        host.Store.Writing = parked.ArriveAsync;
+        host.Store.Writing = _ => parked.ArriveAsync();
 
         var first = SaveAsync(host, new { connection = new { address = "http://first:6969" } });
         await parked.Begun;
@@ -71,22 +71,22 @@ public sealed class OptionsWriterTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await SaveAsync(host, new { upgradeBehavior = "replace" });
-        var writes = host.Store.Writes;
+        var writes = host.Store.SetCallCount;
 
         Assert.Equal(UpgradeBehavior.Replace, (await SaveAsync(host, new { upgradeBehavior = "replace" })).UpgradeBehavior);
 
-        Assert.Equal(writes, host.Store.Writes);
+        Assert.Equal(writes, host.Store.SetCallCount);
     }
 
     [Fact]
     public async Task ASaveThatFailsLeavesTheGateOpenForTheNext()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        host.Store.Reading = () => throw new InvalidOperationException("Cove's database is down.");
+        host.Store.Reading = _ => throw new InvalidOperationException("Cove's database is down.");
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => SaveAsync(host, new { upgradeBehavior = "replace" }));
 
-        host.Store.Reading = () => Task.CompletedTask;
+        host.Store.Reading = _ => Task.CompletedTask;
         var answered = await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         Assert.Equal(UpgradeBehavior.Replace, answered.UpgradeBehavior);
@@ -99,7 +99,7 @@ public sealed class OptionsWriterTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var parked = new Parked();
-        host.Store.Reading = parked.ArriveAsync;
+        host.Store.Reading = _ => parked.ArriveAsync();
 
         var held = SaveAsync(host, new { webAddress = "https://whisparr.example.net" });
         await parked.Begun;
@@ -129,12 +129,12 @@ public sealed class OptionsWriterTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await host.StoreBlobAsync(UnbindableBlob);
-        var writes = host.Store.Writes;
+        var writes = host.Store.SetCallCount;
 
         await host.GetAsync<SetupCheckView>("setup");
 
         Assert.Equal(UnbindableBlob, await host.StoredBlobAsync());
-        Assert.Equal(writes, host.Store.Writes);
+        Assert.Equal(writes, host.Store.SetCallCount);
         Assert.Single(host.Log.Lines, RefusedTheChange);
     }
 

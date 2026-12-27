@@ -1,32 +1,7 @@
-import type { RenamerFileKind } from "../../wire";
+import type { RenamerFileKind, ScanBucketKind } from "../../wire";
 
-export type DryRunBucket = "will-change" | "attention" | "no-change";
-
-export type DryRunFilter = "all" | DryRunBucket;
-
-/**
- * Classify one scan row into its {@link DryRunBucket}. It must agree with the server's
- * `ScanBucket.Of`, which answers `/scan-rows`' bucket filter.
- */
-export function classifyItem(item: { status: string }): DryRunBucket {
-  if (item.status === "rename" || item.status === "move") return "will-change";
-  if (item.status === "noOp") return "no-change";
-  return "attention";
-}
-
-/** The `bucket` value `/scan-rows` expects for a {@link DryRunFilter}: the C# member name, camelCased. */
-export function bucketWireValue(filter: DryRunFilter): string {
-  switch (filter) {
-    case "will-change":
-      return "willChange";
-    case "no-change":
-      return "noChange";
-    case "attention":
-      return "attention";
-    case "all":
-      return "all";
-  }
-}
+/** Which rows the table shows; null is all of them. */
+export type DryRunFilter = ScanBucketKind | null;
 
 interface WalkProgress {
   readonly loadedRows: number;
@@ -52,46 +27,10 @@ export function shouldContinueWalk(progress: WalkProgress): boolean {
   );
 }
 
-export const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
+const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
 
 export function inFlightOverflowLabel(item: { inFlightPathOverflow?: boolean }): string | null {
   return item.inFlightPathOverflow === true ? IN_FLIGHT_OVERFLOW_LABEL : null;
-}
-
-export interface DryRunCounts {
-  willChange: number;
-  attention: number;
-  noChange: number;
-  scanned: number;
-}
-
-export function summaryCounts(summary: {
-  statusCounts: { status: string; count: number }[];
-}): DryRunCounts {
-  let willChange = 0;
-  let attention = 0;
-  let noChange = 0;
-  for (const entry of summary.statusCounts) {
-    const bucket = classifyItem(entry);
-    if (bucket === "will-change") willChange += entry.count;
-    else if (bucket === "attention") attention += entry.count;
-    else noChange += entry.count;
-  }
-  return { willChange, attention, noChange, scanned: willChange + attention + noChange };
-}
-
-export function bucketTotal(counts: DryRunCounts | null, filter: DryRunFilter): number {
-  if (counts === null) return 0;
-  switch (filter) {
-    case "will-change":
-      return counts.willChange;
-    case "attention":
-      return counts.attention;
-    case "no-change":
-      return counts.noChange;
-    default:
-      return counts.scanned;
-  }
 }
 
 interface RowsFooter {
@@ -128,23 +67,19 @@ export function rowsFooterText(footer: RowsFooter): string {
 }
 
 /** Cove's detail-route segment for each kind. */
-const KIND_SEGMENT: Record<RenamerFileKind, string | undefined> = {
+const KIND_SEGMENT: Record<RenamerFileKind, string> = {
   video: "video",
   image: "image",
   audio: "audio",
   text: "text",
-  // Cove has no gallery detail page.
-  gallery: undefined,
 };
 
 export function assetHref(kind: RenamerFileKind, entityId: number | undefined): string | null {
-  const segment = KIND_SEGMENT[kind];
-  if (segment === undefined) return null;
   if (typeof entityId !== "number" || entityId <= 0) return null;
-  return `/${segment}/${entityId}`;
+  return `/${KIND_SEGMENT[kind]}/${entityId}`;
 }
 
-export function clampProgress(raw: number | undefined | null): number {
+function clampProgress(raw: number | undefined | null): number {
   if (raw === undefined || raw === null || Number.isNaN(raw)) return 0;
   if (raw < 0) return 0;
   if (raw > 1) return 1;
@@ -222,5 +157,5 @@ export function etaFromSamples(samples: readonly ProgressSample[]): number | nul
  * a stray space or a case flip does not throw away rows the same request would return.
  */
 export function walkKey(query: string, bucket: DryRunFilter): string {
-  return `${bucket} ${query.trim().toLowerCase()}`;
+  return `${bucket ?? "all"} ${query.trim().toLowerCase()}`;
 }

@@ -17,43 +17,35 @@ public sealed class AssociatedExtensionSidecarTests
         ]);
 
     private static RenamerExecutor RealExecutor(DbContext db)
-        => new(new CoveRenamerDataPort(db), new CapturingEventBus(), new FakeRevertJournal(), "run-test");
+        => new(new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
 
     [Fact]
     public async Task SameStemListedExtension_MovesAndTracksNewStem()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, "clip.srt"), "subs");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.srt"), "subs");
 
-            var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.Empty(result.Failed);
+        Assert.Single(result.Renamed);
+        Assert.Empty(result.Failed);
 
-            Assert.False(File.Exists(Path.Combine(dir.Root, "clip.srt")), "old sidecar name must be gone");
-            string newSidecar = Path.Combine(dir.Root, "Film A.srt");
-            Assert.True(File.Exists(newSidecar), "the listed-extension sidecar must move to the new stem");
-            Assert.Equal("subs", File.ReadAllText(newSidecar));
+        Assert.False(File.Exists(Path.Combine(dir.Root, "clip.srt")), "old sidecar name must be gone");
+        string newSidecar = Path.Combine(dir.Root, "Film A.srt");
+        Assert.True(File.Exists(newSidecar), "the listed-extension sidecar must move to the new stem");
+        Assert.Equal("subs", File.ReadAllText(newSidecar));
 
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary moved");
-            var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
-            Assert.Equal("Film A.mkv", basename);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary moved");
+        var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
+        Assert.Equal("Film A.mkv", basename);
     }
 
     [Theory]
@@ -65,210 +57,162 @@ public sealed class AssociatedExtensionSidecarTests
         string neighborName, string unexpectedTarget, string content)
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            string neighbor = Path.Combine(dir.Root, neighborName);
-            File.WriteAllText(neighbor, content);
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        string neighbor = Path.Combine(dir.Root, neighborName);
+        File.WriteAllText(neighbor, content);
 
-            var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.True(File.Exists(neighbor), "the neighbor must be left at its source");
-            Assert.Equal(content, File.ReadAllText(neighbor));
-            Assert.False(
-                File.Exists(Path.Combine(dir.Root, unexpectedTarget)), "no sidecar should be created for it");
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.True(File.Exists(neighbor), "the neighbor must be left at its source");
+        Assert.Equal(content, File.ReadAllText(neighbor));
+        Assert.False(
+            File.Exists(Path.Combine(dir.Root, unexpectedTarget)), "no sidecar should be created for it");
     }
 
     [Fact]
     public async Task ExtensionContainingPathSeparators_IsRejected_NoSidecarEscapesTheFolder()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            // A file whose name literally matches the malformed extension's leaf - present only to
-            // prove the probe never even forms a path that could reach it.
-            string traversal = Path.Combine(dir.Root, "clip...mp4");
-            File.WriteAllText(traversal, "decoy");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        // A file whose name literally matches the malformed extension's leaf - present only to
+        // prove the probe never even forms a path that could reach it.
+        string traversal = Path.Combine(dir.Root, "clip...mp4");
+        File.WriteAllText(traversal, "decoy");
 
-            // A separator/parent-traversal extension must be refused outright, so no sidecar move is
-            // ever built from it and nothing can escape the folder.
-            var options = new RenamerOptions { AssociatedExtensions = ["srt/../../elsewhere", "..mp4"] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        // A separator/parent-traversal extension must be refused outright, so no sidecar move is
+        // ever built from it and nothing can escape the folder.
+        var options = new RenamerOptions { AssociatedExtensions = ["srt/../../elsewhere", "..mp4"] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.True(File.Exists(traversal), "a malformed extension must move nothing");
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary still moves");
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.True(File.Exists(traversal), "a malformed extension must move nothing");
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary still moves");
     }
 
     [Fact]
     public async Task EmptyList_MovesCaptionsOnly_NoOtherNeighborTouched()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            db.Set<VideoCaption>().Add(new VideoCaption { FileId = fileId, Filename = "clip.en.vtt", LanguageCode = "en", CaptionType = "vtt" });
-            await db.SaveChangesAsync();
+        db.Set<VideoCaption>().Add(new VideoCaption { FileId = fileId, Filename = "clip.en.vtt", LanguageCode = "en", CaptionType = "vtt" });
+        await db.SaveChangesAsync();
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, "clip.en.vtt"), "caption");
-            string neighbor = Path.Combine(dir.Root, "clip.srt");
-            File.WriteAllText(neighbor, "subs");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.en.vtt"), "caption");
+        string neighbor = Path.Combine(dir.Root, "clip.srt");
+        File.WriteAllText(neighbor, "subs");
 
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), new RenamerOptions());
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), new RenamerOptions());
 
-            Assert.Single(result.Renamed);
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.en.vtt")), "caption still moves with an empty list");
-            Assert.False(File.Exists(Path.Combine(dir.Root, "clip.en.vtt")));
-            Assert.True(File.Exists(neighbor), "no extension discovery with an empty list");
-            Assert.Equal("subs", File.ReadAllText(neighbor));
-            Assert.False(File.Exists(Path.Combine(dir.Root, "Film A.srt")));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.en.vtt")), "caption still moves with an empty list");
+        Assert.False(File.Exists(Path.Combine(dir.Root, "clip.en.vtt")));
+        Assert.True(File.Exists(neighbor), "no extension discovery with an empty list");
+        Assert.Equal("subs", File.ReadAllText(neighbor));
+        Assert.False(File.Exists(Path.Combine(dir.Root, "Film A.srt")));
     }
 
     [Fact]
     public async Task PreExistingSidecarTarget_IsSkippedNotClobbered_PrimaryStillMoves()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, "clip.srt"), "mine");
-            string occupied = Path.Combine(dir.Root, "Film A.srt");
-            File.WriteAllText(occupied, "theirs");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.srt"), "mine");
+        string occupied = Path.Combine(dir.Root, "Film A.srt");
+        File.WriteAllText(occupied, "theirs");
 
-            var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary still moves");
-            Assert.Equal("theirs", File.ReadAllText(occupied));
-            Assert.True(File.Exists(Path.Combine(dir.Root, "clip.srt")), "skipped sidecar source must remain");
-            Assert.Equal("mine", File.ReadAllText(Path.Combine(dir.Root, "clip.srt")));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.mkv")), "primary still moves");
+        Assert.Equal("theirs", File.ReadAllText(occupied));
+        Assert.True(File.Exists(Path.Combine(dir.Root, "clip.srt")), "skipped sidecar source must remain");
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(dir.Root, "clip.srt")));
     }
 
     [Fact]
     public async Task ExtensionMatchAlreadyTrackedAsCaption_IsNotMovedTwice()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            // A stem-only caption whose source path equals what the extension probe would build.
-            db.Set<VideoCaption>().Add(new VideoCaption { FileId = fileId, Filename = "clip.vtt", LanguageCode = "en", CaptionType = "vtt" });
-            await db.SaveChangesAsync();
+        // A stem-only caption whose source path equals what the extension probe would build.
+        db.Set<VideoCaption>().Add(new VideoCaption { FileId = fileId, Filename = "clip.vtt", LanguageCode = "en", CaptionType = "vtt" });
+        await db.SaveChangesAsync();
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, "clip.vtt"), "caption");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.vtt"), "caption");
 
-            var options = new RenamerOptions { AssociatedExtensions = ["vtt"] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = ["vtt"] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.Empty(result.Failed);
-            string moved = Path.Combine(dir.Root, "Film A.vtt");
-            Assert.True(File.Exists(moved), "the caption lands at the new stem");
-            Assert.Equal("caption", File.ReadAllText(moved));
-            Assert.False(File.Exists(Path.Combine(dir.Root, "clip.vtt")));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.Empty(result.Failed);
+        string moved = Path.Combine(dir.Root, "Film A.vtt");
+        Assert.True(File.Exists(moved), "the caption lands at the new stem");
+        Assert.Equal("caption", File.ReadAllText(moved));
+        Assert.False(File.Exists(Path.Combine(dir.Root, "clip.vtt")));
     }
 
     [Fact]
     public async Task InPlaceSameStemRename_WithListedSidecar_NoSpuriousWarning_SidecarStaysInPlace()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "clip");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "clip");
 
-            string primary = Path.Combine(dir.Root, "clip.mkv");
-            string sidecar = Path.Combine(dir.Root, "clip.srt");
-            File.WriteAllText(primary, "video");
-            File.WriteAllText(sidecar, "subs");
+        string primary = Path.Combine(dir.Root, "clip.mkv");
+        string sidecar = Path.Combine(dir.Root, "clip.srt");
+        File.WriteAllText(primary, "video");
+        File.WriteAllText(sidecar, "subs");
 
-            var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
-            // Same basename in and out: the primary is a no-op move and the sidecar's source == target.
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "clip.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
+        // Same basename in and out: the primary is a no-op move and the sidecar's source == target.
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "clip.mkv"), options);
 
-            // No item failed, and no bucket carries a skip-not-clobber sidecar warning for the
-            // source-equals-target sidecar the discovery guard suppressed.
-            Assert.Empty(result.Failed);
-            var allReasons = result.Renamed.Concat(result.Skipped).Concat(result.Failed)
-                .Select(r => r.Reason)
-                .Where(r => r is not null);
-            Assert.DoesNotContain(allReasons, r => r!.Contains("sidecar", StringComparison.OrdinalIgnoreCase));
+        // No item failed, and no bucket carries a skip-not-clobber sidecar warning for the
+        // source-equals-target sidecar the discovery guard suppressed.
+        Assert.Empty(result.Failed);
+        var allReasons = result.Renamed.Concat(result.Skipped).Concat(result.Failed)
+            .Select(r => r.Reason)
+            .Where(r => r is not null);
+        Assert.DoesNotContain(allReasons, r => r!.Contains("sidecar", StringComparison.OrdinalIgnoreCase));
 
-            Assert.True(File.Exists(sidecar), "the sidecar stays in place");
-            Assert.Equal("subs", File.ReadAllText(sidecar));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.True(File.Exists(sidecar), "the sidecar stays in place");
+        Assert.Equal("subs", File.ReadAllText(sidecar));
     }
 
     // The moved file keeps the extension casing it had on disk rather than the casing in the setting.
@@ -285,28 +229,20 @@ public sealed class AssociatedExtensionSidecarTests
         string configured, string onDiskSidecar, string[] expectedNames)
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, onDiskSidecar), "subs");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, onDiskSidecar), "subs");
 
-            var options = new RenamerOptions { AssociatedExtensions = [configured] };
-            var result = await RealExecutor(db).ExecuteAsync(
-                RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
+        var options = new RenamerOptions { AssociatedExtensions = [configured] };
+        var result = await RealExecutor(db).ExecuteAsync(
+            RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
 
-            Assert.Single(result.Renamed);
-            Assert.Equal(expectedNames, NamesOnDisk(dir.Root));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Single(result.Renamed);
+        Assert.Equal(expectedNames, NamesOnDisk(dir.Root));
     }
 
     private static string[] NamesOnDisk(string directory) =>

@@ -1,6 +1,4 @@
-using Cove.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
 
@@ -21,9 +19,7 @@ public sealed class RevertJournalRetentionTests
     public async Task TheOlderBatchIsPurgedOnlyWhenTheNextBatchOpensOutsideTheWindow(
         DateTime now, int survivingBatches, int survivingRows)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await SeedBatchAsync(db, "run-old", Opened, rows: 3);
 
@@ -52,9 +48,7 @@ public sealed class RevertJournalRetentionTests
     {
         // Half a batch surviving would make a later undo silently partial, with nothing to say so - so
         // the purge keys on the batch, and a batch that is already half spent goes with the same sweep.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = await SeedBatchAsync(db, "run-old", Opened, rows: 4);
         await journal.DeleteRowAsync("run-old", seq: 1, unrestorable: false);
@@ -72,9 +66,7 @@ public sealed class RevertJournalRetentionTests
     {
         // "Always keep the newest" was considered and declined: it is a second retention rule, and a
         // second rule is something that can disagree with the first.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = await SeedBatchAsync(db, "run-only", Opened, rows: 2);
 
@@ -90,9 +82,7 @@ public sealed class RevertJournalRetentionTests
     {
         // Two batches, one either side of the same cutoff, purged in one call: the survivor proves the
         // purge selects by each batch's own open timestamp rather than sweeping everything it finds.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var now = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
         await SeedBatchAsync(db, "run-expired", now - CoveRevertJournal.RetentionWindow - TimeSpan.FromMinutes(1), rows: 2);
@@ -114,31 +104,15 @@ public sealed class RevertJournalRetentionTests
         // prevent, so the statement count is asserted, not just the outcome.
         const int rows = 300;
         var counter = new CommandCountingInterceptor();
-        var connection = CoveContextFactory.CreateConnection();
-        await connection.OpenAsync();
-        try
-        {
-            var options = new DbContextOptionsBuilder<CoveContext>()
-                .UseSqlite(connection)
-                .AddInterceptors(counter)
-                .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
-                .Options;
-            await using var db = new CoveContext(options, principalAccessor: null);
-            await db.Database.EnsureCreatedAsync();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(counter);
+        await SeedBatchAsync(db, "run-old", Opened, rows);
 
-            await SeedBatchAsync(db, "run-old", Opened, rows);
+        counter.ReaderCount = 0;
+        counter.NonQueryTexts.Clear();
+        await new CoveRevertJournal(db).PurgeExpiredAsync(JustOutside);
 
-            counter.ReaderCount = 0;
-            counter.NonQueryTexts.Clear();
-            await new CoveRevertJournal(db).PurgeExpiredAsync(JustOutside);
-
-            Assert.Empty(await RowRunIdsAsync(db, "run-old"));
-            Assert.InRange(counter.ReaderCount + counter.NonQueryTexts.Count, 1, 8);
-        }
-        finally
-        {
-            await connection.DisposeAsync();
-        }
+        Assert.Empty(await RowRunIdsAsync(db, "run-old"));
+        Assert.InRange(counter.ReaderCount + counter.NonQueryTexts.Count, 1, 8);
     }
 
     // Seeds a finished run: the journal that wrote the batch is disposed, which is what puts its

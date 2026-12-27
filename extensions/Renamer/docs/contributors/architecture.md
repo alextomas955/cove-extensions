@@ -57,7 +57,7 @@ rename. Otherwise the next run would make a title from the new name and add the 
 A dry run of the whole library stores totals and no rows. The UI asks for the rows one page at a time, and
 the planner plans that page then.
 
-A page of rows matches the full scan, because a dry run plans each item on its own. The table has no
+A page of dry-run rows matches the full scan, because a dry run plans each item on its own. The table has no
 column sort for the same reason: a sort would have to plan the whole library to answer one page.
 
 A rename plans up to 1,000 items together, and so does the **Rename selected** confirmation. The items
@@ -84,21 +84,24 @@ file, its old path and what moved with it. The current path is not there, becaus
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,
   and undo cannot put those files back. Their names and records are still correct.
 - Renamer refuses to load when it cannot read the tables, so it never renames without a journal.
-- Versions 0.3.0 and earlier kept the journal in the extension store. A migration moves it into the tables,
-  once.
 
 ### API and jobs
 
-`wire/openapi.json` lists every route. The routes are in `Renamer.Api.cs`, and the shapes in
-`Contracts/`. These files do the work:
+`wire/openapi.json` lists every route. The routes are in the `*Endpoints.cs` files of `Api/`, and the
+shapes in `Contracts/`. `Renamer.cs` registers the services and checks the journal at load. These files do
+the work:
 
-| File                 | What it runs                                                                     |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `Renamer.Batch.cs`   | The **Rename selected** job                                                      |
-| `Renamer.Library.cs` | The dry run and the rename of the whole library                                  |
-| `Renamer.Undo.cs`    | Undo                                                                             |
-| `Renamer.Events.cs`  | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save. |
-| `Renamer.Data.cs`    | The journal tables that Cove adds to its database                                |
+| File                       | What it runs                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename             |
+| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                  |
+| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                 |
+| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                        |
+| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                        |
+| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                 |
+| `Execution/UndoRun.cs`     | Undo                                                                             |
+| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save. |
+| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                |
 
 The document cannot show these permission rules:
 
@@ -109,7 +112,7 @@ The document cannot show these permission rules:
 - Permission for a kind does not give access to every item of that kind. A request with selected items is
   refused with `403` if the caller cannot write one of them. The response does not name the item.
 - A whole-library job gets a copy of the caller, and skips the kinds and items that caller cannot reach.
-- Undo refuses as a whole. If the caller cannot write one item, no file moves.
+- Undo refuses as a whole. If the caller cannot read and write every item, no file moves.
 - The result of a whole-library run is readable only by the caller who started it. Only the latest run is
   kept, so any other run answers `404`.
 - The job bodies, the migrations and auto-rename read Cove's database as System, through
@@ -120,7 +123,7 @@ Not every surface reaches every kind:
 
 | Surface                               | Kinds                     | Where               |
 | ------------------------------------- | ------------------------- | ------------------- |
-| Endpoints and their permission checks | video, image, audio, text | `Renamer.Api.cs`    |
+| Endpoints and their permission checks | video, image, audio, text | `Api/`              |
 | **Rename selected**                   | video, image, text        | `GetUIManifest`     |
 | Auto-rename                           | video, image              | `Renamer.Events.cs` |
 
@@ -163,5 +166,5 @@ Keep these true when you change the code.
 ## Where to start reading
 
 - A rename: `RenamerPlanner.cs`, then `RenamerExecutor.cs`.
-- The live preview: `TemplateEngine.cs`, then `PreviewSampleAsync` in `Renamer.Api.cs`.
+- The live preview: `TemplateEngine.cs`, then `PreviewSampleAsync` in `Api/PreviewEndpoints.cs`.
 - The UI: `settings/RenamePage.tsx`, then `rename-action/renameSelected.ts`.

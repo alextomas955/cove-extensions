@@ -14,76 +14,60 @@ public sealed class StudioDepthLockstepTests
     [InlineData(RenamerFileKind.Text)]
     public async Task MaxDepthChain_LoadsExactlyMaxParentDepthAncestors(RenamerFileKind kind)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        // direct studio + exactly MaxParentDepth ancestors above it; the walk visits the ancestors
+        // only (nearest-first), so a full-depth chain must surface exactly MaxParentDepth entries.
+        var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth);
+        var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
+        db.Set<Studio>().Add(direct);
+        await db.SaveChangesAsync();
+
+        int entityId = await SeedEntityWithStudioAsync(db, kind, direct.Id);
+
+        var port = new CoveRenamerDataPort(db);
+        var entity = await port.LoadEntityAsync(kind, entityId);
+
+        Assert.NotNull(entity);
+        Assert.NotNull(entity!.ParentStudios);
+        Assert.Equal(CoveRenamerDataPort.MaxParentDepth, entity.ParentStudios!.Count);
+
+        // Nearest-first: index 0 is the direct studio's immediate parent (the deepest-seeded
+        // ancestor), walking toward the root.
+        var nearestFirst = Enumerable.Reverse(ancestors).ToList();
+        for (int i = 0; i < CoveRenamerDataPort.MaxParentDepth; i++)
         {
-            // direct studio + exactly MaxParentDepth ancestors above it; the walk visits the ancestors
-            // only (nearest-first), so a full-depth chain must surface exactly MaxParentDepth entries.
-            var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth);
-            var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
-            db.Set<Studio>().Add(direct);
-            await db.SaveChangesAsync();
-
-            int entityId = await SeedEntityWithStudioAsync(db, kind, direct.Id);
-
-            var port = new CoveRenamerDataPort(db);
-            var entity = await port.LoadEntityAsync(kind, entityId);
-
-            Assert.NotNull(entity);
-            Assert.NotNull(entity!.ParentStudios);
-            Assert.Equal(CoveRenamerDataPort.MaxParentDepth, entity.ParentStudios!.Count);
-
-            // Nearest-first: index 0 is the direct studio's immediate parent (the deepest-seeded
-            // ancestor), walking toward the root.
-            var nearestFirst = Enumerable.Reverse(ancestors).ToList();
-            for (int i = 0; i < CoveRenamerDataPort.MaxParentDepth; i++)
-            {
-                Assert.Equal(nearestFirst[i].Id, entity.ParentStudios[i].Id);
-            }
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
+            Assert.Equal(nearestFirst[i].Id, entity.ParentStudios[i].Id);
         }
     }
 
     [Fact]
     public async Task OverDepthChain_LeavesTheDeepestAncestorUnmatched()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            // One level deeper than supported. The (MaxParentDepth+1)-th ancestor is beyond the hard
-            // product depth limit: it is neither eager-loaded nor walked, so it is absent from the
-            // surfaced chain. That absence is the explicit contract - a studio nested deeper than the
-            // limit simply gets no routing rule (unmatched / no-rule), not a silent mis-hydration.
-            var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth + 1);
-            var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
-            db.Set<Studio>().Add(direct);
-            await db.SaveChangesAsync();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        // One level deeper than supported. The (MaxParentDepth+1)-th ancestor is beyond the hard
+        // product depth limit: it is neither eager-loaded nor walked, so it is absent from the
+        // surfaced chain. That absence is the explicit contract - a studio nested deeper than the
+        // limit simply gets no routing rule (unmatched / no-rule), not a silent mis-hydration.
+        var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth + 1);
+        var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
+        db.Set<Studio>().Add(direct);
+        await db.SaveChangesAsync();
 
-            var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
-                db, folderPath: "media/incoming", basename: "clip.mkv", title: "A Clip");
-            var video = await db.Set<Video>().FirstAsync(v => v.Id == videoId);
-            video.StudioId = direct.Id;
-            await db.SaveChangesAsync();
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
+            db, folderPath: "media/incoming", basename: "clip.mkv", title: "A Clip");
+        var video = await db.Set<Video>().FirstAsync(v => v.Id == videoId);
+        video.StudioId = direct.Id;
+        await db.SaveChangesAsync();
 
-            var port = new CoveRenamerDataPort(db);
-            var entity = await port.LoadEntityAsync(RenamerFileKind.Video, videoId);
+        var port = new CoveRenamerDataPort(db);
+        var entity = await port.LoadEntityAsync(RenamerFileKind.Video, videoId);
 
-            Assert.NotNull(entity);
-            Assert.NotNull(entity!.ParentStudios);
-            Assert.Equal(CoveRenamerDataPort.MaxParentDepth, entity.ParentStudios!.Count);
+        Assert.NotNull(entity);
+        Assert.NotNull(entity!.ParentStudios);
+        Assert.Equal(CoveRenamerDataPort.MaxParentDepth, entity.ParentStudios!.Count);
 
-            var overDepthAncestorId = ancestors[0].Id;
-            Assert.DoesNotContain(entity.ParentStudios, s => s.Id == overDepthAncestorId);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var overDepthAncestorId = ancestors[0].Id;
+        Assert.DoesNotContain(entity.ParentStudios, s => s.Id == overDepthAncestorId);
     }
 
     // Seeds count Studio rows from the root down, each saved before the next references its Id, and

@@ -1,12 +1,10 @@
 using Cove.Core.Auth;
 using Cove.Core.Events;
 using Cove.Core.Interfaces;
-using Cove.Data;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,7 +21,6 @@ public sealed class TransportHost : IAsyncDisposable
     public const string BaseRoute = "/api/extensions/com.alextomas955.renamer";
 
     private readonly WebApplication _app;
-    private readonly SqliteConnection _conn;
     private readonly DbContext _db;
     private readonly RecordingJobService _jobs;
 
@@ -41,14 +38,12 @@ public sealed class TransportHost : IAsyncDisposable
     private TransportHost(
         WebApplication app,
         HttpClient client,
-        SqliteConnection conn,
         DbContext db,
         RecordingJobService jobs,
         IReadOnlyList<RouteEndpoint> endpoints)
     {
         _app = app;
         Client = client;
-        _conn = conn;
         _db = db;
         _jobs = jobs;
         Endpoints = endpoints;
@@ -60,23 +55,22 @@ public sealed class TransportHost : IAsyncDisposable
     public static async Task<TransportHost> BootAsync(
         ICurrentPrincipalAccessor principal, IExtensionStore? store = null)
     {
-        var conn = CoveContextFactory.CreateConnection();
-        await conn.OpenAsync();
-        var db = new CoveContext(new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options, principalAccessor: null);
-        await db.Database.EnsureCreatedAsync();
+        var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(principal);
-        builder.Services.AddSingleton<DbContext>(db);
+        builder.Services.AddSingleton(db);
         var jobs = new RecordingJobService();
         builder.Services.AddSingleton<IJobService>(jobs);
         builder.Services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
         builder.Services.AddSingleton<IEventBus>(new CapturingEventBus());
+        builder.Services.AddExtensionScopes();
         builder.Services.AddRouting();
 
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store ?? new FakeStore());
+        builder.Services.AddShipped(ext);
 
         var app = builder.Build();
         // Initialized the way the host does: the undo endpoints resolve a scope of their own, so a
@@ -90,7 +84,7 @@ public sealed class TransportHost : IAsyncDisposable
             .OfType<RouteEndpoint>()
             .ToArray();
 
-        return new TransportHost(app, app.GetTestClient(), conn, db, jobs, endpoints);
+        return new TransportHost(app, app.GetTestClient(), db, jobs, endpoints);
     }
 
     public async ValueTask DisposeAsync()
@@ -98,7 +92,5 @@ public sealed class TransportHost : IAsyncDisposable
         await _app.StopAsync();
         await _app.DisposeAsync();
         await _db.DisposeAsync();
-        await _conn.DisposeAsync();
     }
-
 }

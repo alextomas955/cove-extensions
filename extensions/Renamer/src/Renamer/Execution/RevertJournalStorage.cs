@@ -1,8 +1,8 @@
 namespace Renamer.Execution;
 
-// The EF shapes behind IRevertJournal, mapped to the extension-owned tables in Renamer.Data.cs and
+// The EF shapes behind CoveRevertJournal, mapped to the extension-owned tables in Renamer.Data.cs and
 // created by RevertJournalSchema's migration. These are storage types: the rest of the extension
-// speaks in the port's records.
+// speaks in the records of RevertRecords.cs.
 //
 // Mutable properties with EF-friendly defaults, because the change tracker sets them on
 // materialization and the counter updates are in-place writes on a tracked entity.

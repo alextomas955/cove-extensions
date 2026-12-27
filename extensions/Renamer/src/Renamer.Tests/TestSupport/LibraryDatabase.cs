@@ -1,7 +1,6 @@
 using System.Data.Common;
 using Cove.Core.Auth;
 using Cove.Core.Events;
-using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -10,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
 
-// A throwaway SQLite-backed Cove database and the DI provider an extension loads against it. Its
+// A throwaway SQLite-backed Cove database and the services an extension loads against it. Its
 // contexts are scoped, not a shared singleton, because the paths under test open scopes of their
 // own; the connection is what keeps the one in-memory database alive across them. The journal
 // tables come from EnsureCreatedAsync under the run-wide data-extension registration, which is the
@@ -50,20 +49,15 @@ internal sealed class LibraryDatabase : IAsyncDisposable
     }
 
     public DbContext NewContext() =>
-        new CoveContext(
-            new DbContextOptionsBuilder<CoveContext>()
-                .UseSqlite(_conn)
-                .AddInterceptors(new PrincipalRecorder(Principals, CommandsExecuted))
-                .Options,
-            Principals);
+        CoveContextFactory.NewContext(_conn, Principals, new PrincipalRecorder(Principals, CommandsExecuted));
 
-    // Registered as the extension's logger when set. The host forwards one and the extension falls
-    // back to NullLogger, so a suite whose subject is what the load recorded has to supply its own.
-    public ILogger<Renamer>? Log { get; set; }
+    // Receives everything the extension logs, when set.
+    public ILogger? Log { get; set; }
 
-    public ServiceProvider BuildProvider(params string[] libraryPaths)
+    public IServiceCollection HostServices(params string[] libraryPaths)
     {
         var services = new ServiceCollection();
+        services.AddExtensionScopes();
         services.AddSingleton<ICurrentPrincipalAccessor>(Principals);
         services.AddSingleton<IAuthorizationService>(Authorization);
         services.AddScoped<DbContext>(_ => NewContext());
@@ -71,10 +65,10 @@ internal sealed class LibraryDatabase : IAsyncDisposable
         services.AddLibraryPaths(libraryPaths);
         if (Log is not null)
         {
-            services.AddSingleton(Log);
+            services.AddCapturedLog(Log);
         }
 
-        return services.BuildServiceProvider();
+        return services;
     }
 
     public ValueTask DisposeAsync() => _conn.DisposeAsync();

@@ -1,62 +1,38 @@
-import type { RenamerStatus } from "../../wire";
-import { classifyItem, inFlightOverflowLabel } from "./dryRunLogic";
+import { STATUS_LABELS } from "../../common/lib/statusLabelsLogic";
+import type { RenamerStatus, ScanRow } from "../../wire";
+import { inFlightOverflowLabel } from "./dryRunLogic";
 
 type Variant = "amber" | "gray" | "red";
 
-/** One rendered pill. Read-only because the status badges are shared constants. */
+/** One rendered pill. Read-only because the badge for an unknown status is a shared constant. */
 export interface Badge {
   readonly label: string;
   readonly variant: Variant;
 }
 
-/** Structural, so a `/scan-rows` row fits it as well as a preview item. */
-export interface Badgeable {
-  status: RenamerStatus;
-  suffixed: boolean;
-  sanitized: boolean;
-  inFlightPathOverflow: boolean;
-}
+export type Badgeable = Pick<
+  ScanRow,
+  "status" | "bucket" | "suffixed" | "sanitized" | "inFlightPathOverflow"
+>;
 
-/**
- * The badge each status earns, or null for one that earns none. Keyed on the generated wire union, so a
- * status the server grows fails this build until it is given a decision here.
- */
-const STATUS_BADGES: Record<RenamerStatus, Badge | null> = {
-  rename: null,
-  move: null,
-  noOp: { label: "No change needed", variant: "gray" },
-  skipGated: { label: "Needs a required field", variant: "amber" },
-  skipNotOrganized: { label: "Not organized", variant: "amber" },
-  skipCollision: { label: "Name conflict", variant: "amber" },
-  skipExcluded: { label: "An exclude rule matched", variant: "amber" },
-  skipRuleTimedOut: { label: "A regex rule timed out", variant: "amber" },
-  skipLocked: { label: "File in use", variant: "amber" },
-  skipMissingSource: { label: "File missing on disk", variant: "amber" },
-  failed: { label: "Failed and rolled back", variant: "red" },
-  skipUnanchored: { label: "File is outside your Cove library", variant: "amber" },
-  skipRootMissing: {
-    label: "The rule's destination is no longer a library path",
-    variant: "amber",
-  },
-  skipNotAllowed: { label: "Destination outside its own root", variant: "amber" },
-  skipTooLong: { label: "Path too long", variant: "amber" },
-  skipPermissionDenied: { label: "Permission denied", variant: "amber" },
-  // Red: the copy read back different, so the destination or the transport is suspect.
-  skipVerifyFailed: { label: "Copy did not verify", variant: "red" },
-  skipCancelled: { label: "Cancelled", variant: "gray" },
-  // Assigned at move time, after every row is built, so no row carries it.
-  skipNoSpace: null,
-  // A dry run leaves an excluded kind out, so no row carries it.
-  skipKindOff: null,
+// The colour of a status badge, amber where none is named.
+const VARIANTS: Partial<Record<RenamerStatus, Variant>> = {
+  noOp: "gray",
+  skipCancelled: "gray",
+  failed: "red",
+  // The copy read back different, so the destination or the transport is suspect.
+  skipVerifyFailed: "red",
 };
 
 // A status the running server grew after this bundle shipped still reads as attention, labelled
 // rather than left bare.
 const UNKNOWN_STATUS: Badge = { label: "Unrecognised status", variant: "amber" };
 
-function statusBadge(status: string): Badge | null {
-  const badges = STATUS_BADGES as Record<string, Badge | null | undefined>;
-  return status in badges ? (badges[status] ?? null) : UNKNOWN_STATUS;
+function statusBadge(status: RenamerStatus): Badge | null {
+  if (status === "rename" || status === "move") return null;
+  return status in STATUS_LABELS
+    ? { label: STATUS_LABELS[status], variant: VARIANTS[status] ?? "amber" }
+    : UNKNOWN_STATUS;
 }
 
 /**
@@ -67,7 +43,7 @@ export function badgesFor(item: Badgeable): Badge[] {
   const badges: Badge[] = [];
   const badge = statusBadge(item.status);
   if (badge !== null) badges.push(badge);
-  if (classifyItem(item) === "will-change") {
+  if (item.bucket === "willChange") {
     if (item.suffixed) badges.push({ label: "Numbered to avoid a clash", variant: "amber" });
     if (item.sanitized) badges.push({ label: "Cleaned for the filesystem", variant: "amber" });
   }

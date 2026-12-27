@@ -23,23 +23,16 @@ public enum ConfirmLevel
 // aggregate classifies and never throws on odd path content.
 public sealed record VolumePairDelta(string From, string To, int Count, long Bytes);
 
-// The whole-batch blast-radius summary the preview surfaces alongside the per-item plan. Every member
-// is a scalar or a per-volume-pair tally, so nothing here grows with the library. CrossVolumeBytes
+// The whole-batch blast-radius summary the preview surfaces alongside the per-item plan. VolumePairs
 // excludes same-volume moves, which consume no extra space.
-// InFlightPathOverflowCount is a count and never the paths: a batch reaches library size, and the
-// offending rows carry their own flag on the page that serves them.
 public sealed record PreviewSummary(
-    int TotalCount,
-    int SameVolumeCount,
-    int CrossVolumeCount,
-    long CrossVolumeBytes,
     IReadOnlyList<VolumePairDelta> VolumePairs,
     ConfirmLevel ConfirmLevel,
     int InFlightPathOverflowCount);
 
 // Pure whole-batch blast-radius aggregate over a planned item set - the preview's counterpart to
-// FreeSpaceGuard's disk-space decision. Touches no disk and no DB: it reads the plan items' paths,
-// status and target volume plus an injected FileId-to-size map, because bytes live on the loaded
+// FreeSpaceGuard's disk-space decision. Touches no disk and no DB: it reads the plan items' paths
+// and status plus an injected FileId-to-size map, because bytes live on the loaded
 // entity's RenamerFile.SizeBytes and not on the plan item.
 //
 // The same/cross split and the volume grouping read VolumeClassifier, the same source of truth
@@ -81,17 +74,10 @@ public static class BatchPreview
                 g.Sum(i => sizeByFileId.GetValueOrDefault(i.FileId))))
             .ToList();
 
-        int totalCount = acting.Count;
-        int crossCount = volumePairs.Sum(p => p.Count);
-        int sameCount = totalCount - crossCount;
-        long crossBytes = volumePairs.Sum(p => p.Bytes);
-
-        var level = ClassifyConfirm(crossCount, crossBytes, volumePairs);
-        int inFlightOverflowCount = acting.Count(i => InFlightPathOverflows(i, fullPathMax, mountPoints));
-
         return new PreviewSummary(
-            totalCount, sameCount, crossCount, crossBytes, volumePairs, level,
-            InFlightPathOverflowCount: inFlightOverflowCount);
+            volumePairs,
+            ClassifyConfirm(volumePairs),
+            InFlightPathOverflowCount: acting.Count(i => InFlightPathOverflows(i, fullPathMax, mountPoints)));
     }
 
     // True when the item will act, will cross volumes, and its in-flight copy would overrun
@@ -111,20 +97,17 @@ public static class BatchPreview
             && item.NewFullPath.Length + PathOps.InFlightSuffixLength > fullPathMax;
     }
 
-    // Internal so the whole-library scan's incremental aggregate and its per-caller readback merge
-    // derive the confirm level from this map; a second copy could soften a Heavy confirm.
-    internal static ConfirmLevel ClassifyConfirm(
-        int crossCount, long crossBytes, IReadOnlyList<VolumePairDelta> volumePairs)
+    private static ConfirmLevel ClassifyConfirm(List<VolumePairDelta> volumePairs)
     {
-        if (crossCount == 0)
+        if (volumePairs.Count == 0)
         {
             return ConfirmLevel.Light;
         }
 
         int distinctDestinations = volumePairs.Select(p => p.To).Distinct().Count();
         bool heavy =
-            crossCount >= HeavyItemCountThreshold
-            || crossBytes >= HeavyByteThreshold
+            volumePairs.Sum(p => p.Count) >= HeavyItemCountThreshold
+            || volumePairs.Sum(p => p.Bytes) >= HeavyByteThreshold
             || distinctDestinations >= HeavyVolumeCountThreshold;
 
         return heavy ? ConfirmLevel.Heavy : ConfirmLevel.Standard;

@@ -12,8 +12,9 @@ namespace Renamer.Options;
 /// </summary>
 /// <remarks>
 /// The conversions are name-keyed entity rules to id-keyed ones, a typed destination root to a Cove
-/// library path plus a relative template, and a multi-value sort naming a member the enum no longer
-/// declares to the declared default. All work on the raw JSON: a legacy blob does not bind to the
+/// library path plus a relative template, a multi-value sort naming a member the enum no longer
+/// declares to the declared default, and the removal of the settings of a kind the enum no longer
+/// declares. All work on the raw JSON: a legacy blob does not bind to the
 /// current model at all - a name-keyed <c>TagDestinations</c> makes <see cref="JsonSerializer"/> throw,
 /// and the options store answers a throw by returning defaults, so a typed conversion would convert
 /// defaults and then persist them over the user's settings. A stored key this class does not model is
@@ -29,18 +30,18 @@ public static class OptionsMigration
 
     /// <summary>
     /// The stamp value written once the stored blob is id-keyed, its destination rules name a Cove
-    /// library path plus a relative template, and its sorts name members <see cref="SortOrder"/>
-    /// declares.
+    /// library path plus a relative template, and its sorts and kinds name members that
+    /// <see cref="SortOrder"/> and <see cref="RenamerFileKind"/> declare.
     /// </summary>
     /// <remarks>
-    /// The three conversions ride one stamp because a blob is either current or it is not; the seam runs
+    /// The conversions ride one stamp because a blob is either current or it is not; the seam runs
     /// whichever ones the blob still needs, each recognizing its own input. They retire separately and
     /// at different times: a conversion can go only once no installed store can still hold the shape it
     /// recognizes, which is when it finds nothing to rewrite on any real install. Deleting one early
     /// silently costs a user the configuration it covers, because the unconverted blob fails to bind and
     /// the store answers that with defaults.
     /// </remarks>
-    public const string CurrentSchema = "4";
+    public const string CurrentSchema = "5";
 
     private const string PerformersGroup = "Performers";
     private const string TagsGroup = "Tags";
@@ -64,6 +65,9 @@ public static class OptionsMigration
     // so a stored blob carries the member name rather than the camelCase wire spelling. The converter's
     // read side accepts either, so the match is case-insensitive and covers both.
     private const string DroppedSort = "FavoriteFirst";
+
+    private const string KindsMap = "Kinds";
+    private const string DroppedKind = "Gallery";
 
     /// <summary>The converted blob and the groups whose sort it rewrote, for the log.</summary>
     public sealed record SortConversion(string Json, IReadOnlyList<string> Groups);
@@ -105,6 +109,23 @@ public static class OptionsMigration
         return groups.Count == 0
             ? new SortConversion(json ?? string.Empty, [])
             : new SortConversion(root.ToJsonString(), groups);
+    }
+
+    /// <summary>Removes the settings stored for a kind <see cref="RenamerFileKind"/> no longer declares.</summary>
+    /// <remarks>
+    /// Such a key makes the whole blob fail to bind, exactly as a dropped sort does. The kind was never
+    /// renamed, so its settings had no effect. A blob without the key comes back exactly as it was stored.
+    /// </remarks>
+    public static string RemoveDroppedKind(string json)
+    {
+        var root = TryParse(json);
+        if (Group(root, KindsMap) is not { } kinds || PropertyName(kinds, DroppedKind) is not { } key)
+        {
+            return json;
+        }
+
+        kinds.Remove(key);
+        return root!.ToJsonString();
     }
 
     /// <summary>The distinct stored names each half still has to resolve against a live entity table.</summary>

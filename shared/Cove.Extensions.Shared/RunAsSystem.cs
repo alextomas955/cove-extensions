@@ -59,14 +59,6 @@ public static class RunAsSystem
     /// The work, receiving the new scope's service provider. It must not outlive the returned task: the
     /// scope - and so any <c>DbContext</c> resolved from it - is disposed when that task completes.
     /// </param>
-    public static async Task<T> RunInSystemScopeAsync<T>(
-        IServiceScopeFactory scopes, Func<IServiceProvider, Task<T>> body)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        return await RunAsSystemAsync(scope.ServiceProvider, () => body(scope.ServiceProvider));
-    }
-
-    /// <summary>The same over the host's own factory, for a service that is handed one by injection.</summary>
     /// <remarks>
     /// The host keeps an extension's services for as long as a scope of this factory is open. A scope
     /// of the container's own factory is not counted, so the host can dispose the services in use in
@@ -83,14 +75,6 @@ public static class RunAsSystem
     /// <summary>The void-returning form - same scope + elevation + restore contract as the generic one.</summary>
     public static Task RunInSystemScopeAsync(
         IExtensionServiceScopeFactory scopes, Func<IServiceProvider, Task> body)
-        => RunInSystemScopeAsync(scopes, async services =>
-        {
-            await body(services);
-            return true;
-        });
-
-    /// <summary>The void-returning form - same scope + elevation + restore contract as the generic one.</summary>
-    public static Task RunInSystemScopeAsync(IServiceScopeFactory scopes, Func<IServiceProvider, Task> body)
         => RunInSystemScopeAsync(scopes, async services =>
         {
             await body(services);

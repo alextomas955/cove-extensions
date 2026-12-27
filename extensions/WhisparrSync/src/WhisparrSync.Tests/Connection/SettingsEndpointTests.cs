@@ -26,7 +26,7 @@ public sealed class SettingsEndpointTests
         const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
         await using var host = await StartAsync();
         await SaveAsync(host, Saving(WhisparrDouble.Address, KeyWriteSignal.Replace, key));
-        var writes = host.Store.Writes;
+        var writes = host.Store.SetCallCount;
 
         var view = await ReadAsync(host);
         var answered = await host.Http.GetStringAsync(host.Route("settings"), Ct);
@@ -34,7 +34,7 @@ public sealed class SettingsEndpointTests
         Assert.Equal(
             new WhisparrSyncConnectionSettingsView(WhisparrDouble.Address, true, Version, Reached), view.Connection);
         Assert.DoesNotContain(key, answered, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(writes, host.Store.Writes);
+        Assert.Equal(writes, host.Store.SetCallCount);
         var stored = string.Join('\n', (await host.Store.GetAllAsync(Ct)).Values);
         Assert.Contains(Version, stored, StringComparison.Ordinal);
         Assert.DoesNotContain(key, stored, StringComparison.OrdinalIgnoreCase);
@@ -174,9 +174,9 @@ public sealed class SettingsEndpointTests
         await SaveAsync(host, Choosing(new(7, "HD Films")));
         var moving = Saving(OtherAddress, KeyWriteSignal.Replace, "a-new-key");
 
-        host.Store.Writing = () => throw new IOException("Cove's store is down.");
+        host.Store.Writing = _ => throw new IOException("Cove's store is down.");
         await Assert.ThrowsAsync<IOException>(() => SaveAsync(host, moving));
-        host.Store.Writing = () => Task.CompletedTask;
+        host.Store.Writing = _ => Task.CompletedTask;
 
         Assert.Equal(OtherAddress, (await host.StoredConnectionAsync())?.Address);
         Assert.Null((await ReadAsync(host)).QualityProfile);

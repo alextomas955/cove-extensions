@@ -1,7 +1,7 @@
 /** The banner a whole-library rename leaves behind. */
 
 import type { LibraryRenameSummaryView } from "../wire";
-import { KIND_LABELS, type RenamableKind } from "./options";
+import { KIND_LABELS } from "./options";
 
 export interface RenameLibraryBanner {
   kind: "success" | "error";
@@ -35,9 +35,7 @@ export function buildRenameLibraryResult(
   const counts = [`${files(renamed)} renamed`, ...extras].join(", ") + ".";
 
   if (stoppedForSpace.length > 0) {
-    const kinds = stoppedForSpace
-      .map((k) => (k in KIND_LABELS ? KIND_LABELS[k as RenamableKind] : k))
-      .join(", ");
+    const kinds = stoppedForSpace.map((k) => KIND_LABELS[k]).join(", ");
     return {
       kind: "error",
       text: `Rename stopped early: not enough free space for ${kinds}. ${counts} Files renamed before the stop stay renamed.`,

@@ -1,12 +1,7 @@
 using Cove.Core.Auth;
-using Cove.Core.Events;
-using Cove.Data;
-using Cove.Plugins;
+using Cove.Core.Entities;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Options;
@@ -18,35 +13,19 @@ namespace Renamer.Tests.Api;
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class RenamerLibraryEndpointTests
 {
-    private static async Task<(Renamer ext, FakeStore store)> NewExtensionAsync(
-        SqliteConnection conn, RenamerOptions? renamerOptions = null, string[]? libraryPaths = null)
+    // Pins a stable title-only template so seeded (height-less) rows render a deterministic name,
+    // independent of the shipped default template.
+    private static async Task<RenamerHost> NewExtensionAsync(
+        DbContext db, RenamerOptions? options = null, string[]? libraryPaths = null,
+        IAuthorizationService? authorization = null)
     {
-        var services = new ServiceCollection();
-        services.AddScoped<DbContext>(_ =>
-        {
-            var options = new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options;
-            return new CoveContext(options, principalAccessor: null);
-        });
-        services.AddSingleton<IEventBus>(new CapturingEventBus());
-        services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
-        if (libraryPaths is not null)
-        {
-            services.AddLibraryPaths(libraryPaths);
-        }
-
-        var provider = services.BuildServiceProvider();
-
-        var ext = RenamerFixture.Create();
-        var store = new FakeStore();
-        // Pin a stable title-only template so seeded (height-less) rows render a deterministic name,
-        // independent of the shipped default template.
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            renamerOptions ?? new RenamerOptions { FilenameTemplate = "$title" });
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(provider);
-        return (ext, store);
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db),
+            options ?? new RenamerOptions { FilenameTemplate = "$title" },
+            libraryPaths,
+            authorization: authorization ?? new RecordingAuthorizationService());
+        return ext;
     }
-
 
     // The caller the enqueue would have snapshotted, holding exactly the given permissions.
     private static CovePrincipal Caller(params string[] permissions)
@@ -90,87 +69,71 @@ public sealed class RenamerLibraryEndpointTests
     public async Task RunRenamerLibraryJobAsync_VideoAndImageCandidates_OpensOneBatchPerKind_NeverACombinedBatch()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
 
-            var (ext, _) = await NewExtensionAsync(conn);
-            var progress = new FakeJobProgress();
+        var ext = await NewExtensionAsync(db);
+        var progress = new FakeJobProgress();
 
-            await ext.RunRenamerLibraryJobAsync(
-                Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
-                [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
+        await ext.RunRenamerLibraryJobAsync(
+            Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
+            [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
 
-            Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
-            Assert.True(File.Exists(Path.Combine(dir.Root, "images", "Pic.jpg")));
+        Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
+        Assert.True(File.Exists(Path.Combine(dir.Root, "images", "Pic.jpg")));
 
-            var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);
-            var (imageBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
-            Assert.Equal("Film.mkv", videoBasename);
-            Assert.Equal("Pic.jpg", imageBasename);
+        var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);
+        var (imageBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
+        Assert.Equal("Film.mkv", videoBasename);
+        Assert.Equal("Pic.jpg", imageBasename);
 
-            // One batch per kind, never one combined batch across kinds: two batch rows, each naming
-            // one kind and holding that kind's file alone. A combined batch would instead be a single
-            // row carrying both files.
-            var batches = await db.Set<RevertBatchEntity>().AsNoTracking()
-                .OrderBy(b => b.Kind).ToListAsync();
-            Assert.Equal(
-                [nameof(RenamerFileKind.Image), nameof(RenamerFileKind.Video)],
-                batches.Select(b => b.Kind));
-            Assert.All(batches, b => Assert.Equal(1, b.OriginalCount));
+        // One batch per kind, never one combined batch across kinds: two batch rows, each naming
+        // one kind and holding that kind's file alone. A combined batch would instead be a single
+        // row carrying both files.
+        var batches = await db.Set<RevertBatchEntity>().AsNoTracking()
+            .OrderBy(b => b.Kind).ToListAsync();
+        Assert.Equal(
+            [nameof(RenamerFileKind.Image), nameof(RenamerFileKind.Video)],
+            batches.Select(b => b.Kind));
+        Assert.All(batches, b => Assert.Equal(1, b.OriginalCount));
 
-            var imageBatch = batches.Single(b => b.Kind == nameof(RenamerFileKind.Image));
-            await using var journal = new CoveRevertJournal(db);
-            var imageRow = Assert.Single(
-                await journal.ReadBatchPageAsync(imageBatch.RunId, long.MaxValue, 10));
-            Assert.Equal(imageFileId, imageRow.FileId);
+        var imageBatch = batches.Single(b => b.Kind == nameof(RenamerFileKind.Image));
+        await using var journal = new CoveRevertJournal(db);
+        var imageRow = Assert.Single(
+            await journal.ReadBatchPageAsync(imageBatch.RunId, long.MaxValue, 10));
+        Assert.Equal(imageFileId, imageRow.FileId);
 
-            Assert.Equal(1d, progress.LastPercent);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Equal(1d, progress.LastPercent);
     }
 
     [Fact]
     public async Task RunRenamerLibraryJobAsync_TwoKinds_ReportsAdvancingProgress_AndReaches1Once()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await SeedVideoAndImageAsync(db, dir);
+
+        var ext = await NewExtensionAsync(db);
+        var progress = new FakeJobProgress();
+
+        await ext.RunRenamerLibraryJobAsync(
+            Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
+            [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
+
+        var percents = progress.Reports.Select(r => r.Percent).ToList();
+        Assert.NotEmpty(percents);
+        for (int i = 1; i < percents.Count; i++)
         {
-            await SeedVideoAndImageAsync(db, dir);
-
-            var (ext, _) = await NewExtensionAsync(conn);
-            var progress = new FakeJobProgress();
-
-            await ext.RunRenamerLibraryJobAsync(
-                Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
-                [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
-
-            var percents = progress.Reports.Select(r => r.Percent).ToList();
-            Assert.NotEmpty(percents);
-            for (int i = 1; i < percents.Count; i++)
-            {
-                Assert.True(
-                    percents[i] >= percents[i - 1],
-                    $"progress went backward at report {i}: [{string.Join(", ", percents)}]");
-            }
-
-            Assert.Equal(1d, percents[^1]);
-
-            // Compared within a tolerance rather than exactly: the slice drops anything that reaches
-            // the run's end, so the only report that can land here is the run's own final one.
-            Assert.Equal(1, percents.Count(p => Math.Abs(p - 1d) < 1e-9));
+            Assert.True(
+                percents[i] >= percents[i - 1],
+                $"progress went backward at report {i}: [{string.Join(", ", percents)}]");
         }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+
+        Assert.Equal(1d, percents[^1]);
+
+        // Compared within a tolerance rather than exactly: the slice drops anything that reaches
+        // the run's end, so the only report that can land here is the run's own final one.
+        Assert.Equal(1, percents.Count(p => Math.Abs(p - 1d) < 1e-9));
     }
 
     [Fact]
@@ -180,104 +143,83 @@ public sealed class RenamerLibraryEndpointTests
 
         using var dir = new TempDir();
         using var destination = new SecondVolume();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await SeedVideoAndImageAsync(db, dir);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await SeedVideoAndImageAsync(db, dir);
 
-            string destRoot = destination.Root.Replace('\\', '/').TrimEnd('/');
-            var options = new RenamerOptions
+        string destRoot = destination.Root.Replace('\\', '/').TrimEnd('/');
+        var options = new RenamerOptions
+        {
+            FilenameTemplate = "$title",
+            Kinds =
             {
-                FilenameTemplate = "$title",
-                Kinds =
-                {
-                    [RenamerFileKind.Video] = new KindOptions { Destination = new Destination { Root = destRoot } },
-                },
-            };
+                [RenamerFileKind.Video] = new KindOptions { Destination = new Destination { Root = destRoot } },
+            },
+        };
 
-            var (ext, _) = await NewExtensionAsync(
-                conn, options, libraryPaths: [dir.Root.Replace('\\', '/').TrimEnd('/'), destRoot]);
-            var progress = new FakeJobProgress();
+        var ext = await NewExtensionAsync(
+            db, options, libraryPaths: [dir.Root.Replace('\\', '/').TrimEnd('/'), destRoot]);
+        var progress = new FakeJobProgress();
 
-            // The destination volume reports no room, so the video move is refused before any copy.
-            await ext.RunRenamerLibraryJobAsync(
-                Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
-                [RenamerFileKind.Video, RenamerFileKind.Image], progress, default, _ => 0L);
+        // The destination volume reports no room, so the video move is refused before any copy.
+        await ext.RunRenamerLibraryJobAsync(
+            Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
+            [RenamerFileKind.Video, RenamerFileKind.Image], progress, default, _ => 0L);
 
-            string final = progress.Reports[^1].Message ?? string.Empty;
-            Assert.DoesNotContain("Library rename complete.", final, StringComparison.Ordinal);
-            Assert.Contains("insufficient free space", final, StringComparison.Ordinal);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        string final = progress.Reports[^1].Message ?? string.Empty;
+        Assert.DoesNotContain("Library rename complete.", final, StringComparison.Ordinal);
+        Assert.Contains("insufficient free space", final, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task RunRenamerLibraryJobAsync_KindWithZeroCandidates_OpensNoBatchForThatKind()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "Film");
-            File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "video-bytes");
-            // No image/audio rows seeded at all.
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "Film");
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "video-bytes");
+        // No image/audio rows seeded at all.
 
-            var (ext, _) = await NewExtensionAsync(conn);
-            var progress = new FakeJobProgress();
+        var ext = await NewExtensionAsync(db);
+        var progress = new FakeJobProgress();
 
-            // Image is writable but has no rows, so the walk counts zero candidates for it.
-            await ext.RunRenamerLibraryJobAsync(
-                Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
-                [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
+        // Image is writable but has no rows, so the walk counts zero candidates for it.
+        await ext.RunRenamerLibraryJobAsync(
+            Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
+            [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
 
-            // An empty kind opens no batch, not an empty one.
-            var batch = Assert.Single(await db.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
-            Assert.Equal(nameof(RenamerFileKind.Video), batch.Kind);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        // An empty kind opens no batch, not an empty one.
+        var batch = Assert.Single(await db.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
+        Assert.Equal(nameof(RenamerFileKind.Video), batch.Kind);
     }
 
     [Fact]
     public async Task RenamerLibraryEnqueue_WithoutImagesWrite_RunsAJobThatLeavesTheImageUntouched_ButRenamesTheVideo()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
-            var (beforeImageName, beforeImagePath) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
+        var (beforeImageName, beforeImagePath) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
 
-            var (ext, _) = await NewExtensionAsync(conn);
-            var jobs = new RecordingJobService();
+        var authz = new RecordingAuthorizationService();
+        var ext = await NewExtensionAsync(db, authorization: authz);
+        var jobs = new RecordingJobService();
 
-            // The per-entity check allows everything here, so only the kinds the enqueue captured from
-            // this caller's permissions keep the job away from the image.
-            Assert.Equal(202, StatusOf(ext.RenamerLibraryEnqueue(
-                FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite), jobs)));
-            await jobs.RunTheOnlyJobAsync();
+        Assert.Equal(202, StatusOf(ext.RenamerLibraryEnqueue(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite), jobs)));
+        await jobs.RunTheOnlyJobAsync();
 
-            var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);
-            Assert.Equal("Film.mkv", videoBasename);
-            Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
+        // The per-entity check would refuse the image too, so an untouched image alone does not show
+        // which kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
-            Assert.True(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
-            var (afterImageName, afterImagePath) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
-            Assert.Equal(beforeImageName, afterImageName);
-            Assert.Equal(beforeImagePath, afterImagePath);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);
+        Assert.Equal("Film.mkv", videoBasename);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
+
+        Assert.True(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
+        var (afterImageName, afterImagePath) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
+        Assert.Equal(beforeImageName, afterImageName);
+        Assert.Equal(beforeImagePath, afterImagePath);
     }
 }

@@ -28,7 +28,7 @@ public sealed record LibraryRenameSummary(
     string RunId,
     string? OwnerKey,
     long CompletedAtUtcTicks,
-    IReadOnlyList<LibraryRenameKindTally> Kinds)
+    IReadOnlyList<LibraryRenameKindTally> Kinds) : IRunSummary
 {
     // The readback 404s on a stamp it does not recognise, so a later reshape reads as "no run yet".
     public const int CurrentSchemaVersion = 3;

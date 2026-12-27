@@ -206,6 +206,13 @@ public interface IRenamerDataPort
     /// </remarks>
     Task<bool> SourceExistsAsync(string fullPath, CancellationToken ct = default);
 
+    /// <summary>True when the folder currently exists on disk.</summary>
+    /// <remarks>
+    /// Answers false, without throwing, for a drive that is not connected. An empty folder left
+    /// behind as a mount point still answers true.
+    /// </remarks>
+    Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default);
+
     /// <summary>
     /// Applies the mutation to the file's basename, parent folder and caption filenames, saves it, and
     /// returns the path Cove recomputed for the file, in forward-slash form.

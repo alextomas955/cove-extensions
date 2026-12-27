@@ -12,6 +12,11 @@ public sealed class AutoRenamerEventRegistrationTests
         var extension = RenamerFixture.Create();
         var store = new FakeStore();
         ((IStatefulExtension)extension).SetStore(store);
+        await using var journalDb = await JournalOnlyDatabase.CreateAsync();
+        await extension.InitializeAsync(journalDb.HostServices().BuildShipped(extension));
+
+        // The load reads the options too.
+        store.GetKeys.Clear();
 
         await ((IEventExtension)extension).OnEventAsync(
             new ExtensionEvent(eventType, entityType, EntityId: 1),

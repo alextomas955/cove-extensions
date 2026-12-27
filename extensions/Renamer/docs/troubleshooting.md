@@ -33,19 +33,19 @@ above the list.
 
 These files are skipped. They keep their name and folder.
 
-| Badge                                                  | What it means                                                                            | What to do                                                                                                                                                             |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Needs a required field**                             | A token in **Required fields** is empty.                                                 | Select the current name in the list to open the item. Select **Edit**, the pencil icon, and fill in the field. You can also remove the token from **Required fields**. |
-| **Not organized**                                      | **Only rename organized items** is on, and the item is not marked **Organized** in Cove. | Open the item and select **Mark organized**, the check mark icon, or turn off **Only rename organized items**.                                                         |
-| **An exclude rule matched**                            | One of your exclude rules covers this item.                                              | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                                                                                             |
-| **A regex rule timed out**                             | A regex took too long on this item's folder.                                             | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**.                                                                            |
-| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                     | Add a token that differs, such as `$date`.                                                                                                                             |
-| **File missing on disk**                               | Cove has a record of a file that is not there.                                           | Find where the file went. Then open **Settings → Operations → Scan & Generate** and select **Run** in the **Scan** box.                                                |
-| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                          | Add its folder under **Settings → Library → Paths & Storage**, or select a library path in **Under**.                                                                  |
-| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                      | Select another path in **Under** for that rule, or add the folder back in Cove.                                                                                        |
-| **Destination outside its own root**                   | The folder template leads out of the destination.                                        | Write only the folders to make, such as `$studio/$year`.                                                                                                               |
-| **Path too long**                                      | The full path would be longer than **Full-path max length**.                             | Shorten the folder template or the filename template.                                                                                                                  |
-| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                            | Reload the page.                                                                                                                                                       |
+| Badge                                              | What it means                                                                            | What to do                                                                                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Needs a required field**                         | A token in **Required fields** is empty.                                                 | Select the current name in the list to open the item. Select **Edit**, the pencil icon, and fill in the field. You can also remove the token from **Required fields**. |
+| **Not organized**                                  | **Only rename organized items** is on, and the item is not marked **Organized** in Cove. | Open the item and select **Mark organized**, the check mark icon, or turn off **Only rename organized items**.                                                         |
+| **An exclude rule matched**                        | One of your exclude rules covers this item.                                              | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                                                                                             |
+| **A regex rule timed out**                         | A regex took too long on this item's folder.                                             | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**.                                                                            |
+| **Name conflict**                                  | So many files would get this name that Renamer found no free number.                     | Add a token that differs, such as `$date`.                                                                                                                             |
+| **File missing on disk**                           | Cove has a record of a file that is not there.                                           | Find where the file went. Then open **Settings → Operations → Scan & Generate** and select **Run** in the **Scan** box.                                                |
+| **File is outside your Cove library**              | The file is not in any of Cove's library paths.                                          | Add its folder under **Settings → Library → Paths & Storage**, or select a library path in **Under**.                                                                  |
+| **The rule's destination folder is not available** | The library path in the rule was removed from Cove, or its folder is not there now.      | Connect the drive that holds the folder. If the path was removed from Cove, select another path in **Under** for that rule, or add the folder back in Cove.            |
+| **Destination outside its own root**               | The folder template leads out of the destination.                                        | Write only the folders to make, such as `$studio/$year`.                                                                                                               |
+| **Path too long**                                  | The full path would be longer than **Full-path max length**.                             | Shorten the folder template or the filename template.                                                                                                                  |
+| **Unrecognised status**                            | The page in your browser is older than the installed Renamer.                            | Reload the page.                                                                                                                                                       |
 
 ## Rename messages
 
@@ -146,11 +146,6 @@ The page can say that your tag, performer or destination rules wait for a one-ti
 Cove, then reload the page.
 
 The conversion of destinations also needs a library path in Cove. If you have none, add one first.
-
-### Settings saved. The page couldn't read them back, so what's shown is what was sent
-
-Your settings are saved, and the page shows them. Do not save again. Fix the reason in the notice at the
-top of the page, then reload the page.
 
 ### Couldn't re-read your saved settings
 

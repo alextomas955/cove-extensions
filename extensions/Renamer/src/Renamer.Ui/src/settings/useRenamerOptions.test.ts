@@ -23,9 +23,10 @@ const endpoint = vi.hoisted(() => ({
   // read begins, so only the one read is held.
   holdNextRead: false,
   releaseRead: (): void => undefined,
-  // Refuse the next read, or the next write. Each is cleared as it is answered, so a later one
-  // succeeds.
-  failNextRead: false,
+  // The same for the next write.
+  holdNextWrite: false,
+  releaseWrite: (): void => undefined,
+  // Refuses the next write, and is cleared as that one is answered, so a later one succeeds.
   failNextWrite: false,
 }));
 
@@ -40,24 +41,26 @@ vi.mock("@cove/runtime/api", () => ({
       }
       const body = JSON.parse(init.body as string) as RenamerOptions;
       endpoint.sent.push({ path, method: String(init.method), body });
-      // The PUT replaces the whole document, so a later GET answers with what was written and no
-      // longer reports the blob unreadable. Modelled here because the hook asks the server rather
-      // than assuming either.
+      if (endpoint.holdNextWrite) {
+        endpoint.holdNextWrite = false;
+        await new Promise<void>((resolve) => {
+          endpoint.releaseWrite = resolve;
+        });
+      }
+      // The PUT replaces the whole document and answers with it, no longer unreadable.
       if (endpoint.view) endpoint.view = { ...endpoint.view, options: body, unreadable: false };
-      return jsonResponse(undefined, 204);
+      return jsonResponse(endpoint.view);
     }
 
+    // Taken before the hold, so a read answers with what was stored when it began.
+    const view = structuredClone(endpoint.view);
     if (endpoint.holdNextRead) {
       endpoint.holdNextRead = false;
       await new Promise<void>((resolve) => {
         endpoint.releaseRead = resolve;
       });
     }
-    if (endpoint.failNextRead) {
-      endpoint.failNextRead = false;
-      return jsonResponse({ detail: "the settings could not be read" }, 503);
-    }
-    return jsonResponse(structuredClone(endpoint.view));
+    return jsonResponse(view);
   },
 }));
 
@@ -86,11 +89,19 @@ async function mountHook() {
     get current() {
       return hook.result.current;
     },
-    // Waits for a refetch the last action started.
     settled: (condition: string, holds: () => boolean) =>
       waitFor(() => {
         expect(holds(), `waited for ${condition}, which never became true`).toBe(true);
       }),
+    // Presses Save and waits until the bar reports how that save ended.
+    save: async (ending: "saved" | "failed") => {
+      act(() => {
+        hook.result.current.onSave();
+      });
+      await waitFor(() => {
+        expect(hook.result.current.saveBar?.kind).toBe(ending);
+      });
+    },
   };
 }
 
@@ -107,7 +118,7 @@ function answers(overrides: Partial<OptionsView> = {}) {
 beforeEach(() => {
   endpoint.sent.length = 0;
   endpoint.holdNextRead = false;
-  endpoint.failNextRead = false;
+  endpoint.holdNextWrite = false;
   endpoint.failNextWrite = false;
   answers();
 });
@@ -122,9 +133,7 @@ test("an edit is sent back as the whole settings document", async () => {
   expect(hook.current.dirty).toBe(true);
   expect(hook.current.saveBar).toEqual({ kind: "unsaved" });
 
-  await act(async () => {
-    await hook.current.onSave();
-  });
+  await hook.save("saved");
 
   expect(endpoint.sent).toHaveLength(1);
   expect(endpoint.sent[0].method).toBe("PUT");
@@ -151,10 +160,11 @@ test.each([
   expect(hook.current.dirty).toBe(true);
   expect(hook.current.saveBar).toEqual({ kind: "blocked", migration });
 
-  await act(async () => {
-    await hook.current.onSave();
+  commit(() => {
+    hook.current.onSave();
   });
 
+  expect(hook.current.saving).toBe(false);
   expect(endpoint.sent, "a save was sent while a conversion was outstanding").toEqual([]);
   // Unchanged: a save that never went out reports neither an outcome nor a failure.
   expect(hook.current.saveBar).toEqual({ kind: "blocked", migration });
@@ -170,35 +180,10 @@ test("an unreadable stored blob offers a save although nothing is edited", async
   expect(hook.current.recoveredFromBadBlob).toBe(true);
   expect(hook.current.saveBar).toEqual({ kind: "recovered" });
 
-  await act(async () => {
-    await hook.current.onSave();
-  });
-
-  expect(endpoint.sent).toHaveLength(1);
-  // The save re-reads the stored facts rather than assuming them: the blob it just wrote is readable,
-  // so the endpoint stops reporting one and the offer to overwrite it goes away.
-  await hook.settled(
-    "the save to re-read the stored blob",
-    () => !hook.current.recoveredFromBadBlob,
-  );
-  expect(hook.current.saveBar).toEqual({ kind: "saved", unconfirmed: false });
-});
-
-test("a recovery save the page could not read back still ends the recovery", async () => {
-  // The write is what replaces the unreadable document. Until a read lands the cached response
-  // still reports the blob that write replaced, so reading recovery off it asks for the same save
-  // a second time.
-  answers({ unreadable: true });
-  const hook = await mountHook();
-
-  endpoint.failNextRead = true;
-  await act(async () => {
-    await hook.current.onSave();
-  });
+  await hook.save("saved");
 
   expect(endpoint.sent).toHaveLength(1);
   expect(hook.current.recoveredFromBadBlob).toBe(false);
-  expect(hook.current.saveBar).toEqual({ kind: "saved", unconfirmed: true });
 });
 
 test("discard restores what the endpoint answered with", async () => {
@@ -215,176 +200,76 @@ test("discard restores what the endpoint answered with", async () => {
   expect(hook.current.dirty).toBe(false);
 });
 
-test("a saved edit stays on screen while the re-read it starts is still in flight", async () => {
-  // A save is a write and then a re-read, and between the two the cache still holds the document
-  // from before the save. Falling back to it there puts the previous values back under the user's
-  // caret for a round trip, and whatever they typed in that gap is overwritten when the read lands.
+test("a read that began before the save does not put the older document back", async () => {
   const hook = await mountHook();
   const edited = "$studio - $title";
 
   commit(() => {
     hook.current.set("filenameTemplate", edited);
   });
-  expect(hook.current.options?.filenameTemplate).toBe(edited);
-
   endpoint.holdNextRead = true;
-  let settled = false;
-  const save = hook.current.onSave().then(() => {
-    settled = true;
+  let reread: Promise<void> = Promise.resolve();
+  commit(() => {
+    reread = hook.current.load();
   });
-  // The re-read clears the flag as it begins, so waiting for that is waiting for the moment the two
-  // assertions below are about: the write has landed and the read it started has not answered.
-  await hook.settled("the save's re-read to reach the endpoint", () => !endpoint.holdNextRead);
+  await hook.settled("the read to reach the endpoint", () => !endpoint.holdNextRead);
 
-  // The positive control for the assertion below: without a read still outstanding, the panel would
-  // be past this moment and reading the saved document either way.
-  expect(settled, "the save resolved before its re-read answered").toBe(false);
-  expect(
-    hook.current.options?.filenameTemplate,
-    "the panel put the pre-save document back while its own re-read was in flight",
-  ).toBe(edited);
-
-  endpoint.releaseRead();
+  await hook.save("saved");
   await act(async () => {
-    await save;
+    endpoint.releaseRead();
+    await reread;
+    // The query tells the hook on a later turn.
+    await new Promise((resolve) => setTimeout(resolve));
   });
 
   expect(hook.current.options?.filenameTemplate).toBe(edited);
-  expect(hook.current.dirty, "the saved edit still reads as unsaved").toBe(false);
 });
 
-test("a save whose re-read fails keeps the saved values on screen and says so", async () => {
+test("discard after a save that failed leaves no message about changes that are gone", async () => {
+  // Discard takes the edit off screen. A sentence about it that outlives it describes a state the
+  // user can no longer see, and the save bar has no other condition to hide on.
   const hook = await mountHook();
-  const edited = "$studio - $title";
 
   commit(() => {
-    hook.current.set("filenameTemplate", edited);
+    hook.current.set("filenameTemplate", "$studio - $title");
   });
-
-  endpoint.failNextRead = true;
-  await act(async () => {
-    await hook.current.onSave();
-  });
-
-  expect(endpoint.sent, "the write never went out").toHaveLength(1);
-  expect(
-    hook.current.options?.filenameTemplate,
-    "the pre-save document replaced the values that were written",
-  ).toBe(edited);
-  expect(
-    hook.current.saveBar,
-    "the write that landed is reported as one that failed, or not at all",
-  ).toEqual({ kind: "saved", unconfirmed: true });
-  expect(
-    hook.current.loadError,
-    "nothing says why the panel cannot confirm the save",
-  ).not.toBeNull();
-
-  // The next read answers, which is what the panel is waiting for: the server's own copy arrives
-  // and matches, so there is nothing left unsaved.
-  await act(async () => {
-    await hook.current.load();
-  });
-  await hook.settled("the retried read to land", () => hook.current.loadError === null);
-  expect(hook.current.options?.filenameTemplate).toBe(edited);
-  expect(hook.current.dirty, "the confirmed save still reads as unsaved").toBe(false);
-});
-
-// Discard goes back to what is stored, which the two cases disagree about: a write that failed stored
-// nothing, so the server's copy is still the panel's; a write that landed past a failed read stored
-// what was sent, and the cache's older copy is not what Discard may show.
-test.each([
-  ["a save that failed", { failWrite: true, restores: someOptions().filenameTemplate }],
-  ["a save the page could not read back", { failWrite: false, restores: "$studio - $title" }],
-])(
-  "discard after %s leaves no message about changes that are gone",
-  async (_case, { failWrite, restores }) => {
-    // Discard takes the edit off screen. A sentence about it that outlives it describes a state the
-    // user can no longer see, and the save bar has no other condition to hide on.
-    const hook = await mountHook();
-
-    commit(() => {
-      hook.current.set("filenameTemplate", "$studio - $title");
-    });
-
-    if (failWrite) endpoint.failNextWrite = true;
-    else endpoint.failNextRead = true;
-    await act(async () => {
-      await hook.current.onSave();
-    });
-    expect(
-      hook.current.saveBar,
-      "the save said nothing, so there is no message for discard to clear",
-    ).not.toBeNull();
-
-    commit(() => {
-      hook.current.discard();
-    });
-
-    expect(hook.current.saveBar).toBeNull();
-    expect(hook.current.dirty).toBe(false);
-    expect(hook.current.options?.filenameTemplate).toBe(restores);
-  },
-);
-
-test("a later edit builds on a save the page could not read back, not on the copy before it", async () => {
-  // The write landed and the read after it did not, so the cache still holds the document from
-  // before the save and only the panel knows what the server took. An edit that rebased on the
-  // cache would send those older values back and undo a save that worked.
-  const hook = await mountHook();
-  const stored = "$studio - $title";
-
-  commit(() => {
-    hook.current.set("filenameTemplate", stored);
-  });
-
-  endpoint.failNextRead = true;
-  await act(async () => {
-    await hook.current.onSave();
-  });
+  endpoint.failNextWrite = true;
+  await hook.save("failed");
 
   commit(() => {
     hook.current.discard();
   });
-  commit(() => {
-    hook.current.set("folderTemplate", "$studio");
-  });
-  await act(async () => {
-    await hook.current.onSave();
-  });
+  await hook.settled("the message to go", () => hook.current.saveBar === null);
 
-  expect(endpoint.sent, "the second save never went out").toHaveLength(2);
-  const second = endpoint.sent[1].body as RenamerOptions;
-  expect(second.filenameTemplate, "the second save put the pre-save template back").toBe(stored);
-  expect(second.folderTemplate).toBe("$studio");
+  expect(hook.current.dirty).toBe(false);
+  expect(hook.current.options?.filenameTemplate).toBe(someOptions().filenameTemplate);
 });
 
 test("an edit made while the save is in flight survives it", async () => {
   // Only the save bar's own two buttons go disabled for a save, so every field stays editable
-  // across both of its round trips. An edit made in that window is newer than the document being
-  // written, and the save must not take it down with the draft it does clear.
+  // across it. An edit made in that window is newer than the document being written, and the save
+  // must not take it down with the draft it does clear.
   const hook = await mountHook();
 
   commit(() => {
     hook.current.set("filenameTemplate", "$studio - $title");
   });
 
-  endpoint.holdNextRead = true;
-  const save = hook.current.onSave();
-  await hook.settled("the save's re-read to reach the endpoint", () => !endpoint.holdNextRead);
+  endpoint.holdNextWrite = true;
+  commit(() => {
+    hook.current.onSave();
+  });
+  await hook.settled("the save to reach the endpoint", () => !endpoint.holdNextWrite);
 
   const typedDuringSave = "$studio - $date - $title";
   commit(() => {
     hook.current.set("filenameTemplate", typedDuringSave);
   });
 
-  endpoint.releaseRead();
-  await act(async () => {
-    await save;
-  });
+  endpoint.releaseWrite();
+  await hook.settled("the save to end", () => !hook.current.saving);
 
-  // The write carried the document as it stood when Save was pressed, which is the half of this
-  // that already held: nothing about the later edit belongs in the request.
+  // The write carried the document as it stood when Save was pressed.
   expect((endpoint.sent[0].body as RenamerOptions).filenameTemplate).toBe("$studio - $title");
   expect(
     hook.current.options?.filenameTemplate,
@@ -394,4 +279,5 @@ test("an edit made while the save is in flight survives it", async () => {
     hook.current.dirty,
     "the surviving edit reads as saved, so nothing offers to save it",
   ).toBe(true);
+  expect(hook.current.saveBar).toEqual({ kind: "unsaved" });
 });

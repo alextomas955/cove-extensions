@@ -25,40 +25,32 @@ public sealed class SuffixBudgetTests
     // depth.
     private static async Task<Run> RenameOntoATakenNameAsync(TempDir dir, int budgetOverPlanned)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, _, fileA) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, SourceBasename, "Film A");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, _, fileA) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, SourceBasename, "Film A");
 
-            // The planned name is on disk but holds no file row, so the DB pre-check passes it and the
-            // disk-side check is what makes the loop suffix.
-            File.WriteAllText(Path.Combine(dir.Root, SourceBasename), "A-bytes");
-            File.WriteAllText(Path.Combine(dir.Root, PlannedBasename), "occupant");
+        // The planned name is on disk but holds no file row, so the DB pre-check passes it and the
+        // disk-side check is what makes the loop suffix.
+        File.WriteAllText(Path.Combine(dir.Root, SourceBasename), "A-bytes");
+        File.WriteAllText(Path.Combine(dir.Root, PlannedBasename), "occupant");
 
-            string plannedFullPath = $"{folderPath}/{PlannedBasename}";
-            var plan = new RenamerPlan(10, RenamerFileKind.Video,
-            [
-                new RenamerPlanItem(fileA, $"{folderPath}/{SourceBasename}", plannedFullPath,
-                    RenamerStatus.Rename, PlannedBasename, folderPath),
-            ]);
+        string plannedFullPath = $"{folderPath}/{PlannedBasename}";
+        var plan = new RenamerPlan(10, RenamerFileKind.Video,
+        [
+            new RenamerPlanItem(fileA, $"{folderPath}/{SourceBasename}", plannedFullPath,
+                RenamerStatus.Rename, PlannedBasename, folderPath),
+        ]);
 
-            var bus = new CapturingEventBus();
-            var executor = new RenamerExecutor(
-                new CoveRenamerDataPort(db), bus, new FakeRevertJournal(), "run-test");
+        var bus = new CapturingEventBus();
+        var executor = new RenamerExecutor(
+            new CoveRenamerDataPort(db), bus, new CoveRevertJournal(db), "run-test");
 
-            var result = await executor.ExecuteAsync(
-                plan,
-                new RenamerOptions { FullPathMax = plannedFullPath.Length + budgetOverPlanned });
+        var result = await executor.ExecuteAsync(
+            plan,
+            new RenamerOptions { FullPathMax = plannedFullPath.Length + budgetOverPlanned });
 
-            var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
-            return new Run(result, bus, basename);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
+        return new Run(result, bus, basename);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Renamer.Options;
 using Renamer.Planner;
 
 namespace Renamer.Contracts;
@@ -8,20 +9,20 @@ public sealed record ScanStatusCount(RenamerStatus Status, int Count);
 
 /// <summary>One kind's slice of a completed whole-library scan.</summary>
 /// <remarks>
-/// The scan result is stored under one fixed key by whoever ran it last, so a video-only reader can
-/// read back a scan a higher-permission user ran. The figures stay split per kind so the readback can
-/// drop the kinds the caller may not see. <c>Files</c> is the sum of <c>StatusCounts</c>, which lists
-/// every <see cref="RenamerStatus"/> in declaration order, and <c>VolumePairsTruncated</c> reports
-/// that <see cref="PreviewSummary.VolumePairs"/> was topped at
-/// <see cref="ScanSummary.MaxVolumePairsPerKind"/>.
+/// The counts stay split per kind so the readback can drop the kinds the caller may no longer see.
+/// <c>StatusCounts</c> lists every <see cref="RenamerStatus"/> in declaration order.
 /// </remarks>
-public sealed record ScanKindSummary(
-    RenamerFileKind Kind,
-    int Entities,
-    int Files,
-    IReadOnlyList<ScanStatusCount> StatusCounts,
-    PreviewSummary BlastRadius,
-    bool VolumePairsTruncated);
+public sealed record ScanKindSummary(RenamerFileKind Kind, IReadOnlyList<ScanStatusCount> StatusCounts);
+
+/// <summary>
+/// Optional body for the whole-library <c>/scan-library</c> dry-run enqueue, carrying the caller's
+/// current and possibly unsaved options.
+/// </summary>
+/// <remarks>
+/// The options are repaired the way a saved load is, so a dry run on unsaved edits reads them exactly
+/// as a rename would. Null means scan with the saved options.
+/// </remarks>
+public sealed record ScanLibraryRequest(RenamerOptions? Options);
 
 /// <summary>What <c>POST /scan-library</c> returns: the job to poll and the run to read back.</summary>
 /// <remarks>
@@ -30,144 +31,56 @@ public sealed record ScanKindSummary(
 /// </remarks>
 public sealed record ScanEnqueued(string JobId, string RunId);
 
-/// <summary>What a completed whole-library scan persists: per-kind counts and blast radius.</summary>
+/// <summary>What the readback of a stored whole-library run checks before it serves the run.</summary>
+internal interface IRunSummary
+{
+    int SchemaVersion { get; }
+    string RunId { get; }
+    string? OwnerKey { get; }
+}
+
+/// <summary>What a completed whole-library scan persists: per-kind file counts by status.</summary>
 /// <remarks>
-/// Nothing per file is stored. The value's size is a function of the kind count, the
-/// <see cref="RenamerStatus"/> member count and <see cref="MaxVolumePairsPerKind"/>, never of the
-/// library size. <c>Kinds</c> holds one entry per kind that had at least one entity. One value is
-/// kept, the latest scan's; <c>RunId</c> says which scan that is, and <c>OwnerKey</c> which caller
-/// ran it. The figures cover only the entities that caller could read, so the readback serves them
-/// to that caller alone; null is the key of a principal the host gives no owner, which is one
-/// identity, not "anyone".
+/// Nothing per file is stored. The value's size is a function of the kind count and the
+/// <see cref="RenamerStatus"/> member count, never of the library size. <c>Kinds</c> holds one entry
+/// per kind that had at least one entity. One value is kept, the latest scan's; <c>RunId</c> says
+/// which scan that is, and <c>OwnerKey</c> which caller ran it. The figures cover only the entities
+/// that caller could read, so the readback serves them to that caller alone; null is the key of a
+/// principal the host gives no owner, which is one identity, not "anyone".
 /// </remarks>
 public sealed record ScanSummary(
     int SchemaVersion,
     string RunId,
     string? OwnerKey,
-    long CompletedAtUtcTicks,
-    IReadOnlyList<ScanKindSummary> Kinds)
+    IReadOnlyList<ScanKindSummary> Kinds) : IRunSummary
 {
     // The readback compares this stamp and 404s on a value it does not recognise, so a later reshape
     // of the record degrades to "no scan yet" instead of throwing on an old stored value.
-    public const int CurrentSchemaVersion = 2;
-
-    // The per-kind volume-pair itemisation is the one part of this record that would grow with the
-    // library's shape, so it is capped. The cap tops the list only: CrossVolumeCount and
-    // CrossVolumeBytes stay exact, VolumePairsTruncated reports the topping, and the confirm level is
-    // computed over the untruncated pairs.
-    public const int MaxVolumePairsPerKind = 64;
-
-    /// <summary>
-    /// Materialises accumulated volume-pair tallies as the wire list, keeping at most
-    /// <see cref="MaxVolumePairsPerKind"/> of them.
-    /// </summary>
-    /// <remarks>
-    /// The largest by bytes are kept, and ties break on the volume names so the same tallies always
-    /// serialize identically. <paramref name="truncated"/> reports whether anything was dropped.
-    /// </remarks>
-    public static IReadOnlyList<VolumePairDelta> TopVolumePairs(
-        IReadOnlyDictionary<(string From, string To), (int Count, long Bytes)> pairs, out bool truncated)
-    {
-        ArgumentNullException.ThrowIfNull(pairs);
-        truncated = pairs.Count > MaxVolumePairsPerKind;
-        return
-        [
-            .. pairs
-                .OrderByDescending(p => p.Value.Bytes)
-                .ThenBy(p => p.Key.From, StringComparer.Ordinal)
-                .ThenBy(p => p.Key.To, StringComparer.Ordinal)
-                .Take(MaxVolumePairsPerKind)
-                .Select(p => new VolumePairDelta(p.Key.From, p.Key.To, p.Value.Count, p.Value.Bytes)),
-        ];
-    }
+    public const int CurrentSchemaVersion = 3;
 }
 
 /// <summary>
-/// What <c>/last-scan/{runId}</c> returns: the stored <see cref="ScanSummary"/> merged down to the
-/// kinds the calling principal may read.
+/// What <c>/last-scan/{runId}</c> returns: the stored <see cref="ScanSummary"/> summed over the kinds
+/// the calling principal may read, with one count per <see cref="ScanBucketKind"/>.
 /// </summary>
-/// <remarks>
-/// Every count covers only <c>Kinds</c>, which names the kinds the figures cover so the UI does not
-/// imply they span the caller's whole library. <c>StatusCounts</c> is in <see cref="RenamerStatus"/>
-/// declaration order, and <c>VolumePairsTruncated</c> is set when any merged kind's volume-pair
-/// itemisation was topped.
-/// </remarks>
-public sealed record ScanSummaryView(
-    int TotalFiles,
-    int TotalEntities,
-    int WillChange,
-    int Attention,
-    int NoChange,
-    IReadOnlyList<ScanStatusCount> StatusCounts,
-    PreviewSummary BlastRadius,
-    bool VolumePairsTruncated,
-    long CompletedAtUtcTicks,
-    IReadOnlyList<RenamerFileKind> Kinds)
+public sealed record ScanSummaryView(int TotalFiles, int WillChange, int Attention, int NoChange)
 {
-    /// <summary>
-    /// Merges <paramref name="summary"/> down to <paramref name="readableKinds"/>, summing the counts
-    /// and re-folding the blast radius across them.
-    /// </summary>
-    /// <remarks>
-    /// The confirm level is re-derived from the merged pairs, so a caller reading two kinds sees the
-    /// confirm their combined move earns. Volume pairs are re-topped at
-    /// <see cref="ScanSummary.MaxVolumePairsPerKind"/> after the merge, and the truncation flag is
-    /// sticky across kinds so a topped list is never presented as complete.
-    /// </remarks>
+    /// <summary>Sums <paramref name="summary"/> over <paramref name="readableKinds"/>.</summary>
     public static ScanSummaryView From(ScanSummary summary, IReadOnlyList<RenamerFileKind> readableKinds)
     {
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(readableKinds);
 
-        var kinds = summary.Kinds.Where(k => readableKinds.Contains(k.Kind)).ToList();
-
-        var byStatus = new Dictionary<RenamerStatus, int>();
-        foreach (var count in kinds.SelectMany(k => k.StatusCounts))
-        {
-            byStatus[count.Status] = byStatus.GetValueOrDefault(count.Status) + count.Count;
-        }
-
-        var statusCounts = Enum.GetValues<RenamerStatus>()
-            .Select(status => new ScanStatusCount(status, byStatus.GetValueOrDefault(status)))
-            .ToList();
-
-        var pairs = new Dictionary<(string From, string To), (int Count, long Bytes)>();
-        foreach (var pair in kinds.SelectMany(k => k.BlastRadius.VolumePairs))
-        {
-            var key = (pair.From, pair.To);
-            var acc = pairs.GetValueOrDefault(key);
-            pairs[key] = (acc.Count + pair.Count, acc.Bytes + pair.Bytes);
-        }
-
-        var merged = ScanSummary.TopVolumePairs(pairs, out bool topped);
-        bool truncated = topped || kinds.Any(k => k.VolumePairsTruncated);
-
-        int crossCount = kinds.Sum(k => k.BlastRadius.CrossVolumeCount);
-        long crossBytes = kinds.Sum(k => k.BlastRadius.CrossVolumeBytes);
-        var blastRadius = new PreviewSummary(
-            TotalCount: kinds.Sum(k => k.BlastRadius.TotalCount),
-            SameVolumeCount: kinds.Sum(k => k.BlastRadius.SameVolumeCount),
-            CrossVolumeCount: crossCount,
-            CrossVolumeBytes: crossBytes,
-            VolumePairs: merged,
-            ConfirmLevel: BatchPreview.ClassifyConfirm(crossCount, crossBytes, merged),
-            InFlightPathOverflowCount: kinds.Sum(k => k.BlastRadius.InFlightPathOverflowCount));
-
-        int Bucket(ScanBucketKind bucket) => statusCounts
-            .Where(c => ScanBucket.Of(c.Status) == bucket)
-            .Sum(c => c.Count);
+        var byBucket = summary.Kinds
+            .Where(k => readableKinds.Contains(k.Kind))
+            .SelectMany(k => k.StatusCounts)
+            .ToLookup(c => ScanBucket.Of(c.Status), c => c.Count);
 
         return new ScanSummaryView(
-            TotalFiles: kinds.Sum(k => k.Files),
-            TotalEntities: kinds.Sum(k => k.Entities),
-            WillChange: Bucket(ScanBucketKind.WillChange),
-            Attention: Bucket(ScanBucketKind.Attention),
-            NoChange: Bucket(ScanBucketKind.NoChange),
-            StatusCounts: statusCounts,
-            BlastRadius: blastRadius,
-            VolumePairsTruncated: truncated,
-            CompletedAtUtcTicks: summary.CompletedAtUtcTicks,
-            Kinds: [.. kinds.Select(k => k.Kind)]);
+            TotalFiles: byBucket.Sum(counts => counts.Sum()),
+            WillChange: byBucket[ScanBucketKind.WillChange].Sum(),
+            Attention: byBucket[ScanBucketKind.Attention].Sum(),
+            NoChange: byBucket[ScanBucketKind.NoChange].Sum());
     }
 }
 
@@ -187,6 +100,7 @@ public sealed record ScanRow(
     string OldFullPath,
     string NewFullPath,
     RenamerStatus Status,
+    ScanBucketKind Bucket,
     string? Reason,
     bool Suffixed,
     bool Sanitized,
@@ -208,6 +122,7 @@ public sealed record ScanRow(
             item.OldFullPath,
             item.NewFullPath,
             item.Status,
+            ScanBucket.Of(item.Status),
             item.Reason,
             item.Suffixed,
             item.Sanitized,
@@ -241,26 +156,15 @@ public sealed record ScanRowsPage(
 /// The <c>/scan-rows</c> request body: where to resume, how much to take, and how to filter.
 /// </summary>
 /// <remarks>
-/// <c>Options</c> travels as a JSON string, as it does on <c>/scan-library</c>, and null plans with
-/// the saved options. <c>Kind</c> null starts at the first readable kind,
+/// <c>Options</c> null plans with the saved options, <c>Kind</c> null starts at the first readable kind,
 /// <c>AfterEntityId</c> null starts at the beginning of the kind, a non-positive <c>Take</c>
 /// falls back to the pager default and is otherwise clamped to its maximum, <c>Query</c> is a
-/// case-insensitive path substring, and <c>Bucket</c> takes a <see cref="ScanBucketKind"/> name or
-/// <c>all</c>.
+/// case-insensitive path substring, and <c>Bucket</c> null keeps every row.
 /// </remarks>
 public sealed record ScanRowsRequest(
-    string? Options,
-    string? Kind,
+    RenamerOptions? Options,
+    RenamerFileKind? Kind,
     int? AfterEntityId,
     int? Take,
     string? Query,
-    string? Bucket);
-
-/// <summary>
-/// Cove's configured library paths, the list every destination root is chosen from.
-/// </summary>
-/// <remarks>
-/// A record, not a bare array, so the panel can tell "the host declares no library path" from a
-/// response it failed to read. The paths are absolute and forward-slash, in configuration order.
-/// </remarks>
-public sealed record LibraryPathsView(IReadOnlyList<string> Paths);
+    ScanBucketKind? Bucket);

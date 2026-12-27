@@ -6,7 +6,6 @@ import { render, cleanup } from "@testing-library/react";
 
 import { badgesFor, type Badgeable } from "./warningBadgeLogic";
 import { WarningBadges } from "./WarningBadge";
-import { classifyItem } from "./dryRunLogic";
 import type { RenamerStatus } from "../../wire";
 
 // Every status the wire can carry, keyed by the server's `RenamerStatus`, with the label a user reads
@@ -24,20 +23,25 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   skipMissingSource: "File missing on disk",
   failed: "Failed and rolled back",
   skipUnanchored: "File is outside your Cove library",
-  skipRootMissing: "The rule's destination is no longer a library path",
+  skipRootMissing: "The rule's destination folder is not available",
   skipNotAllowed: "Destination outside its own root",
   skipTooLong: "Path too long",
   skipPermissionDenied: "Permission denied",
   skipVerifyFailed: "Copy did not verify",
   skipCancelled: "Cancelled",
-  // the batch runner assigns this at move time, so no row a badge is drawn for can carry it
-  skipNoSpace: null,
-  // a dry run leaves an excluded kind out of its walk
-  skipKindOff: null,
+  skipNoSpace: "Not enough free space",
+  skipKindOff: "This kind is excluded in Renamer's settings",
 };
 
 function row(status: RenamerStatus, flags: Partial<Badgeable> = {}): Badgeable {
-  return { status, suffixed: false, sanitized: false, inFlightPathOverflow: false, ...flags };
+  return {
+    status,
+    bucket: status === "rename" || status === "move" ? "willChange" : "attention",
+    suffixed: false,
+    sanitized: false,
+    inFlightPathOverflow: false,
+    ...flags,
+  };
 }
 
 function labels(item: Badgeable): string[] {
@@ -84,6 +88,7 @@ test("a status this bundle was never built for is surfaced, not hidden and not t
   // bundle. Cast because the whole point is a value the type says cannot arrive.
   const unknown = {
     status: "skipSomethingNew",
+    bucket: "attention",
     suffixed: false,
     sanitized: false,
   } as unknown as Badgeable;
@@ -132,43 +137,4 @@ test("the overflow badge is appended whatever the status, because the server set
     assert.equal(last.variant, "red", `status ${status}`);
     assert.equal(last.label, "Too long to copy across drives", `status ${status}`);
   }
-});
-
-// The statuses a scanned row can carry, copied from `Planner/RenamerPlanner.cs`. The rest are set at
-// move time, by the batch runner, only in the run log, or only for a selection.
-const SCAN_ROW_CARRIES: Record<RenamerStatus, boolean> = {
-  rename: true,
-  move: true,
-  noOp: true,
-  skipCollision: true,
-  skipExcluded: true,
-  skipRuleTimedOut: true,
-  skipGated: true,
-  skipNotOrganized: true,
-  skipMissingSource: true,
-  skipNotAllowed: true,
-  skipRootMissing: true,
-  skipTooLong: true,
-  skipUnanchored: true,
-  // Execution/MoveOutcome.cs, at move time
-  skipLocked: false,
-  skipCancelled: false,
-  skipPermissionDenied: false,
-  skipVerifyFailed: false,
-  // Execution/RenamerExecutor.cs, after a disk move whose DB save was rolled back
-  failed: false,
-  // Renamer.Batch.cs, reported through the run log and never becoming an item result
-  skipNoSpace: false,
-  // Renamer.Api.cs drops a disabled kind before the walk, so only a selection meets it
-  skipKindOff: false,
-};
-
-// An attention row's new-name cell is empty, so its badge is the only reason it shows.
-test("every attention status a scanned row can carry earns a badge", () => {
-  const silent = (Object.keys(SCAN_ROW_CARRIES) as RenamerStatus[])
-    .filter((status) => SCAN_ROW_CARRIES[status])
-    .filter((status) => classifyItem({ status }) === "attention")
-    .filter((status) => badgesFor(row(status)).length === 0);
-
-  assert.deepEqual(silent, []);
 });

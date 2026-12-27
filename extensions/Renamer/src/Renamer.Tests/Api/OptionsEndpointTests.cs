@@ -63,7 +63,7 @@ public sealed class OptionsEndpointTests
         loaded["filenameTemplate"] = "$title";
 
         var put = await host.Client.PutAsync(Route, JsonBody(loaded.ToJsonString()));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         // The stored blob, not the response: the spelling on disk is what every installed blob already
         // uses and what the extension's own load path reads.
@@ -120,7 +120,7 @@ public sealed class OptionsEndpointTests
         Assert.Equal(["video"], loaded["kinds"]!.AsObject().Select(entry => entry.Key));
 
         var put = await host.Client.PutAsync(Route, JsonBody(loaded.ToJsonString()));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal(["Video"], stored["Kinds"]!.AsObject().Select(entry => entry.Key));
@@ -130,14 +130,14 @@ public sealed class OptionsEndpointTests
     // A save stores what a load would answer, so no reader of the raw blob, and no build whose load
     // repairs less, sees a null list or a zero length cap.
     [Fact]
-    public async Task Put_StoresTheRepairedOptions_NotANullListOrAZeroCap()
+    public async Task Put_OverAnUnreadableBlob_StoresTheRepairedOptions_AndAnswersWithThem()
     {
-        var store = new FakeStore();
+        var store = await StoreHolding("{not json");
         await using var host = await TransportHost.BootAsync(Configurer(), store);
 
         var put = await host.Client.PutAsync(
             Route, JsonBody("""{"FilenameTemplate":"$title","FilenameMax":0,"FullPathMax":0,"DropOrder":null}"""));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal("$title", (string?)stored["FilenameTemplate"]);
@@ -146,6 +146,11 @@ public sealed class OptionsEndpointTests
         Assert.Equal(
             ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"],
             stored["DropOrder"]!.AsArray().Select(field => (string?)field));
+
+        // The panel shows this answer as what is stored, so it is the answer a later read gives.
+        var answered = await put.Content.ReadAsStringAsync();
+        Assert.Equal(255, (int?)JsonNode.Parse(answered)!["options"]!["filenameMax"]);
+        Assert.Equal(await host.Client.GetStringAsync(Route), answered);
     }
 
     [Fact]
@@ -184,14 +189,18 @@ public sealed class OptionsEndpointTests
         Assert.Equal(legacy, await store.GetAsync(OptionsStore.Key));
     }
 
-    [Fact]
-    public async Task Get_WithABlobThatCannotBeParsed_AnswersDefaultsAndSaysSo()
+    [Theory]
+    [InlineData("{not json", true)]
+    [InlineData("null", true)]
+    [InlineData(" ", false)]
+    public async Task Get_WithABlobThatHoldsNoOptions_AnswersDefaults_AndSaysWhenItWasUnreadable(
+        string stored, bool unreadable)
     {
-        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding("{not json"));
+        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding(stored));
 
         var view = await host.Client.GetFromJsonAsync<OptionsView>(Route, Web);
         Assert.NotNull(view);
-        Assert.True(view.Unreadable);
+        Assert.Equal(unreadable, view.Unreadable);
         Assert.Equal(OptionsJson.Canonical(new RenamerOptions()), OptionsJson.Canonical(view.Options));
     }
 

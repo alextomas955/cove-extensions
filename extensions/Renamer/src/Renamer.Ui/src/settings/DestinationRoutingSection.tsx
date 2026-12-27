@@ -12,21 +12,19 @@ import {
   type PathDestinationRule,
 } from "./options";
 import {
-  Field,
   FieldGroup,
-  TextInput,
   Toggle,
   TagListInput,
   GroupCard,
   SectionCard,
   ToggleHeaderCard,
   ObjectArrayEditor,
-  RegexValidity,
   StatusText,
   extensionShapeAdvisory,
 } from "@cove-extensions/ui-shared";
 import { DestinationField } from "./DestinationField";
 import { EntityDestinationsEditor } from "./EntityDestinationsEditor";
+import { PathPatternFields } from "./PathPatternFields";
 import { useOrphanedRules } from "./useOrphanedRules";
 
 function normalizeSidecarExtension(raw: string): string {
@@ -137,27 +135,7 @@ export function DestinationRoutingSection({
             makeRow={() => ({ pattern: "", dest: { ...NO_DESTINATION }, isRegex: false })}
             renderRow={(row, _i, update) => (
               <>
-                <Field label="Source path">
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      value={row.pattern}
-                      onChange={(v) => {
-                        update({ pattern: v });
-                      }}
-                      mono
-                      placeholder="Exact path or regex"
-                    />
-                  )}
-                </Field>
-                <Toggle
-                  label="Match as a regex"
-                  checked={row.isRegex}
-                  onChange={(v) => {
-                    update({ isRegex: v });
-                  }}
-                />
-                <RegexValidity pattern={row.pattern} isRegex={row.isRegex} />
+                <PathPatternFields pattern={row.pattern} isRegex={row.isRegex} onChange={update} />
                 <DestinationField
                   value={row.dest}
                   onChange={(destination) => {

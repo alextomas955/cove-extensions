@@ -62,11 +62,11 @@ public sealed class ImportRefusalTests
             ? host.Whisparr.Downloads(Scene, Reported, Now)
             : host.Whisparr.Reports(Scene, Reported, 20, Now);
         await host.DeliverTakenAsync(delivery);
-        var writes = host.Store.Writes;
+        var writes = host.Store.SetCallCount;
 
         await host.DeliverTakenAsync(delivery);
 
-        Assert.Equal(writes, host.Store.Writes);
+        Assert.Equal(writes, host.Store.SetCallCount);
     }
 
     // Two library folders hold the file at the same place and size.

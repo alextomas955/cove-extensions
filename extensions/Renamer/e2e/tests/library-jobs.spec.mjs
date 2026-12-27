@@ -27,8 +27,8 @@ test("scan-library aggregates and pages every seeded item without mutating any o
   const result = await api.get(`${ROUTE}/last-scan/${runId}`);
   expect(result.status).toBe(200);
   expect(result.json.totalFiles).toBeGreaterThanOrEqual(seededFileIds.length);
-  const statusTotal = result.json.statusCounts.reduce((sum, c) => sum + c.count, 0);
-  expect(statusTotal).toBe(result.json.totalFiles);
+  const { willChange, attention, noChange } = result.json;
+  expect(willChange + attention + noChange).toBe(result.json.totalFiles);
 
   // Only this run's figures are served. Another run id reads as 404 rather than as these counts, so a
   // scan a second caller finished can never be reported as this one's.

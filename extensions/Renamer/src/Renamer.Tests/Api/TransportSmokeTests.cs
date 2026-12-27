@@ -5,6 +5,7 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
@@ -89,66 +90,47 @@ public sealed class TransportSmokeTests
     }
 
     [Fact]
-    public async Task LastScan_WritesCamelCaseProperties_AndCamelCaseStringEnums()
+    public async Task LastScan_WritesTheCountsInCamelCase()
     {
         var principals = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var store = new FakeStore();
         await store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 SeededScanSummary(JobOwner.FromPrincipal(principals.Current)?.Key),
-                PreviewContracts.PreviewResponseJsonOptions));
+                JsonSerializerOptions.Web));
 
         await using var host = await TransportHost.BootAsync(principals, store);
 
         var resp = await host.Client.GetAsync(Base + "/last-scan/" + SmokeRunId);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
-        var body = await resp.Content.ReadAsStringAsync();
+        Assert.Equal(
+            """{"totalFiles":1,"willChange":0,"attention":0,"noChange":1}""",
+            await resp.Content.ReadAsStringAsync());
+    }
 
-        Assert.Contains("\"totalFiles\":", body, StringComparison.Ordinal);
-        Assert.Contains("\"completedAtUtcTicks\":", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"TotalFiles\":", body, StringComparison.Ordinal);
+    // A numeric enum is the defect the converter on the type prevents: the panel looks each value up by
+    // its name.
+    [Fact]
+    public async Task PreviewSample_WritesItsFlagsAsCamelCaseStrings()
+    {
+        await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // RenamerFileKind, RenamerStatus and ConfirmLevel, each as the camelCase string the UI matches.
-        // A numeric enum here is the defect the converter exists to prevent: the panel compares against
-        // "rename"/"noOp", so a 0 reads as a non-rename and the rename silently never fires.
-        Assert.Contains("\"kinds\":[\"video\"]", body, StringComparison.Ordinal);
-        Assert.Contains("\"status\":\"noOp\"", body, StringComparison.Ordinal);
-        Assert.Contains("\"confirmLevel\":\"light\"", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"status\":0", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"Status\":", body, StringComparison.Ordinal);
+        var resp = await host.Client.PostAsJsonAsync(
+            Base + "/preview-sample", new { options = new { requiredFields = new[] { "videoCodec" } } });
+
+        Assert.Contains(
+            "\"flags\":[\"gatingSkip\"]", await resp.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     private const string SmokeRunId = "smoke-run";
 
     // Built from the records directly rather than through the planner: these cases are about the
-    // bytes on the way out, so the cheapest input carrying one of each wire enum is enough.
-    private static ScanSummary SeededScanSummary(string? ownerKey)
-    {
-        var blastRadius = new PreviewSummary(
-            TotalCount: 1,
-            SameVolumeCount: 1,
-            CrossVolumeCount: 0,
-            CrossVolumeBytes: 0,
-            VolumePairs: [],
-            ConfirmLevel: ConfirmLevel.Light,
-            InFlightPathOverflowCount: 0);
-
-        return new ScanSummary(
-            ScanSummary.CurrentSchemaVersion,
-            RunId: SmokeRunId,
-            OwnerKey: ownerKey,
-            CompletedAtUtcTicks: 1,
-            Kinds:
-            [
-                new ScanKindSummary(
-                    RenamerFileKind.Video,
-                    Entities: 1,
-                    Files: 1,
-                    StatusCounts: [new ScanStatusCount(RenamerStatus.NoOp, 1)],
-                    BlastRadius: blastRadius,
-                    VolumePairsTruncated: false),
-            ]);
-    }
+    // bytes on the way out.
+    private static ScanSummary SeededScanSummary(string? ownerKey) => new(
+        ScanSummary.CurrentSchemaVersion,
+        RunId: SmokeRunId,
+        OwnerKey: ownerKey,
+        Kinds: [new ScanKindSummary(RenamerFileKind.Video, [new ScanStatusCount(RenamerStatus.NoOp, 1)])]);
 }

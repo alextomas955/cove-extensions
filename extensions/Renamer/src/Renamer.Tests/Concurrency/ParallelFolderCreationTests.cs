@@ -12,95 +12,81 @@ public sealed class ParallelFolderCreationTests
     public async Task ParallelBatch_ManyItemsToSameNewFolder_AllLandInTheOneNewFolder()
     {
         using var dir = new TempDir();
-        var shared = await SharedCacheSqlite.CreateAsync();
-        try
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        const int k = 12;
+        string sourceFolderFwd = dir.Root.Replace('\\', '/');
+        string destFolderFwd = sourceFolderFwd + "/sorted";
+
+        IReadOnlyList<int> ids;
+        await using (var seedDb = shared.NewContext())
         {
-            const int k = 12;
-            string sourceFolderFwd = dir.Root.Replace('\\', '/');
-            string destFolderFwd = sourceFolderFwd + "/sorted";
-
-            IReadOnlyList<int> ids;
-            await using (var seedDb = shared.NewContext())
-            {
-                ids = await ExecutorTestSeed.SeedVideosAsync(
-                    seedDb, k, i => (sourceFolderFwd, $"raw {i}.mkv", $"Film {i}"));
-            }
-            for (int i = 0; i < k; i++)
-            {
-                File.WriteAllText(Path.Combine(dir.Root, $"raw {i}.mkv"), $"bytes-{i}");
-            }
-
-            // Every item targets one folder the database does not hold yet, and the batch resolves
-            // each distinct destination once before the parallel execution.
-            var options = new RenamerOptions
-            {
-                FilenameTemplate = "$title",
-                FolderTemplate = "sorted",
-                PathDestinations =
-                [
-                    new PathDestinationRule
-                    {
-                        Pattern = sourceFolderFwd, Dest = Dest.At(sourceFolderFwd, "sorted"), IsRegex = false,
-                    },
-                ],
-            };
-            var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared, options, [sourceFolderFwd]);
-            var progress = new FakeJobProgress();
-
-            await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, progress, default);
-
-            for (int i = 0; i < k; i++)
-            {
-                Assert.True(File.Exists(Path.Combine(dir.Root, "sorted", $"Film {i}.mkv")),
-                    $"Film {i}.mkv missing from the routed folder");
-            }
-            Assert.Equal(1d, progress.LastPercent);
-
-            await using var verifyDb = shared.NewContext();
-            Assert.Equal(1, await verifyDb.Set<Folder>().AsNoTracking().CountAsync(f => f.Path == destFolderFwd));
-
-            await using var journal = new CoveRevertJournal(verifyDb);
-            var batch = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
-            Assert.NotNull(batch);
-            Assert.Equal(k, batch!.Rows.Count);
+            ids = await ExecutorTestSeed.SeedVideosAsync(
+                seedDb, k, i => (sourceFolderFwd, $"raw {i}.mkv", $"Film {i}"));
         }
-        finally
+        for (int i = 0; i < k; i++)
         {
-            await shared.DisposeAsync();
+            File.WriteAllText(Path.Combine(dir.Root, $"raw {i}.mkv"), $"bytes-{i}");
         }
+
+        // Every item targets one folder the database does not hold yet, and the batch resolves
+        // each distinct destination once before the parallel execution.
+        var options = new RenamerOptions
+        {
+            FilenameTemplate = "$title",
+            FolderTemplate = "sorted",
+            PathDestinations =
+            [
+                new PathDestinationRule
+                {
+                    Pattern = sourceFolderFwd, Dest = Dest.At(sourceFolderFwd, "sorted"), IsRegex = false,
+                },
+            ],
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared.NewContext, options, [sourceFolderFwd]);
+        var progress = new FakeJobProgress();
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, progress, default);
+
+        for (int i = 0; i < k; i++)
+        {
+            Assert.True(File.Exists(Path.Combine(dir.Root, "sorted", $"Film {i}.mkv")),
+                $"Film {i}.mkv missing from the routed folder");
+        }
+        Assert.Equal(1d, progress.LastPercent);
+
+        await using var verifyDb = shared.NewContext();
+        Assert.Equal(1, await verifyDb.Set<Folder>().AsNoTracking().CountAsync(f => f.Path == destFolderFwd));
+
+        await using var journal = new CoveRevertJournal(verifyDb);
+        var batch = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
+        Assert.NotNull(batch);
+        Assert.Equal(k, batch!.Rows.Count);
     }
 
     [Fact]
     public async Task InPlaceRename_StillWorks_NoNewDestinationFolder()
     {
         using var dir = new TempDir();
-        var shared = await SharedCacheSqlite.CreateAsync();
-        try
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        string folderFwd = dir.Root.Replace('\\', '/');
+        int videoId;
+        await using (var seedDb = shared.NewContext())
         {
-            string folderFwd = dir.Root.Replace('\\', '/');
-            int videoId;
-            await using (var seedDb = shared.NewContext())
-            {
-                (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(seedDb, folderFwd, "raw.mkv", "My Film");
-            }
-            File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
-
-            var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-                shared, new RenamerOptions { FilenameTemplate = "$title" });
-            var progress = new FakeJobProgress();
-
-            await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
-
-            Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")));
-            Assert.False(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
-
-            await using var verifyDb = shared.NewContext();
-            Assert.Equal(1, await verifyDb.Set<Folder>().AsNoTracking().CountAsync());
-            Assert.Equal(1d, progress.LastPercent);
+            (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(seedDb, folderFwd, "raw.mkv", "My Film");
         }
-        finally
-        {
-            await shared.DisposeAsync();
-        }
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
+
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext, new RenamerOptions { FilenameTemplate = "$title" });
+        var progress = new FakeJobProgress();
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
+
+        Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")));
+        Assert.False(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
+
+        await using var verifyDb = shared.NewContext();
+        Assert.Equal(1, await verifyDb.Set<Folder>().AsNoTracking().CountAsync());
+        Assert.Equal(1d, progress.LastPercent);
     }
 }

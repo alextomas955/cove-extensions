@@ -120,6 +120,12 @@ public sealed class FakeRenamerDataPort : IRenamerDataPort
     public Task<bool> SourceExistsAsync(string fullPath, CancellationToken ct = default)
         => Task.FromResult(!MissingSources.Contains(fullPath));
 
+    // Folders the test declares absent on disk; everything else reports present.
+    public HashSet<string> MissingFolders { get; } = new(StringComparer.Ordinal);
+
+    public Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default)
+        => Task.FromResult(!MissingFolders.Contains(folderPath));
+
     public List<RenamerFileMutation> ApplyAndSaveCalls { get; } = [];
 
     public Task<string> ApplyAndSaveAsync(RenamerFileMutation mutation, CancellationToken ct = default)

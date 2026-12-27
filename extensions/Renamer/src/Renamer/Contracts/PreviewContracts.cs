@@ -1,4 +1,6 @@
-using System.Text.Json;
+using System.Text.Json.Serialization;
+using Cove.Extensions.Shared;
+using Renamer.Options;
 using Renamer.Planner;
 
 namespace Renamer.Contracts;
@@ -7,8 +9,7 @@ namespace Renamer.Contracts;
 /// <remarks>
 /// The property names are the wire contract the UI reads, serialized camelCase, and <see cref="From"/>
 /// is the only mapping from the domain item. Paths are forward-slash, <c>NewFullPath</c> repeats the
-/// old path for a no-op or skip, <c>Reason</c> is null for a plain rename or move, and
-/// <c>ResolvedDestinationRoot</c> is null for a source-confined or in-place item.
+/// old path for a no-op or skip, and <c>Reason</c> is null for a plain rename or move.
 /// <c>InFlightPathOverflow</c> says the item crosses volumes and its in-flight copy would overrun the
 /// path budget, so the move cannot complete even though the planned path fits.
 /// </remarks>
@@ -18,14 +19,10 @@ public sealed record PreviewItemView(
     string NewFullPath,
     RenamerStatus Status,
     string NewBasename,
-    string TargetFolderPath,
     string? Reason,
     bool Suffixed,
     bool Sanitized,
-    bool InFlightPathOverflow,
-    string? ResolvedDestinationRoot,
-    string MatchedRule,
-    string TargetVolume)
+    bool InFlightPathOverflow)
 {
     /// <summary>Projects a planned item onto its wire shape.</summary>
     /// <remarks>
@@ -40,14 +37,10 @@ public sealed record PreviewItemView(
         item.NewFullPath,
         item.Status,
         item.NewBasename,
-        item.TargetFolderPath,
         item.Reason,
         item.Suffixed,
         item.Sanitized,
-        inFlightPathOverflow,
-        item.ResolvedDestinationRoot,
-        item.MatchedRule,
-        item.TargetVolume);
+        inFlightPathOverflow);
 }
 
 /// <summary>The <c>/preview</c> response body: the per-item plan and the whole-batch blast radius.</summary>
@@ -61,96 +54,44 @@ public sealed record PreviewResponse(
     IReadOnlyList<PreviewItemView> Items,
     PreviewSummary Summary);
 
+/// <summary>
+/// The body for <c>POST /preview-sample</c>: the unsaved <see cref="RenamerOptions"/> from the
+/// settings panel.
+/// </summary>
+/// <remarks>
+/// The endpoint renders the built-in samples through the template engine. Null options fall back to
+/// the defaults, as <c>OptionsStore</c> does.
+/// </remarks>
+public sealed record PreviewSampleRequest(RenamerOptions? Options);
+
+/// <summary>What a live-preview sample has to say about the name rendered for it.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum PreviewSampleWarning
+{
+    /// <summary>The template renders no name.</summary>
+    Empty,
+
+    /// <summary>Characters the filesystem refuses were stripped or replaced.</summary>
+    Sanitized,
+
+    /// <summary>The name was shortened to fit a length limit.</summary>
+    LengthReduced,
+
+    /// <summary>A required field is missing, so an item like this one would be skipped.</summary>
+    GatingSkip,
+}
+
 /// <summary>One built-in sample's live-preview result, rendered by the real engine.</summary>
 /// <remarks>
 /// <c>NewName</c> includes the extension and <c>Folder</c> is relative, empty meaning no folder move.
-/// <c>Flags</c> carries the stable codes <c>empty</c>, <c>sanitized</c>, <c>length-reduced</c> and
-/// <c>gating-skip</c>, in no significant order. <c>DroppedFields</c> lists the
+/// <c>Flags</c> is in no significant order. <c>DroppedFields</c> lists the
 /// <see cref="Options.RenamerOptions.DropOrder"/> fields the engine dropped when <c>Flags</c> holds
-/// <c>length-reduced</c>, and is empty otherwise.
+/// <see cref="PreviewSampleWarning.LengthReduced"/>, and is empty otherwise.
 /// </remarks>
 public sealed record PreviewSampleResult(
     string SampleLabel,
     string OldName,
     string NewName,
     string Folder,
-    string[] Flags,
+    PreviewSampleWarning[] Flags,
     string[] DroppedFields);
-
-/// <summary>The JSON shape the <c>/undo</c> endpoint returns.</summary>
-/// <remarks>
-/// Each problem channel is a total paired with a sample of at most
-/// <c>UndoRunAccumulator.MaxSampleEntries</c> entries, in the order the run hit them, because a batch
-/// reaches library size and an entry per problem would be a payload proportional to the library.
-/// <c>Undone</c> counts entries restored on disk and in the database and is never capped. A failed
-/// entry moved back but threw on the database save, so its disk state rolled forward again. A skipped
-/// entry found its original slot occupied or locked and was never clobbered. A warning entry was
-/// restored but left a companion file behind. A call with no batch, an empty log, or a second undo
-/// returns <c>Undone</c> zero with zero totals.
-/// </remarks>
-public sealed record UndoResult(
-    int Undone,
-    int FailedCount,
-    IReadOnlyList<UndoEntryError> FailedSample,
-    int SkippedCount,
-    IReadOnlyList<UndoEntryError> SkippedSample,
-    int WarningCount,
-    IReadOnlyList<UndoEntryWarning> WarningSample);
-
-
-/// <summary>One restored-but-incomplete entry surfaced in <see cref="UndoResult"/>.</summary>
-/// <remarks>
-/// There is no path pair, because the media file did return to its original path. Only a companion
-/// did not, and <c>Detail</c> names which and why.
-/// </remarks>
-public sealed record UndoEntryWarning(int FileId, string Detail);
-
-/// <summary>One failed or skipped reverse-replay entry surfaced in <see cref="UndoResult"/>.</summary>
-/// <remarks>
-/// <c>OldPath</c> is the original location the reverse move targeted and <c>NewPath</c> is the renamed
-/// location the file currently sits at.
-/// </remarks>
-public sealed record UndoEntryError(int FileId, string OldPath, string NewPath, string Reason);
-
-
-/// <summary>
-/// The JSON shape the <c>/last-batch</c> endpoint returns: one rename's counts, when it happened,
-/// and until when it can be undone.
-/// </summary>
-/// <remarks>
-/// Counts only: never a path, never a kind, never a per-file collection, which is what lets the
-/// endpoint keep its coarse any-renamer-read gate and keeps the response size independent of the
-/// library. <c>Count</c> is what the batch journalled and is never decremented as files are restored;
-/// <c>RemainingCount</c> is derived server-side, so remaining plus restored plus unrestorable equals
-/// it. <c>ExpiresAtUtcTicks</c> is stated rather than derived by the reader, because a second copy of
-/// the retention window would drift from the one the purge deletes rows by. It is measured from
-/// <c>WrittenAtUtcTicks</c>, the earliest batch the operation opened: the purge keys on each batch's
-/// own timestamp, so that is the moment after which the operation can no longer be restored whole.
-/// With no batch, <c>HasBatch</c> is false and the other fields are zero or false.
-/// </remarks>
-public sealed record LastBatchSummary(
-    bool HasBatch,
-    int Count,
-    int RemainingCount,
-    int UnrestorableCount,
-    long WrittenAtUtcTicks,
-    long ExpiresAtUtcTicks,
-    bool Consumed);
-
-
-/// <summary>The wire-serialization home for Renamer's Cove-facing response DTOs.</summary>
-public static class PreviewContracts
-{
-    /// <summary>
-    /// The host's wire convention, for the places this extension serializes something itself.
-    /// </summary>
-    /// <remarks>
-    /// It carries no converter. Enum wire spelling comes from
-    /// <see cref="Cove.Extensions.Shared.CamelCaseStringEnumConverter"/> declared on each enum type,
-    /// and a converter here would outrank that one.
-    /// </remarks>
-    public static readonly JsonSerializerOptions PreviewResponseJsonOptions = new(JsonSerializerDefaults.Web);
-}
-
-/// <summary>The job id a caller polls after an enqueue route accepts the work.</summary>
-public sealed record JobEnqueued(string JobId);

@@ -3,53 +3,11 @@
  * from each item's `status` plus the additive `suffixed` and `sanitized` flags the planner sets.
  */
 
-import type { ConfirmLevel, PreviewItemView, PreviewSummary, RenamerStatus } from "../wire";
-
-/** Last path segment, tolerant of both `/` and `\` separators (Windows paths). */
-function basename(p: string): string {
-  if (!p) return p;
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i >= 0 ? p.slice(i + 1) : p;
-}
+import { basename } from "../common/lib/pathLogic";
+import { STATUS_LABELS } from "../common/lib/statusLabelsLogic";
+import type { ConfirmLevel, PreviewItemView, PreviewSummary } from "../wire";
 
 const SAMPLE_LIMIT = 5;
-
-/**
- * Every status the wire can carry, and whether it counts as a skip in the confirm dialog.
- *
- * Total by type, keyed on the union generated from the extension's own OpenAPI document, so a status
- * the server grows fails this build rather than going uncounted. Declaration order is the rendered
- * order. The labels track the row pills in `warningBadgeLogic.ts`, because the two surfaces describe
- * the same outcome to the same user.
- */
-const SKIP_REASONS: Record<RenamerStatus, string | null> = {
-  skipGated: "needs a required field",
-  skipNotOrganized: "not organized",
-  skipKindOff: "this kind is excluded in Renamer's settings",
-  skipCollision: "name conflict",
-  skipExcluded: "excluded by a rule",
-  skipRuleTimedOut: "a regex rule timed out",
-  skipMissingSource: "missing on disk",
-  skipUnanchored: "outside your Cove library",
-  skipRootMissing: "destination is no longer a library path",
-  skipNotAllowed: "destination outside its own root",
-  skipTooLong: "path too long",
-  // The executor produces this one at move time, past this gate, so no preview item carries it. The
-  // copy stays because retiring live user-facing text is a decision of its own.
-  skipLocked: "in use",
-  // Not a skip: the two statuses counted by `willRename`, and the item that needs no change.
-  rename: null,
-  move: null,
-  noOp: null,
-  // Executor-only, and produced only after this confirm: by the time a move fails, the OS refuses it,
-  // the read-back mismatches or a shutdown interrupts the copy, the user has already approved.
-  failed: null,
-  skipPermissionDenied: null,
-  skipVerifyFailed: null,
-  skipCancelled: null,
-  // Log-only: a disk-full skip is reported through the run log and never becomes an item result.
-  skipNoSpace: null,
-};
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
@@ -102,21 +60,19 @@ interface SkipTally {
 
 function tallySkips(items: PreviewItemView[]): SkipTally {
   const tally = new Map<string, number>();
-  // Membership, not `!== null`: an undeclared status also satisfies `!== null`, so the looser test
-  // would count it here and lose it again below, where the reason list reads only declared keys.
-  // Counted separately instead, because a number the user approves a rename on must not omit rows it
-  // could not classify.
+  // A status the server grew after this bundle shipped has no label. It is still counted, because the
+  // user approves a rename on this number.
   let unclassified = 0;
-  for (const it of items) {
-    const reason = (SKIP_REASONS as Record<string, string | null | undefined>)[it.status];
-    if (reason === undefined) unclassified += 1;
-    else if (reason !== null) tally.set(it.status, (tally.get(it.status) ?? 0) + 1);
+  for (const { status } of items) {
+    if (status === "rename" || status === "move" || status === "noOp") continue;
+    if (status in STATUS_LABELS) tally.set(status, (tally.get(status) ?? 0) + 1);
+    else unclassified += 1;
   }
-  // Read in the map's declaration order, never the tally's - that one follows the order the items
+  // Read in the labels' declaration order, never the tally's - that one follows the order the items
   // happened to arrive in, which would let the same selection word its sentence differently twice.
-  const kinds = Object.entries(SKIP_REASONS).flatMap(([status, reason]) => {
+  const kinds = Object.entries(STATUS_LABELS).flatMap(([status, label]) => {
     const count = tally.get(status) ?? 0;
-    return reason !== null && count > 0 ? [{ reason, count }] : [];
+    return count > 0 ? [{ reason: label.charAt(0).toLowerCase() + label.slice(1), count }] : [];
   });
   return { kinds, unclassified };
 }

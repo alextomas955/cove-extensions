@@ -3,8 +3,8 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Execution;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -12,9 +12,6 @@ namespace Renamer.Tests.Elevation;
 
 public sealed class DetachedElevationTests
 {
-    // The hand-written legacy journal header shape: run, opened-at, kind, status.
-    private static readonly DateTime LegacyOpened = new(2026, 8, 3, 10, 0, 0, DateTimeKind.Utc);
-
     [Fact]
     public async Task TheLoadTimeJournalAssertion_RunsEveryCommandAsSystem()
     {
@@ -25,40 +22,10 @@ public sealed class DetachedElevationTests
         library.Principals.Set(CovePrincipal.Anonymous());
         library.CommandsExecuted.Clear();
 
-        await ext.InitializeAsync(library.BuildProvider());
+        await ext.InitializeAsync(library.HostServices().BuildShipped(ext));
 
-        // An empty store leaves both migrations with nothing to do and neither touches the database, so
-        // what this case observes is the reachability assertion's own read.
+        // An empty store leaves the options conversion with nothing to do, so what this case observes is the reachability assertion's own read.
         AssertRanEntirelyAsSystem(library);
-    }
-
-    [Fact]
-    public async Task TheStoredJournalMigration_RunsEveryCommandAsSystem()
-    {
-        await using var library = await LibraryDatabase.CreateAsync();
-        var store = new FakeStore();
-        await store.SetAsync(JournalBlobMigration.SchemaKey, JournalBlobMigration.CurrentSchema);
-        await store.SetAsync(
-            JournalBlobMigration.Key,
-            string.Join("\n", $"#batch|R1|{LegacyOpened.Ticks}|Video|open", "7|70|/lib/a.mkv"));
-
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-
-        library.Principals.Set(CovePrincipal.Anonymous());
-        library.CommandsExecuted.Clear();
-
-        await ext.InitializeAsync(library.BuildProvider());
-
-        AssertRanEntirelyAsSystem(library);
-
-        // Read back after the assertion, because this read runs unelevated and would otherwise be
-        // recorded alongside the load's commands. It is here so the case cannot pass on the migration
-        // having done nothing: the row it moved has to be in the journal table.
-        await using var db = library.NewContext();
-        var migrated = await new CoveRevertJournal(db).ReadUndoTargetAsync();
-        Assert.NotNull(migrated);
-        Assert.Equal("R1", migrated.Value.OperationId);
     }
 
     [Fact]
@@ -249,18 +216,14 @@ public sealed class DetachedElevationTests
 
     // Armed for observation after the load: the caller's principal set to a present-but-unprivileged
     // one and the recording cleared, so a case asserts on its own exercise and not the load.
-    private static async Task<(Renamer ext, FakeStore store)> LoadedExtensionAsync(
+    private static async Task<(RenamerHost ext, FakeStore store)> LoadedExtensionAsync(
         LibraryDatabase library, RenamerOptions options, params string[] libraryRoots)
     {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider(libraryRoots));
+        var loaded = await ExtensionHarness.CreateOverAsync(library.HostServices(libraryRoots), options);
 
         library.Principals.Set(CovePrincipal.Anonymous());
         library.CommandsExecuted.Clear();
-        return (ext, store);
+        return loaded;
     }
 
     [Fact]
@@ -278,18 +241,10 @@ public sealed class DetachedElevationTests
 
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
-
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-
-        // Present but unprivileged, which is the case the elevation exists for. Leaving the accessor
-        // empty instead would prove the safe case: no principal bypasses the filters anyway.
-        library.Principals.Set(CovePrincipal.Anonymous());
-        library.CommandsExecuted.Clear();
+        // The principal it leaves is present but unprivileged, which is the case the elevation exists
+        // for. An empty accessor would prove the safe case: no principal bypasses the filters anyway.
+        var (ext, _) = await LoadedExtensionAsync(
+            library, new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 

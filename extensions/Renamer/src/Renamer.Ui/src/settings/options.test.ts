@@ -3,7 +3,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { chosenLibraryPath } from "./options";
+import { destinationPicker } from "./options";
 
 const LIBRARY_PATHS = ["C:/Videos", "/data"];
 
@@ -11,8 +11,7 @@ test.each([
   // The panel stores a destination root as the very string the library-path list gave it, then
   // re-checks membership against a later reading of that list. Cove hands paths back in the
   // platform's own spelling, so a root that arrives spelled differently must still name the same
-  // folder - a miss makes chosenLibraryPath return undefined, which is the state that skips the
-  // rule, so a user's destination silently stops applying.
+  // folder - a miss is the state that skips the rule, so a user's destination silently stops applying.
   ["a stored root names its library path", "C:/Videos", LIBRARY_PATHS, "C:/Videos"],
   ["a stored root in the other slash style names it too", "C:\\Videos", LIBRARY_PATHS, "C:/Videos"],
   ["a trailing separator on the stored root is forgiven", "C:/Videos/", LIBRARY_PATHS, "C:/Videos"],
@@ -38,5 +37,11 @@ test.each([
   // A root naming no library path is the badge state, and it must be distinguishable from a match.
   ["a root naming no library path resolves to undefined", "D:/Elsewhere", ["C:/Videos"], undefined],
 ] as const)("%s", (_name, stored, libraryPaths, named) => {
-  assert.equal(chosenLibraryPath(stored, libraryPaths), named);
+  const { chosen, stale } = destinationPicker(stored, {
+    paths: libraryPaths,
+    loading: false,
+    failed: false,
+  });
+  assert.equal(chosen, named);
+  assert.equal(stale, named === undefined);
 });

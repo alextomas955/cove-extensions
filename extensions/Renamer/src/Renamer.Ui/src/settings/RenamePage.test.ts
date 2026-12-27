@@ -8,10 +8,10 @@ import "../common/lib/wireErrors";
 
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { createElement } from "react";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { UseRenamePreview } from "./useRenamePreview";
 import type { LibraryPathsState, OptionsView, RenamerOptions } from "./options";
 import { jsonResponse } from "../common/lib/testResponses";
@@ -35,10 +35,9 @@ vi.mock("@cove/runtime/api", () => ({
       }
       const body = JSON.parse(init.body as string) as RenamerOptions;
       endpoint.sent.push(body);
-      // The PUT replaces the whole document, so a later read answers with what was written and no
-      // longer reports the blob unreadable.
+      // The PUT replaces the whole document and answers with it, no longer unreadable.
       if (endpoint.view) endpoint.view = { ...endpoint.view, options: body, unreadable: false };
-      return jsonResponse(undefined, 204);
+      return jsonResponse(endpoint.view);
     }
 
     if (endpoint.failNextRead) {
@@ -88,9 +87,9 @@ function answers(overrides: Partial<OptionsView> = {}) {
 
 // Render the page and wait for the first read, so every case starts from a settled panel. The
 // filename template input is the field the edits below go through.
-async function renderPage() {
+async function renderPage(queryClient = createTestQueryClient()) {
   const user = userEvent.setup();
-  const { container } = render(withQueryClient(createElement(RenamePage)));
+  const { container } = render(withQueryClient(createElement(RenamePage), queryClient));
   const template = await screen.findByLabelText("Filename template");
 
   return {
@@ -103,7 +102,7 @@ async function renderPage() {
     // Presses Save. What the save then does is waited for by the sentence each case is about, so
     // this does not guess at a settled state the bar may never reach.
     save: () => user.click(screen.getByRole("button", { name: "Save changes" })),
-    // The bar's own sentence, waited for because a save is two round trips.
+    // The bar's own sentence, waited for because a save is a round trip.
     says: (text: string) =>
       waitFor(() => {
         expect(container.textContent).toContain(text);
@@ -137,6 +136,18 @@ test("a failed first load shows the error and a Retry that loads again, not a sp
 
   // Retry reaches the endpoint, which now answers, so the panel arrives.
   expect(await screen.findByLabelText("Filename template")).toBeTruthy();
+});
+
+test("a later read that fails keeps the settings and the edits on screen and says so", async () => {
+  const queryClient = createTestQueryClient();
+  const view = await renderPage(queryClient);
+  await view.edit("$studio - $title");
+
+  endpoint.failNextRead = true;
+  await act(() => queryClient.invalidateQueries());
+
+  await view.says("Couldn't re-read your saved settings");
+  expect(view.template().value).toBe("$studio - $title");
 });
 
 test("a settled page with nothing to save shows no save bar", async () => {
@@ -195,24 +206,6 @@ test("saving the recovered defaults stores them and retires the recovery notice"
   expect(view.text()).not.toContain("couldn't be read and have been reset");
 });
 
-// The write is what replaces the bad document. Before the fix the page read `unreadable` off a
-// cached response the write had already superseded, so it kept asking for the same save.
-test("a recovery save whose re-read fails still retires the recovery", async () => {
-  answers({ unreadable: true });
-  const view = await renderPage();
-
-  endpoint.failNextRead = true;
-  await view.save();
-
-  await waitFor(() => {
-    expect(view.text()).toContain(
-      "Settings saved. The page couldn't read them back, so what's shown is what was sent.",
-    );
-  });
-  expect(view.text()).not.toContain("Recovered settings not stored yet");
-  expect(view.text()).not.toContain("couldn't be read and have been reset");
-});
-
 test.each([
   ["pendingNameMigration" as const, "tag and performer rules"],
   ["pendingDestinationMigration" as const, "destination folders"],
@@ -233,6 +226,40 @@ test.each([
   expect(view.saveButton()?.disabled, "Save is offered where the endpoint refuses it").toBe(true);
   expect(view.text()).toContain("Saving is paused");
   expect(endpoint.sent).toEqual([]);
+});
+
+// Naming the cause is not enough: without the remedy a user reads the dead Save button as their own
+// mistake and reconfigures the panel, which is the save this refusal exists to stop.
+test("a pending conversion says why saving is off and whose move it is", async () => {
+  answers({ pendingNameMigration: true });
+  const view = await renderPage();
+
+  expect(view.text()).toContain("still stored by name");
+  expect(view.text()).toContain("waiting for a one-time conversion that runs when Cove starts");
+  expect(view.text()).toContain("Saving is disabled until then");
+  expect(view.text()).toContain("Restart Cove, then reload this page.");
+});
+
+test("a pending destination conversion says what unblocks it, which is not a restart alone", async () => {
+  answers({ pendingDestinationMigration: true });
+  const view = await renderPage();
+
+  expect(view.text()).toContain("still stored as plain paths");
+  expect(view.text()).toContain("Saving is disabled until then");
+  // The two halves wait on different things. Telling this user only to restart sends them round the
+  // loop forever, because the conversion has no root to place a folder under until Cove has one.
+  expect(view.text()).toContain("needs at least one library path configured in Cove");
+  expect(view.text()).toContain("then restart Cove and reload this page");
+  // And it must not borrow the other half's diagnosis: nothing here is stored by name.
+  expect(view.text()).not.toContain("still stored by name");
+});
+
+test("a converted install is told none of that", async () => {
+  const view = await renderPage();
+
+  expect(view.text()).not.toContain("Saving is disabled");
+  expect(view.text()).not.toContain("still stored by name");
+  expect(view.text()).not.toContain("still stored as plain paths");
 });
 
 test("a failed save keeps the edit on screen and offers Save again", async () => {
@@ -278,29 +305,4 @@ test("an edit made while a save is in flight is not reported as saved", async ()
   expect(view.text()).not.toContain("Settings saved.");
   expect(view.text()).toContain("Unsaved changes");
   expect(view.saveButton()?.disabled, "Save is not available").toBe(false);
-});
-
-test("discard after a save the page could not read back keeps what the server took", async () => {
-  const view = await renderPage();
-  const written = "$studio - $title";
-
-  await view.edit(written);
-  endpoint.failNextRead = true;
-  await view.save();
-  await view.says("Settings saved. The page couldn't read them back");
-
-  await view.user.type(screen.getByLabelText("Folder template"), "x");
-  await view.user.click(screen.getByRole("button", { name: "Discard" }));
-
-  // Discard goes back to what is stored, which is what the write put there, not the older copy the
-  // cache still holds.
-  expect(screen.getByLabelText<HTMLInputElement>("Filename template").value).toBe(written);
-  expect(view.saveButton()).toBeNull();
-
-  // And a later edit rebases on it, so the second write carries both fields.
-  await view.user.type(screen.getByLabelText("Folder template"), "x");
-  await view.save();
-
-  expect(endpoint.sent).toHaveLength(2);
-  expect(endpoint.sent[1].filenameTemplate).toBe(written);
 });

@@ -1,18 +1,14 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using Cove.Core.Auth;
-using Cove.Core.Events;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
-using Cove.Data;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using Renamer.Api;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
@@ -22,34 +18,19 @@ namespace Renamer.Tests.Api;
 
 public sealed class ScanLibraryEndpointTests
 {
-    private static async Task<(Renamer ext, FakeStore store)> NewExtensionAsync()
-    {
-        var ext = RenamerFixture.Create();
-        var store = new FakeStore();
-        // Pin a stable title-only template so seeded (height-less) rows render a deterministic name,
-        // independent of the shipped default template.
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(new RenamerOptions { FilenameTemplate = "$title" });
-        ((IStatefulExtension)ext).SetStore(store);
-        return (ext, store);
-    }
+    // Pins a stable title-only template so seeded (height-less) rows render a deterministic name,
+    // independent of the shipped default template.
+    private static RenamerOptions TitleOptions => new() { FilenameTemplate = "$title" };
 
-    // Wires the extension's captured seams from a DI provider whose DbContext registration is scoped
-    // over conn, so the job body's own scope resolves a context over the same database the test
-    // seeded. The scan job never touches IEventBus, but InitializeAsync requires both seams to be
-    // resolvable.
-    private static async Task InitializeOverSharedConnectionAsync(Renamer ext, SqliteConnection conn)
-    {
-        var services = new ServiceCollection();
-        services.AddScoped<DbContext>(_ =>
-        {
-            var options = new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options;
-            return new CoveContext(options, principalAccessor: null);
-        });
-        services.AddSingleton<IEventBus>(new CapturingEventBus());
-        services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
-        var provider = services.BuildServiceProvider();
-        await ext.InitializeAsync(provider);
-    }
+    private static Task<(RenamerHost ext, FakeStore store)> NewExtensionAsync() =>
+        ExtensionHarness.CreateUninitializedAsync(TitleOptions);
+
+    // For a test that runs the job, which opens scopes of its own over the database the test seeded.
+    private static Task<(RenamerHost ext, FakeStore store)> NewExtensionOverAsync(
+        DbContext db, IAuthorizationService? authorization = null) =>
+        ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db), TitleOptions,
+            authorization: authorization ?? new RecordingAuthorizationService());
 
     // The caller the enqueue would have snapshotted, holding exactly the given permissions.
     private static CovePrincipal Caller(params string[] permissions)
@@ -81,218 +62,172 @@ public sealed class ScanLibraryEndpointTests
     [Fact]
     public async Task RunScanLibraryJobAsync_AllKindsReadable_AggregatesEveryFileAcrossAllKinds_AndMutatesNothing()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (_, _, videoFileId1) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films/one", "one.mkv", "One");
-            var (_, _, videoFileId2) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films/two", "two.mkv", "Two");
-            await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
-            await ExecutorTestSeed.SeedAudioAsync(db, "/library/music", "song.mp3", "Song");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, videoFileId1) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films/one", "one.mkv", "One");
+        var (_, _, videoFileId2) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films/two", "two.mkv", "Two");
+        await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
+        await ExecutorTestSeed.SeedAudioAsync(db, "/library/music", "song.mp3", "Song");
 
-            var (beforeVideoName, beforeVideoPath) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId1);
+        var (beforeVideoName, beforeVideoPath) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId1);
 
-            var (ext, store) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
+        var (ext, store) = await NewExtensionOverAsync(db);
 
-            var progress = new FakeJobProgress();
-            var caller = Caller(Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead);
-            await ext.RunScanLibraryJobAsync(
-                caller, [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio], null,
-                RunFor(caller), progress, default);
+        var progress = new FakeJobProgress();
+        var caller = Caller(Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead);
+        await ext.RunScanLibraryJobAsync(
+            caller, [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio], null,
+            RunFor(caller), progress, default);
 
-            var json = await store.GetAsync(Renamer.LastScanSummaryKey);
-            Assert.False(string.IsNullOrEmpty(json));
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
+        Assert.False(string.IsNullOrEmpty(json));
 
-            var summary = JsonSerializer.Deserialize<ScanSummary>(json!, PreviewContracts.PreviewResponseJsonOptions)!;
+        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, JsonSerializerOptions.Web)!;
 
-            // Per kind, not flat - that split is what lets the readback drop a kind the caller cannot see.
-            Assert.Equal(
-                [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
-                summary.Kinds.Select(k => k.Kind).ToHashSet());
-            Assert.Equal(4, summary.Kinds.Sum(k => k.Files));
-            Assert.Equal(4, summary.Kinds.Sum(k => k.Entities));
-            Assert.All(summary.Kinds, k => Assert.Equal(k.Files, k.StatusCounts.Sum(c => c.Count)));
+        // Per kind, not flat - that split is what lets the readback drop a kind the caller cannot see.
+        Assert.Equal(
+            [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
+            summary.Kinds.Select(k => k.Kind).ToHashSet());
+        Assert.Equal(4, summary.Kinds.Sum(k => k.StatusCounts.Sum(c => c.Count)));
 
-            var principal = FakePrincipalAccessor.WithPermissions(
-                Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead);
-            var page = await ReadRowsAsync(ext, principal);
-            Assert.Equal(4, page.Rows.Count);
-            Assert.Contains(videoFileId1, page.Rows.Select(r => r.FileId));
-            Assert.Contains(videoFileId2, page.Rows.Select(r => r.FileId));
-            Assert.Equal(
-                [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
-                page.Rows.Select(r => r.Kind).ToHashSet());
-            Assert.Null(page.Next);
+        var principal = FakePrincipalAccessor.WithPermissions(
+            Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead);
+        var page = await ReadRowsAsync(ext, principal);
+        Assert.Equal(4, page.Rows.Count);
+        Assert.Contains(videoFileId1, page.Rows.Select(r => r.FileId));
+        Assert.Contains(videoFileId2, page.Rows.Select(r => r.FileId));
+        Assert.Equal(
+            [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
+            page.Rows.Select(r => r.Kind).ToHashSet());
+        Assert.Null(page.Next);
 
-            var (afterVideoName, afterVideoPath) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId1);
-            Assert.Equal(beforeVideoName, afterVideoName);
-            Assert.Equal(beforeVideoPath, afterVideoPath);
+        var (afterVideoName, afterVideoPath) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId1);
+        Assert.Equal(beforeVideoName, afterVideoName);
+        Assert.Equal(beforeVideoPath, afterVideoPath);
 
-            // The scan reports progress as it plans rather than jumping to 1.0 at the end.
-            Assert.Equal(1d, progress.Reports[^1].Percent);
-            Assert.Contains(progress.Reports, r => r.Percent is > 0d and < 1d);
-            Assert.All(progress.Reports, r => Assert.InRange(r.Percent, 0d, 1d));
-            var percents = progress.Reports.Select(r => r.Percent).ToList();
-            Assert.Equal(percents.OrderBy(p => p).ToList(), percents);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        // The scan reports progress as it plans rather than jumping to 1.0 at the end.
+        Assert.Equal(1d, progress.Reports[^1].Percent);
+        Assert.Contains(progress.Reports, r => r.Percent is > 0d and < 1d);
+        Assert.All(progress.Reports, r => Assert.InRange(r.Percent, 0d, 1d));
+        var percents = progress.Reports.Select(r => r.Percent).ToList();
+        Assert.Equal(percents.OrderBy(p => p).ToList(), percents);
     }
 
     [Fact]
-    public async Task RunScanLibraryJobAsync_MissingImagesRead_OmitsImageItems_ButKeepsVideoItems()
+    public async Task ScanLibraryEnqueue_WithoutImagesRead_RunsAJobThatNeverLooksAtTheImage_ButScansTheVideo()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
-            await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
+        await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
 
-            var (ext, store) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
+        var authz = new RecordingAuthorizationService();
+        var (ext, store) = await NewExtensionOverAsync(db, authz);
+        var jobs = new RecordingJobService();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-            var progress = new FakeJobProgress();
-            // Without images.read, only Video is in the captured readable set.
-            var caller = Caller(Permissions.VideosRead);
-            await ext.RunScanLibraryJobAsync(
-                caller, [RenamerFileKind.Video], null, RunFor(caller), progress, default);
+        Assert.Equal(202, StatusOf(ext.ScanLibraryEnqueue(null, principal, jobs)));
+        await jobs.RunTheOnlyJobAsync();
 
-            var json = await store.GetAsync(Renamer.LastScanSummaryKey);
-            var summary = JsonSerializer.Deserialize<ScanSummary>(json!, PreviewContracts.PreviewResponseJsonOptions)!;
+        // The per-entity check would refuse the image too, so the result alone does not show which
+        // kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
-            var kind = Assert.Single(summary.Kinds);
-            Assert.Equal(RenamerFileKind.Video, kind.Kind);
-            Assert.Equal(1, kind.Files);
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
+        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, JsonSerializerOptions.Web)!;
 
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-            var page = await ReadRowsAsync(ext, principal);
-            Assert.Equal(videoFileId, Assert.Single(page.Rows).FileId);
-            Assert.Equal(RenamerFileKind.Video, page.Rows[0].Kind);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var kind = Assert.Single(summary.Kinds);
+        Assert.Equal(RenamerFileKind.Video, kind.Kind);
+        Assert.Equal(1, kind.StatusCounts.Sum(c => c.Count));
+
+        var page = await ReadRowsAsync(ext, principal);
+        Assert.Equal(videoFileId, Assert.Single(page.Rows).FileId);
+        Assert.Equal(RenamerFileKind.Video, page.Rows[0].Kind);
     }
 
     [Fact]
     public async Task ScanLibraryEnqueue_WithAnOptionsBody_RunsAJobThatScansThoseOptions_NotTheSavedOnes()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await ExecutorTestSeed.SeedVideoAsync(db, dir.Root.Replace('\\', '/'), "raw.mkv", "One");
-            File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "video-bytes");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, dir.Root.Replace('\\', '/'), "raw.mkv", "One");
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "video-bytes");
 
-            var (ext, _) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
-            var jobs = new RecordingJobService();
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        var (ext, _) = await NewExtensionOverAsync(db);
+        var jobs = new RecordingJobService();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-            // The saved "$title" renames raw.mkv to One.mkv. The posted template renders the name the
-            // file already has, so only a job that received the body counts it as unchanged.
-            var body = new ScanLibraryRequest(
-                JsonSerializer.Serialize(new RenamerOptions { FilenameTemplate = "raw" }, RenamerOptions.JsonOptions));
-            var accepted = ext.ScanLibraryEnqueue(body, principal, jobs);
-            Assert.Equal(202, StatusOf(accepted));
-            await jobs.RunTheOnlyJobAsync();
+        // The saved "$title" renames raw.mkv to One.mkv. The posted template renders the name the
+        // file already has, so only a job that received the body counts it as unchanged.
+        var body = new ScanLibraryRequest(new RenamerOptions { FilenameTemplate = "raw" });
+        var accepted = ext.ScanLibraryEnqueue(body, principal, jobs);
+        Assert.Equal(202, StatusOf(accepted));
+        await jobs.RunTheOnlyJobAsync();
 
-            var summary = await ReadSummaryAsync(ext, principal, EnqueuedRunId(accepted));
-            Assert.Equal(1, summary.TotalFiles);
-            Assert.Equal(1, summary.NoChange);
-            Assert.Equal(0, summary.WillChange);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var summary = await ReadSummaryAsync(ext, principal, EnqueuedRunId(accepted));
+        Assert.Equal(1, summary.TotalFiles);
+        Assert.Equal(1, summary.NoChange);
     }
 
     [Fact]
     public async Task RunScanLibraryJobAsync_WithOverrideOptions_UsesThemOverSavedOptions()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            // The scan previews the source on disk, so the seeded row needs a real on-disk file - a
-            // gone source would be SkipMissingSource, not the previewed rename this test asserts.
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "one.mkv", "One");
-            File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "video-bytes");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        // The scan previews the source on disk, so the seeded row needs a real on-disk file - a
+        // gone source would be SkipMissingSource, not the previewed rename this test asserts.
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "one.mkv", "One");
+        File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "video-bytes");
 
-            // The saved template is "$title". The override below carries a literal prefix, so a scan
-            // that honors it produces a different new name than a scan of the saved options would.
-            var (ext, _) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
+        // The saved template is "$title". The override below carries a literal prefix, so a scan
+        // that honors it produces a different new name than a scan of the saved options would.
+        var (ext, _) = await NewExtensionOverAsync(db);
 
-            var overrideOptions = new RenamerOptions { FilenameTemplate = "DRYRUN - $title" };
+        var overrideOptions = new RenamerOptions { FilenameTemplate = "DRYRUN - $title" };
 
-            var progress = new FakeJobProgress();
-            var caller = Caller(Permissions.VideosRead);
-            await ext.RunScanLibraryJobAsync(
-                caller, [RenamerFileKind.Video], overrideOptions, RunFor(caller), progress, default);
+        var progress = new FakeJobProgress();
+        var caller = Caller(Permissions.VideosRead);
+        await ext.RunScanLibraryJobAsync(
+            caller, [RenamerFileKind.Video], overrideOptions, RunFor(caller), progress, default);
 
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-            var summary = await ReadSummaryAsync(ext, principal);
-            Assert.Equal(1, summary.WillChange);
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        var summary = await ReadSummaryAsync(ext, principal);
+        Assert.Equal(1, summary.WillChange);
 
-            // The page plans with the options the caller sends, so passing the same override reproduces
-            // the scanned name: the literal prefix proves the unsaved options were previewed, not "$title".
-            var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
-                Options: JsonSerializer.Serialize(overrideOptions, RenamerOptions.JsonOptions),
-                Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
-            var row = Assert.Single(page.Rows);
-            Assert.Equal(videoFileId, row.FileId);
-            Assert.Contains("DRYRUN - One", row.NewFullPath, StringComparison.Ordinal);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        // The page plans with the options the caller sends, so passing the same override reproduces
+        // the scanned name: the literal prefix proves the unsaved options were previewed, not "$title".
+        var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
+            Options: overrideOptions,
+            Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
+        var row = Assert.Single(page.Rows);
+        Assert.Equal(videoFileId, row.FileId);
+        Assert.Contains("DRYRUN - One", row.NewFullPath, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task ScanRowsAsync_KindTurnedOff_ServesNoRowsForIt()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
+        await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
+
+        var (ext, _) = await NewExtensionOverAsync(db);
+
+        var options = new RenamerOptions
         {
-            await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
-            await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
+            Kinds = { [RenamerFileKind.Video] = new KindOptions { Enabled = false } },
+        };
 
-            var (ext, _) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
+        var principal = FakePrincipalAccessor.WithPermissions(
+            Permissions.VideosRead, Permissions.ImagesRead);
+        var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
+            Options: options,
+            Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
 
-            var options = new RenamerOptions
-            {
-                Kinds = { [RenamerFileKind.Video] = new KindOptions { Enabled = false } },
-            };
-
-            var principal = FakePrincipalAccessor.WithPermissions(
-                Permissions.VideosRead, Permissions.ImagesRead);
-            var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
-                Options: JsonSerializer.Serialize(options, RenamerOptions.JsonOptions),
-                Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
-
-            // The summary counts a kind that is off as unscanned, so a table that still lists its items
-            // as gated skips contradicts the figures printed beside it, and reaching those rows spends
-            // the request's entity budget on a kind nobody asked about.
-            Assert.DoesNotContain(RenamerFileKind.Video, page.Rows.Select(r => r.Kind));
-            Assert.Equal([RenamerFileKind.Image], page.Rows.Select(r => r.Kind).Distinct());
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        // The summary counts a kind that is off as unscanned, so a table that still lists its items
+        // as gated skips contradicts the figures printed beside it, and reaching those rows spends
+        // the request's entity budget on a kind nobody asked about.
+        Assert.DoesNotContain(RenamerFileKind.Video, page.Rows.Select(r => r.Kind));
+        Assert.Equal([RenamerFileKind.Image], page.Rows.Select(r => r.Kind).Distinct());
     }
 
     [Fact]
@@ -307,7 +242,7 @@ public sealed class ScanLibraryEndpointTests
     }
 
     private static async Task<ScanSummaryView> ReadSummaryAsync(
-        Renamer ext, ICurrentPrincipalAccessor principal, string runId = RunId)
+        RenamerHost ext, ICurrentPrincipalAccessor principal, string runId = RunId)
     {
         var result = await ext.ScanLibraryResultAsync(runId, principal, default);
         return Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!;
@@ -319,7 +254,7 @@ public sealed class ScanLibraryEndpointTests
             Assert.IsType<IValueHttpResult>(Unwrap(accepted), exactMatch: false).Value).RunId;
 
     private static async Task<ScanRowsPage> ReadRowsAsync(
-        Renamer ext, ICurrentPrincipalAccessor principal,
+        RenamerHost ext, ICurrentPrincipalAccessor principal,
         ScanRowsRequest? body = null)
     {
         var result = await ext.ScanRowsAsync(body, principal, default);
@@ -329,12 +264,8 @@ public sealed class ScanLibraryEndpointTests
     // A one-kind aggregate whose per-status counts are the only thing the readback merges.
     private static ScanKindSummary MakeKind(
         RenamerFileKind kind, int files, RenamerStatus status) =>
-        new(kind, Entities: files, Files: files,
-            StatusCounts: [.. Enum.GetValues<RenamerStatus>()
-                .Select(s => new ScanStatusCount(s, s == status ? files : 0))],
-            BlastRadius: new PreviewSummary(
-                files, files, 0, 0, [], ConfirmLevel.Light, InFlightPathOverflowCount: 0),
-            VolumePairsTruncated: false);
+        new(kind, [.. Enum.GetValues<RenamerStatus>()
+            .Select(s => new ScanStatusCount(s, s == status ? files : 0))]);
 
     // Stores an aggregate as the run these tests read back, owned by the principal they read it as.
     private static Task StoreSummaryAsync(
@@ -344,12 +275,10 @@ public sealed class ScanLibraryEndpointTests
     private static Task StoreSummaryAsAsync(
         FakeStore store, ScanRun run, params ScanKindSummary[] kinds)
         => store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
-                new ScanSummary(
-                    ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey,
-                    42L, kinds),
-                PreviewContracts.PreviewResponseJsonOptions));
+                new ScanSummary(ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey, kinds),
+                JsonSerializerOptions.Web));
 
     [Fact]
     public async Task ScanLibraryResultAsync_VideoOnlyCaller_ReturnsOnlyVideoFigures_NotImageOrAudio()
@@ -362,30 +291,26 @@ public sealed class ScanLibraryEndpointTests
 
         var view = await ReadSummaryAsync(ext, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        Assert.Equal([RenamerFileKind.Video], view.Kinds);
         Assert.Equal(3, view.TotalFiles);
         Assert.Equal(3, view.WillChange);
         Assert.Equal(0, view.NoChange);
     }
 
     [Fact]
-    public async Task ScanLibraryResultAsync_AllKindReader_SeesEveryKindsFigures_MergedIntoBuckets()
+    public async Task ScanLibraryResultAsync_AllKindReader_SeesEveryKindsFigures_Summed()
     {
         var (ext, store) = await NewExtensionAsync();
         await StoreSummaryAsync(store,
             MakeKind(RenamerFileKind.Video, 3, RenamerStatus.Rename),
             MakeKind(RenamerFileKind.Image, 5, RenamerStatus.SkipGated),
-            MakeKind(RenamerFileKind.Audio, 7, RenamerStatus.NoOp));
+            MakeKind(RenamerFileKind.Audio, 7, RenamerStatus.Rename));
 
         var view = await ReadSummaryAsync(ext, FakePrincipalAccessor.WithPermissions(
             Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead));
 
         Assert.Equal(15, view.TotalFiles);
-        Assert.Equal(3, view.WillChange);
+        Assert.Equal(10, view.WillChange);
         Assert.Equal(5, view.Attention);
-        Assert.Equal(7, view.NoChange);
-        Assert.Equal(view.TotalFiles, view.StatusCounts.Sum(c => c.Count));
-        Assert.Equal(42L, view.CompletedAtUtcTicks);
     }
 
     [Fact]
@@ -431,17 +356,17 @@ public sealed class ScanLibraryEndpointTests
     {
         var (ext, store) = await NewExtensionAsync();
 
-        await store.SetAsync(Renamer.LastScanSummaryKey, "{not json");
+        await store.SetAsync(RunSummaryStore.ScanKey, "{not json");
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(
             RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default)));
 
         await store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 new ScanSummary(
                     ScanSummary.CurrentSchemaVersion + 1, RunId,
-                    JobOwner.FromPrincipal(Caller())?.Key, 0L, []),
-                PreviewContracts.PreviewResponseJsonOptions));
+                    JobOwner.FromPrincipal(Caller())?.Key, []),
+                JsonSerializerOptions.Web));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(
             RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default)));
     }
@@ -454,84 +379,48 @@ public sealed class ScanLibraryEndpointTests
         var run = RunFor(Caller());
         string current = JsonSerializer.Serialize(
             new ScanSummary(
-                ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey, 42L,
+                ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey,
                 [MakeKind(RenamerFileKind.Video, 3, RenamerStatus.Rename)]),
-            PreviewContracts.PreviewResponseJsonOptions);
-        await store.SetAsync(Renamer.LastScanSummaryKey, current);
+            JsonSerializerOptions.Web);
+        await store.SetAsync(RunSummaryStore.ScanKey, current);
         Assert.IsNotType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
 
         Assert.Contains("\"rename\"", current);
-        await store.SetAsync(Renamer.LastScanSummaryKey, current.Replace("\"rename\"", "\"renamer\""));
+        await store.SetAsync(RunSummaryStore.ScanKey, current.Replace("\"rename\"", "\"renamer\""));
 
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
     }
 
-    // These two cases assert the code and not only the 400. The route answers two different 400s and
-    // the panel reads the code to decide what it says, so a status alone would survive either branch
-    // collapsing into the other.
-    [Fact]
-    public async Task ScanRowsAsync_UnknownKind_RefusesAsUnsupportedEntityType()
+    // A dry run of settings the server could not read must not fall back to the saved ones: its rows
+    // would describe a rename the user did not ask about.
+    [Theory]
+    [InlineData("scan-library", """{ "options": "{not json" }""")]
+    [InlineData("scan-rows", """{ "options": "{not json" }""")]
+    [InlineData("scan-rows", """{ "options": { "case": "nonsense" } }""")]
+    [InlineData("scan-rows", """{ "kind": "gallery" }""")]
+    [InlineData("scan-rows", """{ "bucket": "nonsense" }""")]
+    public async Task ABodyThatNamesNoKnownValue_IsRefused_AndStartsNothing(string route, string body)
     {
-        var (ext, _) = await NewExtensionAsync();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var host = await TransportHost.BootAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // A null bucket parses as "no filter", so this request reaches the kind check.
-        var result = await ext.ScanRowsAsync(
-            new ScanRowsRequest(null, "gallery", null, null, null, null),
-            principal, default);
-
-        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(host, route, body)).StatusCode);
+        Assert.Equal(0, host.EnqueuedJobs);
     }
 
-    [Fact]
-    public async Task ScanRowsAsync_UnknownBucket_RefusesAsUnsupportedBucket()
+    // The panel sends the wire spelling, and the stored settings hold the member names.
+    [Theory]
+    [InlineData("""{ "options": { "case": "lower", "kinds": { "video": { "enabled": true } } }, "kind": "video", "bucket": "willChange" }""")]
+    [InlineData("""{ "Options": { "Case": "Lower", "Kinds": { "Video": { "Enabled": true } } }, "Kind": "Video", "Bucket": "WillChange" }""")]
+    public async Task ScanRows_BindsTheSettingsInEitherSpelling(string body)
     {
-        var (ext, _) = await NewExtensionAsync();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var host = await TransportHost.BootAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // The bucket is read before the kind, so a request naming no kind still stops here.
-        var result = await ext.ScanRowsAsync(
-            new ScanRowsRequest(null, null, null, null, null, "nonsense"),
-            principal, default);
-
-        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-        Assert.Equal("UNSUPPORTED_BUCKET", bad.Problem.Code);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(host, "scan-rows", body)).StatusCode);
     }
 
-    [Fact]
-    public async Task ScanLibraryResultAsync_AfterJobCompletes_ReturnsTheExactAggregate()
-    {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (_, entityId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
-
-            var (ext, _) = await NewExtensionAsync();
-            await InitializeOverSharedConnectionAsync(ext, conn);
-
-            var progress = new FakeJobProgress();
-            var caller = Caller(Permissions.VideosRead);
-            await ext.RunScanLibraryJobAsync(
-                caller, [RenamerFileKind.Video], null, RunFor(caller), progress, default);
-
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-            var view = await ReadSummaryAsync(ext, principal);
-
-            Assert.Equal(1, view.TotalFiles);
-            Assert.Equal(1, view.TotalEntities);
-            Assert.Equal([RenamerFileKind.Video], view.Kinds);
-            Assert.Equal(view.TotalFiles, view.StatusCounts.Sum(c => c.Count));
-
-            var row = Assert.Single((await ReadRowsAsync(ext, principal)).Rows);
-            Assert.Equal(fileId, row.FileId);
-            Assert.Equal(entityId, row.EntityId);
-            Assert.Equal(RenamerFileKind.Video, row.Kind);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
-    }
+    private static Task<HttpResponseMessage> PostAsync(TransportHost host, string route, string body)
+        => host.Client.PostAsync(
+            $"{TransportHost.BaseRoute}/{route}", new StringContent(body, Encoding.UTF8, "application/json"));
 }

@@ -50,4 +50,5 @@ Before                              After
   account can do everything. Any other account needs these permissions:
   - To open the Renamer page and change its settings: `extensions.configure`.
   - To preview a kind: `videos.read`, `images.read`, `audios.read` or `texts.read`.
-  - To rename a kind and undo it: `videos.write`, `images.write`, `audios.write` or `texts.write`.
+  - To rename a kind: `videos.write`, `images.write`, `audios.write` or `texts.write`.
+  - To undo a rename: both permissions, for each kind in that rename.

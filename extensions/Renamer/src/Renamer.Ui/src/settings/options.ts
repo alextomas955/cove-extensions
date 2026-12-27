@@ -104,10 +104,7 @@ const sameFolderKey = (path: string) => {
  * one is the string the endpoint gave, so folding case would be this panel inventing a second
  * opinion about when two paths name one folder, on a host whose case rule it cannot see.
  */
-export function chosenLibraryPath(
-  root: string,
-  libraryPaths: readonly string[],
-): string | undefined {
+function chosenLibraryPath(root: string, libraryPaths: readonly string[]): string | undefined {
   const wanted = sameFolderKey(root);
   return libraryPaths.find((path) => sameFolderKey(path) === wanted);
 }

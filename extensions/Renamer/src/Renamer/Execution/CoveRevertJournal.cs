@@ -3,7 +3,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Renamer.Execution;
 
 // The revert journal over Cove's own database: the one class that reads and writes the
-// extension-owned journal tables.
+// extension-owned journal tables. It speaks in the records of RevertRecords.cs, never an EF type.
+//
+// A row exists exactly while its file still needs restoring, so there is no per-row status to
+// disagree with the row's own presence. The per-batch counters carry the totals the panel reports.
 //
 // The dependency is the base DbContext because Cove.Data, where CoveContext lives, is not referenced
 // by this project. The host registers its context resolvable as DbContext, and the journal's entity
@@ -13,8 +16,17 @@ namespace Renamer.Execution;
 // because the sequence number that half-identifies a row is minted per instance. A DbContext is not
 // thread-safe and Cove disables EF's thread-safety checks, so concurrent writes through one context
 // corrupt silently instead of throwing. The write gate serializes them.
-public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
+public sealed class CoveRevertJournal : IAsyncDisposable
 {
+    /// <summary>The batch cursor an operation's first <see cref="ReadNextBatchAsync"/> call passes.</summary>
+    /// <remarks>
+    /// No real batch's timestamp reaches <see cref="long.MaxValue"/>, so the first call admits every
+    /// batch the operation has.
+    /// </remarks>
+    public const long FirstBatchTicks = long.MaxValue;
+
+    public const string FirstBatchRunId = "~";
+
     // A read granularity, not a ceiling on what an undo restores: the run pages until a page comes back
     // empty, so the whole batch comes back however many pages that takes.
     public const int DefaultPageSize = 500;
@@ -66,6 +78,16 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
 
     public CoveRevertJournal(DbContext db) => _db = db;
 
+    /// <summary>
+    /// Opens a batch, recording its run id, the operation it belongs to, its entity kind and the
+    /// moment it opened, with all three counters at zero.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="nowUtc"/> is the caller's clock, read back much later to decide whether the
+    /// batch is still within its retention window. The original count accrues one per
+    /// <see cref="AppendAsync"/>, so a batch that stops early records what it journalled. A
+    /// whole-library rename opens one batch per kind, which is why an undo acts on the operation.
+    /// </remarks>
     public async Task BeginBatchAsync(
         string runId, string operationId, RenamerFileKind kind, DateTime nowUtc,
         CancellationToken ct = default)
@@ -105,6 +127,10 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>Appends one restorable file to <paramref name="row"/>'s batch and counts it on that batch.</summary>
+    /// <remarks>
+    /// The sequence number is assigned here; <see cref="RevertRow.Seq"/> on the argument is ignored.
+    /// </remarks>
     public async Task AppendAsync(RevertRow row, CancellationToken ct = default)
     {
         await _writes.WaitAsync(ct);
@@ -133,6 +159,16 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The operation an undo would act on: the newest operation that still has rows to restore, or,
+    /// when none has any, the newest operation there is. Null when no batch is left, which is also the
+    /// state once retention has swept them all.
+    /// </summary>
+    /// <remarks>
+    /// Both the undo endpoint and the panel's summary endpoint call this, so the sentence the panel
+    /// renders and the work the button does come from one value. The fallback to a spent operation
+    /// is what lets the panel still describe it, and a further undo over it is a clean no-op.
+    /// </remarks>
     public async Task<RevertOperationSummary?> ReadUndoTargetAsync(CancellationToken ct = default)
     {
         await _writes.WaitAsync(ct);
@@ -192,6 +228,17 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The next batch of <paramref name="operationId"/> that still holds rows, strictly older than
+    /// the (<paramref name="beforeOpenedAtTicks"/>, <paramref name="beforeRunId"/>) cursor. Null when
+    /// the operation has no such batch left.
+    /// </summary>
+    /// <remarks>
+    /// A keyset cursor, not a set of batches already seen: a row that failed for a reason the world
+    /// can clear stays in the journal, so without a cursor the loop would offer its batch forever.
+    /// Newest-first for the reason <see cref="ReadBatchPageAsync"/> gives. The first call passes
+    /// <see cref="FirstBatchTicks"/> and <see cref="FirstBatchRunId"/>.
+    /// </remarks>
     public async Task<RevertBatchSummary?> ReadNextBatchAsync(
         string operationId, long beforeOpenedAtTicks, string beforeRunId, CancellationToken ct = default)
     {
@@ -222,6 +269,11 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>The distinct entity kinds <paramref name="operationId"/>'s batches name, at most four.</summary>
+    /// <remarks>
+    /// Lets the undo endpoint re-gate on every kind the operation touched before it restores any.
+    /// Bounded by the renamable kinds, so this is the one journal read with no page.
+    /// </remarks>
     public async Task<IReadOnlyList<RenamerFileKind>> ReadOperationKindsAsync(
         string operationId, CancellationToken ct = default)
     {
@@ -244,6 +296,18 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// At most <paramref name="limit"/> of <paramref name="runId"/>'s rows whose sequence is strictly
+    /// below <paramref name="belowSeq"/>, newest-first. Empty when the batch has no such row left.
+    /// </summary>
+    /// <remarks>
+    /// No read returns a whole batch, so an undo holds one page at a time: pass
+    /// <see cref="long.MaxValue"/> first, then the lowest sequence the previous page returned. The
+    /// cursor is a keyset because rows are deleted as they restore, and an offset over a shrinking
+    /// table silently skips work. Newest-first is a correctness requirement that must hold across a
+    /// page boundary: one run can rename A to B and then B to C, and reversing in reverse-append
+    /// order is what frees each slot before the next row needs it.
+    /// </remarks>
     public async Task<IReadOnlyList<RevertRow>> ReadBatchPageAsync(
         string runId, long belowSeq, int limit, CancellationToken ct = default)
     {
@@ -267,6 +331,16 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Retires one row: removes it, and counts it on its batch as restored, or as unrestorable when
+    /// <paramref name="unrestorable"/> is set.
+    /// </summary>
+    /// <remarks>
+    /// The row goes away either way: a file that can never be restored must stop being offered as
+    /// pending work, or its batch never reaches spent and the panel keeps promising an undo that
+    /// cannot complete. The flag only chooses which counter moves. Retiring a row that is already
+    /// gone does nothing, so a retried undo is safe.
+    /// </remarks>
     public async Task DeleteRowAsync(
         string runId, long seq, bool unrestorable, CancellationToken ct = default)
     {
@@ -308,6 +382,11 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
         }
     }
 
+    /// <summary>Drops every batch whose retention window closed before <paramref name="nowUtc"/>, rows and all.</summary>
+    /// <remarks>
+    /// A batch expires whole. Half a batch surviving would leave a later undo silently partial, with
+    /// nothing to say so.
+    /// </remarks>
     public async Task PurgeExpiredAsync(DateTime nowUtc, CancellationToken ct = default)
     {
         await _writes.WaitAsync(ct);
@@ -395,8 +474,9 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
     // This column is written from a renamable kind by this extension alone, so a value that is not one
     // is corrupt state and not input to tolerate. Undo re-gates on the kind the batch names, so a
     // tolerant read that fell back to a default kind would undo a row under the wrong permission.
+    // TryParse also accepts a number that names no kind, which is why the result is checked.
     private static RenamerFileKind ParseKind(string stored) =>
-        Enum.TryParse<RenamerFileKind>(stored, out var kind) && RenamableKinds.Includes(kind)
+        Enum.TryParse<RenamerFileKind>(stored, out var kind) && Enum.IsDefined(kind)
             ? kind
             : throw new InvalidOperationException(
                 $"revert batch names entity kind '{stored}', which this extension does not rename");

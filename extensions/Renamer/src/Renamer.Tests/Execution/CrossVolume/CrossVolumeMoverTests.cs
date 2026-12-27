@@ -129,6 +129,20 @@ public sealed class CrossVolumeMoverTests
     };
 
     [Fact]
+    public async Task AMoveThatFailsForAnotherReasonThanALock_IsNotReportedAsAFileInUse()
+    {
+        using var dir = new TempDir();
+
+        var result = await new CrossVolumeMover().MoveAsync(
+            Path.Combine(dir.Root, "gone.mkv"), Path.Combine(dir.Root, "Renamed.mkv"), sidecars: null,
+            CancellationToken.None);
+
+        Assert.False(result.Moved);
+        Assert.StartsWith("the file could not be moved: ", result.Reason);
+        Assert.DoesNotContain("in-use", result.Reason);
+    }
+
+    [Fact]
     public async Task LockedSource_Skipped_NotThrown_SourceIntact()
     {
         using var dir = new TempDir();

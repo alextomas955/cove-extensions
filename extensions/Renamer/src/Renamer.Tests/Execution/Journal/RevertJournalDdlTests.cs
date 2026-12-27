@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
@@ -10,15 +9,13 @@ public sealed class RevertJournalDdlTests
     [Fact]
     public async Task TheShippedMigration_CreatesBothTablesAndTheIndex()
     {
-        var (db, conn) = CoveContextFactory.CreateSqliteContextWithoutSchema();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = CoveContextFactory.CreateSqliteContextWithoutSchema();
 
-        Assert.Empty(await ObjectNamesAsync(conn));
+        Assert.Empty(await ObjectNamesAsync(db));
 
         await db.Database.ExecuteSqlRawAsync(RevertJournalSchema.Migration001UpSql);
 
-        var created = await ObjectNamesAsync(conn);
+        var created = await ObjectNamesAsync(db);
         Assert.Contains("renamer_revert_batches", created);
         Assert.Contains("renamer_revert_rows", created);
         Assert.Contains("ix_renamer_revert_rows_run", created);
@@ -31,14 +28,12 @@ public sealed class RevertJournalDdlTests
         // nothing removes the receipt, while a restored database can carry the tables with none. A
         // second application therefore has to be harmless, and its failure would only be a host log
         // line, which is the silence these cases exist to close.
-        var (db, conn) = CoveContextFactory.CreateSqliteContextWithoutSchema();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = CoveContextFactory.CreateSqliteContextWithoutSchema();
 
         await db.Database.ExecuteSqlRawAsync(RevertJournalSchema.Migration001UpSql);
         await db.Database.ExecuteSqlRawAsync(RevertJournalSchema.Migration001UpSql);
 
-        var after = await ObjectNamesAsync(conn);
+        var after = await ObjectNamesAsync(db);
         Assert.Contains("renamer_revert_batches", after);
         Assert.Contains("renamer_revert_rows", after);
     }
@@ -46,9 +41,7 @@ public sealed class RevertJournalDdlTests
     [Fact]
     public async Task ARowWrittenThroughTheRealEntity_RoundTripsOverTheMigratedSchema()
     {
-        var (db, conn) = CoveContextFactory.CreateSqliteContextWithoutSchema();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = CoveContextFactory.CreateSqliteContextWithoutSchema();
 
         await ApplyShippedMigrationsAsync(db);
 
@@ -78,9 +71,7 @@ public sealed class RevertJournalDdlTests
         // Written through raw SQL that names only the required columns, so what comes back is the
         // schema's defaults rather than values the entity supplied - the two are indistinguishable
         // when the entity writes every column.
-        var (db, conn) = CoveContextFactory.CreateSqliteContextWithoutSchema();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = CoveContextFactory.CreateSqliteContextWithoutSchema();
 
         await ApplyShippedMigrationsAsync(db);
         await db.Database.ExecuteSqlRawAsync(
@@ -99,18 +90,8 @@ public sealed class RevertJournalDdlTests
 
     private static Task ApplyShippedMigrationsAsync(DbContext db) => SqliteJournalSchema.CreateAsync(db);
 
-    private static async Task<List<string>> ObjectNamesAsync(SqliteConnection conn)
-    {
-        await using var command = conn.CreateCommand();
-        command.CommandText = "SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'";
-
-        var names = new List<string>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            names.Add(reader.GetString(0));
-        }
-
-        return names;
-    }
+    private static Task<List<string>> ObjectNamesAsync(DbContext db) =>
+        db.Database
+            .SqlQuery<string>($"SELECT name AS Value FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")
+            .ToListAsync();
 }

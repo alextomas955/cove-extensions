@@ -1,4 +1,3 @@
-using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -37,18 +36,12 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
         return conn;
     }
 
+    public DbContext NewContext() => CoveContextFactory.NewContext(OpenConnection(), contextOwnsConnection: true);
+
     // Every context a run resolves has to carry the same interceptor, because the work being
     // counted is spread over the per-worker scopes.
-    public DbContext NewContext(IInterceptor? interceptor = null)
-    {
-        var builder = new DbContextOptionsBuilder<CoveContext>().UseSqlite(OpenConnection());
-        if (interceptor is not null)
-        {
-            builder = builder.AddInterceptors(interceptor);
-        }
-
-        return new CoveContext(builder.Options, principalAccessor: null);
-    }
+    public DbContext NewContext(IInterceptor interceptor) =>
+        CoveContextFactory.NewContext(OpenConnection(), interceptor: interceptor, contextOwnsConnection: true);
 
     public static async Task<SharedCacheSqlite> CreateAsync()
     {
@@ -58,8 +51,7 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
         var keepAlive = CoveContextFactory.CreateConnection(cs);
         await keepAlive.OpenAsync();
 
-        var seedOptions = new DbContextOptionsBuilder<CoveContext>().UseSqlite(keepAlive).Options;
-        await using (var seed = new CoveContext(seedOptions, principalAccessor: null))
+        await using (var seed = CoveContextFactory.NewContext(keepAlive))
         {
             await seed.Database.EnsureCreatedAsync();
         }

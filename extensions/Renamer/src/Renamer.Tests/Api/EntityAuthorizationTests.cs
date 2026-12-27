@@ -3,12 +3,10 @@ using System.Text.Json.Serialization;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Logging.Abstractions;
-using Renamer.Api;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -47,8 +45,8 @@ public sealed class EntityAuthorizationTests
         return accessor;
     }
 
-    private static int EntitiesIn(IResult result) =>
-        Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!.TotalEntities;
+    private static int FilesIn(IResult result) =>
+        Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!.TotalFiles;
 
     [Fact]
     public async Task RenamerEnqueue_OneUnwritableId_Returns403_AndEnqueuesNothing()
@@ -102,17 +100,9 @@ public sealed class EntityAuthorizationTests
         Assert.Empty(authz.Asked);
     }
 
-    private static async Task<(Renamer Ext, FakeStore Store)> LoadedExtensionAsync(
-        LibraryDatabase library)
-    {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-        return (ext, store);
-    }
+    private static Task<(RenamerHost Ext, FakeStore Store)> LoadedExtensionAsync(LibraryDatabase library) =>
+        ExtensionHarness.CreateOverAsync(
+            library.HostServices(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
     // Seeds two single-file videos in one folder with real bytes, and returns their entity ids.
     private static async Task<(int First, int Second)> SeedTwoVideosAsync(LibraryDatabase library, TempDir dir)
@@ -210,11 +200,11 @@ public sealed class EntityAuthorizationTests
         await ext.RunScanLibraryJobAsync(
             caller, [RenamerFileKind.Video], null, RunFor(caller), new FakeJobProgress(), default);
 
-        var json = await store.GetAsync(Renamer.LastScanSummaryKey);
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
         var summary = JsonSerializer.Deserialize<ScanSummary>(json!, EnumJson)!;
 
         var kind = Assert.Single(summary.Kinds);
-        Assert.Equal(1, kind.Entities);
+        Assert.Equal(1, kind.StatusCounts.Sum(c => c.Count));
 
         Assert.NotEmpty(library.Authorization.Asked);
         Assert.All(
@@ -239,7 +229,7 @@ public sealed class EntityAuthorizationTests
         await ext.RunScanLibraryJobAsync(
             wide, [RenamerFileKind.Video], null, RunFor(wide), new FakeJobProgress(), default);
 
-        Assert.Equal(2, EntitiesIn(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
+        Assert.Equal(2, FilesIn(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
 
         // The same run id scanned by the narrower caller reaches one video, not two, and overwrites the
@@ -249,7 +239,7 @@ public sealed class EntityAuthorizationTests
             narrow.Current, [RenamerFileKind.Video], null, RunFor(narrow.Current), new FakeJobProgress(),
             default);
 
-        Assert.Equal(1, EntitiesIn(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
+        Assert.Equal(1, FilesIn(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
     }
 }

@@ -12,9 +12,10 @@ import { useCallback } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
+import type { RenamerOptions } from "../options";
 import type { ScanCursor, ScanRow, ScanRowsPage } from "../../wire";
 import { renamerGetScanRows } from "../../wire";
-import { bucketWireValue, walkKey, type DryRunFilter } from "./dryRunLogic";
+import { walkKey, type DryRunFilter } from "./dryRunLogic";
 
 interface UseScanRows {
   rows: ScanRow[];
@@ -22,11 +23,6 @@ interface UseScanRows {
   loadMore: () => void;
   loading: boolean;
   complete: boolean;
-  /**
-   * The last page stopped on the server's per-request entity budget. More of the library is
-   * unexamined - asking again continues the search. It is not "no more results".
-   */
-  budgetExhausted: boolean;
   /** Entities the server has planned across this walk, which is what the budget is spent on. */
   examined: number;
   /**
@@ -38,12 +34,12 @@ interface UseScanRows {
 }
 
 /**
- * @param optionsBlob The stringified options the scan was enqueued with, captured once at modal open.
+ * @param options The options the scan was enqueued with, captured once at modal open.
  * @param enabled False until the scan job completes; no page is requested before there is a scan.
  * @param query The path search, sent verbatim; the server owns the matching rules.
  */
 export function useScanRows(
-  optionsBlob: string,
+  options: RenamerOptions,
   enabled: boolean,
   query: string,
   bucket: DryRunFilter,
@@ -51,7 +47,7 @@ export function useScanRows(
   const walk = useInfiniteQuery({
     // Hand-written because the generator emits a query key only for a GET. This walk reads through
     // a POST, which carries its cursor in the body, so there is no generated key to build on.
-    queryKey: ["renamer", "scan-rows", walkKey(query, bucket), optionsBlob],
+    queryKey: ["renamer", "scan-rows", walkKey(query, bucket), options],
     enabled,
     initialPageParam: null as ScanCursor | null,
     // The walk is an infinite query over a POST, which carries its cursor in the body, so the
@@ -60,12 +56,12 @@ export function useScanRows(
       const { data } = await renamerGetScanRows({
         throwOnError: true,
         body: {
-          options: optionsBlob,
+          options,
           kind: pageParam?.kind ?? null,
           afterEntityId: pageParam?.afterEntityId ?? null,
           take: null,
           query,
-          bucket: bucketWireValue(bucket),
+          bucket,
         },
         signal,
       });
@@ -98,7 +94,6 @@ export function useScanRows(
     // Before the first page lands there is no cursor and no end either, so completeness is only a fact
     // once a page has answered.
     complete: pages !== undefined && !walk.hasNextPage,
-    budgetExhausted: pages?.at(-1)?.budgetExhausted ?? false,
     examined: pages?.reduce((total, page) => total + page.entitiesExamined, 0) ?? 0,
     pagesLoaded: pages?.length ?? 0,
     // The rows already loaded stay: they were served and are still true, and discarding them would

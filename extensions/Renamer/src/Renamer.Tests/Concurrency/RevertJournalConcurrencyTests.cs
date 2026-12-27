@@ -12,9 +12,7 @@ public sealed class RevertJournalConcurrencyTests
     [Fact]
     public async Task ParallelAppendsToOneBatch_EachLandAsTheirOwnRow_WithDistinctSequenceNumbers()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("R-parallel", "R-parallel", RenamerFileKind.Video, Opened);
@@ -55,9 +53,7 @@ public sealed class RevertJournalConcurrencyTests
     [Fact]
     public async Task ConcurrentAppendsAndReads_NeverThrow_AndTheReadsSeeAConsistentBatch()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("R-mixed", "R-mixed", RenamerFileKind.Video, Opened);

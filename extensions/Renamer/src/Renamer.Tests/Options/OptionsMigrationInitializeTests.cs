@@ -21,18 +21,18 @@ public sealed class OptionsMigrationInitializeTests
     {
         var ext = new Renamer();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider(libraryPaths));
+        await ext.InitializeAsync(library.HostServices(libraryPaths).BuildShipped(ext));
         return ext;
     }
 
     // Loads against a database holding the undo journal and nothing else, so the load itself
     // completes and every library read throws. A conversion that reached one is visible as the
     // seam's failure path.
-    private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, IExtensionStore store)
+    private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, FakeStore store)
     {
         var ext = new Renamer();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(db.BuildProvider());
+        await ext.InitializeAsync(db.HostServices().BuildShipped(ext));
     }
 
     private static async Task SeedTagsAsync(LibraryDatabase library, params (int Id, string Name)[] tags)
@@ -100,6 +100,23 @@ public sealed class OptionsMigrationInitializeTests
         Assert.Equal(DramaRoot, (string?)stored["TagDestinations"]!["14"]!["Root"]);
         Assert.Equal("", (string?)stored["TagDestinations"]!["14"]!["Template"]);
         Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
+    }
+
+    [Fact]
+    public async Task AGalleryEntry_InAStampedBlob_IsRemovedSoTheOtherSettingsStillLoad()
+    {
+        await using var library = await LibraryDatabase.CreateAsync();
+        var store = new FakeStore();
+        await store.SetAsync(OptionsStore.Key,
+            """{"FilenameTemplate":"$studio","Kinds":{"gallery":{"Enabled":false},"Text":{"Enabled":false}}}""");
+        await store.SetAsync(OptionsMigration.SchemaKey, "4");
+
+        await LoadAsync(library, store);
+
+        var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        Assert.Equal("$studio", options.FilenameTemplate);
+        Assert.Equal([RenamerFileKind.Text], options.Kinds.Keys);
+        Assert.False(options.IsKindEnabled(RenamerFileKind.Text));
     }
 
     [Fact]
@@ -195,16 +212,16 @@ public sealed class OptionsMigrationInitializeTests
         var store = new FakeStore();
         await store.SetAsync(
             OptionsStore.Key, """{"ExcludeTags":["spoiler","tag-that-no-longer-exists"]}""");
-        var failing = new FailingStampStore(store);
+        store.Writing = key => key == OptionsMigration.SchemaKey
+            ? throw new InvalidOperationException("the stamp write failed")
+            : Task.CompletedTask;
 
         await using var library = await LibraryDatabase.CreateAsync();
         await SeedTagsAsync(library, (13, "spoiler"));
         var log = new CapturingLogger<Renamer>();
         library.Log = log;
 
-        var ext = new Renamer();
-        ((IStatefulExtension)ext).SetStore(failing);
-        await ext.InitializeAsync(library.BuildProvider(DramaRoot));
+        await LoadAsync(library, store, DramaRoot);
 
         Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
         Assert.Contains(log.Entries, e => e.EventId == RuleDroppedEvent);
@@ -241,19 +258,4 @@ public sealed class OptionsMigrationInitializeTests
 
     // The load-time catch that reports a conversion which could not complete.
     private const int MigrationFailedEvent = 1066;
-
-    private sealed class FailingStampStore(IExtensionStore inner) : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default) => inner.GetAsync(key, ct);
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default) =>
-            key == OptionsMigration.SchemaKey
-                ? throw new InvalidOperationException("the stamp write failed")
-                : inner.SetAsync(key, value, ct);
-
-        public Task DeleteAsync(string key, CancellationToken ct = default) => inner.DeleteAsync(key, ct);
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default) =>
-            inner.GetAllAsync(ct);
-    }
 }

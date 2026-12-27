@@ -47,7 +47,7 @@ test("every preset starts the name with the title when the item has no studio, d
     await preset.click();
     const template = await settingsPage.filenameTemplateInput.inputValue();
     const planned = await api.post(`${ROUTE}/scan-rows`, {
-      Options: JSON.stringify({ FilenameTemplate: template }),
+      Options: { FilenameTemplate: template },
       Query: destName,
     });
     expect(planned.json.rows, planned.text).toHaveLength(1);

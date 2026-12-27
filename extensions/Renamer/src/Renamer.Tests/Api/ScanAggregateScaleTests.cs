@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Cove.Plugins;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
@@ -12,24 +12,12 @@ public sealed class ScanAggregateScaleTests
     private const int LargeFixture = 10_000;
 
     // The ceiling the stored blob must stay under, derived from the shape rather than asserted as a
-    // number: per kind, one status entry per RenamerStatus member plus at most
-    // MaxVolumePairsPerKind volume-pair entries, each entry generously allowed this many bytes of
-    // names, digits and JSON punctuation.
+    // number: per kind, one status entry per RenamerStatus member, each entry generously allowed this
+    // many bytes of names, digits and JSON punctuation.
     private const int BytesPerEntry = 160;
 
     private static int Ceiling(int kinds) =>
-        512 + (kinds * BytesPerEntry
-            * (Enum.GetValues<RenamerStatus>().Length + ScanSummary.MaxVolumePairsPerKind + 8));
-
-    // An extension wired with a store and nothing else. The scan core takes its data port as a
-    // parameter and needs neither the scope factory nor the event bus, so InitializeAsync is skipped.
-    private static (Renamer Ext, FakeStore Store) NewExtension()
-    {
-        var ext = RenamerFixture.Create();
-        var store = new FakeStore();
-        ((IStatefulExtension)ext).SetStore(store);
-        return (ext, store);
-    }
+        512 + (kinds * BytesPerEntry * (Enum.GetValues<RenamerStatus>().Length + 1));
 
     // Seeds single-file entities spread evenly across the renamable kinds. Every entity renames in
     // place, so the aggregate's acting counts are the file count.
@@ -66,7 +54,8 @@ public sealed class ScanAggregateScaleTests
     private static async Task<(string Json, ScanSummary Summary, FakeStore Store)> ScanAsync(
         FakeRenamerDataPort port, RenamerOptions? options = null)
     {
-        var (ext, store) = NewExtension();
+        var store = new FakeStore();
+        var ext = ExtensionHarness.CreateUninitialized(store);
         await ext.RunScanCoreAsync(
             port, RenamableKinds.All, options ?? new RenamerOptions { FilenameTemplate = "$title" },
             AllowAll,
@@ -74,9 +63,9 @@ public sealed class ScanAggregateScaleTests
 
         // Read the raw stored string: parsing is exactly what would hide growth, and the byte length
         // is what these cases bound.
-        string json = (await store.GetAsync(Renamer.LastScanSummaryKey))!;
+        string json = (await store.GetAsync(RunSummaryStore.ScanKey))!;
         var summary = JsonSerializer.Deserialize<ScanSummary>(
-            json, PreviewContracts.PreviewResponseJsonOptions)!;
+            json, JsonSerializerOptions.Web)!;
         return (json, summary, store);
     }
 
@@ -97,10 +86,7 @@ public sealed class ScanAggregateScaleTests
     {
         var (_, summary, _) = await ScanAsync(SeedLibrary(LargeFixture));
 
-        Assert.Equal(LargeFixture, summary.Kinds.Sum(k => k.Files));
-        Assert.Equal(LargeFixture, summary.Kinds.Sum(k => k.Entities));
-        Assert.Equal(LargeFixture, summary.Kinds.Sum(int (ScanKindSummary k) => k.StatusCounts.Sum(int (ScanStatusCount c) => c.Count)));
-        Assert.All(summary.Kinds, (ScanKindSummary k) => Assert.Equal<int>(k.Files, k.StatusCounts.Sum(c => c.Count)));
+        Assert.Equal(LargeFixture, summary.Kinds.Sum(k => k.StatusCounts.Sum(c => c.Count)));
     }
 
     [Fact]
@@ -127,16 +113,14 @@ public sealed class ScanAggregateScaleTests
     }
 
     [Fact]
-    public async Task Readback_CountsEveryFileOfATenThousandFileScan_InItsBucket()
+    public async Task Readback_CountsEveryFileOfATenThousandFileScan_UnderItsBucket()
     {
         var (_, summary, _) = await ScanAsync(SeedLibrary(LargeFixture));
 
         var view = ScanSummaryView.From(summary, RenamableKinds.All);
 
-        // Every seeded entity renames in place, so every file is a change and none needs attention.
-        Assert.Equal(LargeFixture, view.WillChange);
-        Assert.Equal(0, view.Attention);
-        Assert.Equal(0, view.NoChange);
-        Assert.Equal(LargeFixture, view.TotalFiles);
+        // Every seeded entity renames in place.
+        Assert.Equal(
+            new ScanSummaryView(LargeFixture, WillChange: LargeFixture, Attention: 0, NoChange: 0), view);
     }
 }

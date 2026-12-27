@@ -1,13 +1,9 @@
 using System.Data.Common;
 using Cove.Core.Events;
-using Cove.Data;
 using Cove.Plugins;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -18,56 +14,25 @@ public sealed class AutoRenamerFailureContainmentTests
     // The auto-renamer's own error event, raised when the hook swallows an exception.
     private const int AutoRenamerErrorEventId = 1022;
 
-    private sealed class ThrowingStore : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task DeleteAsync(string key, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-    }
-
     [Fact]
     public async Task InnerPathThrows_HandlerCatches_LogsOnce_DoesNotPropagateToHost()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var log = new CapturingLogger<Renamer>();
-            var services = new ServiceCollection();
-            services.AddSingleton<DbContext>(db);
-            services.AddSingleton<IEventBus>(new CapturingEventBus());
-            services.AddSingleton<ILogger<Renamer>>(log);
-            var provider = services.BuildServiceProvider();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var log = new CapturingLogger<Renamer>();
+        var (ext, store) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db), new RenamerOptions(), log: log);
+        store.Reading = _ => throw new InvalidOperationException("store unavailable");
+        log.Entries.Clear();
 
-            var ext = RenamerFixture.Create();
-            ((IStatefulExtension)ext).SetStore(new ThrowingStore());
-            await ext.InitializeAsync(provider);
+        // The inner option load throws. The host's dispatch loop would be handed an exception
+        // naming no item, so the handler records the entity and swallows it.
+        var thrown = await Record.ExceptionAsync(
+            () => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", 1)));
+        Assert.Null(thrown);
 
-            // The load's own store failures are logged too, and are not what this case observes.
-            log.Entries.Clear();
-
-            // The inner option load throws. The host's dispatch loop would be handed an exception
-            // naming no item, so the handler records the entity and swallows it.
-            var thrown = await Record.ExceptionAsync(
-                () => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", 1)));
-            Assert.Null(thrown);
-
-            var entry = Assert.Single(log.Entries);
-            Assert.Equal((LogLevel.Error, AutoRenamerErrorEventId), (entry.Level, entry.EventId));
-            Assert.Equal("store unavailable", entry.Error?.Message);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal((LogLevel.Error, AutoRenamerErrorEventId), (entry.Level, entry.EventId));
+        Assert.Equal("store unavailable", entry.Error?.Message);
     }
 
     // Cancels the hook's token on the first command after the undo batch is opened, which is the first
@@ -99,32 +64,21 @@ public sealed class AutoRenamerFailureContainmentTests
     {
         using var dir = new TempDir();
         using var cts = new CancellationTokenSource();
-        await using var conn = CoveContextFactory.CreateConnection();
-        await conn.OpenAsync();
-        await using var db = new CoveContext(
-            new DbContextOptionsBuilder<CoveContext>()
-                .UseSqlite(conn)
-                .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
-                .AddInterceptors(new CancelAfterBatchOpens(cts))
-                .Options,
-            principalAccessor: null);
-        await db.Database.EnsureCreatedAsync();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(new CancelAfterBatchOpens(cts));
 
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
         var log = new CapturingLogger<Renamer>();
-        var services = new ServiceCollection();
-        services.AddSingleton<DbContext>(db);
-        services.AddSingleton<IEventBus>(new CapturingEventBus());
-        services.AddSingleton<ILogger<Renamer>>(log);
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
+        var services = new ServiceCollection()
+            .AddExtensionScopes()
+            .AddSingleton(db)
+            .AddSingleton<IEventBus>(new CapturingEventBus())
+            .AddCapturedLog(log);
+        var (ext, _) = await ExtensionHarness.CreateOverAsync(
+            services,
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(services.BuildServiceProvider());
 
         // Host shutdown reaches the hook as a cancelled token, which is not a failed rename.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(

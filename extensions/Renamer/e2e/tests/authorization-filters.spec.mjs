@@ -356,7 +356,7 @@ test("the settings panel reads and writes its options through an authenticated r
   expect(
     firstWriteStatus,
     `the panel's PUT to ${optionsPathname} answered ${firstWriteStatus} with no access cookie in play - an extension request that carries no credential of its own cannot write to the host store`,
-  ).toBe(204);
+  ).toBe(200);
 
   const afterFirstSave = await readStoredOptions();
   expect(JSON.parse(afterFirstSave).FilenameTemplate).toBe(editedTemplate);
@@ -365,9 +365,9 @@ test("the settings panel reads and writes its options through an authenticated r
   // replacement, so a second write of the same payload that differs byte-for-byte means something
   // is being carried in that the panel did not read out.
   await settings.setFilenameTemplate(seededTemplate);
-  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(204);
+  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(200);
   await settings.setFilenameTemplate(editedTemplate);
-  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(204);
+  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(200);
 
   expect(
     await readStoredOptions(),
