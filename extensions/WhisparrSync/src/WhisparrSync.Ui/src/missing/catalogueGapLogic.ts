@@ -66,7 +66,7 @@ export function watchArrival(
 ): ArrivalWatch | null {
   if (!carriesCounts(page) || (watch !== null && readAt < watch.asOf)) return watch;
   const listed = page.instanceCatalogueCount;
-  const listedSince = watch !== null && watch.listed === listed ? watch.listedSince : readAt;
+  const listedSince = watch?.listed === listed ? watch.listedSince : readAt;
   const settled = readAt - listedSince >= SETTLE_AFTER_MS;
   const rose = watch !== null && listed > watch.listed;
   return {

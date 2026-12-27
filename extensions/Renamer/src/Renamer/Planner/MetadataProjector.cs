@@ -87,7 +87,7 @@ public static class MetadataProjector
         var multi = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
         {
             [Tokens.Performers] = [.. entity.Performers.Select(p => p.Name)],
-            [Tokens.Tags] = entity.Tags,
+            [Tokens.Tags] = entity.TagNames(),
         };
 
         return (tokens, multi);
