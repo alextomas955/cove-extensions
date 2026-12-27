@@ -80,14 +80,16 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
       // stay open during a save, so a member changed since then is still unsaved.
       queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), stored);
       setEdits((held) => changedSince(sent, held));
-      // Every other section goes on reading what it read while the connection is the same. A refused
-      // profile means that another page changed it.
-      if (body.connection === null && !qualityProfileRefused) return;
-      // The held setup reading and Whisparr's profiles describe the connection before this one, so
-      // they are dropped rather than shown until the next ones answer.
-      void queryClient.resetQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
-      void queryClient.resetQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
-      readAgainUnderTheConnection();
+      // A refused profile means that another page changed the connection.
+      const moved = body.connection !== null || qualityProfileRefused;
+      if (moved) {
+        // The held setup reading and Whisparr's profiles describe the connection before this one, so
+        // they are dropped rather than shown until the next ones answer.
+        void queryClient.resetQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+        void queryClient.resetQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
+      }
+      // The links to Whisparr's pages in the answers of other pages are made from the web address.
+      if (moved || body.webAddress !== null) readAgainUnderTheConnection();
     },
     onSettled: checkSetupAgain,
   });
@@ -156,6 +158,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
      * @param onStored runs once the pair is stored
      */
     connect: (onStored: () => void) => {
+      saving.reset();
       testing.mutate(typedPair(), {
         onSuccess: ({ kind }) => {
           if (kind !== "connected") return;

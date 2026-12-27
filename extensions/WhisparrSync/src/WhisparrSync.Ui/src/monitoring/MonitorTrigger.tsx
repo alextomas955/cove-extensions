@@ -3,7 +3,7 @@ import type { Ref } from "react";
 import { Check } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import { nameWithReason, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { nameWithReason, WAITING_FOR_WHISPARR, WHISPARR_LOGO_NAME } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { EntityMonitoringView } from "../wire";
 import {
@@ -14,7 +14,6 @@ import {
   WHISPARR_NOT_CONNECTED,
   WHISPARR_NOT_MONITORED,
   WHISPARR_STATUS_UNKNOWN,
-  WHISPARR_UNREAD,
 } from "./monitoringCopy";
 
 /**
@@ -38,7 +37,7 @@ const CURSOR_FOR_A_DEAD_CONTROL = { cursor: "not-allowed" } as const;
 // refusal carries a monitored flag of false that no instance stated. An entity Whisparr has reads
 // apart from one it does not, so an add without monitoring is heard to have taken.
 export function controlName(view: EntityMonitoringView | null, readFailed: boolean): string {
-  if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_UNREAD;
+  if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_LOGO_NAME;
   switch (view.refusal) {
     case "none":
       break;

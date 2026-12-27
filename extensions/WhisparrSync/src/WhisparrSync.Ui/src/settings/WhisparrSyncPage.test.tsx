@@ -488,6 +488,13 @@ test("a first-run Connect whose save failed says so, and claims no connection", 
     ),
   ).toBeDefined();
   expect(screen.queryByText(/^Connected to Whisparr/)).toBeNull();
+
+  // The second press is answered in place of the save that failed before it.
+  onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
+  await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+  expect(await screen.findByText("Whisparr refused the API key.")).toBeDefined();
+  expect(screen.queryByText(/could not save the connection/)).toBeNull();
 });
 
 test("a first run states beside Connect why it cannot be pressed yet", async () => {
@@ -532,6 +539,24 @@ test("a Test answer in the connection step is not stated a second time by the st
   await user.type(screen.getByLabelText("API key"), "n");
   expect(screen.getByRole("link", generalLink)).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a connection that fails after a test that connected says why", async () => {
+  onRoute("POST", "connection/test", CONNECTED);
+  const user = await openPage();
+  await user.click(screen.getByRole("button", { name: "Test connection" }));
+  await screen.findByText(`Connected to Whisparr ${WHISPARR_VERSION}.`);
+  onRoute(
+    "POST",
+    "setup/check",
+    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+
+  expect(
+    await screen.findByText("Whisparr did not answer at http://whisparr:6969.", { exact: false }),
+  ).toBeDefined();
 });
 
 test("clearing the stored key returns to a first run that claims no connection", async () => {

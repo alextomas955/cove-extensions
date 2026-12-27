@@ -99,11 +99,7 @@ function after(previous: StepState, done: boolean): StepState {
  */
 export function sentenceFor(item: SetupCheckItem, address: string): string | null {
   if (item.reason === null) return null;
-  if (
-    item.reason === "unreachable" ||
-    item.reason === "keyRejected" ||
-    item.reason === "notWhisparr"
-  ) {
+  if (item.reason === "unreachable" || item.reason === "notWhisparr") {
     return connectionFailure(item.reason, address);
   }
   if (item.agreement === null) return SETUP_FAILURE[item.reason];

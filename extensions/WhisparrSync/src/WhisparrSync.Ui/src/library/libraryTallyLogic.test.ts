@@ -4,12 +4,13 @@ import { expect, test } from "vitest";
 
 import { pageFigures, tallyReadings } from "./libraryTallyLogic";
 
-test("the four states partition the cards that were answered for", () => {
+test("the states partition the cards with a reading, one of unknown status included", () => {
   const tally = tallyReadings([
     { state: "monitored", inLibrary: false },
     { state: "unmonitored", inLibrary: false },
     { state: "notAdded", inLibrary: false },
     { state: "excluded", inLibrary: false },
+    { state: "statusUnknown", inLibrary: null },
   ]);
 
   expect(tally.states).toEqual({
@@ -17,9 +18,9 @@ test("the four states partition the cards that were answered for", () => {
     unmonitored: 1,
     notAdded: 1,
     excluded: 1,
-    statusUnknown: 0,
+    statusUnknown: 1,
   });
-  expect(tally.counted).toBe(4);
+  expect(tally.counted).toBe(5);
 });
 
 test("a card nothing can be said for is counted nowhere at all", () => {

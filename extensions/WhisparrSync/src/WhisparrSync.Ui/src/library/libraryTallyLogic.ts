@@ -4,7 +4,7 @@
  * The count is over the cards the reader is looking at, not over the library. A library here
  * reaches millions of entities, so a library-wide figure is a walk of all of it on every press.
  *
- * The four states partition the cards that were answered for, so they sum to `counted`. `inLibrary`
+ * The states partition the cards with a reading, so they sum to `counted`. `inLibrary`
  * cross-cuts them: a monitored and an unmonitored card can each hold a file.
  */
 import type { LibraryCardKind, LibraryCardReading, WhisparrEntityState } from "../wire";
@@ -16,7 +16,7 @@ export interface LibraryTally {
   readonly states: Readonly<Record<WhisparrEntityState, number>>;
   /** How many of the counted cards the instance holds a file for. */
   readonly inLibrary: number;
-  /** How many cards were answered for. The four primary states sum to this. */
+  /** How many cards have a reading, one of unknown status included. */
   readonly counted: number;
 }
 

@@ -229,9 +229,9 @@ test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; s
   },
   {
     comes: "no answer",
-    press: { kind: "unanswered", sent: SENT },
+    press: { kind: "unanswered", sent: SENT, notTaken: false },
     kind: "error",
-    sentence: "Cove could not save that path. Try again.",
+    sentence: "Cove could not finish the change. Try again.",
     settled: false,
   },
 ])("a save that came to $comes says so", ({ press, kind, sentence, settled }) => {

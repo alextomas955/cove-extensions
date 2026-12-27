@@ -8,7 +8,7 @@ export type Press<TSent, TAnswer> =
    * No answer came, or an error that states no reason the reader can act on. `notTaken` is true where
    * that error still says that Cove did not take the press.
    */
-  | { readonly kind: "unanswered"; readonly sent: TSent; readonly notTaken?: boolean }
+  | { readonly kind: "unanswered"; readonly sent: TSent; readonly notTaken: boolean }
   /** Cove did not take the press: a setup check fails, or the account lacks a permission. */
   | { readonly kind: "refused"; readonly sent: TSent; readonly by: "setup" | "permission" }
   | { readonly kind: "answered"; readonly sent: TSent; readonly answer: TAnswer };

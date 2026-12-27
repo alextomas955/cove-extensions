@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { resetHost } from "../common/lib/testHost";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
-  FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
+  FOLDER_AGREEMENT_NEEDS_A_VIDEO,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
 } from "./settingsCopy";
@@ -172,7 +172,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
   const page = await mount();
 
   expect(page.prompts().length).toBe(1);
-  expect(page.text()).toContain(FOLDER_AGREEMENT_NOTHING_TO_SETTLE);
+  expect(page.text()).toContain(FOLDER_AGREEMENT_NEEDS_A_VIDEO);
   expect(page.inputFor("/empty")).toBeNull();
   expect(page.saveFor("/empty")).toBeNull();
 });

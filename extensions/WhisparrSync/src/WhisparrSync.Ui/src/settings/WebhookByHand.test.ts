@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
-  WEBHOOK_ADDRESS_COPIED,
+  WEBHOOK_COPIED,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
 } from "./settingsCopy";
@@ -53,11 +53,11 @@ test("a copy says so beside the control that copied, until the URL is edited", a
   await openByHand();
 
   await press("Copy header value");
-  expect(within(rowOf("Copy header value")).getByText(WEBHOOK_ADDRESS_COPIED)).toBeDefined();
-  expect(within(rowOf("Copy URL")).queryByText(WEBHOOK_ADDRESS_COPIED)).toBeNull();
+  expect(within(rowOf("Copy header value")).getByText(WEBHOOK_COPIED)).toBeDefined();
+  expect(within(rowOf("Copy URL")).queryByText(WEBHOOK_COPIED)).toBeNull();
 
   await userEvent.type(screen.getByLabelText("Webhook URL"), "x");
-  expect(screen.queryByText(WEBHOOK_ADDRESS_COPIED)).toBeNull();
+  expect(screen.queryByText(WEBHOOK_COPIED)).toBeNull();
 });
 
 // A Cove reached over plain http on a LAN name is not a secure context, and there the browser

@@ -22,7 +22,7 @@ import {
   scopeNeedsMonitoring,
   stoppedMonitoringResult,
 } from "./monitoringCopy";
-import type { MonitorActionRoute, MenuReason } from "./monitorMenuLogic";
+import { OFFERS_A_SCOPE_PAIR, type MenuReason, type MonitorActionRoute } from "./monitorMenuLogic";
 import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 
 /**
@@ -95,7 +95,7 @@ function directResult(
     case "scope": {
       if (answer.monitored !== true) return null;
       // A performer has no narrower scope, so its answer names none.
-      const scope = answer.scope ?? (kind === "performer" ? "allScenes" : null);
+      const scope = answer.scope ?? (OFFERS_A_SCOPE_PAIR[kind] ? null : "allScenes");
       return scope === null ? null : monitoredScopeResult(scope);
     }
     case "unmonitor":

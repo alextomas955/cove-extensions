@@ -55,8 +55,8 @@ interface SetupStatusCardProps {
   registration: Registration;
   /** Drawn in the connection step while it is current, or null. */
   connectionControls: ReactNode;
-  /** A Test answer is on screen beside the connection controls, and states the failure itself. */
-  testAnswered: boolean;
+  /** The Test answer beside the connection controls says why the connection fails. */
+  testStatesTheFailure: boolean;
   /** Drawn in the webhook step while it is current, or null. */
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path, or null. */
@@ -99,7 +99,7 @@ function Card({
   now,
   registration,
   connectionControls,
-  testAnswered,
+  testStatesTheFailure,
   webhookForm,
   folderPrompts,
   onGoToSync,
@@ -173,10 +173,6 @@ function Card({
       </ReadyCard>
     );
   }
-  // The connection and webhook steps each test through their own control. Check again is offered
-  // where nothing else runs the checks: in the checks step, and where no reading arrived to show a
-  // step at all.
-  const checkAgainInHeader = region.status === "failed" || region.status === "empty";
   const stopped =
     steps.connect === "current" &&
     steps.currentFailed &&
@@ -190,7 +186,10 @@ function Card({
   return (
     <SectionCard
       title={stopped ? SETUP_STOPPED : SETUP_TITLE}
-      headerRight={checkAgainInHeader ? checkAgain : undefined}
+      // The connection and webhook steps each test through their own control. Check again is offered
+      // where nothing else runs the checks: in the checks step, and where no reading arrived to show
+      // a step at all.
+      headerRight={region.status === "failed" ? checkAgain : undefined}
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
       {hasFailed(setup.press) && view !== null && (
@@ -223,7 +222,7 @@ function Card({
                 ),
             }}
             leads={{
-              connect: testAnswered ? null : leadOf("connection"),
+              connect: testStatesTheFailure ? null : leadOf("connection"),
               // The step's own body says what is missing.
               webhook: webhookMissing(items) ? null : leadOf("callback"),
             }}
@@ -243,8 +242,6 @@ function Card({
             }
           />
         }
-        // Every answer carries the checks, so there is no empty answer to draw.
-        empty={null}
         failed={
           <div className="space-y-3">
             <ReadFailed sentence={SETUP_COULD_NOT_BE_READ} />

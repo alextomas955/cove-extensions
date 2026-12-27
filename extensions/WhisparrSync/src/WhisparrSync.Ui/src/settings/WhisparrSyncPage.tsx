@@ -86,8 +86,6 @@ export function WhisparrSyncPage() {
         </SectionCard>
       }
       content={query.data === undefined ? null : <Settings settings={query.data} />}
-      // Every answer carries the settings, so there is no empty answer to draw.
-      empty={null}
       failed={
         <SectionCard>
           <div className="flex flex-wrap items-center gap-3">
@@ -241,7 +239,9 @@ function Connected({
         now={now}
         registration={registration}
         connectionControls={connecting ? connectionControls : null}
-        testAnswered={form.testPress.kind === "answered"}
+        testStatesTheFailure={
+          form.testPress.kind === "answered" && form.testPress.answer.kind !== "connected"
+        }
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : (

@@ -27,17 +27,11 @@ test.each<
     { address: WHISPARR },
     "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
   ],
-  ["unreachable", {}, "Cove could not reach Whisparr. Start Whisparr, or correct the address."],
   ["keyRejected", { address: WHISPARR }, "Whisparr refused the API key."],
   [
     "notWhisparr",
     { address: WHISPARR },
     "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
-  ],
-  [
-    "notWhisparr",
-    {},
-    "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
   ],
   [
     "versionNotManaged",

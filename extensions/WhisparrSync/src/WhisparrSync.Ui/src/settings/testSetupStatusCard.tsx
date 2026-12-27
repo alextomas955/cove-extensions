@@ -57,7 +57,7 @@ export function Status({
         now={Date.parse("2026-12-01T09:00:00Z")}
         registration={registration}
         connectionControls={<button type="button">Test connection</button>}
-        testAnswered={false}
+        testStatesTheFailure={false}
         webhookForm={webhookForm}
         folderPrompts={null}
         onGoToSync={onGoToSync}
