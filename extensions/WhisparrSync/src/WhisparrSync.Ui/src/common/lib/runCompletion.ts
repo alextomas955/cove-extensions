@@ -47,8 +47,9 @@ export function followRunOptions(
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
     enabled: jobId !== null,
     retry: retryStatusRead,
-    // A stopped run's status does not change, and the server lets it go after a while.
-    staleTime: Infinity,
+    // Not Infinity, because Cove invalidates every query when a job ends. The server lets a stopped run go
+    // after a while, so reading it again would replace the result with an error.
+    staleTime: "static",
     refetchInterval: ({ state }) => {
       const over =
         state.status === "error" || (state.data !== undefined && runHasStopped(state.data.status));

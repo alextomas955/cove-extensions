@@ -37,6 +37,21 @@ test("a status read that got no answer is sent again, and the run is followed un
   expect(callsTo("GET", STATUS)).toHaveLength(3);
 });
 
+test("Cove refreshing its data does not read a finished run again", async () => {
+  onRoute("GET", STATUS, () =>
+    callsTo("GET", STATUS).length === 1 ? jobStatus("completed") : errorAnswer(404),
+  );
+  const queryClient = createTestQueryClient();
+  const observer = new QueryObserver(queryClient, followRunOptions("job-1"));
+  onTestFinished(observer.subscribe(() => undefined));
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  await queryClient.invalidateQueries();
+
+  expect(callsTo("GET", STATUS)).toHaveLength(1);
+  expect(observer.getCurrentResult().data).toEqual(jobStatus("completed"));
+});
+
 test("a job that is gone ends the follow after one read", async () => {
   onRoute("GET", STATUS, errorAnswer(404));
 
