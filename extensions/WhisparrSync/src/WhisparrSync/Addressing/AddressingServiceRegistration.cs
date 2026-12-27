@@ -11,6 +11,7 @@ internal static class AddressingServiceRegistration
         services.AddScoped<ReportedRootPort>();
         services.AddScoped<FolderAddressPort>();
         services.AddScoped<LibraryPathReader>();
+        services.AddScoped<OutboundRefusals>();
 
         // One reading serves every folder and file under a root, so a cache held per scope would take the
         // reading again on every request.

@@ -1,6 +1,4 @@
-using Cove.Plugins;
 using WhisparrSync.Adding;
-using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -31,8 +29,7 @@ internal sealed class AddMyScenesJob(
     LibrarySceneIdentityPort library,
     AddMyScenesAimReader aims,
     LinkAiming aiming,
-    EntityLinking linking,
-    IExtensionServiceScopeFactory scopes)
+    EntityLinking linking)
 {
     public const string JobId = "add-my-scenes";
 
@@ -135,7 +132,6 @@ internal sealed class AddMyScenesJob(
                 progress,
                 ct)
             .ConfigureAwait(false);
-        await OutboundRefusalProjector.RecordAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
 
         return adding with
         {

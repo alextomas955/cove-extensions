@@ -73,7 +73,7 @@ internal sealed class SetupCheck(
         // refusals, cannot start while a root fails. Without this the section never offers the path.
         if (roots.Refused is { } refused)
         {
-            await OutboundRefusalProjector.ReplaceAsync(options, refused, roots.Agreed, ct).ConfigureAwait(false);
+            await OutboundRefusals.ReplaceAsync(options, refused, roots.Agreed, ct).ConfigureAwait(false);
         }
 
         var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;

@@ -1,5 +1,4 @@
 using WhisparrSync.Adding;
-using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -31,9 +30,6 @@ internal sealed class BulkLinking(
     private readonly List<int> _unmarked = [];
 
     private bool _aimed;
-
-    internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
-        => _tally.Total.AddressRefusals;
 
     // Null where no instance was reached to aim at, which the summary states as an absence
     // rather than as a run that linked nothing.

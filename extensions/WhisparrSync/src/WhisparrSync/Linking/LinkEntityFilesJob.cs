@@ -1,6 +1,4 @@
-using Cove.Plugins;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -16,7 +14,6 @@ internal sealed class LinkEntityFilesJob(
     LinkAiming aiming,
     EntityLinking linking,
     SceneMarker marker,
-    IExtensionServiceScopeFactory scopes,
     ILogger<LinkEntityFilesJob> log)
 {
     // Also the id of the job that links one scene.
@@ -50,8 +47,6 @@ internal sealed class LinkEntityFilesJob(
                 progress,
                 ct)
             .ConfigureAwait(false);
-
-        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         WhisparrSyncLog.LinkingEnded(
             log,

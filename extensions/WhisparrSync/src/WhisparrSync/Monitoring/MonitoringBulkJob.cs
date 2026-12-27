@@ -1,6 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Plugins;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
@@ -27,8 +25,7 @@ internal sealed class MonitoringBulkJob(
     SetupRecheck setup,
     SelectionRun selection,
     BulkVerbs acting,
-    BulkLinking linking,
-    IExtensionServiceScopeFactory scopes)
+    BulkLinking linking)
 {
     public const string JobId = "monitoring-bulk";
 
@@ -41,13 +38,6 @@ internal sealed class MonitoringBulkJob(
         if (run.Ending is RunEnding.Reached)
         {
             await linking.LinkMonitoredAsync(batch.Kind, acting.Target, progress, ct).ConfigureAwait(false);
-        }
-
-        // The instance the run reached, which is null when nothing resolved. With no instance there
-        // are no readings to file.
-        if (acting.Target is not null)
-        {
-            await OutboundRefusalProjector.RecordAsync(scopes, linking.AddressRefusals).ConfigureAwait(false);
         }
 
         // Every entity's own unit closed with its monitoring, so the later step has its own.

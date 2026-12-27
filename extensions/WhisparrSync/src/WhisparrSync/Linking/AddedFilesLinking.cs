@@ -1,5 +1,3 @@
-using WhisparrSync.Addressing;
-using WhisparrSync.Jobs;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;
@@ -24,7 +22,7 @@ internal enum AddedFilesLeft
 internal sealed class AddedFilesLinking(
     AddedFilesReader added,
     AddedFilesPosition position,
-    ReportedRootPort reportedRoots,
+    LinkAiming aiming,
     AddedFilesHandOver scenes,
     AddedFilesLinkState state,
     LinkingSizes sizes,
@@ -52,21 +50,14 @@ internal sealed class AddedFilesLinking(
                 await position.StartIdentifiedAtAsync(lastRow, ct).ConfigureAwait(false);
             }
 
-            if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
-            {
-                return (LinkRun.RootsUnread, null);
-            }
-
-            var run = new AddedFilesRun(new LinkPass(target, instanceRoots, new LinkTally()), afterScan);
-            try
-            {
-                var left = await LinkEachAsync(run, after, lastRow, ct).ConfigureAwait(false);
-                return (run.Pass.Tally.Total, left);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return (run.Pass.Tally.Total with { Ending = RunEnding.Cancelled }, null);
-            }
+            AddedFilesLeft? left = null;
+            var run = await aiming.RunAsync(
+                    target,
+                    async pass => left = await LinkEachAsync(new AddedFilesRun(pass, afterScan), after, lastRow, ct)
+                        .ConfigureAwait(false),
+                    ct)
+                .ConfigureAwait(false);
+            return (run, left);
         }
         finally
         {

@@ -1,5 +1,3 @@
-using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 
@@ -28,48 +26,6 @@ internal static class OutboundRefusalProjector
             .ToList();
 
         return [.. current.ExceptBy(replacing.Select(entry => entry.Root), entry => entry.Root), .. replacing];
-    }
-
-    // refused is every library path that a root folder of the instance needs, and agreed every one whose
-    // place on the instance is known. One that an add or a job needed stays until it is among those.
-    internal static Task ReplaceAsync(
-        OptionsWriter options,
-        IReadOnlyList<FolderAddressRefusal> refused,
-        IReadOnlyList<string> agreed,
-        CancellationToken ct)
-    {
-        var known = agreed.Select(PathText.NormaliseRoot).ToHashSet();
-        return options.MutateAsync(
-            stored => WithRefusals(
-                stored,
-                Fold(
-                    [.. stored.InstanceSettings.OutboundRefusals
-                        .Where(entry => entry.NeededByARun && !known.Contains(entry.Root))],
-                    refused,
-                    byARun: false)),
-            ct);
-    }
-
-    internal static WhisparrSyncOptions WithRefusals(
-        WhisparrSyncOptions stored, List<OutboundRootRefusal> refusals)
-        => stored with { InstanceSettings = stored.InstanceSettings with { OutboundRefusals = refusals } };
-
-    // Adds refusals only: what is no longer needed is cleared by the next setup reading. Written outside
-    // the run's own cancellation and in a scope of its own, because what a run established about a root
-    // holds whether or not the run finished.
-    internal static async Task RecordAsync(
-        IExtensionServiceScopeFactory scopes, IReadOnlyList<FolderAddressRefusal>? refused)
-    {
-        if (refused is not { Count: > 0 })
-        {
-            return;
-        }
-
-        using var scope = scopes.CreateScope();
-
-        await scope.ServiceProvider.GetRequiredService<OptionsWriter>().MutateAsync(
-            stored => WithRefusals(stored, Fold(stored.InstanceSettings.OutboundRefusals, refused, byARun: true)),
-            CancellationToken.None).ConfigureAwait(false);
     }
 
     // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
