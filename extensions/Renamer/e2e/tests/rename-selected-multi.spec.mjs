@@ -49,6 +49,12 @@ test(
       `asked for ${SELECTED} cards and the grid only had ${selected} to select - nothing below would be about multi-select`,
     ).toBe(SELECTED);
 
+    // Cove disables the pressed button while the handler runs, which moves the focus off it.
+    const dialog = await videosPage.openRenameDialog();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(videosPage.renameSelectedButton).toBeFocused();
+
     const message = await videosPage.renameSelected();
 
     // The dialog says "N selected items" only when every one of them changes.

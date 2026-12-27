@@ -35,11 +35,16 @@ export class VideosPage {
     await selectButton.click();
   }
 
-  /** Confirms the dialog and returns its text. The rename then runs as a job. */
-  async renameSelected() {
+  async openRenameDialog() {
     await this.renameSelectedButton.click();
     const dialog = this.page.getByRole("dialog", { name: /^Rename / });
     await expect(dialog).toBeVisible({ timeout: 20_000 });
+    return dialog;
+  }
+
+  /** Confirms the dialog and returns its text. The rename then runs as a job. */
+  async renameSelected() {
+    const dialog = await this.openRenameDialog();
     const text = await dialog.innerText();
     await dialog.getByRole("button", { name: "Rename", exact: true }).click();
     return text;
