@@ -152,10 +152,6 @@ jobs:
         if: matrix.extension.uiPath != ''
         run: npm ci --no-workspaces --ignore-scripts
 
-      - name: Generate wire types
-        if: matrix.extension.uiPath != ''
-        run: node scripts/generate-wire-types.mjs --extension "$EXTENSION_ID"
-
       # No frontend verify here. Its typecheck resolves `@cove/runtime/*` through declarations emitted
       # from a Cove checkout, which this job deliberately does without. ui-verify owns that run.
       - name: Build frontend bundle
@@ -367,9 +363,7 @@ jobs:
           global-json-file: global.json
       - name: Build the Renamer for the specs that run both extensions
         if: matrix.extension.e2eProject == 'whisparr-sync' && startsWith(github.ref, 'refs/tags/')
-        run: |
-          node scripts/generate-wire-types.mjs --extension com.alextomas955.renamer
-          node scripts/publish-extensions.mjs Renamer
+        run: node scripts/publish-extensions.mjs Renamer
 
       - name: Wait for the container images
         wait: images
