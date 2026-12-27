@@ -9,7 +9,7 @@ internal static class MonitoringServiceRegistration
     {
         services.AddScoped<HeldEntityReader>();
         services.AddScoped<EntityMonitoring>();
-        services.AddScoped<EntityFolderPort>();
+        services.AddScoped<EntityFiles>();
         services.AddScoped<MonitoringEndpoints>();
         services.AddScoped<BulkVerbs>();
         services.AddScoped<BulkLinking>();

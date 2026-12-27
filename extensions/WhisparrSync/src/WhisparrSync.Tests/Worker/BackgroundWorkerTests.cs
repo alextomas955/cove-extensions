@@ -130,8 +130,7 @@ public sealed class BackgroundWorkerTests
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
     }
 
-    // A scan started now would reach a Cove that is stopping. The files are on disk, and Cove's own
-    // library scan finds them.
+    // A scan started now would reach a Cove that is stopping.
     [Fact]
     public async Task FilesThatWaitForTheirScanAreDroppedWhenTheWorkerStops()
     {

@@ -1,5 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
@@ -11,7 +12,7 @@ namespace WhisparrSync.Import;
 /// <see cref="ImportRootRefusals.NewestPathsKept"/> paths. That is a fixed size, not a cap on
 /// something that grows.
 /// <para>
-/// Entries are keyed through <see cref="ImportRootRefusals.NormaliseRoot"/>, so two spellings of
+/// Entries are keyed through <see cref="PathText.NormaliseRoot"/>, so two spellings of
 /// one root that differ only by a trailing separator are one entry.
 /// </para>
 /// <para>
@@ -48,17 +49,17 @@ internal static class ImportRefusalProjector
     /// </remarks>
     public static List<ImportRootRefusals> Refuse(
         IReadOnlyList<ImportRootRefusals> current,
-        string? root,
-        string? path,
+        string root,
+        string path,
         ImportRefusalCause cause,
         ImportRefusalDelivery? delivery,
         bool onlyIfListed)
     {
-        var key = CountsAgainstItsRoot(cause) ? ImportRootRefusals.NormaliseRoot(root) : NoReportedRoot;
+        var key = CountsAgainstItsRoot(cause) ? PathText.NormaliseRoot(root) : NoReportedRoot;
 
         // Built before anything is compared, so both sides carry the entry's own length bound. A
         // path stored shortened would otherwise never match itself.
-        var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause, Delivery = delivery };
+        var refusal = new ImportRefusalEntry { Path = path, Cause = cause, Delivery = delivery };
         if (onlyIfListed
             && !current.Any(entry => entry.NewestPaths.Any(listed => listed.Path == refusal.Path)))
         {
@@ -111,12 +112,12 @@ internal static class ImportRefusalProjector
     /// setup never writes the blob to say nothing changed.
     /// </remarks>
     public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string? root, string? path, bool clearsItsRoot)
+        IReadOnlyList<ImportRootRefusals> current, string root, string path, bool clearsItsRoot)
     {
-        var key = clearsItsRoot ? ImportRootRefusals.NormaliseRoot(root) : null;
+        var key = clearsItsRoot ? PathText.NormaliseRoot(root) : null;
 
         // Built so the path carries the stored entry's length bound, as in the refusal fold.
-        var taken = new ImportRefusalEntry { Path = path ?? "" }.Path;
+        var taken = new ImportRefusalEntry { Path = path }.Path;
         return [.. OffOtherLines(current, key, taken).Where(entry => entry.Root != key)];
     }
 

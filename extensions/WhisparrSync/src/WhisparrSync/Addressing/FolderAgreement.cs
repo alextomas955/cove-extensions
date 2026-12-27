@@ -168,8 +168,7 @@ internal static class FolderAgreement
             PathCandidateRefusal.NoLibraryRoots => FolderAgreementRefusal.InstanceDeclaresNoRoot,
             PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => FolderAgreementRefusal.NothingResolved,
-            PathCandidateRefusal.NoReportedPath
-                or PathCandidateRefusal.NoReportedRoots
+            PathCandidateRefusal.NoReportedRoots
                 or PathCandidateRefusal.PathOutsideEveryReportedRoot
                 => FolderAgreementRefusal.NoFileToProbeWith,
             _ => throw new UnreachableException(),

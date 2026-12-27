@@ -17,7 +17,7 @@ namespace WhisparrSync.Linking;
 internal sealed class EntityLinking(
     ReportedRootPort reportedRoots,
     LibrarySceneIdentityPort library,
-    EntityFolderPort files,
+    EntityFiles files,
     HeldEntityReader entities,
     PerformerLister performers,
     SceneHandOver scenes,

@@ -10,8 +10,7 @@ namespace WhisparrSync.Tests.Linking;
 public sealed class EntityLinkTests
 {
     private const string NotLinked =
-        "Some files were not linked: Cove could not create a hard link to them. Give the account Cove runs as "
-            + "write access to those files.";
+        "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
     [Theory]
     [InlineData("studio")]
@@ -243,8 +242,8 @@ public sealed class EntityLinkTests
             library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
         Assert.Single(host.Whisparr.SceneFiles);
         Assert.EndsWith(
-            "Some files were not linked: they are on a different drive from the studio's or performer's "
-                + "folder. Nothing was copied.",
+            "Some files were not linked: they are on a different drive from the top of their library path. "
+                + "Nothing was copied.",
             said,
             StringComparison.Ordinal);
     }

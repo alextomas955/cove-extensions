@@ -136,7 +136,7 @@ internal static class FolderMappingEndpoints
 
     private static bool SameRoot(string? left, string? right)
         => string.Equals(
-            ImportRootRefusals.NormaliseRoot(left),
-            ImportRootRefusals.NormaliseRoot(right),
+            PathText.NormaliseRoot(left),
+            PathText.NormaliseRoot(right),
             StringComparison.Ordinal);
 }

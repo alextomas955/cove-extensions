@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
@@ -115,7 +116,7 @@ internal static class ImportBannerEndpoints
         {
             var options = services.GetRequiredService<OptionsStore>();
             var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-            var root = ImportRootRefusals.NormaliseRoot(request.Root);
+            var root = PathText.NormaliseRoot(request.Root);
             var listed = stored.InstanceSettings.ImportRefusals
                 .FirstOrDefault(line => line.Root == root)
                 ?.NewestPaths.FirstOrDefault(entry => entry.Path == request.Path);

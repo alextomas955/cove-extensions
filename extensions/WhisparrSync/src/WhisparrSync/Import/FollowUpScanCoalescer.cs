@@ -80,7 +80,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     }
 
     // Drops the pending batch during shutdown rather than starting a scan against a stopping host.
-    // The files are on disk and Cove's own library scan finds them, so the drop is recoverable.
+    // The next read of Whisparr's import history notes the same files again.
     public void Drop()
     {
         var dropped = Take();

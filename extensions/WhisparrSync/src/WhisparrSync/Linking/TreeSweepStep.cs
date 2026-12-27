@@ -3,11 +3,7 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>What one pass over the names in an entity's folder did with them.</summary>
-/// <remarks>
-/// Counts, never names. The folder holds one name per file the entity owns, and an entity reaches
-/// the size of the library. Only the counts a run reports are kept.
-/// </remarks>
+/// <summary>What one pass over the names in a scene's folder did with them.</summary>
 internal sealed record TreeSweep(
     int Removed,
     int WaitingToSettle,
@@ -77,10 +73,6 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         return swept;
     }
 
-    // One name at a time, straight off the listing: the name is decided from its own
-    // identity reading and dropped, so a folder holding a library's worth of names costs the same
-    // per name as a folder holding one.
-    //
     // Every removal this extension issues is here, behind TreeLinkRemovalGuard, and each one
     // happens inside a pass that goes on to report what it did, so there is no state in which names
     // went and nothing said so.

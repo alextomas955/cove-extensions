@@ -9,34 +9,34 @@ namespace WhisparrSync.Tests.Linking;
 // agree with a sentence that changed.
 public sealed class LinkSummaryTests
 {
-    private const string Folder = "G:/Downloads/P";
+    private const string Folder = "D:/Media";
 
     private const string Tried = "/data/Blue Harbor/scene 1.mp4";
 
     private static readonly Dictionary<string, LinkRun> Runs = new()
     {
         ["0 imported by Whisparr."] = new LinkRun(),
-        ["2 imported by Whisparr, 1 folder refused. Nothing under G:/Downloads/P was linked: Whisparr has no "
-            + "file of the right size at /data/Blue Harbor/scene 1.mp4."]
-            = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, FoldersRefused = 1 },
-        ["Nothing under G:/Downloads/P was linked: Whisparr has no file of the right size at "
-            + "/data/Blue Harbor/scene 1.mp4. Nothing under H:/Second was linked: Whisparr has no root folder. "
+        ["2 imported by Whisparr, 1 scene not confirmed by Whisparr. Nothing under D:/Media was linked: "
+            + "Whisparr has no file of the right size at /data/Blue Harbor/scene 1.mp4."]
+            = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, ScenesNotConfirmed = 1 },
+        ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
+            + "/data/Blue Harbor/scene 1.mp4. Nothing under E:/Second was linked: Whisparr has no root folder. "
             + "Add one in Whisparr's Settings → Media Management."]
             = new LinkRun
             {
                 AddressRefusals =
                 [
                     new(Folder, FolderAgreementRefusal.NothingResolved, [Tried, "/data/Blue Harbor/second.mp4"]),
-                    new("H:/Second", FolderAgreementRefusal.InstanceDeclaresNoRoot, []),
+                    new("E:/Second", FolderAgreementRefusal.InstanceDeclaresNoRoot, []),
                 ],
             },
-        ["Nothing under G:/Downloads/P was linked: Whisparr has a file of that size at more than one of the "
+        ["Nothing under D:/Media was linked: Whisparr has a file of that size at more than one of the "
             + "paths Cove asked about, including /data/Blue Harbor/scene 1.mp4."]
             = Refused(FolderAgreementRefusal.MoreThanOneResolved),
-        ["Nothing under G:/Downloads/P was linked: Cove has not scanned a video in that folder yet. Add one "
+        ["Nothing under D:/Media was linked: Cove has not scanned a video in that folder yet. Add one "
             + "video to it and scan the library."]
             = Refused(FolderAgreementRefusal.NoFileToProbeWith),
-        ["Nothing under G:/Downloads/P was linked: Cove could not read Whisparr's answer about "
+        ["Nothing under D:/Media was linked: Cove could not read Whisparr's answer about "
             + "/data/Blue Harbor/scene 1.mp4."]
             = Refused(FolderAgreementRefusal.ProbeCouldNotBeRead),
 
@@ -48,7 +48,7 @@ public sealed class LinkSummaryTests
                 FilesAttached = 6015,
                 AddressRefusals = [new("", FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])],
             },
-        ["Nothing under G:/Downloads/P was linked: Whisparr has no file of the right size at "
+        ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
             + "/data/Blue Harbor/scene 1.mp4. Some files were not linked: Whisparr has their scene under a "
             + "different root folder from the files. Nothing was copied. The job was cancelled."]
             = Refused(FolderAgreementRefusal.NothingResolved) with
@@ -72,6 +72,8 @@ public sealed class LinkSummaryTests
         ["2 files linked, 2 imported by Whisparr. Some files were not linked. Cove could not read Whisparr's "
             + "root folders."]
             = LinkRun.RootsUnread.Plus(new LinkRun { LinksMade = 2, FilesAttached = 2 }),
+        ["0 imported by Whisparr, 1 not imported. Some files were not imported: Whisparr gave no quality for them."]
+            = new LinkRun { FilesRefused = 1, FilesNotRead = 1 },
         ["0 imported by Whisparr, 4 links removed."] = new LinkRun { LinksRemoved = 4 },
         ["0 imported by Whisparr, 2 waiting for a later job."]
             = new LinkRun { LinksWaiting = 2 },

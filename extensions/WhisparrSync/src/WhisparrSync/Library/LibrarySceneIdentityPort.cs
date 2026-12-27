@@ -246,7 +246,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
     // A null answer is every video the library holds.
     private IQueryable<int>? VideosOf(MonitoredEntity? within)
-        => within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
+        => within is null ? null : EntityFiles.VideoIdsOf(db, within.Kind, within.CoveId);
 
     private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
     {

@@ -1,6 +1,7 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
@@ -156,10 +157,10 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public void ARootOfNothingButSeparatorsKeepsOne()
     {
-        Assert.Equal("/", ImportRootRefusals.NormaliseRoot("/"));
-        Assert.Equal("/", ImportRootRefusals.NormaliseRoot("///"));
-        Assert.Equal("", ImportRootRefusals.NormaliseRoot(""));
-        Assert.Equal("", ImportRootRefusals.NormaliseRoot(null));
+        Assert.Equal("/", PathText.NormaliseRoot("/"));
+        Assert.Equal("/", PathText.NormaliseRoot("///"));
+        Assert.Equal("", PathText.NormaliseRoot(""));
+        Assert.Equal("", PathText.NormaliseRoot(null));
     }
 
     // A path is shortened where it is stored, so one delivery naming an arbitrarily long path

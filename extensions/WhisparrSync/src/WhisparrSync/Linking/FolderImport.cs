@@ -170,7 +170,6 @@ internal static class FolderImport
 
         pass.Tally.Add(new LinkRun
         {
-            FoldersRefused = filesAttached == 0 && filesRefused > 0 ? 1 : 0,
             EntriesLeftUnderAnotherRoot = leftUnderAnotherRoot,
             FilesAttached = filesAttached,
             FilesRefused = filesRefused,

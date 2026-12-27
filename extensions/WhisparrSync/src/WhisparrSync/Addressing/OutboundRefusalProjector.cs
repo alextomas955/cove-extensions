@@ -1,12 +1,13 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
 // The output is one entry per Cove library root, each holding a reason and at most
 // OutboundRootRefusal.PathsTriedKept paths. The folders under a root are never counted here.
-// Entries are keyed through ImportRootRefusals.NormaliseRoot, so two spellings of one root that
+// Entries are keyed through PathText.NormaliseRoot, so two spellings of one root that
 // differ only by a trailing separator are one entry.
 internal static class OutboundRefusalProjector
 {
@@ -60,7 +61,7 @@ internal static class OutboundRefusalProjector
     internal static List<OutboundRootMapping> WithMapping(
         IReadOnlyList<OutboundRootMapping> current, string coveRoot, string? instanceRoot)
     {
-        var key = ImportRootRefusals.NormaliseRoot(coveRoot);
+        var key = PathText.NormaliseRoot(coveRoot);
         var without = current.Where(entry => entry.CoveRoot != key);
 
         return string.IsNullOrWhiteSpace(instanceRoot)
@@ -71,7 +72,7 @@ internal static class OutboundRefusalProjector
     internal static string? MappingFor(
         IReadOnlyList<OutboundRootMapping> mappings, string coveRoot)
     {
-        var key = ImportRootRefusals.NormaliseRoot(coveRoot);
+        var key = PathText.NormaliseRoot(coveRoot);
         return mappings.FirstOrDefault(entry => entry.CoveRoot == key)?.InstanceRoot;
     }
 }

@@ -12,7 +12,7 @@ namespace WhisparrSync.Monitoring;
 // Binds the base DbContext because this extension compiles against the host's entity assembly but
 // not against the assembly its context lives in, and the host registers that context resolvable as
 // the base type.
-internal sealed class EntityFolderPort(DbContext db)
+internal sealed class EntityFiles(DbContext db)
 {
     /// <summary>The files of the videos the entity holds.</summary>
     /// <exception cref="ArgumentOutOfRangeException">

@@ -17,7 +17,7 @@ namespace WhisparrSync.Adding;
 //
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an add
 // naming quality profile id zero, and a fresh instance declares no root folder to name.
-internal sealed class AddDefaultsResolver(EntityFolderPort files, EntityRoot roots)
+internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
 {
     internal static Task<Resolved<AddDefaults>> ForEntityInRequestAsync(
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
@@ -89,13 +89,13 @@ internal sealed class AddDefaultsResolver(EntityFolderPort files, EntityRoot roo
     private static async Task<Resolved<AddDefaults>> ForRequestAsync(
         IExtensionServiceScopeFactory scopes,
         WhisparrTarget target,
-        Func<EntityFolderPort, IQueryable<VideoFile>> filesOf,
+        Func<EntityFiles, IQueryable<VideoFile>> filesOf,
         CancellationToken ct)
     {
         var (defaults, notReached) = await RunAsSystem.RunInSystemScopeAsync(
             scopes,
             services => services.GetRequiredService<AddDefaultsResolver>().ComposeAsync(
-                target, filesOf(services.GetRequiredService<EntityFolderPort>()), ct)).ConfigureAwait(false);
+                target, filesOf(services.GetRequiredService<EntityFiles>()), ct)).ConfigureAwait(false);
         if (notReached is not null)
         {
             await OutboundRefusalProjector.RecordAsync(scopes, [notReached]).ConfigureAwait(false);

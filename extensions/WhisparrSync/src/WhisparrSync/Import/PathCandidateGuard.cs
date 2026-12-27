@@ -5,9 +5,6 @@ namespace WhisparrSync.Import;
 /// <summary>Why a reported path produced no candidate to probe.</summary>
 internal enum PathCandidateRefusal
 {
-    /// <summary>The delivery named no path.</summary>
-    NoReportedPath,
-
     /// <summary>The reporting instance declares no root folder to take a tail below.</summary>
     NoReportedRoots,
 
@@ -85,15 +82,10 @@ internal static class PathCandidateGuard
     /// <paramref name="strippedUnder"/> and placed under each of <paramref name="rebuiltUnder"/>.
     /// </summary>
     public static PathCandidateReading Read(
-        string? path,
+        string path,
         IReadOnlyList<string> strippedUnder,
         IReadOnlyList<string> rebuiltUnder)
     {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return Refused(PathCandidateRefusal.NoReportedPath);
-        }
-
         var reporting = Usable(strippedUnder);
         if (reporting.Count == 0)
         {

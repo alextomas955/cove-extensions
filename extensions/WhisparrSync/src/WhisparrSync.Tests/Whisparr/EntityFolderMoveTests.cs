@@ -81,7 +81,7 @@ public sealed class EntityFolderMoveTests
         var said = await LinkAsync(host);
 
         Assert.Equal(method, Move(host)[^1].Method.Method);
-        Assert.EndsWith(", 0 imported by Whisparr, 1 folder refused.", said, StringComparison.Ordinal);
+        Assert.EndsWith(", 0 imported by Whisparr, 1 scene not confirmed by Whisparr.", said, StringComparison.Ordinal);
     }
 
     // Cove's own paths have forward slashes, and a Whisparr on Windows does not find a path that mixes

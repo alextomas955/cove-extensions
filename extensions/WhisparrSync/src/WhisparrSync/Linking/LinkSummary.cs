@@ -42,18 +42,16 @@ internal static class LinkSummary
 
     // Says that nothing was copied, because a reader would otherwise expect a second set of the bytes.
     private const string OnAnotherDeviceSentence =
-        "Some files were not linked: they are on a different drive from the studio's or "
-        + "performer's folder. Nothing was copied.";
+        "Some files were not linked: they are on a different drive from the top of their library path. "
+        + "Nothing was copied.";
 
     // Says what a reader gets by running it again, because every cause it covers is Whisparr's answer
     // at that moment: a catalogue it could not send, or a write it did not take.
     private const string PerformersNotAllListedSentence =
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
-    // Says what to change, because every file of the same owner meets the same refusal.
     private const string LinksRefusedSentence =
-        "Some files were not linked: Cove could not create a hard link to them. Give the account "
-        + "Cove runs as write access to those files.";
+        "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
     // A run that did nothing leads with why instead of its counts: zeros read as a clean pass over every
     // folder.
@@ -61,7 +59,8 @@ internal static class LinkSummary
     {
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
-            && run.FoldersRefused == 0
+            && run.ScenesNotConfirmed == 0
+            && run.FilesRefused == 0
             && run.FoldersCreated == 0
             && run.Linked == 0
             && run.LinksRemoved == 0
@@ -92,7 +91,11 @@ internal static class LinkSummary
         counts += counts.Length == 0 ? string.Empty : ", ";
         counts += string.Create(
             CultureInfo.InvariantCulture, $"{run.FilesAttached:N0} imported by Whisparr");
-        counts = Figured(counts, run.FoldersRefused, "folder refused", "folders refused");
+        counts = Figured(
+            counts,
+            run.ScenesNotConfirmed,
+            "scene " + SummaryCounts.NotConfirmed,
+            "scenes " + SummaryCounts.NotConfirmed);
         counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
         counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
         counts = Figured(
@@ -117,7 +120,8 @@ internal static class LinkSummary
 
         foreach (var root in run.RootsWithNoTree)
         {
-            reasons = Carrying(reasons, 1, NoTreeSentence(root, linked));
+            reasons = Carrying(
+                reasons, 1, $"Nothing under {root} was linked: Cove cannot write inside that library path.");
         }
 
         foreach (var libraryPath in run.LibraryPathsWithNoRootFolder)
@@ -139,24 +143,6 @@ internal static class LinkSummary
             reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
 
         return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
-    }
-
-    // One library root, named once. The roots are few and operator-created, and every entity under
-    // one that cannot be written inside meets the same refusal.
-    //
-    // A refusal naming no root speaks for the whole run only where the run linked nothing. Beside a
-    // non-zero count it has to be scoped to what it covers, or it contradicts the figure in front
-    // of it.
-    private static string NoTreeSentence(string coveRoot, bool anythingLinked)
-    {
-        if (!string.IsNullOrWhiteSpace(coveRoot))
-        {
-            return "Nothing under " + coveRoot + " was linked: Cove cannot write inside that library "
-                + "path.";
-        }
-
-        return (anythingLinked ? "Some files were not linked" : "Nothing was linked")
-            + ": Cove cannot write inside the library path they are in.";
     }
 
     // A figure is carried where it is not zero, and reads as one clause among the counts.

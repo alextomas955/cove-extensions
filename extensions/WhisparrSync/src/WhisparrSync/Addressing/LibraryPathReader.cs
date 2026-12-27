@@ -26,9 +26,9 @@ internal sealed class LibraryPathReader(
 
         // Two library paths that differ only by a trailing separator are one folder.
         var roots = libraryRoots.Read()
-            .DistinctBy(ImportRootRefusals.NormaliseRoot, StringComparer.Ordinal)
+            .DistinctBy(PathText.NormaliseRoot, StringComparer.Ordinal)
             .ToList();
-        var known = roots.Select(ImportRootRefusals.NormaliseRoot).ToHashSet(StringComparer.Ordinal);
+        var known = roots.Select(PathText.NormaliseRoot).ToHashSet(StringComparer.Ordinal);
         var needed = stored.OutboundRefusals
             .Select(refusal => refusal.Root)
             .ToHashSet(StringComparer.Ordinal);
@@ -42,7 +42,7 @@ internal sealed class LibraryPathReader(
                     var mapping = OutboundRefusalProjector.MappingFor(
                         stored.OutboundMappings, reading.CoveRoot);
                     var asked = mapping is not null
-                        || needed.Contains(ImportRootRefusals.NormaliseRoot(reading.CoveRoot));
+                        || needed.Contains(PathText.NormaliseRoot(reading.CoveRoot));
 
                     return new FolderAgreementRootLine(
                         reading.CoveRoot,
