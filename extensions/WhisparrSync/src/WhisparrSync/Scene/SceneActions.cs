@@ -68,7 +68,7 @@ internal sealed class SceneActions(
             return SceneAnswers.Refused(excluded);
         }
 
-        if (ground.Row.State != MissingSceneState.NotAdded)
+        if (ground.Row.State != WhisparrEntityState.NotAdded)
         {
             return SceneAnswers.Refused(SceneRefusalKind.WhisparrAlreadyHoldsThisScene);
         }
@@ -118,12 +118,12 @@ internal sealed class SceneActions(
             return SceneAnswers.Refused(excluded);
         }
 
-        if (ground.Row.State == MissingSceneState.NotAdded)
+        if (ground.Row.State == WhisparrEntityState.NotAdded)
         {
             return SceneAnswers.Refused(SceneRefusalKind.WhisparrHasNoEntryForScene);
         }
 
-        if (ground.Row.State == (monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored))
+        if (ground.Row.State == (monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored))
         {
             return SceneAnswers.Refused(SceneRefusalKind.SceneIsAlreadyInThatState);
         }
@@ -247,7 +247,7 @@ internal sealed class SceneActions(
             return SceneAnswers.Refused(excluded);
         }
 
-        if (monitoredOnly && ground.Row.State == MissingSceneState.Unmonitored)
+        if (monitoredOnly && ground.Row.State == WhisparrEntityState.Unmonitored)
         {
             return SceneAnswers.Refused(SceneRefusalKind.WhisparrIsNotMonitoringThisScene);
         }

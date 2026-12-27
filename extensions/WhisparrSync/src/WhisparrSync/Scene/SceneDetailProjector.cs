@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Library;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
@@ -40,14 +39,14 @@ internal static class SceneDetailProjector
 
         return new SceneDetailView(
             SceneRefusalKind.None,
-            EntityStateProjector.StateOf(excluded, row.State),
+            excluded ? WhisparrEntityState.Excluded : row.State,
             QualityName: row.QualityName,
             QualityProfileName: named.ProfileName,
             CutoffName: named.CutoffName,
             ProfileReadDidNotComplete: named.ReadDidNotComplete,
             Source: null,
             CoveFileNotInWhisparr: coveHoldsAFile
-                && row.State is MissingSceneState.Monitored or MissingSceneState.Unmonitored
+                && row.State is WhisparrEntityState.Monitored or WhisparrEntityState.Unmonitored
                 && row.HasFile is false);
     }
 }

@@ -13,12 +13,12 @@ namespace WhisparrSync.Whisparr;
 /// </remarks>
 internal sealed record WhisparrHeldCard(bool? Monitored, bool? HasFile, int? InstanceId, string? Path, bool? Hidden)
 {
-    internal MissingSceneState State
+    internal WhisparrEntityState State
         => Monitored switch
         {
-            true => MissingSceneState.Monitored,
-            false => MissingSceneState.Unmonitored,
-            null => MissingSceneState.StatusUnknown,
+            true => WhisparrEntityState.Monitored,
+            false => WhisparrEntityState.Unmonitored,
+            null => WhisparrEntityState.StatusUnknown,
         };
 }
 

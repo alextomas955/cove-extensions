@@ -22,8 +22,8 @@ import type {
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionResult,
-  MissingSceneState,
   SceneRefusalKind,
+  WhisparrEntityState,
 } from "../wire";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
@@ -53,7 +53,7 @@ export interface CardPress {
 }
 
 // The state that shows a verb took effect. A search leaves the state as it was.
-const ASKED_FOR: Record<MissingBulkVerb, MissingSceneState | null> = {
+const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
   monitor: "monitored",
   unmonitor: "unmonitored",
   search: null,
@@ -96,7 +96,7 @@ const LINE_FOR: Record<SceneRefusalKind, StatusOutcome | null> = {
  */
 export function cardPressLine(
   card: CardPress | undefined,
-  onPage: MissingSceneState,
+  onPage: WhisparrEntityState,
 ): StatusOutcome | null {
   switch (card?.press.kind) {
     case undefined:
@@ -115,7 +115,7 @@ export function cardPressLine(
 function answeredLine(
   verb: MissingBulkVerb,
   answer: MissingSceneActionResult,
-  onPage: MissingSceneState,
+  onPage: WhisparrEntityState,
 ): StatusOutcome | null {
   if (answer.refusal === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
   if (answer.refusal !== "none") {
@@ -136,7 +136,7 @@ function answeredLine(
  * @param displayed the state the card's pill draws
  */
 export function monitorToggleVerb(
-  displayed: MissingSceneState,
+  displayed: WhisparrEntityState,
   card: CardPress | undefined,
 ): "monitor" | "unmonitor" {
   const sent = card?.press.kind === "inFlight" ? card.press.sent : null;
@@ -151,9 +151,9 @@ export function monitorToggleVerb(
  * A search that found no entry draws the scene as not added. No other refusal changes the state.
  */
 export function displayedState(
-  onPage: MissingSceneState,
+  onPage: WhisparrEntityState,
   card: CardPress | undefined,
-): MissingSceneState {
+): WhisparrEntityState {
   if (card?.press.kind === "inFlight") return ASKED_FOR[card.press.sent] ?? onPage;
   if (card?.press.kind !== "answered" || card.readSince) return onPage;
   const { refusal, state } = card.press.answer;

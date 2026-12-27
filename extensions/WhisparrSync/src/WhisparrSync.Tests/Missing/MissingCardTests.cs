@@ -39,13 +39,13 @@ public sealed class MissingCardTests
                 "Example Studio",
                 "An invented scene.",
                 [new MissingPerformerChip("p-1", "Ada Byron")],
-                MissingSceneState.Monitored,
+                WhisparrEntityState.Monitored,
                 new SceneDownload(SceneDownloadStage.Downloading, 45),
                 "http://whisparr:6969/movie/a"),
             page.Cards[0],
             strict: true);
         Assert.Equal(
-            ("b", MissingSceneState.Unmonitored, null),
+            ("b", WhisparrEntityState.Unmonitored, null),
             (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
     }
 

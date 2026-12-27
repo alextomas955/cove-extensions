@@ -4312,7 +4312,7 @@
             }
           },
           "state": {
-            "$ref": "#/components/schemas/MissingSceneState"
+            "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "download": {
             "oneOf": [
@@ -4509,7 +4509,7 @@
         "type": "object",
         "properties": {
           "state": {
-            "$ref": "#/components/schemas/MissingSceneState"
+            "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "refusal": {
             "$ref": "#/components/schemas/SceneRefusalKind"
@@ -4530,14 +4530,6 @@
             ]
           }
         }
-      },
-      "MissingSceneState": {
-        "enum": [
-          "notAdded",
-          "monitored",
-          "unmonitored",
-          "statusUnknown"
-        ]
       },
       "MissingTrackOutcome": {
         "enum": [

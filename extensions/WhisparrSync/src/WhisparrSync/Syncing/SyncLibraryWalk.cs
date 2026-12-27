@@ -119,7 +119,7 @@ internal sealed class SyncLibraryWalk(
         LibrarySceneInFolder scene, SceneInTree placed, SyncRegistration answered)
         => scene.Folder is not null
             && placed.Addressed is null
-            && answered.Held is not ({ HasFile: true } or { State: MissingSceneState.Monitored });
+            && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
     // The library paths Whisparr reaches come first, so a library it reaches only in part still links
     // something early.

@@ -87,7 +87,7 @@ public sealed class MissingTrackTests
         var card = Assert.Single(
             (await host.MissingPageAsync(kind)).Cards,
             card => card.ProviderSceneId == ExampleLibrary.OtherScene);
-        Assert.Equal(MissingSceneState.Unmonitored, card.State);
+        Assert.Equal(WhisparrEntityState.Unmonitored, card.State);
         Assert.Single(host.Jobs.Enqueued);
     }
 

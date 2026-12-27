@@ -124,7 +124,7 @@ internal sealed class MissingCardEndpoints(
         // not arrive may still have landed, so the next read reaches the instance.
         cache.Forget();
 
-        return TypedResults.Ok(MarkedAs(MissingSceneState.Monitored, added));
+        return TypedResults.Ok(MarkedAs(WhisparrEntityState.Monitored, added));
     }
 
     // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
@@ -163,7 +163,7 @@ internal sealed class MissingCardEndpoints(
                     new SceneVerbTarget(target, providerSceneId), monitored: false, ct)
                     .ConfigureAwait(false)
                 ?? new MissingSceneActionResult(
-                    MissingSceneState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false));
+                    WhisparrEntityState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false));
     }
 
     // The mark writes, so the row is read from the instance as it stands now and not from the copy the
@@ -193,11 +193,11 @@ internal sealed class MissingCardEndpoints(
         cache.Forget();
 
         return MarkedAs(
-            monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored, marked);
+            monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored, marked);
     }
 
     private static MissingSceneActionResult MarkedAs(
-        MissingSceneState asked, WhisparrAnswer answered)
+        WhisparrEntityState asked, WhisparrAnswer answered)
         => answered.Taken
             ? new MissingSceneActionResult(asked, SceneRefusalKind.None, SearchIsWithWhisparr: false)
             : CardRefused(SceneAnswers.RefusalFor(Refusal.OfWrite(answered)));
@@ -239,7 +239,7 @@ internal sealed class MissingCardEndpoints(
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
-        if (scene.State != MissingSceneState.NotAdded
+        if (scene.State != WhisparrEntityState.NotAdded
             && await resolved.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
                 is var excluded and not SceneRefusalKind.None)
         {
@@ -266,7 +266,7 @@ internal sealed class MissingCardEndpoints(
                         SearchIsWithWhisparr: outcome is SceneSearchOutcome.Confirmed),
                 SceneSearchOutcome.NoEntry
                     => new MissingSceneActionResult(
-                        MissingSceneState.NotAdded,
+                        WhisparrEntityState.NotAdded,
                         SceneRefusalKind.WhisparrHasNoEntryForScene,
                         SearchIsWithWhisparr: false),
                 SceneSearchOutcome.DidNotReach => CardRefused(SceneRefusalKind.DidNotReachWhisparr),
@@ -276,5 +276,5 @@ internal sealed class MissingCardEndpoints(
     }
 
     private static MissingSceneActionResult CardRefused(SceneRefusalKind refusal)
-        => new(MissingSceneState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
+        => new(WhisparrEntityState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
 }

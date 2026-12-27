@@ -27,7 +27,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep
             return remoteId;
         }
 
-        if (held.State is MissingSceneState.NotAdded)
+        if (held.State is WhisparrEntityState.NotAdded)
         {
             pass.Tally.Add(new LinkRun { ScenesWithoutAnEntry = 1 });
             return null;

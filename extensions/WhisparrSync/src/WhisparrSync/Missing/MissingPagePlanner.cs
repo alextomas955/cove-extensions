@@ -149,7 +149,7 @@ internal sealed class MissingPagePlanner(
             scene.Description,
             [.. scene.Performers.Select(
                 performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
-            scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
+            scene.Monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

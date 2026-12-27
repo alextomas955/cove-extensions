@@ -3,27 +3,6 @@ using Cove.Extensions.Shared;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>What one scene's status is, as the catalogue surface reads it.</summary>
-/// <remarks>
-/// There is no excluded value. An excluded scene has left this set, so a state naming it here could
-/// only describe a scene the surface does not carry.
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MissingSceneState
-{
-    /// <summary>The connected instance holds no entry for the scene.</summary>
-    NotAdded,
-
-    /// <summary>The instance holds the scene and monitors it.</summary>
-    Monitored,
-
-    /// <summary>The instance holds the scene and does not monitor it.</summary>
-    Unmonitored,
-
-    /// <summary>No status could be established, so nothing about the instance is claimed.</summary>
-    StatusUnknown,
-}
-
 /// <summary>What adding an entity for its catalogue turned out to be.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingTrackOutcome
@@ -182,7 +161,7 @@ public sealed record MissingCard(
     string? StudioName,
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
-    MissingSceneState State,
+    WhisparrEntityState State,
     [property: JsonRequired] SceneDownload? Download = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 
@@ -273,7 +252,7 @@ public sealed record MissingCountView(int? Count);
 /// </para>
 /// </remarks>
 public sealed record MissingSceneActionResult(
-    MissingSceneState State,
+    WhisparrEntityState State,
     SceneRefusalKind Refusal,
     bool SearchIsWithWhisparr,
     [property: JsonRequired] string? GoneQualityProfile = null,

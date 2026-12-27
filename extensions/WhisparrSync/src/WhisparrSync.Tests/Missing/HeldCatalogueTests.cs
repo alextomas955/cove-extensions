@@ -59,7 +59,7 @@ public sealed class HeldCatalogueTests
         {
             var said = await host.PostAsync<MissingSceneActionResult>(
                 $"entity/studio/1/missing/{ExampleLibrary.OtherScene}/unmonitor");
-            Assert.Equal(MissingSceneState.Unmonitored, said.State);
+            Assert.Equal(WhisparrEntityState.Unmonitored, said.State);
         }
 
         host.Whisparr.Forget();
@@ -69,7 +69,7 @@ public sealed class HeldCatalogueTests
 
         Assert.Equal(reads - 1, ReadsOf(host).Count());
         Assert.Equal(
-            changed ? MissingSceneState.Unmonitored : MissingSceneState.Monitored,
+            changed ? WhisparrEntityState.Unmonitored : WhisparrEntityState.Monitored,
             Assert.Single(again.Cards).State);
     }
 

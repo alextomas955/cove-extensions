@@ -13,7 +13,7 @@ namespace WhisparrSync.Whisparr;
 /// <c>FileName</c> is where the file it holds sits under <c>Path</c>.
 /// </remarks>
 internal sealed record SceneOnInstance(
-    MissingSceneState State,
+    WhisparrEntityState State,
     int? InstanceId,
     string? Path = null,
     int? QualityProfileId = null,
@@ -21,7 +21,7 @@ internal sealed record SceneOnInstance(
     bool? HasFile = null,
     string? FileName = null)
 {
-    internal static SceneOnInstance NotAdded { get; } = new(MissingSceneState.NotAdded, null);
+    internal static SceneOnInstance NotAdded { get; } = new(WhisparrEntityState.NotAdded, null);
 }
 
 internal static class SceneRowProjector
@@ -47,7 +47,7 @@ internal static class SceneRowProjector
 
         var file = row["movieFile"] as JsonObject;
         return new SceneOnInstance(
-            monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored,
+            monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored,
             PositiveId(row),
             NonBlankText(row, "path"),
             PositiveId(row, "qualityProfileId"),

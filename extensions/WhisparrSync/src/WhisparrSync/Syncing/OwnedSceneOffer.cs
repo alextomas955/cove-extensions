@@ -84,7 +84,7 @@ internal static class OwnedSceneOffer
         SyncRegistration offered,
         CancellationToken ct)
     {
-        if (offered.Held is { State: not MissingSceneState.Monitored })
+        if (offered.Held is { State: not WhisparrEntityState.Monitored })
         {
             var listed = await new SceneRegistrar(target)
                 .ReadExclusionBeforeActingAsync(identity, ct).ConfigureAwait(false);

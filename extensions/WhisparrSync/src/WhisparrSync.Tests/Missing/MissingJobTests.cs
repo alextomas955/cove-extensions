@@ -158,7 +158,7 @@ public sealed class MissingJobTests
 
         Assert.Single(host.Whisparr.Writes);
         AssertEnded(host, progress, JobStatus.Failed, "0 scenes monitored, 1 not confirmed by Whisparr.");
-        Assert.Equal(MissingSceneState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
+        Assert.Equal(WhisparrEntityState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
     }
 
     [Theory]
