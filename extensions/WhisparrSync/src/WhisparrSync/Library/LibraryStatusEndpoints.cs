@@ -20,12 +20,7 @@ internal static class LibraryStatusEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/library/{kind}/status",
-            (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets,
-             LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
-                => ReadLibraryStatusAsync(
-                    kind, request, principal, targets, cards, sceneCards, ct))
+        endpoints.MapPost("/library/{kind}/status", ReadLibraryStatusAsync)
             .WithName("WhisparrSyncGetLibraryStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

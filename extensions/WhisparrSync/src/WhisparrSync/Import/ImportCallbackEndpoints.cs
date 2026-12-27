@@ -26,10 +26,7 @@ internal static class ImportCallbackEndpoints
         // The one route of this extension that answers a caller holding no Cove permission, declared
         // with the SDK's own convention. An endpoint declaring no convention also admits an anonymous
         // caller, but silently and with a host warning.
-        => endpoints.MapPost(CallbackAddress.Route,
-            (HttpContext http, IExtensionServiceScopeFactory scopes, ILogger<ImportCore> log,
-             CancellationToken ct)
-                => DeliverAsync(http, scopes, log, ct))
+        => endpoints.MapPost(CallbackAddress.Route, DeliverAsync)
             .WithName("WhisparrSyncImportCallback")
             .AllowCoveAnonymous();
 
@@ -47,7 +44,7 @@ internal static class ImportCallbackEndpoints
     private static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> DeliverAsync(
         HttpContext http,
         IExtensionServiceScopeFactory scopes,
-        ILogger log,
+        ILogger<ImportCore> log,
         CancellationToken ct)
     {
         var presented = CallbackSecret.PresentedIn(

@@ -15,9 +15,7 @@ internal static class HealthEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/whisparr-health",
-            (ICurrentPrincipalAccessor principal, WhisparrTargets targets, CancellationToken ct)
-                => ReadHealthAsync(principal, targets, ct))
+        endpoints.MapGet("/whisparr-health", ReadHealthAsync)
             .WithName("WhisparrSyncGetWhisparrHealth")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

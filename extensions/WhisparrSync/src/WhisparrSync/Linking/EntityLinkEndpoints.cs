@@ -19,11 +19,7 @@ internal static class EntityLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entity/{kind}/{coveId}/link-files",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
-             EntityJobs jobs, CancellationToken ct)
-                => LinkEntityFilesAsync(
-                    route, principal, targets, identities, jobs, ct))
+        endpoints.MapPost("/entity/{kind}/{coveId}/link-files", LinkEntityFilesAsync)
             .WithName("WhisparrSyncLinkFiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -35,7 +31,7 @@ internal static class EntityLinkEndpoints
     // an entity's folder set.
     private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest, ForbiddenProblem>>
         LinkEntityFilesAsync(
-            EntityRoute route,
+            [AsParameters] EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             EntityIdentityPort identities,

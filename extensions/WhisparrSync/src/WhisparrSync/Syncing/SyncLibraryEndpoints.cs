@@ -22,28 +22,15 @@ internal static class SyncLibraryEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(SyncPreviewRoute,
-            (ICurrentPrincipalAccessor principal, JobQueue jobs,
-             CredentialPort credentials,
-             CancellationToken ct)
-                => EnqueueSyncPreviewAsync(
-                    principal, jobs, credentials, ct))
+        endpoints.MapPost(SyncPreviewRoute, EnqueueSyncPreviewAsync)
             .WithName("WhisparrSyncStartSyncPreview")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapGet(SyncPreviewRoute,
-            (ICurrentPrincipalAccessor principal, JobQueue jobs, SyncPreviewCache counts,
-             OptionsStore options, CredentialPort credentials,
-             CancellationToken ct)
-                => ReadSyncPreviewAsync(
-                    principal, jobs, counts, options, credentials, ct))
+        endpoints.MapGet(SyncPreviewRoute, ReadSyncPreviewAsync)
             .WithName("WhisparrSyncGetSyncPreview")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost("/sync/run",
-            (SyncRunRequest? request, ICurrentPrincipalAccessor principal, JobQueue jobs,
-             SyncPreviewCache counts)
-                => EnqueueSyncRun(request, principal, jobs, counts))
+        endpoints.MapPost("/sync/run", EnqueueSyncRun)
             .WithName("WhisparrSyncStartSyncRun")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();

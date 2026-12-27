@@ -15,7 +15,7 @@ internal static class AccessEndpoints
     // a wildcard among them. So the server answers with the same check its own routes make.
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/access", (ICurrentPrincipalAccessor principal) => ReadAccess(principal))
+        endpoints.MapGet("/access", ReadAccess)
             .WithName("WhisparrSyncGetAccess")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

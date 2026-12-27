@@ -15,10 +15,7 @@ namespace WhisparrSync.Adding;
 internal static class QualityProfileEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/adding/quality-profiles",
-            (ICurrentPrincipalAccessor principal, WhisparrTargets targets, SetupReadingHold setup,
-             CancellationToken ct)
-                => ReadAsync(principal, targets, setup, ct))
+        => endpoints.MapGet("/adding/quality-profiles", ReadAsync)
             .WithName("WhisparrSyncGetQualityProfiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 

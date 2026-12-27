@@ -20,26 +20,16 @@ internal static class SettingsEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/connection/test",
-            (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
-             ConnectionTestRunner runner, CancellationToken ct)
-                => ConnectionTestAsync(request, principal, runner, ct))
+        endpoints.MapPost("/connection/test", ConnectionTestAsync)
             .WithName("WhisparrSyncTestConnection")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
 
-        endpoints.MapGet(SettingsRoute,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, CredentialPort credentials,
-             CancellationToken ct)
-                => ReadSettingsAsync(principal, options, credentials, ct))
+        endpoints.MapGet(SettingsRoute, ReadSettingsAsync)
             .WithName("WhisparrSyncGetSettings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPut(SettingsRoute,
-            (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             CredentialPort credentials, OptionsWriter options, TimeProvider clock,
-             WhisparrRenaming renaming, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, credentials, options, clock, renaming, ct))
+        endpoints.MapPut(SettingsRoute, SaveSettingsAsync)
             .WithName("WhisparrSyncSaveSettings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();

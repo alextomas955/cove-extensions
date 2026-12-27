@@ -16,9 +16,7 @@ internal static class JobStatusEndpoints
 {
     // Every run this extension enqueues, whichever route started it.
     internal static void Map(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/job-status/{jobId}",
-            (string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
-                => BulkJobStatusOf(jobId, principal, jobs, extension))
+        => endpoints.MapGet("/job-status/{jobId}", BulkJobStatusOf)
             .WithName("WhisparrSyncGetJobStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 

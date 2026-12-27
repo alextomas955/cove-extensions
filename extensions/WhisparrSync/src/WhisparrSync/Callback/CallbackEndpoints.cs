@@ -19,20 +19,13 @@ internal static class CallbackEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(CallbackAddress.Route + "/register",
-            (RegisterCallbackRequest request, HttpContext http, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, CallbackRegistrar registrar, CallbackViewReader views,
-             CancellationToken ct)
-                => RegisterCallbackAsync(request, http, principal, targets, registrar, views, ct))
+        endpoints.MapPost(CallbackAddress.Route + "/register", RegisterCallbackAsync)
             .WithName("WhisparrSyncRegisterCallback")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresConnection()
             .DropsSetupReading();
 
-        endpoints.MapGet(CallbackAddress.Route + "/status",
-            (HttpContext http, ICurrentPrincipalAccessor principal, CallbackViewReader views,
-             CancellationToken ct)
-                => ReadCallbackStatusAsync(http, principal, views, ct))
+        endpoints.MapGet(CallbackAddress.Route + "/status", ReadCallbackStatusAsync)
             .WithName("WhisparrSyncGetCallbackStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }

@@ -16,10 +16,7 @@ internal static class ActivityEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/activity",
-            (ICurrentPrincipalAccessor principal, OptionsStore options, WhisparrTargets targets,
-             CancellationToken ct)
-                => ReadActivityAsync(principal, options, targets, ct))
+        endpoints.MapGet("/activity", ReadActivityAsync)
             .WithName("WhisparrSyncGetActivity")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
