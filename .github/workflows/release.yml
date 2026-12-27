@@ -1,8 +1,8 @@
 # Releases one extension when a tag <tagPrefix>v<semver> is pushed, for example renamer/v1.0.0.
 #
 # The checks are ci.yml itself, called on the tag, so a release clears exactly the set a merge does.
-# ci.yml validates the tag against the catalog, the manifest and the registry row, builds only the
-# tagged extension, and uploads its zip as a `package-` artifact.
+# ci.yml validates the tag against the catalog, the manifest, the changelog and the registry row, builds
+# only the tagged extension, and uploads its zip as a `package-` artifact.
 
 name: Release
 
@@ -25,6 +25,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      - name: Write the release notes
+        run: node scripts/ci-catalog.mjs release-notes "$GITHUB_REF" > "$RUNNER_TEMP/release-notes.md"
+
       # `pattern` is an allowlist over artifact names and a security boundary. Without it every artifact
       # in the run is a candidate for `files` below, including the Playwright report the advisory
       # pre-release leg uploads after booting an unreleased upstream image.
@@ -38,4 +46,4 @@ jobs:
         with:
           files: "*.zip"
           fail_on_unmatched_files: true
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md

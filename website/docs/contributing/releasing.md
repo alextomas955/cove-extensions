@@ -22,8 +22,8 @@ workflow every pull request runs, which reads `extensions/catalog.json` to compu
 - **validate** - on every pull request, every push to `main`, the daily scheduled run and a tag push,
   confirms the catalog is well-formed. On a tag push it
   additionally confirms the tag matches exactly one catalog entry's `tagPrefix` with a valid semver
-  suffix, that the entry's `extension.json` declares exactly the tag's version, and that the
-  extension's registry manifest - when it has one - already carries that version as its **first**
+  suffix, that the entry's `extension.json` declares exactly the tag's version, that the extension's
+  `CHANGELOG.md` has text under a heading for that version, and that the extension's registry manifest - when it has one - already carries that version as its **first**
   `versions[]` row. All of these fail before any extension builds.
 - **build** - runs for every extension in `extensions/catalog.json` on every PR (there is no
   `paths:` filtering; this matches the upstream template convention, not a CI-minute optimization -
@@ -43,7 +43,8 @@ workflow every pull request runs, which reads `extensions/catalog.json` to compu
     prints every file it copied and a count. Every shipped `.json` is also refused if it carries an
     absolute path.
 - **release** - the job in `release.yml` that runs after `ci.yml` passes. It downloads only the
-  artifacts named `package-*` and attaches the `.zip` to a GitHub release for that tag.
+  artifacts named `package-*` and attaches the `.zip` to a GitHub release for that tag. The text of the
+  release is that version's section of the extension's `CHANGELOG.md`.
 
 Renamer is the concrete worked example today: its `tagPrefix` is `renamer/`, its manifest id is
 `com.alextomas955.renamer`, and cutting `renamer/v<semver>` builds, assembles, and packages

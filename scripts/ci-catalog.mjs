@@ -2,7 +2,9 @@
 // scripts inside the workflow files.
 //
 //   matrix <ref>           the build matrix: every entry, or only the tagged one on a release tag
-//   release-tag <ref>      refuses a tag whose version disagrees with the manifest or the registry row
+//   release-tag <ref>      refuses a tag whose version disagrees with the manifest or the registry row,
+//                          or has no changelog section
+//   release-notes <ref>    prints the changelog section of the version the tag releases
 //   legs <ref> <file>      filters the Cove version legs in <file> to the entries `matrix` selects
 //   e2e-legs <ref> <file>  the same legs, one per shard of the browser suite
 //   list <field>           one line per entry declaring the field, failing when none does
@@ -27,11 +29,8 @@ export function selectEntries(entries, ref) {
   return entries.filter((entry) => tag.startsWith(entry.tagPrefix));
 }
 
-/**
- * Checks a release tag against the catalog, the manifest and the registry manifest, returning the
- * summary line on success and throwing with the reason otherwise.
- */
-export function checkReleaseTag(root, ref) {
+/** The one entry a release tag names, and the version it releases. */
+function readReleaseTag(root, ref) {
   const tag = ref.slice(TAG_REF_PREFIX.length);
   const matches = selectEntries(readEntries(root), ref);
   if (!ref.startsWith(TAG_REF_PREFIX) || matches.length !== 1) {
@@ -46,7 +45,29 @@ export function checkReleaseTag(root, ref) {
       `Tag version suffix ${versionTag} is not valid semver (expected v<major>.<minor>.<patch>).`,
     );
   }
-  const version = versionTag.slice(1);
+  return { tag, entry, version: versionTag.slice(1) };
+}
+
+/** The changelog section of the version a release tag names, refusing a missing or empty one. */
+export function releaseNotes(root, ref) {
+  const { tag, entry, version } = readReleaseTag(root, ref);
+  const changelogPath = path.posix.join(entry.path, "CHANGELOG.md");
+  const sections = fs.readFileSync(path.join(root, changelogPath), "utf8").split(/^(?=## )/m);
+  const section = sections.find((text) => text.split(/\s+/, 2)[1] === version)?.trim();
+  if (!section?.includes("\n")) {
+    throw new Error(
+      `Tag ${tag} releases ${version}, but ${changelogPath} has no text under a "## ${version}" heading. That text is the body of the GitHub release.`,
+    );
+  }
+  return section;
+}
+
+/**
+ * Checks a release tag against the catalog, the manifest, the changelog and the registry manifest,
+ * returning the summary line on success and throwing with the reason otherwise.
+ */
+export function checkReleaseTag(root, ref) {
+  const { tag, entry, version } = readReleaseTag(root, ref);
 
   const manifestPath = entry.manifestPath ?? path.posix.join(entry.path, "extension.json");
   const manifest = readJson(path.join(root, manifestPath));
@@ -55,6 +76,8 @@ export function checkReleaseTag(root, ref) {
       `Tag ${tag} releases ${version}, but ${manifestPath} declares version ${manifest.version}. Set that version to ${version}, or retag.`,
     );
   }
+
+  releaseNotes(root, ref);
 
   // An extension not yet published to the store has no registry manifest, and that is not a defect.
   const registryPath =
@@ -121,7 +144,7 @@ export function listField(entries, field) {
 }
 
 const USAGE =
-  "Usage: ci-catalog.mjs matrix <ref> | release-tag <ref> | legs <ref> <file> | e2e-legs <ref> <file> | list <field>";
+  "Usage: ci-catalog.mjs matrix <ref> | release-tag <ref> | release-notes <ref> | legs <ref> <file> | e2e-legs <ref> <file> | list <field>";
 
 export function main(argv, root = repoRoot) {
   const [command, argument, ...rest] = argv;
@@ -134,6 +157,9 @@ export function main(argv, root = repoRoot) {
       return 0;
     case "release-tag":
       console.log(checkReleaseTag(root, argument));
+      return 0;
+    case "release-notes":
+      console.log(releaseNotes(root, argument));
       return 0;
     case "legs": {
       const result = filterLegs(readJson(rest[0]), entries, argument);
