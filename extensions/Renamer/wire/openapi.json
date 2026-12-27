@@ -1726,6 +1726,8 @@
           "noOp",
           "skipCollision",
           "skipGated",
+          "skipNotOrganized",
+          "skipKindOff",
           "skipExcluded",
           "skipRuleTimedOut",
           "skipLocked",

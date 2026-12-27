@@ -18,7 +18,7 @@ bring it back.
 ## Rename only organized items
 
 Under **What gets renamed**, turn on **Only rename organized items**. Items whose **Organized** flag is
-off in Cove are skipped. In a dry run these rows say **Needs a required field**.
+off in Cove are skipped. In a dry run these rows say **Not organized**.
 
 ![The What gets renamed card, with Only rename organized items, Use filename as title when none is set, and Required fields.](../img/what-gets-renamed.jpg)
 

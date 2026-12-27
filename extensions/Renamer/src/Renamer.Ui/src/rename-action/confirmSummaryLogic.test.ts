@@ -124,6 +124,8 @@ for (const [name, given] of [
 // reason anything was skipped the explanation disappears from the dialog altogether.
 const PLANNER_SKIP_STATUSES = [
   "skipGated",
+  "skipNotOrganized",
+  "skipKindOff",
   "skipCollision",
   "skipExcluded",
   "skipRuleTimedOut",
@@ -160,7 +162,7 @@ test("every planner skip status is inside the headline count, mixed with a renam
 
   assert.equal(willRenameCount, 1);
   // One skip per planner status. A tally that omits any of them reads lower than this.
-  assert.match(text, /⚠ 9 skipped/);
+  assert.match(text, /⚠ 11 skipped/);
 });
 
 test("a status this bundle does not know is counted rather than dropped", () => {
@@ -182,6 +184,29 @@ test("a single-kind skip still collapses to the compact reason form", () => {
   );
 
   assert.match(text, /⚠ 2 skipped \(excluded by a rule\)\./);
+});
+
+// Each cause asks the user for something else, so each has its own words in both forms of the line.
+test.each([
+  ["skipGated", "needs a required field", "need a required field"],
+  ["skipNotOrganized", "not organized", "are not organized"],
+  [
+    "skipKindOff",
+    "this kind is excluded in Renamer's settings",
+    "are of a kind excluded in Renamer's settings",
+  ],
+])("%s names its own cause, alone and beside another", (status, reason, clause) => {
+  const alone = buildConfirmSummary([skipped(status), skipped(status)], summary({ totalCount: 2 }));
+  assert.ok(alone.text.includes(`⚠ 2 skipped (${reason}).`), alone.text);
+
+  const mixed = buildConfirmSummary(
+    [skipped(status), skipped(status), skipped("skipTooLong")],
+    summary({ totalCount: 3 }),
+  );
+  assert.ok(
+    mixed.text.includes(`⚠ 3 skipped: 2 ${clause}, 1 would make too long a path.`),
+    mixed.text,
+  );
 });
 
 test("two kinds are listed as clauses behind one total", () => {

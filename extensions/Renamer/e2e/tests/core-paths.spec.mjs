@@ -5,10 +5,10 @@
 // `@smoke` marks the tests spanning install, enable, rename and undo, one per contract in the
 // cheapest file that carries it. `ci.yml` selects them with `--grep @smoke` on its newest-GA leg.
 // It is a selection, never a tier: every one of these runs in the full suite too.
-import { test, expect, seedVideo } from "../lib/renamer-fixtures.mjs";
+import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
-import { assertRenamedTo, assertRestoredTo } from "../lib/rename-assertions.mjs";
+import { assertRenamedTo, assertRestoredTo, basename } from "../lib/rename-assertions.mjs";
 
 test("editing the filename template updates the live preview and enables Save", async ({
   page,
@@ -30,6 +30,62 @@ test("editing the filename template updates the live preview and enables Save", 
   await expect(settingsPage.saveChangesButton).toBeVisible();
 
   expect(errors, `Unexpected console errors: ${errors.join("; ")}`).toEqual([]);
+});
+
+// The names come from the engine: the template each button puts in the field is planned against an item
+// that has a title and none of the tokens the presets put before it.
+test("every preset starts the name with the title when the item has no studio, date or performers", async ({
+  page,
+  harness,
+  baseUrl,
+  api,
+}) => {
+  const destName = `preset-${Date.now()}.mp4`;
+  const video = await seedVideo({ container: harness.container, baseUrl, destName });
+  expect((await api.put(`/api/videos/${video.id}`, { Title: "Only A Title" })).ok).toBe(true);
+
+  const settingsPage = new RenamerSettingsPage(page, baseUrl);
+  await settingsPage.goto();
+  await expect(settingsPage.presetButtons).not.toHaveCount(0);
+
+  for (const preset of await settingsPage.presetButtons.all()) {
+    await preset.click();
+    const template = await settingsPage.filenameTemplateInput.inputValue();
+    const planned = await api.post(`${ROUTE}/scan-rows`, {
+      Options: JSON.stringify({ FilenameTemplate: template }),
+      Query: destName,
+    });
+    expect(planned.json.rows, planned.text).toHaveLength(1);
+    expect(basename(planned.json.rows[0].newFullPath), template).toMatch(/^Only A Title/);
+  }
+});
+
+test("Rename all files asks first: Cancel starts nothing and confirming starts one rename", async ({
+  page,
+  baseUrl,
+  restoredOptions: _restoredOptions,
+}) => {
+  // Answered here, because a real run would rename every item on this worker's shared instance.
+  let starts = 0;
+  await page.route("**/renamer-library", async (route) => {
+    starts += 1;
+    await route.fulfill({ status: 500, contentType: "text/plain", body: "induced failure" });
+  });
+
+  const settingsPage = new RenamerSettingsPage(page, baseUrl);
+  await settingsPage.goto();
+
+  await settingsPage.renameAllButton.click();
+  await settingsPage.renameAllDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(settingsPage.renameAllDialog).toBeHidden();
+
+  await settingsPage.renameAllButton.click();
+  await settingsPage.renameAllConfirmButton.click();
+  await expect(settingsPage.renameAllDialog).toBeHidden();
+  await expect(page.getByText(/induced failure/)).toBeVisible();
+
+  // Read once the confirmed start has been answered, so a start that Cancel made is in the count.
+  expect(starts).toBe(1);
 });
 
 test(

@@ -199,7 +199,7 @@ public sealed class ScanPagingEquivalenceTests
         Assert.Contains(RenamerStatus.Move, statuses);
         Assert.Contains(RenamerStatus.NoOp, statuses);
         Assert.Contains(RenamerStatus.SkipExcluded, statuses);
-        Assert.Contains(RenamerStatus.SkipGated, statuses);
+        Assert.Contains(RenamerStatus.SkipNotOrganized, statuses);
         Assert.Contains(RenamerStatus.SkipMissingSource, statuses);
         Assert.Contains(rows, r => r.Suffixed);
         Assert.Contains(rows, r => r.NewFullPath.StartsWith(RoutedDest, StringComparison.Ordinal));

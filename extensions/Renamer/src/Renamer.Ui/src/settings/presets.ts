@@ -16,7 +16,7 @@ export const PRESETS: readonly Preset[] = [
   // to it in one click.
   { label: "Date – Title [Resolution]", filenameTemplate: "{$date - }$title{ [$resolution]}" },
   { label: "Title + resolution", filenameTemplate: "$title{ [$resolution]}" },
-  { label: "Studio – Title [Res]", filenameTemplate: "$studio{ - $title}{ [$resolution]}" },
-  { label: "Date – Title", filenameTemplate: "$date{ - $title}" },
-  { label: "Performers – Title", filenameTemplate: "$performers{ - $title}" },
+  { label: "Studio – Title [Res]", filenameTemplate: "{$studio - }$title{ [$resolution]}" },
+  { label: "Date – Title", filenameTemplate: "{$date - }$title" },
+  { label: "Performers – Title", filenameTemplate: "{$performers - }$title" },
 ];

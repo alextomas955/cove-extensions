@@ -39,7 +39,7 @@ The rename runs in the background. Follow it under **Settings → Operations →
   Renamer page.
 - **The button needs permission to edit the kind, such as `videos.write`.** Without it the button does
   not appear. Select 1,000 or fewer items at a time.
-- **A kind you excluded is skipped.** The confirmation says the items need a required field, even
-  though the cause is **Exclude** under **Per kind**.
+- **A kind you excluded is skipped.** The confirmation says _this kind is excluded in Renamer's
+  settings_. To rename it, select **Include** under **Per kind** on the Renamer page.
 - **The confirmation uses your saved settings.** Select **Save changes** on the Renamer page first.
 - **You can undo this rename from the Renamer page.** See [Undo a rename](./undo).

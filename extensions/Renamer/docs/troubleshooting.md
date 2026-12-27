@@ -17,11 +17,11 @@ above the list.
 
 ### Will change
 
-| Badge                                    | What it means                                                                                                              | What to do                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Numbered to avoid a clash**            | Another file has that name, so Renamer adds a number such as `(1)`. It never overwrites a file.                            | Nothing, or add a token that differs, such as `$date`. |
-| **Cleaned for the filesystem**           | Renamer removed or replaced characters that a filename cannot have.                                                        | Nothing.                                               |
-| **Too long to copy across drives** (red) | This file cannot be moved. Renamer first makes a temporary copy on the other drive, and the path of that copy is too long. | Shorten the folder template or the filename template.  |
+| Badge                                    | What it means                                                                                                                                                                                                                            | What to do                                             |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Numbered to avoid a clash**            | Another file has that name, so Renamer adds a number such as `(1)`. It never overwrites a file. If files of two items would get the same new name, a dry run shows both without a number. The rename adds the number to the second file. | Nothing, or add a token that differs, such as `$date`. |
+| **Cleaned for the filesystem**           | Renamer removed or replaced characters that a filename cannot have.                                                                                                                                                                      | Nothing.                                               |
+| **Too long to copy across drives** (red) | This file cannot be moved. Renamer first makes a temporary copy on the other drive, and the path of that copy is too long.                                                                                                               | Shorten the folder template or the filename template.  |
 
 ### No change
 
@@ -33,18 +33,19 @@ above the list.
 
 These files are skipped. They keep their name and folder.
 
-| Badge                                                  | What it means                                                                                                                | What to do                                                                                        |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Needs a required field**                             | A token in **Required fields** is empty. Or **Only rename organized items** is on, and the item is not marked **Organized**. | Fill in the field in Cove, or remove it from **Required fields**. Or mark the item **Organized**. |
-| **An exclude rule matched**                            | One of your exclude rules covers this item.                                                                                  | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                        |
-| **A regex rule timed out**                             | A regex took too long on this item's folder.                                                                                 | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**.       |
-| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                                                         | Add a token that differs, such as `$date`.                                                        |
-| **File missing on disk**                               | Cove has a record of a file that is not there.                                                                               | Find where the file went, then scan the library in Cove.                                          |
-| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                                                              | Add its folder to Cove's library paths, or select a library path in **Under**.                    |
-| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                                                          | Select another path in **Under** for that rule, or add the folder back in Cove.                   |
-| **Destination outside its own root**                   | The folder template leads out of the destination.                                                                            | Write only the folders to make, such as `$studio/$year`.                                          |
-| **Path too long**                                      | The full path would be longer than **Full-path max length**.                                                                 | Shorten the folder template or the filename template.                                             |
-| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                                                                | Reload the page.                                                                                  |
+| Badge                                                  | What it means                                                                            | What to do                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Needs a required field**                             | A token in **Required fields** is empty.                                                 | Fill in the field in Cove, or remove it from **Required fields**.                           |
+| **Not organized**                                      | **Only rename organized items** is on, and the item is not marked **Organized** in Cove. | Mark the item **Organized**, or turn off **Only rename organized items**.                   |
+| **An exclude rule matched**                            | One of your exclude rules covers this item.                                              | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                  |
+| **A regex rule timed out**                             | A regex took too long on this item's folder.                                             | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**. |
+| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                     | Add a token that differs, such as `$date`.                                                  |
+| **File missing on disk**                               | Cove has a record of a file that is not there.                                           | Find where the file went, then scan the library in Cove.                                    |
+| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                          | Add its folder to Cove's library paths, or select a library path in **Under**.              |
+| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                      | Select another path in **Under** for that rule, or add the folder back in Cove.             |
+| **Destination outside its own root**                   | The folder template leads out of the destination.                                        | Write only the folders to make, such as `$studio/$year`.                                    |
+| **Path too long**                                      | The full path would be longer than **Full-path max length**.                             | Shorten the folder template or the filename template.                                       |
+| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                            | Reload the page.                                                                            |
 
 ## Rename messages
 

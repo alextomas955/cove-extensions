@@ -30,6 +30,26 @@ internal static class Movers
             ? DiskMover.Rollback(oldFull, newFull, movedSidecars)
             : await cross.RollbackAsync(oldFull, newFull, movedSidecars, ct);
 
+    private static readonly Lock[] MoveGates = [.. Enumerable.Range(0, 64).Select(_ => new Lock())];
+
+    // Moves a file and throws an IOException when the destination exists. On Unix File.Move tests the
+    // destination and then calls rename, which replaces a file that took the name in between. Two
+    // renames running at once can meet in that window and one of the files is lost, so every move this
+    // extension makes goes through here, and moves to one filename take turns. A file another program
+    // creates in the window is not covered.
+    //
+    // The gate is picked by filename without case, so two spellings of one destination share it.
+    // Moves to other names mostly run in parallel, because File.Move copies the whole file when the
+    // system cannot rename across the two folders.
+    public static void MoveNoClobber(string from, string to)
+    {
+        uint hash = (uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFileName(to));
+        lock (MoveGates[hash % MoveGates.Length])
+        {
+            File.Move(from, to);
+        }
+    }
+
     public static void EnsureParentDir(string fullPath)
     {
         var dir = Path.GetDirectoryName(fullPath);

@@ -86,8 +86,8 @@ skipped, because `title` is a required field.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | **Auto-rename on update** | Renames a video or image when its metadata changes in Cove. It can also move the file. See [Rename automatically](./how-to/rename-automatically). | Off     |
 
-**Dry run** also uses the changes you have not saved. **Rename all files** starts at once and does not
-ask you to confirm. It is unavailable while you have unsaved changes. When a rename ends, a message here
+**Dry run** also uses the changes you have not saved. **Rename all files** asks you to confirm, then uses
+your saved settings. It is unavailable while you have unsaved changes. When a rename ends, a message here
 says how it went. See [Rename messages](./troubleshooting#rename-messages).
 
 ## Token settings

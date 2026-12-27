@@ -154,7 +154,7 @@ public sealed class CrossVolumeMover
 
             try
             {
-                File.Move(inFlightFull, finalFull);
+                Movers.MoveNoClobber(inFlightFull, finalFull);
             }
             catch (IOException ex)
             {

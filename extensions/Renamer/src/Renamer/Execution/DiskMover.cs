@@ -6,8 +6,7 @@ namespace Renamer.Execution;
 // when a later database save fails.
 //
 // Safety contract:
-// - The move takes the two-argument File.Move overload and never overwrite:true, so an existing
-//   destination is never clobbered.
+// - Every move goes through Movers.MoveNoClobber, so an existing destination is not overwritten.
 // - A locked source or a permission failure is caught and reported. Whatever process holds the lock is
 //   never touched: this class references no OS process API.
 // - A sidecar whose target already exists is left untouched and recorded as a warning.
@@ -23,7 +22,7 @@ public static class DiskMover
         try
         {
             Movers.EnsureParentDir(newFull);
-            File.Move(oldFull, newFull);
+            Movers.MoveNoClobber(oldFull, newFull);
         }
         catch (IOException ex)
         {
@@ -61,7 +60,7 @@ public static class DiskMover
         try
         {
             Movers.EnsureParentDir(sc.To);
-            File.Move(sc.From, sc.To);
+            Movers.MoveNoClobber(sc.From, sc.To);
             moved.Add(sc);
         }
         catch (IOException ex)
@@ -109,7 +108,7 @@ public static class DiskMover
                 return;
             }
             Movers.EnsureParentDir(to);
-            File.Move(from, to);
+            Movers.MoveNoClobber(from, to);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

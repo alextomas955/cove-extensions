@@ -26,6 +26,7 @@ const STATUS_BADGES: Record<RenamerStatus, Badge | null> = {
   move: null,
   noOp: { label: "No change needed", variant: "gray" },
   skipGated: { label: "Needs a required field", variant: "amber" },
+  skipNotOrganized: { label: "Not organized", variant: "amber" },
   skipCollision: { label: "Name conflict", variant: "amber" },
   skipExcluded: { label: "An exclude rule matched", variant: "amber" },
   skipRuleTimedOut: { label: "A regex rule timed out", variant: "amber" },
@@ -45,6 +46,8 @@ const STATUS_BADGES: Record<RenamerStatus, Badge | null> = {
   skipCancelled: { label: "Cancelled", variant: "gray" },
   // Assigned at move time, after every row is built, so no row carries it.
   skipNoSpace: null,
+  // A dry run leaves an excluded kind out, so no row carries it.
+  skipKindOff: null,
 };
 
 // A status the running server grew after this bundle shipped still reads as attention, labelled

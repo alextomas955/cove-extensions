@@ -78,6 +78,77 @@ public sealed class ParallelBatchTests
     }
 
     [Fact]
+    public async Task ParallelBatch_ItemsThatRenderOneName_AreAllRenamed_NumberedInIdOrder()
+    {
+        using var dir = new TempDir();
+        var shared = await SharedCacheSqlite.CreateAsync();
+        try
+        {
+            const int k = 8;
+            string folderPath = dir.Root.Replace('\\', '/');
+            await using var seedDb = shared.NewContext();
+            var ids = await ExecutorTestSeed.SeedVideosAsync(
+                seedDb, k, i => (folderPath, $"raw {i}.mkv", "Same Film"));
+            for (int i = 0; i < k; i++)
+            {
+                dir.Touch($"raw {i}.mkv", $"bytes-{i}");
+            }
+
+            var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+                shared, new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = k });
+
+            await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, new FakeJobProgress(), default);
+
+            await using var readDb = shared.NewContext();
+            for (int i = 0; i < k; i++)
+            {
+                string expected = i == 0 ? "Same Film.mkv" : $"Same Film ({i}).mkv";
+                Assert.Equal($"bytes-{i}", File.ReadAllText(Path.Combine(dir.Root, expected)));
+                var row = await readDb.Set<VideoFile>().AsNoTracking().SingleAsync(f => f.VideoId == ids[i]);
+                Assert.Equal(expected, row.Basename);
+            }
+        }
+        finally
+        {
+            await shared.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ParallelBatch_NameTakenByAFileCoveDoesNotKnow_AllAreRenamed_NumberedFromThePlainName()
+    {
+        using var dir = new TempDir();
+        var shared = await SharedCacheSqlite.CreateAsync();
+        try
+        {
+            const int k = 8;
+            string folderPath = dir.Root.Replace('\\', '/');
+            await using var seedDb = shared.NewContext();
+            var ids = await ExecutorTestSeed.SeedVideosAsync(
+                seedDb, k, i => (folderPath, $"raw {i}.mkv", "Same Film"));
+            for (int i = 0; i < k; i++)
+            {
+                dir.Touch($"raw {i}.mkv", $"bytes-{i}");
+            }
+            dir.Touch("Same Film.mkv", "unknown to Cove");
+
+            var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+                shared, new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = k });
+
+            await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, new FakeJobProgress(), default);
+
+            Assert.Equal("unknown to Cove", File.ReadAllText(Path.Combine(dir.Root, "Same Film.mkv")));
+            Assert.Equal(
+                Enumerable.Range(0, k).Select(i => $"bytes-{i}"),
+                Enumerable.Range(1, k).Select(n => File.ReadAllText(Path.Combine(dir.Root, $"Same Film ({n}).mkv"))).Order());
+        }
+        finally
+        {
+            await shared.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task ParallelBatch_OneItemMissingItsSource_OthersRename_BatchCompletes()
     {
         using var dir = new TempDir();
