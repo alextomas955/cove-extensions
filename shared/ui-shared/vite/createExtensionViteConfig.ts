@@ -19,11 +19,10 @@ const factoryDir = path.dirname(fileURLToPath(import.meta.url));
 export const uiTestOptions = {
   include: ["src/**/*.test.{ts,tsx}"],
   environment: "node",
-  // Cove's import map serves these two and a bundle externalizes them, so a test resolves them to
-  // stand-ins. Declared here rather than in `resolve.alias`, which the build reads too and where an
-  // alias would bundle a stand-in into the shipped file.
+  // Cove's import map serves the runtime modules and a bundle externalizes them, so a test resolves
+  // them to stand-ins. Declared here rather than in `resolve.alias`, which the build reads too and
+  // where an alias would bundle a stand-in into the shipped file.
   alias: {
-    "@cove/runtime/api": path.resolve(factoryDir, "../src/coveRuntimeApiStub.ts"),
     "@cove/runtime/components": path.resolve(factoryDir, "../src/coveRuntimeComponentsStub.tsx"),
   },
   coverage: {
@@ -75,6 +74,13 @@ export function createExtensionViteConfig({ packageDir }: { packageDir: string }
       // The panel styles via the host's already-emitted Tailwind utilities; it ships no stylesheet.
       cssCodeSplit: false,
     },
-    test: uiTestOptions,
+    test: {
+      ...uiTestOptions,
+      setupFiles: ["src/testSetupFile.ts"],
+      alias: {
+        ...uiTestOptions.alias,
+        "@cove/runtime/api": path.resolve(packageDir, "src/common/lib/testHost.ts"),
+      },
+    },
   };
 }

@@ -4,12 +4,17 @@
 // so the adapter is exercised by the thing that will call it.
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 
-const host = vi.hoisted(() => ({
-  calls: [] as { path: string; init: RequestInit }[],
-  reply: null as Response | null,
-  // Set to fail the request before any reply, the way a dropped connection or an abort does.
-  rejectWith: null as Error | null,
-}));
+const host = vi.hoisted(() => {
+  // The setup file has already loaded the client over the scripted host. This suite reads the raw
+  // request, so it loads the client again over the mock below.
+  vi.resetModules();
+  return {
+    calls: [] as { path: string; init: RequestInit }[],
+    reply: null as Response | null,
+    // Set to fail the request before any reply, the way a dropped connection or an abort does.
+    rejectWith: null as Error | null,
+  };
+});
 
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string, init: RequestInit) => {

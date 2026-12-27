@@ -125,7 +125,8 @@ function per route, and the TanStack Query helpers. A hook calls
 The generated client sends every request through `extensionFetch`. Its settings are in
 `shared/ui-shared/src/extensionRequest.ts`. Each UI has a `src/common/lib/wireErrors.ts`, which
 registers `hostErrorInterceptor` on that client. The interceptor turns a refused request into an
-`ApiError` with its status.
+`ApiError` with its status. Copy that file, `src/common/lib/testHost.ts` and `src/testSetupFile.ts`
+from an existing UI into a new one.
 
 Give every route a `.WithName()`, and start the name with the extension's name: `RenamerGetOptions`,
 not `GetOptions`. Endpoint names must be unique across everything loaded in Cove. The name also becomes

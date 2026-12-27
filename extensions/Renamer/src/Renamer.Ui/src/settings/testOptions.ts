@@ -5,7 +5,8 @@
  * the panel from the options endpoint, so a panel-side copy of them would be a second declaration free
  * to drift. A test that depends on a particular value sets that one and leaves the rest.
  */
-import type { RenamerOptions } from "./options";
+import { onRoute } from "../common/lib/testHost";
+import type { OptionsView, RenamerOptions } from "./options";
 
 export function someOptions(): RenamerOptions {
   return {
@@ -68,4 +69,25 @@ export function someOptions(): RenamerOptions {
     preventConsecutiveSegments: true,
     kinds: {},
   };
+}
+
+/** The settings endpoint's answer over {@link someOptions}, with nothing outstanding. */
+export function optionsView(overrides: Partial<OptionsView> = {}): OptionsView {
+  return {
+    options: someOptions(),
+    pendingNameMigration: false,
+    pendingDestinationMigration: false,
+    unreadable: false,
+    ...overrides,
+  };
+}
+
+/** Answers the settings routes from `view`. A save replaces the whole stored document. */
+export function serveOptions(view: OptionsView = optionsView()): void {
+  let stored = view;
+  onRoute("GET", "options", () => stored);
+  onRoute("PUT", "options", ({ body }) => {
+    stored = { ...stored, options: body as RenamerOptions, unreadable: false };
+    return stored;
+  });
 }

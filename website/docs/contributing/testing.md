@@ -135,7 +135,12 @@ the suite of each UI.
 
 Every suite runs on the `node` environment, so a test that renders a component opens with
 `// @vitest-environment jsdom`. None declares Vitest globals, so React Testing Library's automatic
-cleanup never registers and each such suite calls `afterEach(cleanup)` itself.
+cleanup never registers. An extension's UI cleans up after each test in `src/testSetupFile.ts`. A suite
+in `shared/ui-shared/` calls `afterEach(cleanup)` itself.
+
+An extension's UI tests send their requests through the real generated client to a scripted Cove, made
+in `src/common/lib/testHost.ts`. Give each route the test needs an answer with `onRoute`. The type of
+the answer comes from the wire document, and a request to any other route fails.
 
 ## Measure coverage
 

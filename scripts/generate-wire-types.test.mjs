@@ -44,6 +44,8 @@ function recordingGenerate() {
     calls,
     generate: (step) => {
       calls.push(step);
+      // The real step makes the directory it writes.
+      fs.mkdirSync(step.outputPath, { recursive: true });
       return Promise.resolve();
     },
   };
@@ -83,6 +85,30 @@ test("an entry with a UI is generated from, with the document as input and the U
     assert.equal(calls[0].entry.id, ID);
 
     assert.match(lines.join("\n"), /Examined 1 catalog entry; generated from 1 of 1/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("each route is written with its method, its path after the prefix and its answer", async () => {
+  const url = `/api/extensions/${ID}/things/{id}`;
+  const root = fixtureRoot({
+    paths: {
+      [url]: { get: { operationId: "FixtureGetThing" }, put: { operationId: "FixtureSaveThing" } },
+    },
+  });
+  try {
+    const { generate } = recordingGenerate();
+    await generateWireTypes({ root, generate, log: () => {} });
+
+    const written = fs.readFileSync(path.join(root, UI_PATH, "src/wire/routes.gen.ts"), "utf8");
+    assert.deepEqual(
+      written.split("\n").filter((line) => line.startsWith("  | ")),
+      [
+        '  | { method: "GET"; path: "things/{id}"; answer: Wire.FixtureGetThingResponse }',
+        '  | { method: "PUT"; path: "things/{id}"; answer: Wire.FixtureSaveThingResponse }',
+      ],
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
