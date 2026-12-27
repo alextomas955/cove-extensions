@@ -55,7 +55,10 @@ chooses a source itself. An id from the other source matches nothing on that ins
   through `useAccess`.
 - A sentence lives in the `*Copy.ts` of the slice that shows it. `common/ui/copy.ts` holds the
   sentences that several slices show and the parts they are made of.
-- `copyDiscipline.test.ts` checks the words of each copy module it lists. Add a new copy module there.
+- Copy says scene, never movie, series or episode, except where it quotes the name of a Whisparr
+  setting. A sentence that depends on the connected metadata source takes the source's name as an
+  argument.
+- A failure message says what failed and what to do. It never says to change the version of Whisparr.
 
 ## The one anonymous route
 
