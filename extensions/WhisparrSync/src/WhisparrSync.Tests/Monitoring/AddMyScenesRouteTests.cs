@@ -59,7 +59,7 @@ public sealed class AddMyScenesRouteTests
             "2 scenes added. 1 folder created, 1 file linked, 1 imported by Whisparr, "
                 + "1 performer listed in Whisparr.",
             progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     // Cove can hold thousands of scenes of one studio, so their ids are not all read before the first is
@@ -157,7 +157,7 @@ public sealed class AddMyScenesRouteTests
             Added(host).Where(named => named == older || named == excluded || named == exclusionLost));
         Assert.Contains(host.Whisparr.Exclusions, row => row["foreignId"]!.GetValue<string>() == excluded);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     // A studio whose every scene is in Whisparr is read again too, for the scenes Cove does not have.
@@ -205,7 +205,7 @@ public sealed class AddMyScenesRouteTests
             "Nothing was added. Whisparr refused all 2 scenes. The reason is in Whisparr's System → Log Files. ",
             progress.Summaries[^1],
             StringComparison.Ordinal);
-        AssertFailed(host, progress.Summaries[^1]);
+        host.AssertFailed(progress.Summaries[^1]);
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class AddMyScenesRouteTests
             "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. "
                 + "Check that Whisparr is running.",
             progress.Summaries[^1]);
-        AssertFailed(host, Stopped);
+        host.AssertFailed(Stopped);
     }
 
     // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
@@ -278,7 +278,7 @@ public sealed class AddMyScenesRouteTests
         var progress = await host.RunJobsAsync(stopping);
 
         Assert.Equal("1 scene added, then cancelled.", progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.Equal([ExampleLibrary.OwnedScene], Added(host));
         Assert.Equal(
             during == "the second scene" ? 0 : 1, host.Whisparr.Writes.Count(sent => sent.Route == "command"));
@@ -317,7 +317,7 @@ public sealed class AddMyScenesRouteTests
             ", then Whisparr stopped answering. Check that Whisparr is running.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
-        AssertFailed(host, Stopped);
+        host.AssertFailed(Stopped);
     }
 
     // The settings page asks for the path of the folder from what the job recorded. The file in it is not
@@ -354,7 +354,7 @@ public sealed class AddMyScenesRouteTests
         Assert.Equal(
             "1 scene added. No files were linked. Cove could not read which metadata source Whisparr uses.",
             progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Failed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
     }
 
     // The job can wait behind others for a long time after the press.
@@ -409,7 +409,7 @@ public sealed class AddMyScenesRouteTests
         var progress = await host.RunJobsAsync();
 
         Assert.StartsWith(said, progress.Summaries[^1], StringComparison.Ordinal);
-        AssertFailed(host, progress.Summaries[^1]);
+        host.AssertFailed(progress.Summaries[^1]);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -455,8 +455,4 @@ public sealed class AddMyScenesRouteTests
 
     private static IEnumerable<string> Added(WhisparrSyncHost host)
         => host.Whisparr.Writes.Where(sent => sent.Route == "movie").Select(sent => Named(sent)!);
-
-    private static void AssertFailed(WhisparrSyncHost host, string said)
-        => Assert.Equal(
-            (JobStatus.Failed, said), (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
 }

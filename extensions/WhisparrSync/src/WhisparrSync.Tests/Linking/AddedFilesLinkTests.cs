@@ -450,7 +450,7 @@ public sealed class AddedFilesLinkTests
 
         Assert.Equal(
             "1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.", ran.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
     }
 
     [Theory]
@@ -579,7 +579,7 @@ public sealed class AddedFilesLinkTests
 
         await host.RunJobsAsync(stopping);
 
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.Equal(OneLinked, await ScanAndRunAsync(host));
     }
 

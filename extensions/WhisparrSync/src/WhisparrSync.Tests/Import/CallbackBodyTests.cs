@@ -94,7 +94,7 @@ public sealed class CallbackBodyTests
 
         Assert.Equal(
             """{"outcome":"accepted"}""", await answered.Content.ReadAsStringAsync(Ct));
-        var added = await ArrivedAsync(host);
+        var added = await host.ArrivedAsync();
         var identity = Assert.Single((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
         Assert.Equal(("https://stashdb.org/graphql", ExampleLibrary.OtherScene), (identity.Endpoint, identity.RemoteId));
 
@@ -147,7 +147,7 @@ public sealed class CallbackBodyTests
 
         await host.DeliverTakenAsync(Download(host));
 
-        var added = await ArrivedAsync(host);
+        var added = await host.ArrivedAsync();
         Assert.Empty((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
     }
 
@@ -209,10 +209,6 @@ public sealed class CallbackBodyTests
         => host.Whisparr.Downloads(ExampleLibrary.OtherScene, Arrived, Now);
 
     private static byte[] Bytes(JsonObject delivery) => JsonSerializer.SerializeToUtf8Bytes(delivery);
-
-    private static async Task<LibraryFile> ArrivedAsync(WhisparrSyncHost host)
-        => Assert.Single(
-            await host.FilesAsync(), file => file.Path.EndsWith("/arrived/scene.mp4", StringComparison.Ordinal));
 
     private static async Task NothingWasImportedAsync(WhisparrSyncHost host)
         => Assert.DoesNotContain(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));

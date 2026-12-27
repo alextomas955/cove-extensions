@@ -116,8 +116,7 @@ public sealed class SyncCountTests
 
         await CountAsync(host);
 
-        var job = host.Jobs.GetAllJobs()[^1];
-        Assert.Equal((JobStatus.Failed, "The count did not finish. " + why), (job.Status, job.Error));
+        host.AssertFailed("The count did not finish. " + why);
         Assert.Null((await ReadAsync(host)).View);
     }
 
@@ -131,7 +130,7 @@ public sealed class SyncCountTests
 
         await CountAsync(host, stopping);
 
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.Null((await ReadAsync(host)).View);
     }
 

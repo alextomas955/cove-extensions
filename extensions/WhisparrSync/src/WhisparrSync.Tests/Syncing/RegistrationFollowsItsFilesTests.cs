@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Tests.TestSupport;
 
@@ -263,8 +262,7 @@ public sealed class RegistrationFollowsItsFilesTests
 
         await host.SyncLibraryAsync();
 
-        var job = host.Jobs.GetAllJobs()[^1];
-        Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
+        host.AssertFailed(said);
         Assert.StartsWith("PUT movie/", Assert.Single(host.Whisparr.Writes).ToString(), StringComparison.Ordinal);
     }
 

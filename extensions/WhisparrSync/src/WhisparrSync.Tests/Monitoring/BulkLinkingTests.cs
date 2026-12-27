@@ -87,9 +87,7 @@ public sealed class BulkLinkingTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("Nothing was changed. " + WebhookIsGone, progress.Summaries[^1]);
-        Assert.Equal(
-            (JobStatus.Failed, progress.Summaries[^1]),
-            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
+        host.AssertFailed(progress.Summaries[^1]);
     }
 
     [Fact]
@@ -152,7 +150,7 @@ public sealed class BulkLinkingTests
         var progress = await host.RunSelectionAsync("monitor", [1, 2], "allScenes", stopping);
 
         Assert.Equal(summary, progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.All(host.Whisparr.Studios, studio => Assert.True(studio["monitored"]!.GetValue<bool>()));
         Assert.Equal(links, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
     }

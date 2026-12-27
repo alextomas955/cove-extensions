@@ -220,7 +220,7 @@ public sealed class EntityLinkTests
 
         var said = await LinkAsync(host, "studio", stopping);
 
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.StartsWith("1 folder created, 1 file linked", said, StringComparison.Ordinal);
         Assert.EndsWith(", then cancelled.", said, StringComparison.Ordinal);
         Assert.True(WhisparrSyncHost.IsOneFile(

@@ -40,7 +40,7 @@ internal static class MissingJobs
         var queued = await host.PostAsync<JobEnqueued>(
             $"entity/studio/1/missing/{RouteFor(route, verb)}",
             route == Ticked ? new { providerSceneIds = ticked, verb } : null);
-        Assert.Equal(host.Jobs.GetAllJobs()[^1].Id, queued.JobId);
+        Assert.Equal(host.LastJob.Id, queued.JobId);
         host.Whisparr.Forget();
     }
 

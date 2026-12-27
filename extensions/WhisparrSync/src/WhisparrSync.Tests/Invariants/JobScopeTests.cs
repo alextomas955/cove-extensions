@@ -21,7 +21,7 @@ public sealed class JobScopeTests
 
         var ran = await host.RunJobsAsync();
 
-        var job = host.Jobs.GetAllJobs()[^1];
+        var job = host.LastJob;
         Assert.Equal((JobStatus.Completed, null), (job.Status, job.Error));
         Assert.Equal(
             ["0 not yet in Whisparr, 1 already in Whisparr (1 with no file recorded)."],

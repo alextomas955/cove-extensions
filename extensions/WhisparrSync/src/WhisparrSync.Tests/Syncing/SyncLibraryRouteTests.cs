@@ -178,7 +178,7 @@ public sealed class SyncLibraryRouteTests
 
         Assert.StartsWith(said, ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal([JobUnitOutcome.Succeeded, JobUnitOutcome.Failed], ran.Units.Select(unit => unit.Outcome!.Value));
-        Assert.Equal(JobStatus.Completed, LastJob(host).Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     // A scene that is only added reads as missing in Whisparr while the reader owns the file. A run that
@@ -224,7 +224,7 @@ public sealed class SyncLibraryRouteTests
 
         const string reason =
             "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.";
-        Assert.Equal((JobStatus.Failed, reason), (LastJob(host).Status, LastJob(host).Error));
+        host.AssertFailed(reason);
         Assert.StartsWith(reason, ran.Summaries[^1], StringComparison.Ordinal);
         var read = await ReadAsync(host);
         Assert.Null(read.LastSyncedAt);
@@ -248,7 +248,7 @@ public sealed class SyncLibraryRouteTests
             "Nothing was changed. Whisparr Sync setup is not finished.",
             Assert.Single(ran.Summaries),
             StringComparison.Ordinal);
-        Assert.Equal((JobStatus.Failed, ran.Summaries[0]), (LastJob(host).Status, LastJob(host).Error));
+        host.AssertFailed(ran.Summaries[0]);
     }
 
     // A save between the checks of a run and its first request would send the library to a Whisparr that
@@ -266,7 +266,7 @@ public sealed class SyncLibraryRouteTests
 
         await host.RunJobsAsync();
 
-        Assert.Equal(JobStatus.Failed, LastJob(host).Status);
+        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
         Assert.Empty(host.Whisparr.Writes);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Host == "another-whisparr");
     }
@@ -317,7 +317,7 @@ public sealed class SyncLibraryRouteTests
 
         var ran = await host.SyncLibraryAsync(stopping: stopping);
 
-        Assert.Equal(status, LastJob(host).Status);
+        Assert.Equal(status, host.LastJob.Status);
         Assert.Equal(said, ran.Summaries[^1]);
         var read = await ReadAsync(host);
         Assert.NotNull(read.LastSyncedAt);
@@ -342,7 +342,7 @@ public sealed class SyncLibraryRouteTests
 
         var ran = await host.SyncLibraryAsync();
 
-        var job = LastJob(host);
+        var job = host.LastJob;
         Assert.Equal((JobStatus.Completed, null), (job.Status, job.Error));
         Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ran.Summaries[^1]);
         Assert.True((await ReadAsync(host)).RecountFailed);
@@ -384,7 +384,7 @@ public sealed class SyncLibraryRouteTests
 
         var ran = await host.SyncLibraryAsync();
 
-        Assert.Equal((JobStatus.Failed, reason), (LastJob(host).Status, LastJob(host).Error));
+        host.AssertFailed(reason);
         Assert.Equal([reason], ran.Summaries);
         Assert.Empty(ran.DeclaredUnitCounts);
         var read = await ReadAsync(host);
@@ -410,7 +410,7 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.RunJobsAsync();
 
         const string reason = "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
-        Assert.Equal((JobStatus.Failed, reason), (LastJob(host).Status, LastJob(host).Error));
+        host.AssertFailed(reason);
         Assert.Equal([reason], ran.Summaries);
     }
 
@@ -431,10 +431,8 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync();
 
         Assert.Equal([Id(1), Id(2), Id(3)], Added(host));
-        Assert.Equal(
-            (JobStatus.Failed,
-                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
-            (LastJob(host).Status, LastJob(host).Error));
+        host.AssertFailed(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
         Assert.StartsWith(
             "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering.",
             ran.Summaries[^1],
@@ -468,8 +466,6 @@ public sealed class SyncLibraryRouteTests
 
     private static Task<SyncPreviewRead> ReadAsync(WhisparrSyncHost host)
         => host.GetAsync<SyncPreviewRead>("sync/preview");
-
-    private static JobInfo LastJob(WhisparrSyncHost host) => host.Jobs.GetAllJobs()[^1];
 
     // Every scene an add was sent for, in order.
     private static List<string> Added(WhisparrSyncHost host)

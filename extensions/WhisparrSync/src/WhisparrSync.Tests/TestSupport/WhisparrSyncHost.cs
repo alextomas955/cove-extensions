@@ -207,6 +207,13 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         return progress;
     }
 
+    /// <summary>The job that was queued last.</summary>
+    public JobInfo LastJob => Jobs.GetAllJobs()[^1];
+
+    /// <summary>Expects the last job to have failed with this error.</summary>
+    public void AssertFailed(string said)
+        => Assert.Equal((JobStatus.Failed, said), (LastJob.Status, LastJob.Error));
+
     /// <summary>Tells the extension a library scan of Cove's has ended.</summary>
     public async Task EndLibraryScanAsync()
     {

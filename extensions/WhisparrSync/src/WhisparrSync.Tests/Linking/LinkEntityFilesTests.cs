@@ -48,7 +48,7 @@ public sealed class LinkEntityFilesTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(nothingDone + NotReady, progress.Summaries[^1]);
-        AssertFailed(host, nothingDone + NotReady);
+        host.AssertFailed(nothingDone + NotReady);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -64,7 +64,7 @@ public sealed class LinkEntityFilesTests
 
         await host.RunJobsAsync();
 
-        AssertFailed(host, nothingDone + SourceNotRead);
+        host.AssertFailed(nothingDone + SourceNotRead);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -145,8 +145,7 @@ public sealed class LinkEntityFilesTests
         var progress = await host.LinkEntityAsync();
 
         Assert.Equal(3, ScenesRead(host).Distinct().Count());
-        AssertFailed(
-            host,
+        host.AssertFailed(
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
         Assert.EndsWith(
             ", then Whisparr stopped answering. Check that Whisparr is running.",
@@ -312,8 +311,4 @@ public sealed class LinkEntityFilesTests
     private static IEnumerable<string> ScenesRead(WhisparrSyncHost host)
         => host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
             .Select(sent => sent.Query("stashId")!);
-
-    private static void AssertFailed(WhisparrSyncHost host, string said)
-        => Assert.Equal(
-            (JobStatus.Failed, said), (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
 }

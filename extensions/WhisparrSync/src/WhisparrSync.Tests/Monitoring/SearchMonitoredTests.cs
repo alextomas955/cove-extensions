@@ -86,7 +86,7 @@ public sealed class SearchMonitoredTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("Nothing was searched. 2 studios skipped.", progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class SearchMonitoredTests
         Assert.Equal(
             "Nothing was searched. Whisparr refused the studio. The reason is in Whisparr's System → Log Files.",
             progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Failed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
     }
 
     private static HttpResponseMessage? Refusing(SentRequest sent)

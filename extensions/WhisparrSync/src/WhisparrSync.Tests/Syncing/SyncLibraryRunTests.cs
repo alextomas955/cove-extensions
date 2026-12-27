@@ -136,7 +136,7 @@ public sealed class SyncLibraryRunTests
         var ran = await host.SyncLibraryAsync(stopping: stopping);
 
         Assert.StartsWith("1 scene added, then cancelled. ", ran.Summaries[^1], StringComparison.Ordinal);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         var scene = Assert.Single(host.Whisparr.Scenes);
         Assert.Equal((First, true), (scene["foreignId"]!.GetValue<string>(), scene["hasFile"]!.GetValue<bool>()));
     }
