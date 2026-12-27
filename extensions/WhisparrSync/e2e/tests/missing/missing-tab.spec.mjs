@@ -3,10 +3,11 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { missingCards, missingTab, visit } from "../../lib/page-steps.mjs";
+import { missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -43,15 +44,13 @@ test("the tab is on the studio and performer pages, and its presses reach the in
 
   await visit(
     page,
-    baseUrl,
-    `/performer/${String(performer.id)}`,
+    `${baseUrl}/performer/${String(performer.id)}`,
     missingTab(page),
     "the performer detail page",
   );
   await visit(
     page,
-    baseUrl,
-    `/studio/${String(studio.id)}`,
+    `${baseUrl}/studio/${String(studio.id)}`,
     missingTab(page),
     "the studio detail page",
   );

@@ -1,5 +1,6 @@
 import { expect } from "@cove-extensions/e2e";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
+import { visit } from "@cove-extensions/e2e/visit";
 import { randomUUID } from "node:crypto";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -17,7 +18,6 @@ import {
   sizeOnDisk,
   whisparrCaller,
 } from "../../lib/delivery-steps.mjs";
-import { visit } from "../../lib/page-steps.mjs";
 
 const BANNER_HEADING = "Cove did not import these files from Whisparr";
 
@@ -34,8 +34,7 @@ async function rootsAfterOpening(page, baseUrl) {
     }),
     visit(
       page,
-      baseUrl,
-      SETTINGS_PAGE_PATH,
+      `${baseUrl}${SETTINGS_PAGE_PATH}`,
       page.getByRole("region", { name: "Settings", exact: true }),
       "the settings page",
     ),

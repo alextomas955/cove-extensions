@@ -77,9 +77,3 @@ const FIXTURES = join(
 
 /** The import delivery the pinned build really sent, captured beside the backend tests. */
 export const CAPTURED_DELIVERY = join(FIXTURES, "whisparr-v5-5.0.0.320-download-delivery.json");
-
-/**
- * How long an absence is watched for before it is reported as one. A command the instance has not
- * issued yet is indistinguishable from one it will never issue.
- */
-export const SETTLE_DWELL_MS = 8_000;

@@ -9,6 +9,7 @@
     "./harness": "./lib/harness.mjs",
     "./seed-media": "./lib/seed-media.mjs",
     "./poll": "./lib/poll.mjs",
+    "./visit": "./lib/visit.mjs",
     "./config": "./playwright.config.mjs",
     "./resolve-extension": "./lib/resolve-extension.mjs",
     "./whisparr": "./lib/whisparr-fixture.mjs",

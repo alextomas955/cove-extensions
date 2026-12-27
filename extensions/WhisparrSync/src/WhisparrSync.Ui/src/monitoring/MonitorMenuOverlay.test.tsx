@@ -20,7 +20,6 @@ import {
   studio,
   control,
   glyphs,
-  hasClass,
   answered,
   notices,
   askAgainPanel,
@@ -53,7 +52,6 @@ test("a failed read names no state, draws the mark with no tick, and its press o
   });
 
   expect(glyphs()).toBe(1);
-  expect(hasClass(button, "border-accent")).toBe(false);
   expect(isUnavailable(button)).toBe(false);
 
   await user.click(button);

@@ -5,6 +5,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
@@ -25,7 +26,7 @@ import {
   SETUP_CHECK_ROUTE,
 } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
-import { monitoredMenu, monitorStudio, visit } from "../../lib/page-steps.mjs";
+import { monitoredMenu, monitorStudio } from "../../lib/page-steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
@@ -128,7 +129,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
 
   await test.step("a stated path is stored only once the instance holds the folder under it", async () => {
     // The library paths are open, because this one needs a path.
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
+    await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, prompt, "the settings page");
     expect(await statePath(page, prompt, WRONG_MOUNT)).toBe("refused");
     expect(await statePath(page, prompt, WHISPARR_DATA_MOUNT)).toBe("stored");
   });
@@ -153,7 +154,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
       name: `${LIBRARY_PATHS_SHOW} ${LIBRARY_PATHS_CARD}`,
       exact: true,
     });
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, show, "the settings page");
+    await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, show, "the settings page");
     await show.click();
     await expect(prompt.getByText(WHISPARR_DATA_MOUNT, { exact: true })).toBeVisible();
 
@@ -169,7 +170,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
     await setUpForSync(api, isolatedCove);
 
     const control = page.getByRole("button", { name: WHISPARR_MONITORED }).first();
-    await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
+    await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
     await control.click();
     await linkFromTheMenu(`${run} again`);
   });

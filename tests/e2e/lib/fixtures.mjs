@@ -73,7 +73,7 @@ export const test = base.extend({
   // one worker, since it reuses a worker only across files whose worker fixtures match.
   extension: [undefined, { scope: "worker", option: true }],
 
-  // Records the start of the budget a page object has to finish inside. Dependency-free so the
+  // Records the start of the budget a visit has to finish inside. Dependency-free so the
   // runner sets it up before the fixtures that boot containers.
   testClock: [
     async ({}, use) => {
@@ -127,13 +127,22 @@ export const test = base.extend({
       if (seen === undefined && browserProblems.size >= BROWSER_PROBLEM_CAP) return;
       browserProblems.set(text, (seen ?? 0) + 1);
     };
-    page.on("pageerror", (error) => noteProblem(`uncaught ${error.message}`));
+    // These alone fail a passing test. Every other console error is only reported, because Cove
+    // itself logs some while it starts.
+    const crashes = [];
+    page.on("pageerror", (error) => {
+      crashes.push(`uncaught ${error.stack ?? error.message}`);
+      noteProblem(`uncaught ${error.message}`);
+    });
     page.on("console", (message) => {
-      if (message.type() === "error") noteProblem(`console.error ${message.text()}`);
+      if (message.type() !== "error") return;
+      const text = message.text();
+      if (EXTENSION_CRASH.test(text)) crashes.push(text);
+      noteProblem(`console.error ${text}`);
     });
     page.on("requestfailed", (request) => {
       const failure = request.failure()?.errorText ?? "unknown";
-      // A navigation cancels the requests the previous document had in flight, and the page object
+      // A navigation cancels the requests the previous document had in flight, and a visit
       // re-navigates on purpose, so this one is routine rather than a finding.
       if (failure === "net::ERR_ABORTED") return;
       noteProblem(`${request.method()} ${request.url()} failed: ${failure}`);
@@ -159,6 +168,8 @@ export const test = base.extend({
         console.error(`[browser] ${testInfo.title}: ${note}`);
       }
     }
+
+    expect(crashes, "the page raised an uncaught error or an extension crashed").toEqual([]);
   },
 
   // `baseUrl` is depended on but not read. It is the fixture that installs the extension, so a
@@ -175,7 +186,7 @@ export const test = base.extend({
 
 const testStartedAt = new WeakMap();
 
-// Left for a page object to build and throw its own error once its wait gives up. Without it the
+// Left for a visit to build and throw its own error once its wait gives up. Without it the
 // wait can end exactly as the test's budget does, and the runner reports its generic timeout in
 // place of the message that names the cause.
 const DIAGNOSTIC_RESERVE_MS = 15_000;
@@ -183,9 +194,9 @@ const DIAGNOSTIC_RESERVE_MS = 15_000;
 /**
  * `budgetMs`, reduced to what the test has left. A fixed budget larger than the remainder does not
  * extend the test; it guarantees the runner stops the test first, and a generic timeout names none
- * of the causes the page object would have.
+ * of the causes the visit would have.
  *
- * Falls back to `budgetMs` when there is no clock to read (a page object used outside these
+ * Falls back to `budgetMs` when there is no clock to read (a visit made outside these
  * fixtures) or the runner has timeouts disabled.
  */
 export function remainingVisitBudgetMs(budgetMs) {
@@ -210,6 +221,11 @@ const HOST_LIVENESS_TIMEOUT_MS = 5_000;
 // A page that fails in a loop can emit thousands of console errors. The cap counts distinct
 // problems, so a repeat never costs a slot.
 const BROWSER_PROBLEM_CAP = 20;
+
+// A render crash reaches the console, not `pageerror`. Cove's error boundary around an extension's
+// component logs it with the prefix. A settings panel has no such boundary, so there the crash is
+// known by a stack frame in an extension's bundle.
+const EXTENSION_CRASH = /^\[Extension|\n\s+at .*\/api\/extensions\/assets\//;
 
 /** Records the host's liveness on a failing test, and says nothing on a passing one. */
 async function noteHostIfUnreachable(baseUrl, testInfo, label) {
@@ -238,21 +254,6 @@ async function describeHostIfUnreachable(baseUrl) {
 }
 
 /**
- * The headings a page is currently showing, so a page object's failure message can tell showing the
- * wrong thing from showing nothing. Never throws: it runs only on a path that is already failing,
- * and an error here would replace a real diagnosis with this helper's own stack.
- */
-export async function describeRenderedPage(page, { limit = 6 } = {}) {
-  try {
-    const headings = await page.locator("h1, h2").allInnerTexts();
-    const readable = headings.map((text) => text.trim()).filter(Boolean);
-    return readable.length ? readable.slice(0, limit).join(" | ") : "(no headings rendered)";
-  } catch (error) {
-    return `(unreadable: ${error.message})`;
-  }
-}
-
-/**
  * Signs in through Cove's own login form, so the host frontend populates its auth store and every
  * later request the app makes carries a real credential.
  *
@@ -269,9 +270,10 @@ export async function loginThroughUi(
     { timeout: 30_000 },
   );
 
-  await page.locator("#login-username").fill(username);
-  await page.locator("#login-password").fill(password);
-  await page.locator("button[type=submit]").click();
+  const usernameField = page.getByLabel("Username", { exact: true });
+  await usernameField.fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   const response = await responsePromise;
   expect(
@@ -280,7 +282,7 @@ export async function loginThroughUi(
   ).toBe(200);
 
   // The form's unmount is what confirms the app rendered in its place.
-  await expect(page.locator("#login-username")).toHaveCount(0);
+  await expect(usernameField).toHaveCount(0);
 
   return response.status();
 }

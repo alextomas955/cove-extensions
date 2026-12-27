@@ -41,6 +41,22 @@ export async function whisparrActivity(api) {
   };
 }
 
+const UNFINISHED = new Set(["queued", "started"]);
+const IDLE_BUDGET_MS = 60_000;
+
+/**
+ * The names of every command the instance lists, once none is queued or running. A finished command
+ * can no longer start another, so a name absent then was never asked for.
+ */
+export async function commandNamesWhenIdle(api) {
+  const commands = await pollUntil(
+    () => instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray),
+    (listed) => !listed.some((command) => UNFINISHED.has(command.status)),
+    { timeoutMs: IDLE_BUDGET_MS, intervalMs: 500, label: "Whisparr to finish its commands" },
+  );
+  return commands.map((command) => command.name);
+}
+
 /** The ids of the commands of one name the instance has been sent. */
 export const commandsNamed = async (api, name) =>
   (await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray))
@@ -48,8 +64,8 @@ export const commandsNamed = async (api, name) =>
     .map((command) => command.id);
 
 /**
- * Makes the instance read one entry's folder again. Its refresh would ask the metadata service first,
- * which knows no invented scene.
+ * Makes the instance read one entry's folder again. A refresh would also replace the seeded scene's
+ * details with the ones the metadata stub answers.
  */
 export async function rescan(api, entryId) {
   const sent = await api.post(COMMAND_ROUTE, { name: "RescanMovie", movieId: entryId });
@@ -123,6 +139,18 @@ export async function whisparrEntity(api, kind, foreignId) {
 }
 
 const isList = Array.isArray;
+
+/** One scene's whole movie resource, or undefined where the instance holds none. */
+export const sceneResource = async (api, foreignId) =>
+  (
+    await instanceRead(
+      api,
+      `/api/v5/movie?stashId=${encodeURIComponent(foreignId)}`,
+      "list",
+      isList,
+    )
+  )[0];
+
 const isHistoryPage = (json) =>
   Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);
 const historyRoute = (pageSize) =>

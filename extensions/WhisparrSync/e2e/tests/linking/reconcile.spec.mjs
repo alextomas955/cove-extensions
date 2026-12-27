@@ -66,8 +66,9 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     fileIds: [(await fileOf(api, second.id)).id],
     destinationPath: MOVED_TO,
   });
-  expect(moving.status, `the move was refused: ${String(moving.text).slice(0, 300)}`).toBeLessThan(
-    300,
+  // Cove answers success for a file it did not move.
+  expect(moving.json?.moved, `the move moved nothing: ${String(moving.text).slice(0, 300)}`).toBe(
+    1,
   );
 
   await runLibrary(api, "the pass after the move");

@@ -1,7 +1,7 @@
 // Brings up an isolated Cove instance, installs an extension into it, and tears it down.
 //
 // Testcontainers' Ryuk sidecar reaps containers, networks and volumes even when the test process is
-// killed rather than exiting gracefully, and it owns port resolution and health-check waiting.
+// killed rather than exiting gracefully, and it owns health-check waiting.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DockerComposeEnvironment, getContainerRuntimeClient, Wait } from "testcontainers";
@@ -25,6 +25,8 @@ const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
 const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+
+const COVE_PORT = 5073;
 
 // Cove answers its health check before it has initialized its extensions, and logs this line after.
 const STARTED_LOG_LINE = "Cove starting on port";
@@ -136,6 +138,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   }
 
   let credentials = null;
+  let hostPort = coveContainer.getMappedPort(COVE_PORT);
 
   // `anonymous` carries no token: the endpoints that mint a credential are the ones that must not
   // present a stale one.
@@ -150,7 +153,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     token: undefined,
 
     get baseUrl() {
-      return `http://${coveContainer.getHost()}:${coveContainer.getMappedPort(5073)}`;
+      return `http://${coveContainer.getHost()}:${hostPort}`;
     },
     /**
      * The address this stack's Cove answers on from inside its network.
@@ -160,7 +163,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
      * container to call has to use this one.
      */
     get internalBaseUrl() {
-      return `http://cove-${composeEnv.COVE_E2E_STACK}:5073`;
+      return `http://cove-${composeEnv.COVE_E2E_STACK}:${COVE_PORT}`;
     },
     get containerId() {
       return coveContainer.getId();
@@ -197,7 +200,15 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
      */
     async restart() {
       await coveContainer.restart();
-      await waitForHostReady(handle.baseUrl, { timeoutMs });
+      const { container } = await getContainerRuntimeClient();
+      const cove = container.getById(coveContainer.getId());
+      const readBaseUrl = async () => {
+        const { NetworkSettings } = await container.inspect(cove);
+        // Docker lists no port while it is binding one.
+        hostPort = NetworkSettings.Ports[`${COVE_PORT}/tcp`]?.[0]?.HostPort ?? hostPort;
+        return handle.baseUrl;
+      };
+      await waitForHostReady(readBaseUrl, { timeoutMs });
       // An access token does not survive the restart.
       if (handle.token) {
         await handle.login();
@@ -513,10 +524,15 @@ function readToken(response, source) {
  * The restart's own wait strategy looks only inside the container, at its health check and its log,
  * and says nothing about the host side, where an ephemeral published port is being re-bound at the same
  * moment. A fetch that lands in that gap rejects rather than answering a status.
+ *
+ * `readBaseUrl` is asked before each attempt. A busy Docker can still report the port from before the
+ * restart when the restart returns, and Testcontainers reads the port only once.
  */
-async function waitForHostReady(baseUrl, { timeoutMs, intervalMs = 500 }) {
+async function waitForHostReady(readBaseUrl, { timeoutMs, intervalMs = 500 }) {
+  let baseUrl;
   const { settled, note } = await attemptUntil(
     async (signal, note) => {
+      baseUrl = await readBaseUrl();
       const res = await fetch(`${baseUrl}/health`, { signal }).catch((err) => {
         note(err?.message ?? String(err));
         return null;

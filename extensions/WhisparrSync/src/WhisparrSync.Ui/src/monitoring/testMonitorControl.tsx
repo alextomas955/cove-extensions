@@ -84,13 +84,6 @@ export function glyphs(): number {
   return control().querySelectorAll("svg").length;
 }
 
-// Whole-class match. A substring check reports an absent class as present: the host's action-row
-// string already carries `hover:border-accent`, so a substring test for the monitored border
-// passes on the unmonitored control too.
-export function hasClass(element: Element, cls: string): boolean {
-  return element.classList.contains(cls);
-}
-
 export async function answered(): Promise<void> {
   await waitFor(() => {
     expect(control().getAttribute("aria-disabled")).toBeNull();

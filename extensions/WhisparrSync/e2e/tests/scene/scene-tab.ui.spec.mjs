@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   sceneDetail,
@@ -14,7 +15,7 @@ import {
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
+import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -83,8 +84,7 @@ for (const theme of THEMES) {
 
     await visit(
       page,
-      baseUrl,
-      `/video/${String(video.id)}`,
+      `${baseUrl}/video/${String(video.id)}`,
       hostDetailTabs(page),
       "the video page",
     );
@@ -110,7 +110,7 @@ test("a long name truncates inside its block on a narrow page", async ({ page, b
   );
 
   await page.setViewportSize(NARROW_VIEWPORT);
-  await visit(page, baseUrl, `/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
+  await visit(page, `${baseUrl}/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
   await whisparrTab(page).click();
 
   for (const name of [LONG_PROFILE_NAME, LONG_CUTOFF_NAME]) {
@@ -166,7 +166,7 @@ test("a press still in flight is not shown on the next video, and the first vide
 
   // A video opened from the list gets a queue of the videos listed with it.
   const card = page.getByRole("link", { name: `Open video ${first.title}`, exact: true });
-  await visit(page, baseUrl, `/videos?q=${run}`, card.first(), "the videos page");
+  await visit(page, `${baseUrl}/videos?q=${run}`, card.first(), "the videos page");
   await card.first().click();
   await whisparrTab(page).click();
   const monitor = page.getByRole("button", { name: VERB_LABEL.monitor, exact: true });

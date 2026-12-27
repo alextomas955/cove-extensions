@@ -21,6 +21,20 @@ const METADATA_SOURCE_PATH = "/api/v5/config/metadatasource";
 const SCENE_SOURCE = "stashDb";
 const MOVIE_SOURCE = "tmdb";
 
+// Read once at start. No route changes the metadata address in it.
+const CONFIG_FILE = "/config/config5.xml";
+
+// The public hosts Whisparr calls: its own services, its scene and movie sources, and its update check.
+// Inside the container each name leads nowhere, so no test depends on one or sends it anything.
+const PUBLIC_HOSTS = [
+  "api.whisparr.com",
+  "whisparr.servarr.com",
+  "sentry.servarr.com",
+  "stashdb.org",
+  "api.themoviedb.org",
+  "api.github.com",
+];
+
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
 const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
@@ -60,11 +74,15 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * the file is really present at a matching path inside a Cove library root, so a caller also places
  * one with `seed-media.mjs`'s `placeVideoUnregistered`.
  *
- * @param {{network: string, seedHistory?: boolean|{count?: number}, rootFolder?: string,
- *          dataVolume?: string, dataMount?: string}} options
+ * `metadataUrl` is the address Whisparr reads scenes from in place of its own service, with `{route}`
+ * where the route goes. Without it the instance refuses every add.
+ *
+ * @param {{network: string, metadataUrl?: string, seedHistory?: boolean|{count?: number},
+ *          rootFolder?: string, dataVolume?: string, dataMount?: string}} options
  */
 export async function startWhisparr({
   network,
+  metadataUrl,
   seedHistory: history = false,
   rootFolder,
   dataVolume,
@@ -77,7 +95,7 @@ export async function startWhisparr({
   }
 
   const alias = newAlias();
-  const container = await startContainer({ network, alias, dataVolume, dataMount });
+  const container = await startContainer({ network, alias, metadataUrl, dataVolume, dataMount });
 
   const api = createApiClient(
     () => `http://${container.getHost()}:${container.getMappedPort(WHISPARR_PORT)}`,
@@ -201,7 +219,7 @@ async function registerRootFolder(container, api, path) {
   return registered.path;
 }
 
-async function startContainer({ network, alias, dataVolume, dataMount }) {
+async function startContainer({ network, alias, metadataUrl, dataVolume, dataMount }) {
   // Testcontainers removes a container whose wait strategy failed before start() rejects, so the log
   // is captured while the container still runs.
   const logChunks = [];
@@ -211,6 +229,7 @@ async function startContainer({ network, alias, dataVolume, dataMount }) {
     .withEnvironment({ WHISPARR__AUTH__APIKEY: FIXTURE_API_KEY })
     .withNetworkMode(network)
     .withNetworkAliases(alias)
+    .withExtraHosts(PUBLIC_HOSTS.map((host) => ({ host, ipAddress: "127.0.0.1" })))
     .withExposedPorts(WHISPARR_PORT)
     .withLogConsumer((stream) => {
       stream.on("data", (chunk) => {
@@ -225,6 +244,17 @@ async function startContainer({ network, alias, dataVolume, dataMount }) {
         .forStatusCode(200),
     )
     .withStartupTimeout(STARTUP_TIMEOUT_MS);
+
+  if (metadataUrl !== undefined) {
+    builder = builder.withCopyContentToContainer([
+      {
+        content: `<Config><WhisparrMetadata>${metadataUrl}</WhisparrMetadata></Config>`,
+        target: CONFIG_FILE,
+        // The copy belongs to root, and Whisparr does not start with a file it cannot write.
+        mode: 0o666,
+      },
+    ]);
+  }
 
   if (dataVolume !== undefined) {
     // Docker reads a bind source that is not an absolute path as a volume name.

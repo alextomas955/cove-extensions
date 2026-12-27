@@ -1,33 +1,9 @@
-import { describeRenderedPage, remainingVisitBudgetMs } from "@cove-extensions/e2e";
-
-const SETTINGS_PATH = "/settings/renamer";
-
-// The budget for the whole visit, however many navigations it takes. One clock rather than a fresh
-// one per navigation, so that this file's own error arrives before the per-test timeout, which
-// names none of the causes below. It has to cover the extension bundle and the settings blob
-// arriving slowly on a cold container under a loaded CI runner.
-const PANEL_VISIT_BUDGET_MS = 120_000;
-
-// How many times the host may answer with a recoverable signal before the page is called
-// unreachable. A signal earns another navigation but no more time: the host can keep giving the
-// same answer, and an unbounded retry turns a permanent failure into a hung test.
-const MAX_RECOVERIES = 3;
-
-// The host renders its settings page from a lazily-imported chunk. When that fetch fails the host
-// catches it and paints this sentence instead of the page, so the route stays correct and no
-// locator will ever resolve. It is transient, and a fresh navigation refetches the chunk.
-const CHUNK_FAILURE_TEXT = /Failed to fetch dynamically imported module/;
-
-// How many times one navigation may lose the transport before it is reported as a failed visit. A
-// runner can change its network under an in-flight request (`net::ERR_NETWORK_CHANGED`), which is
-// neither the host nor the panel: nothing has answered yet, so there is nothing to diagnose.
-const NAVIGATION_ATTEMPTS = 3;
+import { visit } from "@cove-extensions/e2e/visit";
 
 export class RenamerSettingsPage {
   constructor(page, baseUrl) {
     this.page = page;
     this.baseUrl = baseUrl;
-    this.panelUrl = `${baseUrl}${SETTINGS_PATH}`;
     this.filenameTemplateInput = page.getByRole("textbox", { name: "Filename template" });
     this.presetButtons = page
       .getByText("Presets", { exact: true })
@@ -71,93 +47,12 @@ export class RenamerSettingsPage {
   }
 
   async goto() {
-    await this.#navigate(() => this.page.goto(this.panelUrl));
-    await this.waitForPanel();
-  }
-
-  /**
-   * Runs one navigation, retrying it while the transport itself fails, and reports whether it
-   * landed. A lost transport is not an answer from the host, so it is not a signal the visit can
-   * count, and {@link waitForPanel} names it in its own error rather than letting one escape here.
-   */
-  async #navigate(navigate) {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await navigate();
-        return true;
-      } catch {
-        if (attempt >= NAVIGATION_ATTEMPTS) return false;
-      }
-    }
-  }
-
-  /**
-   * Waits for the panel, re-navigating for as long as the host keeps resolving the route away from
-   * it. Two host behaviours put the panel permanently out of reach, and waiting longer fixes
-   * neither. Each raises a signal, and a fresh navigation recovers both.
-   *
-   * `/settings/renamer` is not one of the host's own routes. The host carries the unknown key only
-   * until it finishes loading extensions, then resolves it against the settings tabs that load
-   * produced. A load that failed produces none, and the host answers by switching to its first
-   * built-in tab and rewriting the address to match. Nothing after that rewrite reaches the panel.
-   *
-   * Separately, the host imports its settings page as a chunk, and a failed fetch leaves it
-   * painting {@link CHUNK_FAILURE_TEXT} on the correct route indefinitely.
-   *
-   * A host that is merely slow looks identical from here - correct route, no signal, no locator
-   * matching yet - so the budget is the only instrument for it.
-   */
-  async waitForPanel() {
-    const budgetMs = remainingVisitBudgetMs(PANEL_VISIT_BUDGET_MS);
-    const deadline = Date.now() + budgetMs;
-    let discards = 0;
-    let chunkFailures = 0;
-    let lostTransport = 0;
-    let recoveries = 0;
-    for (;;) {
-      // A non-positive Playwright timeout means "never time out", so the budget is checked before it
-      // is handed over rather than after.
-      const remainingMs = deadline - Date.now();
-      const outcome =
-        remainingMs <= 0
-          ? "expired"
-          : await Promise.race([
-              this.filenameTemplateInput
-                .waitFor({ state: "visible", timeout: remainingMs })
-                .then(() => "rendered")
-                .catch(() => "expired"),
-              this.page
-                .waitForURL((visited) => !visited.pathname.startsWith(SETTINGS_PATH), {
-                  timeout: remainingMs,
-                })
-                .then(() => "discarded")
-                .catch(() => "expired"),
-              this.page
-                .getByText(CHUNK_FAILURE_TEXT)
-                .waitFor({ state: "visible", timeout: remainingMs })
-                .then(() => "chunkFailed")
-                .catch(() => "expired"),
-            ]);
-      if (outcome === "rendered") return;
-      if (outcome === "discarded") discards += 1;
-      if (outcome === "chunkFailed") chunkFailures += 1;
-      if (outcome !== "expired") recoveries += 1;
-      if (outcome === "expired" || recoveries > MAX_RECOVERIES) {
-        throw new Error(
-          `The Renamer settings panel did not render at ${this.panelUrl}, giving up after ` +
-            `${recoveries} recovered navigation(s) and a ${budgetMs}ms budget for the visit. ` +
-            `The page is now at ${this.page.url()}. ` +
-            `The host sent the route to one of its own tabs ${discards} time(s) and failed to fetch ` +
-            `its own settings chunk ${chunkFailures} time(s) on the way, and a navigation lost the ` +
-            `transport ${lostTransport} time(s). ` +
-            `The page's own headings read: ${await describeRenderedPage(this.page)}.`,
-        );
-      }
-      if (!(await this.#navigate(() => this.page.goto(this.panelUrl)))) {
-        lostTransport += 1;
-        recoveries += 1;
-      }
-    }
+    await visit(
+      this.page,
+      `${this.baseUrl}/settings/renamer`,
+      this.filenameTemplateInput,
+      "The Renamer settings panel",
+    );
   }
 
   async setFilenameTemplate(template) {
