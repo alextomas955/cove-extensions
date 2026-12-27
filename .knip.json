@@ -6,17 +6,7 @@
       "entry": ["scripts/*.{mjs,cjs}"],
       "project": ["scripts/**/*.{mjs,cjs}"]
     },
-    "extensions/Renamer/src/Renamer.Ui": {
-      "vite": false,
-      "entry": [
-        "src/index.ts",
-        "src/settings/options.ts",
-        "src/common/lib/wireClient.ts",
-        "vite.config.ts"
-      ],
-      "project": ["src/**/*.{ts,tsx}"]
-    },
-    "extensions/WhisparrSync/src/WhisparrSync.Ui": {
+    "extensions/*/src/*.Ui": {
       "vite": false,
       "entry": ["src/index.ts", "src/common/lib/wireClient.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}"]
@@ -24,26 +14,17 @@
     "shared/ui-shared": {
       "entry": [
         "vite/createExtensionViteConfig.ts",
-        "scripts/*.{mjs,cjs}",
         "src/coveRuntime*Stub.{ts,tsx}",
         "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,
-      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"]
+      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts"]
     },
     "tests/e2e": {
-      "entry": ["**/*.spec.mjs", "lib/**/*.mjs"],
+      "entry": ["tests/*.spec.mjs"],
       "project": ["**/*.mjs"]
     },
-    "extensions/Renamer/e2e": {
-      "entry": ["tests/**/*.spec.mjs", "lib/**/*.mjs"],
-      "project": ["**/*.mjs"]
-    },
-    "extensions/ResearchAfterScan/e2e": {
-      "entry": ["lib/*-server.mjs"],
-      "project": ["**/*.mjs"]
-    },
-    "extensions/WhisparrSync/e2e": {
+    "extensions/*/e2e": {
       "entry": ["lib/*-server.mjs"],
       "project": ["**/*.mjs"]
     }

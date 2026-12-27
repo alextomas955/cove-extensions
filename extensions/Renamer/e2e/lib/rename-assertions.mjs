@@ -9,12 +9,6 @@ export function basename(path) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** POSIX dirname - container paths are always '/'-separated. */
-export function dirname(path) {
-  const idx = path.lastIndexOf("/");
-  return idx <= 0 ? "/" : path.slice(0, idx);
-}
-
 /** Whether a regular file exists at `path` inside the Cove container. */
 export async function fileExists(container, path) {
   return (await container.exec(["test", "-f", path])).exitCode === 0;

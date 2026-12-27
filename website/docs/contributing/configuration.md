@@ -145,8 +145,8 @@ It installs all the workspaces from one lockfile, into the root `node_modules/`.
 
 ## Style and check configuration
 
-No extension has a copy of these files. A new extension adds its projects to `CoveExtensions.slnx`, its
-workspaces to `.knip.json` and a class check to `lefthook.yml`. The other files need no edit.
+No extension has a copy of these files. A new extension adds its projects to `CoveExtensions.slnx`. The
+other files need no edit.
 
 | File                          | What it controls                                                               |
 | ----------------------------- | ------------------------------------------------------------------------------ |
@@ -167,8 +167,8 @@ Before you edit one of them:
 - **`.editorconfig`** makes `IDE0051`, `IDE0052` and `IDE0060` errors, so an unused private member or
   parameter fails the build.
 - **`.prettierignore`** repeats entries from nested `.gitignore` files, because Prettier reads only the
-  one in its working directory. It also skips lockfiles, `wire/openapi.json` and the wire snapshots.
-  Tests compare the exact text of the last two.
+  one in its working directory. It also skips lockfiles and `wire/openapi.json`. A test compares the exact
+  text of that document.
 - **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
   types and `website/`.
 - **`.knip.json`** names the entry files of each workspace. An ignore entry that hides one finding also

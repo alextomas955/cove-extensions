@@ -47,15 +47,13 @@ says why, and each extension's `README.md` has its own test commands.
    from the name and the id, so keep the layout you copied.
 5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
    `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
-6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script.
-7. `lefthook.yml`: add a `check-classes-<name>` entry if it has a UI.
-8. `e2e/`: see
+6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
-9. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
-10. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
-    `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
-11. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
-    `node scripts/validate-extension-repo.mjs`.
+7. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
+8. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
+   `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
+9. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
+   `node scripts/validate-extension-repo.mjs`.
 
 CI builds and releases every catalog entry, so no workflow needs an edit.
 
