@@ -23,6 +23,8 @@ affiliated with the Cove project.
 - Whisparr Sync connects Cove to a Whisparr v5 instance. It reports what the instance holds,
   monitors studios, performers and scenes, lists missing scenes, and links imported files into the
   Cove library. Only actions the person starts can make Whisparr download anything.
+- Research After Scan starts Cove's own Research when a scan ends, for the videos without a match. It
+  fills empty fields only. It has no page and no settings: its job in Cove's job list is all it shows.
 
 Success means a person completes the task on the first attempt, understands what each action will
 change before they start it, and can tell what went wrong and how to fix it when something fails.
@@ -60,8 +62,8 @@ change before they start it, and can tell what went wrong and how to fix it when
 
 ## Evidence on Hand
 
-- User docs and screenshots: `extensions/Renamer/docs/` and `extensions/WhisparrSync/docs/`,
-  published at alextomas955.github.io/cove-extensions.
+- User docs and screenshots: `extensions/Renamer/docs/`, `extensions/WhisparrSync/docs/`
+  and `extensions/ResearchAfterScan/docs/`, published at alextomas955.github.io/cove-extensions.
 - Screenshots come only from a disposable Cove with invented data, never from a real library.
 
 ## Product Principles

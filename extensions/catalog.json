@@ -49,6 +49,28 @@
       ],
       "e2ePath": "extensions/WhisparrSync/e2e",
       "e2eProject": "whisparr-sync"
+    },
+    {
+      "name": "ResearchAfterScan",
+      "id": "com.alextomas955.researchafterscan",
+      "path": "extensions/ResearchAfterScan",
+      "tagPrefix": "research-after-scan/",
+      "projectPath": "extensions/ResearchAfterScan/src/ResearchAfterScan/ResearchAfterScan.csproj",
+      "testProjectPath": "extensions/ResearchAfterScan/src/ResearchAfterScan.Tests/ResearchAfterScan.Tests.csproj",
+      "manifestPath": "extensions/ResearchAfterScan/src/ResearchAfterScan/extension.json",
+      "registryManifestPath": "extensions/ResearchAfterScan/registry/com.alextomas955.researchafterscan.json",
+      "artifacts": [
+        "extension.json",
+        "research-after-scan.svg",
+        "ResearchAfterScan.dll",
+        "ResearchAfterScan.deps.json",
+        "ResearchAfterScan.runtimeconfig.json",
+        "Cove.Extensions.Shared.dll",
+        "README.md",
+        "LICENSE"
+      ],
+      "e2ePath": "extensions/ResearchAfterScan/e2e",
+      "e2eProject": "research-after-scan"
     }
   ]
 }

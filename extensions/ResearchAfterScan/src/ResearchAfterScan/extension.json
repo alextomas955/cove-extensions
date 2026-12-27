@@ -1,0 +1,21 @@
+{
+  "id": "com.alextomas955.researchafterscan",
+  "name": "Research After Scan",
+  "version": "0.1.0",
+  "description": "Runs Research on videos without a match when a scan ends. Fills empty fields only.",
+  "author": "alextomas955",
+  "url": "https://github.com/alextomas955/cove-extensions",
+  "iconUrl": "https://alextomas955.github.io/cove-extensions/img/research-after-scan.svg",
+  "icons": {
+    "default": "research-after-scan.svg"
+  },
+  "categories": ["automation", "metadata"],
+  "minCoveVersion": "1.9.0",
+  "entryDll": "ResearchAfterScan.dll",
+  "permissions": {
+    "network": [],
+    "scraperRuntime": [],
+    "downloaderRuntime": []
+  },
+  "dependencies": {}
+}
