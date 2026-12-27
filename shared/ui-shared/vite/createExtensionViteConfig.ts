@@ -3,15 +3,6 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { ViteUserConfig } from "vitest/config";
 
-export interface ExtensionViteOptions {
-  /** `__dirname` of the consuming `vite.config.ts` (anchors the lib entry). */
-  packageDir: string;
-  /** Lib entry relative to `packageDir`. Default `"src/index.ts"`. */
-  entry?: string;
-  /** Appended to the host-import-map externals below. */
-  extraExternals?: string[];
-}
-
 // The host import-map provides these; a second React bundled here would break hook identity.
 //
 // Both spellings of every module the import map serves: the canonical `@cove/runtime/*` name and the
@@ -56,9 +47,7 @@ export const uiTestOptions = {
  * The Vite library-mode config every extension UI bundle shares: React plugin, the host import-map
  * externals, the `index.mjs` output the manifest's `jsBundle` points at, and the test options.
  */
-export function createExtensionViteConfig(options: ExtensionViteOptions): ViteUserConfig {
-  const { packageDir, entry = "src/index.ts", extraExternals = [] } = options;
-
+export function createExtensionViteConfig({ packageDir }: { packageDir: string }): ViteUserConfig {
   return {
     plugins: [
       react(),
@@ -76,12 +65,12 @@ export function createExtensionViteConfig(options: ExtensionViteOptions): ViteUs
     ],
     build: {
       lib: {
-        entry: path.resolve(packageDir, entry),
+        entry: path.resolve(packageDir, "src/index.ts"),
         formats: ["es"],
         fileName: () => "index.mjs",
       },
       rolldownOptions: {
-        external: [...HOST_EXTERNALS, ...extraExternals],
+        external: HOST_EXTERNALS,
       },
       // The panel styles via the host's already-emitted Tailwind utilities; it ships no stylesheet.
       cssCodeSplit: false,
