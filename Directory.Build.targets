@@ -12,6 +12,14 @@
     <PackageReference Include="SonarAnalyzer.CSharp" />
   </ItemGroup>
 
+  <!-- What every extension project has. The extension.json beside it identifies one. The
+       extension class declares no Url, because Cove reads that in preference to the manifest's. -->
+  <ItemGroup Condition="Exists('$(ExtensionManifestPath)')">
+    <!-- Without this the publish output holds copies of Microsoft.Extensions assemblies that Cove supplies. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <None Include="extension.json;*.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)shared\Cove.Extensions.Shared\Cove.Extensions.Shared.csproj" />
+  </ItemGroup>
 
   <!--
     Cove.Sdk + Cove.Core wiring, centralized here so individual extension .csproj files under

@@ -4,6 +4,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Authors>alextomas955</Authors>
+    <RepositoryUrl>https://github.com/alextomas955/cove-extensions</RepositoryUrl>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <!-- The lowest host version an extension here declares. The shared projects, which have no manifest,
          compile against it. It must stay above CoveSdkVersion: MSBuild evaluates properties top to
          bottom, and an empty version makes restore fail with NU1604. -->
