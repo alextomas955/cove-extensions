@@ -187,7 +187,16 @@ public sealed class UndoReplayer
                 entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath, reason, stop));
         }
 
-        _eventBus.Publish(new EntityEvent(EventTypeFor(kind), EntityTypeName(kind), entry.EntityId));
+        // The save is committed, so a failure here does not make the file any less restored.
+        try
+        {
+            _eventBus.Publish(new EntityEvent(EventTypeFor(kind), EntityTypeName(kind), entry.EntityId));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            warnings.Add(new UndoWarning(entry.FileId, $"undo event not published: {ex.Message}"));
+        }
+
         return RevertOutcome.UndoneInstance;
     }
 

@@ -100,6 +100,28 @@ public sealed class UndoReplayerTests
     }
 
     [Fact]
+    public async Task ARestoredFile_WhoseEventCannotBePublished_CountsAsRestored_WithAWarning()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
+        var port = new CoveRenamerDataPort(db);
+        var batch = await RenameIntoOneBatchAsync(db, port, videoId);
+
+        var bus = new CapturingEventBus { PublishThrow = new InvalidOperationException("no listener") };
+        var result = await new UndoReplayer(port, bus).RevertAsync(batch);
+
+        Assert.Equal(1, result.Undone);
+        Assert.Empty(result.Failed);
+        Assert.Contains("no listener", Assert.Single(result.Warnings).Detail);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
+        Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
+    [Fact]
     public async Task SaveThrow_RollsDiskBackToNew_ReportsFailed()
     {
         using var dir = new TempDir();
