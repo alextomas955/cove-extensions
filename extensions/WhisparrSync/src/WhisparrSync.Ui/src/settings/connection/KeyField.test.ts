@@ -11,19 +11,16 @@ test("the key pill reports that a key is set without disclosing any of it", () =
   const pill = [...set.querySelectorAll("span")].filter(
     (span) =>
       span.textContent === KEY_IS_SET &&
-      // The innermost span carrying the wording: the pill holds a glyph, and the span positioning
-      // it reports the same text.
+      // The innermost span: the one positioning the pill reports the same text.
       span.querySelector("span") === null,
   );
   expect(pill, "the key field reported nothing about the stored key").toHaveLength(1);
 
-  // A mark beside the word, as every other status pill the product draws carries one.
   expect(pill[0]?.querySelector("svg"), "the pill says it with a tint and a word alone").not.toBe(
     null,
   );
 
-  // The response carries no key, which the server tests assert. So a leak here could only
-  // come from the field's own draft.
+  // The response carries no key, so a leak could only come from the field's own draft.
   const typed = "e2ewriteonly7c41b9a6d2f80e35a1c4";
   const { container: withDraft } = render(section({ draft: { ...NO_DRAFT, apiKey: typed } }));
 
@@ -35,8 +32,6 @@ test("the key pill reports that a key is set without disclosing any of it", () =
 test("the key field refuses the credential a browser saved for this origin", () => {
   const { container: host } = render(section({}));
 
-  // `off` is ignored on a password field, so the sign-in password gets filled in here and reads as
-  // a typed key. Only `new-password` suppresses it.
   expect(within(host).getByLabelText(CONNECT_API_KEY).getAttribute("autocomplete")).toBe(
     "new-password",
   );

@@ -1,4 +1,3 @@
-/** The import banner's data layer: the only place that reads the refusals outstanding. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -30,21 +29,18 @@ export function useImportBanner() {
     },
   });
   return {
-    // A failed re-read keeps the earlier answer. Dropping it would take a standing problem off the
-    // screen.
+    // A failed read keeps the earlier answer, so a problem that stands stays on screen.
     read: asyncReadOf(query),
-    /** Null before any read has answered, so "nothing has answered yet" is not "nothing is wrong". */
     view: query.data ?? null,
     readAgain: () => {
       void query.refetch();
     },
     dismissPress: pressOf(clearing),
-    /** Clears what the banner lists. A problem recorded since it was read stays. */
+    /** A problem recorded after the list was read stays. */
     dismiss: () => {
       if (!clearing.isPending && query.data) clearing.mutate({ body: query.data });
     },
     retryPress: pressOf(retrying),
-    /** Runs the import again for one listed file. */
     retry: (target: ImportRetryRequest) => {
       if (retrying.isPending) return;
       // The card states the answer to the latest press.

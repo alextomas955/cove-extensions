@@ -1,4 +1,3 @@
-/** The library folders as a list, over a host that answers for them. */
 import { expect } from "vitest";
 import { createElement } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";

@@ -1,7 +1,3 @@
-/**
- * The row of the connection card that holds every library path: what they come to while it is
- * closed, and the list itself while it is open.
- */
 import { useState, type ReactNode } from "react";
 import { Spinner, StatusText, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
@@ -35,9 +31,9 @@ export function LibraryPathsRow({
   onOpen,
 }: Readonly<{
   folders: UseFolderAgreement;
-  /** The folders the setup card asks a path for, which take it there. */
+  /** The setup card takes the paths of these. */
   asked: readonly FolderAgreementRootLine[];
-  /** Whether the page has a Check again control, which some sentences send the reader to. */
+  /** Some sentences send the user to that control. */
   checkAgainOffered: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;

@@ -1,10 +1,4 @@
-/**
- * The Cove library folders, each with the path Whisparr reaches it at. The setup card lists the ones
- * a root folder check asks a path for, and the Library paths row of the connection card lists all.
- *
- * A folder that needs something shows why, and what can be done about it, at once. Every other
- * folder that can take a path opens its field in place.
- */
+/** Cove's library folders, each with the path Whisparr reaches it at. */
 import { CardSection, HELPER_CLASS, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 import { useEffect, useId, useRef } from "react";
 
@@ -37,7 +31,7 @@ import { Withdraw, PathField } from "./FolderPathField";
 
 interface FoldersProps {
   folders: UseFolderAgreement;
-  /** Whether the page has a Check again control, which some sentences send the reader to. */
+  /** Some sentences send the user to that control. */
   checkAgainOffered: boolean;
 }
 
@@ -45,7 +39,6 @@ interface FolderProps extends FoldersProps {
   line: FolderAgreementRootLine;
 }
 
-/** The folders as a block inside the setup card, under a title of its own. */
 export function FolderPrompts({
   lines,
   ...props
@@ -64,7 +57,6 @@ export function FolderPrompts({
   );
 }
 
-/** The folders as a box inside the connection card. */
 export function FolderList({
   lines,
   asked,
@@ -72,7 +64,7 @@ export function FolderList({
 }: Readonly<
   FoldersProps & {
     lines: readonly FolderAgreementRootLine[];
-    /** The folders the setup card asks a path for, which take it there. */
+    /** The setup card takes the paths of these. */
     asked: readonly FolderAgreementRootLine[];
   }
 >) {
@@ -96,8 +88,7 @@ export function FolderList({
 
 const COLUMNS_CLASS = "grid grid-cols-1 gap-x-6 sm:grid-cols-3";
 
-// The height of a line of text beside its control, so a line that holds a pill is as high. The host
-// stylesheet has no class for it.
+// The height of a line that holds a pill. Cove's stylesheet has no class for it.
 export const ROW_LINE_PX = 28;
 
 function ColumnHeads() {
@@ -109,7 +100,7 @@ function ColumnHeads() {
   );
 }
 
-/** Which path a line is, where the page is too narrow for two columns and their heads. */
+/** Shown where the page is too narrow for two columns and their heads. */
 function Side({ children }: Readonly<{ children: string }>) {
   return <span className={`w-16 shrink-0 sm:hidden ${HELPER_CLASS}`}>{children}</span>;
 }
@@ -190,19 +181,16 @@ function WhisparrPath({ line, checkAgainOffered }: Readonly<FolderProps>) {
 }
 
 interface WithAnswer {
-  /** The id of what the last save came to, which describes the field. */
   answerId: string;
 }
 
 const ROW_ACTION_CLASS = "shrink-0 py-1 text-sm text-accent hover:underline";
 
-/** Whether a path other than the one in force is typed under the folder. */
 function isEdited({ folders, line }: FolderProps): boolean {
   const draft = folders.drafts[line.root];
   return draft !== undefined && draft !== (pathInForce(line) ?? "");
 }
 
-/** A folder nothing is needed for, with what can be done to its path at the end of the line. */
 function SettledFolder(props: Readonly<FolderProps & WithAnswer>) {
   const { folders, line } = props;
   const { root } = line;
@@ -254,7 +242,6 @@ function SettledFolder(props: Readonly<FolderProps & WithAnswer>) {
   );
 }
 
-/** Why a folder needs something, and the control that gives it. */
 function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
   const { folders, line, checkAgainOffered } = props;
   const { root, mapping, pathsTried, state } = line;

@@ -1,7 +1,3 @@
-/**
- * Pure rules for the rename settings Cove turned off in Whisparr: which notice it owes the person
- * about them, and what came of the decision taken there.
- */
 import type {
   RenamingAction,
   RenamingActionRequest,
@@ -22,8 +18,8 @@ import {
 export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
 
 /**
- * `renamerNames` while Renamer is active and the person has not dismissed the notice, `offer` once
- * Renamer is off and the settings can be turned back on, or null where nothing is owed.
+ * `renamerNames` while Renamer is active, `offer` once it is off and the settings can be turned
+ * back on, or null where there is nothing to tell the user.
  */
 export function renamingNotice(
   renaming: WhisparrRenamingView | null,
@@ -44,11 +40,6 @@ const DONE: Record<RenamingAction, StatusOutcome> = {
   turnBackOn: { kind: "success", sentence: RENAMING_IS_ON_AGAIN },
 };
 
-/**
- * What the last decision came to, or null before it ends.
- *
- * @param notice the notice on screen
- */
 export function renamingOutcome(
   press: RenamingPress,
   notice: ReturnType<typeof renamingNotice>,
@@ -66,7 +57,7 @@ export function renamingOutcome(
     case "refused":
       return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome] };
     case "done":
-      // Under a later offer it would seem to speak of that one.
+      // Under a later offer it would seem to be about that one.
       return action === "acknowledge" && notice !== null ? null : DONE[action];
   }
 }

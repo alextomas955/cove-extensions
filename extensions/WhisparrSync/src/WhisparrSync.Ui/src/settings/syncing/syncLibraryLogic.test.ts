@@ -52,14 +52,12 @@ const PRESSABLE: SyncControlState = {
 };
 
 describe("the confirmation names the figures and the consequence", () => {
-  // Transcribed by hand. One composed from the module's own clauses would always agree with it.
   it("names what it covers and what it skips, and that it monitors and downloads nothing", () => {
     expect(syncConfirmation(LIBRARY, false)).toBe(
       "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
     );
   });
 
-  // The switch's helper states the upgrade, so the confirmation leaves it out.
   it("names what monitoring does", () => {
     expect(syncConfirmation(LIBRARY, true)).toBe(
       "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one.",
@@ -129,8 +127,7 @@ describe("the sync control states one reason at a time", () => {
     expect(syncDisabledReason(PRESSABLE)).toBeNull();
   });
 
-  // The run marks every scene the reader owns monitored, including ones the instance already
-  // holds, so the same counts leave work to do with the choice on and none with it off.
+  // The run monitors every scene the user has, so the same counts leave work with the choice on.
   it("has nothing left to do on a fully held library with monitoring off", () => {
     expect(syncDisabledReason({ ...PRESSABLE, counts: FULLY_HELD, monitorAlso: false })).toBe(
       SYNC_NOTHING_LEFT_TO_SYNC,
@@ -150,9 +147,7 @@ describe("the sync control states one reason at a time", () => {
     );
   });
 
-  // A run registers and then hands the files over, and the second half is outstanding on its own
-  // whenever a studio's catalogue arrived after its add. Reading the registering half alone left
-  // the reader of a half-done library with nothing to press.
+  // A run adds scenes and then links files, and the second half can be outstanding on its own.
   it("has work to do where every entry is there and files are still to hand over", () => {
     expect(
       syncDisabledReason({

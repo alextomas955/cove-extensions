@@ -1,10 +1,6 @@
 /**
- * The settings page's data layer: the only place that writes the settings or asks for a connection
- * test.
- *
- * The unsaved edit is local state: `edits` holds only the members the user changed. The form shows
- * those over the stored settings, so a later read never types over the user, and a member the user
- * left alone follows what is stored.
+ * `edits` holds only the members the user changed, over the stored settings, so a later read never
+ * types over the user.
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
@@ -29,16 +25,12 @@ import {
   type SettingsDraft,
 } from "./settingsDraftLogic";
 
-// Every operation id carries the extension's own prefix, so a query key naming one is this
-// extension's and not the host's.
+// Every operation id carries this prefix, so it tells this extension's queries from Cove's.
 const OPERATION_PREFIX = "whisparrSync";
 const SETTINGS_OPERATION = whisparrSyncGetSettingsQueryKey()[0]._id;
 
-// Every answer this extension holds was read under the stored connection, the entity pages' as
-// well as this page's sections. The host's query cache keeps those between visits, so a page
-// reached after a change would draw the previous instance's state. An answer no mounted view reads
-// is only marked stale, so this sends no request for it. The settings answer is left alone: the
-// caller puts the stored one in place itself.
+// Every answer was read under the stored connection, and Cove's query cache keeps them between
+// visits. The settings answer is left alone, because the caller puts the stored one in place.
 function readUnderTheConnection(query: Query): boolean {
   const head: unknown = query.queryKey[0];
   return (
@@ -56,7 +48,6 @@ const THE_STORED = { body: { address: null, apiKey: null } };
 
 export type UseSettingsDraft = ReturnType<typeof useSettingsDraft>;
 
-/** @param settings what is stored, as the last read answered it */
 export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
   const queryClient = useQueryClient();
 
@@ -77,8 +68,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
     meta: OWN_FEEDBACK,
     onMutate: () => edits,
     onSuccess: ({ settings: stored, qualityProfileRefused }, { body }, sent) => {
-      // The answer is the authority on what is stored, also where it left the profile out. The fields
-      // stay open during a save, so a member changed since then is still unsaved.
+      // The answer says what is stored. The fields stay open during a save, so a member changed
+      // since then is still unsaved.
       queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), stored);
       setEdits((held) => changedSince(sent, held));
       // A refused profile means that another page changed the connection.
@@ -118,8 +109,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
     onSettled: checkSetupAgain,
   });
 
-  // An edit and a report of the last save cannot stand together: the bar would say the settings
-  // were saved while holding something that is not. A save in flight keeps its own report.
+  // The bar cannot say that the settings were saved while it holds something unsaved.
   const change = (next: Partial<SettingsDraft>) => {
     setEdits((held) => ({ ...held, ...next }));
     if (!saving.isPending) saving.reset();
@@ -129,7 +119,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
 
   return {
     draft,
-    /** The last connection test. An edit of the address or the key drops it, in flight or answered. */
+    /** An edit of the address or the key drops it, in flight or answered. */
     testPress: pressOf(testing),
     savePress: pressOf(saving),
     edit: (next: Partial<PlainSettings>) => {
@@ -139,33 +129,29 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
       change({ address: next });
       if (isAddressEdit(draft.address, next)) testing.reset();
     },
-    // Typing a key takes back a pending removal. The two requests contradict each other, so the later
-    // one wins. A test result describes the key it was sent, so either one drops it.
+    // Typing a key takes back a pending removal.
     editKey: (next: string) => {
       change({ apiKey: next, keyCleared: false });
       testing.reset();
     },
-    /** Marks the stored key for removal by the next save, or takes that mark back. */
     clearStoredKey: (cleared: boolean) => {
       change({ keyCleared: cleared, apiKey: "" });
       testing.reset();
     },
-    /** Returns every member of the draft to what is stored. */
     discard: () => {
       setEdits({});
       if (!testsStoredConnection(settings, draft)) testing.reset();
       if (!saving.isPending) saving.reset();
     },
-    /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
+    /** A test started while another is in flight supersedes it. */
     test: () => {
       testing.mutate(testsStoredConnection(settings, draft) ? THE_STORED : typedPair());
     },
-    /** Saves what is unsaved. */
     save: () => {
       saving.mutate({ body: writeRequestFor(settings, draft) });
     },
     /**
-     * Tests the address and key the form holds, and saves them once Whisparr answers.
+     * Saves the pair once Whisparr answers a test of it.
      *
      * @param onStored runs once the pair is stored
      */
@@ -190,10 +176,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
   };
 }
 
-/**
- * The members of `held` whose value is not the one in `sent`. A quality profile among them keeps the
- * address it was chosen from, which the save also sent.
- */
+/** A changed quality profile keeps the address it was chosen from, which the save also sent. */
 function changedSince(
   sent: Partial<SettingsDraft>,
   held: Partial<SettingsDraft>,

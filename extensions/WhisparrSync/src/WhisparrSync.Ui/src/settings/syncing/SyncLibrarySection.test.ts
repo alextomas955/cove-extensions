@@ -68,7 +68,6 @@ const COUNTS: SyncPreviewView = {
   endpoint: "https://stashdb.org/graphql",
 };
 
-// Copied from the page, so a sentence composed with the wrong source reads differently here.
 const SKIPPED_LABEL = "Skipped, no StashDB ID";
 const SKIPPED_REASON =
   "Whisparr finds scenes only by StashDB ID. Add StashDB IDs to these videos in the Tagger view of Videos. Then select Count again.";
@@ -107,7 +106,6 @@ function section({
   });
 }
 
-// The section as the host mounts it: inside the settings page.
 async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
   onRoute("GET", "callback/status", callbackView({ status: "notRegistered" }));
   const client = createSetupQueryClient(setup);
@@ -143,7 +141,6 @@ function syncButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: startsWith(SYNC_LIBRARY) });
 }
 
-/** What the card announces, without the regions that hold nothing. */
 function statusLines(): string[] {
   return screen
     .getAllByRole("status")
@@ -184,7 +181,7 @@ describe("the preview's four slots", () => {
 
     expect(screen.getAllByRole("button")).toEqual([countButton()]);
     expect(isPrimary(countButton())).toBe(true);
-    // No figure at all. Three zeros would read as a report that nothing would sync.
+    // Three zeros would read as a report that nothing would sync.
     expect(figures()).toEqual({});
     unmount();
 
@@ -266,7 +263,6 @@ describe("the count control", () => {
       expect(control.getAttribute("aria-disabled")).toBe("true");
       expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
     }
-    // One, beside the sentence. A second on the control would mark the same wait twice.
     expect(spinners()).toHaveLength(1);
   });
 
@@ -481,7 +477,6 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(screen.queryByText(SYNC_IS_COUNTING)).toBeNull();
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
 
-    // The poll stopped on the terminal state: a later tick asks nothing more.
     const asked = hostCalls.length;
     await advance(5000);
     expect(hostCalls.length).toBe(asked);
@@ -569,10 +564,8 @@ describe("the confirmation in front of the run", () => {
 
       const opened = confirmDialog();
       expect(opened.textContent).toContain(syncConfirmation(COUNTS, monitorAlso));
-      // Its confirm control carries the same words as the control that opened it.
       expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
-      // It reads what it states from memory: no request, and nothing in flight to spin over.
       expect(hostCalls).toEqual([]);
       expect(within(opened).queryByRole("status")).toBeNull();
       expect(started).not.toHaveBeenCalled();

@@ -1,8 +1,4 @@
-/**
- * The first card of the page once a connection is stored. Until the setup is ready it shows the
- * numbered steps and holds the controls of the current one. Once ready it is the status: the
- * connected Whisparr, the last import, what Whisparr reports and any check that warns.
- */
+/** Shows the numbered steps until the setup is ready, and its status from then on. */
 import type { ReactNode } from "react";
 import { HueText, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
@@ -42,24 +38,19 @@ import { type Registration, RegistrationStatus } from "../webhook/RegistrationSt
 
 interface SetupStatusCardProps {
   setup: UseSetupCheck;
-  /** Where the reading of `setup` puts the person. */
   steps: SetupProgress;
   settings: WhisparrSyncSettingsView;
-  /** Where a browser opens Whisparr, for the sentences that name a page of it. */
   whisparrBase: string;
-  /** The instant the last test's and the last import's ages are measured from. */
   now: number;
-  /** The import webhook's status as last read. */
   registration: Registration;
-  /** Drawn in the connection step while it is current, or null. */
+  /** Drawn in the connection step. */
   connectionControls: ReactNode;
-  /** The Test answer beside the connection controls says why the connection fails. */
   testStatesTheFailure: boolean;
-  /** Drawn in the webhook step while it is current, or null. */
+  /** Drawn in the webhook step. */
   webhookForm: ReactNode;
-  /** Drawn in the checks step while a root folder check asks for a path, or null. */
+  /** Drawn in the checks step while a root folder check asks for a path. */
   folderPrompts: ReactNode;
-  /** Moves to the library sync, which the status names while no sync ever ran, or null. */
+  /** Null once a sync has run. */
   onGoToSync: (() => void) | null;
 }
 
@@ -85,7 +76,6 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
   );
 }
 
-/** The id of the element that holds the Library sync card. */
 export const LIBRARY_SYNC_ID = "whisparr-library-sync";
 
 function Card({
@@ -183,9 +173,8 @@ function Card({
   return (
     <SectionCard
       title={stopped ? SETUP_STOPPED : SETUP_TITLE}
-      // The connection and webhook steps each test through their own control. Check again is offered
-      // where nothing else runs the checks: in the checks step, and where no reading arrived to show
-      // a step at all.
+      // The connection and webhook steps each test through their own control, so Check again is
+      // offered only in the checks step and where no reading arrived.
       headerRight={region.status === "failed" ? checkAgain : undefined}
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
@@ -250,7 +239,6 @@ function Card({
   );
 }
 
-/** Whisparr answers and no check fails. */
 function ReadyCard({
   version,
   checkAgain,

@@ -1,15 +1,14 @@
-/** The sentences of the card of files Cove did not import. */
 import type { ImportRefusalCause } from "../../wire";
 
 export const IMPORT_THESE_FILES = "Cove did not import these files from Whisparr";
 
-/** Heads the card when it lists no file by name. */
+/** For a list that names no file. */
 export const IMPORT_SOME_FILES = "Cove did not import some files from Whisparr";
 
 export const IMPORT_FIX_THEN_TRY_AGAIN =
   "Fix the reason, then select Try again. Nothing is downloaded.";
 
-/** Clears every listed file and the count of the files not listed. Nothing is imported. */
+/** Also clears the count of the files not listed. Nothing is imported. */
 export const IMPORT_DISMISS = "Dismiss all";
 
 export const IMPORT_IS_BEING_CLEARED = "Cove is clearing the list.";
@@ -18,7 +17,6 @@ export const IMPORT_DISMISS_CONFIRM = "Cove stops listing these files. No file i
 
 export const IMPORT_TRYING_AGAIN = "Trying again";
 
-/** The import ran again for this file and refused it again. Its group's heading says why. */
 export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import this file.";
 
 export const IMPORT_TRIED_AGAIN_HELD =
@@ -28,19 +26,15 @@ export const IMPORT_CANNOT_TRY_AGAIN = "Cove cannot try this file again.";
 
 export const IMPORT_NOT_CHECKED = "Cove could not check for files it did not import";
 
-/** Why Cove refused a file, as the card groups the files. */
 export interface ImportReason {
   readonly heading: string;
-  /** What the person does about it, naming a place as `PlaceSentence` reads one. */
+  /** Names a place as `PlaceSentence` reads one. */
   readonly nextStep: string;
 }
 
 const NO_SCENE_FOUND = "Cove could not tell which scene the file belongs to";
 
-/**
- * In the order the card draws them. Total by type, so a cause added to the wire enum fails the build
- * instead of listing its files nowhere.
- */
+/** In the order the card draws them. */
 export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReason> = {
   notFoundUnderAnyRoot: {
     heading: "Not found in a library path",
@@ -99,17 +93,14 @@ function fileNameIn(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
 }
 
-/** @param path the file Try again brought into the library, as Whisparr spells it */
 export function importedFile(path: string): string {
   return `${fileNameIn(path)} is in your Cove library.`;
 }
 
-/** @param path the file Try again was pressed for after the list lost it, as Whisparr spells it */
 export function importNoLongerListed(path: string): string {
   return `Cove did not try ${fileNameIn(path)} again. It is no longer listed here.`;
 }
 
-/** @param besideAList whether the card also lists files by name */
 export function importFilesNotListed(besideAList: boolean): string {
   return `${besideAList ? "More" : "These"} files are not listed here. A scan in Settings → Operations → Scan & Generate adds files that are in a library path and that Cove does not have yet.`;
 }

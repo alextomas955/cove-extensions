@@ -49,7 +49,6 @@ function mount(
   render(withQueryClient(<WhisparrDashboardWidget />));
 }
 
-// Each value as its label and what it reads.
 function rows(): string[] {
   const values = screen.queryAllByRole("definition");
   return screen

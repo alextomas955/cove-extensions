@@ -1,4 +1,3 @@
-/** The field for the path Whisparr reaches a library folder at, and the control that takes a set path off. */
 import { Field, HELPER_CLASS, INPUT_CLASS } from "@cove-extensions/ui-shared";
 
 import type { FolderAgreementRootLine } from "../../wire";
@@ -15,7 +14,6 @@ import {
 import { pathInForce, pathSaveRefusal } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
-/** Takes back the path a reader entered. Drawn as a button, or as `className` says. */
 export function Withdraw({
   folders,
   root,
@@ -42,7 +40,6 @@ export function PathField({
 }: Readonly<{
   folders: UseFolderAgreement;
   line: FolderAgreementRootLine;
-  /** The id of what the last save came to, which describes the field. */
   answerId: string;
 }>) {
   const { root, mapping, state } = line;

@@ -1,9 +1,3 @@
-/**
- * The choices a person makes, each a row with its name at the left and its control at the right.
- *
- * Neither replacement choice moves, renames or deletes a file on disk, so both sentences say what
- * is kept. No performer choice monitors a performer, so the group says that nothing is downloaded.
- */
 import { useId, type ReactNode } from "react";
 import {
   HELPER_CLASS,
@@ -41,7 +35,6 @@ import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export interface SettingsCardProps {
   qualityProfile: UseQualityProfile;
-  /** Where a browser opens Whisparr, for the sentences that name a page of it. */
   whisparrBase: string;
   form: Pick<UseSettingsDraft, "draft" | "edit">;
 }
@@ -133,7 +126,7 @@ export function SettingsCard({
   );
 }
 
-// The host stylesheet has no class for a width between its named ones.
+// Cove's stylesheet has no class for this width.
 const SELECT_MAX_WIDTH_PX = 420;
 
 function QualityProfileRow({

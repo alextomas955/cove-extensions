@@ -1,8 +1,6 @@
 /**
- * The card for the files Whisparr imported and Cove did not, under the reason each was refused for.
- *
- * Nothing to report draws nothing, and a failed read always draws something: an absent card reads
- * as an import that went through.
+ * The card of files Whisparr imported and Cove did not. A failed read always draws something: an
+ * absent card reads as an import that went through.
  */
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -38,13 +36,11 @@ import {
 } from "./importBannerLogic";
 import { useImportBanner } from "./useImportBanner";
 
-// Full width under the text on a narrow screen, and at the end of the row beside it on a wide one.
 const ROW_BUTTON_CLASS = "w-full shrink-0 justify-center sm:w-auto";
 
 export function ImportBanner({
   whisparrBase,
 }: Readonly<{
-  /** Where a browser opens Whisparr, so a Whisparr page a next step names is a link. */
   whisparrBase: string;
 }>) {
   const { read, view, readAgain, dismissPress, dismiss, retryPress, retry } = useImportBanner();
@@ -146,7 +142,7 @@ export function ImportBanner({
         <PortaledConfirm
           label={IMPORT_DISMISS}
           message={IMPORT_DISMISS_CONFIRM}
-          // No control in Cove lists the dismissed files again.
+          // Cove never lists the dismissed files again.
           destructive
           onConfirm={() => {
             setConfirming(false);
@@ -169,7 +165,7 @@ function ImportFileRow({
 }: Readonly<{
   file: ListedImportFile;
   outcome: Outcome | null;
-  /** The path of the file whose import is running again, or null. */
+  /** By path, or null. */
   retrying: string | null;
   onRetry: (target: ImportRetryRequest) => void;
 }>) {

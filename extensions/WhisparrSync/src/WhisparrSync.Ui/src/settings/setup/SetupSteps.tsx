@@ -1,7 +1,3 @@
-/**
- * The numbered steps of the setup: each done, current or upcoming. The current one holds what it
- * asks for.
- */
 import type { ReactNode } from "react";
 import { hueColor, SUBTITLE_CLASS, useLightScheme } from "@cove-extensions/ui-shared";
 

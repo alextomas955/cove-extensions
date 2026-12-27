@@ -1,4 +1,3 @@
-/** The status of the import webhook, as the setup card states it. */
 import { StatusText } from "@cove-extensions/ui-shared";
 
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
@@ -15,10 +14,6 @@ import type { UseRegistration } from "./useRegistration";
 
 export type Registration = Pick<UseRegistration, "view" | "readFailed">;
 
-/**
- * The import webhook's status as last read, with the note about where the secret travels when it
- * applies. Nothing while the read runs.
- */
 export function RegistrationStatus({
   registration,
   now,

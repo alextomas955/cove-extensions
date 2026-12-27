@@ -1,4 +1,3 @@
-/** Sends the change to the one Whisparr setting a failed setup check is about. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,14 +17,11 @@ import { checkStateOf, type FixPress } from "./settingFixLogic";
 
 export interface UseSettingFix {
   /**
-   * The last change. At rest once another Whisparr is connected, or once the check it was made for
-   * is not as the setup reading after the change found it. A later reading that finds it the same
-   * leaves the answer: the setup is read again while Whisparr does not answer, and when the person
-   * comes back from Whisparr's own page.
+   * At rest once another Whisparr is connected, or once a later reading finds the check changed. A
+   * later reading that finds it the same leaves the answer.
    */
   readonly press: FixPress;
   readonly fix: (setting: SetupSetting) => void;
-  /** Drops what came of the last change. */
   readonly forget: () => void;
 }
 
@@ -33,14 +29,13 @@ export interface UseSettingFix {
 export function useSettingFix(address: string): UseSettingFix {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
-  // The reading the card shows, which useSetup asks for. A read after the change can take its retry
-  // from here, so it is the one useSetup sets.
+  // The reading useSetup asks for. A read after the change can take its retry from here, so it is
+  // the one useSetup sets.
   const { data: setup } = useQuery({
     ...whisparrSyncGetSetupCheckOptions(),
     retry: retryUnlessRefused,
     enabled: false,
   });
-  // The check of the last change, as the reading after it found it.
   const [found, setFound] = useState<{
     address: string;
     setting: SetupSetting;

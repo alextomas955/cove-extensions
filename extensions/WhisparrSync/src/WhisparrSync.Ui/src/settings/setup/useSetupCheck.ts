@@ -1,12 +1,7 @@
 /**
- * The setup checklist's data layer: the held reading, which is asked for again while Whisparr does
- * not answer, and the press that takes a fresh one.
- *
- * A fresh reading replaces the held one in the cache, so every surface that reads the setup sees
- * it without a second request. A reading that reaches Whisparr also stores the webhook status and
- * the folders whose Whisparr path it could not work out. Both are read again, with Whisparr's
- * quality profiles, when a check changes and after Check again. A background reading that finds
- * every check as it was reads none of them again.
+ * A fresh reading replaces the held one in the cache, so every surface sees it without a second
+ * request. A reading that reaches Whisparr also stores the webhook status and the folders whose
+ * Whisparr path it could not work out, so both are read again when a check changes.
  */
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -50,7 +45,7 @@ export function useSetupCheck() {
       // Its checks count as changed, so the three are read again also where every check is as it was.
       seenItems.current = undefined;
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
-      // The card this reading heads also states whether Whisparr reports any issue.
+      // The card also states whether Whisparr reports any issue.
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetWhisparrHealthQueryKey() });
     },
   });
@@ -62,9 +57,7 @@ export function useSetupCheck() {
       hasContent: query.data !== undefined,
     },
     state,
-    /** Null before any reading has answered. */
     view: query.data ?? null,
-    /** The last press of Check again. */
     press: pressOf(running),
     checkAgain: () => {
       running.mutate({});

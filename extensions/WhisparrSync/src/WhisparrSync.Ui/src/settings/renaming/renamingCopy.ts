@@ -1,4 +1,3 @@
-/** The sentences of the notice about the rename settings Cove turned off. */
 import type { WhisparrRenamingView } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { listWithAnd } from "../settingsCopy.ts";
@@ -6,9 +5,9 @@ import { listWithAnd } from "../settingsCopy.ts";
 export const RENAMER_NAMES_YOUR_FILES = "Renamer names your files";
 
 /**
- * Which of Whisparr's settings Cove turned off, each named as Whisparr's own page labels it.
+ * Each setting is named as Whisparr's own page labels it.
  *
- * @param turnedOff the settings Cove turned off, at least one of them
+ * @param turnedOff at least one setting
  */
 export function renamingTurnedOff(
   turnedOff: Pick<
@@ -24,7 +23,7 @@ export function renamingTurnedOff(
   return `Cove turned off ${listWithAnd(settings)} in Whisparr, so that only Renamer names files.`;
 }
 
-/** What a new download is called until Renamer, which may do nothing on its own, renames it. */
+/** Renamer may do nothing on its own. */
 export const DOWNLOAD_KEEPS_ITS_RELEASE_NAME =
   "A new download keeps its release name until Renamer renames it.";
 

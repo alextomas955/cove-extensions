@@ -1,4 +1,3 @@
-/** The sentences of the settings page itself, and those that more than one of its folders show. */
 import type { SetupCheckKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { SETUP_CHECK_NAME, counted, groupThousands } from "../common/ui/copy.ts";
@@ -10,12 +9,11 @@ export function listWithAnd(items: readonly string[]): string {
 
 const SELECT_CHECK_AGAIN_ABOVE = "Select Check again above.";
 
-/** `sentence`, followed by where to try again if the page offers a Check again control. */
 export function thenCheckAgain(sentence: string, offered: boolean): string {
   return offered ? `${sentence} ${SELECT_CHECK_AGAIN_ABOVE}` : sentence;
 }
 
-/** The instance was asked and its answer could not be read, which is not an answer of no. */
+/** Whisparr's answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =
   "Cove could not read Whisparr's answer about this folder.";
 
@@ -30,10 +28,8 @@ export function defaultChoice(name: string): string {
   return `${name} (default)`;
 }
 
-/** Stands for the default while Whisparr's profiles are not known. */
 export const DEFAULT_CHOICE = "Default";
 
-/** Stands for the choice where Whisparr has no profile. */
 export const NO_CHOICE = "None";
 
 export function goneFromWhisparr(name: string): string {
@@ -44,7 +40,7 @@ export function qualityProfilesNotRead(checkAgainOffered: boolean): string {
   return thenCheckAgain("Cove could not read Whisparr's quality profiles.", checkAgainOffered);
 }
 
-/** The profiles belong to the stored Whisparr, so none of them suits another one. */
+/** The profiles belong to the stored Whisparr. */
 export const SAVE_THE_ADDRESS_FIRST = "Save the new Whisparr address first.";
 
 export const QUALITY_PROFILE_IS_GONE =
@@ -58,25 +54,18 @@ export const WEBHOOK_SECTION_TITLE = "Import webhook";
 
 export const ROW_CHANGE = "Change";
 
-/** Closes a row's form while it holds no edit. */
 export const ROW_CLOSE = "Close";
 
-/** Closes a row's form and drops the edit it holds. */
 export const ROW_CANCEL = "Cancel";
 
-/** @param address the address Whisparr was given for Cove, without the webhook's path */
 export function webhookReachedSentence(address: string): string {
   return `Whisparr reaches Cove at ${address}.`;
 }
 
 /**
- * What this Cove may do to itself when Whisparr calls the address.
- *
- * Said before the gesture, not after it. Whisparr checks a webhook by posting to it. A Cove with
- * sign-in off can read that call as an instance reachable from outside its own machine: it turns
- * sign-in on and keeps it on. It then asks for the password, or, while the owner account has none,
- * asks for one to be set. Whether it does depends on the address, where the call comes from and the
- * host's own trusted-host list, so this is a warning rather than a refusal.
+ * Whisparr checks a webhook by posting to it. A Cove with sign-in off can read that call as coming
+ * from outside its own machine. It then turns sign-in on and keeps it on. That depends on the
+ * address, on where the call comes from and on Cove's trusted-host list, so this only warns.
  */
 export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
   "Connecting Whisparr to Cove can turn on Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none.";
@@ -100,7 +89,7 @@ export const PERFORMERS_HELPER =
 
 export const PERFORMERS_IN_SCENES_YOU_HAVE = "Performers in scenes you have";
 
-/** When Cove shows one, because saving the choice shows nobody by itself. */
+/** Saving the choice shows no performer by itself. */
 export const PERFORMERS_IN_SCENES_YOU_HAVE_CONSEQUENCE =
   "Shown once Cove links the scene or Whisparr imports it.";
 
@@ -118,10 +107,9 @@ export const CONNECT_NEEDS_AN_ADDRESS_FIRST = "Enter the Whisparr address first.
 export const CONNECT_WEB_ADDRESS = "Whisparr web address";
 
 /**
- * The version is the instance's own string, unformatted. Reformatting it would report a version no
- * instance runs.
+ * The version is Whisparr's own string, unformatted.
  *
- * @param version null where the instance reported none
+ * @param version null where Whisparr reported none
  */
 export function connectedTitle(version: string | null): string {
   return version === null ? "Connected to Whisparr" : `Connected to Whisparr ${version}`;
@@ -129,7 +117,7 @@ export function connectedTitle(version: string | null): string {
 
 export const UNSAVED_CHANGES = "Unsaved changes";
 
-/** What the save bar calls each field, as its own control does, in the order it names them. */
+/** In the order the save bar names them. */
 export const UNSAVED_FIELD_NAME = {
   address: "the Whisparr address",
   apiKey: "the API key",
@@ -177,10 +165,7 @@ export function hoursAgo(count: number): string {
   return `${counted(count, "hour")} ago`;
 }
 
-/**
- * A table rather than the platform locale formatter: a locale-dependent rendering shows the same
- * instant differently in two places and gives a test nothing fixed to assert.
- */
+/** Not the locale formatter, so an instant reads the same everywhere. */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** @param monthIndex counted from zero, as the platform counts it */
@@ -190,7 +175,6 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 
 export const WIDGET_TITLE = "Whisparr Sync";
 
-/** The widget shows this label only where Cove could not read the setup. */
 export const WIDGET_SETUP = "Setup";
 
 export const WIDGET_QUEUE = "Queue";
@@ -206,12 +190,7 @@ export const WIDGET_NOT_CONNECTED = "Whisparr is not connected";
 
 export const WIDGET_SETUP_NOT_FINISHED = "Whisparr Sync setup is not finished";
 
-/**
- * The line under that heading. The notice's own button opens the settings page, so the line names
- * no path.
- *
- * @param kind the check that failed, or undefined when the failed check is unnamed
- */
+/** @param kind the check that failed, or undefined when it is unnamed */
 export function widgetCheckFailed(kind: SetupCheckKind | undefined): string {
   return kind === undefined
     ? "A setup check failed."
@@ -237,10 +216,8 @@ export function fullAddressNeeded(field: string): string {
 
 const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
 
-/** The reasons whose sentence names the address, which `connectionFailure` words. */
 export type AddressFailureReason = "unreachable" | "notWhisparr";
 
-/** Worded the same for the connection test and for the stored setup check. */
 export function connectionFailure(reason: AddressFailureReason, address: string): string {
   switch (reason) {
     case "unreachable":

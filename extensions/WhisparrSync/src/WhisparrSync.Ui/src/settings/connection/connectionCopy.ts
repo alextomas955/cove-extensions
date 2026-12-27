@@ -1,11 +1,7 @@
-/** The sentences of the connection form and its test. */
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { connectedTitle } from "../settingsCopy.ts";
 
-/**
- * The Whisparr API answered on a version this product does not manage, or another application
- * answered in its place.
- */
+/** An older Whisparr, or another application, answered. */
 export function connectVersionNotManagedSentence(
   version: string | null,
   otherApplication: string | null,
@@ -21,10 +17,6 @@ export function connectVersionNotManagedSentence(
 
 export const TEST_IS_STILL_RUNNING = "The test is running.";
 
-/**
- * Why a typed address cannot be tested on its own. A stored key cannot be sent back out, so a test
- * of an address that is not the stored one needs a key typed beside it.
- */
 export const CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS =
   "Enter the Whisparr API key to test this address.";
 
@@ -33,14 +25,13 @@ export const CONNECT_ADDRESS = "Whisparr address";
 export const CONNECT_ADDRESS_HELPER =
   "The address Cove uses to reach Whisparr, such as http://192.168.1.10:6969."; // NOSONAR
 
-/** Names no example, because the stored address in the field is one. */
 export const CONNECT_STORED_ADDRESS_HELPER = "The address Cove uses to reach Whisparr.";
 
 export const CONNECT_API_KEY = "API key";
 
 export const CONNECT_API_KEY_HELPER = "Leave blank to keep the stored key.";
 
-/** Stated once the address is edited, because the stored key belongs to the stored address. */
+/** The stored key belongs to the stored address. */
 export const CONNECT_API_KEY_FOR_NEW_ADDRESS = "A new address needs the API key again.";
 
 export const CONNECT_API_KEY_WHERE = "Copy the API key from Whisparr's Settings → General.";
@@ -76,7 +67,7 @@ export function connectedSentence(version: string | null): string {
 export const CONNECT_SAVE_FAILED =
   "Whisparr answered, but Cove could not save the connection. Select Connect again.";
 
-/** That a key is held, which says nothing about whether it is valid. Never any part of the key. */
+/** Says nothing about whether the key is valid. */
 export const KEY_IS_SET = "Key stored";
 
 export const SETUP_CONNECT = "Connect";

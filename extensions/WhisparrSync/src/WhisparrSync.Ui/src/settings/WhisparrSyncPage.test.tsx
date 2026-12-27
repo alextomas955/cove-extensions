@@ -42,8 +42,7 @@ beforeEach(() => {
   onRoute("GET", "callback/status", CALLBACK);
 });
 
-// The innermost elements whose text starts with the key refusal, so a sentence drawn with a link
-// inside it is still found once.
+// The innermost elements, so a sentence drawn with a link inside it is still found once.
 const keyRefusals = () =>
   screen.queryAllByText(
     (_, element) =>
@@ -54,7 +53,6 @@ const keyRefusals = () =>
       ),
   );
 
-/** Each row of the connection card that a button opens or closes, by its accessible name. */
 const connectionRows = () =>
   within(screen.getByRole("region", { name: "Connection" }))
     .getAllByRole("button")
@@ -432,7 +430,6 @@ test("a first-run Connect whose save failed says so, and claims no connection", 
   ).toBeDefined();
   expect(screen.queryByText(/^Connected to Whisparr/)).toBeNull();
 
-  // The second press is answered in place of the save that failed before it.
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
   await userEvent.click(screen.getByRole("button", { name: "Connect" }));
 
@@ -592,7 +589,6 @@ test("a setup read Cove refused for want of a permission names it, and offers no
 
 const WEBHOOK_MISSING = setupFailing({ kind: "callback", reason: "notRegistered" });
 
-// A reading taken once the webhook is in place, with one Whisparr setting still to change.
 const RENAMING_ON = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
 
 const BY_HAND = "Add the webhook in Whisparr yourself";

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { describeInstant } from "./relativeTimeLogic";
 
-// Hand-transcribed. A boundary read off the module's own constant would always agree with it.
 const A_DAY_MS = 24 * 60 * 60 * 1000;
 const A_MINUTE_MS = 60 * 1000;
 
@@ -18,8 +17,7 @@ describe("the day boundary", () => {
   });
 
   it("renders a time just outside a day as a date", () => {
-    // The month names are transcribed and the day comes from `Date`, so the expectation is
-    // independent of the module and holds in any timezone.
+    // The day comes from `Date`, so the expectation holds in any timezone.
     const at = new Date(NOW - A_DAY_MS);
     const months = [
       "Jan",
@@ -46,7 +44,6 @@ describe("the relative forms", () => {
     expect(describeInstant(agoIso(59 * 1000), NOW)).toBe("just now");
   });
 
-  // The copy does not pluralise "min".
   it("counts minutes with one spelling, whatever the count", () => {
     expect(describeInstant(agoIso(A_MINUTE_MS), NOW)).toBe("1 min ago");
     expect(describeInstant(agoIso(4 * A_MINUTE_MS), NOW)).toBe("4 min ago");
