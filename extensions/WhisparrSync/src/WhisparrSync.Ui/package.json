@@ -1,7 +1,7 @@
 {
   "name": "@cove-extensions/whisparr-sync-ui",
   "private": true,
-  "version": "1.3.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "The UI bundle of the Whisparr Sync extension.",
   "license": "AGPL-3.0",

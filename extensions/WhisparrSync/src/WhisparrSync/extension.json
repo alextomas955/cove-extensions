@@ -1,7 +1,7 @@
 {
   "id": "com.alextomas955.whisparrsync",
   "name": "Whisparr Sync",
-  "version": "1.4.0",
+  "version": "0.1.0",
   "description": "Use Whisparr from inside Cove: monitor studios, performers and scenes, find the scenes you are missing, and get the downloads added to your library. Works with Whisparr v5.",
   "author": "alextomas955",
   "url": "https://github.com/alextomas955/cove-extensions",
