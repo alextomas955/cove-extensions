@@ -4,8 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The job of a selection that is monitored or unmonitored: what it leaves in Whisparr, the unit of
-// each studio, and the line the reader is told.
 public sealed class BulkMonitorJobTests
 {
     private const string Third = "11111111-1111-4111-8111-111111111113";
@@ -153,7 +151,8 @@ public sealed class BulkMonitorJobTests
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 
-    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the
+    // job.
     [Fact]
     public async Task AnAnswerBetweenLostOnesKeepsTheJobGoing()
     {

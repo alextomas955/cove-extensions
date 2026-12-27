@@ -6,8 +6,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Whisparr answers a search with the command it made. Cove asks for that command once, and only that
-// answer lets it say that Whisparr has the search. The scene tab and the Missing tab both send one.
+// Whisparr answers a search with the command it made. Cove asks for that command once, and only
+// that answer lets it say that Whisparr has the search.
 public sealed class SceneSearchReadBackTests
 {
     private const string InTheSceneTab = "scene/1/search";

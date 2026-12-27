@@ -6,8 +6,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// What a card on the Missing tab does to its one scene. Whisparr has a row for the scene, which is
-// changed, or it has none, and then only monitoring adds it.
+// Whisparr has a row for the scene, which is changed, or it has none, and then only monitoring adds
+// it.
 public sealed class MissingSceneActionTests
 {
     private const string Scene = ExampleLibrary.OtherScene;
@@ -91,7 +91,7 @@ public sealed class MissingSceneActionTests
         Assert.Empty(host.Whisparr.Exclusions);
     }
 
-    // Adding it would make the entry the reader does not want.
+    // Adding it would make the entry the user does not want.
     [Fact]
     public async Task ASceneWhisparrDoesNotHaveIsNotAddedToUnmonitorIt()
     {
@@ -104,7 +104,7 @@ public sealed class MissingSceneActionTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr would take the change or the search, and download a scene a person excluded.
+    // Whisparr would take the change or the search, and download a scene the user excluded.
     [Theory]
     [InlineData("monitor")]
     [InlineData("search")]

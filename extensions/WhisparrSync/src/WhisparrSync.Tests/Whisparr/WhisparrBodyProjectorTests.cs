@@ -8,8 +8,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Nothing here asserts what happens to a scene released exactly on the add-time boundary date: the
-// instance classifies that date and no behaviour of this product depends on it.
+// No case covers a scene released exactly on the date an add names: Whisparr decides that, and
+// nothing here depends on it.
 public sealed class WhisparrBodyProjectorTests
 {
     private const string StudioForeignId = "44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e";
@@ -22,8 +22,7 @@ public sealed class WhisparrBodyProjectorTests
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
-    // The instance ignores an empty add-time gate, so omission is the only way to express the wider
-    // scope.
+    // Whisparr ignores an empty gate on an add, so only leaving it out expresses the wider scope.
     [Fact]
     public void TheAddTimeGateIsPresentForTheNarrowerScopeAndAbsentForTheWider()
     {
@@ -38,8 +37,8 @@ public sealed class WhisparrBodyProjectorTests
                 .ContainsKey("afterDate"));
     }
 
-    // Both columns are NOT NULL in the instance's database with no validation rule in front of
-    // them, so a missing value is answered with a raw database message.
+    // Both columns are NOT NULL in Whisparr's database with no validation in front of them, so a
+    // missing value is answered with a raw database message.
     [Fact]
     public void EveryComposedAddCarriesTheColumnsTheInstanceRequiresAndANonZeroProfile()
     {
@@ -58,8 +57,8 @@ public sealed class WhisparrBodyProjectorTests
             });
     }
 
-    // The instance accepts a zero profile id and echoes it back. The entity then monitors and can never
-    // acquire anything, so composing refuses the value.
+    // Whisparr accepts a zero profile id and echoes it back, and the entity can then never download
+    // anything.
     [Fact]
     public void AnAddComposedWithAProfileTheInstanceWouldNeverActOnIsRefused()
     {
@@ -73,7 +72,6 @@ public sealed class WhisparrBodyProjectorTests
             () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable, folder: null)));
     }
 
-    // This product sets no date gate on a performer.
     [Fact]
     public void ThePerformerAddComposesNoDateGate()
     {
@@ -156,9 +154,8 @@ public sealed class WhisparrBodyProjectorTests
         ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: true, Defaults)),
     ];
 
-    // Serialised with the generated client's own options, read from its own registration, so a test
-    // asserts what the instance would send. Options restated here would agree with the test, not the
-    // send.
+    // Serialized with the generated client's own options, so a case reads what Whisparr would be
+    // sent.
     private static class ComposedBody
     {
         private static readonly JsonSerializerOptions WireOptions = ReadWireOptions();

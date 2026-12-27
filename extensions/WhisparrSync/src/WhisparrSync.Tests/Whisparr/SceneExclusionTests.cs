@@ -5,8 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The scenes Whisparr was told not to acquire. A page reads the whole list, because Whisparr narrows it
-// by one identifier at most. An action on one scene asks for that scene.
 public sealed class SceneExclusionTests
 {
     [Fact]
@@ -24,8 +22,8 @@ public sealed class SceneExclusionTests
                 .Select(sent => $"{sent.Method} {sent.Address.PathAndQuery}"));
     }
 
-    // Whisparr writes the first two itself for a scene older than the date its studio or performer is
-    // monitored from. The others are a person's choice, and an add would undo it.
+    // Whisparr writes the first two itself for a scene older than the date its studio or performer
+    // is monitored from. The others are the user's choice, and an add would undo it.
     [Theory]
     [InlineData("studioAfterDate", true)]
     [InlineData("performerAfterDate", true)]

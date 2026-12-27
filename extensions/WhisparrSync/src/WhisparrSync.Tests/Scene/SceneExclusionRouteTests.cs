@@ -81,8 +81,8 @@ public sealed class SceneExclusionRouteTests
         Assert.Equal([Unmonitors(host), "POST exclusions", "POST exclusions"], Sent(host));
     }
 
-    // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by Add
-    // my scenes, so the entry becomes the person's own.
+    // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by
+    // Add my scenes, so the entry becomes the user's own.
     [Fact]
     public async Task ExcludingASceneWhisparrExcludedForItsDateMakesTheEntryThePersonsOwn()
     {

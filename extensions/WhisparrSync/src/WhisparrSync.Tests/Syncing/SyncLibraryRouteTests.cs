@@ -8,7 +8,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// A sync of the library, from the press to what Whisparr holds afterwards.
 public sealed class SyncLibraryRouteTests
 {
     private static readonly string First = Id(1);
@@ -116,8 +115,8 @@ public sealed class SyncLibraryRouteTests
         Assert.True(IsMonitored(Assert.Single(host.Whisparr.Scenes)));
     }
 
-    // An add takes a scene off the exclusion list, and Whisparr would then download what a person told it
-    // not to.
+    // An add takes a scene off the exclusion list, and Whisparr would then download what the user
+    // told it not to.
     [Fact]
     public async Task ASceneAPersonExcludedIsNotAddedAndStaysExcluded()
     {
@@ -134,8 +133,8 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(Second, IdOf(Assert.Single(host.Whisparr.Exclusions)));
     }
 
-    // Whisparr downloads a monitored scene even while it is excluded. A studio's date is no person's
-    // choice, and a list that was not read cannot say that the scene is not on it.
+    // Whisparr downloads a monitored scene even while it is excluded. A studio's date is not the
+    // user's choice, and a list that was not read cannot say that the scene is not on it.
     [Theory]
     [InlineData("manual", true, false, 0)]
     [InlineData("studioAfterDate", true, true, 0)]
@@ -179,8 +178,8 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
-    // A scene that is only added reads as missing in Whisparr while the reader owns the file. A run that
-    // is stopped has given each scene it added its file.
+    // A scene that is only added reads as missing in Whisparr while the user has the file. A run
+    // that is stopped has given each scene it added its file.
     [Fact]
     public async Task EachSceneGetsItsFileBeforeTheNextOneIsAdded()
     {
@@ -423,7 +422,6 @@ public sealed class SyncLibraryRouteTests
     private static Task<SyncPreviewRead> ReadAsync(WhisparrSyncHost host)
         => host.GetAsync<SyncPreviewRead>("sync/preview");
 
-    // Every scene an add was sent for, in order.
     private static List<string> Added(WhisparrSyncHost host)
         => [.. host.Whisparr.Requests
             .Where(sent => sent.Is(HttpMethod.Post, "movie"))

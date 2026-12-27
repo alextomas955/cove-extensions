@@ -4,7 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// What one card of the page says about its scene.
 public sealed class MissingCardTests
 {
     private const string Picture = "https://pictures.example/";
@@ -78,7 +77,7 @@ public sealed class MissingCardTests
         Assert.Null(Assert.Single(page.Cards).Download);
     }
 
-    // Whisparr serves its own pages below the path its API is reached at, unless the reader stated
+    // Whisparr serves its own pages below the path its API is reached at, unless the user stated
     // another address for them.
     [Theory]
     [InlineData("", "http://whisparr:6969/whisparr/movie/a")]

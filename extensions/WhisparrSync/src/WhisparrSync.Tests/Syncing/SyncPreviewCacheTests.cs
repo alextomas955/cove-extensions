@@ -15,7 +15,6 @@ public sealed class SyncPreviewCacheTests
     private static readonly SyncPreviewView Counted =
         new(1, 2, 3, 0, Start, MetadataSource.StashDb, IdentityEndpoint.StashDb);
 
-    // A count taken against one instance is a wrong answer for another, not an approximate one.
     [Fact]
     public void ACountIsAnsweredOnlyForTheInstanceItWasTakenAgainst()
     {
@@ -27,8 +26,7 @@ public sealed class SyncPreviewCacheTests
         Assert.Null(cache.Held("http://another-whisparr:6969/"));
     }
 
-    // The page states the failure until a count replaces it, so a count that then finishes must
-    // clear it.
+    // The page states the failure until a count replaces it.
     [Fact]
     public void ACountTakenAfterAFailedRecountReplacesTheFailure()
     {

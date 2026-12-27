@@ -6,8 +6,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Adding a studio or performer from its Missing tab, so that Whisparr lists its scenes. The three ways
-// are told apart by what Whisparr then has.
+// The three ways are told apart by what Whisparr then has.
 public sealed class MissingTrackTests
 {
     // Whisparr queues no read of the list on an add while it still has its data from an older Whisparr

@@ -4,7 +4,7 @@ using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// The library on this machine's disk. The product's own file calls run, so a link is a real one.
+// The library on this machine's disk. The extension's own file calls run, so a link is a real one.
 internal sealed partial class WhisparrSyncHost
 {
     // A filesystem of its own on Linux. No other platform gives a test one without setting it up.
@@ -12,7 +12,6 @@ internal sealed partial class WhisparrSyncHost
 
     private readonly List<string> _folders = [];
 
-    /// <summary>The first library folder Cove has.</summary>
     public string LibraryFolder => Configuration.CovePaths[0].Path;
 
     /// <summary>
@@ -128,7 +127,6 @@ internal sealed partial class WhisparrSyncHost
         return same;
     }
 
-    /// <summary>Gives the file one more name, at a path that no file is at.</summary>
     public static void LinkAgain(string file, string at)
         => Assert.Equal(
             LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));

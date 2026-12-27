@@ -12,10 +12,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// What every request to Whisparr is held to: how often it is sent, where a redirect may take it, and
-// how much of an answer is read. Most requests go through the generated client. The queue, the lists
-// that are read as they arrive and a few writes are put together by hand, so a rule is driven through
-// both. The last cases open a real socket, because what they measure is the framework's own answer.
+// Most requests go through the generated client, and some are put together by hand, so a rule is
+// driven through both. The last cases open a real socket, because what they measure is the
+// framework's own answer.
 public sealed class WhisparrClientTransportTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -273,8 +272,8 @@ public sealed class WhisparrClientTransportTests
         Assert.Equal((301, WhisparrOutcome.Refused), (answered.StatusCode, answered.Outcome));
     }
 
-    // Behind a reverse proxy Whisparr is served below a path, which a person types with or without the
-    // last slash. The generated client puts its addresses together itself.
+    // Behind a reverse proxy Whisparr is served below a path, which the user types with or without
+    // the last slash. The generated client puts its addresses together itself.
     [Theory]
     [InlineData("http://proxy/whisparr")]
     [InlineData("http://proxy/whisparr/")]

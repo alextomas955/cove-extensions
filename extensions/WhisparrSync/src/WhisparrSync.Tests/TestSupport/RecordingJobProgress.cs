@@ -2,32 +2,24 @@ using Cove.Core.Interfaces;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// Disposed is separate from Outcome because the host removes a completed unit's state only on
-// disposal: a run that completes every unit and disposes none is correct by outcome and still leaves
-// an entry per entity in a host dictionary.
+// Disposed is kept beside Outcome because Cove removes a completed unit's state only on disposal,
+// so a run that disposes none leaves an entry per entity in Cove's memory.
 public sealed record ReportedUnit(
     string UnitId,
     JobUnitOutcome? Outcome,
     string? Message = null,
     bool Disposed = false);
 
-// Order is the point: a batch reporting its entities in any order other than the one the ids were
-// supplied in cannot be matched against the selection a user made, and a recorder that counted
-// rather than kept order would agree with a run that grouped them.
 internal sealed class RecordingJobProgress : IJobProgress
 {
     public List<ReportedUnit> Units { get; } = [];
 
     public List<(double Fraction, string? SubTask)> Reports { get; } = [];
 
-    // A list rather than a count or a last value, because the host refuses a declaration made after
-    // the first unit starts and refuses a second one. Order against Units is what shows a run declared
-    // once and declared first; a counter would agree with a run that declared late.
+    // A list, because Cove refuses a second declaration and one made after the first unit starts.
     public List<int> DeclaredUnitCounts { get; } = [];
 
-    // Kept apart from Reports because the host does the same: a summary survives on the job where a
-    // final report's sub-task is overwritten by the unit line. Order is what shows the last thing a
-    // run said was its own summary.
+    // Cove keeps the summary on the job, and writes the unit line over the last report.
     public List<string> Summaries { get; } = [];
 
     // Cove writes its own count of the units over the summary each time a unit starts or completes.

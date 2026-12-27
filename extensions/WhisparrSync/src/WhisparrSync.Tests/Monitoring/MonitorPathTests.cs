@@ -5,7 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Monitor, Unmonitor and the scope of one studio or performer, as each press reaches Whisparr.
 public sealed class MonitorPathTests
 {
     private const string Gate = "2026-09-03";

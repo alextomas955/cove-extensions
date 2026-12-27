@@ -22,10 +22,8 @@ internal sealed class RenamerHost
         CoveVersion = "0.0.0",
     });
 
-    /// <summary>The events Cove handed to Renamer.</summary>
     public List<ExtensionEvent> Events { get; } = [];
 
-    /// <summary>What Renamer does with each event.</summary>
     public Func<Task> Handling { get; set; } = () => Task.CompletedTask;
 
     public ExtensionManager Manager => _manager;

@@ -4,8 +4,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// The page lists the scenes Whisparr holds for a studio or a performer, less the ones Cove holds and
-// the ones the reader excluded in Whisparr. The figure beside the tab counts the same list.
+// The page lists the scenes Whisparr holds for a studio or a performer, less the ones Cove holds
+// and the ones the user excluded in Whisparr. The figure beside the tab counts the same list.
 public sealed class MissingPageTests
 {
     [Theory]
@@ -42,7 +42,7 @@ public sealed class MissingPageTests
         Assert.Equal(["a"], IdsOn(await host.MissingPageAsync(kind == WhisparrEntityKind.Studio ? "studio" : "performer")));
     }
 
-    // The name would settle on one of the two, and the reader has to say which is right.
+    // The name would settle on one of the two, and the user has to say which is right.
     [Theory]
     [InlineData("studio")]
     [InlineData("performer")]
@@ -69,7 +69,7 @@ public sealed class MissingPageTests
         Assert.DoesNotContain(host.Whisparr.Requests, AsksForWorks);
     }
 
-    // Each cause sends the reader somewhere else, and none of them is an empty list.
+    // Each cause sends the user somewhere else, and none of them is an empty list.
     [Theory]
     [InlineData(MissingRefusalKind.NoInstanceConnected, null)]
     [InlineData(MissingRefusalKind.NoMetadataProviderConfigured, "StashDB")]
@@ -215,7 +215,6 @@ public sealed class MissingPageTests
     private static Task<WhisparrSyncHost> StartAsync(params string[] scenes)
         => StartAsync(connected: true, identified: true, scenes);
 
-    // One studio, and the scenes named, newest first. Cove holds none of them.
     private static async Task<WhisparrSyncHost> StartAsync(
         bool connected = true, bool identified = true, params string[] scenes)
     {

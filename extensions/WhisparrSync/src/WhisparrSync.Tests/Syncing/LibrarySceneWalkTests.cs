@@ -6,11 +6,9 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// Which scenes of the library a run reaches, and in what order. The order is read off the adds that
-// reach Whisparr.
+// The order is read off the adds that reach Whisparr.
 public sealed class LibrarySceneWalkTests
 {
-    // The other spelling of the source the library stores.
     private const string StashDbInFull = "https://stashdb.org/graphql";
 
     // The two other folders come first by name, and one of them is the first library path in Cove, in
@@ -105,7 +103,7 @@ public sealed class LibrarySceneWalkTests
         }
     }
 
-    // The two read the library in different ways, and a reader compares them.
+    // The two read the library in different ways, and a user compares them.
     [Fact]
     public async Task ARunOffersTheScenesTheCountSaidItWould()
     {

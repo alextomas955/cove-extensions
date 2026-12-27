@@ -5,7 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// What the scene's own tab reads.
 public sealed class SceneDetailRouteTests
 {
     private const string PageInWhisparr = "http://whisparr:6969/movie/" + ExampleLibrary.OwnedScene;
@@ -166,7 +165,6 @@ public sealed class SceneDetailRouteTests
         Assert.Equal(page, (await ReadAsync(host)).WhisparrUrl);
     }
 
-    // The reader is told which source the link is missing from.
     [Fact]
     public async Task ASceneLinkedOnlyInTheOtherSourceNamesTheSourceWhisparrUses()
     {

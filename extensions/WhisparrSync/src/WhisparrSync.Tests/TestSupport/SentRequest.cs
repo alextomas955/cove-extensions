@@ -3,8 +3,7 @@ using System.Web;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>One request that left the product, as it was sent.</summary>
-/// <remarks>ApiKey is what the request proves itself with, in the header its host reads it from.</remarks>
+/// <summary>One request that left the extension, as it was sent.</summary>
 internal sealed record SentRequest(HttpMethod Method, Uri Address, string? Body, string? ApiKey)
 {
     /// <summary>The path below Whisparr's API prefix, or the whole path for any other address.</summary>

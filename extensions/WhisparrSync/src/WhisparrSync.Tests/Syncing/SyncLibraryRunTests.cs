@@ -6,7 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// One sync of the library: the folder each scene is added at, and what Cove's job list is told on the way.
 public sealed class SyncLibraryRunTests
 {
     private const string First = "00000000-0000-4000-8000-000000000001";

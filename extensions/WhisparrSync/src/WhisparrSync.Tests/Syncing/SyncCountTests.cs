@@ -11,7 +11,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// The count a reader sees before a sync. It is taken by a job and read back by the page.
 public sealed class SyncCountTests
 {
     [Fact]
@@ -94,7 +93,7 @@ public sealed class SyncCountTests
             host.Whisparr.Requests.Where(IsPart).Select(sent => sent.Json!.AsArray().Count));
     }
 
-    // The first part is counted by then. A reader would take the count of one part for the whole.
+    // The first part is counted by then. A user would take the count of one part for the whole.
     [Theory]
     [InlineData("cut short", "Cove could not reach Whisparr. Check that Whisparr is running.")]
     [InlineData("timed out", "Cove could not reach Whisparr. Check that Whisparr is running.")]

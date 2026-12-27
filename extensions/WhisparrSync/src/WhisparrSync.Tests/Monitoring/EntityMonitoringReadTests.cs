@@ -4,7 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// What the page of a studio or performer is told about it. Whisparr is asked each time the page opens.
 public sealed class EntityMonitoringReadTests
 {
     private const string Gate = "2026-09-03";
@@ -109,8 +108,8 @@ public sealed class EntityMonitoringReadTests
         Assert.Equal(refusal, (await host.ReadEntityAsync()).Refusal.Kind);
     }
 
-    // A page opens with several reads, and each would wait for an instance that is off. A key that was
-    // turned down came from an instance that answers, so that read is sent.
+    // A page opens with several reads, and each would wait for a Whisparr that is off. A key that
+    // was turned down came from a Whisparr that answers, so that read is sent.
     [Theory]
     [InlineData(true, RefusalKind.DidNotReachWhisparr, 0)]
     [InlineData(false, RefusalKind.None, 1)]

@@ -6,7 +6,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The job of a selection runs as System, so only the account copied at the request keeps a reader off
+// The job of a selection runs as System, so only the account copied at the request keeps a user off
 // a studio that Cove hides from it.
 public sealed class BulkCallerReachTests
 {

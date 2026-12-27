@@ -2,15 +2,13 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// The disk as the instance sees it. It reads the folders of this machine that a case mounts.
+// The disk as Whisparr sees it: the folders of this machine that a case mounts.
 internal sealed partial class WhisparrDouble
 {
     private readonly Dictionary<string, string> _mounts = new(StringComparer.Ordinal);
 
-    /// <summary>Lets this instance see a folder of this machine at <paramref name="instancePath"/>.</summary>
     public void Mount(string instancePath, string folder) => _mounts[instancePath] = folder;
 
-    /// <summary>Every folder this instance was asked to list, in order.</summary>
     public IReadOnlyList<string?> FoldersListed
         => [.. Requests.Where(sent => sent.Is(HttpMethod.Get, "filesystem")).Select(sent => sent.Query("path"))];
 

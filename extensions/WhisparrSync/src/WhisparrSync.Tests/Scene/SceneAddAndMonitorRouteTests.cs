@@ -3,7 +3,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Add, Monitor and Unmonitor on the scene's own tab. None of them makes Whisparr search.
 public sealed class SceneAddAndMonitorRouteTests
 {
     [Fact]
@@ -22,7 +21,7 @@ public sealed class SceneAddAndMonitorRouteTests
     }
 
     // Whisparr turns down the first add of a scene older than the studio's date and excludes it. A
-    // reader who removed the exclusion and pressed Add again would meet the same refusal every time.
+    // user who removed the exclusion and pressed Add again would meet the same refusal every time.
     [Fact]
     public async Task ASceneOlderThanItsStudiosDateIsAddedByOnePress()
     {
@@ -54,7 +53,8 @@ public sealed class SceneAddAndMonitorRouteTests
         Assert.Single(host.Whisparr.Writes);
     }
 
-    // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
+    // Whisparr changes only what the patch names, so another member would overwrite what the user
+    // chose.
     [Theory]
     [InlineData("monitor", true)]
     [InlineData("unmonitor", false)]

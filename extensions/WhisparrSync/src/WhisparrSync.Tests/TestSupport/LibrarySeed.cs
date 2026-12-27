@@ -4,15 +4,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>Puts studios, performers, scenes and files into a host's library.</summary>
-/// <remarks>
-/// Each member saves through a context of its own, so a request reads what was stored rather than
-/// what a tracker still holds.
-/// </remarks>
+/// <summary>
+/// Puts studios, performers, scenes and files into a host's library. Each member saves through a
+/// context of its own, so a request reads what was stored and not what a tracker still holds.
+/// </summary>
 internal sealed class LibrarySeed(Func<DbContext> newContext)
 {
-    // Not the address this product prefers. Cove reads the two as one source, and a comparison of the
-    // two as strings answers that the entity carries no identity.
+    // Another spelling than the one this extension prefers. Cove reads the two as one source, so a
+    // plain comparison shows here.
     public const string StashDb = "stashdb.org/graphql";
 
     private int _named;
@@ -61,7 +60,6 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
             new Video { RemoteIds = remoteId is null ? [] : [new VideoRemoteId { Endpoint = StashDb, RemoteId = remoteId }] },
             video => video.Id);
 
-    /// <summary>Changes one stored row, as another part of Cove would.</summary>
     public async Task ChangeAsync<T>(int id, Action<T> change)
         where T : class
     {
@@ -70,7 +68,6 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
         await db.SaveChangesAsync(Ct);
     }
 
-    /// <summary>The row of the file at <paramref name="path"/>, or null.</summary>
     public async Task<int?> FileAtAsync(string path)
     {
         await using var db = newContext();
@@ -98,14 +95,13 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
         return file.Id;
     }
 
-    /// <summary>Removes the row of the file at <paramref name="path"/>. The file on the disk stays.</summary>
+    /// <summary>Removes the row alone. The file on the disk stays.</summary>
     public async Task ForgetFileAsync(string path)
     {
         await using var db = newContext();
         Assert.Equal(1, await db.Set<VideoFile>().Where(file => file.Path == path).ExecuteDeleteAsync(Ct));
     }
 
-    /// <summary>Adds a studio, performer or scene, by the kind as the routes spell it.</summary>
     public Task<int> AddAsync(string kind, string? remoteId, string endpoint = StashDb)
         => kind switch
         {

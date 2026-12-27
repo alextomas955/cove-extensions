@@ -8,14 +8,12 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Wire;
 
-// The facts below are read from the committed wire document rather than from the C# source. The
-// inherited emit is what makes that sound: it fails when the committed copy differs from what the
-// shipped registrations produce, so a hand edit of the document cannot satisfy these cases.
+// These cases read the committed wire document. The inherited case fails when that copy differs
+// from what the shipped registrations produce, so an edit by hand cannot satisfy them.
 public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentTests
 {
-    // Transcribed rather than read from the registration, which declares it privately. An unstated
-    // tag is inferred from the entry assembly, which during an emit is the test runner, so a route
-    // that stopped stating one would move the committed document the day that runner changes.
+    // Written out, because the registration declares it privately. A route with no tag of its own
+    // gets one from the entry assembly, which is the test runner here.
     private const string WireTag = "WhisparrSync";
 
     protected override IApiExtension CreateExtension() => WhisparrSyncFixture.Create();
@@ -59,8 +57,7 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
             }
         }
 
-        // A document that described no property at all would otherwise satisfy the comparison below
-        // by having nothing to disagree about.
+        // A document that described no property would otherwise pass by having nothing to check.
         Assert.NotEqual(0, names);
         Assert.Empty(offenders);
     }
@@ -126,8 +123,8 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
         Assert.Empty(untagged);
     }
 
-    // Takes the document rather than opening its own: a JsonElement is a view over the document that
-    // produced it and reads as disposed once that document is.
+    // Takes the document, because a JsonElement cannot be read once the document it came from is
+    // disposed.
     private static List<JsonProperty> Schemas(JsonDocument document)
         => document.RootElement
             .GetProperty("components")
@@ -138,14 +135,13 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
     private static JsonDocument CommittedDocument()
         => JsonDocument.Parse(File.ReadAllText(Path.Combine(ExtensionRoot(), "wire", "openapi.json")));
 
-    // The wire spelling: a leading lower-case letter and nothing but letters and digits after it.
-    // Tested directly rather than by round-tripping through a naming policy, because a name the
-    // policy would mangle the same way would agree with itself and pass.
+    // A lower-case letter, and nothing but letters and digits after it. A round trip through a
+    // naming policy would agree with a name the policy mangles the same way.
     private static bool IsCamelCase(string name)
         => name.Length > 0 && char.IsLower(name[0]) && name.All(char.IsLetterOrDigit);
 
-    // Found by the document this class is about rather than by a counted-out "..": the test
-    // assembly's depth below the extension directory varies with configuration and target framework.
+    // Found by the wire document, because the depth of the test assembly below the extension folder
+    // varies.
     private static string ExtensionRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

@@ -7,13 +7,12 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// What the request for a selection must name, and the job it queues. The bodies are written out,
-// because a serialized one cannot leave a member out.
+// The bodies are written out, because a serialized one cannot leave a member out.
 public sealed class BulkEndpointTests
 {
     private const int Cap = 1000;
 
-    // The missing action is named before the size of the selection. A reader told to split one would
+    // The missing action is named before the size of the selection. A user told to split one would
     // send two halves that name no action either.
     [Theory]
     [InlineData("""{"verb":"monitor","entityIds":[1]}""", "UNSUPPORTED_ENTITY_TYPE")]

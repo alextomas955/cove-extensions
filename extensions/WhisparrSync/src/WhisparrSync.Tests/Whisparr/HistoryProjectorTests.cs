@@ -3,27 +3,23 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The event vocabulary here is the history route's, which spells in camelCase what the webhook
-// surface spells in PascalCase. The pin below is the history spelling, and a projector that answered
-// to the webhook's would act on nothing an instance's history ever holds.
+// The history spells in camelCase what the webhook spells in PascalCase.
 public sealed class HistoryProjectorTests
 {
     private const string ImportedPath = "/whisparr-media/scene.mp4";
 
-    // Transcribed by hand from the history route's own rendering. An expectation computed from the
-    // module it checks agrees with that module however wrong both are.
+    // Copied by hand, because an expectation computed from the module would agree with it.
     [Fact]
     public void TheActedEventTypeIsTheHistorySpelling()
         => Assert.Equal("downloadFolderImported", HistoryProjector.ImportedEventType);
 
-    // Whisparr renders every value in a record's data as text. A file an instance never matched is still a
-    // file to register, and the absent identifier is what tells a later match there is nothing to match
-    // on.
+    // Whisparr renders every value in a record's data as text. A file it never matched is still a
+    // file to import, with no identifier.
     [Fact]
     public void AnImportRecordNamesTheImportedPathAndItsSize()
         => Assert.Equal(new HistoryImport(ImportedPath, null, 2000000), ImportOf(Record(ImportedPath)));
 
-    // The embedded movie's foreign id is the identifier in whichever source the instance reads.
+    // The embedded movie's foreign id is the identifier in whichever source Whisparr reads.
     [Theory]
     [InlineData("1703a150-ceec-4953-ac10-d7ebc7d0974f")]
     [InlineData("87316")]
@@ -31,8 +27,7 @@ public sealed class HistoryProjectorTests
         => Assert.Equal(
             foreignId, ImportOf(Embedding(new JsonObject { ["foreignId"] = foreignId }))?.RemoteId);
 
-    // The control for the case above: a reader that fell back to the per-source member would pass it
-    // with the foreign-id rule untested.
+    // The member of a source is not a substitute for the foreign id.
     [Fact]
     public void AMovieNamingOnlyASourceMemberYieldsNoIdentifier()
         => Assert.Null(
@@ -94,8 +89,7 @@ public sealed class HistoryProjectorTests
     public void AnAnswerThatIsNotAPageReadsAsNoPage(string body)
         => Assert.Null(HistoryProjector.PageIn(body));
 
-    // The control for the four above: an answer nobody could read and a page holding nothing mean
-    // opposite things to a walk, and one refuses the pass while the other ends it.
+    // An answer nobody could read refuses the pass, and a page holding nothing ends it.
     [Fact]
     public void AnEmptyPageIsAPage()
         => Assert.Empty(PageOf()!);
@@ -110,8 +104,8 @@ public sealed class HistoryProjectorTests
             PageOf(Record(ImportedPath, "2026-08-30T12:00:00Z"), Record(ImportedPath, "2026-08-30T11:59:00Z"))
                 ?.Select(record => record.At));
 
-    // The stop rule compares this against a stored instant, so a page read in the host container's zone
-    // would place every record by however that container is configured.
+    // The walk compares this with a stored instant, so the time zone of the machine must not move
+    // it.
     [Fact]
     public void AnInstantCarryingNoZoneIsReadAsUniversal()
         => Assert.Equal(

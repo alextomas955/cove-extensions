@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// What the instance is set up with: its status, settings, root folders, profiles and webhooks.
 internal sealed partial class WhisparrDouble
 {
     public JsonObject SystemStatus { get; } = Parsed("system-status").AsObject();
@@ -25,8 +24,8 @@ internal sealed partial class WhisparrDouble
     public List<JsonObject> Notifications { get; } = [];
 
     /// <summary>
-    /// Has this instance take its scenes from ThePornDB. It holds a source it has locked, so a case
-    /// says this before Cove first asks.
+    /// Has Whisparr take its scenes from ThePornDB. Call it before Cove first asks, because Cove
+    /// holds a source that Whisparr has locked.
     /// </summary>
     public void TakesScenesFromThePornDb() => MetadataSource["sceneMetadataSource"] = "tpdb";
 
@@ -45,7 +44,6 @@ internal sealed partial class WhisparrDouble
         return Listed(RootFolders, row);
     }
 
-    /// <summary>Adds a quality profile, listed last.</summary>
     public JsonObject HoldsQualityProfile(string name)
     {
         var row = Captured("GET qualityprofile")[0]!.DeepClone().AsObject();

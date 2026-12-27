@@ -6,8 +6,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Which scenes the queue is asked about, and what its answer says of each. The rows have the members
-// of Whisparr's queue resource that are read.
 public sealed class QueueReadingTests
 {
     // Whisparr takes several scenes as one key each, and refuses them joined with commas.

@@ -9,8 +9,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// The job behind an action on the scenes a person selected. Scene 1 is the owned scene and scene 2 the
-// other one.
+// Scene 1 is the owned scene and scene 2 the other one.
 public sealed class SceneBatchJobTests
 {
     private const string ThirdScene = "33333333-3333-4333-8333-333333333333";
@@ -258,8 +257,8 @@ public sealed class SceneBatchJobTests
             WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, RefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
     }
 
-    // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
-    // a person excludes it, Add my scenes leaves it out.
+    // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene.
+    // Once the user excludes it, Add my scenes leaves it out.
     [Fact]
     public async Task AddMyScenesLeavesOutASceneAPersonExcludedAfterWhisparrDid()
     {
@@ -292,7 +291,8 @@ public sealed class SceneBatchJobTests
             WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.SceneIsNotExcluded), ran.Units[^1]);
     }
 
-    // The job reads the library as System, so what the person who started it may see is decided apart.
+    // The job reads the library as System, so what the user who started it may see is decided
+    // apart.
     [Fact]
     public async Task ASceneHiddenFromThePersonWhoStartedTheJobIsSentNothingAndTheOtherIsAdded()
     {

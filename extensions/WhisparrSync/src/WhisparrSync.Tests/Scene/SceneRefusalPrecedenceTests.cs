@@ -4,7 +4,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// A reader is told the first thing that stops the action: no connection, then the scene's links in
+// The user is told the first thing that stops the action: no connection, then the scene's links in
 // Cove, then the scene not being in Whisparr.
 public sealed class SceneRefusalPrecedenceTests
 {

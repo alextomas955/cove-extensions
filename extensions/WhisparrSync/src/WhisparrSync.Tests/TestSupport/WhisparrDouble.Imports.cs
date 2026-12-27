@@ -3,14 +3,14 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// What this instance reports about a file it imported: a history record and a webhook delivery.
 internal sealed partial class WhisparrDouble
 {
     /// <summary>
-    /// Imports a download for a scene onto the disk, and answers what the webhook would send about it.
+    /// Imports a download for a scene onto the disk, and answers what the webhook would send about
+    /// it.
     /// </summary>
-    /// <param name="foreignId">The scene. It is added here where this instance does not hold it.</param>
-    /// <param name="path">Where the instance puts the file, below a folder a case has mounted.</param>
+    /// <param name="foreignId">The scene. It is added here where Whisparr does not hold it.</param>
+    /// <param name="path">Where Whisparr puts the file, below a folder a case has mounted.</param>
     /// <param name="at">When. The history names whole seconds only.</param>
     /// <param name="content">What the file holds. By default it names the path.</param>
     public JsonObject Downloads(string foreignId, string path, DateTimeOffset at, string? content = null)
@@ -21,7 +21,9 @@ internal sealed partial class WhisparrDouble
         return Reports(foreignId, path, new FileInfo(real).Length, at);
     }
 
-    /// <summary>As <see cref="Downloads"/>, for a file that is not where the instance says it is.</summary>
+    /// <summary>
+    /// As <see cref="Downloads"/>, for a file that is not where Whisparr says it is.
+    /// </summary>
     public JsonObject Reports(string foreignId, string path, long size, DateTimeOffset at)
     {
         var scene = Find(Scenes, foreignId)

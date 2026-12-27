@@ -10,8 +10,7 @@ public sealed class RenamingRouteTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Every page asks the two routes a reader is answered on, and a reading asks Whisparr. A write
-    // there would let any viewer change it.
+    // Every page asks these two routes, and a write there would let any viewer change Whisparr.
     [Fact]
     public async Task ReadingTheSetupChangesNothingInWhisparr()
     {
@@ -110,7 +109,7 @@ public sealed class RenamingRouteTests
         Assert.False(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
-    // The two settings fail setup with or without Renamer, so a person without it needs them too.
+    // The two settings fail setup with or without Renamer, so a user without it needs them too.
     [Theory]
     [InlineData("renameFolders", "autoRenameFolders", false)]
     [InlineData("hardLinks", "copyUsingHardlinks", true)]

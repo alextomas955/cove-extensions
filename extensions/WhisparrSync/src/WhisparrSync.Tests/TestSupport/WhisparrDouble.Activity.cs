@@ -4,10 +4,9 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// Commands, the queue, the history and exclusions.
 internal sealed partial class WhisparrDouble
 {
-    // The ones this product sends, out of the many Whisparr has. It refuses a name it does not have.
+    // Only the ones this extension sends. Whisparr refuses a name it does not have.
     private static readonly HashSet<string> CommandNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "ManualImport", "MoviesSearch", "PerformersSearch", "RefreshPerformers", "RefreshStudios", "RescanMovie",
@@ -23,7 +22,7 @@ internal sealed partial class WhisparrDouble
     public List<JsonObject> Commands { get; } = [];
 
     /// <summary>
-    /// Puts a scene on the exclusion list. Whisparr gives the reason "manual" to an entry a person
+    /// Puts a scene on the exclusion list. Whisparr gives the reason "manual" to an entry the user
     /// made, and names the release date in the ones it makes itself.
     /// </summary>
     public JsonObject Excludes(string foreignId, string reason = "manual")
@@ -35,7 +34,6 @@ internal sealed partial class WhisparrDouble
             ["reason"] = reason,
         });
 
-    /// <summary>Lists a command that names one studio or performer, at the status given.</summary>
     public JsonObject HoldsCommand(string name, string ids, int id, string status)
     {
         var row = Run(new JsonObject { ["name"] = name, [ids] = new JsonArray(id) });
@@ -96,8 +94,8 @@ internal sealed partial class WhisparrDouble
         return Json(HttpStatusCode.OK, "null");
     }
 
-    // Finished as soon as it is sent, because the double has no work of its own to wait for. A case
-    // about a command still running puts one in Commands itself.
+    // Finished as soon as it is sent. A case about a command still running puts one in Commands
+    // itself.
     private JsonObject Run(JsonObject body)
     {
         var name = Text(body, "name")!;

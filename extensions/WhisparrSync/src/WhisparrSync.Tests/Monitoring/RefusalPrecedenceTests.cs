@@ -5,8 +5,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Which of several reasons a refused press names. The reader fixes the one that is named, so the first
-// one that stands in the way has to be it.
+// The user fixes the reason that is named, so it has to be the first one that stands in the way.
 public sealed class RefusalPrecedenceTests
 {
     // In the order they stand in the way of a studio Whisparr does not hold yet.
@@ -64,7 +63,6 @@ public sealed class RefusalPrecedenceTests
             host.Whisparr.RootFolders.Clear();
         }
 
-        // A library folder that Whisparr does not see.
         if (reasons.Contains(RefusalKind.NoAgreedRootForThisEntity))
         {
             host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });

@@ -4,8 +4,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Search all monitored, for one studio or performer and for a selection. Whisparr downloads what it
-// finds, and it is told once. SearchRuleTests holds that nothing else searches.
+// Whisparr downloads what it finds, so it is told once. SearchRuleTests holds that nothing else
+// searches.
 public sealed class SearchMonitoredTests
 {
     // Whisparr searches the scenes it monitors, so an entity it does not monitor is searched too.
