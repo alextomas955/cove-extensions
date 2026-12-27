@@ -318,18 +318,6 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
 A figure that is zero is left out, except _imported by Whisparr_.
 
-## Whisparr on your dashboard
-
-The **Whisparr Sync** widget shows Whisparr's download queue and the last import on Cove's home page. To
-add it:
-
-1. On Cove's home page, select **Customize** at the top right.
-2. Select **Add Widget**.
-3. In the search box, enter `Whisparr`, then select **Whisparr Sync**.
-4. Select **Done**. The widget is at the bottom of the home page.
-
-   ![On Cove's home page, Customize, Add Widget, a search for Whisparr, then Done. The widget shows the queue and the last import.](./img/add-widget.webp)
-
 ## What Whisparr Sync connects to
 
 - **Whisparr**, with the API key you enter. Cove stores the key and never sends it to your browser.
