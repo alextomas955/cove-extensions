@@ -26,6 +26,7 @@ internal static class ImportCallbackEndpoints
         // answers 401.
         => endpoints.MapPost(CallbackAddress.Route, DeliverAsync)
             .WithName("WhisparrSyncImportCallback")
+            .Produces(StatusCodes.Status401Unauthorized)
             .AllowCoveAnonymous();
 
     // Authenticated by the secret this extension minted, in a header or in the address. Whisparr

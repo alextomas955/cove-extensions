@@ -8,10 +8,6 @@ namespace WhisparrSync.Tests.Wire;
 // a body that does not bind, is invisible to that emit, so the answers are compared over real HTTP.
 public sealed class HttpAnswersMatchTheWireDocumentTests
 {
-    // Whisparr calls the other tier, the callback, and reads no more than its status.
-    private static readonly IReadOnlyList<RouteCase> ReadersRoutes =
-        [.. MountedRoutes.Cases.Where(route => route.Tier != RouteTier.Secret)];
-
     // An empty library with no connection makes the routes refuse, and a finished setup makes them answer.
     [Theory]
     [InlineData(true)]
@@ -26,7 +22,7 @@ public sealed class HttpAnswersMatchTheWireDocumentTests
 
         foreach (var caller in new CovePrincipal?[] { WhisparrSyncHost.CallerHolding("*"), null })
         {
-            foreach (var route in ReadersRoutes)
+            foreach (var route in MountedRoutes.Cases)
             {
                 foreach (var kind in route.Kinds)
                 {
