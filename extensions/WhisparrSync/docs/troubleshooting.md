@@ -201,10 +201,13 @@ the pointer over it to see which source the ID must come from.
 
 ### Add an ID
 
+These steps are for StashDB. If Whisparr uses ThePornDB, use the [Tagger](#add-ids-with-the-tagger), which
+adds the ID for you.
+
 1. Open the scene on StashDB. Its ID is the last part of the page's address:
    `https://stashdb.org/scenes/<ID>`. Copy it.
 2. In Cove, open the video. In the column of icons at the left, select the pencil, **Edit**.
-3. Go down to **Remote IDs**. In the list, select the server. In **Remote ID**, paste the ID.
+3. Go down to **Remote IDs**. In the list, select StashDB. In **Remote ID**, paste the ID.
    If there is no empty row, select **+ Add remote ID** first.
 4. Select **Save**.
 
@@ -212,8 +215,17 @@ the pointer over it to see which source the ID must come from.
 
 For a studio or performer, select **Edit** at the top right of its page. **Remote IDs** is in the dialog.
 
-To match many videos at once, open the **Videos** page and select **Tagger**, the tag icon in the
-toolbar.
+### Add IDs with the Tagger
+
+The Tagger finds the scene for you, for one video or for many.
+
+1. Open the **Videos** page and select **Tagger**, the tag icon in the toolbar.
+2. In **Source**, select the one Whisparr uses, StashDB or ThePornDB.
+3. Select **Search all**. The scenes it finds show below each video.
+4. Compare the title, the cover and the length. When the scene is the right one, select **Apply _N_
+   changes** below it.
+
+The **Studios** and **Performers** pages have a Tagger too.
 
 ## The Whisparr Sync page
 

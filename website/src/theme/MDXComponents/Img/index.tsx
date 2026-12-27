@@ -30,7 +30,8 @@ function FileLink({ src, alt, children }: Props): ReactNode {
 }
 
 function Animation(props: Props): ReactNode {
-  const [playing, setPlaying] = useState(true);
+  // Null until the browser has said whether the reader asked for less motion.
+  const [playing, setPlaying] = useState<boolean | null>(null);
 
   useEffect(() => {
     setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -39,14 +40,18 @@ function Animation(props: Props): ReactNode {
   return (
     <>
       <FileLink {...props}>
-        {playing ? <OriginalImg {...props} /> : <FirstFrame {...props} />}
+        {playing === false ? (
+          <FirstFrame {...props} />
+        ) : (
+          <OriginalImg {...props} className={playing === null ? styles.unchecked : undefined} />
+        )}
       </FileLink>
       <button
         type="button"
         className={`button button--secondary button--sm ${styles.toggle}`}
-        onClick={() => setPlaying(!playing)}
+        onClick={() => setPlaying(playing === false)}
       >
-        {playing ? "Stop animation" : "Play animation"}
+        {playing === false ? "Play animation" : "Stop animation"}
       </button>
     </>
   );

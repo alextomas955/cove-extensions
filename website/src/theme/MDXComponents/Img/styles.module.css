@@ -9,3 +9,10 @@
 .toggle {
   font-family: inherit;
 }
+
+/* The page arrives with the animation in it, before a script can stop it. */
+@media (prefers-reduced-motion: reduce) {
+  .unchecked {
+    opacity: 0;
+  }
+}
