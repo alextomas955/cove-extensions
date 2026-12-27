@@ -9,7 +9,7 @@ using Renamer.Contracts;
 using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 

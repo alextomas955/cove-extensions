@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 using Renamed = Renamer.Tests.TestSupport.RenamedBatchFixture.Renamed;
 
 namespace Renamer.Tests.Execution.Journal;

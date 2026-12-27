@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Http;
-using Xunit;
 
-namespace Cove.Extensions.Shared.Testing;
+namespace Renamer.Tests.TestSupport;
 
 /// <summary>Reads the status and the value a handler's result carries.</summary>
 /// <remarks>
@@ -11,7 +10,7 @@ namespace Cove.Extensions.Shared.Testing;
 /// status or a value off the result. Unwrapping through <see cref="INestedHttpResult"/> covers every
 /// union arity.
 /// </remarks>
-public static class HttpResultUnwrap
+internal static class HttpResultUnwrap
 {
     /// <summary>
     /// Returns the inner result when <paramref name="result"/> is a <c>Results&lt;…&gt;</c> union, and
