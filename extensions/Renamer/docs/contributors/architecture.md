@@ -158,8 +158,9 @@ requests.
   - `RenamePage.tsx`: the page. Each card is a `*Section.tsx` file.
   - `useRenamerOptions.ts`: loads and saves the settings.
   - `useRenamePreview.ts` and `LivePreviewPane.tsx`: the live preview, from `/preview-sample`.
-  - `useRenameLibrary.ts`: **Rename all files**, from the start of the job to its result.
-  - `jobStatusStore.ts` and `jobPollLogic.ts`: follow a job. They stop waiting when the job makes no
+  - `useRenameLibrary.ts`: **Rename all files**, from the start of the job to its result. It keeps the
+    running job when the user leaves the page.
+  - `followJob.ts` and `jobFollowLogic.ts`: follow a job. They stop waiting when the job makes no
     progress or its ID stops answering.
   - `EntitySelectField.tsx`, `EntityDestinationsEditor.tsx` and `DestinationField.tsx`: the rule editors.
     A rule stores the item's ID, never its name.

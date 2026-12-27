@@ -6,7 +6,6 @@ import {
   progressPercent,
   isFinalizing,
   formatEta,
-  etaFromSamples,
   inFlightOverflowLabel,
   shouldContinueWalk,
   rowsFooterText,
@@ -75,100 +74,6 @@ test("formatEta renders seconds/minutes/hours, null when there's nothing to show
   assert.equal(formatEta(40), "~40s left");
   assert.equal(formatEta(90), "~2m left");
   assert.equal(formatEta(3700), "~1h left");
-});
-
-test("etaFromSamples is an EWMA of the rate; a warmed steady rate gives the plain projection", () => {
-  // Two identical-rate pairs: the EWMA of a constant is that constant, 0.1/s over a remaining 0.4.
-  const warmed = etaFromSamples([
-    { timeMs: 0, progress: 0.4 },
-    { timeMs: 1000, progress: 0.5 },
-    { timeMs: 2000, progress: 0.6 },
-  ]);
-  assert.ok(warmed !== null && Math.abs(warmed - 4) < 1e-6);
-
-  // Null guards: <2 samples (a rate needs two points), progress at the ends, no forward progress,
-  // non-finite.
-  assert.equal(etaFromSamples([]), null);
-  assert.equal(etaFromSamples([{ timeMs: 0, progress: 0.5 }]), null);
-  assert.equal(
-    etaFromSamples([
-      { timeMs: 0, progress: 0 },
-      { timeMs: 1000, progress: 0 },
-      { timeMs: 2000, progress: 0 },
-    ]),
-    null,
-  ); // no forward progress
-  assert.equal(
-    etaFromSamples([
-      { timeMs: 0, progress: 0.8 },
-      { timeMs: 1000, progress: 0.9 },
-      { timeMs: 2000, progress: 1 },
-    ]),
-    null,
-  ); // latest at 1.0
-  assert.equal(
-    etaFromSamples([
-      { timeMs: 0, progress: 0.5 },
-      { timeMs: 1000, progress: 0.5 },
-      { timeMs: 2000, progress: 0.5 },
-    ]),
-    null,
-  ); // flat
-});
-
-test("etaFromSamples EWMA decays the cold-start rate instead of flashing a bogus slow ETA", () => {
-  // A slow first pair (1% over 7.2s) then a fast steady rate. The EWMA pulls toward the fast rate
-  // each poll, so the estimate is seconds rather than minutes, without dropping any samples.
-  const samples = [
-    { timeMs: 0, progress: 0.01 },
-    { timeMs: 7200, progress: 0.02 }, // slow warmup pair
-  ];
-  for (let i = 1; i <= 8; i++) {
-    samples.push({ timeMs: 7200 + i * 200, progress: Math.min(0.99, 0.02 + i * 0.1) }); // fast phase
-  }
-  const eta = etaFromSamples(samples);
-  assert.ok(
-    eta !== null && eta < 10,
-    `expected a small ETA after the EWMA absorbs the fast rate, got ${eta}`,
-  );
-
-  // The first fast poll is the second rate, so it is shown, and the EWMA already leans toward the
-  // fast rate by then.
-  const early = etaFromSamples([
-    { timeMs: 0, progress: 0.01 },
-    { timeMs: 7200, progress: 0.02 }, // slow seed (rate #1)
-    { timeMs: 7400, progress: 0.52 }, // one fast poll (rate #2 - now shown)
-  ]);
-  assert.ok(early !== null && early < 60, `expected under a minute once warmed, got ${early}`);
-});
-
-test("etaFromSamples withholds the estimate until it has two smoothed rates", () => {
-  // One rate is the unsmoothed seed, so an estimate built on it alone would flash whatever the first
-  // poll happened to measure.
-  assert.equal(
-    etaFromSamples([
-      { timeMs: 0, progress: 0.2 },
-      { timeMs: 1000, progress: 0.3 },
-    ]),
-    null,
-  ); // 1 rate
-  // A stalled step is not a rate, so three samples with one flat gap still hold only one rate.
-  assert.equal(
-    etaFromSamples([
-      { timeMs: 0, progress: 0.2 },
-      { timeMs: 1000, progress: 0.2 }, // flat - skipped, not a rate
-      { timeMs: 2000, progress: 0.3 }, // rate #1 only
-    ]),
-    null,
-  );
-  // Two real rates, so an estimate is shown.
-  assert.ok(
-    etaFromSamples([
-      { timeMs: 0, progress: 0.2 },
-      { timeMs: 1000, progress: 0.3 },
-      { timeMs: 2000, progress: 0.4 },
-    ]) !== null,
-  );
 });
 
 // The wire field name for the in-flight overflow flag, transcribed by hand from the

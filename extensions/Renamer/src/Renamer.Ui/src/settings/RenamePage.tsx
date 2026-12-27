@@ -4,7 +4,7 @@
  * cross-section glue: the template inputs a token chip inserts into, and the empty-sample advisory
  * from the live preview.
  */
-import { useRef, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { Button, SaveBar, StatusText, Spinner, type SaveOutcome } from "@cove-extensions/ui-shared";
 import { UndoSection } from "./UndoSection";
@@ -92,14 +92,12 @@ export function RenamePage() {
     setMulti,
   } = useRenamerOptions();
   const { preview, previewError } = useRenamePreview(options, loading);
-  const {
-    dryRunOpen,
-    setDryRunOpen,
-    renamingLibrary,
-    runLibraryFeedback,
-    renameProgress,
-    renameLibrary,
-  } = useRenameLibrary();
+  const [dryRunOpen, setDryRunOpen] = useState(false);
+  const closeDryRun = useCallback(() => {
+    setDryRunOpen(false);
+  }, []);
+  const { renamingLibrary, runLibraryFeedback, renameProgress, renameLibrary } =
+    useRenameLibrary(closeDryRun);
   const library = useLibraryPaths();
 
   // Last-focused template input, so a token chip inserts at its caret.
@@ -218,17 +216,15 @@ export function RenamePage() {
         onDryRun={() => {
           setDryRunOpen(true);
         }}
-        onRenameAll={() => void renameLibrary()}
+        onRenameAll={renameLibrary}
       />
 
       {dryRunOpen ? (
         <DryRunModal
           options={options}
           dirty={dirty}
-          onClose={() => {
-            setDryRunOpen(false);
-          }}
-          onRenameAll={() => void renameLibrary()}
+          onClose={closeDryRun}
+          onRenameAll={renameLibrary}
           renaming={renamingLibrary}
           renameProgress={renameProgress}
         />

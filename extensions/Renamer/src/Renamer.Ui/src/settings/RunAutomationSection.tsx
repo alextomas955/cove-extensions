@@ -5,14 +5,14 @@ import { AlertTriangle } from "lucide-react";
 
 import { type RenamerOptions } from "./options";
 import { Toggle, SectionCard, Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
-import { type RunLibraryFeedback } from "./useRenameLibrary";
+import type { RenameLibraryBanner } from "./renameLibraryBannerLogic";
 
 interface RunAutomationSectionProps {
   options: RenamerOptions;
   set: SetOption;
   dirty: boolean;
   renamingLibrary: boolean;
-  runLibraryFeedback: RunLibraryFeedback;
+  runLibraryFeedback: RenameLibraryBanner | null;
   onDryRun: () => void;
   onRenameAll: () => void;
 }

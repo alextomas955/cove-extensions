@@ -22,8 +22,6 @@ const endpoint = vi.hoisted(() => ({
   sent: [] as RenamerOptions[],
   failNextRead: false,
   failNextWrite: false,
-  // Whether the dry-run modal is open, which the bar has to step aside for.
-  dryRunOpen: false,
 }));
 
 vi.mock("@cove/runtime/api", () => ({
@@ -62,12 +60,10 @@ vi.mock("./useOrphanedRules", () => ({
 vi.mock("./UndoSection", () => ({ UndoSection: () => null }));
 vi.mock("./useRenameLibrary", () => ({
   useRenameLibrary: () => ({
-    dryRunOpen: endpoint.dryRunOpen,
-    setDryRunOpen: () => undefined,
     renamingLibrary: false,
     runLibraryFeedback: null,
     renameProgress: null,
-    renameLibrary: () => Promise.resolve(),
+    renameLibrary: () => undefined,
   }),
 }));
 vi.mock("./dry-run/DryRunModal", () => ({ DryRunModal: () => null }));
@@ -114,7 +110,6 @@ beforeEach(() => {
   endpoint.sent.length = 0;
   endpoint.failNextRead = false;
   endpoint.failNextWrite = false;
-  endpoint.dryRunOpen = false;
   answers();
 });
 
@@ -168,10 +163,11 @@ test("unsaved edits put the save bar on screen", async () => {
 test("the save bar steps aside while the dry run is open, even with unsaved edits", async () => {
   // Both are fixed at the same layer and the bar is the later sibling, so on screen it would paint
   // over the modal.
-  endpoint.dryRunOpen = true;
   const view = await renderPage();
-
   await view.edit("$studio - $title");
+  expect(view.saveButton()).not.toBeNull();
+
+  await view.user.click(screen.getByRole("button", { name: "Dry run" }));
 
   expect(view.saveButton()).toBeNull();
   expect(view.text()).not.toContain("Unsaved changes");
