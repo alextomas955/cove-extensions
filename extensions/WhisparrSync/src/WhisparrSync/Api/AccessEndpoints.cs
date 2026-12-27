@@ -11,8 +11,8 @@ namespace WhisparrSync.Api;
 
 internal static class AccessEndpoints
 {
-    // The host gives an extension's UI no way to read the account's permissions, so the server
-    // answers with the same check its own routes make.
+    // The host serves an account's permissions and does not give an extension's UI its rule for matching
+    // a wildcard among them. So the server answers with the same check its own routes make.
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/access", (ICurrentPrincipalAccessor principal) => ReadAccess(principal))
