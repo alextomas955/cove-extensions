@@ -403,7 +403,7 @@ describe("every way a count can fail leaves the same failed state", () => {
   test("a sync that a later read finds takes no focus after a count that finished", async () => {
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     const client = await renderPage();
-    onRoute("POST", PREVIEW, { jobId: "count-1", refusal: null });
+    onRoute("POST", PREVIEW, { jobId: "count-1", refusal: "none" });
     onRoute("GET", "job-status/count-1", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await userEvent.click(countButton());
