@@ -83,18 +83,14 @@ public sealed partial class Renamer
     // volume reads as long.MaxValue and never blocks a run: the reading is a pre-flight courtesy, and
     // the cross-volume mover verifies every copy and fails each item safely when the disk is full.
     // DriveInfo throws for a root that is not a drive letter, such as a UNC share reached through an
-    // allowed root, and the reading can hit a transient IO error on an offline volume.
+    // allowed root, and the reading can meet a transient IO error on an offline volume or be refused.
     private static long AvailableFreeSpace(string volume)
     {
         try
         {
             return new DriveInfo(volume).AvailableFreeSpace;
         }
-        catch (ArgumentException)
-        {
-            return long.MaxValue;
-        }
-        catch (IOException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return long.MaxValue;
         }

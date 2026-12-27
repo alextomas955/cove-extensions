@@ -12,8 +12,9 @@ public enum MoveOutcome
     // atomically promoted, and whose source was deleted last.
     Moved,
 
-    // The source was locked or in use, so the move never started: the source stays at its old path and
-    // no destination was created.
+    // The OS raised an IO error with nothing at the destination: the source stays at its old path and no
+    // destination was created. Most often the source is in use, but a full disk, a lost share and a path
+    // too long arrive the same way, so the reason carries the system's own message.
     Locked,
 
     // The OS denied permission for the move, or across volumes for the copy, the promote or the source

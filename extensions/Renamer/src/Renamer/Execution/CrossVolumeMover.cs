@@ -195,7 +195,7 @@ public sealed class CrossVolumeMover
             // copy: a post-promote delete failure is caught beside the delete and never reaches here.
             return File.Exists(finalFull)
                 ? (false, MoveOutcome.TargetExists, $"target exists, not overwritten: {ex.Message}", null)
-                : (false, MoveOutcome.Locked, $"source locked/in-use: {ex.Message}", null);
+                : (false, MoveOutcome.Locked, $"the file could not be moved: {ex.Message}", null);
         }
         catch (UnauthorizedAccessException ex)
         {

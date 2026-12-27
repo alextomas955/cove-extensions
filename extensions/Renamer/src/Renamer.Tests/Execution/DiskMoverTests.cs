@@ -30,6 +30,18 @@ public sealed class DiskMoverTests
     }
 
     [Fact]
+    public void AMoveThatFailsForAnotherReasonThanALock_IsNotReportedAsAFileInUse()
+    {
+        using var dir = new TempDir();
+
+        var result = DiskMover.Move(Path.Combine(dir.Root, "gone.mkv"), Path.Combine(dir.Root, "Renamed.mkv"));
+
+        Assert.False(result.Moved);
+        Assert.StartsWith("the file could not be moved: ", result.Reason);
+        Assert.DoesNotContain("in-use", result.Reason);
+    }
+
+    [Fact]
     public void HappyMove_RealTempDir_OldGoneNewHasContent()
     {
         using var dir = new TempDir();

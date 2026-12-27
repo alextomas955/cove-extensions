@@ -13,7 +13,7 @@ namespace Renamer.Execution;
 public static class DiskMover
 {
     // Moves the primary file, creating the destination directory when needed, then moves each planned
-    // sidecar without clobbering. A locked source returns Locked and an occupied destination returns
+    // sidecar without clobbering. An IO error returns Locked and an occupied destination returns
     // TargetExists; the atomic move raises one IOException for both, so they are told apart by testing
     // the destination. In either case the primary move did not happen and no sidecar is touched. A
     // permission failure returns PermissionDenied.
@@ -30,7 +30,7 @@ public static class DiskMover
             // message is never read; see MoveOutcome.TargetExists.
             return File.Exists(newFull)
                 ? new MoveResult(false, MoveOutcome.TargetExists, [], [], $"target exists, not overwritten: {ex.Message}")
-                : new MoveResult(false, MoveOutcome.Locked, [], [], $"source locked/in-use: {ex.Message}");
+                : new MoveResult(false, MoveOutcome.Locked, [], [], $"the file could not be moved: {ex.Message}");
         }
         catch (UnauthorizedAccessException ex)
         {
