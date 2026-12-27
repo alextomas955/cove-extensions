@@ -1,6 +1,6 @@
 /** The background run over the ticked scenes or over the whole list. */
 import { type Dispatch } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   whisparrSyncMonitorAllMissing,
@@ -11,8 +11,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
 import { failedPressOf } from "../common/lib/pressLogic";
-import { followedRun, type Run } from "../common/lib/run";
-import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
+import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { MissingEvent } from "./missingPressLogic";
 import type { MarkAllVerb, MissingRun, RunPress } from "./missingRunLogic";
@@ -68,8 +67,7 @@ export function useMissingRun(
     onSuccess: (answer, run) => {
       const press: RunPress = { kind: "answered", sent: run, answer };
       dispatch({ type: "runPress", press });
-      missingRuns.keep(queryClient, [kind, coveId], press);
-      whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
+      missingRuns.started(queryClient, [kind, coveId], press, markPagesStale);
     },
     onError: (error, run) => {
       void rereadSetup(error);
@@ -77,9 +75,5 @@ export function useMissingRun(
     },
   });
 
-  const jobId = press.kind === "answered" ? press.answer.jobId : null;
-  const run = followedRun(jobId, useQuery(followRunOptions(jobId)));
-  missingRuns.useForgetOnceOver([kind, coveId], run);
-
-  return { run, send: mutate };
+  return { run: missingRuns.useRun([kind, coveId], press).run, send: mutate };
 }

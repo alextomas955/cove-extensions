@@ -1,5 +1,5 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
@@ -18,8 +18,7 @@ import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { keptRuns } from "../common/lib/keptRuns";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
-import { followedRun, type Run } from "../common/lib/run";
-import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
+import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -96,26 +95,15 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // The run ends long after this answer, and what it changes is the scene's file. It is followed
     // here because the reader can leave the video first, which takes the hooks below away.
     onSuccess: (answer) => {
-      if (answer.jobId === null) return;
-      linkRuns.keep(queryClient, [coveId], { kind: "answered", sent: undefined, answer });
-      whenFollowedRunEnds(queryClient, answer.jobId, markStale);
+      const press: LinkFilePress = { kind: "answered", sent: undefined, answer };
+      linkRuns.started(queryClient, [coveId], press, markStale);
     },
     onError: (error) => {
       void rereadSetup(error);
     },
   });
-  const [left] = useState(() => linkRuns.left(queryClient, [coveId]));
-  const linkPress = link.isIdle && left !== undefined ? left : pressOf(link);
-  const jobId = linkPress.kind === "answered" ? linkPress.answer.jobId : null;
-
-  const status = useQuery(followRunOptions(jobId));
-  const linkRun = followedRun(jobId, status);
-  linkRuns.useForgetOnceOver([coveId], linkRun);
-
-  const linkEndedAt =
-    linkRun === null || linkRun.kind === "underWay"
-      ? null
-      : Math.max(status.dataUpdatedAt, status.errorUpdatedAt);
+  const linkPress = linkRuns.usePress([coveId], pressOf(link));
+  const { run: linkRun, endedAt: linkEndedAt } = linkRuns.useRun([coveId], linkPress);
 
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
