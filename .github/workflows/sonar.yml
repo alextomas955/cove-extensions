@@ -79,7 +79,8 @@ jobs:
           java-version: "17"
 
       - name: Install the scanner
-        run: dotnet tool install --global dotnet-sonarscanner
+        working-directory: extensions
+        run: dotnet tool restore
 
       # The subjects come from extensions/catalog.json, so an extension reaches this job by being in the
       # catalog. Each C# suite writes its own coverage report: one shared name would leave only the last

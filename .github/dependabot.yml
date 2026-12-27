@@ -2,7 +2,7 @@ version: 2
 updates:
   # All C# NuGet versions live in the single root Directory.Packages.props (Central Package
   # Management), so one root-scoped block watches the whole solution and a new extension needs no
-  # edit here.
+  # edit here. The same block watches the .NET tools in .config/dotnet-tools.json.
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
