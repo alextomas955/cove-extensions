@@ -27,7 +27,7 @@ public sealed class BackstopPassTests
 
     // The address is stored apart from what Cove knows about the instance, so the one can be there
     // without the other. What Whisparr imported before that pass is not Cove's to import, and what it
-    // imports afterwards is, also where the pass itself got no answer.
+    // imports afterwards is, also where the pass itself got no answer and where Whisparr's clock is behind.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -44,10 +44,9 @@ public sealed class BackstopPassTests
         await worker.PassAsync();
         var passedAt = host.Clock.GetUtcNow();
         Assert.Empty(await host.FilesAsync());
-        Assert.Equal(passedAt, await MarkAsync(host));
 
         host.Whisparr.Answering = null;
-        host.Whisparr.Downloads(SceneId(9), Root + Below(9), passedAt.AddMinutes(1));
+        host.Whisparr.Downloads(SceneId(9), Root + Below(9), passedAt.AddMinutes(-4));
         await worker.PassAsync();
         Assert.Equal([host.LibraryFolder + Below(9)], await PathsAsync(host));
     }
@@ -123,7 +122,7 @@ public sealed class BackstopPassTests
         await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(UpgradeBehavior.Replace, (await host.StoredOptionsAsync()).UpgradeBehavior);
-        Assert.Equal(moved ? Now + RunningWorker.PassInterval : Noon, await MarkAsync(host));
+        Assert.Equal(moved ? (Now + RunningWorker.PassInterval).AddMinutes(-5) : Noon, await MarkAsync(host));
     }
 
     // The scan reads where the files are when it starts, so it waits for the renames the pass caused.

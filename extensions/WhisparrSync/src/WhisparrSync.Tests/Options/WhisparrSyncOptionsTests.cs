@@ -63,7 +63,7 @@ public sealed class WhisparrSyncOptionsTests
             new WhisparrSyncConnectionSaveRequest(address, KeyWriteSignal.Replace, "a-new-value")));
 
         Assert.Equal(
-            startsAtTheSave ? savedAt : Watermark,
+            startsAtTheSave ? savedAt.AddMinutes(-5) : Watermark,
             (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc);
     }
 

@@ -59,8 +59,8 @@ internal sealed record WhisparrSyncConnection
 
     /// <summary>The date of the newest history record the last backstop pass saw.</summary>
     /// <remarks>
-    /// A new record carries the time it was made, so the first pass reads back to the moment Cove
-    /// connected and imports nothing older.
+    /// A new record starts <see cref="ClockDifference"/> before it was made, because Whisparr dates its
+    /// history by its own clock. The first pass reads back to there and imports nothing older.
     /// <para>
     /// Rotating the API key does not reset it: the key lives in a table this record knows nothing
     /// about, and a save that leaves the address where it points keeps this whole connection. A save
@@ -69,6 +69,12 @@ internal sealed record WhisparrSyncConnection
     /// </para>
     /// </remarks>
     public required DateTimeOffset BackstopWatermarkUtc { get; init; }
+
+    /// <summary>How far the instance's clock and Cove's can be apart.</summary>
+    internal static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(5);
+
+    internal static WhisparrSyncConnection MadeAt(DateTimeOffset now)
+        => new() { BackstopWatermarkUtc = now - ClockDifference };
 
     /// <summary>The highest history record id a backstop pass has handed to the import.</summary>
     /// <remarks>

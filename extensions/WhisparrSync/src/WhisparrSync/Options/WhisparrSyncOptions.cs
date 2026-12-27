@@ -80,7 +80,7 @@ internal sealed record WhisparrSyncOptions
 
     // The address is stored beside this blob, so there can be an address and no record for it.
     internal WhisparrSyncConnection ConnectionOrNew(DateTimeOffset now)
-        => Connection ?? new WhisparrSyncConnection { BackstopWatermarkUtc = now };
+        => Connection ?? WhisparrSyncConnection.MadeAt(now);
 
     /// <summary>The host in the callback address that Whisparr last accepted.</summary>
     /// <remarks>

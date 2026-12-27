@@ -147,9 +147,9 @@ internal static class SettingsProjector
         }
 
         // A save that names the connection leaves a record for it. A new record carries the import
-        // history mark at the save, so the first catch-up pass reads back to the moment Cove
+        // history mark of the save, so the first catch-up pass reads back to the moment Cove
         // connected. Imports Cove held in between are taken in from there rather than skipped.
-        var connected = new WhisparrSyncConnection { BackstopWatermarkUtc = now };
+        var connected = WhisparrSyncConnection.MadeAt(now);
         var address = AddressFor(request.Connection, addressBefore);
         var kept = WhisparrBinding.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
         return kept with

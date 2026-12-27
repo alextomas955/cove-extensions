@@ -213,7 +213,7 @@ Check these in order:
    that did not reach your library](#files-that-did-not-reach-your-library).
 
 Every 15 minutes, Cove also imports the files that the webhook missed. It does not import what Whisparr
-imported before you connected it.
+imported more than 5 minutes before you connected it.
 
 ### Files that did not reach your library
 

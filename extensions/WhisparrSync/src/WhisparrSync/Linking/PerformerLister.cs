@@ -57,19 +57,23 @@ internal sealed class PerformerLister(
                 .ConfigureAwait(false);
         }
 
-        var (listed, all) = await ListCreditedAsync(scenes, target, ct).ConfigureAwait(false);
-        return all ? new LinkRun { PerformersListed = listed } : NotAllListed(listed);
+        var (listed, stoppedBy) = await ListCreditedAsync(scenes, target, ct).ConfigureAwait(false);
+        return stoppedBy is null ? new LinkRun { PerformersListed = listed } : NotAllListed(listed);
     }
 
-    internal async Task ListForScenesAsync(
+    // False where Whisparr did not answer, so the same scenes are worth another try.
+    internal async Task<bool> ListForScenesAsync(
         IReadOnlyCollection<string> remoteIds, CancellationToken ct)
     {
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        if (stored.PerformersInWhisparr == PerformersInWhisparr.HiddenByWhisparr
-            || await targets.ResolveConnectedAsync(ct).ConfigureAwait(false)
-                is not { Source: not null } target)
+        if (stored.PerformersInWhisparr == PerformersInWhisparr.HiddenByWhisparr)
         {
-            return;
+            return true;
+        }
+
+        if (await targets.ResolveConnectedAsync(ct).ConfigureAwait(false) is not { Source: not null } target)
+        {
+            return false;
         }
 
         var scenes = new List<WhisparrCatalogueScene>();
@@ -80,7 +84,7 @@ internal sealed class PerformerLister(
             var answered = await target.Instance.ReadCatalogueSceneAsync(remoteId, ct).ConfigureAwait(false);
             if (answered.Outcome is WhisparrOutcome.NoAnswer)
             {
-                return;
+                return false;
             }
 
             if (answered.Value is { } listed)
@@ -93,11 +97,13 @@ internal sealed class PerformerLister(
             }
         }
 
-        await ListCreditedAsync(scenes, target, ct).ConfigureAwait(false);
+        var (_, stoppedBy) = await ListCreditedAsync(scenes, target, ct).ConfigureAwait(false);
+        return stoppedBy is not WhisparrOutcome.NoAnswer;
     }
 
     // A performer that was visible before and is hidden now was hidden by a person, and stays hidden.
-    private async Task<(int Listed, bool All)> ListCreditedAsync(
+    // StoppedBy is the answer that ended the listing early, and is null where every one was listed.
+    private async Task<(int Listed, WhisparrOutcome? StoppedBy)> ListCreditedAsync(
         IEnumerable<WhisparrCatalogueScene> scenes,
         WhisparrTarget target,
         CancellationToken ct)
@@ -118,7 +124,7 @@ internal sealed class PerformerLister(
                     .ConfigureAwait(false));
             if (read.Value is not { } held)
             {
-                return (listed, false);
+                return (listed, read.Outcome);
             }
 
             await seen.RecordAsync(
@@ -144,7 +150,7 @@ internal sealed class PerformerLister(
                         WhisparrSyncLog.PerformersRefused(log, target.Binding.BaseAddress.Host);
                     }
 
-                    return (listed, false);
+                    return (listed, shown.Outcome);
                 }
 
                 listed += written.Length;
@@ -157,7 +163,7 @@ internal sealed class PerformerLister(
             }
         }
 
-        return (listed, true);
+        return (listed, null);
     }
 
     private static LinkRun NotAllListed(int listed)

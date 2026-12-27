@@ -25,6 +25,7 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
     {
         var contained = 0;
         var refused = false;
+        var performersListed = true;
         var number = 1;
         long? newestRecordId = null;
         DateTimeOffset? newest = null;
@@ -54,7 +55,7 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
             contained += ingested.Contained;
             refused |= ingested.Refused;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
-            await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
+            performersListed &= await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Stopped is { } stopped)
             {
                 return Ended(stopped);
@@ -62,7 +63,9 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
 
             if (!reading.Continue || records.Count < PageSize)
             {
-                return Ended(BackstopPassOutcome.Walked);
+                // The files of every page are imported first. The mark then stays, so the next pass
+                // lists the performers of the same scenes again.
+                return Ended(performersListed ? BackstopPassOutcome.Walked : BackstopPassOutcome.RefusedUnreachable);
             }
 
             previous = records;

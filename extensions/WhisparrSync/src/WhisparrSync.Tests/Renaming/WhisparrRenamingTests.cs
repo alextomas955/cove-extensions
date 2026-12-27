@@ -251,6 +251,21 @@ public sealed class WhisparrRenamingTests
         Assert.Null(await RecordedAsync(host));
     }
 
+    [Fact]
+    public async Task ARenamerEnabledWhileWhisparrTurnsBackOnKeepsWhatCoveTurnedOff()
+    {
+        await using var host = await StartAsync(scenes: true);
+        await SettleAsync(host);
+        await host.Renamer.DisableAsync();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Put, "config/naming")
+            ? host.Renamer.EnableAsync()
+            : Task.CompletedTask;
+
+        await ActAsync(host, "turnBackOn");
+
+        Assert.Equal(new RenamingTurnedOff { Scenes = true }, await RecordedAsync(host));
+    }
+
     [Theory]
     [InlineData(NotTaken.RefusesTheWrite, RenamingActionOutcome.Refused, 2)]
     [InlineData(NotTaken.HasNoReadableNaming, RenamingActionOutcome.Refused, 1)]

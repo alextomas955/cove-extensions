@@ -141,6 +141,29 @@ public sealed class PerformerListingTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // Only the pass notes the older scene, so a mark moved past it would leave its performer hidden.
+    [Theory]
+    [InlineData("GET", "movie")]
+    [InlineData("POST", "performer/list")]
+    [InlineData("PUT", "performer/editor")]
+    public async Task APassWhosePerformersWhisparrDidNotAnswerForListsThemAtTheNextOne(string method, string route)
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, clock);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        Imports(host, ExampleLibrary.OtherScene, clock.GetUtcNow());
+        Imports(host, ExampleLibrary.OwnedScene, clock.GetUtcNow().AddMinutes(1));
+        host.Whisparr.LosesTheConnectionOn(new HttpMethod(method), route);
+        await worker.PassAsync();
+        Assert.Equal(2, (await host.FilesAsync()).Count(file => file.Path.Contains("/arrived/", StringComparison.Ordinal)));
+
+        host.Whisparr.Answering = null;
+        host.Whisparr.Forget();
+        await worker.PassAsync();
+
+        Assert.Equal(["1 2 3"], Listed(host));
+    }
+
     private static async Task<WhisparrSyncHost> StartAsync(
         PerformersInWhisparr choice, TimeProvider? clock = null, LinkingSizes? sizes = null)
     {
@@ -163,8 +186,10 @@ public sealed class PerformerListingTests
     }
 
     private static Task DeliverAsync(WhisparrSyncHost host, string scene)
-        => host.DeliverTakenAsync(host.Whisparr.Downloads(
-            scene, $"{WhisparrDouble.RootFolder}/arrived/{scene}.mp4", host.Clock.GetUtcNow()));
+        => host.DeliverTakenAsync(Imports(host, scene, host.Clock.GetUtcNow()));
+
+    private static JsonObject Imports(WhisparrSyncHost host, string scene, DateTimeOffset at)
+        => host.Whisparr.Downloads(scene, $"{WhisparrDouble.RootFolder}/arrived/{scene}.mp4", at);
 
     private static void Hides(WhisparrSyncHost host, int number)
         => host.Whisparr.HoldsPerformer(Performer(number), monitored: false)["visibility"] = "hidden";

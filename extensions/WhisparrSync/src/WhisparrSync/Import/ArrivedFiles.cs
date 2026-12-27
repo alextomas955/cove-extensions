@@ -1,4 +1,5 @@
 using WhisparrSync.Linking;
+using WhisparrSync.Options;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
@@ -50,10 +51,6 @@ internal sealed class ArrivedFiles(
     // Null where there is no file to size.
     internal static long? SizeAt(string path) => ImportPathPort.Probe(path).Size;
 
-    // How far the instance's clock and Cove's can be apart. A replacement for a damaged file arrives
-    // later than this after it.
-    private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(5);
-
     // Same is the item's file made from this arrival, where it holds one. Beside is a path the item
     // already holds, whose folder a new file goes in.
     internal readonly record struct HeldFiles(HeldName? Same, string? Beside);
@@ -65,8 +62,9 @@ internal sealed class ArrivedFiles(
     // A move to another drive copies the file, so its identity changes and its size does not. Two
     // mounts of one drive also copy, and report one volume. The size alone does not settle it: the same
     // release can be downloaded again to replace a damaged file. A file made from this arrival was added
-    // to the library after the instance recorded the import, and the damaged one before it. The modified
-    // time cannot tell them apart, because Renamer's copy to another drive gets a new one.
+    // to the library after the instance recorded the import, and the damaged one before it, by more than
+    // the two clocks can differ. The modified time cannot tell them apart, because Renamer's copy to
+    // another drive gets a new one.
     //
     // The size is the one the library recorded and not one read at the held path, where no file is
     // while Renamer moves it.
@@ -87,7 +85,7 @@ internal sealed class ArrivedFiles(
 
             if (candidate.RecordedAt is { } recordedAt
                 && SizeAt(path) is { } size
-                && held.FirstOrDefault(name => name.AddedAtUtc >= recordedAt - ClockDifference
+                && held.FirstOrDefault(name => name.AddedAtUtc >= recordedAt - WhisparrSyncConnection.ClockDifference
                     && name.Size == size) is { } movedFile)
             {
                 return new HeldFiles(movedFile, null);

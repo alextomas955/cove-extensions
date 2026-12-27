@@ -167,12 +167,15 @@ internal sealed class WhisparrRenaming(
             return Answering(RenamingActionOutcome.NothingTurnedOff, recorded);
         }
 
+        // Renamer can become active while Whisparr answers. The settings are then turned off again, and
+        // the record is what says so.
         return await SettingChange.Renaming(recorded.Flags, enabled: true)
                 .ApplyAsync(changes, instance, setup, log, ct).ConfigureAwait(false) switch
         {
             SettingChangeOutcome.Done => Answering(
                 RenamingActionOutcome.Done,
-                await RecordAsync(instance, _ => null, ct).ConfigureAwait(false)),
+                await RecordAsync(instance, current => renamer.IsActive() ? current : null, ct)
+                    .ConfigureAwait(false)),
             SettingChangeOutcome.Refused => Answering(RenamingActionOutcome.Refused, recorded),
             SettingChangeOutcome.NotAnswered => Answering(RenamingActionOutcome.NotAnswered, recorded),
             _ => throw new UnreachableException(),
