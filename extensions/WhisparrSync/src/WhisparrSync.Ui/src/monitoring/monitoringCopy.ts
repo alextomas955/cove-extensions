@@ -3,14 +3,10 @@ import type { MonitorScope, WhisparrEntityKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
   MARKER_NOT_LINKED,
-  SCOPE_ALL_SCENES,
-  SCOPE_FUTURE_SCENES,
   STATE_MONITORED,
   STATE_NOT_ADDED,
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
-  VERB_LABEL,
-  counted,
 } from "../common/ui/copy.ts";
 
 /** What unmonitoring a studio or performer leaves in place, stated where it is chosen. */
@@ -88,28 +84,6 @@ export const LINK_MY_FILES_DETAIL =
 
 /** What a Search all monitored row does, on every surface that offers it. */
 export const SEARCH_ALL_MONITORED_DETAIL = "Whisparr searches now and downloads what it finds.";
-
-/**
- * A chosen row and the selection it covers, heading its confirmation and its result. The scope and
- * search rows name the scenes.
- */
-export function monitorSelectionTitle(
-  row: "newReleases" | "allScenes" | "monitor" | "unmonitor" | "searchAllMonitored",
-  count: number,
-  kind: WhisparrEntityKind,
-): string {
-  const covered = counted(count, kind);
-  switch (row) {
-    case "newReleases":
-      return `${SCOPE_FUTURE_SCENES} of ${covered}`;
-    case "allScenes":
-      return `${SCOPE_ALL_SCENES} of ${covered}`;
-    case "searchAllMonitored":
-      return `${ACTION_SEARCH_ALL_MONITORED} scenes of ${covered}`;
-    default:
-      return `${VERB_LABEL[row]} ${covered}`;
-  }
-}
 
 /**
  * What the confirmation in front of the search states.

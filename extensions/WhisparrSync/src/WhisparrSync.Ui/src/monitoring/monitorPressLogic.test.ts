@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { EntityMonitoringView, WhisparrEntityKind } from "../wire";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { monitoringView } from "../common/lib/testAnswers";
-import type { MonitorActionRoute } from "./monitorMenuLogic";
+import type { MonitorActionRoute } from "./monitorActionsLogic";
 import { controlNotice, type MonitorActionAnswer, type MonitorPress } from "./monitorPressLogic";
 import type { Run } from "../common/lib/run";
 

@@ -11,14 +11,13 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { noticeTextOf } from "../common/ui/Notice";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 import { MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
 import {
   menuState,
-  monitorMenuItemKey,
   type MenuReason,
   type MonitorMenu,
   type MonitorMenuItem,
-  type MonitorMenuItemKey,
 } from "./monitorMenuLogic";
 import type { useMonitoring } from "./useMonitoring";
 
@@ -27,33 +26,30 @@ import type { useMonitoring } from "./useMonitoring";
  * wherever it is offered. Total by type, so an item added later fails the build rather than drawing
  * no glyph.
  */
-export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
-  "scope:futureScenes": VERB_GLYPH.monitorNewReleases,
-  "scope:allScenes": VERB_GLYPH.monitorBackCatalogue,
+export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
+  monitorNewReleases: VERB_GLYPH.monitorNewReleases,
+  monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
   monitor: VERB_GLYPH.monitor,
   unmonitor: VERB_GLYPH.unmonitor,
-  "secondary:addMyScenes": VERB_GLYPH.add,
-  "secondary:linkFiles": VERB_GLYPH.linkFiles,
-  "secondary:searchAllMonitored": VERB_GLYPH.search,
+  addMyScenes: VERB_GLYPH.add,
+  linkFiles: VERB_GLYPH.linkFiles,
+  searchAllMonitored: VERB_GLYPH.search,
 };
 
 /** One row of the menu, which carries its item out against the entity. */
 type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
-function choiceOf(
-  item: MonitorMenuItem,
-  index: number,
-  items: readonly MonitorMenuItem[],
-): MenuChoice {
-  const key = monitorMenuItemKey(item);
+function choiceOf(item: MonitorMenuItem): MenuChoice {
+  const { label, detail } = MONITOR_ACTIONS[item.id];
   return {
-    key,
-    label: item.label,
-    icon: MONITOR_ITEM_ICON[key],
-    detail: item.detail,
+    key: item.id,
+    label,
+    icon: MONITOR_ITEM_ICON[item.id],
+    detail,
     reason: item.reason,
-    checked: item.item === "scope" ? (item.selected ?? undefined) : undefined,
-    startsGroup: item.item === "secondary" && items[index - 1]?.item !== "secondary",
+    checked: item.selected,
+    // The first of the actions on what the reader owns, below the ones that change monitoring.
+    startsGroup: item.id === "addMyScenes",
     item,
   };
 }
@@ -103,7 +99,7 @@ export function MonitorMenuOverlay({
     <ChoiceOverlay<MenuChoice>
       name={name}
       state={readRefused ? null : menuState(view, readFailed)}
-      rows={menu.items.map((item, index, items) => choiceOf(item, index, items))}
+      rows={menu.items.map(choiceOf)}
       whisparrUrl={view?.whisparrUrl}
       notice={menuNotice(menu.reason, outcome)}
       tryAgain={

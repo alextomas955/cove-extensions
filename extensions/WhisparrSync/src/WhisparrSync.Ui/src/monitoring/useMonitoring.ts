@@ -30,7 +30,7 @@ import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MonitorActionRoute } from "./monitorMenuLogic";
+import type { MonitorActionRoute } from "./monitorActionsLogic";
 import {
   showsStateAskedFor,
   type MonitorAction,
@@ -62,7 +62,7 @@ export interface Monitoring {
   readonly readAgain: () => void;
 }
 
-const MONITOR_ACTIONS = {
+const ROUTE_REQUEST = {
   monitor: (path, body) => whisparrSyncMonitor({ path, body, throwOnError: true }),
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
   scope: (path, body) => whisparrSyncSetMonitorScope({ path, body, throwOnError: true }),
@@ -104,7 +104,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
 
   const mutation = useMutation({
     mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
-      (await MONITOR_ACTIONS[verb]({ kind, coveId }, { scope })).data,
+      (await ROUTE_REQUEST[verb]({ kind, coveId }, { scope })).data,
     meta: OWN_FEEDBACK,
     // The run changes what the entity's read and its Missing tab answer, and it ends long after the
     // answer that started it.
