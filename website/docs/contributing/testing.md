@@ -4,7 +4,7 @@ sidebar_position: 3
 
 # Testing
 
-This repo has four test tiers. They run with different tools, from different directories, and prove
+This repo has several test tiers. They run with different tools, from different directories, and prove
 different things. This page covers what each one proves, how to run it, what it needs before it runs
 at all, and which of them gates a merge.
 
@@ -15,9 +15,10 @@ at all, and which of them gates a merge.
 | Repo tooling | The first-party Node scripts under `scripts/` that CI depends on                                                            | `npm test`                           | repo root              |
 | C#           | An extension's backend, from pure logic up to its endpoints on a real `CoveContext`, plus the shared C# package's own suite | `dotnet test CoveExtensions.slnx`    | repo root              |
 | UI           | An extension's UI bundle, plus the shared UI package's own suite                                                            | `npm run test`                       | the extension's UI dir |
+| E2E harness  | The harness's own code, without Docker                                                                                      | `npm run test:unit`                  | `tests/e2e`            |
 | End-to-end   | The assembled package installed into a released Cove container, driven over HTTP and a browser                              | `npm test -- --project=<e2eProject>` | `tests/e2e`            |
 
-The four are not interchangeable. An extension's C# suite needs a Cove source checkout and refuses to
+They are not interchangeable. An extension's C# suite needs a Cove source checkout and refuses to
 build without one, which [Run the C# suite](#run-the-c-suite) covers.
 
 ## Choose what to test
@@ -177,16 +178,23 @@ npm test -- --project=<e2eProject>
 `e2eProject` field. For Renamer that is `--project=renamer`. Omit `--project` to run every registered
 suite.
 
+Install the browser once first, with the command under
+[Prerequisites and failure symptoms](#prerequisites-and-failure-symptoms).
+
 Each Playwright worker brings up its own released Cove container and Postgres, installs the exact
 file set the catalog entry's `artifacts` array declares, and drives the result over both the REST API
 and a real browser. So this is the only tier that sees whether the host will load what a release
-ships.
+ships. It starts from an empty Cove each time and does not touch the Cove on your machine.
 
 Go through `npm test` rather than calling Playwright directly. A `pretest` hook publishes every
 extension that declares a suite, and that hook is what produces the output the harness installs; a
 direct `npx playwright test` skips it and stages whatever happens to be on disk already. Staging
 refuses an assembly older than the extension's own project sources and names the publish command in
-the failure, so a stale backend stops the run rather than being installed.
+the failure, so a stale backend stops the run rather than being installed. The first run is slow, because
+the hook also builds each UI bundle.
+
+To write a suite, see [Add an end-to-end suite](./authoring-e2e). To change the harness, read
+`tests/e2e/README.md`.
 
 ## Run one test or one subset
 
@@ -224,7 +232,7 @@ npm test -- --project=<e2eProject> --grep @smoke
 Playwright exits non-zero when a `--grep` matches no test, so a selection that has gone stale fails
 by name instead of passing over an empty set.
 
-## The safety gate and the smoke leg
+## What CI runs
 
 Two CI legs run each extension's C# suite, and they differ by environment rather than by which tests
 they hold. A third runs the shared package's suite.
@@ -245,9 +253,19 @@ Two more legs bear on the C# tier without running its tests.
 - The **`csharp-format` job** checks Cove out at the declared floor and builds the whole solution in
   `source` mode with warnings as errors, so the test project sits inside the format and analyzer gates.
 
+The **`js-lint` job** runs the tests of the end-to-end harness's own code, beside the lint checks.
+
 The **`e2e` job** installs the build job's package into a running released Cove container. It is the only
-leg that would notice a package the host refuses to load, and it is the safety gate. The end-to-end
-tier cannot run on Windows at all: GitHub-hosted Windows runners fix Docker to Windows containers and
+leg that would notice a package the host refuses to load, and it is the safety gate.
+
+- A pull request and a push to `main` run the whole suite against the `minCoveVersion` that the
+  extension declares.
+- The daily run and a release tag also test newer Cove releases, if there are any. On the newest stable
+  release they run only the tests tagged `@smoke`. On the newest pre-release they run the whole suite,
+  and a failure there does not block.
+- A test that passes only on a retry still fails the run.
+
+The end-to-end tier cannot run on GitHub's Windows runners: they fix Docker to Windows containers and
 Cove ships no Windows image.
 
 A catalog entry can declare `e2eShards` to split its suite over that many jobs. Each job runs one
@@ -304,5 +322,15 @@ Each entry leads with the symptom, because that is what you arrive with.
   step did not run, which is what happens when Playwright is invoked directly instead of through
   `npm test`. This tier needs the .NET SDK for that reason, even though the suite itself is
   JavaScript.
+- **An end-to-end test failed.** Playwright keeps a trace and a screenshot of each failed attempt in
+  `tests/e2e/test-results/`. Open the trace with `npx playwright show-trace <path>`. The report can also
+  have two notes:
+  - `[browser]` has the page's uncaught errors, console errors and failed requests. A blank page without
+    this note had not drawn yet.
+  - `[infrastructure]` means that Cove did not answer `/health`, so the container failed and not the page.
+- **An end-to-end test fails with "the page raised an uncaught error or an extension crashed".** The
+  assertions can all have passed. The message holds the browser's own text.
+- **An end-to-end page stays blank with `net::ERR_NETWORK_CHANGED`.** The host's network changed while the
+  page loaded. `tests/e2e/README.md` has the cause and the fix.
 - **Containers are still running after an interrupted end-to-end run.** Cleanup can be missed when a
   run dies mid-startup. `tests/e2e/README.md` has the commands.
