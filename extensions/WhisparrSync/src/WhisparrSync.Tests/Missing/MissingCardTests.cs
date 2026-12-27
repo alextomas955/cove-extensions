@@ -111,11 +111,11 @@ public sealed class MissingCardTests
         Assert.Equal(["/scenes/b", "/scenes/c"], PicturesAskedFor(host).Order());
     }
 
-    // ThePornDB takes a number of requests a minute from Cove as a whole, and each picture is one.
+    // ThePornDB takes few requests at once, and each picture is one. The count beside the cards takes two.
     [Theory]
     [InlineData(5, 5)]
-    [InlineData(60, 40)]
-    public async Task ThePageAsksForNoMorePicturesThanItShowsAndNeverForMoreThanForty(int perPage, int pictures)
+    [InlineData(60, 16)]
+    public async Task ThePageAsksForNoMorePicturesThanItShowsOrThanThePornDbTakesAtOnce(int perPage, int pictures)
     {
         await using var host = await StartAsync(fromThePornDb: true);
         for (var at = 0; at < 60; at++)

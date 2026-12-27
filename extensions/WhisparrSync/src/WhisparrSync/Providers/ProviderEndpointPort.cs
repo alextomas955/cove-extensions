@@ -11,8 +11,8 @@ namespace WhisparrSync.Providers;
 internal sealed record ResolvedProvider(
     string IdentityEndpoint, string ApiKey, int MaxRequestsPerMinute);
 
-// Nothing in the host applies MaxRequestsPerMinute to an outbound request, so it is a rate this
-// product paces itself to.
+// The host paces its own requests to a metadata server with a class that is internal to it
+// (MetadataServerRequestPolicy), so this product paces its requests itself, in ProviderPacer.
 internal sealed class ProviderEndpointPort(CoveConfiguration config)
 {
     // Matched on the source, not on the string: the host resolves an endpoint to a source by

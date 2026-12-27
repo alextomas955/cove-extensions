@@ -65,6 +65,11 @@ internal sealed class ProviderExchange(
                     response.StatusCode is HttpStatusCode.NotFound ? LogLevel.Debug : LogLevel.Warning,
                     providerName,
                     (int)response.StatusCode);
+                if (response.StatusCode is HttpStatusCode.TooManyRequests)
+                {
+                    pacer.PauseFor(providerName, response.Headers.RetryAfter);
+                }
+
                 return ProviderSend.From(response.StatusCode);
             }
 
