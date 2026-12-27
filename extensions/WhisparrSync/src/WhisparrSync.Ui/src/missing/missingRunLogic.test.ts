@@ -70,7 +70,6 @@ const DONE: Run = { kind: "done", line: "2 scenes monitored." };
 const PARTLY: Run = { kind: "partly", failed: true, line: "1 scene monitored, 1 refused." };
 const SKIPPED: Run = { kind: "partly", failed: false, line: "1 scene monitored, 1 excluded." };
 
-// What the tab waits on, whether the press started nothing, and what is said of it.
 test.each<
   [string, RunPress, Run | null, MissingRun | null, boolean, ReturnType<typeof runOutcome>]
 >([

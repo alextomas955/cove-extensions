@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The control carries no visible label, so its `aria-label` and hover text are the only name it
-// has.
 import { afterEach, expect, test } from "vitest";
 import type { ComponentProps } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -23,8 +21,8 @@ const REFUSED = `${HIDE_WHISPARR_STATUS}. ${COULD_NOT_REACH_WHISPARR}`;
 const teardowns: (() => void)[] = [];
 
 afterEach(() => {
-  // The card releases run before the boolean is restored, so the next test's first request begins
-  // with no answer held and drops the reason this one established.
+  // Released before the boolean is restored, so the next test's first request drops this one's
+  // reason.
   while (teardowns.length > 0) teardowns.pop()?.();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
@@ -32,8 +30,6 @@ afterEach(() => {
 // What Cove gives the control on its Studios page.
 const STUDIOS_PAGE = { pageKey: "studios", totalCount: 1, isLoading: false } as const;
 
-// A card registers straight through the store: it is the store the control shares with the cards,
-// not a card component, that carries the reason to it.
 async function anOnControlBesideABlankCard(
   kind: LibraryCardKind = "studio",
   page: ComponentProps<typeof WhisparrLibraryToggle> = STUDIOS_PAGE,
@@ -98,8 +94,7 @@ test("the reason comes back with a second press, while the blank card is still o
   ).toBe(REFUSED);
 });
 
-// The host reports cards on the page while none registered: a display mode with no card slot. A
-// filter that matched nothing registers no card either, and there Grid is already showing.
+// Cove reports cards on the page while none registered: a display mode with no card slot.
 test.each([
   ["with no cards", { totalCount: 0 }],
   ["on its way", { isLoading: true }],

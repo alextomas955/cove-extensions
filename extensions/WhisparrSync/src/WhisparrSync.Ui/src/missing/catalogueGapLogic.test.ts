@@ -19,7 +19,7 @@ const ALL_SCENES: EntityCatalogueReading = { scope: "allScenes", readsCatalogue:
 const NEW_RELEASES: EntityCatalogueReading = { scope: "futureScenes", readsCatalogue: true };
 const NOT_ASKED: EntityCatalogueReading = { scope: null, readsCatalogue: false };
 
-// One read every 15 seconds, the pace the tab reads at on its own.
+// The pace the tab reads at on its own.
 function readsAnswering(...counts: number[]): ArrivalWatch | null {
   return readsLandingEvery(15_000, ...counts);
 }
@@ -127,8 +127,7 @@ describe("when Whisparr has stopped adding scenes", () => {
   });
 });
 
-// A count that only sits short of the source's is also what a finished list with exclusions looks
-// like, so Whisparr is said to be adding scenes only once it was asked to or was seen to.
+// A finished list with exclusions is short of the source's count as well.
 describe("when Whisparr is said to be adding scenes", () => {
   it("says so once the count rises, until it holds for two minutes", () => {
     const rising = readsAnswering(100, 340, 340);

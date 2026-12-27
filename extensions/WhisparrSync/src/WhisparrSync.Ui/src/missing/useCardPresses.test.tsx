@@ -65,7 +65,6 @@ test("a card draws what its press answered until the page is read again, then wh
   expect(await within(card).findByText("Unmonitored")).toBeDefined();
 });
 
-// Cove's server drops the list it holds, so the read shows the list as Whisparr has it now.
 test("a search that found no entry says to monitor the scene first, and reads the page again", async () => {
   tabOver(missingPage({ cards: [{ ...CARD, state: "monitored" }], catalogueSize: 1 }));
   onRoute(

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The bar's verbs are the same verbs the entity menu and the batch overlay offer, so they draw the
-// shared table's marks.
 import { expect, test } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +10,6 @@ import type { MissingRun } from "./missingRunLogic";
 
 type ActionsProps = Parameters<typeof MissingSelectionActions>[0];
 
-/** The `lucide-<name>` class the drawn svg carries. */
 function markIn(element: Element): string {
   const classes = element.querySelector("svg")?.getAttribute("class") ?? "";
   return classes.split(" ").find((one) => one.startsWith("lucide-")) ?? "no mark";
@@ -34,15 +31,14 @@ function actionsOver({
   );
 }
 
-// Rendered through the table rather than compared to a name, so the assertion follows the table
-// when a verb's mark is changed there and fails when a surface stops reading it.
+// Read from the shared table, so the test fails when a surface stops using it.
 function tableMark(verb: "monitor" | "unmonitor"): string {
   const Glyph = VERB_GLYPH[verb];
   const { container } = render(<Glyph className="h-4 w-4" />);
   return markIn(container);
 }
 
-// Every verb waits on the run, but a spinner on all three reads as three runs.
+// A spinner on all three verbs would read as three runs.
 test.each<[string, MissingRun, readonly string[]]>([
   [
     "the ticked scenes spins only the verb that was pressed",
@@ -72,7 +68,6 @@ test.each<[string, MissingRun, readonly string[]]>([
   ]);
 });
 
-// The two verbs that download state what they cost before anything is sent.
 test.each([
   {
     verb: "monitor" as const,

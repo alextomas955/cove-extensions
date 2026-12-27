@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-// The choice is kept in local storage, which needs a DOM.
-//
-// Off by default keeps a card identical to a card with no extension registered. One shared value
-// is what lets a toolbar control reach the badges below it, which are separate host slot instances
-// with no React tree in common.
-//
-// The store is at module scope, so each test leaves the boolean as it found it.
 import { afterEach, expect, test, vi } from "vitest";
 
 import { libraryStatusOn, subscribeLibraryStatus, toggleLibraryStatus } from "./libraryToggleStore";

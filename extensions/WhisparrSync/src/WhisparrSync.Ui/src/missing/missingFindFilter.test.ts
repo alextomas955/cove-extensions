@@ -64,8 +64,8 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
     ]);
   });
 
-  // The list stops offering Status once every scene is in one state. The chip still has to be there
-  // to remove.
+  // The list stops offering Status once every scene is in one state, and the chip still has to be
+  // removable.
   it("keeps a criterion for a facet in force that the list no longer offers", () => {
     const criteria = criteriaFor([PERFORMER], { performer: "p-1", status: "unmonitored" });
 

@@ -1,5 +1,5 @@
 /**
- * The parts of Cove's shared module that the Missing tab draws. A test hands this module to
+ * The parts of Cove's shared module that the Missing tab draws, for
  * `vi.mock("@cove/runtime/components")`.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -14,10 +14,9 @@ export const navigateToUrl = () => true;
 
 export const EntityCardGrid = ({ children }: { children: ReactNode }) => children;
 
-// Cove's list page as far as this tab depends on it: the count or what stands in for it, the search,
-// the sort, one Remove button per filter in force, the operations, the selection bar, the page
-// numbers, and nothing in place of the list while it loads and after it failed. A list that got
-// shorter is moved to its last page. No page is turned while the count is pending.
+// Cove's list page as far as this tab depends on it. It draws nothing in place of the list while it
+// loads and after it failed. A list that got shorter is moved to its last page, and no page is
+// turned while the count is pending.
 export const ListPage: typeof Host.ListPage = ({
   title,
   filter,
@@ -125,7 +124,7 @@ export const ListPage: typeof Host.ListPage = ({
   );
 };
 
-// A tick and a clear. Cove's own range selection is not modelled.
+// Cove's own range selection is not modelled.
 export function useMultiSelect() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   return {

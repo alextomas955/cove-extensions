@@ -155,7 +155,7 @@ describe("what is stated beneath the action row", () => {
     sceneIsAlreadyInThatState: null,
   };
 
-  // Both names hold a pattern that a replacement string would read as the text it replaces.
+  // Both names hold a pattern that a replacement string would treat as special.
   it("reads every outcome as its sentence, with the profile or the path it names", () => {
     for (const kind of membersOf(EXPECTED)) {
       expect(

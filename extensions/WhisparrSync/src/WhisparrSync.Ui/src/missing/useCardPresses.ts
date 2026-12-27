@@ -1,4 +1,3 @@
-/** The verbs of one scene's card. */
 import { type Dispatch } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -23,8 +22,8 @@ const CARD_VERBS = {
 } satisfies Record<MissingBulkVerb, unknown>;
 
 /**
- * Presses one card's verb. `monitor` marks the scene wanted in Whisparr and downloads nothing by
- * itself. `search` asks Whisparr to look for it, which downloads what it finds.
+ * `monitor` marks the scene wanted in Whisparr and downloads nothing by itself. `search` downloads
+ * what it finds.
  */
 export type PressCard = (verb: MissingBulkVerb, providerSceneId: string) => void;
 

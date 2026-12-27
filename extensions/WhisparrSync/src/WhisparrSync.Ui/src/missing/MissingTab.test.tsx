@@ -183,8 +183,6 @@ test("a list read refused for want of the Videos view permission says so alone, 
   expect(callsTo("GET", MISSING)).toHaveLength(1);
 });
 
-// A failed read keeps the page that landed before it, so the page is still there to draw controls
-// from after Cove refuses the read.
 test("a refused read after a page landed takes away everything drawn from that page", async () => {
   tabOver(
     missingPage({
@@ -210,8 +208,7 @@ test("a refused read after a page landed takes away everything drawn from that p
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-// Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
-// owning all of them and no setting would add more.
+// Whisparr lists a studio's own scenes and never its sub-studios'.
 test("says every scene is owned when a studio has nothing missing", async () => {
   tabOver(
     missingPage({
@@ -293,7 +290,6 @@ test("with nothing connected the tab says so once, in place of the cards and the
     setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
 
-  // The toolbar draws until the page answers that nothing is connected.
   await waitFor(() => {
     expect(listPage()).toBeNull();
   });
@@ -372,7 +368,7 @@ test("an account that cannot configure extensions is told so once, and every car
     }),
     "allScenes",
     "/studios/7",
-    // A setup that is finished would not lift the refusal, so the failed check is not what is said.
+    // A finished setup would not lift the refusal.
     setupFailing({
       kind: "rootFolders",
       subject: "/data/media",

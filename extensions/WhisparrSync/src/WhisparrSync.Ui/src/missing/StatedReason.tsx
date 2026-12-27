@@ -1,4 +1,3 @@
-/** The sentence the grid states in place of its cards, or above them, with the controls for it. */
 import {
   ADDING_TO_WHISPARR,
   ADD_TO_WHISPARR_CHOOSE,
@@ -12,17 +11,14 @@ import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { lookOf, type GridReason } from "./missingStatesLogic";
 
-/** The add that an entity Whisparr does not have is offered. */
 export interface OfferedAdd {
-  /** Opens the panel of ways to add the entity beside the control `anchor`. */
+  /** `anchor` is the control the panel opens beside. */
   readonly onAdd: (anchor: HTMLElement) => void;
   readonly inFlight: boolean;
-  /** Why the last add did not take, or null. */
   readonly failure: string | null;
 }
 
-// Inline because the host's Tailwind JIT never scans this bundle. A centred sentence wider than
-// this is hard to follow across a line.
+// Inline, because Cove's Tailwind never scans this bundle.
 const SENTENCE_WIDTH = { maxWidth: "40rem" };
 
 // The panel Cove draws in place of an empty Videos tab on a studio's page.
@@ -39,12 +35,9 @@ export function StatedReason({
 }: Readonly<{
   kind: GridReason["kind"];
   sentence: string;
-  /** Null while no filter is in force. */
   onClearFilters: (() => void) | null;
-  /** Null while no title search is in force. */
   onClearSearch: (() => void) | null;
   add: OfferedAdd;
-  /** Why no add can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
 }>) {
   const { failed, replacesTheGrid, clearingIsOffered, addIsOffered } = lookOf(kind);

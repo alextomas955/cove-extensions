@@ -1,22 +1,15 @@
 /**
- * How many cards on the page are in each state.
- *
- * The count is over the cards the reader is looking at, not over the library. A library here
- * reaches millions of entities, so a library-wide figure is a walk of all of it on every press.
- *
- * The states partition the cards with a reading, so they sum to `counted`. `inLibrary`
- * cross-cuts them: a monitored and an unmonitored card can each hold a file.
+ * Counted over the cards on screen and not over the library, which can hold millions. The states
+ * sum to `counted`. `inLibrary` cross-cuts them.
  */
 import type { LibraryCardKind, LibraryCardReading, WhisparrEntityState } from "../wire";
 import { noCardSlotSentence, type ListContext } from "./pageReasonLogic";
 import { ON_SCREEN, ON_THIS_PAGE } from "./libraryCopy";
 
 export interface LibraryTally {
-  /** One entry per state, including the unknown one. */
   readonly states: Readonly<Record<WhisparrEntityState, number>>;
-  /** How many of the counted cards the instance holds a file for. */
   readonly inLibrary: number;
-  /** How many cards have a reading, one of unknown status included. */
+  /** Includes a reading of unknown status. */
   readonly counted: number;
 }
 
@@ -28,12 +21,7 @@ const NONE: Record<WhisparrEntityState, number> = {
   statusUnknown: 0,
 };
 
-/**
- * The tally over `readings`.
- *
- * A null reading is a card this extension cannot speak for. It is absent from every state and from
- * `counted`, so no figure on the row claims anything about it.
- */
+/** A null reading is a card Whisparr was not asked about, so no figure counts it. */
 export function tallyReadings(readings: readonly (LibraryCardReading | null)[]): LibraryTally {
   const states = { ...NONE };
   let inLibrary = 0;
@@ -49,13 +37,10 @@ export function tallyReadings(readings: readonly (LibraryCardReading | null)[]):
   return { states, inLibrary, counted };
 }
 
-// Cove draws every card of a page up to this many, and above it only the cards near the reader.
+// Cove draws every card of a page up to this many, and above it only the cards near the user.
 const CARDS_DRAWN_WHOLE = 100;
 
-/**
- * Whether Cove draws only some of the page's cards, so the count covers fewer than the page. A page
- * size of zero is Cove's endless page.
- */
+/** A page size of zero is Cove's endless page. */
 function drawsOnlyNearbyCards(perPage: number | undefined, totalCount: number): boolean {
   return (
     perPage === 0 ||
@@ -63,10 +48,7 @@ function drawsOnlyNearbyCards(perPage: number | undefined, totalCount: number): 
   );
 }
 
-/**
- * What the row says about the page: why no card on it can show a status, that the read is on its
- * way, why the page could not be answered for, or its figures. `nothing` is a page with no cards.
- */
+/** `nothing` is a page with no cards. */
 export type RowState =
   | { readonly kind: "nothing" | "checking" | "figures" }
   | { readonly kind: "noCardSlot" | "refused"; readonly sentence: string };
@@ -94,9 +76,8 @@ export function rowStateFor(
   return { kind: page.answered === 0 ? "checking" : "figures" };
 }
 
-// The states that partition the answered cards, so the reader can add them up against the page's
-// own total. `excluded` is drawn on scene rows only: the exclusion list is read for scenes alone,
-// so a figure on a studio or performer row would claim something the instance was never asked.
+// `excluded` is drawn on scene rows only, because Whisparr's exclusion list is read for scenes
+// alone.
 const FIGURE_ORDER: readonly WhisparrEntityState[] = [
   "monitored",
   "unmonitored",
@@ -106,21 +87,17 @@ const FIGURE_ORDER: readonly WhisparrEntityState[] = [
 ];
 
 export interface PageFigures {
-  /** The states with a card in them, in the order they are drawn. */
+  /** Without the states no card is in. */
   readonly states: readonly { readonly state: WhisparrEntityState; readonly count: number }[];
   readonly notLinked: number;
   readonly files: number;
-  /** Whether the figures cover the page or only the cards on screen, in words. */
+  /** The page, or only the cards on screen. */
   readonly scope: string;
   /** Some cards of the page have no answer yet, so the figures are a subtotal. */
   readonly counting: boolean;
 }
 
-/**
- * The figures of an answered page.
- *
- * @param statesAReason whether the row states why some cards have no answer
- */
+/** @param statesAReason whether the row states why some cards have no answer */
 export function pageFigures({
   kind,
   tally,
@@ -133,21 +110,17 @@ export function pageFigures({
   readonly statesAReason: boolean;
 }): PageFigures {
   return {
-    // Where the row states a reason, a card of unknown status is one the reason is about, and it
-    // draws no mark.
+    // Where the row states a reason, a card of unknown status is one it is about.
     states: FIGURE_ORDER.filter(
       (state) =>
         tally.states[state] > 0 &&
         (kind === "video" || state !== "excluded") &&
         (state !== "statusUnknown" || !statesAReason),
     ).map((state) => ({ state, count: tally.states[state] })),
-    // The cards nothing was asked about. Without it the figures account for fewer cards than the
-    // page holds, and a reader cannot tell the difference from a read that went missing. Where the
-    // row states a reason, a card with no answer can be one whose read failed, so none is counted.
+    // Without it the figures cover fewer cards than the page holds. Where the row states a reason,
+    // a card with no answer can be one whose read failed, so none is counted.
     notLinked: statesAReason ? 0 : page.answered - tally.counted,
-    // Beside the states, not among them: a monitored and an unmonitored card can each hold a file,
-    // so it partitions nothing. Scene cards only, because no studio or performer answer carries one,
-    // so a figure there would read as none held when nothing was ever asked.
+    // Scene cards only, because no studio or performer answer says whether it has a file.
     files: kind === "video" ? tally.inLibrary : 0,
     scope: drawsOnlyNearbyCards(page.filter?.perPage, page.totalCount) ? ON_SCREEN : ON_THIS_PAGE,
     counting: page.answered < page.registered,

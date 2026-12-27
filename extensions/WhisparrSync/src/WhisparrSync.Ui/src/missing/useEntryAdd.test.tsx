@@ -57,7 +57,6 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     ),
   ).toBeDefined();
   expect(within(notice).getByText("This does not monitor or download anything.")).toBeDefined();
-  // The notice is the reason the list is empty, so nothing else is drawn to search or page through.
   expect(listPage()).toBeNull();
   await advance(180_000);
 
@@ -163,7 +162,6 @@ test.each<[RefusalKind, string]>([
 
   await addWithoutMonitoring(user);
 
-  // A place the sentence names is a link, so only the line around it holds the whole sentence.
   expect(
     await screen.findByText(
       (_, element) =>

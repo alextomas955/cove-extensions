@@ -1,4 +1,3 @@
-/** Cove's list page around the cards: its toolbar, its selection bar and the lines above the cards. */
 import { useMemo, useState, type ReactNode } from "react";
 import { ListPage } from "@cove/runtime/components";
 
@@ -26,7 +25,7 @@ import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import type { PageRead } from "./useMissingPage";
 import type { Ticks } from "./useTicks";
 
-// Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
+// Cove keeps one card size for its whole library, under the name its Videos tab reads it by.
 const CARD_SIZE_ENTITY = "videos";
 
 export function MissingList({
@@ -47,18 +46,14 @@ export function MissingList({
   list: PageRead;
   entityName: string;
   gap: CatalogueGap | null;
-  /** Why the list was not read, or null where it was or is being read. */
   notRead: string | null;
   view: MissingView;
   onChangeView: (change: Partial<MissingView>) => void;
   ticks: Ticks;
-  /** The run this browser started and is still waiting on, or null where none is. */
   running: MissingRun | null;
-  /** What the last run or the press that asked for it has to say, or null. */
   outcome: StatusOutcome | null;
   onSend: (run: MissingRun) => void;
   toolbar: ReactNode;
-  /** Why no verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
   children: ReactNode;
 }>) {
@@ -70,8 +65,8 @@ export function MissingList({
 
   const { selectedIds } = ticks;
   const aboveTheCards = lineAboveCards(list, entityName, gap);
-  // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
-  // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
+  // Cove keeps the selection bar in view, so the answer to its buttons stands in it. With nothing
+  // selected there is no bar, and the answer stands above the cards.
   const outcomeAbove = selectedIds.size === 0 ? outcome : null;
 
   return (
@@ -134,10 +129,7 @@ export function MissingList({
   );
 }
 
-/**
- * The sentence above the cards of a list that does not cover every scene, or null. A grid with no
- * cards states its own reason, and the notice above the list states the two other gaps.
- */
+/** Null for a grid with no cards, which states its own reason. */
 function lineAboveCards(
   { page, entity }: PageRead,
   entityName: string,
@@ -156,9 +148,8 @@ function lineAboveCards(
 }
 
 /**
- * Whether the count on screen is of another list. A page turn, a sort and a page size keep the list,
- * so the count of the page on screen still holds. Another search or filter is another list, and its
- * count is not read yet.
+ * A page turn, a sort and a page size keep the list, so the count of the page on screen still
+ * holds. Another search or filter is another list.
  */
 function useCountNotRead(view: MissingView, pageLanded: boolean, pageIsOutgoing: boolean): boolean {
   const narrowing = JSON.stringify([view.q, view.filters]);

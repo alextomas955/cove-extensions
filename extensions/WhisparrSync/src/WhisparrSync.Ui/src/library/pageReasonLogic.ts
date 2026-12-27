@@ -1,4 +1,3 @@
-/** Why a list page, or some of its cards, shows no Whisparr status. */
 import {
   COULD_NOT_REACH_WHISPARR,
   KEY_REFUSED_ELSEWHERE,
@@ -14,9 +13,8 @@ import {
 } from "./libraryCopy";
 
 /**
- * What the library surfaces read of the list context the host spreads as top-level props. A list
- * inside a detail page passes its list key and no loading flag, because the host draws its toolbar
- * only once the list has loaded. A list page passes the flag and no list key.
+ * Cove's list context. A list inside a detail page passes its list key and no loading flag, because
+ * Cove draws its toolbar only once the list has loaded. A list page passes the flag and no key.
  */
 export interface ListContext {
   readonly totalCount: number;
@@ -25,20 +23,13 @@ export interface ListContext {
   readonly filter?: { readonly perPage?: number };
 }
 
-/**
- * Why a page could not be answered for, including the reasons the browser establishes itself.
- *
- * `LibraryStatusRefusalKind` is the server's vocabulary. A request that produced no body carries a
- * reason of its own rather than one naming a conclusion nobody reached. Cove refusing the caller
- * for want of a permission is told apart, because reading again meets the same refusal.
- */
+/** The server's reasons, and the ones the browser establishes when a request produced no body. */
 export type LibraryPageRefusal =
   LibraryStatusRefusalKind | "statusCouldNotBeRead" | "statusNotPermitted";
 
 /**
- * The sentence each page refusal states, or null where the page was answered. Total by type, so a
- * reason added to either vocabulary fails the build. Nothing connected is settled before anything
- * leaves Cove, so a sentence about reaching Whisparr is false for it.
+ * With nothing connected Whisparr was never asked, so that sentence does not say it was not
+ * reached.
  */
 export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string | null>> = {
   none: null,
@@ -51,9 +42,8 @@ export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string 
 };
 
 /**
- * Whether reading the page again can answer differently. Nothing connected and a refused key stay
- * so until the reader saves the settings, and a refused permission until an administrator grants
- * it.
+ * Nothing connected and a refused key stay so until the user saves the settings, and a refused
+ * permission until an administrator grants it.
  */
 export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boolean>> = {
   none: false,
@@ -66,9 +56,8 @@ export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boole
 };
 
 /**
- * Where the status shows, for a page on which no card mounted a badge. While the host reports cards
- * there, that is a display mode with no card slot, or a group with no video among its items. Null
- * while the list loads, and on a page with no cards, such as a filter that matched nothing.
+ * For a page on which no card mounted a badge: a display mode with no card slot, or a group with no
+ * video among its items. Null while the list loads, and on a page with no cards.
  */
 export function noCardSlotSentence(page: ListContext): string | null {
   if (page.isLoading === true || page.totalCount === 0) return null;

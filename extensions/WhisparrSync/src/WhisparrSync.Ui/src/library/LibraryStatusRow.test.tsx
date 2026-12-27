@@ -34,7 +34,6 @@ afterEach(() => {
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-// The notice a page's reason is stated in, found by its title.
 function noticeText(title: string): string {
   return screen.getByRole("region", { name: title }).textContent;
 }
@@ -51,7 +50,6 @@ test("a list page of 40 cards sends nothing while the status is off, and one req
   act(toggleLibraryStatus);
   await answered("video", ids);
 
-  // The one request is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
   expect(idsIn(hostCalls[0])).toEqual(ids);
   expect(rowText()).toContain(`40${STATE_MONITORED}`);
@@ -284,8 +282,6 @@ test.each([
   },
 );
 
-// A kind's reason outlives its page. Read on another kind's page, it hid that page's row and blanked
-// its cards while the toolbar control's reason no longer applied.
 test("a refused page left behind does not hide another kind's Not linked page", async () => {
   showBadges();
   await pageOf([null], "noInstanceConnected");
@@ -313,8 +309,7 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   expect(screen.getAllByText(NOT_LINKED_MARKER.label)).toHaveLength(3);
 });
 
-// The host mounts a card slot in its grid display mode only. Turned on in another mode, the status
-// changes nothing on screen unless the row says why.
+// Cove mounts a card slot in its grid display mode only.
 test("a display mode that mounts no card says on the row where the status shows", async () => {
   showBadges();
 
@@ -327,7 +322,6 @@ test("a display mode that mounts no card says on the row where the status shows"
   expect(announced()).toBe(sentence);
 });
 
-// Drawn before the first card, so the row does not appear above cards already on screen.
 test("the row says it is checking while Cove still loads the page", () => {
   showBadges();
 

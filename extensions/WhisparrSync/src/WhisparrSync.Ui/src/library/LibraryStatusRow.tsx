@@ -1,9 +1,6 @@
 /**
- * The full-width row under a list toolbar: how many cards on the page are in each state.
- *
- * It asks for nothing. Every figure comes from the answers the badges already hold, so the row
- * cannot report a page the badges are not drawing. A page that could not be answered for states
- * its reason here as well as on the toolbar control, because a button title is read only on hover.
+ * Every figure comes from the answers the badges already hold, so the row asks for nothing and
+ * cannot disagree with them.
  */
 import { useEffect, useState } from "react";
 
@@ -35,7 +32,7 @@ type Props = Readonly<ListContext>;
 type KindProps = Props & Readonly<{ kind: LibraryCardKind }>;
 
 function LibraryStatusRow(props: KindProps) {
-  // Held here, so help the reader opened is still open after the status was hidden and shown again.
+  // Held here, so help the user opened stays open after the status was hidden and shown again.
   const [helpOpen, setHelpOpen] = useState(false);
   return (
     useLibraryStatusOn() && (
@@ -70,20 +67,18 @@ function ShownStatusRow({
   const refusalSentence = established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
   // A page where every card is Not linked was not refused, so it still draws its figures.
   const refusedWhole = established === 0 ? refusalSentence : null;
-  // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
   const coveLinks = useAccess(refusalSentence !== null).canOpenSettings;
 
   const page = { totalCount, isLoading, filter, listKey, registered, answered, settled };
   const state = rowStateFor(page, refusedWhole);
   const figures = pageFigures({ kind, tally, page, statesAReason: refusalSentence !== null });
 
-  // A missing permission is no fault to put right on this page, so it is stated as plain text.
   const plainReason = refusal === "statusNotPermitted" ? refusalSentence : null;
 
   const drawsStrip = state.kind === "refused" ? plainReason !== null : state.kind !== "nothing";
 
   // The server holds a setup reading that found Whisparr unreachable for some seconds and answers
-  // every card read from it, so the setup is read again before the cards are.
+  // every card read from it, so the setup is read again first.
   const notice =
     refusalSentence === null || plainReason !== null ? null : (
       <Notice tone="problem" text={noticeTextOf(refusalSentence)} wide heading="h2">
@@ -106,7 +101,7 @@ function ShownStatusRow({
   return (
     <CoveLinksContext value={coveLinks}>
       {(drawsStrip || notice !== null) && (
-        // The toolbar of a list page is inset from its container, and the one in a detail page is not.
+        // Cove insets the toolbar of a list page, and not the one in a detail page.
         <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
           {drawsStrip && (
             <Strip>
@@ -123,8 +118,8 @@ function ShownStatusRow({
           {notice}
         </div>
       )}
-      {/* The visible row changes on every batch. Only this copy is live, and it changes once the page
-          has settled, so a screen reader hears the result rather than every subtotal. */}
+      {/* The visible row changes on every batch. Only this copy is live, so a screen reader
+          hears the result and not every subtotal. */}
       <div role="status" aria-live="polite" className="sr-only">
         <Announcement state={state} figures={figures} reason={refusalSentence} />
       </div>
@@ -175,7 +170,7 @@ function Announcement({
   );
 }
 
-// The host spreads its list context as top-level props, the same context the toolbar control reads.
+// Cove spreads its list context as top-level props.
 
 export function WhisparrVideoLibraryRow(props: Props) {
   return <LibraryStatusRow kind="video" {...props} />;

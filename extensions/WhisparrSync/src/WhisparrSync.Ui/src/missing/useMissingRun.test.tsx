@@ -155,7 +155,6 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
   // Past the last read that the follow sends before it gives up.
   await advance(15_000);
 
-  // The place the sentence names is a link, so no one element holds the whole sentence.
   await waitFor(() => {
     expect(selectionBar().textContent).toContain(
       "Cove could not read the job's result. Check Settings → Operations → Jobs.",
@@ -236,7 +235,7 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
   });
 });
 
-// The follow of a run outlasts the tab that started it, so a job of another test is still read here.
+// The follow of a run outlasts the tab that started it, so another test's job is still read here.
 test("a run that ends after its tab closed has the list read again on the next visit", async () => {
   const user = userEvent.setup();
   const { client, unmount } = tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));

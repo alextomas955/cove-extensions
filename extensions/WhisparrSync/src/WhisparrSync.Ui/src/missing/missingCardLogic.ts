@@ -1,4 +1,3 @@
-/** What one catalogue card draws, derived from the scene the server answered with. */
 import {
   CHANGE_DID_NOT_FINISH,
   PRESS_WAS_REFUSED,
@@ -18,7 +17,6 @@ import type {
 } from "../wire";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
-/** Performers beyond this become a count. */
 const PERFORMER_CHIP_LIMIT = 4;
 
 export interface CardMetaRow {
@@ -26,24 +24,20 @@ export interface CardMetaRow {
   readonly studioName: string | null;
 }
 
-/**
- * The rows one card draws. A row the scene carries no value for is null, and the view omits it
- * rather than drawing an empty strip that would read as a value the card failed to render.
- */
+/** Null for a row the scene carries no value for. */
 export interface CardRows {
   readonly meta: CardMetaRow | null;
   readonly performers: readonly MissingPerformerChip[] | null;
   readonly description: string | null;
 }
 
-/** The last press on one card's verbs. */
 export interface CardPress {
   readonly press: Press<MissingBulkVerb, MissingSceneActionResult>;
-  /** The page was read after the press was answered, so the card draws the state of that read. */
+  /** The card then draws the state of that read. */
   readonly readSince: boolean;
 }
 
-// The state that shows a verb took effect. A search leaves the state as it was.
+// A search leaves the state as it was.
 const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
   monitor: "monitored",
   unmonitor: "unmonitored",
@@ -52,11 +46,11 @@ const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
 
 const problem = (sentence: string): StatusOutcome => ({ sentence, kind: "error" });
 
-// A card names its scene by the metadata source's own ID, so a refusal over the IDs of a video in
-// the library says nothing a reader could act on here.
+// A card names its scene by the source's own ID, so a refusal over the IDs of a video in the
+// library does not apply here.
 function refusedLine(refusal: Refusal): StatusOutcome | null {
   switch (refusal.kind) {
-    // It reports an absence, not Whisparr declining.
+    // An absence, not Whisparr declining.
     case "whisparrHasNoEntryForScene":
       return { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" };
     case "sceneIsExcluded":
@@ -72,10 +66,8 @@ function refusedLine(refusal: Refusal): StatusOutcome | null {
 }
 
 /**
- * What is stated beneath one card's action row, or null when nothing is.
- *
- * @param onPage the state the page names. A press whose answer was lost and that this state shows as
- *   made has nothing to say
+ * @param onPage the state the page names. A press whose answer was lost and that this state shows
+ * as made has nothing to say
  */
 export function cardPressLine(
   card: CardPress | undefined,
@@ -109,9 +101,8 @@ function answeredLine(
 }
 
 /**
- * Which way the card's monitoring control acts: Unmonitor on a scene Whisparr monitors, Monitor on
- * any other. A press still in the air keeps its own verb, so the control does not flip to the
- * opposite one before Whisparr has answered.
+ * A press in flight keeps its own verb, so the control does not flip to the opposite one before
+ * Whisparr has answered.
  *
  * @param displayed the state the card's pill draws
  */
@@ -125,10 +116,8 @@ export function monitorToggleVerb(
 }
 
 /**
- * The state the card draws: what its press asks for until the answer, then what the answer names
- * until the page is read again, and what the page names otherwise.
- *
- * A search that found no entry draws the scene as not added. No other refusal changes the state.
+ * What the press asks for until the answer, then what the answer names until the page is read
+ * again, and what the page names otherwise.
  */
 export function displayedState(
   onPage: WhisparrEntityState,
@@ -161,7 +150,6 @@ export function deriveCardRows(card: MissingCard): CardRows {
   };
 }
 
-// Null where the value is absent or blank.
 function present(value: string | null | undefined): string | null {
   return value === null || value === undefined || value.trim() === "" ? null : value;
 }

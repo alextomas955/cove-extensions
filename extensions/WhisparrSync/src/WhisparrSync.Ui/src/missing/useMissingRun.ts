@@ -1,4 +1,3 @@
-/** The background run over the ticked scenes or over the whole list. */
 import { type Dispatch } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -23,8 +22,7 @@ const MARK_ALL_VERBS = {
   unmonitor: whisparrSyncUnmonitorAllMissing,
 } satisfies Record<MarkAllVerb, unknown>;
 
-// The ticked scenes are named. A run over the whole list sends the search and the filters in force
-// and no scene, and the server works out the same list from them.
+// A run over the whole list sends the search and the filters, and the server works out the scenes.
 async function start(path: { kind: WhisparrEntityKind; coveId: number }, run: MissingRun) {
   const { data } =
     run.kind === "scenes"
@@ -41,13 +39,9 @@ async function start(path: { kind: WhisparrEntityKind; coveId: number }, run: Mi
   return data;
 }
 
-/** Holds the last press whose run no visit to the tab has shown the end of. */
 export const missingRuns = keptRuns<RunPress>("missing");
 
-/**
- * @param press the last press that asked for a run
- * @returns the job that press started, or null where it started none, and what starts the next
- */
+/** @returns the job that press started, or null where it started none, and what starts the next */
 export function useMissingRun(
   kind: WhisparrEntityKind,
   coveId: number,

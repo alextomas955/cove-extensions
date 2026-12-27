@@ -118,8 +118,7 @@ test("a monitored scene offers Unmonitor in place of Monitor", async () => {
   expect(sent).toEqual([["unmonitor", SCENE_ID]]);
 });
 
-// The pill already draws the claimed state, which would otherwise offer the opposite verb while
-// the first is still unanswered.
+// The pill already draws the state asked for, which would otherwise offer the opposite verb.
 test("an unmonitor in the air keeps its own control, waiting", () => {
   const container = mountCard({ state: "monitored" }, { lastPress: inFlight("unmonitor") });
 
@@ -161,7 +160,6 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
   expect(sent).toEqual([]);
 });
 
-// A press over a scene a run is still writing would race the run.
 test("both verbs wait while a run is still working through the scene", () => {
   const container = mountCard({}, { inARun: true });
 
@@ -255,7 +253,7 @@ test("the title leads to the address the source named, in a new tab", () => {
   expect(link.textContent).toBe(TITLE);
 });
 
-// The title already leads there, so a second named stop on the same address would be heard twice.
+// The title already leads there, so a screen reader would read the same address twice.
 test("the cover leads to the same address without a stop of its own", () => {
   const container = mountCard();
 
