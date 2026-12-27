@@ -148,7 +148,7 @@ export function registerStatusRow(kind: LibraryCardKind): () => void {
 }
 
 /**
- * Reads every card of `kind` on screen again, for a page whose read answered nothing.
+ * Reads every card of `kind` on screen again.
  *
  * The page-level reason is dropped with the answers, because the read that follows establishes its
  * own.
@@ -165,6 +165,10 @@ export function rereadCardStatusPage(kind: LibraryCardKind): void {
 // spends no read on the rest. A page with a reason in force is read again whole: the reason covers
 // every card with no answer, so a read of the named cards alone cannot replace it.
 onCardsChanged((kind, coveIds) => {
+  if (coveIds === "all") {
+    rereadCardStatusPage(kind);
+    return;
+  }
   const { cards, refusal } = records[kind];
   const keys = coveIds.map(String);
   if (refusal !== "none" && keys.some((key) => cards.settled(key))) {

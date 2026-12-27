@@ -178,8 +178,8 @@ test("a verb holds every control until it is answered, then the scene is read ba
   const user = userEvent.setup();
   const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/search", () => settled.promise);
-  const changed: number[][] = [];
-  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+  const changed: unknown[] = [];
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
   await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
 
   await user.click(control(copy.VERB_LABEL.search));

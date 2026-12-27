@@ -157,8 +157,8 @@ test("a press on one video states nothing on another, and its answer has the fir
     expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
   });
 
-  const changed: number[][] = [];
-  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+  const changed: unknown[] = [];
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
   settled.resolve(answer({ refusal: "instanceRefused" }));
   await waitFor(() => {
     expect(changed).toEqual([[1]]);
@@ -188,8 +188,8 @@ test.each([
     const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
     await user.click(await screen.findByRole("button", { name: "Link my file" }));
     await screen.findByRole("button", { name: /^Linking your file/ });
-    const changed: number[][] = [];
-    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+    const changed: unknown[] = [];
+    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
 
     rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
     onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));

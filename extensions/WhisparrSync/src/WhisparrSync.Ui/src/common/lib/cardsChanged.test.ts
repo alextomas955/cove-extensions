@@ -31,7 +31,7 @@ const { announceCardsChanged, announceWhenRunEnds, onCardsChanged, onCardsRunnin
 function listen(): { heard: string[]; stop: () => void } {
   const heard: string[] = [];
   const stops = [
-    onCardsChanged((kind, coveIds) => heard.push(`${kind} ${coveIds.join(",")} changed`)),
+    onCardsChanged((kind, coveIds) => heard.push(`${kind} ${coveIds.toString()} changed`)),
     onCardsRunning((kind, coveIds, running) =>
       heard.push(`${kind} ${coveIds.join(",")} ${running ? "running" : "stopped"}`),
     ),

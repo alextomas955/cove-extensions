@@ -11,7 +11,9 @@
 import type { BulkJobStatus, LibraryCardKind } from "../../wire";
 import { whenRunEnds } from "./runCompletion";
 
-type Listener = (kind: LibraryCardKind, coveIds: readonly number[]) => void;
+/** Which cards of a kind changed: the named ones, or any of them where nobody can name them. */
+type ChangedCards = readonly number[] | "all";
+type Listener = (kind: LibraryCardKind, coveIds: ChangedCards) => void;
 type RunningListener = (
   kind: LibraryCardKind,
   coveIds: readonly number[],
@@ -30,7 +32,7 @@ export function onCardsChanged(listener: Listener): () => void {
 }
 
 /** States that what the instance holds for these cards is no longer what was last read. */
-export function announceCardsChanged(kind: LibraryCardKind, coveIds: readonly number[]): void {
+export function announceCardsChanged(kind: LibraryCardKind, coveIds: ChangedCards): void {
   for (const listener of listeners) listener(kind, coveIds);
 }
 

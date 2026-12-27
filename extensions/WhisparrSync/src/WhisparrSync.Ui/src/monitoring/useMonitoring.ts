@@ -21,6 +21,7 @@ import {
   type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
+import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
 import { pressOf } from "../common/lib/pressLogic";
@@ -92,7 +93,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const rereadSetup = useRereadSetupOnRefusal();
 
   // The Missing tab beside this control lists what the reader does not own, and a verb here changes
-  // that list too.
+  // that list too. It also changes videos listed under the control, and no answer says which ones.
   const markStale = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
@@ -100,6 +101,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }),
     });
+    announceCardsChanged("video", "all");
   }, [queryClient, kind, coveId]);
 
   const mutation = useMutation({
