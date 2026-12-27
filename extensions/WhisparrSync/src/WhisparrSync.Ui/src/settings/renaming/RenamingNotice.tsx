@@ -22,7 +22,7 @@ import {
   RENAMING_LEAVE_OFF,
   RENAMING_TURN_ON,
   renamingTurnedOff,
-} from "../settingsCopy";
+} from "./renamingCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import { useRenamingAction } from "./useRenamingAction";
 

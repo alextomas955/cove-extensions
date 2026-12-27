@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, within } from "@testing-library/react";
 
-import { CONNECT_API_KEY, KEY_IS_SET } from "../settingsCopy";
+import { CONNECT_API_KEY, KEY_IS_SET } from "./connectionCopy";
 import { section, NO_DRAFT, STORED } from "./testConnectionControls";
 
 afterEach(cleanup);

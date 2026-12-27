@@ -28,7 +28,7 @@ import {
   IMPORT_THESE_FILES,
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
-} from "../settingsCopy";
+} from "./importCopy";
 import { hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   hasUnlistedFiles,

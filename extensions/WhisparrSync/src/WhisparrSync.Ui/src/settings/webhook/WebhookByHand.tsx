@@ -21,7 +21,7 @@ import {
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_MASK,
   WEBHOOK_URL,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import type { UseRegistration } from "./useRegistration";
 
 /** What the last copy put on the clipboard, the webhook URL or the secret, and whether it did. */

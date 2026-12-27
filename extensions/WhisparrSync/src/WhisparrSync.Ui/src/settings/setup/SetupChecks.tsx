@@ -16,7 +16,7 @@ import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
 import { Disclosure } from "../Disclosure";
 import { isDrawnAsFailed, sentenceFor } from "./setupStatusLogic";
-import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "../settingsCopy";
+import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "./setupCopy";
 
 export function PassedChecks({
   items,

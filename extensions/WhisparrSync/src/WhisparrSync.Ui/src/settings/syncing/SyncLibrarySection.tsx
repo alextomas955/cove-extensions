@@ -40,7 +40,7 @@ import {
   syncResultSentence,
   syncSkippedLabel,
   syncSkippedReason,
-} from "../settingsCopy";
+} from "./syncCopy";
 import { hasFailed } from "../changeFailureLogic";
 import { describeInstant } from "../relativeTimeLogic";
 import { skippedVideosHref, syncConfirmation, syncDisabledReason } from "./syncLibraryLogic";

@@ -12,11 +12,13 @@ import {
 import { WHISPARR_IN_WHISPARR_NOT_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   QUALITY_PROFILE_TITLE,
-  SETTING_FIX,
   SETTINGS_SAVED,
+} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import {
+  SETTING_FIX,
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
-} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+} from "../../../src/WhisparrSync.Ui/src/settings/setup/setupCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import {

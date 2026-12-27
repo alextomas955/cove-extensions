@@ -11,7 +11,7 @@ import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { fixOutcome } from "./settingFixLogic";
-import { SETUP_FAILURE, SETTING_FIX } from "../settingsCopy";
+import { SETUP_FAILURE, SETTING_FIX } from "./setupCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSettingFix } from "./useSettingFix";
 

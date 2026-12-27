@@ -8,7 +8,7 @@ import {
   FOLDER_AGREEMENT_NEEDS_A_VIDEO,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import {
   mount,
   settledLineFor,

@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import { CONNECT_TESTING } from "../settingsCopy";
+import { CONNECT_TESTING } from "./connectionCopy";
 import { CONNECTED, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import { SENT, section } from "./testConnectionControls";
 

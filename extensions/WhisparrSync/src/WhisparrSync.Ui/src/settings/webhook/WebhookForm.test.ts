@@ -9,7 +9,7 @@ import {
   WEBHOOK_COPIED,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
 

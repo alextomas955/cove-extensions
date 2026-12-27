@@ -20,7 +20,7 @@ import {
   LIBRARY_PATHS_SHOW,
   libraryPathsNeedAPath,
   libraryPathsNeedAVideo,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { summaryOf } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "../useKeptFocus";

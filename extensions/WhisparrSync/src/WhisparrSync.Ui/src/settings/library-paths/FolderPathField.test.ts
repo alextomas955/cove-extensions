@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 
 import { callsTo, resetHost } from "../../common/lib/testHost";
 import type { FolderMappingSaveResult } from "../../wire";
-import { FOLDER_AGREEMENT_WITHDRAW } from "../settingsCopy";
+import { FOLDER_AGREEMENT_WITHDRAW } from "./libraryPathsCopy";
 import {
   press,
   typeInto,

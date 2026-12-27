@@ -20,15 +20,13 @@ import {
   SETUP_CHECK_AGAIN_FAILED,
   SETUP_COULD_NOT_BE_READ,
   SETUP_STOPPED,
-  SETUP_TITLE,
   connectedInstanceSentence,
-  connectedTitle,
   lastReachableSentence,
   NEXT_STEP,
   NEXT_STEP_SYNC,
   STATUS_TITLE,
-  webhookReachedSentence,
-} from "../settingsCopy";
+} from "./setupCopy";
+import { SETUP_TITLE, connectedTitle, webhookReachedSentence } from "../settingsCopy";
 import { hasFailed } from "../changeFailureLogic";
 import { describeInstant } from "../relativeTimeLogic";
 import { SettingFix } from "./SettingFix";

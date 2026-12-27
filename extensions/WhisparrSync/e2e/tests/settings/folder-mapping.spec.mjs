@@ -16,8 +16,8 @@ import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_SHOW,
-  ROW_CHANGE,
-} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+} from "../../../src/WhisparrSync.Ui/src/settings/library-paths/libraryPathsCopy.ts";
+import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOTS,

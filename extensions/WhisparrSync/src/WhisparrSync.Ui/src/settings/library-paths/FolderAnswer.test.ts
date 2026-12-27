@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 
 import { resetHost } from "../../common/lib/testHost";
-import { FOLDER_SAVE_STORED } from "../settingsCopy";
+import { FOLDER_SAVE_STORED } from "./libraryPathsCopy";
 import {
   press,
   typeInto,

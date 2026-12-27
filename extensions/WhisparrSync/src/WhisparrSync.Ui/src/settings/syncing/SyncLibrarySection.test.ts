@@ -23,10 +23,9 @@ import {
   type SyncPreviewView,
 } from "../../wire";
 import type { EndedRun } from "../../common/lib/run";
+import { SETUP_COULD_NOT_BE_READ, unavailableUntilCheckPasses } from "../setup/setupCopy";
+import { minutesAgo } from "../settingsCopy";
 import {
-  SETUP_COULD_NOT_BE_READ,
-  unavailableUntilCheckPasses,
-  minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
@@ -42,7 +41,7 @@ import {
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-} from "../settingsCopy";
+} from "./syncCopy";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
 import type { UseSyncLibrary } from "./useSyncLibrary";
 

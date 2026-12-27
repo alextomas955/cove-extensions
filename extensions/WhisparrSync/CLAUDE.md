@@ -53,8 +53,11 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - A hook returns a press as the `Press` union of `common/lib/pressLogic.ts`. A job's status becomes a
   `Run` in `common/lib/run.ts`. The setup is read through `useSetup`, and what the account may do
   through `useAccess`.
-- A sentence lives in the `*Copy.ts` of the slice that shows it. `common/ui/copy.ts` holds the
+- A sentence lives in the `*Copy.ts` of the folder that shows it. `settings/settingsCopy.ts` holds
+  what the settings page itself or several of its folders show. `common/ui/copy.ts` holds the
   sentences that several slices show and the parts they are made of.
+- A runtime import between copy modules spells the `.ts` extension, because the e2e specs load them
+  under Node.
 - Copy says scene, never movie, series or episode, except where it quotes the name of a Whisparr
   setting. A sentence that depends on the connected metadata source takes the source's name as an
   argument.

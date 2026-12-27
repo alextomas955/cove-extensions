@@ -6,11 +6,11 @@ import userEvent from "@testing-library/user-event";
 import {
   CONNECT_ADDRESS,
   CONNECT_API_KEY,
-  CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { CONNECTED } from "../../common/lib/testAnswers";
 import { NO_DRAFT, section, SENT, STORED } from "./testConnectionControls";
 

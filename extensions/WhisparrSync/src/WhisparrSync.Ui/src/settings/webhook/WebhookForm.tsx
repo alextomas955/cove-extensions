@@ -18,8 +18,8 @@ import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { Disclosure } from "../Disclosure";
+import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import {
-  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   unreachedLine,
   WEBHOOK_ADDRESS,
   WEBHOOK_ADDRESS_HELPER,
@@ -31,7 +31,7 @@ import {
   WEBHOOK_TRY,
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import { callsForByHand, registerRefusal, registrationOutcome } from "./registrationLogic";
 import type { UseRegistration } from "./useRegistration";
 import { ByHand } from "./WebhookByHand";

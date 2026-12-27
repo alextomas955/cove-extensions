@@ -13,9 +13,9 @@ import {
   REGISTRATION_IS_STILL_RUNNING,
   WEBHOOK_NOT_REGISTERED,
   WEBHOOK_REGISTRATION_FAILED,
-  webhookReachedSentence,
   webhookRefusedSentence,
-} from "../settingsCopy";
+} from "./webhookCopy";
+import { webhookReachedSentence } from "../settingsCopy";
 
 /**
  * How the view's status reads as of `nowMs`.

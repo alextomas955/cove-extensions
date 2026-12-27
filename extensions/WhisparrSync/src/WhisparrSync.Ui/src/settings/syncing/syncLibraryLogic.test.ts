@@ -5,7 +5,7 @@ import {
   SYNC_IS_STARTING,
   SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
-} from "../settingsCopy";
+} from "./syncCopy";
 import {
   syncConfirmation,
   syncDisabledReason,

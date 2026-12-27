@@ -19,7 +19,7 @@ import {
   RENAMING_DISMISSED,
   RENAMING_IS_ON_AGAIN,
   RENAMING_STAYS_OFF,
-} from "../settingsCopy";
+} from "./renamingCopy";
 
 export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
 

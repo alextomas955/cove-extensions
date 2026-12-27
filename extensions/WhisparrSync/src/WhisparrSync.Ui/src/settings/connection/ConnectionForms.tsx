@@ -12,10 +12,10 @@ import {
   CONNECT_SAVE_FAILED,
   CONNECT_TEST,
   CONNECT_TESTING,
-  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   SETUP_CONNECT,
   SETUP_CONNECTING,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import { webAddressRefusal } from "../addressLogic";
 import { hasFailed } from "../changeFailureLogic";
 import { testUnavailability, testOutcome } from "./connectLogic";

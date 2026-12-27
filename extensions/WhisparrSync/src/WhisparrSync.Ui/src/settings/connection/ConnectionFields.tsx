@@ -21,11 +21,11 @@ import {
   CONNECT_CLEAR_STORED_KEY,
   CONNECT_KEEP_STORED_KEY,
   CONNECT_STORED_ADDRESS_HELPER,
-  CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { isAddressEdit, isBareName, webAddressRefusal } from "../addressLogic";
 import { invalidFieldOf } from "./connectLogic";
 import { isFirstRun } from "../settingsDraftLogic";

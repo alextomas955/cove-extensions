@@ -22,7 +22,7 @@ import {
   HEALTH_UNREADABLE,
   HEALTH_WIKI,
   healthSummary,
-} from "../settingsCopy";
+} from "./setupCopy";
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0";
 

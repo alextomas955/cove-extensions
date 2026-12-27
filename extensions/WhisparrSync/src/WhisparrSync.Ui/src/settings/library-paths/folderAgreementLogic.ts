@@ -13,7 +13,6 @@ import {
   FOLDER_AGREEMENT_SAME_PATH,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
-  FOLDER_PROBE_COULD_NOT_BE_READ,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
   FOLDER_SAVE_NOT_CONFIGURED,
   FOLDER_SAVE_REMOVED,
@@ -28,7 +27,8 @@ import {
   libraryPathNotRead,
   libraryPathsFound,
   libraryPathsNotRead,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
+import { FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
 
 // The wire type admits null for a folder whose stated path is working.
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;

@@ -13,7 +13,7 @@ import {
   SYNC_NOTHING_MONITORED_OR_DOWNLOADED,
   syncOffersScenes,
   syncSkips,
-} from "../settingsCopy";
+} from "./syncCopy";
 
 /**
  * Cove's Videos page in its Tagger view, filtered to the videos with no Remote ID under `endpoint`.

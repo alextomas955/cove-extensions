@@ -11,15 +11,17 @@ import type { StatusOutcome } from "../../common/ui/OutcomeLine";
 import {
   connectionFailure,
   fullAddressNeeded,
+  CONNECT_NEEDS_AN_ADDRESS_FIRST,
+} from "../settingsCopy";
+import {
   CONNECT_ADDRESS,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
-  CONNECT_NEEDS_AN_ADDRESS_FIRST,
   CONNECT_TEST_DID_NOT_RUN,
   connectedSentence,
   connectTestingSentence,
   connectVersionNotManagedSentence,
   TEST_IS_STILL_RUNNING,
-} from "../settingsCopy";
+} from "./connectionCopy";
 
 export type TestPress = Press<{ readonly body: ConnectionTestRequest }, ConnectionTestView>;
 

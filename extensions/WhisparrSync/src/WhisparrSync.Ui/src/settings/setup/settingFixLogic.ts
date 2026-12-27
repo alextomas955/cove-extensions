@@ -10,7 +10,7 @@ import type { Press } from "../../common/lib/pressLogic";
 import { membersOf } from "../../common/lib/totalTableLogic";
 import type { StatusOutcome } from "../../common/ui/OutcomeLine";
 import { CHANGE_NOT_TAKEN, hasFailed, requestFailure } from "../changeFailureLogic";
-import { SETTING_FIX } from "../settingsCopy";
+import { SETTING_FIX } from "./setupCopy";
 
 export type FixPress = Press<{ body: SetupSettingRequest }, SetupSettingResult>;
 

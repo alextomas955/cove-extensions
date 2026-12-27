@@ -3,11 +3,8 @@ import { describe, expect, it } from "vitest";
 import { callbackView } from "../../common/lib/testAnswers";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
 import type { CallbackView, RegistrationRefusal, RegistrationStatus } from "../../wire";
-import {
-  NOTHING_TO_REGISTER,
-  REGISTRATION_IS_STILL_RUNNING,
-  webhookReachedSentence,
-} from "../settingsCopy";
+import { NOTHING_TO_REGISTER, REGISTRATION_IS_STILL_RUNNING } from "./webhookCopy";
+import { webhookReachedSentence } from "../settingsCopy";
 import {
   callsForByHand,
   describeRegistration,
