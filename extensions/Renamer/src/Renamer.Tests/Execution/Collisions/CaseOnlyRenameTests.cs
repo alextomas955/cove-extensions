@@ -59,6 +59,38 @@ public sealed class CaseOnlyRenameTests
     }
 
     [Fact]
+    public async Task UndoOfACaseOnlyRename_PutsTheOldSpellingBack()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var (_, videoId, fileId) =
+                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "Movie.mkv", "My Film");
+            File.WriteAllText(Path.Combine(dir.Root, "Movie.mkv"), "movie-bytes");
+
+            var batch = new RevertBatch("run-test", RenamerFileKind.Video,
+            [
+                new RevertRow("run-test", Seq: 1, videoId, fileId, folderPath + "/movie.mkv", SidecarsJson: ""),
+            ]);
+
+            var result = await new UndoReplayer(new CoveRenamerDataPort(db), new CapturingEventBus())
+                .RevertAsync(batch);
+
+            Assert.Empty(result.Skipped);
+            Assert.Equal(1, result.Undone);
+            Assert.Equal("movie.mkv", Path.GetFileName(Assert.Single(Directory.GetFiles(dir.Root))));
+            Assert.Equal("movie.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task DifferentFileAtCaseVariantName_StillCollides_NoClobber()
     {
         using var dir = new TempDir();

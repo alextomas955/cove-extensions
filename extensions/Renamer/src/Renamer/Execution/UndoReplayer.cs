@@ -348,9 +348,10 @@ public sealed class UndoReplayer
         }
 
         // The old slot must be free on both disk and database; an occupied slot is skipped, never
-        // clobbered. A folder with no row holds no database collision.
+        // clobbered. A folder with no row holds no database collision. The disk check leaves out the file
+        // itself: where a volume ignores case, a name that differs only by case is the file's own slot.
         int? existingFolderId = await _port.TryGetFolderIdAsync(oldDir, ct);
-        if (File.Exists(ToNative(entry.OldPath))
+        if ((File.Exists(ToNative(entry.OldPath)) && !PathsEqual(entry.OldPath, currentPath))
             || (existingFolderId is int folderId
                 && await _port.CollisionExistsAsync(folderId, oldBasename, entry.FileId, ct)))
         {
