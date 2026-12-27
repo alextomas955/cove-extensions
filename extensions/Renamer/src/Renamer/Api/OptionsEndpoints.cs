@@ -45,7 +45,7 @@ internal static class OptionsEndpoints
             .WithName("RenamerSaveOptions")
             .WithSummary("Replace the saved rename settings")
             .WithDescription(
-                "The body replaces the whole document; a member it omits takes its default. Refused with 409 while a one-time conversion of the stored document is still pending.");
+                "The body replaces the whole document; a member it omits takes its default. Returns the document as it was stored. Refused with 409 while a one-time conversion of the stored document is still pending.");
     }
 
     internal static async Task<Results<Ok<OptionsView>, ForbiddenProblem>> GetOptionsAsync(
@@ -78,7 +78,7 @@ internal static class OptionsEndpoints
     // nothing, so a save would write those blanks over the only copy of the user's rules. The conversion
     // defers until Cove has supplied the entity rows or library paths it needs, so this state outlives
     // a restart and is not a race.
-    internal static async Task<Results<NoContent, BadRequestProblem, ConflictProblem, ForbiddenProblem>> SaveOptionsAsync(
+    internal static async Task<Results<Ok<OptionsView>, BadRequestProblem, ConflictProblem, ForbiddenProblem>> SaveOptionsAsync(
         HttpRequest request, ICurrentPrincipalAccessor principal, OptionsStore options,
         StoredOptionsConversion conversion, CancellationToken ct)
     {
@@ -111,7 +111,9 @@ internal static class OptionsEndpoints
 
         // Repaired before the write, so the stored blob holds what every later load would answer and a
         // null list or a zero length cap never reaches the store.
-        await options.SaveAsync(options.Repair(sent), ct);
-        return TypedResults.NoContent();
+        var stored = options.Repair(sent);
+        await options.SaveAsync(stored, ct);
+        return TypedResults.Ok(new OptionsView(
+            stored, PendingNameMigration: false, PendingDestinationMigration: false, Unreadable: false));
     }
 }

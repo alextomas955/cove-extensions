@@ -147,11 +147,6 @@ Cove, then reload the page.
 
 The conversion of destinations also needs a library path in Cove. If you have none, add one first.
 
-### Settings saved. The page couldn't read them back, so what's shown is what was sent
-
-Your settings are saved, and the page shows them. Do not save again. Fix the reason in the notice at the
-top of the page, then reload the page.
-
 ### Couldn't re-read your saved settings
 
 The page still shows your settings and the changes you have not saved. Copy any change you want to keep.

@@ -66,13 +66,7 @@ function barOutcome(state: SaveBarState): SaveOutcome {
         message: `Couldn't save settings: ${state.detail}. Your changes are still here; try Save again.`,
       };
     case "saved":
-      // The reason the read failed is on the notice above the panel.
-      return {
-        kind: "saved",
-        message: state.unconfirmed
-          ? "Settings saved. The page couldn't read them back, so what's shown is what was sent."
-          : "Settings saved.",
-      };
+      return { kind: "saved", message: "Settings saved." };
     case "recovered":
     case "blocked":
     case "unsaved":
@@ -243,7 +237,7 @@ export function RenamePage() {
           canDiscard={saveBar.kind !== "recovered"}
           summary={barSummary(saveBar)}
           outcome={barOutcome(saveBar)}
-          onSave={() => void onSave()}
+          onSave={onSave}
           onDiscard={discard}
         />
       )}
