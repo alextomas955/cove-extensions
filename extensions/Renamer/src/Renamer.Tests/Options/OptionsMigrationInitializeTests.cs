@@ -28,7 +28,7 @@ public sealed class OptionsMigrationInitializeTests
     // Loads against a database holding the undo journal and nothing else, so the load itself
     // completes and every library read throws. A conversion that reached one is visible as the
     // seam's failure path.
-    private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, IExtensionStore store)
+    private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, FakeStore store)
     {
         var ext = new Renamer();
         ((IStatefulExtension)ext).SetStore(store);
@@ -212,16 +212,16 @@ public sealed class OptionsMigrationInitializeTests
         var store = new FakeStore();
         await store.SetAsync(
             OptionsStore.Key, """{"ExcludeTags":["spoiler","tag-that-no-longer-exists"]}""");
-        var failing = new FailingStampStore(store);
+        store.Writing = key => key == OptionsMigration.SchemaKey
+            ? throw new InvalidOperationException("the stamp write failed")
+            : Task.CompletedTask;
 
         await using var library = await LibraryDatabase.CreateAsync();
         await SeedTagsAsync(library, (13, "spoiler"));
         var log = new CapturingLogger<Renamer>();
         library.Log = log;
 
-        var ext = new Renamer();
-        ((IStatefulExtension)ext).SetStore(failing);
-        await ext.InitializeAsync(library.BuildProvider(DramaRoot));
+        await LoadAsync(library, store, DramaRoot);
 
         Assert.Equal([13], (await new OptionsStore(store, NullLogger.Instance).LoadAsync()).ExcludeTagIds);
         Assert.Contains(log.Entries, e => e.EventId == RuleDroppedEvent);
@@ -258,19 +258,4 @@ public sealed class OptionsMigrationInitializeTests
 
     // The load-time catch that reports a conversion which could not complete.
     private const int MigrationFailedEvent = 1066;
-
-    private sealed class FailingStampStore(IExtensionStore inner) : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default) => inner.GetAsync(key, ct);
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default) =>
-            key == OptionsMigration.SchemaKey
-                ? throw new InvalidOperationException("the stamp write failed")
-                : inner.SetAsync(key, value, ct);
-
-        public Task DeleteAsync(string key, CancellationToken ct = default) => inner.DeleteAsync(key, ct);
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default) =>
-            inner.GetAllAsync(ct);
-    }
 }

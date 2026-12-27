@@ -55,7 +55,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <!-- The shared test fakes (FakeStore/ConcurrentFakeStore, FakePrincipalAccessor, CoveContextFactory)
+    <!-- The shared test fakes (FakeStore, FakePrincipalAccessor, CoveContextFactory)
          all declare the Cove.Extensions.Shared.Testing namespace. Import it globally so consumers resolve
          the types without a per-file using. -->
     <Using Include="Cove.Extensions.Shared.Testing" />
@@ -64,7 +64,7 @@
   <ItemGroup>
     <!-- reference the extension's CODE. -->
     <ProjectReference Include="..\Renamer\Renamer.csproj" />
-    <!-- host-FREE shared test fakes (FakeStore/ConcurrentFakeStore over Cove.Plugins only). -->
+    <!-- host-FREE shared test fakes (FakeStore over Cove.Plugins only). -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\..\..\shared\Cove.Extensions.Shared.Testing\Cove.Extensions.Shared.Testing.csproj" />
     <!--
       CoveContext lives in Cove.Data; entities in Cove.Core. Mirrors Cove.Tests.

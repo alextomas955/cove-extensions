@@ -4,7 +4,7 @@
     <!-- Test-support only: never a deployed Cove plugin, so neutralize the inherited dynamic-loading flag. -->
     <EnableDynamicLoading>false</EnableDynamicLoading>
     <!--
-      Test support, consumed by the *.Tests projects, whose FakeStore / ConcurrentFakeStore implement
+      Test support, consumed by the *.Tests projects, whose FakeStore implements
       IExtensionStore from Cove.Plugins. The name does not end in .Tests, so the root
       Directory.Build.targets wires Cove.Sdk in and its strip runs on both the local-source and the
       package path, taking Cove.Plugins.dll out of this project's output. Directory.Build.targets

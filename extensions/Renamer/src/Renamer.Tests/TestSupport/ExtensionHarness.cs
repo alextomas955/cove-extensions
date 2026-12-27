@@ -66,7 +66,7 @@ internal static class ExtensionHarness
             services.AddSingleton(authorization);
         }
 
-        var store = new ConcurrentFakeStore();
+        var store = new FakeStore();
         await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
 
         var extension = RenamerFixture.Create();

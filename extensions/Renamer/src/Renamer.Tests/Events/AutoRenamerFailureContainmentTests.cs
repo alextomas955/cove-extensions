@@ -18,21 +18,6 @@ public sealed class AutoRenamerFailureContainmentTests
     // The auto-renamer's own error event, raised when the hook swallows an exception.
     private const int AutoRenamerErrorEventId = 1022;
 
-    private sealed class ThrowingStore : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task DeleteAsync(string key, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-    }
-
     [Fact]
     public async Task InnerPathThrows_HandlerCatches_LogsOnce_DoesNotPropagateToHost()
     {
@@ -47,10 +32,10 @@ public sealed class AutoRenamerFailureContainmentTests
             var provider = services.BuildServiceProvider();
 
             var ext = RenamerFixture.Create();
-            ((IStatefulExtension)ext).SetStore(new ThrowingStore());
+            var store = new FakeStore();
+            ((IStatefulExtension)ext).SetStore(store);
             await ext.InitializeAsync(provider);
-
-            // The load's own store failures are logged too, and are not what this case observes.
+            store.Reading = _ => throw new InvalidOperationException("store unavailable");
             log.Entries.Clear();
 
             // The inner option load throws. The host's dispatch loop would be handed an exception

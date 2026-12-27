@@ -29,8 +29,7 @@ public sealed class LibraryRenameSummaryTests
     private const int SummaryNotStoredEvent = 1075;
 
     private static async Task<(Renamer Ext, FakeStore Store)> NewExtensionAsync(
-        SqliteConnection conn, Func<IExtensionStore, IExtensionStore>? wrap = null,
-        ILogger<Renamer>? log = null)
+        SqliteConnection conn, ILogger<Renamer>? log = null)
     {
         var services = new ServiceCollection();
         services.AddScoped<DbContext>(_ =>
@@ -52,7 +51,7 @@ public sealed class LibraryRenameSummaryTests
         // skips it.
         await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { FilenameTemplate = "$title", FilenameAsTitle = false });
-        ((IStatefulExtension)ext).SetStore(wrap is null ? store : wrap(store));
+        ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(services.BuildServiceProvider());
         return (ext, store);
     }
@@ -140,7 +139,10 @@ public sealed class LibraryRenameSummaryTests
         {
             await SeedThreeVideosAsync(db, dir);
             var log = new CapturingLogger<Renamer>();
-            var (ext, _) = await NewExtensionAsync(conn, inner => new FailingSummaryStore(inner), log);
+            var (ext, store) = await NewExtensionAsync(conn, log);
+            store.Writing = key => key == Renamer.LastLibraryRenameSummaryKey
+                ? throw new InvalidOperationException("the summary write failed")
+                : Task.CompletedTask;
 
             await RunLibraryAsync(ext);
 
@@ -249,20 +251,5 @@ public sealed class LibraryRenameSummaryTests
             await db.DisposeAsync();
             await conn.DisposeAsync();
         }
-    }
-
-    private sealed class FailingSummaryStore(IExtensionStore inner) : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default) => inner.GetAsync(key, ct);
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default) =>
-            key == Renamer.LastLibraryRenameSummaryKey
-                ? throw new InvalidOperationException("the summary write failed")
-                : inner.SetAsync(key, value, ct);
-
-        public Task DeleteAsync(string key, CancellationToken ct = default) => inner.DeleteAsync(key, ct);
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default) =>
-            inner.GetAllAsync(ct);
     }
 }

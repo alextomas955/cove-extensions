@@ -103,7 +103,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     public LibrarySeed Library { get; }
 
-    public SettingsStore Store { get; } = new();
+    public FakeStore Store { get; } = new();
 
     public CoveConfiguration Configuration { get; }
         = TestProviderCatalogues.Configured("https://stashdb.org/graphql");

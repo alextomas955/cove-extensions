@@ -100,11 +100,11 @@ public sealed class BackgroundWorkerTests
     {
         await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
-        host.Store.Reading = () => throw (Exception)Activator.CreateInstance(raised)!;
+        host.Store.Reading = _ => throw (Exception)Activator.CreateInstance(raised)!;
         await worker.PassAsync();
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
 
-        host.Store.Reading = () => Task.CompletedTask;
+        host.Store.Reading = _ => Task.CompletedTask;
         await worker.PassAsync();
         Assert.Equal(1, Passes(host));
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
@@ -116,7 +116,7 @@ public sealed class BackgroundWorkerTests
         await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         var stopping = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.Store.Reading = () =>
+        host.Store.Reading = _ =>
         {
             stopping.TrySetResult(worker.StopAsync());
             throw new OperationCanceledException();

@@ -14,17 +14,7 @@ public sealed class InitializeAsyncTests
     // The catch that keeps a load completing when an obsolete value cannot be deleted.
     private const int ObsoleteValuePurgeFailedEvent = 1053;
 
-    private sealed class ThrowingDeleteStore : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
-        public Task SetAsync(string key, string value, CancellationToken ct = default) => Task.CompletedTask;
-        public Task DeleteAsync(string key, CancellationToken ct = default)
-            => throw new InvalidOperationException("store unavailable");
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-            => Task.FromResult(new Dictionary<string, string>());
-    }
-
-    private static async Task InitializeWithStoreAsync(IExtensionStore store)
+    private static async Task InitializeWithStoreAsync(FakeStore store)
     {
         // A database carrying the journal and nothing else: the extension refuses to load without a
         // readable journal, and these tests are about what load does to the store.
@@ -92,7 +82,10 @@ public sealed class InitializeAsyncTests
             services.AddSingleton<ILogger<Renamer>>(log);
 
             var ext = RenamerFixture.Create();
-            ((IStatefulExtension)ext).SetStore(new ThrowingDeleteStore());
+            ((IStatefulExtension)ext).SetStore(new FakeStore
+            {
+                Deleting = _ => throw new InvalidOperationException("store unavailable"),
+            });
             await ext.InitializeAsync(services.BuildServiceProvider());
 
             Assert.Single(log.Entries, e => e.EventId == ObsoleteValuePurgeFailedEvent && e.Error is InvalidOperationException);
