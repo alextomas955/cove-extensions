@@ -12,11 +12,12 @@
 name:
   Docs site
 
-  # The site does NOT build from `website/` alone: docusaurus.config.ts sources each extension's own
-  # docs/ folder, and a page there may import a file from the extension root - Renamer's changelog
-  # page imports its CHANGELOG.md. A `website/**` filter therefore cannot see the files that break
-  # the build, which is not hypothetical: a changelog edit broke it and stayed broken. The globs are
-  # per-extension-shaped, so a new extension is covered by adding its folder.
+  # The site does NOT build from `website/` alone: docusaurus.config.ts reads the catalog and each
+  # manifest, and sources each extension's own docs/ folder. A page there may import a file from the
+  # extension root - Renamer's changelog page imports its CHANGELOG.md. A `website/**` filter
+  # therefore cannot see the files that break the build, which is not hypothetical: a changelog edit
+  # broke it and stayed broken. The globs are per-extension-shaped, so a new extension is covered by
+  # adding its folder.
   #
   # The filter is on the pull-request path only. Actions cannot share one `paths:` list across two
   # triggers, and the publish path is left unfiltered so an under-matching glob can never leave the
@@ -27,6 +28,8 @@ on:
       - "website/**"
       - "extensions/*/docs/**"
       - "extensions/*/CHANGELOG.md"
+      - "extensions/catalog.json"
+      - "extensions/*/src/*/extension.json"
       - ".github/workflows/docs.yml"
   push:
     branches: [main]

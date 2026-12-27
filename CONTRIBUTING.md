@@ -52,8 +52,9 @@ says why, and each extension's `README.md` has its own test commands.
 8. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
 9. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
-10. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
-    `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
+10. `website/src/pages/index.tsx`: add a card. Put the card's logo in `website/static/img/`, and add a
+    row to the table in the root `README.md`. The site builds the docs section, the menu, the footer
+    and the search from the catalog entry.
 11. Run `node scripts/validate-extension-repo.mjs`.
 
 CI builds and releases every catalog entry, so no workflow needs an edit.
