@@ -457,6 +457,25 @@ public sealed partial class Renamer
         return TypedResults.Ok(new OrphanedRulesView(missingStudios, missingTags));
     }
 
+    private static BadRequestProblem UnsupportedEntityType() =>
+        new("UNSUPPORTED_ENTITY_TYPE", "This extension does not rename that kind of entity.");
+
+    // What is wrong with the ids a request names, or null when they can be used.
+    private static BadRequestProblem? RefusedEntityIds(int[]? entityIds)
+    {
+        if (entityIds is null)
+        {
+            return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no entities.");
+        }
+
+        return entityIds.Length > MaxEntityIdsPerRequest
+            ? new BadRequestProblem(
+                "TOO_MANY_IDS",
+                "The request named more entities than one call may carry.",
+                MaxEntityIdsPerRequest)
+            : null;
+    }
+
     // The synchronous dry run: plans each requested id and mutates nothing.
     internal async Task<Results<Ok<PreviewResponse>, BadRequestProblem, ForbiddenProblem>> PreviewAsync(
         RenamerRequest req, DbContext db, ICurrentPrincipalAccessor principal, CancellationToken ct)
@@ -465,7 +484,7 @@ public sealed partial class Renamer
         // kind is a 400 before the check; it carries no ids and reads no data.
         if (!TryParseKind(req.EntityType, out var kind))
         {
-            return new BadRequestProblem("UNSUPPORTED_ENTITY_TYPE", "This extension does not rename that kind of entity.");
+            return UnsupportedEntityType();
         }
 
         var (readPermission, _) = PermissionsFor(kind);
@@ -474,17 +493,9 @@ public sealed partial class Renamer
             return denied;
         }
 
-        if (req.EntityIds is null)
+        if (RefusedEntityIds(req.EntityIds) is { } refused)
         {
-            return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no entities.");
-        }
-
-        if (req.EntityIds.Length > MaxEntityIdsPerRequest)
-        {
-            return new BadRequestProblem(
-                "TOO_MANY_IDS",
-                "The request named more entities than one call may carry.",
-                MaxEntityIdsPerRequest);
+            return refused;
         }
 
         var options = await StoredOptions.LoadAsync(ct);
@@ -540,7 +551,7 @@ public sealed partial class Renamer
         // The kind is resolved first so the check gates on that kind's write permission.
         if (!TryParseKind(req.EntityType, out var kind))
         {
-            return new BadRequestProblem("UNSUPPORTED_ENTITY_TYPE", "This extension does not rename that kind of entity.");
+            return UnsupportedEntityType();
         }
 
         var (_, writePermission) = PermissionsFor(kind);
@@ -549,17 +560,9 @@ public sealed partial class Renamer
             return denied;
         }
 
-        if (req.EntityIds is null)
+        if (RefusedEntityIds(req.EntityIds) is { } refused)
         {
-            return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no entities.");
-        }
-
-        if (req.EntityIds.Length > MaxEntityIdsPerRequest)
-        {
-            return new BadRequestProblem(
-                "TOO_MANY_IDS",
-                "The request named more entities than one call may carry.",
-                MaxEntityIdsPerRequest);
+            return refused;
         }
 
         var allowed = await EntityAccessGuard.AllowedOnlyAsync(
@@ -644,9 +647,6 @@ public sealed partial class Renamer
     private static string? OwnerKeyOf(ICurrentPrincipalAccessor principal)
         => JobOwner.FromPrincipal(principal.Current)?.Key;
 
-    private static bool IsOwnedBy(string? ownerKey, ICurrentPrincipalAccessor principal)
-        => string.Equals(ownerKey, OwnerKeyOf(principal), StringComparison.Ordinal);
-
     // Enqueues the whole-library scan. The optional body carries the caller's current options for a
     // dry run on unsaved edits; with no body it scans the saved options. The candidate ids are
     // server-derived per kind inside the job, so MaxEntityIdsPerRequest has nothing to bound here.
@@ -707,18 +707,46 @@ public sealed partial class Renamer
         }
     }
 
-    // Reads back one whole-library scan's aggregate, or 404 when the stored scan is not runId or was
-    // not run by this caller. Only the latest scan is kept, so a scan that completed after the
-    // caller's reads as 404 rather than as the caller's own figures.
+    // Reads back the latest run stored under key, or null when it is not runId or was not started by
+    // this caller. Only the latest run is kept, so a run that completed after the caller's reads as
+    // null rather than as the caller's own figures.
     //
-    // The owner match is what keeps the figures honest. The scan authorizes every candidate against
-    // the principal that started it, so the aggregate describes that principal's reach: two callers
-    // holding videos.read can still be granted different videos, and a kind filter alone cannot tell
-    // them apart. Summing per kind over the caller's readable kinds stays, because a run of the
-    // caller's own may still span kinds they have since lost.
+    // The owner match is what keeps the figures honest. A run authorizes every candidate against the
+    // principal that started it, so the figures describe that principal's reach: two callers holding
+    // videos.read can still be granted different videos, and a kind filter alone cannot tell them apart.
     //
-    // A blob that will not parse, or one stamped with an unrecognised schema version, reads as "no
-    // scan yet", so a future shape change costs the user one dry run and not a 500.
+    // A blob that will not parse, or one stamped with an unrecognised schema version, reads as "no run
+    // yet", so a future shape change costs the user one more run and not a 500.
+    private async Task<T?> ReadRunSummaryAsync<T>(
+        string key, int schemaVersion, string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
+        where T : class, IRunSummary
+    {
+        var json = await Store.GetAsync(key, ct);
+        if (string.IsNullOrEmpty(json))
+        {
+            return null;
+        }
+
+        T? summary;
+        try
+        {
+            summary = JsonSerializer.Deserialize<T>(json, PreviewResponseJsonOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return summary is not null
+            && summary.SchemaVersion == schemaVersion
+            && string.Equals(summary.RunId, runId, StringComparison.Ordinal)
+            && string.Equals(summary.OwnerKey, OwnerKeyOf(principal), StringComparison.Ordinal)
+                ? summary
+                : null;
+    }
+
+    // Reads back one whole-library scan's counts, summed over the kinds the caller may read: a run of
+    // the caller's own may still span kinds they have since lost.
     internal async Task<Results<Ok<ScanSummaryView>, NotFound, ForbiddenProblem>> ScanLibraryResultAsync(
         string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
     {
@@ -727,37 +755,14 @@ public sealed partial class Renamer
             return new ForbiddenProblem();
         }
 
-        var json = await Store.GetAsync(LastScanSummaryKey, ct);
-        if (string.IsNullOrEmpty(json))
-        {
-            return TypedResults.NotFound();
-        }
-
-        ScanSummary? summary;
-        try
-        {
-            summary = JsonSerializer.Deserialize<ScanSummary>(json, PreviewResponseJsonOptions);
-        }
-        catch (JsonException)
-        {
-            return TypedResults.NotFound();
-        }
-
-        if (summary is null
-            || summary.SchemaVersion != ScanSummary.CurrentSchemaVersion
-            || !string.Equals(summary.RunId, runId, StringComparison.Ordinal)
-            || !IsOwnedBy(summary.OwnerKey, principal))
-        {
-            return TypedResults.NotFound();
-        }
-
-        var readableKinds = HeldKinds(principal, write: false);
-        return TypedResults.Ok(ScanSummaryView.From(summary, readableKinds));
+        var summary = await ReadRunSummaryAsync<ScanSummary>(
+            LastScanSummaryKey, ScanSummary.CurrentSchemaVersion, runId, principal, ct);
+        return summary is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(ScanSummaryView.From(summary, HeldKinds(principal, write: false)));
     }
 
-    // Reads back one whole-library rename's counts, on the same terms as /last-scan: 404 when the
-    // stored run is not runId, was not run by this caller, will not parse, or carries an unknown
-    // schema version. The counts are stored per kind and summed over the kinds the caller may read.
+    // Reads back one whole-library rename's counts, on the same terms as /last-scan.
     internal async Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
         string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
     {
@@ -766,31 +771,11 @@ public sealed partial class Renamer
             return new ForbiddenProblem();
         }
 
-        var json = await Store.GetAsync(LastLibraryRenameSummaryKey, ct);
-        if (string.IsNullOrEmpty(json))
-        {
-            return TypedResults.NotFound();
-        }
-
-        LibraryRenameSummary? summary;
-        try
-        {
-            summary = JsonSerializer.Deserialize<LibraryRenameSummary>(json, PreviewResponseJsonOptions);
-        }
-        catch (JsonException)
-        {
-            return TypedResults.NotFound();
-        }
-
-        if (summary is null
-            || summary.SchemaVersion != LibraryRenameSummary.CurrentSchemaVersion
-            || !string.Equals(summary.RunId, runId, StringComparison.Ordinal)
-            || !IsOwnedBy(summary.OwnerKey, principal))
-        {
-            return TypedResults.NotFound();
-        }
-
-        return TypedResults.Ok(LibraryRenameSummaryView.From(summary, HeldKinds(principal, write: false)));
+        var summary = await ReadRunSummaryAsync<LibraryRenameSummary>(
+            LastLibraryRenameSummaryKey, LibraryRenameSummary.CurrentSchemaVersion, runId, principal, ct);
+        return summary is null
+            ? TypedResults.NotFound()
+            : TypedResults.Ok(LibraryRenameSummaryView.From(summary, HeldKinds(principal, write: false)));
     }
 
     // One page of the whole-library dry run's rows, planned on demand over only the kinds the caller
@@ -817,7 +802,7 @@ public sealed partial class Renamer
         {
             if (!TryParseKind(body.Kind, out var cursorKind))
             {
-                return new BadRequestProblem("UNSUPPORTED_ENTITY_TYPE", "This extension does not rename that kind of entity.");
+                return UnsupportedEntityType();
             }
 
             cursor = new ScanCursor(cursorKind, Math.Max(body.AfterEntityId ?? 0, 0));

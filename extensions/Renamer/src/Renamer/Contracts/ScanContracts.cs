@@ -20,6 +20,14 @@ public sealed record ScanKindSummary(RenamerFileKind Kind, IReadOnlyList<ScanSta
 /// </remarks>
 public sealed record ScanEnqueued(string JobId, string RunId);
 
+/// <summary>What the readback of a stored whole-library run checks before it serves the run.</summary>
+internal interface IRunSummary
+{
+    int SchemaVersion { get; }
+    string RunId { get; }
+    string? OwnerKey { get; }
+}
+
 /// <summary>What a completed whole-library scan persists: per-kind file counts by status.</summary>
 /// <remarks>
 /// Nothing per file is stored. The value's size is a function of the kind count and the
@@ -33,7 +41,7 @@ public sealed record ScanSummary(
     int SchemaVersion,
     string RunId,
     string? OwnerKey,
-    IReadOnlyList<ScanKindSummary> Kinds)
+    IReadOnlyList<ScanKindSummary> Kinds) : IRunSummary
 {
     // The readback compares this stamp and 404s on a value it does not recognise, so a later reshape
     // of the record degrades to "no scan yet" instead of throwing on an old stored value.
