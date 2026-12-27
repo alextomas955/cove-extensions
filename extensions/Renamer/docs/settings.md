@@ -179,7 +179,7 @@ A sidecar file is a second file with the same name as the video, such as a `.srt
 | Setting                                                  | What it does                                                                                                                                             | Default   |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | **Also move sidecar files with these extensions**        | Moves and renames files that have the same name and one of these extensions, such as `srt`. A file that is already at the new name is never overwritten. | _(empty)_ |
-| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty. Undo does not bring it back.                                                                                    | Off       |
+| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty, but never a library path of Cove. Undo does not bring it back.                                                  | Off       |
 
 Captions that Cove lists for a video always move with it. Other files with the same name stay behind
 unless you add their extension. An [undo](./how-to/undo) also moves the sidecar files back.

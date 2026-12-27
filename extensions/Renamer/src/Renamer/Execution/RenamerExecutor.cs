@@ -404,7 +404,8 @@ public sealed class RenamerExecutor
         {
             try
             {
-                var (_, cleanupWarning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(DirOf(item.OldFullPath));
+                var (_, cleanupWarning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(
+                    DirOf(item.OldFullPath), _port.LibraryRoots);
                 if (cleanupWarning is not null)
                 {
                     postCommitWarnings.Add(cleanupWarning);

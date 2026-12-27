@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Options;
@@ -19,7 +20,7 @@ public sealed class EmptySourceFolderCleanerTests
         Directory.CreateDirectory(src);
         File.WriteAllText(Path.Combine(src, "untracked.txt"), "the batch never moved this");
 
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'));
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'), []);
 
         Assert.False(removed);
         Assert.Null(warning); // a non-empty dir is the expected common case, not an error
@@ -34,7 +35,7 @@ public sealed class EmptySourceFolderCleanerTests
         string src = Path.Combine(dir.Root, "sub");
         Directory.CreateDirectory(Path.Combine(src, "nested"));
 
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'));
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'), []);
 
         Assert.False(removed);
         Assert.Null(warning);
@@ -49,7 +50,7 @@ public sealed class EmptySourceFolderCleanerTests
         string src = Path.Combine(dir.Root, "sub");
         Directory.CreateDirectory(src);
 
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'));
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'), []);
 
         Assert.True(removed);
         Assert.Null(warning);
@@ -73,7 +74,7 @@ public sealed class EmptySourceFolderCleanerTests
             Assert.Skip($"cannot create a directory symlink here: {ex.Message}");
         }
 
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(link.Replace('\\', '/'));
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(link.Replace('\\', '/'), []);
 
         Assert.False(removed);
         Assert.Null(warning);
@@ -90,7 +91,7 @@ public sealed class EmptySourceFolderCleanerTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "an empty drive root needs a subst drive, which only Windows has");
 
         using var drive = new SubstDrive();
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(drive.Root.Replace('\\', '/'));
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(drive.Root.Replace('\\', '/'), []);
 
         Assert.False(removed);
         Assert.Null(warning);
@@ -103,7 +104,7 @@ public sealed class EmptySourceFolderCleanerTests
         using var dir = new TempDir();
         string gone = Path.Combine(dir.Root, "never-existed").Replace('\\', '/');
 
-        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(gone);
+        var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(gone, []);
 
         Assert.False(removed);
         Assert.Null(warning);
@@ -128,6 +129,36 @@ public sealed class EmptySourceFolderCleanerTests
 
             Assert.True(File.Exists(Path.Combine(dir.Root, "dst", "My Film.mkv")), "file must be at the destination");
             Assert.False(Directory.Exists(Path.Combine(dir.Root, "src")), "the emptied source dir must be deleted");
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    // The second case is a library path that is not on disk now, below the folder the move emptied.
+    [Theory]
+    [InlineData("src")]
+    [InlineData("src/library")]
+    public async Task AnEmptiedFolderThatHoldsALibraryPath_IsKept(string libraryPath)
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            var (_, plan, _) = await SeedMoveOutOfSrcAsync(db, dir);
+            var config = new CoveConfiguration
+            {
+                CovePaths = [new CovePath { Path = Path.Combine(dir.Root, libraryPath) }],
+            };
+            var executor = new RenamerExecutor(
+                new CoveRenamerDataPort(db, config), new CapturingEventBus(), new FakeRevertJournal(), RunId);
+
+            var result = await executor.ExecuteAsync(plan, new RenamerOptions { RemoveEmptyFolder = true });
+
+            Assert.Null(Assert.Single(result.Renamed).Reason);
+            Assert.True(Directory.Exists(Path.Combine(dir.Root, "src")));
         }
         finally
         {

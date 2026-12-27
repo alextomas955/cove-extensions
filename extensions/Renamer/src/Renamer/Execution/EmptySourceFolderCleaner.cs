@@ -1,10 +1,12 @@
+using Renamer.Planner;
+
 using static Renamer.Planner.PathOps;
 
 namespace Renamer.Execution;
 
 // The opt-in post-move step that deletes a source directory the move left empty. It is the one
 // destructive directory write the renamer slice performs: only if empty, non-recursive, never a drive
-// root, never a link, idempotent, and classifying instead of throwing.
+// root, never one of Cove's library paths, never a link, idempotent, and classifying instead of throwing.
 //
 // It runs only on the move success path, after the database save and the on-disk path assertion both
 // pass, so a failed save that rolls the disk back never reaches a deletion that could not be undone. A
@@ -17,12 +19,13 @@ namespace Renamer.Execution;
 public static class EmptySourceFolderCleaner
 {
     // Deletes the directory only when it exists, holds no entry at all including untracked ones, is not
-    // a drive root or a parentless path, and is not itself a symlink or junction. Any other state is a
-    // no-op.
+    // a drive root or a parentless path, is not a library path or a folder above one, and is not itself a
+    // symlink or junction. Any other state is a no-op.
     //
     // A warning comes back when a guard refused or an IO or permission error interrupted the delete;
     // the warning is null when the directory was simply not eligible.
-    public static (bool Removed, string? Warning) TryRemoveIfEmpty(string sourceDirFwd)
+    public static (bool Removed, string? Warning) TryRemoveIfEmpty(
+        string sourceDirFwd, IReadOnlyList<string> libraryRoots)
     {
         string native = ToNative(sourceDirFwd);
 
@@ -36,6 +39,12 @@ public static class EmptySourceFolderCleaner
         // A drive root or parentless path is never deleted: it reaches the whole volume and is never the
         // folder a file used to live in.
         if (IsRootOrParentless(native))
+        {
+            return (false, null);
+        }
+
+        // A library path is where new files arrive, and undo does not make a missing folder again.
+        if (libraryRoots.Any(root => PathConfinement.IsUnderRoot(root, sourceDirFwd)))
         {
             return (false, null);
         }
