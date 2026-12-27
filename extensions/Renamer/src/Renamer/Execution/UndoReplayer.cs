@@ -24,7 +24,8 @@ namespace Renamer.Execution;
 // cannot go back leaves the entry restored with a warning, since the media file and its row are both
 // at the original location. A caption's stored filename is written back only when its file moved back.
 //
-// Restored rows are reported, not retired here; the caller retires exactly the rows it is given.
+// Each restored row is handed to the caller's retirement as soon as its file is back, so a run that
+// stops part way leaves pending only the rows it did not reach.
 public sealed class UndoReplayer
 {
     private readonly IRenamerDataPort _port;
@@ -59,10 +60,9 @@ public sealed class UndoReplayer
     // without a row the restored path could be verified against. Both roll the disk back to the
     // renamed location, and a save that committed has its row written back to that location too, so
     // long as the media file got there. Skipped holds entries whose old slot was occupied or locked,
-    // which are never clobbered. Restored names the rows the caller retires.
+    // which are never clobbered. Restored names the rows whose file is back.
     //
-    // Warnings is separate from the two problem buckets: those entries succeeded, and folding them in
-    // would stop the caller retiring a row whose file did come back.
+    // Warnings is separate from the two problem buckets: those entries succeeded.
     public sealed record UndoRunResult(
         IReadOnlyList<UndoFailure> Failed,
         IReadOnlyList<UndoFailure> Skipped,
@@ -73,26 +73,30 @@ public sealed class UndoReplayer
     }
 
     // The batch arrives newest-first from the journal, which is the order the rows must be replayed in.
-    public async Task<UndoRunResult> RevertAsync(RevertBatch batch, CancellationToken ct = default)
+    //
+    // retireRestored must not follow ct: the file it is called for has already moved.
+    public async Task<UndoRunResult> RevertAsync(
+        RevertBatch batch, Func<RevertRow, Task> retireRestored, CancellationToken ct = default)
     {
         var failed = new List<UndoFailure>();
         var skipped = new List<UndoFailure>();
         var restored = new List<RevertRow>();
         var warnings = new List<UndoWarning>();
 
-        // One load per entity, so a multi-file item costs one query. The whole row is kept, not just
-        // its path: a save that commits to the wrong path is put back from the folder id and caption
-        // filenames recorded here, which no longer exist once the save has overwritten them.
+        // Every file of a loaded entity, so a multi-file item costs one query. The whole row is kept, not
+        // just its path: a save that commits to the wrong path is put back from the folder id and caption
+        // filenames recorded here, which no longer exist once the save has overwritten them. An entry is
+        // used once, because a second row for the same file has to start from where the first one left it.
         var currentFiles = new Dictionary<int, RenamerFile>();
-        var loadedEntities = new HashSet<int>();
 
         foreach (var entry in batch.Rows)
         {
             ct.ThrowIfCancellationRequested();
             string currentPath = "";
+            bool undone = false;
             try
             {
-                if (loadedEntities.Add(entry.EntityId)
+                if (!currentFiles.ContainsKey(entry.FileId)
                     && await _port.LoadEntityAsync(batch.Kind, entry.EntityId, ct) is { } entity)
                 {
                     foreach (var file in entity.Files)
@@ -101,7 +105,7 @@ public sealed class UndoReplayer
                     }
                 }
 
-                if (!currentFiles.TryGetValue(entry.FileId, out var current))
+                if (!currentFiles.Remove(entry.FileId, out var current))
                 {
                     // The row outlived its file, deleted since the rename: nothing to move back, and no
                     // current path to name.
@@ -116,7 +120,7 @@ public sealed class UndoReplayer
                 var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
                 switch (outcome)
                 {
-                    case RevertOutcome.Undone: restored.Add(entry); break;
+                    case RevertOutcome.Undone: undone = true; break;
                     case RevertOutcome.Skipped skip: skipped.Add(skip.Failure); break;
                     case RevertOutcome.Failed fail: failed.Add(fail.Failure); break;
                 }
@@ -129,6 +133,13 @@ public sealed class UndoReplayer
                     entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
                     $"unexpected error: {ex.Message}", UndoStopReason.UnexpectedError));
             }
+
+            // Outside the catch: a retirement that throws is not a file that failed to come back.
+            if (undone)
+            {
+                restored.Add(entry);
+                await retireRestored(entry);
+            }
         }
 
         return new UndoRunResult(failed, skipped, restored, warnings);
@@ -138,6 +149,13 @@ public sealed class UndoReplayer
         RenamerFileKind kind, RevertRow entry, RenamerFile current, string currentPath,
         List<UndoWarning> warnings, CancellationToken ct)
     {
+        // An earlier undo that stopped before it retired the row. A path that differs only by case still
+        // has to move, so the comparison is exact.
+        if (string.Equals(currentPath, NormalizeSlash(entry.OldPath), StringComparison.Ordinal))
+        {
+            return RevertOutcome.UndoneInstance;
+        }
+
         // A rejected restore target is a reported skip that never reaches a folder-row create or a disk
         // write.
         string oldDir = DirOf(entry.OldPath);

@@ -3,6 +3,7 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Contracts;
 using Renamer.Execution;
+using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 using Renamed = Renamer.Tests.TestSupport.RenamedBatchFixture.Renamed;
@@ -43,6 +44,43 @@ public sealed class UndoRetryTests
             Assert.NotNull(open);
             var remaining = Assert.Single(open.Rows);
             Assert.Equal(stays.FileId, remaining.FileId);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task AnUndoCancelledPartWay_KeepsTheRecordOfWhatItRestored_AndTheNextOneFinishes()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            var (_, first, second) = await RenameTwoAsync(db, dir);
+            using var request = new CancellationTokenSource();
+            var bus = new CapturingEventBus { OnPublish = request.Cancel };
+            var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions(), bus);
+
+            // The event follows the save of the first restored file, so the caller leaves with one file
+            // back and one still renamed.
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => ext.UndoAsync(Write, new RecordingAuthorizationService(), request.Token));
+
+            await using var journal = new CoveRevertJournal(db);
+            var cancelled = await journal.ReadUndoTargetAsync();
+            Assert.Equal(1, cancelled!.Value.RestoredCount);
+            Assert.Equal(1, cancelled.Value.Remaining);
+
+            var undo = ValueOf<UndoResult>(await ext.UndoAsync(Write, new RecordingAuthorizationService(), default));
+
+            Assert.Equal(1, undo.Undone);
+            Assert.Equal(0, undo.SkippedCount);
+            Assert.True(File.Exists(first.OldFull));
+            Assert.True(File.Exists(second.OldFull));
+            Assert.Equal(0, (await journal.ReadUndoTargetAsync())!.Value.Remaining);
         }
         finally
         {

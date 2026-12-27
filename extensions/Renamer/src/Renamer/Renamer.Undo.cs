@@ -155,19 +155,22 @@ public sealed partial class Renamer
             while (page.Count > 0)
             {
                 var pageBatch = new RevertBatch(current.RunId, current.Kind, page);
-                var run = await replayer.RevertAsync(pageBatch, ct);
-
-                LogUndoEntries(current.RunId, pageBatch, run);
-
-                accumulated.Add(run);
 
                 // A row whose file came back is retired. A row that stopped for a cause the world can
                 // clear stays, so the next undo acts on exactly the work still outstanding once that
                 // cause is corrected: an offline source drive, a locked file, a missing folder.
-                foreach (var row in run.Restored)
-                {
-                    await journal.DeleteRowAsync(row.RunId, row.Seq, unrestorable: false, ct);
-                }
+                var run = await replayer.RevertAsync(
+                    pageBatch,
+                    async row =>
+                    {
+                        await journal.DeleteRowAsync(row.RunId, row.Seq, unrestorable: false, CancellationToken.None);
+                        LogUndoRestored(row.RunId, current.Kind, row.EntityId, row.OldPath);
+                    },
+                    ct);
+
+                LogUndoProblems(current.RunId, run);
+
+                accumulated.Add(run);
 
                 // A row that can never be restored is retired on the other counter; leaving it would
                 // keep the panel promising work that will never happen. The decision reads the typed
@@ -194,15 +197,8 @@ public sealed partial class Renamer
 
     // Writes no closing summary line: an undo replays as many pages as the batch has, and a "done"
     // line per page would report a fraction of the run as the whole of it. The caller writes it once.
-    private void LogUndoEntries(string runId, RevertBatch batch, UndoReplayer.UndoRunResult run)
+    private void LogUndoProblems(string runId, UndoReplayer.UndoRunResult run)
     {
-        // The rows the replayer reports as restored, never a set derived by subtracting the problem
-        // buckets: one batch can hold two rows for the same file, renamed twice within a run.
-        foreach (var entry in run.Restored)
-        {
-            LogUndoRestored(runId, batch.Kind, entry.EntityId, entry.OldPath);
-        }
-
         foreach (var s in run.Skipped)
         {
             LogUndoSkipped(runId, s.FileId, s.Reason);

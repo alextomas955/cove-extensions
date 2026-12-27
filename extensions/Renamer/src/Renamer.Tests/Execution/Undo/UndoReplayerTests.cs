@@ -203,6 +203,65 @@ public sealed class UndoReplayerTests
     }
 
     [Fact]
+    public async Task AFileAlreadyBackAtItsOldPath_CountsAsRestored()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
+            File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
+            var port = new CoveRenamerDataPort(db);
+            var batch = await RenameIntoOneBatchAsync(port, videoId);
+
+            Assert.Equal(1, (await new UndoReplayer(port, new CapturingEventBus()).RevertAsync(batch)).Undone);
+            var again = await new UndoReplayer(port, new CapturingEventBus()).RevertAsync(batch);
+
+            Assert.Equal(batch.Rows, again.Restored);
+            Assert.Empty(again.Skipped);
+            Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task AFileRenamedTwiceInOneBatch_IsTakenBackThroughBothNames()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
+            File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "bytes");
+
+            // The file is at the oldest row's name now, but the newest row has to take it away first.
+            var batch = new RevertBatch(RunId, RenamerFileKind.Video,
+            [
+                new RevertRow(RunId, Seq: 2, videoId, fileId, folderPath + "/b.mkv", SidecarsJson: ""),
+                new RevertRow(RunId, Seq: 1, videoId, fileId, folderPath + "/a.mkv", SidecarsJson: ""),
+            ]);
+
+            var result = await new UndoReplayer(new CoveRenamerDataPort(db), new CapturingEventBus())
+                .RevertAsync(batch);
+
+            Assert.Equal(2, result.Undone);
+            Assert.True(File.Exists(Path.Combine(dir.Root, "a.mkv")));
+            Assert.Equal("a.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task ReverseSaveCancelled_RollsDiskBackToNew_Propagates_NeverUndoFailure()
     {
         using var dir = new TempDir();
