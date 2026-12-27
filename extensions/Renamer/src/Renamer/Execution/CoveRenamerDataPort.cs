@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Engine;
 using Renamer.Planner;
@@ -391,7 +392,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         return Task.FromResult(File.Exists(PathOps.ToNative(fullPath)));
     }
 
-    // Returns the tracked folder entity, creating and saving one when the path has none.
+    // Creates and saves a folder row when the path has none.
     private async Task<Folder> GetOrCreateFolderAsync(string folderPath, CancellationToken ct = default)
     {
         var normalized = PathOps.NormalizeSlash(folderPath);
@@ -403,7 +404,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
 
         var folder = new Folder { Path = normalized, ModTime = DateTime.UtcNow };
         _db.Set<Folder>().Add(folder);
-        await _db.SaveChangesAsync(ct);  // the row has to be saved for its Id
+        await _db.SaveAndForgetAsync(ct);  // the row has to be saved for its Id
         return folder;
     }
 
@@ -418,15 +419,14 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .FirstOrDefaultAsync(f => f.Id == mutation.FileId, ct)
             ?? throw new InvalidOperationException($"file {mutation.FileId} not found");
 
-        file.Basename = mutation.NewBasename;
+        // The context outlives this call, so every read comes before the first change: a read that fails
+        // after one would leave that change for the next save to send.
+        int folderId = mutation.NewParentFolderId ?? file.ParentFolderId;
+        var folder = folderId == file.ParentFolderId
+            ? file.ParentFolder
+            : await _db.Set<Folder>().FirstOrDefaultAsync(f => f.Id == folderId, ct);
 
-        if (mutation.NewParentFolderId is int newFolderId && newFolderId != file.ParentFolderId)
-        {
-            file.ParentFolderId = newFolderId;
-            // The navigation is set too, so ComputeFilePaths resolves the new folder path in memory.
-            file.ParentFolder = await _db.Set<Folder>().FirstOrDefaultAsync(f => f.Id == newFolderId, ct);
-        }
-
+        List<VideoCaption> captions = [];
         if (mutation.CaptionRenames is { Count: > 0 } && file is VideoFile vf)
         {
             // The rows are queried and not reached through file.Captions. Every read this port makes
@@ -436,18 +436,9 @@ public class CoveRenamerDataPort : IRenamerDataPort
             // that seeds a caption through the same context gets the navigation populated by
             // relationship fix-up, so a fixture hides this.
             var captionIds = mutation.CaptionRenames.Select(cr => cr.CaptionId).ToList();
-            var captions = await _db.Set<VideoCaption>()
+            captions = await _db.Set<VideoCaption>()
                 .Where(c => c.FileId == vf.Id && captionIds.Contains(c.Id))
                 .ToListAsync(ct);
-
-            foreach (var (captionId, newFilename) in mutation.CaptionRenames)
-            {
-                var cap = captions.FirstOrDefault(c => c.Id == captionId);
-                if (cap is not null)
-                {
-                    cap.Filename = newFilename;
-                }
-            }
         }
 
         if (mutation.EntityTitle is RenamerEntityTitleWrite titleWrite)
@@ -455,7 +446,16 @@ public class CoveRenamerDataPort : IRenamerDataPort
             await ApplyDerivedTitleAsync(titleWrite, ct);
         }
 
-        await _db.SaveChangesAsync(ct);
+        file.Basename = mutation.NewBasename;
+        file.ParentFolderId = folderId;
+        // The navigation is set too, so ComputeFilePaths resolves the new folder path in memory.
+        file.ParentFolder = folder;
+        foreach (var caption in captions)
+        {
+            caption.Filename = mutation.CaptionRenames!.First(cr => cr.CaptionId == caption.Id).NewFilename;
+        }
+
+        await _db.SaveAndForgetAsync(ct);
         return file.Path;
     }
 

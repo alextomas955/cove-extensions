@@ -167,6 +167,42 @@ public sealed class UndoReplayerTests
     }
 
     [Fact]
+    public async Task ASaveTheDatabaseRefused_IsNotSentAgainByTheNextEntry()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var (folderId, video1, file1) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "one.mkv", "First");
+            var (video2, file2) = await SeedSecondVideoInFolderAsync(db, folderId, "two.mkv", "Second");
+            File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "1");
+            File.WriteAllText(Path.Combine(dir.Root, "two.mkv"), "2");
+
+            var batch = await RenameIntoOneBatchAsync(new CoveRenamerDataPort(db), video1, video2);
+
+            // A row with no file on disk takes the second file's old name, so its save breaks the unique
+            // index after the disk move. The newest row is undone first, so the first file comes after it.
+            await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, video1, "two.mkv");
+
+            var result = await new UndoReplayer(new CollisionBlindDataPort(db), new CapturingEventBus())
+                .RevertAsync(batch);
+
+            Assert.Equal(file2, Assert.Single(result.Failed).FileId);
+            Assert.Equal(file1, Assert.Single(result.Restored).FileId);
+            Assert.True(File.Exists(Path.Combine(dir.Root, "one.mkv")));
+            Assert.True(File.Exists(Path.Combine(dir.Root, "Second.mkv")));
+            Assert.Equal("one.mkv", (await ExecutorTestSeed.ReadFileAsync(db, file1)).basename);
+            Assert.Equal("Second.mkv", (await ExecutorTestSeed.ReadFileAsync(db, file2)).basename);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task ReverseSaveCancelled_RollsDiskBackToNew_Propagates_NeverUndoFailure()
     {
         using var dir = new TempDir();

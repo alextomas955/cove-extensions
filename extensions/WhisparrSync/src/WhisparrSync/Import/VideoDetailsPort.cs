@@ -1,5 +1,6 @@
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;

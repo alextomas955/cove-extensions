@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Cove.Core.Common;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
