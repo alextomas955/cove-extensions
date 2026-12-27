@@ -90,18 +90,9 @@ public sealed class RenamerExecutor
         ResultBuckets buckets,
         CancellationToken ct)
     {
-        if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
+        if (await SkipBeforeMoveAsync(item, ct) is { } skip)
         {
-            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason));
-            return;
-        }
-
-        // Checked first, because the mover reports a missing file as an IOException, which would call a file
-        // that is gone "in use".
-        if (!File.Exists(ToNative(item.OldFullPath)))
-        {
-            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
-                RenamerStatus.SkipMissingSource, "skipped: source file is missing on disk"));
+            buckets.Skipped.Add(skip);
             return;
         }
 
@@ -187,6 +178,35 @@ public sealed class RenamerExecutor
         var itemWarnings = sidecarWarnings.Concat(moverWarnings).Concat(postCommitWarnings).ToList();
         buckets.Renamed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, item.Status,
             itemWarnings.Count > 0 ? string.Join("; ", itemWarnings) : null));
+    }
+
+    // Null when the item can go on.
+    private async Task<ItemResult?> SkipBeforeMoveAsync(RenamerPlanItem item, CancellationToken ct)
+    {
+        if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason);
+        }
+
+        // Checked first, because the mover reports a missing file as an IOException, which would call a file
+        // that is gone "in use".
+        if (!File.Exists(ToNative(item.OldFullPath)))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
+                RenamerStatus.SkipMissingSource, "skipped: source file is missing on disk");
+        }
+
+        // The plan checked this too, but a drive can go away during a long run. The move would then create
+        // the library folder on another drive.
+        if (item.Status == RenamerStatus.Move
+            && PathConfinement.ContainingRoot(item.TargetFolderPath, _port.LibraryRoots) is { } root
+            && !await _port.FolderExistsAsync(root, ct))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.SkipRootMissing,
+                $"skipped: the library folder '{root}' is not there now - its drive may not be connected");
+        }
+
+        return null;
     }
 
     private async Task<int> ResolveTargetFolderIdAsync(

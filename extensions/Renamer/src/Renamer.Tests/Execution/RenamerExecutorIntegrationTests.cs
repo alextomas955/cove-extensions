@@ -1,5 +1,6 @@
 using Cove.Core.Entities;
 using Cove.Core.Events;
+using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Options;
@@ -119,6 +120,33 @@ public sealed class RenamerExecutorIntegrationTests
         Assert.Empty(result.Failed);
         Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
         Assert.Empty(bus.Published);
+    }
+
+    // A drive can go away between the plan and the move.
+    [Fact]
+    public async Task ALibraryFolderThatIsGoneAfterThePlan_IsNotCreatedByTheMove()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string source = Directory.CreateDirectory(Path.Combine(dir.Root, "source")).FullName.Replace('\\', '/');
+        string archive = Directory.CreateDirectory(Path.Combine(dir.Root, "archive")).FullName.Replace('\\', '/');
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, source, "raw clip.mkv", "My Film");
+        File.WriteAllText(Path.Combine(source, "raw clip.mkv"), "video-bytes");
+        var port = new CoveRenamerDataPort(db, new CoveConfiguration
+        {
+            CovePaths = [new CovePath { Path = source }, new CovePath { Path = archive }],
+        });
+        var options = new RenamerOptions { FilenameTemplate = "$title", FolderRoot = archive, FolderTemplate = "films" };
+        var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, videoId, options, default);
+        Assert.Equal(RenamerStatus.Move, Assert.Single(plan.Items).Status);
+        Directory.Delete(archive);
+
+        var executor = new RenamerExecutor(port, new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
+        var result = await executor.ExecuteAsync(plan, options);
+
+        Assert.Equal(RenamerStatus.SkipRootMissing, Assert.Single(result.Skipped).Status);
+        Assert.False(Directory.Exists(archive));
+        Assert.True(File.Exists(Path.Combine(source, "raw clip.mkv")));
     }
 
     [Fact]
