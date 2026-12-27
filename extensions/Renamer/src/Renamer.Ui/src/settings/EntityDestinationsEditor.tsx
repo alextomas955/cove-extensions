@@ -1,4 +1,4 @@
-import { KeyValueMapEditor } from "@cove-extensions/ui-shared";
+import { KeyValueMapEditor } from "../common/ui/collectionEditors";
 import { EntitySelectField } from "./EntitySelectField";
 import { DestinationField } from "./DestinationField";
 import { NO_DESTINATION, type Destination, type LibraryPathsState } from "./options";
@@ -9,10 +9,6 @@ const COPY = {
   tag: { label: "Tag", placeholder: "Search tags…", addLabel: "Add tag rule" },
 } as const;
 
-/**
- * A per-studio or per-tag destination-rule editor. A rule keys on the entity's stable id and the host
- * resolves each committed id to a name, one cached lookup per rule the user wrote.
- */
 export function EntityDestinationsEditor({
   entityType,
   map,
@@ -24,7 +20,7 @@ export function EntityDestinationsEditor({
   map: Record<string, Destination>;
   onChange: (map: Record<string, Destination>) => void;
   library: LibraryPathsState;
-  /** Rule keys naming an entity Cove no longer holds. */
+  /** Ids of entities that Cove no longer has. */
   orphaned: ReadonlySet<number>;
 }>) {
   const copy = COPY[entityType];
@@ -39,7 +35,7 @@ export function EntityDestinationsEditor({
           label={copy.label}
           values={draftKey === "" ? [] : [Number(draftKey)]}
           onChange={(values) => {
-            // The selector is multi-value and a map key holds one entity, so the latest pick wins.
+            // The selector takes several, and a rule has one entity, so the latest pick wins.
             const latest = values.at(-1);
             setDraftKey(latest === undefined ? "" : String(latest));
           }}

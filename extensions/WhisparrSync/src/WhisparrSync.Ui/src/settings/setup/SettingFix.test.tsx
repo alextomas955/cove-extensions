@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   HEALTHY,
   permissionDenial,

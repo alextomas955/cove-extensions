@@ -5,8 +5,7 @@ import { render, cleanup } from "@testing-library/react";
 
 import { RuleKeyLabel } from "./RuleKeyLabel";
 
-// What the live branch hands the host, recorded instead of rendered. The wording a live entity reads
-// as is the host's own, so a test that asserted it would go red on a reworded stand-in.
+// Recorded and not rendered, because the text for a live entity is Cove's own.
 const hostNamed = vi.hoisted(() => [] as { entityType: string; value: number }[]);
 
 vi.mock("@cove/runtime/components", () => ({

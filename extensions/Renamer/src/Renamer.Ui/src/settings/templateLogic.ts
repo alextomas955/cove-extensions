@@ -1,17 +1,12 @@
 /**
- * Client-side template advisories, shown inline and never blocking Save. The engine stays the render
- * authority and renders any template without throwing; the empty-for-sample advisory is read off the
- * /preview-sample flags instead.
- *
- * These mirror the C# Tokenizer: a token is `$` followed by letters, digits or `_`; `$$` is a literal
- * `$`, after which a following name is still a token; braces nest; and tokens resolve without regard
- * to case.
+ * These mirror the C# Tokenizer: a token is `$` and then letters, digits or `_`; `$$` is a literal
+ * `$`, and a name after it is still a token; braces nest; and case does not count.
  */
 import { TOKENS } from "./tokens";
 
 const KNOWN = new Set(TOKENS.map((t) => t.token.slice(1).toLowerCase()));
 
-/** The token names without `$`, as the Required fields and Drop order inputs store them. */
+/** Without the `$`, as the settings store them. */
 export const BARE_TOKENS: readonly string[] = TOKENS.map((t) => t.token.slice(1));
 
 export function isKnownToken(name: string): boolean {
@@ -76,7 +71,6 @@ export function templateUsesToken(
   );
 }
 
-/** Levenshtein edit distance (small strings only). */
 function editDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -93,10 +87,6 @@ function editDistance(a: string, b: string): number {
   return row[n];
 }
 
-/**
- * Best-effort "Did you mean" for an unknown token name. The suggestion comes from the static token
- * set alone, so it never echoes the user's own markup back into the page.
- */
 export function suggestFor(token: string): string | undefined {
   const name = (token.startsWith("$") ? token.slice(1) : token).toLowerCase();
   let best: string | undefined;

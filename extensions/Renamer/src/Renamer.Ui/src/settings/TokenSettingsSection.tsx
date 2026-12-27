@@ -1,9 +1,4 @@
-/**
- * TokenSettingsSection - the "Token settings" card: per-token formatting for $performers, $tags,
- * $date, and $duration. Each group only renders when the current templates actually use that token
- * (so an unused token never shows noise); when none is used, an empty-state offers one-click token
- * insertion. Presentational - edits flow up through set/setMulti/insertToken.
- */
+/** A group is drawn only while a template uses its token. */
 import type { SetOption } from "./useRenamerOptions";
 import type { ReactNode } from "react";
 
@@ -22,15 +17,17 @@ import {
   SectionCard,
   GroupCard,
   Badge,
-  Chip,
   ExampleSelect,
-  SeparatorChips,
+  type ExampleOption,
+} from "@cove-extensions/ui-shared";
+import type { ValueOption } from "../common/lib/primitivesLogic";
+import {
+  Chip,
   ChipMultiSelect,
   OrderedPickToAdd,
-  type ExampleOption,
+  SeparatorChips,
   type SeparatorOption,
-  type ValueOption,
-} from "@cove-extensions/ui-shared";
+} from "../common/ui/chips";
 import { EntitySelectField } from "./EntitySelectField";
 import { templateUsesToken } from "./templateLogic";
 import { TOKENS } from "./tokens";
@@ -39,9 +36,7 @@ const OVERFLOW_OPTIONS = optionsFor<OverflowPolicy>({
   dropAll: "Drop all when over the max",
   keepFirst: "Keep the first N",
 });
-// Sort orders are not interchangeable between the two groups: the engine only honors id ordering for
-// performers (tags fall back to name ordering), so a tag Sort that offered it would silently no-op.
-// Hence two distinct lists rather than one shared constant.
+// The engine sorts only performers by id. It would leave tags in their original order.
 const PERFORMER_SORT_OPTIONS = optionsFor<SortOrder>({
   nameAsc: "Name (A→Z)",
   none: "Keep original order",
@@ -52,9 +47,7 @@ const TAG_SORT_OPTIONS: readonly { value: SortOrder; label: string }[] = [
   { value: "none", label: "Keep original order" },
 ];
 
-// The fixed performer-gender set. The value is the C# enum name the backend matches (case-insensitive);
-// the label is the friendly spelling. Shared by the ignore-genders multiselect and the gender-order
-// ranking, so both offer exactly the genders the engine understands rather than free text.
+// The values are the C# enum names.
 const GENDER_OPTIONS: readonly ValueOption[] = [
   { value: "Male", label: "Male" },
   { value: "Female", label: "Female" },
@@ -64,7 +57,6 @@ const GENDER_OPTIONS: readonly ValueOption[] = [
   { value: "NonBinary", label: "Non-binary" },
 ];
 
-// Common DateFormat options; the example column uses the reference date 2026-03-12.
 export const DATE_FORMAT_OPTIONS: readonly ExampleOption[] = [
   { value: "yyyy-MM-dd", example: "2026-03-12" },
   { value: "yyyy", example: "2026" },
@@ -73,17 +65,14 @@ export const DATE_FORMAT_OPTIONS: readonly ExampleOption[] = [
   { value: "yyyy.MM.dd", example: "2026.03.12" },
 ];
 
-// Common DurationFormat options; the example column uses the reference duration 1h 23m 45s.
-// Values carry the engine's literal backslash escapes exactly (TS "hh\\-mm\\-ss" = literal hh\-mm\-ss).
-// The engine renders a duration through TimeSpan.ToString, where `mm` is the minutes component
-// rather than the total minutes.
+// .NET `TimeSpan` formats, which need the backslashes. `mm` is the minutes part and not the total
+// minutes.
 export const DURATION_FORMAT_OPTIONS: readonly ExampleOption[] = [
   { value: String.raw`hh\-mm\-ss`, example: "01-23-45" },
   { value: String.raw`hh\.mm\.ss`, example: "01.23.45" },
   { value: String.raw`mm\-ss`, example: "23-45" },
 ];
 
-// Common separators; each label makes the literal whitespace visible.
 const SEPARATOR_OPTIONS: readonly SeparatorOption[] = [
   { value: ", ", label: "Comma + space ( , )" },
   { value: " · ", label: "Middot ( · )" },
@@ -230,7 +219,6 @@ const EMPTY_STATE_TOKENS = ["$performers", "$tags", "$date", "$duration"].flatMa
   TOKENS.filter((t) => t.token === name),
 );
 
-// The date and duration card covers whichever of the two tokens the templates use.
 function dateDurationLabels(
   usesDate: boolean,
   usesDuration: boolean,
@@ -241,7 +229,6 @@ function dateDurationLabels(
   return { badge: "$duration", title: "Duration format" };
 }
 
-/** The $performers or $tags group: separator, count cap, sort, and the include and exclude lists. */
 function MultiValueGroup({
   title,
   group,

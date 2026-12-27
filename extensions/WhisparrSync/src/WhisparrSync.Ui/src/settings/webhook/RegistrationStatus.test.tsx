@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import { onRoute } from "../../common/lib/testHost";
-import { withQueryClient } from "../../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import { REGISTERED, Status } from "../setup/testSetupStatusCard";
 

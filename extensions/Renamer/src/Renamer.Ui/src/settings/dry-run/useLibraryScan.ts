@@ -1,8 +1,3 @@
-/**
- * Runs one library scan per open dialog and reports where it is. The rows are a separate read (see
- * useScanRows), planned with the same options, so a summary and its rows always describe the same
- * dry run.
- */
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
@@ -13,8 +8,8 @@ import { followJobOptions } from "../followJob";
 import { jobEnding, secondsLeft, type JobReading } from "../jobFollowLogic";
 import { formatEta, isFinalizing, progressPercent } from "./dryRunLogic";
 
-// Only the latest scan's figures are kept, so a scan that finished after this one leaves nothing
-// here to read and the summary read answers 404.
+// The server keeps only the latest scan's result, so this one answers 404 after another scan
+// finishes.
 const SUPERSEDED =
   "Another library scan finished after this one, so its results replaced yours. Run the dry run again.";
 
@@ -27,9 +22,9 @@ export interface ScanDisplay {
 
 interface LibraryScan {
   summary: ScanSummaryView | null;
-  /** Set once the scan cannot produce a summary. Terminal: no summary is coming. */
+  /** Final: no summary is coming. */
   error: string | null;
-  /** The live progress sample, or null before the first read lands. */
+  /** Null before the first read. */
   progress: ScanDisplay | null;
 }
 
@@ -45,11 +40,11 @@ function scanDisplay(reading: JobReading): ScanDisplay {
   };
 }
 
-/** @param options The options to scan with. Must not change while the dialog is open. */
+/** @param options must not change while the dialog is open */
 export function useLibraryScan(options: RenamerOptions): LibraryScan {
-  // A query rather than a mutation, so that a second mount of one dialog joins the scan it already
-  // started. Static, because Cove refreshes every other query each time a job finishes, and that
-  // would answer the end of this scan with a new one. Dropped on close, so the next dialog scans.
+  // A query and not a mutation, so that a second mount of one dialog joins the scan it started.
+  // Static, because Cove invalidates queries each time a job finishes, and that would start another
+  // scan. Dropped on close, so the next dialog scans again.
   const start = useQuery({
     queryKey: ["renamer", "scan-library", options],
     queryFn: async (): Promise<ScanEnqueued> =>

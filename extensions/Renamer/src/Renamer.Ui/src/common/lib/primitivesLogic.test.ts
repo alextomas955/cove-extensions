@@ -1,4 +1,3 @@
-/** Behavior contract for the pure primitive logic. */
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -7,7 +6,6 @@ import {
   isAbsolutePathShape,
   extensionShapeAdvisory,
   nextActiveIndex,
-  numberInputValue,
   suggestionOptions,
   availableOptions,
 } from "./primitivesLogic";
@@ -78,8 +76,7 @@ test("a folding key treats a pick in another case as the same pick", () => {
     "studioCode",
     "date",
   ]);
-  // The offer list is the original spellings, never the folded ones: the fold is an identity, not a
-  // value to hand back.
+  // The original spelling, never the folded one.
   assert.deepEqual(suggestionOptions(["Title", "Studio"], [], "", fold), ["Title", "Studio"]);
 });
 
@@ -113,18 +110,6 @@ test.each([
   ["an index past the end of a shrunken list counts as no selection going back", 9, 4, -1, 3],
 ] as const)("%s", (_name, active, count, step, next) => {
   assert.equal(nextActiveIndex(active, count, step), next);
-});
-
-test.each([
-  ["a number field shows the value it holds", 7, undefined, 7],
-  ["a number field shows a zero it holds", 0, undefined, 0],
-  ["a zero that does not mean unset is shown", 0, false, 0],
-  ["a zero that means unset shows nothing, so the placeholder reads", 0, true, ""],
-  ["a value whose zero would mean unset is still shown", 7, true, 7],
-  ["a field shows nothing for a value that is not a number", Number.NaN, undefined, ""],
-  ["a field shows nothing for one that is not a number either way", Number.NaN, true, ""],
-] as const)("%s", (_name, value, blankWhenZero, shown) => {
-  assert.equal(numberInputValue(value, blankWhenZero), shown);
 });
 
 test("availableOptions offers only not-yet-picked options, in the canonical order", () => {

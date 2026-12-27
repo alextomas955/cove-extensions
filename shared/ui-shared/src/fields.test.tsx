@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import { FieldGroup, TextInput, Toggle } from "./fields";
+import { FieldGroup, NumberInput, TextInput, Toggle } from "./fields";
 
 afterEach(cleanup);
 
@@ -41,4 +41,18 @@ test("an input marked invalid reports it to assistive technology", () => {
   expect(screen.getByRole("textbox", { name: "Address" }).getAttribute("aria-invalid")).toBe(
     "true",
   );
+});
+
+test.each([
+  ["a number field shows the value it holds", 7, undefined, "7"],
+  ["a number field shows a zero it holds", 0, undefined, "0"],
+  ["a zero that does not mean unset is shown", 0, false, "0"],
+  ["a zero that means unset shows nothing, so the placeholder reads", 0, true, ""],
+  ["a value whose zero would mean unset is still shown", 7, true, "7"],
+  ["a field shows nothing for a value that is not a number", Number.NaN, undefined, ""],
+  ["a field shows nothing for one that is not a number either way", Number.NaN, true, ""],
+] as const)("%s", (_name, value, blankWhenZero, shown) => {
+  render(<NumberInput value={value} blankWhenZero={blankWhenZero} onChange={() => undefined} />);
+
+  expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe(shown);
 });

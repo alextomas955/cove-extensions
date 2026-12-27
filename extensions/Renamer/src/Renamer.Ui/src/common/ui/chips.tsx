@@ -1,13 +1,12 @@
 /**
- * The chip vocabulary and the controls built from it: quick-pick rows, the two-option segmented
- * control, the chips-plus-input tag editor, and the two fixed-option pickers.
- *
- * A chip is a `button`, which is labelable, so none of these may sit under a `<label>`. They take
- * {@link FieldGroup} instead, and each control that owns an input names it with `ariaLabel`.
+ * A chip is a `button`, so none of these may sit under a `<label>`: a click on it would press the
+ * first chip. Use `FieldGroup`.
  */
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useRef, useState } from "react";
+
+import { HELPER_CLASS, INPUT_CLASS, TextInput } from "@cove-extensions/ui-shared";
 
 import {
   availableOptions,
@@ -15,31 +14,19 @@ import {
   nextActiveIndex,
   suggestionOptions,
   type ValueOption,
-} from "./primitivesLogic";
-import { HELPER_CLASS, INPUT_CLASS, TextInput } from "./fields";
+} from "../lib/primitivesLogic";
 
 /**
- * Selectable chip styling. Host-compiled classes only - no arbitrary `[…]` values, because the
- * host's Tailwind JIT never scans this bundle.
- *
- * A color-free shape base plus two mutually exclusive color sets. Tailwind resolves two utilities
- * targeting the same property by their order in the generated stylesheet, not by the order in the
- * class attribute, and the host emits `.bg-card` / `.text-foreground` / `.border-border` after
- * `.bg-accent` / `.text-accent` / `.border-accent`. A selected state built by appending accent
- * utilities to a base carrying the card ones therefore loses every color conflict and renders as
- * unselected.
+ * Two sets of colours, and never both on one chip. Cove's stylesheet declares `.bg-card` after
+ * `.bg-accent`, so a chip with both reads as unselected, whatever the order in its class attribute.
  */
 const CHIP_BASE = "cursor-pointer rounded-lg border px-2 py-1 text-xs";
 
 const CHIP_UNSELECTED =
   "border-border bg-card text-foreground hover:border-accent/50 hover:text-accent";
 
-// Cove's own chip selected state is an accent tint, not the solid `bg-accent text-white` it uses
-// for segmented toggles. The tint carries selection on the background, a property the unselected
-// set's text and border utilities do not contest, so source order cannot hide it.
 const CHIP_SELECTED = "border-accent bg-accent/15 text-foreground";
 
-/** The full chip class for a selected/unselected chip - one color set, never both. */
 function chipClass(selected: boolean): string {
   return `${CHIP_BASE} ${selected ? CHIP_SELECTED : CHIP_UNSELECTED}`;
 }
@@ -54,8 +41,8 @@ export function Chip({
   children,
 }: {
   selected: boolean;
-  // A chip that picks a value reports its state to assistive technology. An action chip, which
-  // inserts or applies something, is a plain button even when it is tinted.
+  // For a chip that picks a value. A chip that inserts something has no pressed state, even when it
+  // is tinted.
   toggle?: boolean;
   onClick: () => void;
   disabled?: boolean;
@@ -77,22 +64,18 @@ export function Chip({
   );
 }
 
-/** The two entry-identity rules {@link TagListInput} chooses between. */
 const identity = (value: string) => value;
 
 const fold = (value: string) => value.toLowerCase();
 
 export interface SeparatorOption {
-  /** The separator as persisted, for example `", "`. */
   value: string;
-  /** The label, with any leading or trailing whitespace made visible so no chip reads as empty. */
+  /**
+   * Shows leading and trailing whitespace with a visible character, so that no chip looks empty.
+   */
   label: string;
 }
 
-/**
- * A quick-pick chip row of known separators plus a `Custom` chip, which reveals a mono
- * {@link TextInput} pre-filled with the saved value whenever that value matches no preset.
- */
 export function SeparatorChips({
   value,
   onChange,
@@ -104,7 +87,7 @@ export function SeparatorChips({
   onChange: (value: string) => void;
   options: readonly SeparatorOption[];
   customPlaceholder?: string;
-  // Names the custom input this row reveals; the heading above the row names the row, not the input.
+  // Names the custom input.
   ariaLabel?: string;
 }) {
   const isCustom = !options.some((o) => o.value === value);
@@ -152,10 +135,6 @@ export function SeparatorChips({
   );
 }
 
-/**
- * A two-option segmented control. The strip option binds `""`; the replace option reveals a mono
- * {@link TextInput} bound to the value, and focuses it when the value is empty.
- */
 export function SegmentedReplace({
   value,
   onChange,
@@ -173,13 +152,12 @@ export function SegmentedReplace({
   stripHelper?: string;
   replaceHelper?: string;
   inputPlaceholder?: string;
-  // Names the replacement input this control reveals; the heading above it names the whole control.
+  // Names the replacement input.
   ariaLabel?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  // Replace is a mode of its own, not `value !== ""`: choosing it on an empty value has to reveal
-  // the input, and clearing the field mid-edit must not collapse the control under the caret. Only a
-  // change to "" this control did not make - a load, a reset - returns it to strip mode.
+  // Choosing Replace on an empty value has to show the input, and clearing the input must not hide
+  // it. Only a value emptied from elsewhere, such as by a reset, goes back to Strip.
   const [mode, setMode] = useState(() => ({ seen: value, replace: value !== "" }));
   const current = mode.seen === value ? mode : { seen: value, replace: value !== "" };
   if (current !== mode) setMode(current);
@@ -191,11 +169,10 @@ export function SegmentedReplace({
   }
   function chooseReplace() {
     setMode({ seen: value, replace: true });
-    // The input is revealed by this render, so the focus waits for it to exist.
+    // The input exists only after this render.
     requestAnimationFrame(() => inputRef.current?.focus());
   }
-  // Recording what the field produced is the only way an empty field under the user's caret is told
-  // from a value emptied elsewhere: both reach this control as the same prop change.
+  // `seen` tells an input the user has just cleared from a value that was emptied elsewhere.
   function edit(next: string) {
     setMode({ seen: next, replace: true });
     onChange(next);
@@ -233,12 +210,7 @@ export function SegmentedReplace({
   );
 }
 
-/**
- * One entry of a list editor: a removable chip, carrying the ↑↓ pair where the list's order is the
- * user's. `name` is both what the chip reads and what its buttons are named after - the value
- * itself in a free-text list, the option's label where the stored value is an opaque id - so a
- * screen reader never announces three unlabelled buttons in a row.
- */
+/** `name` is the option's label where the stored value is an opaque id. */
 function ListChip({
   name,
   mono = false,
@@ -247,7 +219,7 @@ function ListChip({
 }: {
   name: string;
   mono?: boolean;
-  /** Omitted where the list has no order to change, which drops the ↑↓ pair. */
+  /** Omitted where the order has no meaning. */
   onMove?: (dir: -1 | 1) => void;
   onRemove: () => void;
 }) {
@@ -290,14 +262,7 @@ function ListChip({
   );
 }
 
-/**
- * A string-list editor: removable chips above an add-on-Enter input, with ↑↓ reordering under
- * `ordered`.
- *
- * `suggestions` turns the input into a combobox over that set. The set is never closed: free text
- * still commits, because a value outside the set is a legitimate entry the caller warns about
- * rather than refuses.
- */
+/** `suggestions` do not close the set: free text still commits, unless `onReject` refuses it. */
 export function TagListInput({
   values,
   onChange,
@@ -321,13 +286,12 @@ export function TagListInput({
 }) {
   const id = useId();
   const listId = `${id}-suggestions`;
-  // When two entries are the same entry. A suggestion set is a vocabulary its consumer resolves
-  // case-insensitively, so two spellings of one token are one token and a list holding both acts on
-  // it twice. A free-text list keeps exact match, where case is the user's own.
+  // The rename engine reads a token without regard to case, so two spellings of a suggestion are
+  // one entry. In a list of free text, case is the user's own.
   const sameEntry = suggestions === undefined ? identity : fold;
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
-  // Separate from focus, so Escape can put the list away without taking the caret out of the field.
+  // Separate from `focused`, so that Escape closes the list and leaves the caret in the field.
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(-1);
 
@@ -345,7 +309,7 @@ export function TagListInput({
 
   function addCurrent() {
     const v = (normalize ? normalize(query) : query).trim();
-    // Text the control will not take stays on screen for the user to correct.
+    // Refused text stays in the field for the user to correct.
     if (v.length === 0) return;
     if (onReject?.(v)) return;
     add(v);
@@ -436,16 +400,14 @@ export function TagListInput({
             id={listId}
             role="listbox"
             className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 list-none overflow-auto rounded-xl border border-border bg-card py-1 shadow-lg"
-            // The blur handler commits whatever the input holds, so without this a click would first
-            // blur (adding the half-typed query) and then add the option too.
+            // Blur commits the typed text, so without this a click on an option would add both.
             onMouseDown={(e) => {
               e.preventDefault();
             }}
           >
             {offered.map((option, i) => (
-              // The input owns the keyboard: it carries role="combobox" and handles ArrowDown,
-              // ArrowUp, Enter and Escape. An option has no tabIndex, so it never takes focus and a
-              // key handler on it could not fire. Hence the suppression rather than a listener.
+              // The input has the combobox role and handles the keys. An option never has the
+              // focus.
               <li // NOSONAR
                 key={option}
                 id={`${listId}-${i}`}
@@ -471,13 +433,8 @@ export function TagListInput({
 }
 
 /**
- * A toggle-chip multiselect over a fixed option set where order does not matter. Stores the option
- * values in the option set's order rather than click order, so two configurations with the same
- * members serialize identically.
- *
- * A stored value not in `options` is preserved rather than dropped: it renders as an extra removable
- * chip, and toggling a known option keeps it. Otherwise the first toggle would erase a value the
- * user cannot see.
+ * Stores the values in the order of `options`. A stored value that is not one of them stays, as an
+ * extra chip that the user can remove.
  */
 export function ChipMultiSelect({
   options,
@@ -489,7 +446,6 @@ export function ChipMultiSelect({
   onChange: (values: string[]) => void;
 }) {
   const optionValues = new Set(options.map((o) => o.value));
-  // Stored values outside the offered set - kept verbatim so a toggle never erases them.
   const extras = values.filter((v) => !optionValues.has(v));
 
   function toggle(value: string) {
@@ -539,11 +495,6 @@ export function ChipMultiSelect({
   );
 }
 
-/**
- * An ordered pick-to-add control over a fixed option set. The `<select>` offers only the not-yet
- * added options, so only a value from the set can ever be added, and the chosen values render as
- * ↑↓-reorderable removable chips in the user's order.
- */
 export function OrderedPickToAdd({
   options,
   values,
@@ -555,7 +506,7 @@ export function OrderedPickToAdd({
   values: string[];
   onChange: (values: string[]) => void;
   addPrompt: string;
-  // Names the add select; the heading above this control names the chips and the select together.
+  // Names the select.
   ariaLabel?: string;
 }) {
   const labelOf = (value: string) => options.find((o) => o.value === value)?.label ?? value;
@@ -583,8 +534,7 @@ export function OrderedPickToAdd({
       ) : null}
       {offerable.length > 0 ? (
         <select
-          // The value prop stays the empty sentinel, so the select returns to the prompt after each
-          // add rather than reading back the last pick.
+          // Always empty, so the select returns to its prompt after each add.
           value=""
           aria-label={ariaLabel}
           onChange={(e) => {

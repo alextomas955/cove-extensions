@@ -1,13 +1,3 @@
-/**
- * The full-screen "Dry run" modal: scans the whole library, then renders what the scan found with the
- * search and the status filter answered by the server. The footer "Rename N files" button calls the
- * same rename-trigger callback the panel-level "Rename all files" button calls - this modal never
- * talks to the rename-library endpoint through a separate code path.
- *
- * The modal enqueues its own scan and polls its own job. The parent supplies only `onClose`,
- * `onRenameAll` and whether a rename started elsewhere is in flight, so the footer button's disabled
- * and spinner state matches the panel-level button.
- */
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 
@@ -24,8 +14,7 @@ import { formatEta, progressPercent, type DryRunFilter } from "./dryRunLogic";
 const TITLE_ID = "rename-dry-run-title";
 const DESC_ID = "rename-dry-run-summary";
 
-// Keystrokes are held back this long before the search reaches the server, because each change starts
-// a fresh walk from the beginning of the library.
+// Each change starts a new walk from the beginning of the library.
 const SEARCH_DEBOUNCE_MS = 350;
 
 const SEGMENTS = [
@@ -43,35 +32,24 @@ export function DryRunModal({
   renaming,
   renameProgress,
 }: Readonly<{
-  /** The panel's current options, saved or not, so the scan previews unsaved edits. */
+  /** Saved or not, so that the scan previews unsaved edits. */
   options: RenamerOptions;
-  /**
-   * Whether the panel holds edits that are not saved. The rename runs the saved options, so a dry
-   * run of unsaved ones previews a different operation than the button below would perform.
-   */
+  /** The rename uses the saved options, so a dry run of unsaved ones previews another operation. */
   dirty: boolean;
   onClose: () => void;
-  /** The rename-trigger handler the panel-level button also calls. */
   onRenameAll: () => void;
-  /** True while a rename triggered from either entry point is in flight. */
+  /** True for a rename started here or on the page. */
   renaming: boolean;
-  /**
-   * Live rename-job progress from the panel's existing poll; absent before the first sample, which
-   * falls back to the button spinner. The modal starts no poller of its own for the rename job.
-   */
+  /** Null before the first sample. */
   renameProgress?: RenameProgress | null;
 }>) {
   const [filter, setFilter] = useState<DryRunFilter>(null);
   const [search, setSearch] = useState("");
-  // The debounced copy of `search` that actually reaches the server (see SEARCH_DEBOUNCE_MS).
   const [query, setQuery] = useState("");
-  // The options the scan was enqueued with, captured once at open. The row pages are planned with
-  // these too, so the rows and the summary always describe one dry run; re-reading `options` per page
-  // would let a later panel edit desynchronise the two.
+  // Kept from when the dialog opened, so that the rows and the summary describe one scan.
   const [scanOptions] = useState(options);
-  // The rows describe the settings the scan was enqueued with. The panel stays live behind this
-  // modal, so those settings can stop being the ones a rename would use while the rows still show
-  // them: Discard is the sharpest case, because it clears `dirty` without touching the rows.
+  // The page behind the dialog stays live. Discard, for one, clears `dirty` and leaves these rows
+  // as they were.
   const scanIsStale = JSON.stringify(scanOptions) !== JSON.stringify(options);
 
   const scan = useLibraryScan(scanOptions);
@@ -85,8 +63,7 @@ export function DryRunModal({
     };
   }, [search]);
 
-  // Counts come from the scan's aggregate, so the segment labels describe the whole scan and do not
-  // move when the filter changes or as rows load.
+  // From the scan's summary, so a count does not move with the filter or as rows load.
   const counts = scan.summary;
 
   return (
@@ -136,7 +113,6 @@ export function DryRunModal({
                 })}
               </div>
 
-              {/* Path search, answered by the server as each page is fetched. */}
               <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
                 <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                 <input
@@ -186,10 +162,8 @@ export function DryRunModal({
         </div>
       ) : null}
 
-      {/* The rename reads the saved settings, while this scan previewed whatever was on screen when
-          it opened. Starting a rename from rows that describe different settings runs an operation
-          nobody previewed - a kind excluded in these rows is renamed anyway. The panel-level button
-          refuses on the same terms. */}
+      {/* The rename uses the saved settings. Started from rows that show other settings, it would
+          rename files that nobody previewed. */}
       {dirty || scanIsStale ? (
         <p className="mt-6 text-sm text-amber-400">
           {dirty

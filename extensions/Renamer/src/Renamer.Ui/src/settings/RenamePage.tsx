@@ -1,9 +1,4 @@
-/**
- * The Renamer settings page. The host renders its tab with page layout and no card around it, so this
- * owns the whole canvas: a stack of titled cards, the undo footer and a sticky save bar. It holds only
- * cross-section glue: the template inputs a token chip inserts into, and the empty-sample advisory
- * from the live preview.
- */
+/** Cove gives this tab the whole page, with no card around it. */
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { Button, SaveBar, StatusText, Spinner, type SaveOutcome } from "@cove-extensions/ui-shared";
@@ -100,13 +95,12 @@ export function RenamePage() {
     useRenameLibrary(closeDryRun);
   const library = useLibraryPaths();
 
-  // Last-focused template input, so a token chip inserts at its caret.
   const filenameRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const activeTemplateRef = useRef<"filename" | "folder">("filename");
 
-  // Only while there is nothing to edit. A later read can fail with a document still in hand, and
-  // blanking the panel there takes the user's unsaved edits off screen.
+  // Only while there is nothing to edit: a later read can fail while the user has unsaved edits on
+  // screen.
   if (loadError && options === null) {
     return (
       <div className="space-y-3">
@@ -150,7 +144,6 @@ export function RenamePage() {
     }
   };
 
-  // Read off the debounced /preview-sample result already loaded, so the advisory costs no request.
   const emptySamples = (preview ?? [])
     .filter((r) => r.flags.includes("empty"))
     .map((r) => r.sampleLabel);
@@ -188,9 +181,7 @@ export function RenamePage() {
         </StatusText>
       ) : null}
 
-      {/* Every other panel renders as a full-width sibling below this grid, so the preview's sticky
-          containing block is that column's height, not the whole page. Standard grid-cols-3 and
-          col-span-2 only: the host stylesheet carries no arbitrary [..] values. */}
+      {/* The preview sticks within this grid, so the other panels sit outside it. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <FilenameSection
           library={library}
@@ -243,9 +234,9 @@ export function RenamePage() {
 
       <UndoSection />
 
-      {/* The bar and the dialog are at the same layer, and this one is the later sibling, so with
-          the dialog open the bar would paint over it. Recovery offers defaults in place of a
-          document the server could not read, so there is no edit for Discard to take back. */}
+      {/* The bar and the dialog have the same z-index and the bar comes later, so it would cover
+          the dialog. Defaults in place of unreadable settings are not an edit, so there is nothing
+          to discard. */}
       {dryRunOpen || saveBar === null ? null : (
         <SaveBar
           dirty={saveBar.kind !== "saved"}

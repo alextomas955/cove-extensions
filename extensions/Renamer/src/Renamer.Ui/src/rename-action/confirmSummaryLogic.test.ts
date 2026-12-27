@@ -1,5 +1,3 @@
-// The confirm shown before a selected-items rename touches disk: the counts and reasons a user
-// approves it against.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -27,8 +25,7 @@ function summary(overrides: Partial<PreviewSummary> = {}): PreviewSummary {
   };
 }
 
-// The figure a user reads before approving a cross-drive move. Every expectation below is the size
-// written out by hand from the byte count beside it, never computed from the module under test.
+// Written out by hand, and never computed with the module under test.
 const SIZE_CASES: readonly { bytes: number; reads: string }[] = [
   { bytes: 0, reads: "0 B" },
   { bytes: 512, reads: "512 B" },
@@ -55,7 +52,6 @@ ${text}`,
   });
 }
 
-// `undefined` is the call shape with no summary at all.
 const CONFIRM_LEVELS: readonly (ConfirmLevel | undefined)[] = [
   "light",
   "standard",
@@ -74,11 +70,8 @@ for (const level of CONFIRM_LEVELS) {
   });
 }
 
-// The aggregate field name the server spells for the in-flight overflow count, transcribed by hand from
-// the `InFlightPathOverflowCount` member of `PreviewSummary`, camel-cased by the response serializer.
-// Written out rather than imported, because the failure this guards is silent: a key spelled wrong reads
-// `undefined`, the `?? 0` fallback makes it zero, and the warning the user needed before approving a
-// rename simply never appears.
+// Written out by hand from `PreviewSummary`. A misspelled key reads `undefined`, and the warning
+// would never appear.
 const OVERFLOW_COUNT_WIRE_FIELD = "inFlightPathOverflowCount";
 
 test("a cross-drive batch whose temporary copies will not fit says so before the user approves", () => {
@@ -87,13 +80,10 @@ test("a cross-drive batch whose temporary copies will not fit says so before the
     summary({ [OVERFLOW_COUNT_WIRE_FIELD]: 3, confirmLevel: "standard" }),
   );
 
-  // The count, the glyph and a remedy the user can act on - never a path list, and never a character
-  // arithmetic the user cannot do anything with.
   assert.match(text, /⚠ 3 cannot be copied across drives/);
   assert.match(text, /Shorten the destination folder or the filename template/);
 });
 
-// With no summary the count is absent rather than zero, and must still read as no overflow.
 for (const [name, given] of [
   ["a zero count", summary()],
   ["no summary", undefined],
@@ -104,13 +94,9 @@ for (const [name, given] of [
   });
 }
 
-// The statuses a `/preview` item can actually carry, transcribed by hand from the `RenamerStatus`
-// members the planner emits (`Planner/RenamerPlanner.cs`) rather than from the whole wire union: the
-// rest are executor-only and are produced after this confirm has already been approved.
-//
-// Written out because the failure this guards is silent. Where a status is not counted, the headline the
-// user approves a rename against reads lower than the truth, and where it is the only reason anything
-// was skipped the explanation disappears from the dialog altogether.
+// Written out by hand from the statuses that `Planner/RenamerPlanner.cs` gives. The others come
+// only from the rename itself. A status that is not counted makes the number the user approves too
+// low.
 const PLANNER_SKIP_STATUSES = [
   "skipGated",
   "skipNotOrganized",
@@ -136,8 +122,6 @@ for (const status of PLANNER_SKIP_STATUSES) {
     );
 
     assert.equal(willRenameCount, 0);
-    // The count, inside a skip line. Silence here is the defect: the dialog would state a rename of
-    // nothing and give no reason at all.
     assert.match(text, /⚠ 3 skipped/);
   });
 }
@@ -147,14 +131,11 @@ test("every planner skip status is inside the headline count, mixed with a renam
   const { text, willRenameCount } = buildConfirmSummary(items, summary());
 
   assert.equal(willRenameCount, 1);
-  // One skip per planner status. A tally that omits any of them reads lower than this.
   assert.match(text, /⚠ 11 skipped/);
 });
 
 test("a status this bundle does not know is counted rather than dropped", () => {
-  // A status the running server grew after this bundle shipped. It earns no clause, because inventing
-  // copy for an unknown outcome would be a guess - but the number the user weighs a destructive
-  // operation against must still contain it.
+  // From a server newer than this bundle.
   const { text } = buildConfirmSummary(
     [RENAME_ITEM, skipped("skipSomethingNewTheServerGrew")],
     summary(),
@@ -172,7 +153,6 @@ test("a single-kind skip still collapses to the compact reason form", () => {
   assert.match(text, /⚠ 2 skipped \(an exclude rule matched\)\./);
 });
 
-// Each cause asks the user for something else, so each has its own words in both forms of the line.
 test.each([
   ["skipGated", "needs a required field"],
   ["skipNotOrganized", "not organized"],

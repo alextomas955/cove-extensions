@@ -1,11 +1,6 @@
 /**
- * The confirm gate before a bulk rename, registered as the `renamerSelected` action handler. The host
- * gives action handlers no dialog API, so the gate is `window.confirm`.
- *
- * Cancel, or a selection with nothing to rename, returns `{ cancelled: true }`, which the host
- * treats as no action. /renamer answers a bodyless 202, so there is nothing to read from it; any
- * failure of either request reaches the host's error alert rather than being reported as a rename
- * that started.
+ * Cove gives an action handler no dialog API, so the question is `window.confirm`. Cove shows the
+ * error when this throws.
  */
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 import { renamerPreview, renamerRenameSelected } from "../wire";
@@ -29,7 +24,6 @@ export async function renameSelected(
     return { cancelled: true };
   }
   if (willRenameCount === 0) {
-    // The user accepted an all-skipped summary; there is nothing to rename.
     return { cancelled: true };
   }
 

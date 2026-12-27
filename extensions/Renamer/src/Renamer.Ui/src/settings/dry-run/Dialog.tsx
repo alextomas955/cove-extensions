@@ -1,8 +1,4 @@
-/**
- * The Dry Run modal's shell: a wide panel with the shared overlay hook's dialog mode (focus trap,
- * Escape and backdrop-click cancel) suspended while an operation is `pending`. A short confirm uses
- * the host's `ConfirmDialog` instead, which is fixed at a narrow width.
- */
+/** Cove's `ConfirmDialog` has a fixed narrow width, too small for the rows of a dry run. */
 import { useCallback, useRef, type ReactNode } from "react";
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
@@ -15,7 +11,7 @@ export function Dialog({
 }: Readonly<{
   titleId: string;
   describedById?: string;
-  /** While true, Escape and a scrim click are suppressed, for an operation in flight. */
+  /** While true, Escape and a click on the backdrop do nothing. */
   pending?: boolean;
   onCancel: () => void;
   children: ReactNode;
@@ -26,9 +22,8 @@ export function Dialog({
     if (!pending) onCancel();
   }, [pending, onCancel]);
 
-  // closeOnOutsideClick is off because the scrim below keeps its own onClick (an element handler): a
-  // document-level outside-click would also fire when host chrome overlays the scrim. enabled tracks
-  // !pending so an in-flight operation suspends the cancels.
+  // The backdrop below has its own `onClick`. The hook listens on the whole document, so it would
+  // also close on a click on one of Cove's overlays.
   useOverlayKeys(panelRef, {
     nav: "dialog",
     onClose: requestCancel,
@@ -54,7 +49,6 @@ export function Dialog({
   );
 }
 
-/** Shared error box (matches Cove `ConfirmDialog`'s destructive error styling). */
 export function ErrorBox({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="rounded border border-red-700 bg-red-950/60 px-3 py-2 text-sm text-red-200">

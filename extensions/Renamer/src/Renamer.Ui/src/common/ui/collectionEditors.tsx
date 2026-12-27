@@ -1,17 +1,9 @@
-/**
- * The two controlled collection editors: a list of typed-object rows, and a key-to-value map.
- *
- * Neither holds the collection. What they do hold is which row is which, so a remove or a reorder
- * carries a row's DOM with it rather than leaving the node in place for the next row's data.
- */
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
-import { StatusText } from "./feedback";
-import { Button, VALUE_MONO_CLASS } from "./fields";
+import { Button, StatusText, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
-/** The row keys {@link ObjectArrayEditor} is using, and the list they were minted for. */
 interface RowIdentity {
   source: readonly unknown[];
   keys: number[];
@@ -19,19 +11,16 @@ interface RowIdentity {
 }
 
 /**
- * Keys for a list this editor has not seen before, taken from `from` onwards. A re-seed carries the
- * counter on rather than restarting at nought: a key repeating one the previous list still holds
- * would hand that row's node to whatever now sits at the repeated key's place.
+ * `from` continues the counter. A key that the old list still uses would hand that row's DOM node
+ * to another row.
  */
 function seedRowIdentity(rows: readonly unknown[], from: number): RowIdentity {
   return { source: rows, keys: rows.map((_, i) => from + i), nextKey: from + rows.length };
 }
 
 /**
- * The identity to render `rows` with: the one in hand where it still names this list, a fresh one
- * otherwise. A caller that rebuilds the array around unchanged rows each render - `rows={x ?? []}`
- * is enough - would otherwise re-seed on every render and lose the reorder, so the rows are
- * compared rather than the array holding them.
+ * Compares the rows and not the array, because a caller can build a new array around the same rows
+ * on every render.
  */
 function rowIdentityFor(identity: RowIdentity, rows: readonly unknown[]): RowIdentity {
   if (identity.source === rows) return identity;
@@ -41,12 +30,8 @@ function rowIdentityFor(identity: RowIdentity, rows: readonly unknown[]): RowIde
 }
 
 /**
- * Controlled add/remove/reorder editor for a list of typed-object rows. The caller supplies the row
- * layout through `renderRow`, which receives the row, its index and a typed patch callback; an edit
- * rebuilds the array and calls `onChange` rather than mutating `rows`.
- *
- * `rows` is expected back from `onChange` as the array this editor handed over, which is what tells
- * an edit here from a list arriving from elsewhere.
+ * The array given to `onChange` must come back as `rows`. A list of other rows gets new keys, and
+ * with them new DOM nodes.
  */
 export function ObjectArrayEditor<T>({
   rows,
@@ -63,13 +48,9 @@ export function ObjectArrayEditor<T>({
   addLabel: string;
   ordered?: boolean;
 }) {
-  // The rows are arbitrary typed objects with no id, and an edit rebuilds the row object, so
-  // neither the index nor the object reference is a stable key.
-  //
-  // The keys only mean anything against the list they were minted for, so they are held with it.
-  // Every edit below records the array it hands to `onChange`; anything else arriving as `rows` is a
-  // list this editor did not produce, so identity restarts. Reconciled in render rather than from an
-  // effect, which would let a key be read while it still names the previous list.
+  // A row has no id, and an edit rebuilds its object, so neither the index nor the object is a
+  // stable key. Reconciled during render, because an effect would first draw the new list with the
+  // old keys.
   const [identity, setIdentity] = useState(() => seedRowIdentity(rows, 0));
   const current = rowIdentityFor(identity, rows);
   if (current !== identity) setIdentity(current);
@@ -164,13 +145,7 @@ export function ObjectArrayEditor<T>({
   );
 }
 
-/**
- * Controlled key-to-value map editor: one row per existing entry plus a separate add row, with the
- * key and value controls supplied through render props.
- *
- * Adding a key already present is refused rather than overwriting the existing value. The pending
- * key and value are local draft state; only a successful add commits them through `onChange`.
- */
+/** Refuses a key that is already there, so an add never overwrites a value. */
 export function KeyValueMapEditor<TValue>({
   map,
   onChange,
@@ -182,8 +157,6 @@ export function KeyValueMapEditor<TValue>({
 }: {
   map: Record<string, TValue>;
   onChange: (map: Record<string, TValue>) => void;
-  // What the add row starts from, and what it returns to after a commit. Supplied rather than
-  // assumed, because a value is not always a string.
   emptyValue: TValue;
   renderKey: (
     draftKey: string,
@@ -191,17 +164,13 @@ export function KeyValueMapEditor<TValue>({
     existingKeys: readonly string[],
   ) => ReactNode;
   renderValue: (value: TValue, setValue: (value: TValue) => void) => ReactNode;
-  // How a committed row's key displays, for a key that is an opaque id. A nullish result falls back
-  // to the raw key: a renderer that cannot resolve an id must not blank the cell, which would leave
-  // the row unidentifiable and so unremovable.
+  // For a key that is an opaque id. A null result falls back to the raw key, so that the user can
+  // still tell the rows apart.
   renderKeyLabel?: (key: string) => ReactNode;
   addLabel: string;
 }) {
   const [draftKey, setDraftKey] = useState("");
-  // The draft holds undefined until the user edits it, so `emptyValue` is read when needed rather
-  // than copied at mount. Seeding the state with it would freeze the caller's first one: `useState`
-  // reads its argument on the first render only, so an `emptyValue` derived from data still being
-  // fetched would commit the placeholder the caller held before the fetch landed.
+  // Undefined until the user edits it, because `emptyValue` can change after the first render.
   const [draftValue, setDraftValue] = useState<TValue | undefined>(undefined);
   const pendingValue = draftValue ?? emptyValue;
   const entries = Object.entries(map);
@@ -217,7 +186,6 @@ export function KeyValueMapEditor<TValue>({
 
   function add() {
     const k = draftKey.trim();
-    // A duplicate add must not clobber the existing mapping.
     if (k.length === 0 || k in map) return;
     onChange({ ...map, [k]: pendingValue });
     setDraftKey("");
@@ -253,8 +221,7 @@ export function KeyValueMapEditor<TValue>({
           </button>
         </div>
       ))}
-      {/* Named after the button that commits it. Every committed row draws the same control pair,
-          so without a name nothing tells the draft controls from the first row's. */}
+      {/* Named after its button, to tell its controls from the first row's. */}
       <div
         role="group"
         aria-label={addLabel}
@@ -262,8 +229,7 @@ export function KeyValueMapEditor<TValue>({
       >
         <span className="min-w-0 max-w-xs flex-1">{renderKey(draftKey, setDraftKey, keys)}</span>
         <span className="min-w-0 flex-1">{renderValue(pendingValue, setDraftValue)}</span>
-        {/* Stands in for a committed row's remove button, so the add row's controls sit in the same
-            columns as the rows above. */}
+        {/* As wide as a row's remove button, so that the columns line up. */}
         <span className="w-4 shrink-0" />
       </div>
       <Button onClick={add} disabled={draftKey.trim().length === 0 || duplicate}>

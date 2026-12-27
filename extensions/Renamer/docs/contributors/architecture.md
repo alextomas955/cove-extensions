@@ -145,7 +145,10 @@ requests.
   leaves the page and returns.
 - `settings/dry-run/` is the **Dry run** dialog. A new status without a badge there fails the build.
 - `rename-action/` is **Rename selected**: it previews, asks, then starts the job.
-- `common/lib/` has the extension's ID and the setup of the generated API client.
+- `common/lib/` has the extension's ID, the labels for skipped files, the error handling of the generated
+  API client, and the logic behind the controls in `common/ui/`. The code that sends the client's
+  requests through Cove is in `shared/ui-shared/src/extensionRequest.ts`, at the repo root.
+- `common/ui/` has the chip controls and the list editors that the settings sections use.
 
 ## Safety invariants
 

@@ -4,21 +4,17 @@ import assert from "node:assert/strict";
 import { buildUndoFeedback, buildUndoStatus } from "./undoLogic";
 import type { LastBatchSummary, UndoResult } from "../wire";
 
-// The gap this fixture puts between a batch opening and expiring. It is test data, not a copy of
-// the server's retention window: the response states the expiry and nothing here computes it. Seven
-// days so the two moments fall in different years below, which is what makes the rendered date
-// readable as the expiry rather than the open timestamp.
+// Test data, not the server's retention window. Long enough for the two moments to fall in
+// different years below.
 const FIXTURE_WINDOW_MS = 604_800_000;
 
-// .NET ticks are 100ns since 0001-01-01; the offset to the Unix epoch in milliseconds.
+// .NET ticks are 100 ns since 0001-01-01.
 const TICKS_AT_EPOCH = 62135596800000 * 10000;
 
 function ticksFor(epochMs: number): number {
   return epochMs * 10000 + TICKS_AT_EPOCH;
 }
 
-// A batch that opened at `writtenMs`, with the three figures the server guarantees sum to `count`.
-// The expiry is supplied, as the response supplies it, rather than worked out from the open moment.
 function summary(
   writtenMs: number,
   counts: { count: number; remainingCount: number; unrestorableCount?: number },
@@ -36,7 +32,6 @@ function summary(
   };
 }
 
-// An undo response with every channel empty, so each case declares only what it is about.
 function undoResult(overrides: Partial<UndoResult>): UndoResult {
   return {
     undone: 0,
@@ -54,10 +49,10 @@ function error(reason: string) {
   return { fileId: 1, oldPath: "a.mp4", newPath: "b.mp4", reason };
 }
 
-// Written just before New Year, so the expiry lands in the following year whatever the locale.
+// Just before New Year, so that the expiry is in the next year in every locale.
 const WRITTEN_MS = Date.UTC(2026, 11, 30, 12, 0, 0);
 
-// The line without its trailing expiry clause, which is a locale-formatted date.
+// The last clause holds a date in the user's locale.
 function lineBeforeExpiry(line: string): string {
   const parts = line.split(" · ");
   return parts.slice(0, -1).join(" · ");
@@ -96,7 +91,6 @@ test("an untouched batch states its size, its age and its expiry date", () => {
   assert.equal(lineBeforeExpiry(status.line), "12 items renamed · just now");
   assert.equal(status.remaining, 12);
   assert.equal(status.expired, false);
-  // The date shown is the expiry, not the open timestamp: the two fall in different years here.
   assert.ok(expiryClause(status.line).startsWith("undo available until "));
   assert.ok(expiryClause(status.line).includes("2027"));
   assert.ok(!expiryClause(status.line).includes("2026"));
@@ -127,7 +121,7 @@ test.each([
   const status = buildUndoStatus(summary(WRITTEN_MS, counts), WRITTEN_MS);
   assert.ok(status);
   assert.equal(lineBeforeExpiry(status.line), line);
-  // The figure the confirm quotes is the outstanding work, never the size the batch started at.
+  // What is left, never what the batch started with.
   assert.equal(status.remaining, counts.remainingCount);
 });
 
@@ -160,7 +154,7 @@ test("past the window the line says so and the batch is marked expired", () => {
   assert.ok(status);
   assert.equal(status.expired, true);
   assert.equal(expiryClause(status.line), "undo expired");
-  // Still a line, never null: saying nothing would read as "there was never a rename".
+  // Null would read as if there was never a rename.
   assert.ok(status.line.includes("12 items renamed"));
 });
 
@@ -190,8 +184,7 @@ test("a clean undo reads as a success and counts the files it moved", () => {
 
 test.each([
   [
-    // Two sample entries describing three hundred files: a sentence built from the array's length
-    // would tell the user two files could not come back.
+    // Two samples for three hundred files.
     "a partial undo counts the problems from the totals, never from the samples",
     undoResult({
       undone: 500,
@@ -280,8 +273,7 @@ test("a stranded companion rides on a partial undo too", () => {
   );
 });
 
-// This fixture's expiry is nowhere near its open timestamp plus any window, so a panel that derived
-// the expiry instead of reading it would fail here.
+// Another distance from the opening than the other cases use, so that a computed expiry fails.
 test("the expiry shown is the one the response carried, not one worked out here", () => {
   const serverExpiryMs = WRITTEN_MS + 3 * 60 * 60 * 1000;
 
@@ -296,7 +288,6 @@ test("the expiry shown is the one the response carried, not one worked out here"
 });
 
 test("a batch the server says has already expired is expired, whatever its age", () => {
-  // Opened a moment ago, yet past its stated expiry: only the server's own moment decides.
   const status = buildUndoStatus(
     summary(WRITTEN_MS, { count: 4, remainingCount: 4 }, WRITTEN_MS - 1),
     WRITTEN_MS,

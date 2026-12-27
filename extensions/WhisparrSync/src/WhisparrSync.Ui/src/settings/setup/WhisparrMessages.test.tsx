@@ -4,7 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, type RouteAnswer } from "../../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { WhisparrMessages } from "./WhisparrMessages";
 
 function mount(answered: RouteAnswer<"GET", "whisparr-health">): void {

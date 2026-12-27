@@ -11,9 +11,8 @@ import {
   rowsFooterText,
 } from "./dryRunLogic";
 
-// A walk stopped part-way: some rows accumulated, a cursor still live, and the last page having added
-// nothing at all. `targetRows` is what the viewport and its prefetch window ask for at an unscrolled
-// open. Each case below flips exactly one field, so the field it flipped is what decided the answer.
+// A walk that stopped part way: a live cursor, and a last page that added nothing. Each case
+// changes one field.
 const STALLED_WALK = {
   loadedRows: 6,
   targetRows: 35,
@@ -23,7 +22,6 @@ const STALLED_WALK = {
 } as const;
 
 test.each([
-  // The end of the library is the one honest reason to stop short of the target.
   [
     "a walk whose cursor has gone null does not continue, however few rows it loaded",
     { hasMore: false },
@@ -76,10 +74,8 @@ test("formatEta renders seconds/minutes/hours, null when there's nothing to show
   assert.equal(formatEta(3700), "~1h left");
 });
 
-// The wire field name for the in-flight overflow flag, transcribed by hand from the
-// `InFlightPathOverflow` member of `PreviewItemView` and `ScanRow`, camel-cased by the response
-// serializer. Written out rather than read from the generated types, because a key spelled wrong
-// reads `undefined`, so the badge would never render and nothing would fail.
+// Written out by hand from `PreviewItemView` and `ScanRow`. A misspelled key reads `undefined`, and
+// the badge would never appear.
 const OVERFLOW_WIRE_FIELD = "inFlightPathOverflow";
 
 test("a row the server flagged earns the overflow label, and an unflagged row earns none", () => {
@@ -91,9 +87,7 @@ test("a row the server flagged earns the overflow label, and an unflagged row ea
 });
 
 test("a row that arrives without the overflow field reads as unflagged, not as flagged", () => {
-  // Both wire shapes declare the field, so this is the widened parameter type, not a server that
-  // omits it. An absent field is `undefined`, and treating that as truthy would put a red pill on
-  // every row of the dry-run table.
+  // `undefined` must not count as true, or every row would get a red badge.
   assert.equal(inFlightOverflowLabel({}), null);
   assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: undefined }), null);
 });

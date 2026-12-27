@@ -1,10 +1,4 @@
-/**
- * The live preview: a debounced POST to /preview-sample with the unsaved options. The engine renders
- * every name; the hook only fetches.
- *
- * Each options change aborts the request before it, and an answer to an aborted request is dropped.
- * A failed refresh keeps the last good preview and raises `previewError`.
- */
+/** A failed refresh keeps the last good preview. */
 import { useEffect, useState } from "react";
 import { type RenamerOptions } from "./options";
 import type { PreviewSampleResult } from "../wire";

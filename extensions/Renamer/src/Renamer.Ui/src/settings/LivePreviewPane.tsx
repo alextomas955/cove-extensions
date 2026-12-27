@@ -1,7 +1,4 @@
-/**
- * The sticky right-hand "Live preview" column. The inner card offsets its sticky top by the height
- * of Cove's own navbar, so it stays visible while the filename card scrolls.
- */
+/** The sticky offset clears Cove's own navbar. */
 import { PreviewCard } from "./PreviewCard";
 import type { PreviewSampleResult } from "../wire";
 import { StatusText, Spinner } from "@cove-extensions/ui-shared";
@@ -27,9 +24,8 @@ export function LivePreviewPane({ preview, previewError }: Readonly<LivePreviewP
           </div>
         ) : null}
         {preview == null && !previewError ? (
-          // The hook keeps the last good preview on a failed refresh, so a null preview beside a
-          // raised error is the first request having failed. Nothing further is in flight, and a
-          // spinner under the error line would promise a render that never arrives.
+          // A failed refresh keeps the last preview. So null beside an error means that the first
+          // request failed, and nothing is loading.
           <div className="flex items-center gap-2 text-sm text-secondary">
             <Spinner />
             Rendering preview…

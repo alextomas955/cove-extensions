@@ -6,10 +6,7 @@
  * `actionHandlers` key must equal the `handlerName` the matching action is registered under, by the
  * same rule.
  */
-import type { ExtensionAction } from "@cove/host/api/types";
-import type { ExtensionComponent } from "@cove/host/extensions/ExtensionComponentRegistry";
-import type { ExtensionRuntimeRegistration } from "@cove/host/extensions/ExtensionRuntimeReconciler";
-import type { ActionPayload } from "@cove-extensions/ui-shared";
+import type { ExtensionModule } from "@cove-extensions/ui-shared";
 
 // Imported for its effect: it registers the interceptor that turns a failed request from the
 // generated client into an ApiError carrying the status, which every error branch reads.
@@ -32,17 +29,6 @@ import {
 import { WhisparrSceneTab } from "./scene/WhisparrSceneTab";
 import { sceneBatchSelected } from "./scene/sceneBatch";
 import { WhisparrDashboardWidget } from "./settings/WhisparrDashboardWidget";
-
-/**
- * What the host loader reads off an extension bundle, as the host declares it. Naming what this one
- * registers narrows both maps: a non-function value is what the loader answers with a TypeError that
- * fails the whole bundle. The payload is the one part Cove does not state; what a bulk action is
- * handed is `ActionPayload`.
- */
-type ExtensionModule = ExtensionRuntimeRegistration<
-  ExtensionComponent,
-  (action: ExtensionAction, payload: ActionPayload) => unknown
->;
 
 export default {
   components: {

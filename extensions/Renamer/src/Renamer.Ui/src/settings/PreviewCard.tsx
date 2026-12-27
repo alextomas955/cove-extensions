@@ -15,8 +15,6 @@ const MESSAGES: Record<PreviewSampleWarning, (sample: PreviewSampleResult) => st
 export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }>) {
   const labelId = useId();
   return (
-    // Named by the sample it previews, so one card among several is addressable by which kind it
-    // shows rather than by where it sits.
     <div
       role="group"
       aria-labelledby={labelId}

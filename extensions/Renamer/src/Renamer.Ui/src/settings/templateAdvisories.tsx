@@ -1,7 +1,4 @@
-/**
- * The inline template and token advisories the settings sections share. They never block Save,
- * remove a value, or reach the persisted shape.
- */
+/** These never block a save. */
 import { AlertTriangle } from "lucide-react";
 
 import { bracesBalanced, unknownTokens, suggestFor, isKnownToken } from "./templateLogic";
@@ -31,7 +28,7 @@ export function TemplateAdvisories({
   return <AdvisoryLines lines={lines} />;
 }
 
-/** Invalid-token flagging for the fields that store a bare token name, without its `$`. */
+/** For the fields that store a token name without its `$`. */
 export function TokenAdvisory({ values }: Readonly<{ values: string[] }>) {
   const lines: string[] = [];
   for (const value of values) {

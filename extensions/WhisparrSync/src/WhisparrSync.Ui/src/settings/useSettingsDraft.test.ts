@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
-import { callsTo, errorAnswer, hostCalls, onRoute, TRUNCATED_ANSWER } from "../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { callsTo, errorAnswer, hostCalls, onRoute, truncatedAnswer } from "../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   callbackView,
   CONNECTED,
@@ -521,7 +521,7 @@ test("a setting saved elsewhere is not put back by a save of another one", async
 
 test("a connection test whose reply could not be read is a failed test", async () => {
   const hook = await mount();
-  onRoute("POST", "connection/test", TRUNCATED_ANSWER);
+  onRoute("POST", "connection/test", truncatedAnswer());
 
   act(() => {
     hook.result.current.test();

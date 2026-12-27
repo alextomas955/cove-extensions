@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
-// The seam every request in the bundle goes through: the generated client calls one `fetch` with a
-// built Request, and the host takes a path and an init. Each case drives a real generated operation
-// so the adapter is exercised by the thing that will call it.
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 
-const host = vi.hoisted(() => ({
-  calls: [] as { path: string; init: RequestInit }[],
-  reply: null as Response | null,
-  // Set to fail the request before any reply, the way a dropped connection or an abort does.
-  rejectWith: null as Error | null,
-}));
+const host = vi.hoisted(() => {
+  // The setup file has already loaded the client over the scripted Cove. This suite loads it again
+  // over the mock below.
+  vi.resetModules();
+  return {
+    calls: [] as { path: string; init: RequestInit }[],
+    reply: null as Response | null,
+    rejectWith: null as Error | null,
+  };
+});
 
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string, init: RequestInit) => {
@@ -23,7 +24,6 @@ const { renamerGetJobStatus, renamerSaveOptions, renamerUndo } = await import(".
 const { ApiError, isRefusal } = await import("@cove-extensions/ui-shared/extensionRequest");
 await import("./wireErrors");
 
-// Drive one real generated operation and hand back whatever it failed with.
 function failureOf(call: Promise<unknown>): Promise<unknown> {
   return call.then(
     () => null,
@@ -50,8 +50,6 @@ test("a request reaches the host as a same-origin path, with no origin in front 
   await renamerGetJobStatus({ path: { jobId: "j1" } });
 
   expect(host.calls).toHaveLength(1);
-  // The client builds an absolute url against the document origin; extensionFetch refuses anything
-  // outside /api/, so what it is handed must start there.
   expect(host.calls[0].path).toBe("/api/extensions/com.alextomas955.renamer/job-status/j1");
   expect(host.calls[0].init.method).toBe("GET");
 });
@@ -97,13 +95,11 @@ test("a problem body reaches the reader as its detail, not as the envelope", asy
     (e: unknown) => e,
   );
 
-  // The sentence the server wrote for a reader, and nothing else from the envelope.
   expect(errorText(err)).toBe("409 A one-time conversion of the stored settings has not run yet.");
 });
 
-// Cove's own authorization middleware refuses a request before the extension is reached, and writes
-// plain JSON with none of RFC 9457's members. The body is copied from the host's middleware, which is
-// where this shape is decided; the wire document declares it beside the problem one.
+// Cove's authorization refuses a request before the extension is reached, and writes plain JSON
+// with no RFC 9457 member.
 test("a refusal the host wrote reads as its message, not as the JSON around it", async () => {
   const { errorText } = await import("@cove-extensions/ui-shared/extensionRequest");
   host.reply = new Response(
@@ -125,9 +121,8 @@ test("a route answering something other than a problem still reads as what it se
   expect(errorText(err)).toBe("502 upstream exploded");
 });
 
-// The one the client cannot tell apart on its own: it runs the whole request in a single `try`, so
-// a body that will not parse surfaces beside the 200 the server already sent. Nothing downstream
-// could recover the difference, so the boundary has to keep it.
+// The client throws for a body that will not parse as it does for a refusal, although the server
+// answered 200.
 test("a 2xx reply the client could not read is not an answer the server gave", async () => {
   host.reply = new Response("{ not json", {
     status: 200,
@@ -140,8 +135,6 @@ test("a 2xx reply the client could not read is not an answer the server gave", a
     ApiError,
   );
   expect(isRefusal(err), "an unreadable 200 read as a refusal").toBe(false);
-  // Says a reply came back and could not be read, which is the one fact that separates this from a
-  // request that never arrived, and keeps the parser's own reason.
   expect((err as Error).message).toContain("reply could not be read");
   expect((err as Error).message).toMatch(/JSON/);
 });
@@ -151,8 +144,6 @@ test("a server that failed while working is not a refusal", async () => {
 
   const err = await failureOf(renamerUndo({ throwOnError: true }));
 
-  // Still an ApiError: the status is real and a reader is shown it. It is the claim that the work
-  // did not begin that a 500 cannot support.
   expect(err).toBeInstanceOf(ApiError);
   expect((err as InstanceType<typeof ApiError>).status).toBe(500);
   expect(isRefusal(err), "a 500 read as a refusal").toBe(false);

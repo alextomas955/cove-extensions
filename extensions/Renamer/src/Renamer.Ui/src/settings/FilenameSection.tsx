@@ -1,12 +1,9 @@
-/**
- * The "Filename & folder" card. It owns the `col-span-2` grid cell, so the card sits beside the
- * sticky live-preview column.
- */
 import type { SetOption } from "./useRenamerOptions";
 import type { Ref, RefObject } from "react";
 
 import { type RenamerOptions, type LibraryPathsState } from "./options";
-import { Field, TextInput, SectionCard, CardSection, Chip } from "@cove-extensions/ui-shared";
+import { Field, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
+import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
 import { PerKindRows } from "./PerKindRows";
 import { TokenLegend } from "./TokenLegend";
@@ -45,7 +42,6 @@ interface FilenameSectionProps {
   folderRef: Ref<HTMLInputElement>;
   activeTemplateRef: RefObject<"filename" | "folder">;
   emptySamples: string[];
-  /** Cove's library paths, so the default destination offers them as choices. */
   library: LibraryPathsState;
 }
 

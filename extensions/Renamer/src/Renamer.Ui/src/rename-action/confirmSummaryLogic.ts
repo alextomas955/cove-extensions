@@ -1,8 +1,3 @@
-/**
- * The window.confirm summary a real-selection `/preview` is worded into. The warning taxonomy comes
- * from each item's `status` plus the additive `suffixed` and `sanitized` flags the planner sets.
- */
-
 import { basename } from "../common/lib/pathLogic";
 import { STATUS_LABELS } from "../common/lib/statusLabelsLogic";
 import type { ConfirmLevel, PreviewItemView, PreviewSummary } from "../wire";
@@ -18,15 +13,13 @@ function formatSize(bytes: number): string {
     value /= 1024;
     unit += 1;
   }
-  // Bytes are whole. Above that, one decimal below 10 so a 1.5 GB move doesn't read as "2 GB", and
-  // whole numbers above, where a tenth is noise next to the count it sits beside.
+  // One decimal below 10, so that a 1.5 GB move does not read as 2 GB.
   if (unit === 0) return `${Math.round(value)} ${SIZE_UNITS[unit]}`;
   return value >= 10
     ? `${Math.round(value)} ${SIZE_UNITS[unit]}`
     : `${value.toFixed(1)} ${SIZE_UNITS[unit]}`;
 }
 
-/** One blast-radius line per cross-volume pair. A same-drive batch has no `volumePairs`. */
 function buildBlastLines(summary?: PreviewSummary): string[] {
   return (summary?.volumePairs ?? []).map(
     (p) =>
@@ -60,16 +53,15 @@ interface SkipTally {
 
 function tallySkips(items: PreviewItemView[]): SkipTally {
   const tally = new Map<string, number>();
-  // A status the server grew after this bundle shipped has no label. It is still counted, because the
-  // user approves a rename on this number.
+  // A status from a server newer than this bundle has no label. It still counts, because the user
+  // approves the rename on this number.
   let unclassified = 0;
   for (const { status } of items) {
     if (status === "rename" || status === "move" || status === "noOp") continue;
     if (status in STATUS_LABELS) tally.set(status, (tally.get(status) ?? 0) + 1);
     else unclassified += 1;
   }
-  // Read in the labels' declaration order, never the tally's - that one follows the order the items
-  // happened to arrive in, which would let the same selection word its sentence differently twice.
+  // In the order of the labels, so that the same selection always gives the same sentence.
   const kinds = Object.entries(STATUS_LABELS).flatMap(([status, label]) => {
     const count = tally.get(status) ?? 0;
     return count > 0 ? [{ reason: label.charAt(0).toLowerCase() + label.slice(1), count }] : [];
@@ -93,9 +85,8 @@ function warningLines(
   summary?: PreviewSummary,
 ): string[] {
   const lines: string[] = [];
-  // First, and phrased as a failure rather than an advisory: this is the one line describing files
-  // the executor will not be able to move at all. An aggregate count, never a list of paths - a
-  // selection reaches library size, and this text goes into a native confirm box that cannot scroll.
+  // First, because these files cannot be moved at all. A count and not a list, because a selection
+  // can be the whole library and this dialog does not scroll.
   const inFlightOverflow = summary?.inFlightPathOverflowCount ?? 0;
   if (inFlightOverflow > 0) {
     const them = inFlightOverflow === 1 ? "it" : "them";
@@ -115,10 +106,7 @@ function warningLines(
   return lines;
 }
 
-/**
- * The text for the window.confirm gate shown before a bulk rename runs, and the count of items that
- * will actually change. A zero count still returns text, and the handler cancels even on OK.
- */
+/** A count of zero still returns text, and the handler then cancels even when the user accepts. */
 export function buildConfirmSummary(
   items: PreviewItemView[],
   summary?: PreviewSummary,

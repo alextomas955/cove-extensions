@@ -1,9 +1,3 @@
-/**
- * Per-row status pill. Which pills a row earns is warningBadgeLogic.ts's decision.
- *
- * Colour is never the only signal: an amber or red badge leads with an `AlertTriangle` glyph and
- * always carries text.
- */
 import { AlertTriangle } from "lucide-react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 

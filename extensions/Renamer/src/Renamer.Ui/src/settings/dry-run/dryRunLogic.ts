@@ -1,11 +1,10 @@
 import type { RenamerFileKind, ScanBucketKind } from "../../wire";
 
-/** Which rows the table shows; null is all of them. */
+/** Null is every row. */
 export type DryRunFilter = ScanBucketKind | null;
 
 interface WalkProgress {
   readonly loadedRows: number;
-  /** How many rows the viewport and its prefetch window want loaded. */
   readonly targetRows: number;
   readonly hasMore: boolean;
   readonly loading: boolean;
@@ -13,10 +12,9 @@ interface WalkProgress {
 }
 
 /**
- * Whether the row walk should ask for another page. It reads the cursor, never the last page's row
- * count: the server budgets entities examined per request, so an empty page with a live cursor is a
- * normal answer over a sparse filter. A failed page stops the walk, or it would be reissued without
- * end; the user retries by hand.
+ * Reads the cursor and not the last page's row count: the server limits how many entities it
+ * examines per request, so an empty page with a cursor is normal. A failed page stops the walk, or
+ * it would be requested again without end.
  */
 export function shouldContinueWalk(progress: WalkProgress): boolean {
   return (
@@ -35,17 +33,16 @@ export function inFlightOverflowLabel(item: { inFlightPathOverflow?: boolean }):
 
 interface RowsFooter {
   readonly loaded: number;
-  /** How many rows the scan counted in this bucket. */
   readonly total: number;
   readonly searching: boolean;
   readonly complete: boolean;
-  /** Library items the walk has read, including windows that matched nothing. */
+  /** Includes the pages that matched nothing. */
   readonly examined: number;
 }
 
 /**
- * The footer's sentence. A finished walk states the rows it loaded, because a library edited since the
- * scan can yield more than the scan counted. An unfinished walk never reads as complete.
+ * A finished walk states the rows it loaded, because a library that changed since the scan can give
+ * more rows than the scan counted.
  */
 export function rowsFooterText(footer: RowsFooter): string {
   const { loaded, total, searching, complete, examined } = footer;
@@ -53,10 +50,9 @@ export function rowsFooterText(footer: RowsFooter): string {
     const noun = loaded === 1 ? "row" : "rows";
     return `All ${loaded} ${searching ? "matching " : ""}${noun}, in scan order`;
   }
-  // A search has no known total until the walk ends, and a loaded count past the total means the
-  // library grew under the walk, so neither states a denominator.
+  // A search has no known total until the walk ends, and a library that grew can load more rows
+  // than the total.
   const denominatorKnown = !searching && loaded <= total;
-  // Whichever figure the clause ends on decides the plural.
   const lastFigure = denominatorKnown ? total : loaded;
   const noun = lastFigure === 1 ? "row" : "rows";
   const qualifier = searching ? "matching " : "";
@@ -66,7 +62,7 @@ export function rowsFooterText(footer: RowsFooter): string {
   return `${counted}, in scan order (by type, then by item). Checked ${examined} items so far…`;
 }
 
-/** Cove's detail-route segment for each kind. */
+/** Cove's detail-page path for each kind. */
 const KIND_SEGMENT: Record<RenamerFileKind, string> = {
   video: "video",
   image: "image",
@@ -90,7 +86,7 @@ export function progressPercent(raw: number | undefined | null): number {
   return Math.round(clampProgress(raw) * 100);
 }
 
-/** The scan job holds progress at 0.99 until its result is written. */
+/** The scan holds its progress at 0.99 until its result is stored. */
 export function isFinalizing(raw: number | undefined | null): boolean {
   const p = clampProgress(raw);
   return p >= 0.99 && p < 1;
@@ -105,10 +101,8 @@ export function formatEta(seconds: number | undefined | null): string | null {
 }
 
 /**
- * The identity of one walk over the dry run's rows. A different query or bucket is a different walk,
- * because the server re-plans from the start of the library for it, so the rows loaded under the old
- * pair are dropped. The query is trimmed and lower-cased to match the server's own normalization, so
- * a stray space or a case flip does not throw away rows the same request would return.
+ * A new query or bucket is a new walk. The query is normalized as the server does it, so a stray
+ * space or a change of case keeps the loaded rows.
  */
 export function walkKey(query: string, bucket: DryRunFilter): string {
   return `${bucket ?? "all"} ${query.trim().toLowerCase()}`;

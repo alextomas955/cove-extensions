@@ -66,8 +66,6 @@ test("a save in flight announces itself busy and neither control can be pressed"
   expect(saves).toBe(0);
 });
 
-// A page can offer a save with no edit behind it, such as defaults standing in for stored settings
-// it could not read. Nothing on the page can be taken back, so only Save is offered.
 test("a page with nothing to take back offers Save alone", () => {
   const { container: host } = render(bar({ canDiscard: false }));
 
@@ -103,7 +101,6 @@ test("each control reports the press it took", async () => {
   expect([discards, saves]).toEqual([1, 1]);
 });
 
-// A failed save leaves the draft in the form, so the bar is dirty and still has to say why.
 test("a failed save states the reason", () => {
   const { container: host } = render(
     bar({ outcome: { kind: "failed", message: "Cove could not save: 500 boom" } }),
@@ -130,7 +127,6 @@ test("an edit after a save that landed replaces that report with the unsaved sum
   expect(host.textContent).not.toContain("Saved.");
 });
 
-// Each state has its own sentence, so the dot repeats what is already written beside it.
 test("the three states read differently with no colour read", () => {
   const { container: unsaved } = render(bar({ dirty: true }));
   const { container: saved } = render(
@@ -145,8 +141,7 @@ test("the three states read differently with no colour read", () => {
   for (const sentence of sentences) expect(sentence).not.toBe("");
 });
 
-// A live region announces only text inserted after it is mounted, so it has to be there, empty,
-// before the save answers.
+// A live region announces only text inserted after it is mounted.
 test("the outcome region is present and silent before a save answers", () => {
   const { container: host } = render(bar({ dirty: true }));
 
@@ -171,7 +166,6 @@ test("a save that landed is written into the outcome region", () => {
   expect(host.querySelector('[role="status"]')?.textContent).toBe("Saved.");
 });
 
-// What the save left out is not in the form any more, so there is nothing to save or take back.
 test("a save that landed in part says what it left out, offers no control, and gives way to an edit", () => {
   const outcome: SaveOutcome = { kind: "partlySaved", message: "The profile was not saved." };
   const { container: reported } = render(bar({ dirty: false, outcome }));

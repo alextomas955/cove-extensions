@@ -4,7 +4,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { jobStatus } from "./testAnswers";
 import { callsTo, errorAnswer, onRoute } from "./testHost";
-import { createTestQueryClient } from "./testQueryClient";
+import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { followRunOptions, pollDelayMs } from "./runCompletion";
 
 beforeEach(() => {

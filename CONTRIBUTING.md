@@ -46,8 +46,7 @@ commands.
 3. `CoveExtensions.slnx`: add the extension project and its test project.
 4. `extensions/catalog.json`: add an entry. The other entries show the fields. Every other path follows
    from the name and the id, so keep the layout you copied.
-5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
-   `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
+5. If it has a UI, give every route a `.WithName()` that starts with the extension's name.
 6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
 7. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.

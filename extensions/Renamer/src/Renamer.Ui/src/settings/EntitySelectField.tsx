@@ -1,19 +1,11 @@
 /**
- * The one adapter over the host's entity multi-selector. Every selector instance in the settings
- * panel is reached through here, because two of its props must not vary between them.
+ * The one place that draws Cove's entity multi-selector.
  *
- * The create affordance stays off. The host control otherwise offers an inline "create" row that
- * writes a real entity into the user's library, a surprising write from a screen that only
- * configures rules over the library the user already has. Locking it at one declaration site is what
- * this component is for: omitting the prop is silent at the instance that forgets.
+ * Cove's create row is on by default. It is turned off here, because it would add a real entity to
+ * the library from a settings page.
  *
- * The input class is the shared one, imported and never retyped, so an embedded host control matches
- * every other input in the panel.
- *
- * The wrapper is a `FieldGroup`, not a label element. The host draws each chip's Remove button ahead
- * of its input, so a label around it would name that button and a click on the heading would remove
- * a chip. The label also goes to the search input directly, because a group's name does not reach a
- * textbox nested inside it.
+ * A `FieldGroup` and not a label: the selector draws each chip's Remove button before its input, so
+ * a click on a label would remove a chip.
  */
 import { EntityReferenceMultiSelector, type EntityReferenceType } from "@cove/runtime/components";
 
@@ -33,11 +25,9 @@ export function EntitySelectField({
   entityType: EntityReferenceType;
   label: string;
   labelStyle?: "micro" | "group";
-  /** The stored stable ids. Controlled: persistence stays with the panel. */
   values: number[];
   onChange: (values: number[]) => void;
   placeholder?: string;
-  /** Ids to keep out of the results, e.g. entities that already key a rule elsewhere. */
   excludeIds?: Iterable<number>;
 }>) {
   const declared: SelectorProps = {

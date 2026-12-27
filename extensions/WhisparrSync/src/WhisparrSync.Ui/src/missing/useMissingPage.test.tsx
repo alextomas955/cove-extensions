@@ -12,7 +12,7 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
 import {

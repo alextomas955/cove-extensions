@@ -10,7 +10,7 @@ import {
   onRoute,
   type RouteAnswer,
 } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   permissionDenial,
   SETUP_READY,
