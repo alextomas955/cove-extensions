@@ -1,7 +1,7 @@
 // @ts-check
 // What the scene tab takes from the Cove page around it: the colours of the theme Cove injects at
-// runtime, and the queue that puts another video under the open tab. The tab's own requests are
-// answered here, so no Whisparr is started.
+// runtime, the width it leaves for a long name, and the queue that puts another video under the open
+// tab. The tab's own requests are answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -24,6 +24,13 @@ const THEME_STORAGE_KEY = "cove-active-theme";
 
 // WCAG 2.2 AA for text below 18.66px bold or 24px regular.
 const AA_TEXT_CONTRAST = 4.5;
+
+const LONG_PROFILE_NAME =
+  "A quality profile a reader named at length, far wider than the narrowest page offered";
+const LONG_CUTOFF_NAME =
+  "A quality group a reader named at length, far wider than the narrowest page offered";
+
+const NARROW_VIEWPORT = { width: 360, height: 740 };
 
 /**
  * The contrast of `element`'s text against its own fill, which the premise needs to be opaque.
@@ -94,6 +101,37 @@ for (const theme of THEMES) {
     expect(ratio).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
   });
 }
+
+test("a long name truncates inside its block on a narrow page", async ({ page, baseUrl, api }) => {
+  const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
+    sceneDetail({ qualityProfileName: LONG_PROFILE_NAME, cutoffName: LONG_CUTOFF_NAME }),
+  );
+
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await visit(page, baseUrl, `/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
+  await whisparrTab(page).click();
+
+  for (const name of [LONG_PROFILE_NAME, LONG_CUTOFF_NAME]) {
+    const value = page.getByTitle(name, { exact: true });
+    await expect(value).toHaveText(name);
+    const layout = await value.evaluate((element) => {
+      const block = /** @type {Element} */ (element.closest("dl"));
+      const column = /** @type {Element} */ (block.closest("section"));
+      return {
+        truncated: element.scrollWidth > element.clientWidth,
+        blockOverflow: block.scrollWidth - block.clientWidth,
+        pastColumn: block.getBoundingClientRect().right > column.getBoundingClientRect().right,
+      };
+    });
+    expect(layout, `the layout around "${name}"`).toEqual({
+      truncated: true,
+      blockOverflow: 0,
+      pastColumn: false,
+    });
+  }
+});
 
 // Cove keeps the tab open and gives it another video, so nothing of the page is built again.
 test("a press still in flight is not shown on the next video, and the first video is read again once it is answered", async ({

@@ -18,8 +18,8 @@ export { createApiClient };
  * down after the test. The caller names it, so a spec that already has an `isolatedHarness` can
  * mount this under a name of its own.
  *
- * Use it for a test that changes a global extension setting, or the extension's installed state. The
- * worker-scoped `harness` is shared, so such a change leaks into every other test in that worker and
+ * Use it for a test that uninstalls the extension or leaves a global setting changed. The
+ * worker-scoped `harness` is shared, so such a change leaks into every later test in that worker and
  * silently alters its behaviour. This costs a container boot per test.
  *
  * `env` reaches the compose invocation, so it can set any variable docker-compose.yml substitutes -
@@ -88,9 +88,8 @@ export const test = base.extend({
       const harness = await startHarness();
       try {
         harness.owner = await harness.bootstrapOwner();
-        // Installed once per worker, because the install restarts Cove and is nothing a test can
-        // undo on its own. A spec that adds, removes or toggles an install takes
-        // `isolatedHarnessFixtures` and a container of its own instead.
+        // A spec that adds or removes an install takes `isolatedHarnessFixtures` and a container of its
+        // own instead.
         if (extension) {
           await harness.installExtension(extension);
         }

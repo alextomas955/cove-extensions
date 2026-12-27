@@ -30,13 +30,6 @@ const FILE_NOTICE_TITLE = "Whisparr does not have your file";
 // The run's own summary counts the file it linked.
 const LINK_RESULT = /\blinked\b/;
 
-const LONG_PROFILE_NAME =
-  "A quality profile a reader named at length, far wider than the narrowest page offered";
-const LONG_CUTOFF_GROUP_NAME =
-  "A quality group a reader named at length, far wider than the narrowest page offered";
-
-const NARROW_VIEWPORT = { width: 360, height: 740 };
-
 const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 const LINK_RUN_BUDGET_MS = 60_000;
@@ -78,27 +71,6 @@ async function expectState(page, api, remoteId, state) {
     page.getByText(state, { exact: true }),
     `the instance answers "${state}" and the tab does not read it`,
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
-}
-
-/**
- * Puts a quality profile on the instance under the two long names and answers with its id. Its cutoff
- * is a quality group, because a single quality has a fixed name. It allows upgrades, because the tab
- * names a cutoff only then.
- */
-async function seedLongNamedProfile(api) {
-  const { id: _, ...template } = (await api.get("/api/v5/qualityprofile")).json[0];
-  const group = template.items.find((item) => item.items?.length > 0);
-  const made = await api.post("/api/v5/qualityprofile", {
-    ...template,
-    name: LONG_PROFILE_NAME,
-    upgradeAllowed: true,
-    cutoff: group.id,
-    items: template.items.map((item) =>
-      item === group ? { ...item, name: LONG_CUTOFF_GROUP_NAME, allowed: true } : item,
-    ),
-  });
-  expect(made.status, `the instance refused the profile: ${made.text}`).toBe(201);
-  return made.json.id;
 }
 
 /** The member paths at which two resources differ. */
@@ -145,43 +117,6 @@ async function occupyDiskQueue(whisparr) {
 }
 
 test.describe("scene tab", () => {
-  test("states what Whisparr holds, and a long name truncates inside its block", async ({
-    page,
-    baseUrl,
-    connected,
-  }) => {
-    const { api: coveApi, instance, whisparr } = connected;
-    const scene = await seedScene(coveApi, "Held", {
-      whisparr,
-      monitored: true,
-      qualityProfileId: await seedLongNamedProfile(instance),
-    });
-
-    await page.setViewportSize(NARROW_VIEWPORT);
-    await openSceneTab(page, baseUrl, scene.id);
-    await expectState(page, instance, scene.remoteId, MONITORED);
-
-    for (const name of [LONG_PROFILE_NAME, LONG_CUTOFF_GROUP_NAME]) {
-      const value = page.getByTitle(name, { exact: true });
-      await expect(value).toHaveText(name);
-      const layout = await value.evaluate((el) => {
-        const block = el.closest("dl");
-        return {
-          truncated: el.scrollWidth > el.clientWidth,
-          blockOverflow: block.scrollWidth - block.clientWidth,
-          pastColumn:
-            block.getBoundingClientRect().right >
-            block.closest("section").getBoundingClientRect().right,
-        };
-      });
-      expect(layout, `the layout around "${name}"`).toEqual({
-        truncated: true,
-        blockOverflow: 0,
-        pastColumn: false,
-      });
-    }
-  });
-
   test("add, monitor, search, unmonitor and exclude act on the instance", async ({
     page,
     baseUrl,
@@ -203,6 +138,10 @@ test.describe("scene tab", () => {
     const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });
     await openSceneTab(page, baseUrl, id);
     await expectState(page, instance, remoteId, UNMONITORED);
+    const { qualityProfileId } = await sceneResource(instance, remoteId);
+    const profile = await instance.get(`/api/v5/qualityprofile/${String(qualityProfileId)}`);
+    expect(profile.status, `the instance answered: ${profile.text}`).toBe(200);
+    await expect(page.getByTitle(profile.json.name, { exact: true })).toBeVisible();
 
     await test.step("monitor, which leaves every other field alone", async () => {
       const before = await sceneResource(instance, remoteId);

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DockerComposeEnvironment, getContainerRuntimeClient, Wait } from "testcontainers";
 import { createSharedVolume } from "./shared-volume.mjs";
-import { installViaContainerCopy } from "./install-extension.mjs";
+import { installFromZip } from "./install-extension.mjs";
 import { createApiClient } from "./apiClient.mjs";
 import { networkForSlot } from "./global-setup.mjs";
 import { attemptUntil } from "./poll.mjs";
@@ -25,6 +25,9 @@ const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
 const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+
+// Cove answers its health check before it has initialized its extensions, and logs this line after.
+const STARTED_LOG_LINE = "Cove starting on port";
 
 /**
  * The Cove image an instance boots. The compose file holds no default, so this is the only thing
@@ -101,7 +104,10 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     // Keyed on container names (`<service>-<index>`, the same names getContainer takes below), never
     // service names: Testcontainers drops a key matching no container with only a log warning, and
     // leaves whatever it inferred from the image in force. restart() reuses the strategy named here.
-    .withWaitStrategy("cove-1", Wait.forHealthCheck())
+    .withWaitStrategy(
+      "cove-1",
+      Wait.forAll([Wait.forHealthCheck(), Wait.forLogMessage(STARTED_LOG_LINE)]),
+    )
     .withWaitStrategy("db-1", Wait.forHealthCheck());
 
   const composeEnv = {
@@ -164,31 +170,30 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       return coveContainer;
     },
 
+    /** Installs an extension into the running Cove. Needs the token `bootstrapOwner()` gives. */
     async installExtension({ repoRoot, publishDir, manifestPath }) {
-      const result = await installViaContainerCopy({
-        container: coveContainer,
+      return await installFromZip({
+        baseUrl: handle.baseUrl,
+        token: handle.token,
         repoRoot,
         publishDir,
         manifestPath,
+        timeoutMs,
       });
-      await handle.restart();
-      await waitForExtensionEnabled(api, result.id, { timeoutMs });
-      return result;
     },
 
     /**
      * Restarts the Cove container and returns once the host can reach it again with a usable token.
      *
-     * A copied-in extension is only discovered on a (re)start, and an extension's initialize-time
-     * path does not run again while the host stays up, so this is the only way to reach either.
+     * An installed extension is loaded again only at a host start, so this is the way to reach what it
+     * does over data that is already there.
      *
      * `baseUrl` may change across this call: a container published on an ephemeral host port can be
      * reassigned a new one, so a caller holding a previously-read `baseUrl`, or anything built from
      * one, must re-read it.
      *
-     * Returning means the host answers `/health` with 2xx. It does not mean an extension finished
-     * initializing: a caller depending on initialize-time work must wait for that work's own
-     * observable outcome.
+     * Returning means the host answers and has initialized its extensions. It does not mean that a
+     * background worker has done any work.
      */
     async restart() {
       await coveContainer.restart();
@@ -505,8 +510,8 @@ function readToken(response, source) {
  * is not connectable and 200 once it is, so any-response-is-ready hands the caller a window in
  * which a browser page's data requests all fail.
  *
- * The restart's own wait strategy is a health check, but that probe runs inside the container and
- * says nothing about the host side, where an ephemeral published port is being re-bound at the same
+ * The restart's own wait strategy looks only inside the container, at its health check and its log,
+ * and says nothing about the host side, where an ephemeral published port is being re-bound at the same
  * moment. A fetch that lands in that gap rejects rather than answering a status.
  */
 async function waitForHostReady(baseUrl, { timeoutMs, intervalMs = 500 }) {
@@ -535,48 +540,4 @@ async function waitForHostReady(baseUrl, { timeoutMs, intervalMs = 500 }) {
       `waitForHostReady: ${baseUrl}/health did not answer 2xx within ${timeoutMs}ms (last attempt: ${note})`,
     );
   }
-}
-
-// Takes the token-carrying client, because `GET /api/extensions` requires a permission: under an
-// auth-enabled instance an anonymous poll answers 401 forever, and this runs before any test body.
-//
-// The per-attempt bound covers reading the body too, not just the headers: an abort landing mid-read
-// rejects, and a rejection escaping the loop would blame the abort rather than the wait.
-async function waitForExtensionEnabled(api, extensionId, { timeoutMs, intervalMs = 1000 }) {
-  const { settled, value, note } = await attemptUntil(
-    async (signal, note) => {
-      const found = await api
-        .get("/api/extensions", { signal })
-        .then((res) => {
-          if (!res.ok) {
-            note(`HTTP ${res.status}`);
-            return null;
-          }
-          if (!Array.isArray(res.json)) {
-            note("GET /api/extensions did not return an array");
-            return null;
-          }
-          const match = res.json.find((e) => e.id === extensionId) ?? null;
-          note(match ? `present, enabled=${match.enabled}` : "not present in the list");
-          return match;
-        })
-        .catch((err) => {
-          note(err?.message ?? String(err));
-          return null;
-        });
-      return found?.enabled ? { value: found } : null;
-    },
-    {
-      timeoutMs,
-      intervalMs,
-      attemptTimeoutMs: Math.min(intervalMs * 4, 5_000),
-      label: "waitForExtensionEnabled",
-    },
-  );
-  if (!settled) {
-    throw new Error(
-      `waitForExtensionEnabled: extension "${extensionId}" was not found/enabled within ${timeoutMs}ms at ${api.baseUrl}/api/extensions (last poll: ${note})`,
-    );
-  }
-  return value;
 }

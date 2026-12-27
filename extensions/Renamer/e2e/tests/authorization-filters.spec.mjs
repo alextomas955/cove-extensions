@@ -1,17 +1,20 @@
-// The only spec that observes Cove's row-level authorization filters.
+// What needs Cove's sign-in on: its row-level authorization filters, its permission gate, and the
+// credential the settings panel's own requests carry.
 //
 // The filters install only under Npgsql: `CoveContext.OnModelCreating` configures them inside its
 // provider branch, so a SQLite-backed test has no filters to observe at all. The suite's containers
 // run auth off by default, so every request there resolves to a bypass principal whatever it
-// carries. The flag is instance-global, so this file boots its own auth-on instance.
+// carries. The flag is instance-global, so this file boots an auth-on instance of its own. A test that
+// needs sign-in on goes in this file and shares it.
 //
 // Which principal discriminates, and why this role holds a write permission and still sees nothing,
 // are on the harness's `createRestrictedUser`. Hence this spec's first assertions, which are that
 // the principal it drives is not the bypass one.
-import { test as base, expect, createApiClient } from "@cove-extensions/e2e";
+import { test as base, expect, createApiClient, loginThroughUi } from "@cove-extensions/e2e";
 import { startHarness } from "@cove-extensions/e2e/harness";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { RENAMER_EXTENSION } from "../lib/renamer-fixtures.mjs";
+import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -30,16 +33,18 @@ const SEEDED_VIDEOS = 3;
 
 const RESTRICTED_PERMISSIONS = ["videos.write"];
 
+const ACCESS_COOKIE = "cove_access_token";
+// The host appends its port to the name, and still reads the name without one.
+const ACCESS_COOKIE_NAME = new RegExp(`^${ACCESS_COOKIE}(_\\d+)?$`);
+
 const test = base.extend({
-  // Worker-scoped: the three tests only read what the setup seeded, and the file runs them in order on
-  // one worker below. A failed test restarts the worker, so a retry gets an instance of its own.
+  // Worker-scoped: no test changes what another one reads, and the file runs them in order on one worker
+  // below. A failed test restarts the worker, so a retry gets an instance of its own.
   authz: [
     async ({}, use) => {
       const harness = await startHarness({ env: { COVE_E2E_AUTH_ENABLED: "true" } });
       try {
         await harness.bootstrapOwner();
-        // The install restarts the container, which re-mints the owner token, so the seeding and
-        // the restricted user below happen after it, never before.
         const { id: extensionId } = await harness.installExtension(RENAMER_EXTENSION);
 
         const videoIds = [];
@@ -73,6 +78,10 @@ const test = base.extend({
     },
     { scope: "worker" },
   ],
+  // The shared `page` fixture opens and diagnoses this address, so it never boots the auth-off Cove.
+  baseUrl: async ({ authz }, use) => {
+    await use(authz.harness.baseUrl);
+  },
 });
 
 test.describe.configure({ mode: "default" });
@@ -256,4 +265,139 @@ test("a scoped account still reaches what is its own: its rules, and a job it st
     `GET job-status as the restricted user answered ${status.status}; 403 would mean the door refused ` +
       `it, and a scoped account must be able to watch a run it started: ${status.text}`,
   ).toBe(404);
+});
+
+/**
+ * Drops the access cookie and proves it is gone. With that cookie in place every assertion in this
+ * spec passes whether or not the request carries a credential of its own, and an unasserted
+ * `clearCookies` can stop clearing (its filter semantics are Playwright's to change) or clear a
+ * cookie the host has since started setting on a second path, with nothing to say so.
+ */
+async function dropAmbientAuthority(page) {
+  await page.context().clearCookies({ name: ACCESS_COOKIE_NAME });
+  expect(
+    (await page.context().cookies()).map((c) => c.name).filter((n) => ACCESS_COOKIE_NAME.test(n)),
+    `the ${ACCESS_COOKIE} cookie survived clearCookies - ambient authority is still in play, so a 200 below would prove nothing`,
+  ).toEqual([]);
+}
+
+/**
+ * Clicks Save and waits for that save's own write to answer, returning its status. Gating on the
+ * "Unsaved changes" indicator alone is not enough: it hides on the panel's local state, so a second
+ * save can be driven before the first write has landed and the two arrive out of order.
+ *
+ * Dropping the cookie again first only narrows the window, it does not close it: a 401 on any
+ * request in between drives the app's own refresh, and the host re-issues the access cookie on that
+ * response. A drop asserted at t=drop says nothing about what the request carried at t=put, so the
+ * headers of the exercised request are read instead.
+ *
+ * `allHeaders()`, not `headers()`: the latter strips cookie-related headers, so a `not.toContain`
+ * against it would pass no matter what the request actually carried.
+ */
+async function saveAndAwaitWrite(page, settings, optionsPathname) {
+  await dropAmbientAuthority(page);
+  const write = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === optionsPathname && res.request().method() === "PUT",
+    { timeout: 30_000 },
+  );
+  await settings.saveChangesButton.click();
+  const response = await write;
+  const headers = await response.request().allHeaders();
+  expect(
+    headers.authorization ?? "",
+    "the PUT carried no bearer of its own - it was authenticated by something other than the host authenticated fetch",
+  ).toMatch(/^Bearer /);
+  expect(
+    headers.cookie ?? "",
+    `the PUT carried the ${ACCESS_COOKIE} cookie, so its success proves ambient authority rather than the request's own credential`,
+  ).not.toContain(ACCESS_COOKIE);
+  await expect(settings.unsavedChangesIndicator).toBeHidden({ timeout: 10_000 });
+  return response.status();
+}
+
+// A logged-in browser holds a `cove_access_token_<port>` cookie, and the host's principal middleware
+// falls back to that cookie whenever a request carries no Authorization header - so an extension calling
+// plain `fetch` same-origin is authenticated by ambient authority and answers 200 either way. That
+// cookie also delivers the extension's own UI bundle (`/api/extensions/assets/...` requires
+// ExtensionsRead and a module import cannot carry a bearer), so the panel cannot mount without it.
+//
+// So the panel mounts and reads with the cookie, then the cookie is dropped and the write is exercised
+// on the already-mounted panel. A logged-in session whose access cookie has lapsed is ordinary - the
+// cookie expires with the access token while the refresh session lasts days - and in that state the
+// only credential left is the bearer the app holds, which an extension can reach only through the
+// host's authenticated fetch.
+test("the settings panel reads and writes its options through an authenticated request", async ({
+  page,
+  baseUrl,
+  authz,
+}) => {
+  const { owner, routeBase } = authz;
+  // The host's store route, which this test uses to seed and read the blob out of band.
+  const storeRoute = `${routeBase}/data`;
+  // The extension's own settings route, which is the one the panel itself reads and writes.
+  const optionsPathname = `${routeBase}/options`;
+  /** The stored options blob as the raw string the host holds. */
+  const readStoredOptions = async () => {
+    const stored = await owner.get(storeRoute);
+    expect(stored.status, `reading the options blob answered ${stored.status}`).toBe(200);
+    return stored.json.options;
+  };
+
+  const seededTemplate = `$title [authenticated-${Date.now()}]`;
+  const seeded = await owner.put(
+    `${storeRoute}/options`,
+    JSON.stringify({ FilenameTemplate: seededTemplate }),
+  );
+  expect(seeded.status, `seeding the options blob answered ${seeded.status}`).toBe(200);
+
+  await loginThroughUi(page);
+
+  const settings = new RenamerSettingsPage(page, baseUrl);
+  const firstRead = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === optionsPathname && res.request().method() === "GET",
+    { timeout: 30_000 },
+  );
+  await settings.goto();
+
+  const firstReadStatus = (await firstRead).status();
+  expect(firstReadStatus, `the bundle's GET ${optionsPathname} answered ${firstReadStatus}`).toBe(
+    200,
+  );
+
+  // The seeded value can only reach the input if that read returned 200, parsed, and flowed through
+  // the panel; a failed read leaves the panel on its load-error path showing built-in defaults.
+  await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate, { timeout: 30_000 });
+
+  // A remount reads the blob again, so the second load is a second authenticated read.
+  await settings.goto();
+  await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate, { timeout: 30_000 });
+
+  // Ambient authority gone, session intact - from here only a request carrying the app's own bearer
+  // can reach the host store. The panel is already mounted, so its bundle (itself cookie-delivered)
+  // is not refetched and this isolates the extension's request from how it was delivered.
+  await dropAmbientAuthority(page);
+
+  const editedTemplate = `${seededTemplate} edited`;
+  await settings.setFilenameTemplate(editedTemplate);
+  const firstWriteStatus = await saveAndAwaitWrite(page, settings, optionsPathname);
+  expect(
+    firstWriteStatus,
+    `the panel's PUT to ${optionsPathname} answered ${firstWriteStatus} with no access cookie in play - an extension request that carries no credential of its own cannot write to the host store`,
+  ).toBe(204);
+
+  const afterFirstSave = await readStoredOptions();
+  expect(JSON.parse(afterFirstSave).FilenameTemplate).toBe(editedTemplate);
+
+  // Save the identical payload again after a round trip through another value. A save is a full
+  // replacement, so a second write of the same payload that differs byte-for-byte means something
+  // is being carried in that the panel did not read out.
+  await settings.setFilenameTemplate(seededTemplate);
+  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(204);
+  await settings.setFilenameTemplate(editedTemplate);
+  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(204);
+
+  expect(
+    await readStoredOptions(),
+    "the same payload saved twice produced two different stored blobs",
+  ).toBe(afterFirstSave);
 });

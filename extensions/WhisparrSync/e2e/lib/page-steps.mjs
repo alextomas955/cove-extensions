@@ -7,6 +7,10 @@ import {
   selectionPanelName,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
+  HIDE_WHISPARR_STATUS,
+  SHOW_WHISPARR_STATUS,
+} from "../../src/WhisparrSync.Ui/src/library/libraryCopy.ts";
+import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
@@ -48,6 +52,39 @@ export async function visit(
   throw new Error(
     `${label}: nothing rendered at ${baseUrl}${path} across ${String(PAGE_ATTEMPTS)} navigations of ${String(budgetMs)}ms each; the page is now at ${page.url()}. The last attempt failed with: ${String(lastFailure?.message ?? lastFailure)}`,
   );
+}
+
+/**
+ * The control that shows or hides the status on a library page. A reason follows its name when there is
+ * one, so the match is anchored at the front.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ */
+export const libraryStatusToggle = (page) =>
+  page.getByRole("button", {
+    name: new RegExp(`^(${SHOW_WHISPARR_STATUS}|${HIDE_WHISPARR_STATUS})`),
+  });
+
+/** @param {import("@cove-extensions/e2e").Page} page */
+export const entityCards = (page) => page.locator(".entity-card");
+/** @param {import("@cove-extensions/e2e").Page} page */
+export const videoCards = (page) => page.locator(".video-card");
+
+/**
+ * The status badges drawn in `scope`. A card with no answer keeps an empty line for its badge.
+ *
+ * @param {import("@cove-extensions/e2e").Page | import("@cove-extensions/e2e").Locator} scope
+ */
+export const cardBadges = (scope) => scope.locator(".card-extension").filter({ hasText: /\S/ });
+
+const LIBRARY_PAGE_BUDGET_MS = 60_000;
+
+/** Opens the library page at `path`, and waits for one of `cards` and for the status control. */
+export async function openLibraryPage(page, baseUrl, path, cards) {
+  await visit(page, baseUrl, path, cards.first(), path);
+  await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible({
+    timeout: LIBRARY_PAGE_BUDGET_MS,
+  });
 }
 
 const SETUP_BUDGET_MS = 60_000;

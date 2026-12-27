@@ -18,6 +18,8 @@ test(
   "a scan gives a new video its hash and its metadata, and the next scan starts nothing",
   { tag: "@smoke" },
   async ({ api, harness }) => {
+    // The install loads the extension into a running Cove. Every later start of Cove loads it again.
+    await harness.restart();
     await useMetadataServers(api, [METADATA_SERVER]);
     const path = await placeNewFile(harness.container);
 

@@ -23,11 +23,9 @@ import {
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
-// Its own Cove instance, because this test restarts the host: a restart re-binds the published port
-// and invalidates every token minted before it, which would pull the base URL out from under every
-// sibling test sharing a worker. The fixture installs the extension with no stored blob, which is
-// what makes the seed below reachable: the conversion returns before stamping when there is nothing
-// to convert, so the schema stamp is still unset when this test writes its legacy blob.
+// Its own Cove instance, because the conversion runs only while the schema stamp is unset, and a
+// host start over options another test stored sets it. The fixture installs the extension with no
+// stored blob, and the conversion returns before stamping when there is nothing to convert.
 const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
 
 /**

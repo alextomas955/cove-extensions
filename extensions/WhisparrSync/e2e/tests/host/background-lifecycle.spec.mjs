@@ -49,6 +49,8 @@ test(
   { tag: "@smoke" },
   async ({ isolatedCove, connected }) => {
     const { api } = connected;
+    // The install started the worker in a running Cove, and only a restart makes the host start it.
+    await isolatedCove.restart();
     await workerScansANewFile(api, isolatedCove, "the worker did not run before the stop");
 
     const disabled = await api

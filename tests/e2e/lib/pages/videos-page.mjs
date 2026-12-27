@@ -19,15 +19,16 @@ export class VideosPage {
   }
 
   /**
-   * Opens the grid, re-navigating while the host answers with a failed chunk fetch.
+   * Opens the grid, re-navigating while the host answers with a failed chunk fetch. With `search`, it
+   * holds only the videos that Cove finds for that text.
    *
    * The check reads the page once the network is idle, which is where the host's error boundary has
    * already painted for a rejection raised during load. An error appearing after that point is not
    * caught here, and shows up as a card locator that never resolves.
    */
-  async goto() {
+  async goto({ search = "" } = {}) {
     for (let attempt = 0; ; attempt += 1) {
-      await this.page.goto(`${this.baseUrl}/videos`);
+      await this.page.goto(`${this.baseUrl}/videos?q=${encodeURIComponent(search)}`);
       // The grid's contents arrive from a client-side fetch, so the initial HTML load says nothing
       // about whether any card has rendered.
       await this.page.waitForLoadState("networkidle");

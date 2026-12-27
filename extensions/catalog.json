@@ -50,7 +50,8 @@
         "LICENSE"
       ],
       "e2ePath": "extensions/WhisparrSync/e2e",
-      "e2eProject": "whisparr-sync"
+      "e2eProject": "whisparr-sync",
+      "e2eShards": 5
     },
     {
       "name": "ResearchAfterScan",

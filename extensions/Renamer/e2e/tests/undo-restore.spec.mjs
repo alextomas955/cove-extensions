@@ -67,9 +67,8 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   page,
   isolatedHarness,
 }) => {
-  // Several rename/undo rounds against one instance, plus two container restarts (the install the
-  // fixture performs and the reinstall at the end). The default per-test budget covers a single
-  // rename.
+  // Several rename/undo rounds and a reinstall against one instance. The default per-test budget
+  // covers a single rename.
   test.setTimeout(900_000);
 
   const container = isolatedHarness.container;

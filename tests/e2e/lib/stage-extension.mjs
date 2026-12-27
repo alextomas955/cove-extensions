@@ -1,4 +1,4 @@
-// Stages an extension into a folder shaped the way Cove's bind-mount install expects:
+// Stages the files of the package that install-extension.mjs uploads as a ZIP:
 // <stagingRoot>/<extensionId>/{extension.json, *.dll, index.mjs, ...}.
 //
 // The folder is produced by the repo's own package assembler, the one a release runs, so a file
@@ -45,8 +45,7 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
 
   // The manifest read above names the staged directory and stamps the version, while assemblePackage
   // resolves the manifest to ship independently, from the catalog entry's own manifestPath. Should
-  // those two diverge, the container receives a directory named for this manifest's id holding the
-  // other one's document, and nothing fails.
+  // those two diverge, Cove receives a package that holds the other manifest, and nothing fails.
   const packagedManifestPath = resolveEntryManifestPath(repoRoot, manifest.id);
   if (packagedManifestPath === null) {
     throw new Error(

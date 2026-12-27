@@ -2,38 +2,22 @@
 //
 // Two shape rules:
 //
-// - It runs on its own instance, so the grid holds only what this spec seeded. The worker-shared
-//   harness accumulates videos from sibling specs, and a grid of unknown contents makes "the first
-//   three cards" a different set on every run.
-// - Every assertion is a count, never a displayed filename. selectFirstCards is position-based
-//   because a name-scoped selection is ordering-dependent on a shared grid, and asserting on names
-//   would hand that dependence back.
+// - The grid is opened on a search for this run's own titles, because Cove also holds the videos of the
+//   tests before it and the selection takes the first cards.
+// - Every assertion is a count, never a displayed filename.
 // `@smoke` - part of the selection core-paths.spec.mjs explains.
-import { isolatedHarnessFixtures } from "@cove-extensions/e2e";
 import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
-import {
-  test as base,
-  expect,
-  seedVideo,
-  pollUntil,
-  clientFor,
-  RENAMER_EXTENSION,
-  EXTENSION_ID,
-} from "../lib/renamer-fixtures.mjs";
+import { test, expect, seedVideo, pollUntil, EXTENSION_ID } from "../lib/renamer-fixtures.mjs";
 
 // Three, not two: two cannot distinguish "renamed every selected item" from "renamed the first and
 // the last", and one cannot distinguish multi-select from single-select at all.
 const SELECTED = 3;
 
-const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
-
 test(
   "a rename driven from the grid with several cards selected renames every one of them",
   { tag: "@smoke" },
-  async ({ page, isolatedHarness }) => {
-    const baseUrl = isolatedHarness.baseUrl;
-    const container = isolatedHarness.container;
-    const api = clientFor(isolatedHarness);
+  async ({ page, harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
+    const container = harness.container;
 
     // A literal in the template makes every planned name differ from the current one whatever the
     // fixture's metadata resolves to, so "did this item's path change" stays a question about the
@@ -53,7 +37,6 @@ test(
         await seedVideo({
           container,
           baseUrl,
-          token: isolatedHarness.token,
           destName: `multi-${stamp}-${i}.mp4`,
         }),
       );
@@ -69,7 +52,7 @@ test(
     }
 
     const videosPage = new VideosPage(page, baseUrl);
-    await videosPage.goto();
+    await videosPage.goto({ search: String(stamp) });
 
     // selectFirstCards clamps to what is present when it counts, so without this the count below
     // races the grid's client-side fetch instead of testing multi-select.

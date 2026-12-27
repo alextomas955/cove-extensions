@@ -21,10 +21,10 @@ so every run starts from the same clean state and touches nothing on your machin
 - The .NET SDK this repo builds with - `npm test` publishes each extension before the browser starts,
   and that is a `dotnet publish`.
 
-No host-specific Docker configuration is required - extension install works by copying files
-directly into the running container (via Testcontainers' `copyFilesToContainer`/`exec`, not a host
-bind-mount). This means it works the same on any machine and any CI runner, regardless of which
-drives/folders that machine's Docker is configured to share.
+No host-specific Docker configuration is required - the harness uploads the extension to Cove over
+HTTP and copies media into the running container, so nothing is bind-mounted from the host. This means
+it works the same on any machine and any CI runner, regardless of which drives/folders that machine's
+Docker is configured to share.
 
 ## Quick start
 
@@ -91,14 +91,13 @@ each against its own isolated Cove instance. This is safe because:
 - Worker-shared-harness test files (the default - see `lib/fixtures.mjs`) each seed their own
   uniquely-named data per test (timestamp + random suffix), so concurrent tests never collide even
   when they land in the same worker.
-- Files that mutate shared extension state itself - install/enable/disable/uninstall - opt out of
-  the shared-per-worker harness entirely and provision a fresh, isolated instance **per test**
-  instead, through `isolatedHarnessFixtures` in `lib/fixtures.mjs`, which also points `baseUrl` at
-  that instance so the `page` fixture opens it. Toggling or removing the one shared extension install
-  would otherwise race against any other test in the same worker that's mid-assertion against it.
-- A test that only saves an extension setting stays on the shared harness and puts the stored
-  document back when it ends, since a worker's tests run one at a time. Renamer's `restoredOptions`
-  fixture in `extensions/Renamer/e2e/lib/renamer-fixtures.mjs` does this.
+- A worker's tests run one at a time. A test that changes an extension setting, disables the extension
+  or restarts Cove stays on the shared harness and puts back what it changed when it ends. Renamer's
+  `restoredOptions` fixture in `extensions/Renamer/e2e/lib/renamer-fixtures.mjs` does this for the
+  stored settings.
+- A test that uninstalls the extension, or that needs a state no test can put back, provisions a
+  fresh, isolated instance **per test** through `isolatedHarnessFixtures` in `lib/fixtures.mjs`. That
+  also points `baseUrl` at the instance, so the `page` fixture opens it.
 
 **Worker count is capped, not left at Playwright's CPU-based default, and CI gets fewer workers
 than local.** Each worker brings up its own Docker Compose stack and a real browser. Every stack a
@@ -160,15 +159,14 @@ test("your extension does the thing", async ({ api, page }) => {
 ### What the `extension` fixture option does
 
 Setting `test.use({ extension: {...} })` at the top of a test file makes every test in that file
-run against an instance with your extension already installed (via Testcontainers'
-`copyFilesToContainer` + a restart - the same on-disk shape Cove's own bind-mount Docker install
-produces, just without depending on your machine's file-sharing configuration) - see
-[`lib/install-extension.mjs`](lib/install-extension.mjs). If a test file has no `extension` fixture
-set, it gets a clean instance with only Cove's built-in extensions installed.
+run against an instance with your extension already installed - see
+[`lib/install-extension.mjs`](lib/install-extension.mjs), which uploads the package to the running
+Cove through Cove's own install-from-ZIP route. Cove loads it without a restart, so a test of what
+the extension does when the host starts calls `harness.restart()` first. If a test file has no
+`extension` fixture set, it gets a clean instance with only Cove's built-in extensions installed.
 
 The option is **worker-scoped**, and the install runs once per worker inside the `harness` fixture
-rather than once per test. The install restarts Cove, so charging it per test would cost every test
-in the worker a container restart. Two consequences: an override in an
+rather than once per test. Two consequences: an override in an
 extension's own fixtures file must declare `{ scope: "worker", option: true }` to match, and
 Playwright reuses a worker only across files whose worker fixtures agree, so two extensions' files
 never share one instance.
@@ -197,9 +195,9 @@ don't need to do anything for this - every `page` fixture use already lands on t
 One Cove instance is shared per Playwright **worker** (not per test) to keep the suite fast -
 booting a fresh container per test would make even a small suite slow. This means your tests must
 not depend on a clean database between tests within the same file; seed your own uniquely-named
-test data per test instead of relying on an empty instance. If your test needs to mutate the
-extension install itself (enable/disable/uninstall), give it a dedicated instance through
-`isolatedHarnessFixtures` - see `extension-lifecycle.spec.mjs` for the pattern.
+test data per test instead of relying on an empty instance. If your test uninstalls the extension,
+give it a dedicated instance through `isolatedHarnessFixtures` - see Renamer's `undo-restore.spec.mjs`
+for the pattern.
 
 ## Running locally vs CI
 
@@ -211,7 +209,8 @@ catalog entry that declares an `e2ePath`/`e2eProject`, against the publish outpu
 produced, which the harness assembles as above. It skips `npm test` because the `pretest` hook would
 publish the extension again. It runs that command once per
 Cove version the workflow's axis resolves, passing the image tag in `COVE_E2E_TAG` - so which Cove a
-run boots is CI's choice, and locally it is the declared floor. One axis leg runs a `@smoke`
+run boots is CI's choice, and locally it is the declared floor. An entry that declares `e2eShards`
+gets one job per shard, each with its own `--shard`. One axis leg runs a `@smoke`
 selection rather than the whole suite; `ci.yml` states which and why, and that file is the place
 to read it rather than here. There is no CI-only fork of the harness itself; the same
 `docker-compose.yml`, install helpers, and fixtures run in both places.
@@ -291,8 +290,8 @@ can see. For how it sits against the C# tiers, see
 **Authentication is off by default, and a spec that needs it on provisions its own instance.** The
 worker-shared instances run `COVE__Auth__Enabled=false`, where every request resolves to a bypass
 principal carrying wildcard permissions - so nothing about credentials or row-level authorization is
-falsifiable there. The flag is instance-global, hence
-`startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })` per test rather than per worker;
+falsifiable there. The flag is instance-global, hence a separate
+`startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })` in a worker-scoped fixture of the spec's own;
 `createRestrictedUser()` then mints the non-owner principal Cove's row-level filters actually apply
 to, which the owner's own token bypasses - pass its token to `createApiClient` to drive a spec as
 that user while the harness handle keeps the owner's. Renamer's `authorization-filters.spec.mjs` is the
@@ -302,7 +301,7 @@ wildcard permission the bypass principal carries.
 
 It does not (yet):
 
-- Support the GitHub-registry-backed install flow (container-copy is the only install path).
+- Support the GitHub-registry-backed install flow (the ZIP upload is the only install path).
 - Run anywhere but on Linux containers. Cove ships no Windows container image, so the containerized
   suite is Linux-only and the Windows CI job builds and runs a unit tier instead. On a GitHub-hosted
   macOS runner the limit is permanent rather than pending, since those runners ship no Docker daemon at

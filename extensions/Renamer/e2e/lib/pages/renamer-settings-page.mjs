@@ -59,7 +59,6 @@ export class RenamerSettingsPage {
     this.dryRunRenameButton = this.dryRunDialog.getByRole("button", {
       name: /^Rename \d+ files?$/,
     });
-    this.dryRunCloseButton = this.dryRunDialog.getByRole("button", { name: "Close" });
   }
 
   async goto() {

@@ -41,6 +41,8 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       # Separate from `matrix` so the version axis multiplies only the jobs that run against a host.
       coveMatrix: ${{ steps.coveMatrix.outputs.coveMatrix }}
+      # Separate from `coveMatrix` so the browser-test shards do not multiply the C# test jobs.
+      e2eMatrix: ${{ steps.coveMatrix.outputs.e2eMatrix }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -76,6 +78,8 @@ jobs:
           fi
           legs=$(node scripts/ci-catalog.mjs legs "$GITHUB_REF" "$RUNNER_TEMP/cove-legs.json")
           echo "coveMatrix=$legs" >> "$GITHUB_OUTPUT"
+          e2eLegs=$(node scripts/ci-catalog.mjs e2e-legs "$GITHUB_REF" "$RUNNER_TEMP/cove-legs.json")
+          echo "e2eMatrix=$e2eLegs" >> "$GITHUB_OUTPUT"
 
   build:
     needs: validate
@@ -180,6 +184,9 @@ jobs:
       # The artifact keeps paths relative to the folder that holds every path below, and the e2e job
       # expects them relative to the repository root. So the second path stays inside the repository for
       # an extension without a UI, where it matches nothing.
+      #
+      # "Re-run failed jobs" does not repeat this job when it passed, so the artifact is kept for later
+      # re-runs of the e2e jobs that download it.
       - name: Upload build output for e2e
         uses: actions/upload-artifact@v7
         with:
@@ -187,7 +194,7 @@ jobs:
           path: |
             artifacts/publish/${{ matrix.extension.name }}/
             ${{ matrix.extension.uiPath || matrix.extension.path }}/dist/
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
 
       - name: Package
@@ -208,14 +215,16 @@ jobs:
           path: ${{ matrix.extension.id }}-${{ steps.check.outputs.version }}.zip
 
   # Installs the build job's package into a containerized Cove through tests/e2e's harness and runs the
-  # extension's Playwright suite. An entry declaring no e2ePath/e2eProject skips every step.
+  # extension's Playwright suite, or one shard of it when the entry declares e2eShards. An entry
+  # declaring no e2ePath/e2eProject skips every step.
   e2e:
+    name: e2e (${{ matrix.extension.name }}, ${{ matrix.cove.tag }}, ${{ matrix.shard.index }}/${{ matrix.shard.total }})
     needs: [validate, build]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: ${{ fromJson(needs.validate.outputs.coveMatrix) }}
+      matrix: ${{ fromJson(needs.validate.outputs.e2eMatrix) }}
     # A regression in an unreleased Cove is not this change's defect, so the pre-release leg reports
     # rather than blocks.
     continue-on-error: ${{ matrix.cove.advisory }}
@@ -283,46 +292,95 @@ jobs:
         with:
           node-version-file: package.json
 
-      # At the repo root, so the workspace links and the single hoisted @playwright/test exist. The
-      # browser comes from the harness's own script: `npx playwright` silently fetches an unpinned copy
-      # when the local one is missing.
+      # At the repo root, so the workspace links and the single hoisted @playwright/test exist.
       - name: Install harness dependencies
         if: steps.check.outputs.has_suite == 'true'
-        run: |
-          npm ci --ignore-scripts
-          npm run install:browsers --workspace @cove-extensions/e2e
-
-      # Some Whisparr Sync specs run the Renamer in the same Cove. A release tag builds only its own
-      # extension, so there can be no build output of the Renamer to download.
-      - uses: actions/setup-dotnet@v6
-        if: matrix.extension.e2eProject == 'whisparr-sync'
-        with:
-          global-json-file: global.json
-      - name: Build the Renamer for the specs that run both extensions
-        if: matrix.extension.e2eProject == 'whisparr-sync'
-        run: |
-          node scripts/generate-wire-types.mjs --extension com.alextomas955.renamer
-          node scripts/publish-extensions.mjs Renamer
+        run: npm ci --ignore-scripts
 
       # Testcontainers does not report a failed pull. It fails later with "No such image", which names
-      # no cause.
-      - name: Pull the ghcr.io images
-        if: steps.check.outputs.has_suite == 'true'
+      # no cause. So every image is pulled here, while the steps below run.
+      #
+      # Each name is read from the file that defines it: the compose file for Cove and Postgres,
+      # Testcontainers for its cleanup container, and the suite's own modules for the rest. The stub
+      # servers' modules export no name, so theirs is read from the source text. Compose refuses its
+      # file while a required variable is empty, and the "unused" values reach no container.
+      #
+      # No "if:" here: the wait step below takes none, so this one always has to run.
+      - name: Pull the container images
+        id: images
+        background: true
         working-directory: tests/e2e
         run: |
-          images=$(node -e 'import("./lib/harness.mjs").then((m) => console.log(m.resolveCoveImage()))')
+          if [[ "$HAS_SUITE" != "true" ]]; then exit 0; fi
+
+          COVE_E2E_IMAGE=$(node -e 'import("./lib/harness.mjs").then((m) => console.log(m.resolveCoveImage()))')
+          export COVE_E2E_IMAGE COVE_E2E_NETWORK=unused COVE_E2E_STACK=unused COVE_E2E_SHARED_VOLUME=unused
+          images=$(docker compose -f docker/docker-compose.yml config --images)
+          images+=" $(node -e 'import("testcontainers/build/reaper/reaper.js").then((m) => console.log(m.getReaperImage()))')"
+          images+=" $(grep -rhoP '^const \w*IMAGE = .*"\K[^"]+(?=";)' "$GITHUB_WORKSPACE/$E2E_PATH/lib" | sort -u || true)"
           if [[ "$E2E_PROJECT" == "whisparr-sync" ]]; then
             images+=" $(node -e 'import("./lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
             images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/qbittorrent-container.mjs").then((m) => console.log(m.QBITTORRENT_IMAGE))')"
           fi
+
+          pull() {
+            for delay in 15 60 0; do
+              if docker pull --quiet "$1"; then return 0; fi
+              sleep "$delay"
+            done
+            echo "::error::Could not pull $1, so the browser tests cannot start."
+            return 1
+          }
+          pids=()
           for image in $images; do
-            docker pull --quiet "$image" ||
-              { sleep 15 && docker pull --quiet "$image"; } ||
-              { sleep 60 && docker pull --quiet "$image"; }
+            pull "$image" &
+            pids+=("$!")
           done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          exit "$failed"
         env:
+          HAS_SUITE: ${{ steps.check.outputs.has_suite }}
+          E2E_PATH: ${{ matrix.extension.e2ePath }}
           E2E_PROJECT: ${{ matrix.extension.e2eProject }}
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
+
+      # Through the harness's own script: "npx playwright" silently fetches an unpinned copy when the
+      # local one is missing. The suite runs headless, so it needs only the headless shell.
+      - name: Install the browser
+        if: steps.check.outputs.has_suite == 'true'
+        run: npm run install:browsers --workspace @cove-extensions/e2e -- --only-shell
+
+      # Some Whisparr Sync specs run the Renamer in the same Cove.
+      - name: Download the Renamer for the specs that run both extensions
+        if: matrix.extension.e2eProject == 'whisparr-sync' && !startsWith(github.ref, 'refs/tags/')
+        uses: actions/download-artifact@v8
+        with:
+          name: build-com.alextomas955.renamer
+          path: ${{ runner.temp }}/renamer
+      - name: Place the Renamer for the harness
+        if: matrix.extension.e2eProject == 'whisparr-sync' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          mkdir -p extensions/Renamer/artifacts
+          mv "$RUNNER_TEMP/renamer/artifacts/publish/Renamer" extensions/Renamer/artifacts/publish
+          mv "$RUNNER_TEMP/renamer/extensions/Renamer/src/Renamer.Ui/dist" extensions/Renamer/src/Renamer.Ui/dist
+
+      # A release tag builds only its own extension, so there is no build output of the Renamer to
+      # download.
+      - uses: actions/setup-dotnet@v6
+        if: matrix.extension.e2eProject == 'whisparr-sync' && startsWith(github.ref, 'refs/tags/')
+        with:
+          global-json-file: global.json
+      - name: Build the Renamer for the specs that run both extensions
+        if: matrix.extension.e2eProject == 'whisparr-sync' && startsWith(github.ref, 'refs/tags/')
+        run: |
+          node scripts/generate-wire-types.mjs --extension com.alextomas955.renamer
+          node scripts/publish-extensions.mjs Renamer
+
+      - name: Wait for the container images
+        wait: images
 
       # `npm exec --no` rather than `npm test`: the test script's pretest publishes the extension again,
       # which would replace the build job's output with a local build. `--no` refuses to download a
@@ -336,14 +394,15 @@ jobs:
         working-directory: tests/e2e
         run: |
           if [[ "$COVE_ROLE" == "newest-ga" ]]; then
-            npm exec --no -- playwright test --project="$E2E_PROJECT" --grep @smoke
+            npm exec --no -- playwright test --project="$E2E_PROJECT" --shard="$SHARD" --grep @smoke
           else
-            npm exec --no -- playwright test --project="$E2E_PROJECT"
+            npm exec --no -- playwright test --project="$E2E_PROJECT" --shard="$SHARD"
           fi
         env:
           E2E_PROJECT: ${{ matrix.extension.e2eProject }}
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
           COVE_ROLE: ${{ matrix.cove.role }}
+          SHARD: ${{ matrix.shard.index }}/${{ matrix.shard.total }}
 
       # always(): the step also runs after a failed suite. Playwright writes one error-context.md per
       # failed attempt.
@@ -367,7 +426,7 @@ jobs:
         if: always() && steps.check.outputs.has_suite == 'true' && hashFiles('tests/e2e/test-results/**/error-context.md') != ''
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.extension.id }}-e2e-report-${{ matrix.cove.tag }}
+          name: ${{ matrix.extension.id }}-e2e-report-${{ matrix.cove.tag }}-shard-${{ matrix.shard.index }}
           path: tests/e2e/playwright-report/
           retention-days: 7
           if-no-files-found: error
