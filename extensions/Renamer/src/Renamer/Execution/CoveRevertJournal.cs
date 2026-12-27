@@ -395,8 +395,9 @@ public sealed class CoveRevertJournal : IRevertJournal, IAsyncDisposable
     // This column is written from a renamable kind by this extension alone, so a value that is not one
     // is corrupt state and not input to tolerate. Undo re-gates on the kind the batch names, so a
     // tolerant read that fell back to a default kind would undo a row under the wrong permission.
+    // TryParse also accepts a number that names no kind, which is why the result is checked.
     private static RenamerFileKind ParseKind(string stored) =>
-        Enum.TryParse<RenamerFileKind>(stored, out var kind) && RenamableKinds.Includes(kind)
+        Enum.TryParse<RenamerFileKind>(stored, out var kind) && Enum.IsDefined(kind)
             ? kind
             : throw new InvalidOperationException(
                 $"revert batch names entity kind '{stored}', which this extension does not rename");

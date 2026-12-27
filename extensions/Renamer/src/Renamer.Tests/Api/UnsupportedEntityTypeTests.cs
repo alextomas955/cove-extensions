@@ -7,9 +7,7 @@ using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 namespace Renamer.Tests.Api;
 
 // Both entity routes refuse a kind this extension does not rename. The refusal is decided before the
-// permission check, and has to be: the permission to require is chosen per kind, and PermissionsFor
-// throws for a kind that is not renamable. So a parse that started admitting one of those kinds would
-// not widen the feature, it would reach that throw and answer 500 where the route answers 400.
+// permission check, because the permission to require is chosen per kind.
 public sealed class UnsupportedEntityTypeTests
 {
     private const string Unsupported = "gallery";

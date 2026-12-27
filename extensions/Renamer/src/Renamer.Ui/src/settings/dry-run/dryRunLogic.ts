@@ -128,20 +128,16 @@ export function rowsFooterText(footer: RowsFooter): string {
 }
 
 /** Cove's detail-route segment for each kind. */
-const KIND_SEGMENT: Record<RenamerFileKind, string | undefined> = {
+const KIND_SEGMENT: Record<RenamerFileKind, string> = {
   video: "video",
   image: "image",
   audio: "audio",
   text: "text",
-  // Cove has no gallery detail page.
-  gallery: undefined,
 };
 
 export function assetHref(kind: RenamerFileKind, entityId: number | undefined): string | null {
-  const segment = KIND_SEGMENT[kind];
-  if (segment === undefined) return null;
   if (typeof entityId !== "number" || entityId <= 0) return null;
-  return `/${segment}/${entityId}`;
+  return `/${KIND_SEGMENT[kind]}/${entityId}`;
 }
 
 export function clampProgress(raw: number | undefined | null): number {

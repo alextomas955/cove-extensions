@@ -200,29 +200,6 @@ public sealed class CoveDataPortRoutingFieldsTests
     }
 
     [Fact]
-    public async Task LoadEntities_AKindWithNoQuery_ReadsNothing_EvenForAnIdThatExists()
-    {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            // The id names a real row, so a kind wrongly routed to the video query would return it.
-            // Against an empty database the absence is unfalsifiable.
-            var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
-                db, folderPath: "media/loose", basename: "clip.mkv", title: "A Film");
-
-            var port = new CoveRenamerDataPort(db);
-
-            Assert.NotEmpty(await port.LoadEntitiesAsync(RenamerFileKind.Video, [videoId]));
-            Assert.Empty(await port.LoadEntitiesAsync(RenamerFileKind.Gallery, [videoId]));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
-    }
-
-    [Fact]
     public async Task LoadEntities_MissingId_IsOmitted_NoNullSlot_NoThrow()
     {
         var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();

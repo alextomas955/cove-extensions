@@ -99,7 +99,8 @@ public sealed partial class Renamer : FullExtensionBase
 
     // Rewrites the stored options blob into the current model's shape exactly once: name-keyed
     // entity rules become stable ids, typed destination roots become a library path plus a
-    // relative template, and a sort naming a member the enum no longer declares becomes the default.
+    // relative template, a sort naming a member the enum no longer declares becomes the default, and
+    // settings for a kind the enum no longer declares are removed.
     //
     // Defers when a name still needing resolution belongs to an entity table holding no rows: that is
     // a library the extension cannot read yet, and converting against it resolves every name to
@@ -132,6 +133,13 @@ public sealed partial class Renamer : FullExtensionBase
             {
                 LogOptionsSortReset(group);
             }
+        }
+
+        var withoutDroppedKind = OptionsMigration.RemoveDroppedKind(stored);
+        if (withoutDroppedKind != stored)
+        {
+            stored = withoutDroppedKind;
+            rewrote = true;
         }
 
         var legacy = OptionsMigration.Scan(stored);
@@ -271,13 +279,12 @@ public sealed partial class Renamer : FullExtensionBase
     }
 
     // Cove models entity permissions per kind, so renaming an image requires images.write, never the
-    // video permission. Throws for a kind this extension does not rename.
+    // video permission.
     internal static (string Read, string Write) PermissionsFor(RenamerFileKind kind) => kind switch
     {
         RenamerFileKind.Image => (Permissions.ImagesRead, Permissions.ImagesWrite),
         RenamerFileKind.Audio => (Permissions.AudiosRead, Permissions.AudiosWrite),
         RenamerFileKind.Text => (Permissions.TextsRead, Permissions.TextsWrite),
         RenamerFileKind.Video => (Permissions.VideosRead, Permissions.VideosWrite),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a renamable kind"),
     };
 }

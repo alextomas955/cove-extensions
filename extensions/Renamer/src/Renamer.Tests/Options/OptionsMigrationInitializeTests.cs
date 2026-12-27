@@ -103,6 +103,23 @@ public sealed class OptionsMigrationInitializeTests
     }
 
     [Fact]
+    public async Task AGalleryEntry_InAStampedBlob_IsRemovedSoTheOtherSettingsStillLoad()
+    {
+        await using var library = await LibraryDatabase.CreateAsync();
+        var store = new FakeStore();
+        await store.SetAsync(OptionsStore.Key,
+            """{"FilenameTemplate":"$studio","Kinds":{"gallery":{"Enabled":false},"Text":{"Enabled":false}}}""");
+        await store.SetAsync(OptionsMigration.SchemaKey, "4");
+
+        await LoadAsync(library, store);
+
+        var options = await new OptionsStore(store, NullLogger.Instance).LoadAsync();
+        Assert.Equal("$studio", options.FilenameTemplate);
+        Assert.Equal([RenamerFileKind.Text], options.Kinds.Keys);
+        Assert.False(options.IsKindEnabled(RenamerFileKind.Text));
+    }
+
+    [Fact]
     public async Task AnUnresolvableRule_IsDroppedWhileTheRestSurvives()
     {
         await using var library = await LibraryDatabase.CreateAsync();

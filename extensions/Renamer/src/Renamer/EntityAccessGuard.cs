@@ -18,7 +18,6 @@ internal static class EntityAccessGuard
         RenamerFileKind.Audio => EntityKinds.Audio,
         RenamerFileKind.Text => EntityKinds.Text,
         RenamerFileKind.Video => EntityKinds.Video,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "not a renamable kind"),
     };
 
     internal static Task<IReadOnlyList<int>> AllowedOnlyAsync(

@@ -170,10 +170,6 @@ test("assetHref returns null for a missing/zero/negative id → plain-text fallb
   assert.equal(assetHref("video", -1), null);
 });
 
-test("assetHref returns null for an unmapped kind rather than a wrong URL", () => {
-  assert.equal(assetHref("gallery", 5), null);
-});
-
 test("clampProgress guards absent/garbage/out-of-range into [0,1]", () => {
   assert.equal(clampProgress(undefined), 0);
   assert.equal(clampProgress(null), 0);

@@ -123,34 +123,17 @@ public class CoveRenamerDataPort : IRenamerDataPort
     // saved, so every query here is AsNoTracking: no change tracker entries and no write-back. The
     // mutating path re-loads tracked rows separately in ApplyAndSaveAsync.
     public async Task<RenamerEntity?> LoadEntityAsync(RenamerFileKind kind, int entityId, CancellationToken ct = default)
-    {
-        switch (kind)
+        => kind switch
         {
-            case RenamerFileKind.Video:
-                {
-                    var v = await VideoQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct);
-                    return v is null ? null : MapVideoEntity(v);
-                }
-            case RenamerFileKind.Image:
-                {
-                    var i = await ImageQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct);
-                    return i is null ? null : MapImageEntity(i);
-                }
-            case RenamerFileKind.Audio:
-                {
-                    var a = await AudioQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct);
-                    return a is null ? null : MapAudioEntity(a);
-                }
-            case RenamerFileKind.Text:
-                {
-                    var t = await TextQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct);
-                    return t is null ? null : MapTextEntity(t);
-                }
-            default:
-                // Gallery is not yet a renamable kind.
-                return null;
-        }
-    }
+            RenamerFileKind.Video => await VideoQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } v
+                ? MapVideoEntity(v) : null,
+            RenamerFileKind.Image => await ImageQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } i
+                ? MapImageEntity(i) : null,
+            RenamerFileKind.Audio => await AudioQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } a
+                ? MapAudioEntity(a) : null,
+            RenamerFileKind.Text => await TextQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } t
+                ? MapTextEntity(t) : null,
+        };
 
     // The single source of truth for studio-hierarchy depth. Two things stay bound to it: the
     // WalkParentStudios ancestor-hop bound, and the number of ".ThenInclude(s => s!.Parent)" hops each
@@ -173,7 +156,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
             RenamerFileKind.Image => await LoadChunkedAsync(ImageQuery(), ids, MapImageEntity, ct),
             RenamerFileKind.Audio => await LoadChunkedAsync(AudioQuery(), ids, MapAudioEntity, ct),
             RenamerFileKind.Text => await LoadChunkedAsync(TextQuery(), ids, MapTextEntity, ct),
-            _ => [],
         };
     }
 
@@ -276,7 +258,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
         RenamerFileKind.Image => await _db.Set<Image>().AsNoTracking().CountAsync(ct),
         RenamerFileKind.Audio => await _db.Set<Audio>().AsNoTracking().CountAsync(ct),
         RenamerFileKind.Text => await _db.Set<TextDocument>().AsNoTracking().CountAsync(ct),
-        _ => 0,
     };
 
     /// <inheritdoc />
@@ -356,7 +337,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
             RenamerFileKind.Image => await IdPageAsync<Image>(afterEntityId, take, ct),
             RenamerFileKind.Audio => await IdPageAsync<Audio>(afterEntityId, take, ct),
             RenamerFileKind.Text => await IdPageAsync<TextDocument>(afterEntityId, take, ct),
-            _ => [],
         };
     }
 
@@ -471,45 +451,22 @@ public class CoveRenamerDataPort : IRenamerDataPort
     // which save one at a time. There is no SaveChangesAsync here: the caller's single save carries it,
     // so a recorded title and its rename cannot come apart. MetadataProjector.DerivedTitle carries the
     // rule for which items get one.
-    private async Task ApplyDerivedTitleAsync(RenamerEntityTitleWrite write, CancellationToken ct)
+    private Task ApplyDerivedTitleAsync(RenamerEntityTitleWrite write, CancellationToken ct) => write.Kind switch
     {
-        switch (write.Kind)
+        RenamerFileKind.Video => FillTitleAsync<Video>(write, x => x.Title, x => x.Title = write.Title, ct),
+        RenamerFileKind.Image => FillTitleAsync<Image>(write, x => x.Title, x => x.Title = write.Title, ct),
+        RenamerFileKind.Audio => FillTitleAsync<Audio>(write, x => x.Title, x => x.Title = write.Title, ct),
+        RenamerFileKind.Text => FillTitleAsync<TextDocument>(write, x => x.Title, x => x.Title = write.Title, ct),
+    };
+
+    private async Task FillTitleAsync<T>(
+        RenamerEntityTitleWrite write, Func<T, string?> title, Action<T> setTitle, CancellationToken ct)
+        where T : BaseEntity
+    {
+        var entity = await _db.Set<T>().FirstOrDefaultAsync(x => x.Id == write.EntityId, ct);
+        if (entity is not null && string.IsNullOrEmpty(title(entity)))
         {
-            case RenamerFileKind.Video:
-                var video = await _db.Set<Video>().FirstOrDefaultAsync(x => x.Id == write.EntityId, ct);
-                if (video is not null && string.IsNullOrEmpty(video.Title))
-                {
-                    video.Title = write.Title;
-                }
-
-                break;
-            case RenamerFileKind.Image:
-                var image = await _db.Set<Image>().FirstOrDefaultAsync(x => x.Id == write.EntityId, ct);
-                if (image is not null && string.IsNullOrEmpty(image.Title))
-                {
-                    image.Title = write.Title;
-                }
-
-                break;
-            case RenamerFileKind.Audio:
-                var audio = await _db.Set<Audio>().FirstOrDefaultAsync(x => x.Id == write.EntityId, ct);
-                if (audio is not null && string.IsNullOrEmpty(audio.Title))
-                {
-                    audio.Title = write.Title;
-                }
-
-                break;
-            case RenamerFileKind.Text:
-                var text = await _db.Set<TextDocument>().FirstOrDefaultAsync(x => x.Id == write.EntityId, ct);
-                if (text is not null && string.IsNullOrEmpty(text.Title))
-                {
-                    text.Title = write.Title;
-                }
-
-                break;
-            default:
-                // Gallery is not a renamable kind, so no plan carries one here.
-                break;
+            setTitle(entity);
         }
     }
 

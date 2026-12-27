@@ -34,17 +34,6 @@ public sealed class RenamableKindsTests
         Assert.Equal(
             [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio, RenamerFileKind.Text],
             RenamableKinds.All);
-    }
-
-    [Fact]
-    public void AKindTheExtensionDoesNotRename_IsRefused()
-    {
-        Assert.False(RenamableKinds.Includes(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Renamer.PermissionsFor(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => KindEvents.EventTypeFor(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => KindEvents.EntityTypeName(RenamerFileKind.Gallery));
+        Assert.Equal(Enum.GetValues<RenamerFileKind>(), RenamableKinds.All);
     }
 }

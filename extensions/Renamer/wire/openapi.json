@@ -1431,7 +1431,6 @@
           "video",
           "image",
           "audio",
-          "gallery",
           "text"
         ]
       },
