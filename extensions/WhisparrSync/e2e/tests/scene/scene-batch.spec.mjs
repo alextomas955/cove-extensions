@@ -4,11 +4,12 @@
 // passes, which is singular for videos, and resolves the action's handler by exact string. It draws
 // or does nothing, with no error, when either differs.
 import { expect } from "@cove-extensions/e2e";
+import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
-import { followJob, hostJobs } from "../../lib/job-steps.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
   chooserPanel,

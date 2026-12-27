@@ -1,28 +1,8 @@
-// The jobs in Cove's queue: starting one, reading them all, and following one to its end.
+// This extension's jobs: starting one, and following one to its end.
 import { expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { extensionRoute } from "./contract.mjs";
-
-// The host's own job surfaces. A finished job moves off the first onto the second.
-const HOST_JOBS = "/api/jobs";
-const HOST_JOB_HISTORY = "/api/jobs/history";
-
-/**
- * Every job the host's own drawer holds, running or finished, each once.
- *
- * The running list is read before the history, so a job finishing between the two reads is on one
- * of them at least. It can then be on both, and the later read's entry is the one kept.
- */
-export async function hostJobs(api) {
-  const byId = new Map();
-  for (const route of [HOST_JOBS, HOST_JOB_HISTORY]) {
-    const answered = await api.get(route);
-    expect(answered.status, `GET ${route}: ${String(answered.text).slice(0, 300)}`).toBe(200);
-    for (const job of answered.json) byId.set(job.id, job);
-  }
-  return [...byId.values()];
-}
 
 const JOB_BUDGET_MS = 120_000;
 const LIBRARY_RUN_BUDGET_MS = 240_000;

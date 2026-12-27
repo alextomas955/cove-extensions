@@ -5,13 +5,13 @@
 // one when its Tagger saves a scene, that the event finds the saved identifier, and that the job it
 // starts ends with Whisparr holding the file.
 import { expect } from "@cove-extensions/e2e";
+import { hostJobs, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { videosIn } from "../../lib/cove-videos.mjs";
-import { followJob, hostJobs } from "../../lib/job-steps.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
 import {

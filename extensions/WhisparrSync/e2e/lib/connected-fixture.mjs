@@ -2,6 +2,7 @@
 // browser and the API client.
 import { randomUUID } from "node:crypto";
 
+import { setMetadataServers } from "@cove-extensions/e2e/cove-api";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
@@ -9,12 +10,7 @@ import {
   EXTENSION_ID as RENAMER_ID,
   RENAMER_EXTENSION,
 } from "../../../Renamer/e2e/lib/renamer-fixtures.mjs";
-import {
-  configureMetadataServers,
-  startProviderStub,
-  STASHDB_STUB_SERVER,
-  WHISPARR_METADATA_URL,
-} from "./provider-stub.mjs";
+import { startProviderStub, STASHDB_STUB_SERVER, WHISPARR_METADATA_URL } from "./provider-stub.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   SETUP_CHECK_ROUTE,
@@ -233,7 +229,7 @@ const connectedTest = base.extend({
         const stub = await startProviderStub({ networkName: network });
         cleanup.push("the provider stub", () => stub.stop());
       }
-      await configureMetadataServers(api, stashdbStub ? [STASHDB_STUB_SERVER] : []);
+      await setMetadataServers(api, stashdbStub ? [STASHDB_STUB_SERVER] : []);
 
       const whisparr = await startWhisparr({
         network,

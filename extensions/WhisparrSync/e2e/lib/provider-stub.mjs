@@ -54,21 +54,3 @@ export async function startProviderStub({ networkName }) {
 
 /** A scene identifier the stub tells Whisparr it does not know. Every other one it answers. */
 export const unknownSceneId = (run) => `cove-e2e-unknown-${run}`;
-
-/** Points the running Cove at `servers`, replacing whatever metadata servers it declares. */
-export async function configureMetadataServers(api, servers) {
-  const read = await api.get("/api/system/config");
-  if (read.status >= 300) {
-    throw new Error(`configureMetadataServers: GET /api/system/config answered ${read.status}`);
-  }
-
-  const config = read.json;
-  config.scraping.metadataServers = servers;
-
-  const saved = await api.put("/api/system/config", config);
-  if (saved.status >= 300) {
-    throw new Error(
-      `configureMetadataServers: PUT /api/system/config answered ${saved.status}: ${String(saved.text).slice(0, 300)}`,
-    );
-  }
-}

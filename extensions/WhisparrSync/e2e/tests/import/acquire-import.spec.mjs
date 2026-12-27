@@ -13,6 +13,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
@@ -26,7 +27,6 @@ import {
   COVE_SHARED,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { entryPath, ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 

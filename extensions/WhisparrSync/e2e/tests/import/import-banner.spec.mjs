@@ -1,4 +1,5 @@
 import { expect } from "@cove-extensions/e2e";
+import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,6 @@ import {
   SETTINGS_PAGE_PATH,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,

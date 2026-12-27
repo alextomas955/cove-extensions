@@ -3,10 +3,10 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
