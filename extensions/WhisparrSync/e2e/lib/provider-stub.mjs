@@ -47,3 +47,6 @@ export async function startProviderStub({ networkName }) {
 
 /** A scene identifier the stub tells Whisparr it does not know. Every other one it answers. */
 export const unknownSceneId = (run) => `cove-e2e-unknown-${run}`;
+
+/** A scene identifier the stub answers to Whisparr as a 2020 scene of the studio `studioId`. */
+export const sceneIdOf = (studioId) => `cove-e2e-of-${studioId}`;

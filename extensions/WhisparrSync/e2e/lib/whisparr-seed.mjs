@@ -102,7 +102,7 @@ export async function seedHistory({
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
  *          rootFolderPath: string, monitored?: boolean,
  *          studioForeignId?: string, studioTitle?: string, releaseDate?: string,
- *          visibility?: "hidden"|"visible"}} options
+ *          visibility?: "hidden"|"visible", afterDate?: string}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
  */
 export async function seedEntity({ container, api, kind, rootFolderPath, ...entity }) {

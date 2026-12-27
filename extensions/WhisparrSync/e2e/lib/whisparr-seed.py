@@ -109,12 +109,15 @@ def entity_columns(entity, quality_profile_id, root_folder_path) -> dict:
 
 
 def write_studio(connection, studio, **placed) -> None:
+    # An add of a scene released before this day is refused.
+    after_date = {"AfterDate": f"{day} 00:00:00"} if (day := studio.get("afterDate")) else {}
     insert(
         connection,
         "Studios",
         {
             **STUDIO_REQUIRED,
             **entity_columns(studio, **placed),
+            **after_date,
             "Title": studio["title"],
             "CleanTitle": clean(studio["title"]),
         },

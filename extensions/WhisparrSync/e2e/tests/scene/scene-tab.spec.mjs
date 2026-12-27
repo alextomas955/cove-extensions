@@ -10,7 +10,7 @@ import { visit } from "@cove-extensions/e2e/visit";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
-import { unknownSceneId } from "../../lib/provider-stub.mjs";
+import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   fileRowsAfter,
   instanceRead,
@@ -74,6 +74,21 @@ async function expectState(page, api, remoteId, state) {
     page.getByText(state, { exact: true }),
     `the instance answers "${state}" and the tab does not read it`,
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
+}
+
+/** Waits for a line that holds `text` in the instance's own log. */
+async function instanceLogged(api, text) {
+  await pollUntil(
+    () =>
+      instanceRead(
+        api,
+        "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending",
+        "log page",
+        (json) => Array.isArray(json?.records),
+      ),
+    ({ records }) => records.some(({ message }) => message.includes(text)),
+    { timeoutMs: 30_000, label: `Whisparr's log to say "${text}"` },
+  );
 }
 
 /** The member paths at which two resources differ. */
@@ -148,19 +163,30 @@ test.describe("scene tab", () => {
       await sceneControl(page, ADD).click();
       await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
       // A press refused for another reason leaves no such line in Whisparr's log.
-      await pollUntil(
-        () =>
-          instanceRead(
-            instance,
-            "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending&level=error",
-            "log page",
-            (json) => Array.isArray(json?.records),
-          ),
-        ({ records }) =>
-          records.some(({ message }) => message.startsWith(`${remoteId} was not found`)),
-        { timeoutMs: 30_000, label: `Whisparr's log to say that ${remoteId} was not found` },
-      );
+      await instanceLogged(instance, `${remoteId} was not found`);
       await expectState(page, instance, remoteId, NOT_ADDED);
+    });
+
+    await test.step("one add of a scene older than the date its studio is monitored from", async () => {
+      const studioId = `cove-e2e-dated-studio-${run}`;
+      await whisparr.seedEntity({
+        kind: "studio",
+        foreignId: studioId,
+        title: `Cove E2E Dated Studio ${run}`,
+        afterDate: "2021-01-01",
+      });
+      const remoteId = sceneIdOf(studioId);
+      const older = await seedCoveVideo(coveApi, {
+        title: `Older ${run}`,
+        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+      });
+      await openSceneTab(page, baseUrl, older.id);
+      await expectState(page, instance, remoteId, NOT_ADDED);
+      await sceneControl(page, ADD).click();
+      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      // Without this line Whisparr took the first request, and the press had no refusal to get past.
+      await instanceLogged(instance, "Studio After Date: [");
+      await expectState(page, instance, remoteId, UNMONITORED);
     });
 
     const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });
