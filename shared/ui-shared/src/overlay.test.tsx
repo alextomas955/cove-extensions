@@ -2,7 +2,7 @@
 // The overlay hook on bare panels, so nothing but the hook decides what a key does.
 import { test, expect, vi, afterEach } from "vitest";
 import { useRef, useState } from "react";
-import { act, render, screen, cleanup } from "@testing-library/react";
+import { act, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { TagListInput } from "./chips";
@@ -348,6 +348,65 @@ test("Tab between two controls inside the panel is left to the browser", async (
   expect(document.activeElement).toBe(view.named("Last"));
 
   view.unmount();
+});
+
+// A dialog whose last button starts an action that disables it, as the dry run's rename button does.
+// The disabled field at the start is one the trap must not wrap to.
+function PanelThatDisablesItsLastButton() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [running, setRunning] = useState(false);
+  useOverlayKeys(ref, { nav: "dialog", onClose: () => undefined, closeOnOutsideClick: false });
+  return (
+    <>
+      <button type="button">Page before</button>
+      <div ref={ref}>
+        <input aria-label="Unavailable field" disabled />
+        <button type="button">First</button>
+        <button type="button">Middle</button>
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => {
+            setRunning(true);
+          }}
+        >
+          Run
+        </button>
+      </div>
+      <button type="button">Page after</button>
+    </>
+  );
+}
+
+test.each([
+  ["Tab", false, "First"],
+  ["Shift+Tab", true, "Middle"],
+])(
+  "%s returns to the dialog after the focused button is disabled",
+  async (_key, shift, landsOn) => {
+    const user = userEvent.setup();
+    render(<PanelThatDisablesItsLastButton />);
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    // The focus leaves a disabled control on the next animation frame.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    await user.tab({ shift });
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: landsOn }));
+  },
+);
+
+test("the trap skips a disabled field at the end it wraps to", async () => {
+  const user = userEvent.setup();
+  render(<PanelThatDisablesItsLastButton />);
+  // Opening focuses the first control that can take focus.
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "First" }));
+
+  await user.tab({ shift: true });
+
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Run" }));
 });
 
 test("Escape closes, and is marked handled so the host page leaves it alone", async () => {

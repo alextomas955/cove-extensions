@@ -14,7 +14,7 @@ import { createRoot } from "react-dom/client";
 
 // The tab-order set for the dialog focus trap.
 const FOCUSABLE =
-  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const DEFAULT_MENU_ITEM_SELECTOR = '[role^="menuitem"]';
 
@@ -154,11 +154,14 @@ export function useOverlayKeys(
       const firstEl = items.at(0);
       const lastEl = items.at(-1);
       if (!firstEl || !lastEl) return;
-      const active = document.activeElement as HTMLElement | null;
-      if (e.shiftKey && active === firstEl) {
+      const active = document.activeElement;
+      // A control disabled while it holds focus loses it to the page body, and the browser's own Tab
+      // from there can leave the dialog.
+      const outside = !panel.contains(active);
+      if (e.shiftKey && (outside || active === firstEl)) {
         e.preventDefault();
         lastEl.focus();
-      } else if (!e.shiftKey && active === lastEl) {
+      } else if (!e.shiftKey && (outside || active === lastEl)) {
         e.preventDefault();
         firstEl.focus();
       }
