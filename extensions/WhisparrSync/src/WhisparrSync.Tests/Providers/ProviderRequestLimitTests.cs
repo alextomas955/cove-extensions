@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Providers;
@@ -29,11 +30,41 @@ public sealed class ProviderRequestLimitTests
         Assert.Single(stashDb.Requests);
 
         Task<int?> CountAsync(CancellationToken ct)
-            => new StashDbCatalogue(
-                new HttpClient(stashDb),
-                new ProviderEndpointPort(config),
-                pacer,
-                NullLogger<StashDbCatalogue>.Instance)
+            => StashDb(stashDb, config, pacer)
                 .ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), ct);
     }
+
+    [Fact]
+    public async Task TwoServersWithTheSameLimitEachHaveTheirOwn()
+    {
+        var config = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
+        config.Scraping.MetadataServers.AddRange(
+            TestProviderCatalogues.Configured("https://theporndb.net/graphql").Scraping.MetadataServers);
+        config.Scraping.MetadataServers.ForEach(server => server.MaxRequestsPerMinute = 1);
+        using var servers = new WhisparrDouble { ProviderSceneCount = 7 };
+        using var pacer = new ProviderPacer();
+        await StashDb(servers, config, pacer)
+            .ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), Ct);
+
+        // Shorter than the minute after which a shared limit would let it through.
+        var counted = await ThePornDb(servers, config, pacer)
+            .ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "1"), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.Equal(7, counted);
+    }
+
+    private static StashDbCatalogue StashDb(WhisparrDouble servers, CoveConfiguration config, ProviderPacer pacer)
+        => new(
+            new HttpClient(servers),
+            new ProviderEndpointPort(config),
+            pacer,
+            NullLogger<StashDbCatalogue>.Instance);
+
+    private static ThePornDbCatalogue ThePornDb(WhisparrDouble servers, CoveConfiguration config, ProviderPacer pacer)
+        => new(
+            new HttpClient(servers),
+            new ProviderEndpointPort(config),
+            pacer,
+            NullLogger<ThePornDbCatalogue>.Instance);
 }

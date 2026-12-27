@@ -37,7 +37,7 @@ internal sealed class ProviderExchange(
         Func<string, ProviderSend> read,
         CancellationToken ct)
     {
-        if (!await pacer.WaitForTurnAsync(maxRequestsPerMinute, ct).ConfigureAwait(false))
+        if (!await pacer.WaitForTurnAsync(providerName, maxRequestsPerMinute, ct).ConfigureAwait(false))
         {
             return ProviderSend.Nothing;
         }
