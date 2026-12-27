@@ -124,10 +124,10 @@ next run from the same checkout joins them.
 ## Writing your first test
 
 [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e) is
-the add-a-suite guide, and the only one - it carries the folder to create and the two catalog fields
-that register it. Start from [`tests/template.spec.mjs`](tests/template.spec.mjs);
-`extensions/Renamer/e2e/` is the reference implementation. What follows here is harness reference:
-what the fixtures give a test once the suite exists.
+the add-a-suite guide. It has the folder to create, a fixtures module with a first test, and the two
+catalog fields that register the suite. `extensions/ResearchAfterScan/e2e/` is a small real suite, and
+`extensions/Renamer/e2e/` a full one. What follows here is harness reference: what the fixtures give a
+test once the suite exists.
 
 The `extension` fixture option is filled by `resolveExtensionPaths(import.meta.url, …)`, which
 derives `repoRoot`/`publishDir`/`manifestPath` from the fixture file's own location - no
@@ -135,37 +135,14 @@ hand-rolled repo-root paths. The harness then assembles the package your extensi
 entry declares in its `artifacts` array and installs that, so a test runs against the same file set a
 release ships.
 
-```js
-// from e.g. extensions/<YourExtension>/e2e/tests/your-test.spec.mjs
-import { test, expect } from "@cove-extensions/e2e";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
-import { visit } from "@cove-extensions/e2e/visit";
-
-test.use({
-  extension: resolveExtensionPaths(import.meta.url, {
-    srcProject: "YourProject", // → src/YourProject/extension.json
-  }),
-});
-
-test("your extension does the thing", async ({ api, page, baseUrl }) => {
-  // api.get/post/put/delete talk straight to the running instance's REST API - no browser needed.
-  const { json } = await api.get("/api/extensions");
-
-  // page is a real Playwright page already navigated to the running instance's home page, past the
-  // first-run wizard (see "Signing in" below) - use it for anything needing the real UI.
-  const heading = page.getByRole("heading", { name: "Your Extension" });
-  await visit(page, `${baseUrl}/settings/your-extension`, heading, "the settings page");
-});
-```
-
 Open a page of the app with `visit()` from [`lib/visit.mjs`](lib/visit.mjs). It waits for an element that
 only the loaded page draws. It loads the page again only when Cove itself failed to load it or the
 machine's network changed during the load, so a page that stays blank fails the test.
 
 ### What the `extension` fixture option does
 
-Setting `test.use({ extension: {...} })` at the top of a test file makes every test in that file
-run against an instance with your extension already installed - see
+An extension's own fixtures module sets this option, which makes every test that imports it run against
+an instance with the extension already installed - see
 [`lib/install-extension.mjs`](lib/install-extension.mjs), which uploads the package to the running
 Cove through Cove's own install-from-ZIP route. Cove loads it without a restart, so a test of what
 the extension does when the host starts calls `harness.restart()` first. If a test file has no
@@ -282,6 +259,8 @@ Each file under `lib/` states its own contract. These are the facts that span mo
 - **Media.** Cove has no endpoint that creates a library item without a file, so
   [`lib/seed-media.mjs`](lib/seed-media.mjs) copies a small real file into the container and registers
   it through Cove's own API.
+- **Cove's jobs, videos and metadata servers.** [`lib/cove-api.mjs`](lib/cove-api.mjs) reads and sets
+  them through Cove's own API. A step that names nothing of an extension belongs there.
 - **Whisparr.** [`lib/whisparr-fixture.mjs`](lib/whisparr-fixture.mjs) starts a Whisparr v5 container
   on the network of a running harness Cove. Call the handle's `stop()` before `harness.stop()`. The
   image is declared in [`lib/whisparr-images.mjs`](lib/whisparr-images.mjs), pinned by digest because

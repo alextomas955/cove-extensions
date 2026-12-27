@@ -42,7 +42,7 @@
       ]
     },
     "tests/e2e": {
-      "entry": ["**/*.spec.mjs", "lib/**/*.mjs"],
+      "entry": ["lib/**/*.mjs"],
       "project": ["**/*.mjs"]
     },
     "extensions/Renamer/e2e": {
