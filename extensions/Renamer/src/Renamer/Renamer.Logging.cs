@@ -50,7 +50,7 @@ public sealed partial class Renamer
     private partial void LogPlanningStarted(string runId, RenamerFileKind kind, int count);
 
     [LoggerMessage(
-        EventId = 1006, Level = LogLevel.Information,
+        EventId = 1006, Level = LogLevel.Debug,
         Message = "[Renamer] batch {RunId}: planning {Index}/{Count} id={EntityId}: {ActingFiles} file(s) will act")]
     private partial void LogItemPlanned(string runId, int index, int count, int entityId, int actingFiles);
 
@@ -67,9 +67,10 @@ public sealed partial class Renamer
     private partial void LogContestedSourcePath(string runId, string path, int claims);
 
     // Logged before a move runs: a cross-volume move is a full copy, verify and delete that can take
-    // many seconds for a large file, while a same-volume rename is near-instant.
+    // many seconds for a large file, while a same-volume rename is near-instant. At Debug, so a
+    // rename writes one line per file at Cove's default level.
     [LoggerMessage(
-        EventId = 1008, Level = LogLevel.Information,
+        EventId = 1008, Level = LogLevel.Debug,
         Message = "[Renamer] batch {RunId}: {Done}/{Total} starting {Kind} id={EntityId} (crossVolume={CrossVolume}, {SizeMb} MB) '{Old}'")]
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is one placeholder of the structured log message.")]
@@ -87,7 +88,7 @@ public sealed partial class Renamer
     private partial void LogScanStarted(int total, int kinds);
 
     [LoggerMessage(
-        EventId = 1051, Level = LogLevel.Information,
+        EventId = 1051, Level = LogLevel.Debug,
         Message = "[Renamer] scan library: planned {Done}/{Total} ({Kind} id={EntityId})")]
     private partial void LogScanItemPlanned(int done, int total, RenamerFileKind kind, int entityId);
 

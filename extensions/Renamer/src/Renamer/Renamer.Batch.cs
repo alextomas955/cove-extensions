@@ -293,8 +293,8 @@ public sealed partial class Renamer
 
         LogBatchStarted(runId, run.Kind, ids.Count);
 
-        // Planning reports no percentage of its own until the loop starts, so trace it to the log -
-        // otherwise a large chunk sits at its opening percentage with no signal that it is still planning.
+        // The entities load before the first progress report, so this line is the only sign that a large
+        // chunk has started planning.
         LogPlanningStarted(runId, run.Kind, ids.Count);
 
         // Planning reads only. It is sequential for deterministic preview ordering, it mutates nothing
@@ -376,9 +376,9 @@ public sealed partial class Renamer
             // and its writes are serialized. The executor classifies rather than throws, so a per-item
             // fault is a skip or a failure recorded below and only a genuine cancellation propagates.
             //
-            // The move is logged before it runs: a cross-volume copy of a large file can take many
-            // seconds, and completions alone make a long gap read as a freeze. The cross-volume flag and
-            // the size come from the already-known move tuple, so this costs no extra IO.
+            // The move is logged before it runs, at Debug: a cross-volume copy of a large file can take
+            // many seconds, and at that level the gap names its file. The cross-volume flag and the size
+            // come from the already-known move tuple, so this costs no extra IO.
             bool crossVolume = !VolumeClassifier.SameVolume(unit.Move.OldFullPath, unit.Move.NewFullPath);
             long sizeMb = unit.Move.SizeBytes / (1024 * 1024);
             int doneNow = Volatile.Read(ref done);
