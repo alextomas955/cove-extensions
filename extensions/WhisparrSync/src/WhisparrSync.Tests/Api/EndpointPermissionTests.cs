@@ -18,8 +18,8 @@ namespace WhisparrSync.Tests.Api;
 // are checked apart, because either one alone would hide a fault in the other.
 public sealed class EndpointPermissionTests
 {
-    // Cove answers anyone on a route that declares nothing, so a route missing from the table is one
-    // any caller reaches.
+    // Cove lets any signed-in account call a route that declares nothing, so a route missing from the
+    // table is one that needs no permission.
     [Fact]
     public async Task EveryMountedRouteDeclaresTheTierWrittenDownForItAndOnlyTheCallbackIsAnonymous()
     {

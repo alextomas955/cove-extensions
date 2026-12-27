@@ -28,11 +28,11 @@ public enum RenamerJobState
 
 /// <summary>One read of a Renamer run's progress, served by the extension rather than by the host.</summary>
 /// <remarks>
-/// Cove restricts its own job route to callers holding unrestricted read, so a scoped account cannot
-/// watch a run through it even when it started the run. This projection carries only what the panel's
-/// poller reads, and never the host's <c>Type</c> or <c>Description</c>, which name the owning
-/// extension. <c>Progress</c> runs 0 to 1 as the host reports it, <c>SubTask</c> is the host's
-/// free-text line, and <c>EtaSeconds</c> is null until the host has an estimate.
+/// The extension serves this itself so that the panel reads it through a generated type and client, and
+/// so that a job of another extension is not found. It carries only what the panel's poller reads, and
+/// never the host's <c>Type</c> or <c>Description</c>, which name the owning extension.
+/// <c>Progress</c> runs 0 to 1 as the host reports it, <c>SubTask</c> is the host's free-text line, and
+/// <c>EtaSeconds</c> is null until the host has an estimate.
 /// </remarks>
 public sealed record RenamerJobStatus(
     string Id,

@@ -1,9 +1,9 @@
 /**
- * Polls this extension's own `GET job-status/{jobId}` route until the run ends. The host's job route
- * is gated on unrestricted read, so a scoped account is refused there even for a run it started, and
- * the host serves extensions no job subscription: `@cove/runtime/api` exports `extensionFetch` and
- * nothing else, and its import map carries no SignalR client. Reading is therefore the only contract
- * available, and this is the whole of it.
+ * Polls this extension's own `GET job-status/{jobId}` route until the run ends. That route has a
+ * generated type and client, and the host's own job route has neither. The host serves extensions no
+ * job subscription: `@cove/runtime/api` exports `extensionFetch` and nothing else, and its import map
+ * carries no SignalR client. Reading is therefore the only contract available, and this is the whole
+ * of it.
  *
  * One read is in flight at a time, and the next is scheduled only once the current one has settled.
  * That is what keeps a slow host from stacking reads whose answers then arrive out of order: an older

@@ -253,8 +253,8 @@ test("a scoped account still reaches what is its own: its rules, and a job it st
     `GET library-paths as the restricted user answered ${roots.status}: ${roots.text}`,
   ).toBe(200);
 
-  // Cove gates its own job route on an unrestricted grant, which is why the extension serves job
-  // status itself: without it a scoped caller could start work it could never watch.
+  // The panel reads a run through this route, so a scoped caller refused here could start work it could
+  // not watch.
   //
   // Asked with an id no job answers to, deliberately. 403 would mean the caller never got past
   // authorization, while 404 is the handler's own-jobs check answering, so 404 proves reachability
