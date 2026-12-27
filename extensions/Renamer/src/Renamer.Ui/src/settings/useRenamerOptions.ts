@@ -124,8 +124,7 @@ export function useRenamerOptions(): UseRenamerOptions {
   const saved = query.data?.options ?? null;
   // Held against the read it was written past, so the next read to land supersedes it with nothing to
   // clear: a successful read is the only thing that moves `dataUpdatedAt`.
-  const outstandingWrite =
-    written !== null && written.pastRead === query.dataUpdatedAt ? written : null;
+  const outstandingWrite = written?.pastRead === query.dataUpdatedAt ? written : null;
   const stored = outstandingWrite?.options ?? saved;
   const options = draft ?? stored;
 

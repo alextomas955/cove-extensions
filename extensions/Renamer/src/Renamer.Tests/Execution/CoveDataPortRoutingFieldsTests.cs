@@ -127,7 +127,7 @@ public sealed class CoveDataPortRoutingFieldsTests
             Assert.Equal(
                 [(blank.Id, TagNameRules.EmptyCanonicalName), (named.Id, named.Name)],
                 entity!.TagRefs);
-            Assert.Equal([TagNameRules.EmptyCanonicalName, "raw"], entity.Tags);
+            Assert.Equal([TagNameRules.EmptyCanonicalName, "raw"], entity.TagNames());
         }
         finally
         {

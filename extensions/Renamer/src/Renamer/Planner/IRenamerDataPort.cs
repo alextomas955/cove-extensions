@@ -78,10 +78,10 @@ public sealed record RenamerEntity(
 {
     /// <summary>The tag names the <c>$tags</c> token renders, in <see cref="TagRefs"/> order.</summary>
     /// <remarks>
-    /// Derived, so ids and names cannot drift apart. Recomputed per read: a cached list is copied
+    /// Derived, so ids and names cannot drift apart. Recomputed per call: a cached list is copied
     /// verbatim by a <c>with</c> expression and would go stale where a caller replaces the pairs.
     /// </remarks>
-    public IReadOnlyList<string> Tags => [.. TagRefs.Select(t => t.Name)];
+    public IReadOnlyList<string> TagNames() => [.. TagRefs.Select(t => t.Name)];
 }
 
 /// <summary>The database seam between the planner and executor and a live <c>CoveContext</c>.</summary>
