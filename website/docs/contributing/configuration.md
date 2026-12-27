@@ -137,7 +137,7 @@ wire types, but `knip` and the Whisparr Sync typecheck fail without the workspac
 | Field             | What it does                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
 | `engines.node`    | The minimum Node version. `website/package.json` has its own.                                        |
-| `volta.node`      | The exact Node version that Volta uses. A UI project can have its own.                               |
+| `volta.node`      | The exact Node version. CI and Volta use it, and each UI project points to it.                       |
 | `workspaces`      | The directories npm treats as workspaces.                                                            |
 | `overrides`       | Forces the version of an indirect dependency.                                                        |
 | `devDependencies` | The shared tooling: formatter, linter, dead-code and copy-paste checks, hook runner, wire generator. |

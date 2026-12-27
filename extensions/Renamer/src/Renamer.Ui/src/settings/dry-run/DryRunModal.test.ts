@@ -11,6 +11,7 @@ import "../../common/lib/wireErrors";
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { createElement } from "react";
 import { render, screen, cleanup, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
 
@@ -19,6 +20,7 @@ import { type RenamerOptions } from "../options";
 import { someOptions } from "../testOptions";
 import type { ScanRow, ScanRowsPage, ScanSummaryView } from "../../wire";
 import { jsonResponse } from "../../common/lib/testResponses";
+import { useRenameLibrary } from "../useRenameLibrary";
 
 // The scripted `/scan-rows` answers, and how many the modal asked for. A `null` entry fails.
 const RUN_ID = "run-under-test";
@@ -30,6 +32,8 @@ const host = vi.hoisted(() => ({
   readCap: 40,
   // The run the enqueue hands back. A test sets it to a run the store no longer holds.
   scanRunId: "run-under-test",
+  // What the rename's own enqueue answers.
+  rename: undefined as Promise<Response> | undefined,
 }));
 
 // The seam is the host's own fetch, which the generated client reaches through the adapter in
@@ -55,6 +59,7 @@ vi.mock("@cove/runtime/api", () => ({
       if (host.rowReads > host.readCap) return new Promise<Response>(() => undefined);
       return page === null ? jsonResponse("boom", 500) : jsonResponse(page);
     }
+    if (path.endsWith("/renamer-library") && host.rename) return host.rename;
     return Promise.reject(new Error(`unscripted path ${path}`));
   },
 }));
@@ -160,6 +165,7 @@ beforeEach(() => {
   host.pages.length = 0;
   host.rowReads = 0;
   host.scanRunId = RUN_ID;
+  host.rename = undefined;
 });
 
 // The most reads the script below can need. Two requests reach the endpoint on their own account,
@@ -261,4 +267,42 @@ test("a scan whose figures a later scan replaced says so instead of showing anot
   await vi.waitFor(() => screen.getByText(/replaced yours/));
 
   expect(modal.text()).toContain("Run the dry run again.");
+});
+
+// The modal over the hook that the panel takes its rename from.
+function ModalOverItsRename({ onClose }: Readonly<{ onClose: () => void }>) {
+  const { renamingLibrary, renameProgress, renameLibrary } = useRenameLibrary();
+  return createElement(DryRunModal, {
+    options: someOptions(),
+    dirty: false,
+    onClose,
+    onRenameAll: () => void renameLibrary(),
+    renaming: renamingLibrary,
+    renameProgress,
+  });
+}
+
+test("the dialog cannot be closed while its rename runs, and one Escape closes it once that failed", async () => {
+  vi.useRealTimers();
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const enqueue = Promise.withResolvers<Response>();
+  host.rename = enqueue.promise;
+  host.pages.push(finalPage([row(1)]));
+  render(withQueryClient(createElement(ModalOverItsRename, { onClose }), createTestQueryClient()));
+
+  await user.click(await screen.findByRole("button", { name: "Rename 5 files" }));
+  const close = screen.getByRole<HTMLButtonElement>("button", { name: "Close" });
+  expect(close.disabled).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(onClose).not.toHaveBeenCalled();
+
+  await act(async () => {
+    enqueue.resolve(await jsonResponse("induced failure", 500));
+  });
+  await vi.waitFor(() => {
+    expect(close.disabled).toBe(false);
+  });
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

@@ -5,10 +5,8 @@
 #
 # Extension install is NOT a host bind-mount. A bind-mount depends on the host's Docker file-sharing
 # configuration (on Windows, Docker Desktop's drive-sharing allowlist), so the suite would run only
-# where the right drive happens to be shared. `lib/install-extension.mjs` stages the extension on the
-# host and copies it into the running container's /config/extensions/<id>/ through Testcontainers'
-# own container API instead. The on-disk shape is the one Cove's bind-mount install produces
-# (cove/docker/README.md); only the delivery differs.
+# where the right drive happens to be shared. `lib/install-extension.mjs` uploads the extension's ZIP to
+# the running Cove instead, which loads it without a restart.
 #
 # Not driven directly via `docker compose` CLI - `lib/harness.mjs`'s `startHarness()` (Testcontainers'
 # DockerComposeEnvironment) is the actual entry point; see tests/e2e/README.md.
@@ -35,10 +33,14 @@ services:
       POSTGRES_USER: cove
       POSTGRES_PASSWORD: cove
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cove -d cove"]
+      # Over TCP, because the image first runs a temporary server that listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cove -d cove"]
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      # Without it, Docker uses a slower interval of its own for the whole start period.
+      start_interval: 250ms
     tmpfs:
       - /var/lib/postgresql
 
@@ -99,7 +101,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
-      start_period: 10s
+      start_period: 60s
+      start_interval: 250ms
     tmpfs:
       # A genuinely separate filesystem, not just a separate directory or named volume. Verified
       # empirically: two named volumes both land on Docker Desktop's single backing block device
@@ -120,9 +123,8 @@ services:
       # is then DENIED. Only Docker's restart changes this; a root-owned mode is not the image user's
       # to alter.
       #
-      # Every spec reaches this container through `installExtension`, which restarts it before the
-      # spec's first line runs, so the state under test is always the post-restart one. A spec that
-      # writes into /data2 must therefore hand the mount over to itself first.
+      # A spec cannot know whether another one restarted the Cove it shares, so a spec that writes into
+      # /data2 hands the mount over to itself first.
       - /data2
 
 volumes:

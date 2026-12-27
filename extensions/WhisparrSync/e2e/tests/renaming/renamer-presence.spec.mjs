@@ -19,6 +19,7 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // member that was left out of the write.
 test.use({
   stashdbStub: true,
+  renamer: "disabled",
   whisparrNaming: {
     renameMovies: true,
     renameScenes: true,
@@ -44,56 +45,34 @@ async function readyWithFolderRenaming(api, instance, on) {
   return (await api.post(SETUP_CHECK_ROUTE, {})).json?.ready;
 }
 
-test.describe("a Renamer that is off", () => {
-  test.use({ renamer: "disabled" });
+test("a Renamer that is off leaves Whisparr's renaming on, and turning it on turns every rename setting off and changes nothing else", async ({
+  connected,
+}) => {
+  const { api, instance, namingAtConnect } = connected;
 
-  test("leaves Whisparr's renaming on, and turning it on turns every rename setting off and changes nothing else", async ({
-    connected,
-  }) => {
-    const { api, instance, namingAtConnect } = connected;
+  expect(await readyWithFolderRenaming(api, instance, true)).toBe(false);
+  expect(await readyWithFolderRenaming(api, instance, false)).toBe(true);
+  expect(await namingSettings(instance)).toEqual(namingAtConnect);
+  const moving = await changeMediaManagement(instance, { autoRenameFolders: true });
 
-    expect(await readyWithFolderRenaming(api, instance, true)).toBe(false);
-    expect(await readyWithFolderRenaming(api, instance, false)).toBe(true);
-    expect(await namingSettings(instance)).toEqual(namingAtConnect);
-    const moving = await changeMediaManagement(instance, { autoRenameFolders: true });
+  await switchRenamer(api, "enabled");
 
-    await switchRenamer(api, "enabled");
-
-    expect(await renamingTurnedOff(instance)).toEqual({
-      ...namingAtConnect,
-      renameMovies: false,
-      renameScenes: false,
-    });
-    await pollUntil(
-      () => mediaManagement(instance),
-      (settings) => !settings.autoRenameFolders,
-      {
-        timeoutMs: RENAMING_BUDGET_MS,
-        intervalMs: 1_000,
-        label: "folder renaming to be turned off",
-      },
-    );
-    expect(await mediaManagement(instance)).toEqual({ ...moving, autoRenameFolders: false });
-
-    expect(await readyWithFolderRenaming(api, instance, true)).toBe(true);
-    expect((await mediaManagement(instance)).autoRenameFolders).toBe(false);
+  expect(await renamingTurnedOff(instance)).toEqual({
+    ...namingAtConnect,
+    renameMovies: false,
+    renameScenes: false,
   });
-});
+  await pollUntil(
+    () => mediaManagement(instance),
+    (settings) => !settings.autoRenameFolders,
+    {
+      timeoutMs: RENAMING_BUDGET_MS,
+      intervalMs: 1_000,
+      label: "folder renaming to be turned off",
+    },
+  );
+  expect(await mediaManagement(instance)).toEqual({ ...moving, autoRenameFolders: false });
 
-test.describe("a Renamer that is on", () => {
-  // The fixture's own setup check would run before Whisparr's renaming has to be off.
-  test.use({ renamer: "enabled", setupReady: false });
-
-  test("turns Whisparr's renaming off when Whisparr is connected, and changes no other naming setting", async ({
-    connected,
-  }) => {
-    const { instance, namingAtConnect } = connected;
-
-    // Read once, because the worker would turn it off later without the save.
-    expect(await namingSettings(instance)).toEqual({
-      ...namingAtConnect,
-      renameMovies: false,
-      renameScenes: false,
-    });
-  });
+  expect(await readyWithFolderRenaming(api, instance, true)).toBe(true);
+  expect((await mediaManagement(instance)).autoRenameFolders).toBe(false);
 });

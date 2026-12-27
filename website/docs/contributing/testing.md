@@ -250,6 +250,15 @@ leg that would notice a package the host refuses to load, and it is the safety g
 tier cannot run on Windows at all: GitHub-hosted Windows runners fix Docker to Windows containers and
 Cove ships no Windows image.
 
+A catalog entry can declare `e2eShards` to split its suite over that many jobs. Each job runs one
+Playwright shard and shows its number in the job name, such as `2/5`. An entry without the field gets
+one job, and so does the `@smoke` leg. To run the tests of one failed shard, pass the same number from
+`tests/e2e`:
+
+```sh
+npm test -- --project=<e2eProject> --shard=2/5
+```
+
 `ci.yml` aggregates every job into one `required-checks` job that asserts each result, and that
 aggregate is what branch protection is meant to require. Two qualifications:
 

@@ -149,7 +149,7 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   baseUrl,
   api,
 }) => {
-  await openTheTab(page, baseUrl, api);
+  await openTheTab(page, baseUrl, api, { sceneCount: SCENES_ON_A_PAGE * 2 + 1 });
   const cards = missingCards(page);
   /** @param {number} count */
   const selected = (count) => page.getByText(`${String(count)} selected`, { exact: true });
@@ -197,9 +197,16 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
       .not.toBe(unfocused);
   }
 
-  await page.getByRole("button", { name: "Next page" }).first().click();
+  const next = page.getByRole("button", { name: "Next page" }).first();
+  await next.click();
   await expect(cards.filter({ hasText: "Scene 4" })).toBeVisible();
+  await expect(cards).toHaveCount(SCENES_ON_A_PAGE);
   await expect(anySelected).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Last page" }).first().click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.filter({ hasText: "Scene 8" })).toBeVisible();
+  await expect(next).toBeDisabled();
 });
 
 test("every page size the menu offers, and 100 typed under Custom, shows that many scenes", async ({

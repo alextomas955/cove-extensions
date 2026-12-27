@@ -3,24 +3,11 @@
 // new code loads. A fresh install has nothing to migrate, so it passes either way. And because the
 // migration deletes its own source, "it ran twice" is not an error anyone would see - it is a
 // duplicate batch that silently outranks the real one.
-//
-// Its own harness per test: it restarts the container and empties the shared journal tables, either
-// of which would corrupt a sibling spec running against the same worker instance.
-import { isolatedHarnessFixtures } from "@cove-extensions/e2e";
-import {
-  test as base,
-  expect,
-  seedVideo,
-  pollUntil,
-  clientFor,
-  queryDb,
-  RENAMER_EXTENSION,
-  ROUTE,
-} from "../lib/renamer-fixtures.mjs";
+import { test, expect, seedVideo, pollUntil, queryDb, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { basename } from "../lib/rename-assertions.mjs";
 import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
-const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
+const EMPTY_JOURNAL = "DELETE FROM renamer_revert_rows; DELETE FROM renamer_revert_batches;";
 
 /** .NET UTC ticks for now: 100ns units since 0001-01-01, past 2^53 so it has to be a BigInt. */
 function utcNowTicks() {
@@ -28,10 +15,12 @@ function utcNowTicks() {
 }
 
 test("a stored journal carried by an upgrading install is migrated into the table, undoes, and never applies twice", async ({
-  isolatedHarness,
+  harness,
+  api,
+  restoredOptions: _restoredOptions,
 }) => {
-  const harness = isolatedHarness;
-  const api = clientFor(harness);
+  // Every count below is of the whole journal, and an earlier test on this Cove can have written to it.
+  await queryDb(harness, EMPTY_JOURNAL);
 
   // A real rename, so the ids, the on-disk move and the recorded old path are the host's own.
   const video = await seedVideo({
@@ -76,7 +65,7 @@ test("a stored journal carried by an upgrading install is migrated into the tabl
 
   // Rewind to the state an upgrading installation is in: the journal lives in the store, and the
   // table is empty because the code that writes it has not run here yet.
-  await queryDb(harness, "DELETE FROM renamer_revert_rows; DELETE FROM renamer_revert_batches;");
+  await queryDb(harness, EMPTY_JOURNAL);
 
   const blob = [`#batch|legacy-run|${utcNowTicks()}|Video|open`, journalled].join("\n");
   expect((await api.put(`${ROUTE}/data/revertlog`, blob)).ok).toBe(true);

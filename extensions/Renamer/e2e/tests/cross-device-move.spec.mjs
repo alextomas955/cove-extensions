@@ -33,7 +33,7 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
     "/data and /data2 report the same device, so this move would not cross filesystems",
   ).not.toBe(dataDevice);
 
-  // The container restart before each spec leaves /data2 root-owned with no world write.
+  // A restart of the container leaves /data2 root-owned with no world write.
   await harness.container.exec(["chown", "cove:cove", "/data2"], { user: "root" });
 
   const video = await seedVideo({ container: harness.container, baseUrl });

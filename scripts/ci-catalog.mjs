@@ -1,10 +1,11 @@
 // The questions CI asks of extensions/catalog.json, answered in one tested place instead of in inline
 // scripts inside the workflow files.
 //
-//   matrix <ref>        the build matrix: every entry, or only the tagged one on a release tag
-//   release-tag <ref>   refuses a tag whose version disagrees with the manifest or the registry row
-//   legs <ref> <file>   filters the Cove version legs in <file> to the entries `matrix` selects
-//   list <field>        one line per entry declaring the field, failing when none does
+//   matrix <ref>           the build matrix: every entry, or only the tagged one on a release tag
+//   release-tag <ref>      refuses a tag whose version disagrees with the manifest or the registry row
+//   legs <ref> <file>      filters the Cove version legs in <file> to the entries `matrix` selects
+//   e2e-legs <ref> <file>  the same legs, one per shard of the browser suite
+//   list <field>           one line per entry declaring the field, failing when none does
 import path from "node:path";
 import process from "node:process";
 import fs from "node:fs";
@@ -85,6 +86,29 @@ export function filterLegs(legs, entries, ref) {
   return { include };
 }
 
+/**
+ * Repeats each leg once per shard of its extension's browser suite: `e2eShards` times, or once when
+ * the entry declares none. The newest-ga leg runs only the @smoke selection, so it is never split.
+ */
+export function shardLegs(legs) {
+  return {
+    include: legs.include.flatMap((leg) => {
+      const declared = leg.extension.e2eShards ?? 1;
+      // Zero would drop the extension's browser tests from the matrix with no failure.
+      if (!Number.isInteger(declared) || declared < 1) {
+        throw new Error(
+          `${leg.extension.name} declares e2eShards ${JSON.stringify(declared)}, expected a whole number of at least 1.`,
+        );
+      }
+      const total = leg.cove.role === "newest-ga" ? 1 : declared;
+      return Array.from({ length: total }, (_, index) => ({
+        ...leg,
+        shard: { index: index + 1, total },
+      }));
+    }),
+  };
+}
+
 /** Each entry's value for `field`, skipping entries that do not declare it, refusing an empty result. */
 export function listField(entries, field) {
   const values = entries.map((entry) => entry[field]).filter(Boolean);
@@ -97,11 +121,11 @@ export function listField(entries, field) {
 }
 
 const USAGE =
-  "Usage: ci-catalog.mjs matrix <ref> | release-tag <ref> | legs <ref> <file> | list <field>";
+  "Usage: ci-catalog.mjs matrix <ref> | release-tag <ref> | legs <ref> <file> | e2e-legs <ref> <file> | list <field>";
 
 export function main(argv, root = repoRoot) {
   const [command, argument, ...rest] = argv;
-  const arity = command === "legs" ? 1 : 0;
+  const arity = command === "legs" || command === "e2e-legs" ? 1 : 0;
   if (argument === undefined || rest.length !== arity) throw new Error(USAGE);
   const entries = readEntries(root);
   switch (command) {
@@ -116,6 +140,11 @@ export function main(argv, root = repoRoot) {
       for (const leg of result.include) {
         console.error(`cove leg: ${leg.extension.name} ${leg.cove.role} ${leg.cove.tag}`);
       }
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+      return 0;
+    }
+    case "e2e-legs": {
+      const result = shardLegs(filterLegs(readJson(rest[0]), entries, argument));
       process.stdout.write(`${JSON.stringify(result)}\n`);
       return 0;
     }

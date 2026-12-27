@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { checkReleaseTag, filterLegs, listField, selectEntries } from "./ci-catalog.mjs";
+import { checkReleaseTag, filterLegs, listField, selectEntries, shardLegs } from "./ci-catalog.mjs";
 
 const renamer = {
   name: "Renamer",
@@ -91,6 +91,34 @@ test("legs are filtered to the tagged entry, and an empty result is refused", ()
     [renamer.id],
   );
   assert.throws(() => filterLegs({ include: [] }, [renamer], "refs/pull/1/merge"), /no leg/);
+});
+
+test("a leg is split into the declared shards, except the smoke leg and an entry declaring none", () => {
+  const sharded = { ...renamer, e2eShards: 3 };
+  const legs = {
+    include: [
+      { extension: sharded, cove: { tag: "1.4.1", role: "floor", advisory: false } },
+      { extension: sharded, cove: { tag: "1.5.0", role: "newest-ga", advisory: false } },
+      { extension: other, cove: { tag: "1.4.1", role: "floor", advisory: false } },
+    ],
+  };
+  assert.deepEqual(
+    shardLegs(legs).include.map(
+      (leg) => `${leg.extension.name} ${leg.cove.tag} ${leg.shard.index}/${leg.shard.total}`,
+    ),
+    [
+      "Renamer 1.4.1 1/3",
+      "Renamer 1.4.1 2/3",
+      "Renamer 1.4.1 3/3",
+      "Renamer 1.5.0 1/1",
+      "Other 1.4.1 1/1",
+    ],
+  );
+});
+
+test("a shard count that would drop the browser tests is refused", () => {
+  const legs = { include: [{ extension: { ...renamer, e2eShards: 0 }, cove: { role: "floor" } }] };
+  assert.throws(() => shardLegs(legs), /Renamer declares e2eShards 0/);
 });
 
 test("a field list skips entries that do not declare the field and refuses an empty list", () => {

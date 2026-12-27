@@ -37,8 +37,8 @@ if (e2eProjects.length === 0) {
 
 export default defineConfig({
   // Safe because every test's data is isolated: a test on the worker-shared harness seeds its own
-  // uniquely-named data, and a file that mutates shared extension state (install, enable, disable,
-  // uninstall) takes an instance of its own through `isolatedHarnessFixtures`.
+  // uniquely-named data and puts back what it changed, and a test that uninstalls the extension
+  // takes an instance of its own through `isolatedHarnessFixtures`.
   fullyParallel: true,
   // A committed `.only` silently shrinks the suite to the focused test and still exits 0, which reads
   // as a green run over work nothing checked. Keyed on CI so a local focused run stays possible.

@@ -8,7 +8,7 @@
  * Both `baseUrl` and `token` accept a value or a getter. A restart re-mints the access token and may
  * republish the container on a new ephemeral host port, so a client that captured either one goes on
  * addressing the old port or presenting a credential the instance no longer accepts. Anything that
- * outlives an install, uninstall or restart must pass `() => harness.baseUrl` and
+ * outlives a restart must pass `() => harness.baseUrl` and
  * `() => harness.token`.
  *
  * A token is applied only when one is present. An auth-enabled instance answers 401 on every route

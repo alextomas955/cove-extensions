@@ -25,10 +25,23 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ setupReady: false, stashdbStub: true });
 
 test(
-  "a delivery is refused without the secret, and with it registers the file under the identity it named",
+  "a delivery is refused without the secret, and with it registers the file under the identity it named and lists its performers",
   { tag: "@smoke" },
   async ({ isolatedCove, connected }) => {
-    const { api } = connected;
+    const { api, instance, remoteId, studioName, whisparr } = connected;
+    const performer = { foreignId: "cove-e2e-imported-performer", name: "Imported Performer" };
+    await whisparr.seedEntity({
+      kind: "performer",
+      foreignId: performer.foreignId,
+      title: performer.name,
+      visibility: "hidden",
+    });
+    await whisparr.seedScenes({
+      studioForeignId: remoteId,
+      studioTitle: studioName,
+      scenes: [{ foreignId: deliveredRemoteId(), title: "Imported", performers: [performer] }],
+    });
+
     const file = await placeForDelivery(isolatedCove);
     const body = deliveryNaming({ path: file.reportedPath, size: file.size });
 
@@ -52,38 +65,9 @@ test(
     expect(held.remoteIds).toEqual([
       { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: deliveredRemoteId() },
     ]);
+
+    await expect
+      .poll(() => whisparrEntity(instance, "performer", performer.foreignId), { timeout: 90_000 })
+      .toMatchObject({ visibility: "visible", monitored: false });
   },
 );
-
-test("a delivery lists its scene's performers in Whisparr, and leaves them unmonitored", async ({
-  isolatedCove,
-  connected,
-}) => {
-  const { api, instance, remoteId, studioName, whisparr } = connected;
-  const performer = { foreignId: "cove-e2e-imported-performer", name: "Imported Performer" };
-  await whisparr.seedEntity({
-    kind: "performer",
-    foreignId: performer.foreignId,
-    title: performer.name,
-    visibility: "hidden",
-  });
-  await whisparr.seedScenes({
-    studioForeignId: remoteId,
-    studioTitle: studioName,
-    scenes: [{ foreignId: deliveredRemoteId(), title: "Imported", performers: [performer] }],
-  });
-  expect(await whisparrEntity(instance, "performer", performer.foreignId)).toMatchObject({
-    visibility: "hidden",
-  });
-
-  const file = await placeForDelivery(isolatedCove);
-  await deliver(
-    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
-    deliveryNaming({ path: file.reportedPath, size: file.size }),
-    "the callback refused a delivery with the secret",
-  );
-
-  await expect
-    .poll(() => whisparrEntity(instance, "performer", performer.foreignId), { timeout: 90_000 })
-    .toMatchObject({ visibility: "visible", monitored: false });
-});

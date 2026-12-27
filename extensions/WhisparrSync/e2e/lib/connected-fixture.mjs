@@ -324,8 +324,7 @@ export async function switchRenamer(api, state) {
   }
 }
 
-// A second extend, because a fixture can wrap the one it replaces only from a later one. The page and
-// the API client read their address off this one, and an install restarts Cove, which can move it.
+// A second extend, because a fixture can wrap the one it replaces only from a later one.
 export const test = connectedTest.extend({
   isolatedCove: async ({ isolatedCove, renamer }, use) => {
     if (renamer !== null) {
