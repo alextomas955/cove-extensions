@@ -47,7 +47,8 @@ says why, and each extension's `README.md` has its own test commands.
    `scripts/validate-extension-repo.mjs` enforces them.
 5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
    `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
-6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script.
+6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script
+   or an `images.mjs`.
 7. `lefthook.yml`: add a `check-classes-<name>` entry if it has a UI.
 8. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).

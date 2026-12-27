@@ -4,10 +4,9 @@
 //
 // The extension reads whichever of Cove's metadata servers shares a registrable domain with the
 // identity an entity carries, so a container answering to the service's own name is that server.
-import { GenericContainer, Wait } from "testcontainers";
 import { join } from "node:path";
 
-const IMAGE = "node:22-alpine";
+import { startNodeStub } from "@cove-extensions/e2e/stub-container";
 
 /** The name the service answers to, which this container also takes on the network. */
 const STASHDB_HOST = "stashdb.org";
@@ -37,19 +36,13 @@ export const WHISPARR_METADATA_URL = `http://${WHISPARR_METADATA_HOST}/whisparr/
 
 /** Starts the stub on `networkName`, under the service's own name and the one Whisparr reads. */
 export async function startProviderStub({ networkName }) {
-  const container = await new GenericContainer(IMAGE)
-    .withNetworkMode(networkName)
-    .withNetworkAliases(STASHDB_HOST, WHISPARR_METADATA_HOST)
-    .withCopyFilesToContainer([
-      { source: SERVER_SOURCE, target: "/stub/server.mjs" },
-      { source: CAPTURED_PAGE, target: "/stub/page.json" },
-    ])
-    .withCommand(["node", "/stub/server.mjs", String(PORT)])
-    .withWaitStrategy(Wait.forLogMessage(/provider-stub serving/))
-    .withStartupTimeout(60_000)
-    .start();
-
-  return { stop: () => container.stop() };
+  return await startNodeStub({
+    network: networkName,
+    aliases: [STASHDB_HOST, WHISPARR_METADATA_HOST],
+    server: SERVER_SOURCE,
+    files: [{ source: CAPTURED_PAGE, target: "/stub/page.json" }],
+    port: PORT,
+  });
 }
 
 /** A scene identifier the stub tells Whisparr it does not know. Every other one it answers. */

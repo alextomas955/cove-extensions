@@ -83,6 +83,10 @@ test("the settings page opens", { tag: "@smoke" }, async ({ api, page, baseUrl }
 });
 ```
 
+**`lib/images.mjs`** - only if the suite starts containers of its own. Its default export is the list of
+their images, which CI pulls before the suite runs. Start a stand-in for an outside service with
+`startNodeStub` from `@cove-extensions/e2e/stub-container`.
+
 ## Step 2 - Register the suite in the catalog
 
 Add `e2ePath` and `e2eProject` to your extension's entry in

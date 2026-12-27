@@ -6,8 +6,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { GenericContainer, Wait } from "testcontainers";
-
 import { expect, test as baseTest } from "@cove-extensions/e2e";
 import {
   hostJobEnd,
@@ -18,10 +16,10 @@ import {
 } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { startNodeStub } from "@cove-extensions/e2e/stub-container";
 
 export { expect };
 
-const SERVER_IMAGE = "node:22-alpine";
 const SERVER_HOST = "fake-metadata";
 const SERVER_PORT = 8080;
 
@@ -37,18 +35,12 @@ export const test = baseTest.extend({
   ],
   metadataServer: [
     async ({ harness }, use) => {
-      const container = await new GenericContainer(SERVER_IMAGE)
-        .withNetworkMode(harness.container.getNetworkNames()[0])
-        .withNetworkAliases(SERVER_HOST)
-        .withCopyFilesToContainer([
-          {
-            source: join(import.meta.dirname, "fake-metadata-server.mjs"),
-            target: "/fake/server.mjs",
-          },
-        ])
-        .withCommand(["node", "/fake/server.mjs", String(SERVER_PORT)])
-        .withWaitStrategy(Wait.forLogMessage(/fake-metadata serving/))
-        .start();
+      const container = await startNodeStub({
+        network: harness.container.getNetworkNames()[0],
+        aliases: [SERVER_HOST],
+        server: join(import.meta.dirname, "fake-metadata-server.mjs"),
+        port: SERVER_PORT,
+      });
       await use();
       await container.stop();
     },

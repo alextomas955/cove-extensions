@@ -49,11 +49,11 @@
       "project": ["**/*.mjs"]
     },
     "extensions/ResearchAfterScan/e2e": {
-      "entry": ["lib/*-server.mjs"],
+      "entry": ["lib/*-server.mjs", "lib/images.mjs"],
       "project": ["**/*.mjs"]
     },
     "extensions/WhisparrSync/e2e": {
-      "entry": ["lib/*-server.mjs"],
+      "entry": ["lib/*-server.mjs", "lib/images.mjs"],
       "project": ["**/*.mjs"]
     }
   }

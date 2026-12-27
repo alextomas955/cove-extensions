@@ -301,9 +301,9 @@ jobs:
       # no cause. So every image is pulled here, while the steps below run.
       #
       # Each name is read from the file that defines it: the compose file for Cove and Postgres,
-      # Testcontainers for its cleanup container, and the suite's own modules for the rest. The stub
-      # servers' modules export no name, so theirs is read from the source text. Compose refuses its
-      # file while a required variable is empty, and the "unused" values reach no container.
+      # Testcontainers for its cleanup container, and the suite's own lib/images.mjs for the rest.
+      # Compose refuses its file while a required variable is empty, and the "unused" values reach no
+      # container.
       #
       # No "if:" here: the wait step below takes none, so this one always has to run.
       - name: Pull the container images
@@ -317,10 +317,9 @@ jobs:
           export COVE_E2E_IMAGE COVE_E2E_NETWORK=unused COVE_E2E_STACK=unused COVE_E2E_SHARED_VOLUME=unused
           images=$(docker compose -f docker/docker-compose.yml config --images)
           images+=" $(node -e 'import("testcontainers/build/reaper/reaper.js").then((m) => console.log(m.getReaperImage()))')"
-          images+=" $(grep -rhoP '^const \w*IMAGE = .*"\K[^"]+(?=";)' "$GITHUB_WORKSPACE/$E2E_PATH/lib" | sort -u || true)"
-          if [[ "$E2E_PROJECT" == "whisparr-sync" ]]; then
-            images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
-            images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/qbittorrent-container.mjs").then((m) => console.log(m.QBITTORRENT_IMAGE))')"
+          suite_images="$GITHUB_WORKSPACE/$E2E_PATH/lib/images.mjs"
+          if [[ -f "$suite_images" ]]; then
+            images+=" $(node -e 'import(process.argv[1]).then((m) => console.log(m.default.join(" ")))' "$suite_images")"
           fi
 
           pull() {
@@ -344,7 +343,6 @@ jobs:
         env:
           HAS_SUITE: ${{ steps.check.outputs.has_suite }}
           E2E_PATH: ${{ matrix.extension.e2ePath }}
-          E2E_PROJECT: ${{ matrix.extension.e2eProject }}
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
 
       # Through the harness's own script: "npx playwright" silently fetches an unpinned copy when the
