@@ -147,6 +147,7 @@ change to the root tooling.
 | jscpd              | Copied code above the limit                                                 | `npm run jscpd`                                                        | repo root |
 | markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root |
 | Catalog validator  | A missing path, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root |
+| Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website` |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root |
 | Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root |
 | UI verify          | Types, classes, host imports and unit tests of one UI                       | `npm run verify`                                                       | the UI    |
@@ -167,7 +168,7 @@ Only a check that a CI workflow runs can block a merge. Every check in the table
 - A green result does not prove that an end-to-end suite ran. The job skips an extension that has none.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
-The docs site builds in its own workflow, `.github/workflows/docs.yml`. See
+`.github/workflows/docs.yml` publishes the docs site after a merge. See
 [Writing docs](./writing-docs).
 
 ## The pre-commit hook

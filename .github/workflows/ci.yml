@@ -547,6 +547,20 @@ jobs:
         with:
           globs: ""
 
+  # The docs site, which docs.yml publishes from main. It reads each extension's docs/ folder and
+  # changelog as well as website/, so it builds on every run rather than behind a path filter.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      - name: Typecheck and build
+        working-directory: website
+        run: npm ci && npm run typecheck && npm run build
+
   # Prettier, ESLint, syncpack, knip and jscpd from the repo root. ESLint is type-aware, so it needs
   # each UI's dependencies, the generated wire types and the host declarations under `.host-types/` to
   # build the TypeScript program. Without those declarations `@cove/runtime/*` resolves to `error`:
@@ -707,6 +721,7 @@ jobs:
         windows-build-test,
         csharp-format,
         markdown-lint,
+        docs,
         js-lint,
         ui-verify,
       ]
