@@ -27,8 +27,8 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
         if (identity.ProviderEntityId is not { } foreignId)
         {
             return identity.Refusal is MissingRefusalKind.ProviderUnreachable or MissingRefusalKind.ProviderRefusedKey
-                ? MonitorRefusalKind.DidNotReachWhisparr
-                : MonitorRefusalKind.InstanceHoldsNoSuchEntity;
+                ? RefusalKind.DidNotReachWhisparr
+                : RefusalKind.InstanceHoldsNoSuchEntity;
         }
 
         var catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
@@ -37,9 +37,9 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
         {
             return catalogue switch
             {
-                { NotFound: true } => MonitorRefusalKind.InstanceHoldsNoSuchEntity,
-                { Outcome: WhisparrOutcome.TooLarge } => MonitorRefusalKind.AnswerTooLargeToRead,
-                _ => MonitorRefusalKind.DidNotReachWhisparr,
+                { NotFound: true } => RefusalKind.InstanceHoldsNoSuchEntity,
+                { Outcome: WhisparrOutcome.TooLarge } => RefusalKind.AnswerTooLargeToRead,
+                _ => RefusalKind.DidNotReachWhisparr,
             };
         }
 

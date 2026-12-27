@@ -59,18 +59,18 @@ internal sealed class SceneActions(
             coveId, connected, ct).ConfigureAwait(false);
         if (ground is null)
         {
-            return SceneAnswers.Refused(refusal);
+            return Refused(refusal);
         }
 
         if (await ground.Resolved.ExclusionRefusalAsync(selection, ct).ConfigureAwait(false)
-            is var excluded and not SceneRefusalKind.None)
+            is var excluded and not RefusalKind.None)
         {
-            return SceneAnswers.Refused(excluded);
+            return Refused(excluded);
         }
 
         if (ground.Row.State != WhisparrEntityState.NotAdded)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.WhisparrAlreadyHoldsThisScene);
+            return Refused(RefusalKind.WhisparrAlreadyHoldsThisScene);
         }
 
         var target = ground.Resolved.Target;
@@ -83,10 +83,10 @@ internal sealed class SceneActions(
             .ConfigureAwait(false);
         if (defaults.Value is not { } composeWith)
         {
-            return SceneAnswers.Refused(defaults.Refusal);
+            return Refused(defaults.Refusal);
         }
 
-        return SceneAnswers.Classified(await new SceneRegistrar(target)
+        return Classified(await new SceneRegistrar(target)
             .AddAsync(ground.Resolved.RemoteId, monitored: false, composeWith, folder: null, ct)
             .ConfigureAwait(false));
     }
@@ -106,26 +106,26 @@ internal sealed class SceneActions(
             coveId, connected, ct).ConfigureAwait(false);
         if (ground is null)
         {
-            return SceneAnswers.Refused(refusal);
+            return Refused(refusal);
         }
 
         // Only the monitoring direction is refused: an unmonitor stops the instance wanting the
         // scene, which the exclusion asks for too.
         if (monitored
             && await ground.Resolved.ExclusionRefusalAsync(selection, ct).ConfigureAwait(false)
-                is var excluded and not SceneRefusalKind.None)
+                is var excluded and not RefusalKind.None)
         {
-            return SceneAnswers.Refused(excluded);
+            return Refused(excluded);
         }
 
         if (ground.Row.State == WhisparrEntityState.NotAdded)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.WhisparrHasNoEntryForScene);
+            return Refused(RefusalKind.WhisparrHasNoEntryForScene);
         }
 
         if (ground.Row.State == (monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored))
         {
-            return SceneAnswers.Refused(SceneRefusalKind.SceneIsAlreadyInThatState);
+            return Refused(RefusalKind.SceneIsAlreadyInThatState);
         }
 
         return await SetHeldMonitoredAsync(
@@ -137,10 +137,10 @@ internal sealed class SceneActions(
     {
         if (instanceId is not { } sceneId)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.InstanceRefused);
+            return Refused(RefusalKind.InstanceRefused);
         }
 
-        return SceneAnswers.Classified(target.Counted(
+        return Classified(target.Counted(
             await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false)));
     }
 
@@ -158,7 +158,7 @@ internal sealed class SceneActions(
             coveId, connected, ct).ConfigureAwait(false);
         if (ground is null)
         {
-            return SceneAnswers.Refused(refusal);
+            return Refused(refusal);
         }
 
         var target = ground.Resolved.Target;
@@ -166,7 +166,7 @@ internal sealed class SceneActions(
         if ((selection ?? await SceneReader.ReadHeldAsync([remoteId], target, ct).ConfigureAwait(false))
             is not { } held)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.DidNotReachWhisparr);
+            return Refused(RefusalKind.DidNotReachWhisparr);
         }
 
         var excludedByAPerson = ground.Held.ByAPerson;
@@ -177,14 +177,14 @@ internal sealed class SceneActions(
         {
             var unmonitored = await SetHeldMonitoredAsync(
                 card.InstanceId, monitored: false, target, ct).ConfigureAwait(false);
-            if (excludedByAPerson || unmonitored.Refusal is not SceneRefusalKind.None)
+            if (excludedByAPerson || unmonitored.Refusal.Kind is not RefusalKind.None)
             {
                 return unmonitored;
             }
         }
         else if (excludedByAPerson)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.SceneIsAlreadyExcluded);
+            return Refused(RefusalKind.SceneIsAlreadyExcluded);
         }
 
         var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
@@ -194,7 +194,7 @@ internal sealed class SceneActions(
                 ? target.Instance.TakeOverSceneExclusionAsync(exclusionId, remoteId, title, ct)
                 : target.Instance.AddSceneExclusionAsync(remoteId, title, ct)).ConfigureAwait(false));
 
-        return SceneAnswers.Classified(excluded);
+        return Classified(excluded);
     }
 
     // The exclusion is addressed by the exclusion row's own identifier, so the list is read first.
@@ -209,19 +209,19 @@ internal sealed class SceneActions(
             .ConfigureAwait(false);
         if (ground is null)
         {
-            return SceneAnswers.Refused(refusal);
+            return Refused(refusal);
         }
 
         if (ground.Held.ExclusionId is not { } exclusionId)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.SceneIsNotExcluded);
+            return Refused(RefusalKind.SceneIsNotExcluded);
         }
 
         var removed = ground.Resolved.Target.Counted(
             await ground.Resolved.Target.Instance.RemoveSceneExclusionAsync(exclusionId, ct)
                 .ConfigureAwait(false));
 
-        return SceneAnswers.Classified(removed);
+        return Classified(removed);
     }
 
     // The one verb here that can make an instance download. The answer claims only that the instance
@@ -238,32 +238,38 @@ internal sealed class SceneActions(
             coveId, connected, ct).ConfigureAwait(false);
         if (ground is null)
         {
-            return SceneAnswers.Refused(refusal);
+            return Refused(refusal);
         }
 
         if (await ground.Resolved.ExclusionRefusalAsync(selection, ct).ConfigureAwait(false)
-            is var excluded and not SceneRefusalKind.None)
+            is var excluded and not RefusalKind.None)
         {
-            return SceneAnswers.Refused(excluded);
+            return Refused(excluded);
         }
 
         if (monitoredOnly && ground.Row.State == WhisparrEntityState.Unmonitored)
         {
-            return SceneAnswers.Refused(SceneRefusalKind.WhisparrIsNotMonitoringThisScene);
+            return Refused(RefusalKind.WhisparrIsNotMonitoringThisScene);
         }
 
         return await SceneSearch.SearchRowAsync(ground.Row, ground.Resolved.Target, ct)
                 .ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed
-                => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true),
+                => new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: true),
             SceneSearchOutcome.Unconfirmed
-                => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false),
+                => new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false),
             SceneSearchOutcome.NoEntry
-                => SceneAnswers.Refused(SceneRefusalKind.WhisparrHasNoEntryForScene),
-            SceneSearchOutcome.DidNotReach => SceneAnswers.Refused(SceneRefusalKind.DidNotReachWhisparr),
-            SceneSearchOutcome.Declined => SceneAnswers.Refused(SceneRefusalKind.InstanceRefused),
+                => Refused(RefusalKind.WhisparrHasNoEntryForScene),
+            SceneSearchOutcome.DidNotReach => Refused(RefusalKind.DidNotReachWhisparr),
+            SceneSearchOutcome.Declined => Refused(RefusalKind.InstanceRefused),
             _ => throw new UnreachableException(),
         };
     }
+
+    private static SceneActionResult Refused(Refusal refusal) => new(refusal, SearchIsWithWhisparr: false);
+
+    // What the instance then holds is read by the browser's own re-read rather than claimed here.
+    private static SceneActionResult Classified(WhisparrAnswer answered)
+        => Refused(Refusal.OfWrite(answered));
 }

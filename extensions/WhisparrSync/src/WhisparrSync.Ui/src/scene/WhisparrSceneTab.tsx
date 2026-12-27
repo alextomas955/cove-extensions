@@ -8,6 +8,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 import type { SceneDetailView } from "../wire";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import { keyRefusedSentence } from "../common/lib/setupLogic";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
@@ -29,7 +30,6 @@ import {
 } from "../common/ui/copy";
 import { sceneMark, type SceneMark } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
-import { sceneReadRefusal } from "./sceneRefusalLogic";
 import { SceneProblem } from "./SceneProblem";
 import { ReadScene } from "./ReadScene";
 
@@ -132,7 +132,9 @@ function SceneSurface({
 }>) {
   const setup = useSetup().state;
   const keyRefused = view.refusal === "didNotReachWhisparr" ? keyRefusedSentence(setup) : null;
-  const refusal = keyRefused ?? sceneReadRefusal(view.refusal, view.source);
+  const refusal =
+    keyRefused ??
+    describeRefusal({ kind: view.refusal }, { kind: "scene", source: view.source }, "read");
   // Reading again needs the same permission the refused read needed.
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`

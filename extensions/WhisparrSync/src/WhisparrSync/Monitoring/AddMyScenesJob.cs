@@ -38,7 +38,7 @@ internal sealed class AddMyScenesJob(
 
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
         {
-            throw RunReport.NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+            throw RunReport.NothingAdded(RefusalKind.NotConfigured, progress);
         }
 
         // The request that queued the run read the same values, so a refusal here is something that

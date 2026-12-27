@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
@@ -81,6 +82,11 @@ internal sealed partial class WhisparrSyncHost
             },
         });
     }
+
+    /// <summary>The kind of the refusal in an answer, as it is spelled on the wire.</summary>
+    /// <remarks>An answer whose refusal can name nothing carries the kind alone.</remarks>
+    public static string RefusalKindIn(JsonObject answered)
+        => (answered["refusal"] is JsonObject refusal ? refusal["kind"] : answered["refusal"])!.GetValue<string>();
 
     /// <summary>How a job ends the unit of one selected entity or scene.</summary>
     public static ReportedUnit Unit(

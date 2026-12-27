@@ -24,7 +24,7 @@ public sealed class BulkCallerReachTests
 
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(hidden, JobUnitOutcome.Skipped, MonitorRefusalKind.CallerMayNotReachThisEntity),
+                WhisparrSyncHost.Unit(hidden, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity),
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
             ],
             progress.Units.Take(2));

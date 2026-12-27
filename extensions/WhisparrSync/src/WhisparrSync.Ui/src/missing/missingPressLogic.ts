@@ -80,7 +80,7 @@ function stillToTell(
       card?.download != null &&
       press.kind === "answered" &&
       press.sent === "search" &&
-      press.answer.refusal === "none";
+      press.answer.refusal.kind === "none";
     if (card !== undefined && !foundOne) kept.set(providerSceneId, { press, readSince: true });
   }
   return kept;

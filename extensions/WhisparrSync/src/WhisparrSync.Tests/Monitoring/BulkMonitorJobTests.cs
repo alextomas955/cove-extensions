@@ -27,7 +27,7 @@ public sealed class BulkMonitorJobTests
         Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "studio"));
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, MonitorRefusalKind.NoIdentityInThisNamespace),
+                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, RefusalKind.NoIdentityInThisNamespace),
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(added, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(turnedOn, JobUnitOutcome.Succeeded),
@@ -64,7 +64,7 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(
-            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused),
+            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, RefusalKind.InstanceRefused),
             progress.Units.Last(unit => unit.UnitId != "linking"));
         Assert.Equal(status, host.LastJob.Status);
         Assert.Equal(status == JobStatus.Failed ? summary : null, host.LastJob.Error);
@@ -89,7 +89,7 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, RefusalKind.InstanceDidNotReportTheChange),
                 new ReportedUnit("linking", JobUnitOutcome.Skipped, Disposed: true),
             ],
             progress.Units);

@@ -22,7 +22,7 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
     // take each of them. A selection passes the list it read once for the whole run; a single
     // scene reads the list for itself. A list that did not arrive whole refuses the verb, since it
     // cannot say the scene is not excluded.
-    internal async Task<SceneRefusalKind> ExclusionRefusalAsync(
+    internal async Task<RefusalKind> ExclusionRefusalAsync(
         WhisparrAnswer<IReadOnlySet<string>>? selection, CancellationToken ct)
     {
         var excluded = selection is null
@@ -31,9 +31,9 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
 
         return excluded switch
         {
-            null => SceneRefusalKind.DidNotReachWhisparr,
-            true => SceneRefusalKind.SceneIsExcluded,
-            false => SceneRefusalKind.None,
+            null => RefusalKind.DidNotReachWhisparr,
+            true => RefusalKind.SceneIsExcluded,
+            false => RefusalKind.None,
         };
 
         static bool? IsNamed(SceneExclusionLookup? listed) => listed is null ? null : listed.ExclusionId is not null;

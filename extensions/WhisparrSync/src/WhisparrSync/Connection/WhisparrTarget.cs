@@ -27,8 +27,8 @@ internal sealed record WhisparrTarget(
     internal UnansweredRequests Unanswered { get; } = new();
 
     // Why a verb refuses where Source is null.
-    internal MonitorRefusalKind SourceRefusal
-        => SourceRead.Taken ? MonitorRefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
+    internal RefusalKind SourceRefusal
+        => SourceRead.Taken ? RefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
 
     // What a studio or performer of the library is known as in the source this Whisparr reads.
     internal async Task<Resolved<string>> IdentityOfAsync(

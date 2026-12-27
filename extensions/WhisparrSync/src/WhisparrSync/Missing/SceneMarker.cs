@@ -49,7 +49,7 @@ internal sealed class SceneMarker(
         {
             if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
             {
-                return MissingBulkRun.NotStarted(MonitorRefusalKind.NotConfigured);
+                return MissingBulkRun.NotStarted(RefusalKind.NotConfigured);
             }
 
             var marking = await AimAsync(batch, target, ct).ConfigureAwait(false);
@@ -169,14 +169,14 @@ internal sealed class SceneMarker(
         var held = await rows.ReadAsync(batch.Kind, batch.CoveId, source, target, runCt)
             .ConfigureAwait(false);
 
-        if (held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead)
+        if (held.Refusal.Kind is RefusalKind.AnswerTooLargeToRead)
         {
             return SceneMarking.NotStarted(held.Refusal);
         }
 
         // A catalogue that was not read says nothing about which scenes the instance holds, so the run
         // marks none. An entity the instance does not hold has no rows, and every scene is an add.
-        if (held.Refusal.Kind is MonitorRefusalKind.DidNotReachWhisparr)
+        if (held.Refusal.Kind is RefusalKind.DidNotReachWhisparr)
         {
             return SceneMarking.ScenesNotRead;
         }

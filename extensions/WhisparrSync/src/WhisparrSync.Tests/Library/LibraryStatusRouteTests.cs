@@ -166,9 +166,9 @@ public sealed class LibraryStatusRouteTests
 
     // The scene's own tab says which of the two it is, because a reader puts them right in two ways.
     [Theory]
-    [InlineData(null, SceneRefusalKind.NoIdentityInThisNamespace)]
-    [InlineData(Second, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]
-    public async Task ASceneThatIsNotAskedAboutSaysWhyOnItsOwnTab(string? secondId, SceneRefusalKind expected)
+    [InlineData(null, RefusalKind.NoIdentityInThisNamespace)]
+    [InlineData(Second, RefusalKind.SeveralIdentitiesInThisNamespace)]
+    public async Task ASceneThatIsNotAskedAboutSaysWhyOnItsOwnTab(string? secondId, RefusalKind expected)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var scene = await host.Library.SceneAsync(secondId is null ? null : First);

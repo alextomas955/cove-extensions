@@ -58,11 +58,11 @@ public sealed class SceneBatchJobTests
     // A scene Cove did not send is skipped. Where Whisparr did not say what it did, it can have added
     // the scene all the same.
     [Theory]
-    [InlineData(400, "[]", SceneRefusalKind.InstanceRefused, "refused")]
-    [InlineData(400, null, SceneRefusalKind.AnswerTooLargeToRead, "not confirmed")]
-    [InlineData(0, "", SceneRefusalKind.DidNotReachWhisparr, "not confirmed")]
+    [InlineData(400, "[]", RefusalKind.InstanceRefused, "refused")]
+    [InlineData(400, null, RefusalKind.AnswerTooLargeToRead, "not confirmed")]
+    [InlineData(0, "", RefusalKind.DidNotReachWhisparr, "not confirmed")]
     public async Task EachSceneIsCountedOnceForWhatCameOfIt(
-        int status, string? body, SceneRefusalKind refusal, string counted)
+        int status, string? body, RefusalKind refusal, string counted)
     {
         await using var host = await StartAsync(held: false);
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene));
@@ -93,8 +93,8 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             [
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
-                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.WhisparrAlreadyHoldsThisScene),
-                WhisparrSyncHost.Unit(excluded, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.WhisparrAlreadyHoldsThisScene),
+                WhisparrSyncHost.Unit(excluded, JobUnitOutcome.Skipped, RefusalKind.SceneIsExcluded),
                 WhisparrSyncHost.Unit(failing, JobUnitOutcome.Failed, refusal),
             ],
             ran.Units);
@@ -128,7 +128,7 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, verb, [1]);
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal([WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded)], ran.Units);
+        Assert.Equal([WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.SceneIsExcluded)], ran.Units);
     }
 
     [Theory]
@@ -186,8 +186,8 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             [
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
-                WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrIsNotMonitoringThisScene),
-                WhisparrSyncHost.Unit(notHeld, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrHasNoEntryForScene),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, RefusalKind.WhisparrIsNotMonitoringThisScene),
+                WhisparrSyncHost.Unit(notHeld, JobUnitOutcome.Skipped, RefusalKind.WhisparrHasNoEntryForScene),
             ],
             ran.Units);
     }
@@ -255,7 +255,7 @@ public sealed class SceneBatchJobTests
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, "movie/list"));
         Assert.Equal("2 scenes excluded, 1 already excluded.", Assert.Single(ran.Summaries));
         Assert.Equal(
-            WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
+            WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, RefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
     }
 
     // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
@@ -289,7 +289,7 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             "1 scene removed from the exclusion list, 1 already not excluded.", Assert.Single(ran.Summaries));
         Assert.Equal(
-            WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsNotExcluded), ran.Units[^1]);
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.SceneIsNotExcluded), ran.Units[^1]);
     }
 
     // The job reads the library as System, so what the person who started it may see is decided apart.
@@ -306,7 +306,7 @@ public sealed class SceneBatchJobTests
             ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Writes).Json!["foreignId"]!.GetValue<string>());
         Assert.Equal("1 scene added, 1 skipped.", Assert.Single(ran.Summaries));
         Assert.Equal(
-            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene), ran.Units[^1]);
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity), ran.Units[^1]);
         Assert.Equal(
             [(Permissions.VideosRead, EntityKinds.Video, 1), (Permissions.VideosRead, EntityKinds.Video, 2)],
             host.Authorization.Asked);
@@ -322,7 +322,7 @@ public sealed class SceneBatchJobTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(
-            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene)], ran.Units);
+            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity)], ran.Units);
     }
 
     // An exclusion list that was not read names no entry, so the scenes after it would be asked about

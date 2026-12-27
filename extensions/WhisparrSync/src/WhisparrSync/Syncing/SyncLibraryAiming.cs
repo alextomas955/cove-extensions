@@ -28,7 +28,7 @@ internal sealed class SyncLibraryAiming(
     {
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } whisparr)
         {
-            throw RunReport.NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+            throw RunReport.NothingAdded(RefusalKind.NotConfigured, progress);
         }
 
         if (whisparr.Source is not { } source)

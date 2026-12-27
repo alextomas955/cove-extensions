@@ -16,7 +16,7 @@ public sealed class SceneRefusalPrecedenceTests
 
         var view = await host.GetAsync<SceneDetailView>($"scene/{scene}");
 
-        Assert.Equal(SceneRefusalKind.NoInstanceConnected, view.Refusal);
+        Assert.Equal(RefusalKind.NotConfigured, view.Refusal);
         Assert.Empty(host.Whisparr.Requests);
     }
 
@@ -35,7 +35,7 @@ public sealed class SceneRefusalPrecedenceTests
 
         var said = await host.PostAsync<SceneActionResult>($"scene/{scene}/{pressed}");
 
-        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, said.Refusal);
+        Assert.Equal(RefusalKind.NoIdentityInThisNamespace, said.Refusal.Kind);
         Assert.DoesNotContain(
             host.Whisparr.Requests,
             sent => sent.Route.StartsWith("movie", StringComparison.Ordinal)
@@ -44,11 +44,11 @@ public sealed class SceneRefusalPrecedenceTests
 
     // Two rows that name one scene are one link. A row of another source takes no part.
     [Theory]
-    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OtherScene, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]
-    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OwnedScene, SceneRefusalKind.WhisparrHasNoEntryForScene)]
-    [InlineData("theporndb.net/graphql", ExampleLibrary.OtherScene, SceneRefusalKind.WhisparrHasNoEntryForScene)]
+    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OtherScene, RefusalKind.SeveralIdentitiesInThisNamespace)]
+    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OwnedScene, RefusalKind.WhisparrHasNoEntryForScene)]
+    [InlineData("theporndb.net/graphql", ExampleLibrary.OtherScene, RefusalKind.WhisparrHasNoEntryForScene)]
     public async Task ASecondLinkIsAConflictOnlyWhereItNamesAnotherSceneInTheSameSource(
-        string endpoint, string linked, SceneRefusalKind refusal)
+        string endpoint, string linked, RefusalKind refusal)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         await using (var db = host.NewContext())
@@ -63,7 +63,7 @@ public sealed class SceneRefusalPrecedenceTests
         Assert.Equal(new SceneActionResult(refusal, SearchIsWithWhisparr: false), said);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(
-            refusal is SceneRefusalKind.WhisparrHasNoEntryForScene,
+            refusal is RefusalKind.WhisparrHasNoEntryForScene,
             host.Whisparr.Requests.Any(sent => sent.Is(HttpMethod.Get, "movie")));
     }
 }

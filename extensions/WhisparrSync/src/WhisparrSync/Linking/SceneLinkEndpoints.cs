@@ -53,7 +53,7 @@ internal static class SceneLinkEndpoints
             new SceneLinkEnqueued(
                 await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, resolved.RemoteId, ct)
                     .ConfigureAwait(false),
-                SceneRefusalKind.None));
+                RefusalKind.None));
     }
 
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run

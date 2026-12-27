@@ -32,7 +32,7 @@ internal sealed class HeldEntityReader(EntityIdentityPort identities)
             await target.Instance.ReadEntityAsync(kind, named, ct).ConfigureAwait(false));
         if (read.NotFound)
         {
-            return MonitorRefusalKind.InstanceHoldsNoSuchEntity;
+            return RefusalKind.InstanceHoldsNoSuchEntity;
         }
 
         if (read.Value is not { } state)
@@ -42,6 +42,6 @@ internal sealed class HeldEntityReader(EntityIdentityPort identities)
 
         return state.EntityId is { } entityId
             ? new HeldEntity(entityId, state)
-            : MonitorRefusalKind.InstanceRefused;
+            : RefusalKind.InstanceRefused;
     }
 }

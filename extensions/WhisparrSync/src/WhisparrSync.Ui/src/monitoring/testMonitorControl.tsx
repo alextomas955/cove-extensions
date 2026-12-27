@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 
 import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
-import { monitoringView } from "../common/lib/testAnswers";
+import { monitoringView, refusal } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddMyScenesEnqueued } from "../wire";
@@ -35,19 +35,14 @@ const ENTITIES_MOUNTED = [
   "performer/42",
 ] as const;
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
-const JOBS = ["link-files", "add-my-scenes"] as const;
 
 export const STARTED: AddMyScenesEnqueued = {
   jobId: "job-1",
-  refusal: "none",
-  goneQualityProfile: null,
-  libraryPath: null,
+  refusal: refusal("none"),
 };
 export const DECLINED: AddMyScenesEnqueued = {
   jobId: null,
-  refusal: "instanceRefused",
-  goneQualityProfile: null,
-  libraryPath: null,
+  refusal: refusal("instanceRefused"),
 };
 
 export function answerEntityRoutes(): void {
@@ -57,7 +52,11 @@ export function answerEntityRoutes(): void {
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => answers.read());
     for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => answers.change());
-    for (const verb of JOBS) onRoute("POST", `entity/${entity}/${verb}`, () => answers.job());
+    onRoute("POST", `entity/${entity}/add-my-scenes`, () => answers.job());
+    onRoute("POST", `entity/${entity}/link-files`, async () => {
+      const started = await answers.job();
+      return "refusal" in started ? { ...started, refusal: started.refusal.kind } : started;
+    });
   }
 }
 

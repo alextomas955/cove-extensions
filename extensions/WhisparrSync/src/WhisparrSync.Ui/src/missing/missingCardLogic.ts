@@ -1,28 +1,19 @@
 /** What one catalogue card draws, derived from the scene the server answered with. */
 import {
-  callerMayNotReach,
   CHANGE_DID_NOT_FINISH,
-  CHOSEN_QUALITY_PROFILE_GONE,
-  fillRefusal,
-  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
-  INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-  INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  INSTANCE_REFUSED,
-  NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_INSTANCE_CONNECTED,
-  NO_ROOT_FOLDER_FOR_THE_PATH,
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import type {
   MissingBulkVerb,
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionResult,
-  SceneRefusalKind,
+  Refusal,
   WhisparrEntityState,
 } from "../wire";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
@@ -59,34 +50,26 @@ const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
   search: null,
 };
 
-// Total by type, so a value added to the wire enum fails the typecheck here rather than falling
-// through to no line. Null is a kind that no card's verb is answered with, or one whose state the
-// card already shows. The muted answer reports an absence, not the instance declining.
-const LINE_FOR: Record<SceneRefusalKind, StatusOutcome | null> = {
-  none: null,
-  noInstanceConnected: { sentence: NO_INSTANCE_CONNECTED, kind: "error" },
-  callerMayNotReachThisScene: { sentence: callerMayNotReach("scene"), kind: "error" },
-  noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-  severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-  didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-  instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
-  answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
-  instanceOffersNoQualityProfile: {
-    sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-    kind: "error",
-  },
-  instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
-  noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
-  noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
-  chosenQualityProfileGone: { sentence: CHOSEN_QUALITY_PROFILE_GONE, kind: "error" },
-  whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
-  whisparrAlreadyHoldsThisScene: null,
-  whisparrIsNotMonitoringThisScene: null,
-  sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-  sceneIsNotExcluded: null,
-  sceneIsAlreadyExcluded: null,
-  sceneIsAlreadyInThatState: null,
-};
+const problem = (sentence: string): StatusOutcome => ({ sentence, kind: "error" });
+
+// A card names its scene by the metadata source's own ID, so a refusal over the IDs of a video in
+// the library says nothing a reader could act on here.
+function refusedLine(refusal: Refusal): StatusOutcome | null {
+  switch (refusal.kind) {
+    // It reports an absence, not Whisparr declining.
+    case "whisparrHasNoEntryForScene":
+      return { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" };
+    case "sceneIsExcluded":
+      return problem(MISSING_SCENE_IS_EXCLUDED);
+    case "noIdentityInThisNamespace":
+    case "severalIdentitiesInThisNamespace":
+      return problem(CHANGE_DID_NOT_FINISH);
+    default: {
+      const sentence = describeRefusal(refusal, { kind: "scene", source: null }, "action");
+      return sentence === null ? null : problem(sentence);
+    }
+  }
+}
 
 /**
  * What is stated beneath one card's action row, or null when nothing is.
@@ -104,9 +87,9 @@ export function cardPressLine(
     case "inFlight":
       return null;
     case "unanswered":
-      return ASKED_FOR[card.press.sent] === onPage ? null : LINE_FOR.didNotReachWhisparr;
+      return ASKED_FOR[card.press.sent] === onPage ? null : problem(CHANGE_DID_NOT_FINISH);
     case "refused":
-      return { sentence: PRESS_WAS_REFUSED[card.press.by], kind: "error" };
+      return problem(PRESS_WAS_REFUSED[card.press.by]);
     case "answered":
       return answeredLine(card.press.sent, card.press.answer, onPage);
   }
@@ -117,11 +100,8 @@ function answeredLine(
   answer: MissingSceneActionResult,
   onPage: WhisparrEntityState,
 ): StatusOutcome | null {
-  if (answer.refusal === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
-  if (answer.refusal !== "none") {
-    const line = LINE_FOR[answer.refusal];
-    return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, answer) };
-  }
+  if (answer.refusal.kind === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
+  if (answer.refusal.kind !== "none") return refusedLine(answer.refusal);
   if (verb !== "search") return null;
   return answer.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" }
@@ -157,7 +137,7 @@ export function displayedState(
   if (card?.press.kind === "inFlight") return ASKED_FOR[card.press.sent] ?? onPage;
   if (card?.press.kind !== "answered" || card.readSince) return onPage;
   const { refusal, state } = card.press.answer;
-  return refusal === "none" || refusal === "whisparrHasNoEntryForScene" ? state : onPage;
+  return refusal.kind === "none" || refusal.kind === "whisparrHasNoEntryForScene" ? state : onPage;
 }
 
 export function visiblePerformerChips(

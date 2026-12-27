@@ -21,39 +21,46 @@ internal static class RunRefusal
     internal static string SentenceFor(Refusal refusal)
         => refusal.Kind switch
         {
-            MonitorRefusalKind.NotConfigured
+            RefusalKind.NotConfigured
                 => "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-            MonitorRefusalKind.NoIdentityInThisNamespace
+            RefusalKind.NoIdentityInThisNamespace
                 => "This studio or performer has no ID from the metadata source Whisparr uses. Add it under "
                     + "\"Remote IDs\" in its Edit dialog.",
-            MonitorRefusalKind.SeveralIdentitiesInThisNamespace
+            RefusalKind.SeveralIdentitiesInThisNamespace
                 => "This studio or performer has more than one ID from the metadata source Whisparr uses. "
                     + "Remove the wrong ones under \"Remote IDs\" in its Edit dialog.",
-            MonitorRefusalKind.NoQualityProfile
+            RefusalKind.NoQualityProfile
                 => "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
-            MonitorRefusalKind.NoRootFolder
+            RefusalKind.NoRootFolder
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
-            MonitorRefusalKind.ChosenQualityProfileGone
+            RefusalKind.ChosenQualityProfileGone
                 => $"{refusal.GoneQualityProfile} is no longer in Whisparr. Choose another quality profile in "
                     + "Settings → Extensions → Whisparr Sync.",
-            MonitorRefusalKind.NoAgreedRootForThisEntity
+            RefusalKind.NoAgreedRootForThisEntity
                 => "Cove does not know the video folder's path in Whisparr. Enter it under "
                     + $"\"{LibraryPathsCard}\" in Settings → Extensions → Whisparr Sync.",
-            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+            RefusalKind.NoRootFolderInThisLibraryPath
                 => $"Whisparr has no root folder for {refusal.LibraryPath}. Add one in Whisparr's "
                     + "Settings → Media Management.",
-            MonitorRefusalKind.DidNotReachWhisparr
+            RefusalKind.DidNotReachWhisparr
                 => "Cove could not reach Whisparr. " + CheckThatItIsRunning,
-            MonitorRefusalKind.InstanceRefused
+            RefusalKind.InstanceRefused
                 => "Whisparr refused the request. " + ReasonIsInItsLog,
-            MonitorRefusalKind.AnswerTooLargeToRead
+            RefusalKind.AnswerTooLargeToRead
                 => "Whisparr's answer is too large for Cove to read.",
-            MonitorRefusalKind.MetadataSourceNotRead => SourceNotRead,
-            MonitorRefusalKind.InstanceHoldsNoSuchEntity
+            RefusalKind.MetadataSourceNotRead => SourceNotRead,
+            RefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
-            MonitorRefusalKind.None
-                or MonitorRefusalKind.CallerMayNotReachThisEntity
-                or MonitorRefusalKind.InstanceDidNotReportTheChange
+            RefusalKind.None
+                or RefusalKind.CallerMayNotReachThisEntity
+                or RefusalKind.InstanceDidNotReportTheChange
+                or RefusalKind.WhisparrHasNoEntryForScene
+                or RefusalKind.WhisparrAlreadyHoldsThisScene
+                or RefusalKind.WhisparrIsNotMonitoringThisScene
+                or RefusalKind.SceneIsExcluded
+                or RefusalKind.SceneIsNotExcluded
+                or RefusalKind.SceneIsAlreadyExcluded
+                or RefusalKind.SceneIsAlreadyInThatState
                 => throw new ArgumentException($"No run ends on {refusal.Kind}.", nameof(refusal)),
             _ => throw new UnreachableException(),
         };

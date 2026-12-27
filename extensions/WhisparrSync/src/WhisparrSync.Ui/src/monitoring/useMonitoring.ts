@@ -67,7 +67,10 @@ const ROUTE_REQUEST = {
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
   scope: (path, body) => whisparrSyncSetMonitorScope({ path, body, throwOnError: true }),
   "search-all-monitored": (path) => whisparrSyncSearchAllMonitored({ path, throwOnError: true }),
-  "link-files": (path) => whisparrSyncLinkFiles({ path, throwOnError: true }),
+  "link-files": async (path) => {
+    const { data } = await whisparrSyncLinkFiles({ path, throwOnError: true });
+    return { data: { jobId: data.jobId, refusal: { kind: data.refusal } } };
+  },
   "add-my-scenes": (path) => whisparrSyncAddMyScenes({ path, throwOnError: true }),
 } satisfies Record<
   MonitorActionRoute,
@@ -82,7 +85,7 @@ const runs = keptRuns<MonitorPress>("monitoring");
 export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
-    (state) => state.data?.refusal === "didNotReachWhisparr",
+    (state) => state.data?.refusal.kind === "didNotReachWhisparr",
   );
   const query = useQuery({
     ...whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }),

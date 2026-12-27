@@ -75,7 +75,7 @@ internal sealed class ImportCore(
         }
 
         var identity = await identities.ReadAsync(candidate, ct).ConfigureAwait(false);
-        if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
+        if (identity is { Video.Refusal.Kind: RefusalKind.SeveralIdentitiesInThisNamespace })
         {
             return await RefusedAsync(
                     candidate,

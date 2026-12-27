@@ -17,11 +17,11 @@ internal readonly record struct LibraryFilePlace(string Folder, string Path);
 /// held apart, because they send a reader to different places: one link is missing, the other is a
 /// link on the scene's own page that does not belong there.
 /// </remarks>
-internal readonly record struct SceneCardIdentity(string? RemoteId, SceneRefusalKind Refusal)
+internal readonly record struct SceneCardIdentity(string? RemoteId, RefusalKind Refusal)
 {
     /// <summary>The library names no identifier for the scene in the namespace asked about.</summary>
     public static SceneCardIdentity Unmatched { get; } =
-        new(null, SceneRefusalKind.NoIdentityInThisNamespace);
+        new(null, RefusalKind.NoIdentityInThisNamespace);
 
     /// <summary>
     /// The library names several different identifiers for the scene in that namespace.
@@ -31,11 +31,11 @@ internal readonly record struct SceneCardIdentity(string? RemoteId, SceneRefusal
     /// depend on which row was read first.
     /// </remarks>
     public static SceneCardIdentity Ambiguous { get; } =
-        new(null, SceneRefusalKind.SeveralIdentitiesInThisNamespace);
+        new(null, RefusalKind.SeveralIdentitiesInThisNamespace);
 
     /// <summary>The scene is named by <paramref name="remoteId"/>.</summary>
     public static SceneCardIdentity At(string remoteId)
-        => new(remoteId, SceneRefusalKind.None);
+        => new(remoteId, RefusalKind.None);
 }
 
 /// <summary>Which identifier each scene card on one page is known by.</summary>

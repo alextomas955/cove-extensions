@@ -136,7 +136,7 @@ public sealed class WhisparrClientTransportTests
 
         var view = await host.GetAsync<EntityMonitoringView>("entity/studio/1/monitoring");
 
-        Assert.Equal((MonitorRefusalKind.AnswerTooLargeToRead, null), (view.Refusal, view.Present));
+        Assert.Equal((RefusalKind.AnswerTooLargeToRead, null), (view.Refusal.Kind, view.Present));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio));
         Assert.Single(
             host.Log.Lines,
@@ -196,7 +196,7 @@ public sealed class WhisparrClientTransportTests
         var view = await host.GetAsync<SceneDetailView>("scene/1");
 
         Assert.Equal(
-            route == "movie" ? SceneRefusalKind.DidNotReachWhisparr : SceneRefusalKind.None, view.Refusal);
+            route == "movie" ? RefusalKind.DidNotReachWhisparr : RefusalKind.None, view.Refusal);
         Assert.Contains(
             host.Log.Lines,
             line => line.Message.Contains("character set", StringComparison.Ordinal)
@@ -214,7 +214,7 @@ public sealed class WhisparrClientTransportTests
 
         var said = await host.PostAsync<JsonNode>("scene/1/add");
 
-        Assert.Equal("none", said["refusal"]!.GetValue<string>());
+        Assert.Equal("none", said["refusal"]!["kind"]!.GetValue<string>());
         Assert.Single(host.Whisparr.Scenes);
     }
 

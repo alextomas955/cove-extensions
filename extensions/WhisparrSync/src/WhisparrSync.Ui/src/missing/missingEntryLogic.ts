@@ -2,7 +2,7 @@
  * Pure rules for adding an entity: which rows the panel has, what each one is called and says, which
  * of them asks for confirmation, and why an add did not take.
  */
-import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import type { Press } from "../common/lib/pressLogic";
 import {
   allScenesConfirmation,
@@ -111,7 +111,7 @@ export function addFailure(press: AddPress, about: AddAbout): string | null {
 }
 
 function answeredFailure(answer: MissingTrackResult, about: AddAbout): string | null {
-  switch (answer.refusal) {
+  switch (answer.refusal.kind) {
     // As the grid says it.
     case "noIdentityInThisNamespace":
       return GRID_SENTENCE.noProviderIdForEntity(about.names);
@@ -120,6 +120,6 @@ function answeredFailure(answer: MissingTrackResult, about: AddAbout): string | 
     case "instanceDidNotReportTheChange":
       return ADD_TO_WHISPARR_NOT_CONFIRMED;
     default:
-      return describeMonitorRefusal(answer, about, "action");
+      return describeRefusal(answer.refusal, about, "action");
   }
 }

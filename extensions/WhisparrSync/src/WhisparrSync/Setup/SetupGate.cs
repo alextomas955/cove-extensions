@@ -64,7 +64,7 @@ internal static class SetupGate
     {
         if (SetupReadingHold.UnreachableIn(view))
         {
-            return RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr);
+            return RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr);
         }
 
         var failing = FirstFailing(view);

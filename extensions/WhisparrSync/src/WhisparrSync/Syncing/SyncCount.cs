@@ -75,7 +75,7 @@ internal sealed class SyncCount(
     }
 
     private static string WhyNotRead(WhisparrAnswer answer)
-        => Refusal.OfRead(answer) is not MonitorRefusalKind.None and var refusal
+        => Refusal.OfRead(answer) is not RefusalKind.None and var refusal
             ? RunRefusal.SentenceFor(refusal)
             : RunRefusal.ScenesNotRead;
 

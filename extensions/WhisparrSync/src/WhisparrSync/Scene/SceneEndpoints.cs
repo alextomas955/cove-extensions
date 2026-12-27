@@ -67,7 +67,7 @@ internal static class SceneEndpoints
         if (await resolved.ReadRowAsync(ct).ConfigureAwait(false) is not { } row
             || (await resolved.FindExclusionAsync(ct).ConfigureAwait(false)).Value is not { } exclusion)
         {
-            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
+            return TypedResults.Ok(NothingWasSent(RefusalKind.DidNotReachWhisparr));
         }
 
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
@@ -111,6 +111,6 @@ internal static class SceneEndpoints
             await actions.ActAsync(verb, coveId, connected, selection: null, ct).ConfigureAwait(false));
     }
 
-    private static SceneDetailView NothingWasSent(SceneRefusalKind refusal)
+    private static SceneDetailView NothingWasSent(RefusalKind refusal)
         => new(refusal, WhisparrEntityState.StatusUnknown, null, null, null, false, null, false);
 }

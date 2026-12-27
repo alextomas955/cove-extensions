@@ -26,7 +26,7 @@ public sealed class MissingTrackTests
 
         var result = await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = Spelled(mode) });
 
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, MonitorRefusalKind.None), result);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None), result);
         var row = kind == "studio"
             ? Assert.Single(host.Whisparr.Studios)
             : Assert.Single(host.Whisparr.Performers, row => row["foreignId"]!.GetValue<string>() == ExampleLibrary.Performer);
@@ -82,7 +82,7 @@ public sealed class MissingTrackTests
 
         var result = await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = "trackOnly" });
 
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, MonitorRefusalKind.None), result);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None), result);
         Assert.Equal([$"PUT {kind}/editor", "POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
         var card = Assert.Single(
             (await host.MissingPageAsync(kind)).Cards,
@@ -116,10 +116,10 @@ public sealed class MissingTrackTests
     }
 
     [Theory]
-    [InlineData("refused", MonitorRefusalKind.InstanceRefused)]
-    [InlineData("no profile", MonitorRefusalKind.NoQualityProfile)]
-    [InlineData("no identifier", MonitorRefusalKind.NoIdentityInThisNamespace)]
-    public async Task AnAddThatWasNotTakenSaysWhyAndQueuesNoJob(string failure, MonitorRefusalKind refusal)
+    [InlineData("refused", RefusalKind.InstanceRefused)]
+    [InlineData("no profile", RefusalKind.NoQualityProfile)]
+    [InlineData("no identifier", RefusalKind.NoIdentityInThisNamespace)]
+    public async Task AnAddThatWasNotTakenSaysWhyAndQueuesNoJob(string failure, RefusalKind refusal)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         var id = failure == "no identifier" ? await host.Library.StudioAsync() : 1;
@@ -152,7 +152,7 @@ public sealed class MissingTrackTests
             "entity/studio/1/missing/track", new { mode = "trackOnly" });
 
         Assert.Equal(
-            new MissingTrackResult(MissingTrackOutcome.NotAdded, MonitorRefusalKind.MetadataSourceNotRead),
+            new MissingTrackResult(MissingTrackOutcome.NotAdded, RefusalKind.MetadataSourceNotRead),
             result);
         Assert.Empty(host.Whisparr.Writes);
     }
@@ -180,7 +180,7 @@ public sealed class MissingTrackTests
         var result = await host.PostAsync<MissingTrackResult>(
             "entity/studio/1/missing/track", new { mode = "trackOnly" });
 
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotAdded, MonitorRefusalKind.DidNotReachWhisparr), result);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotAdded, RefusalKind.DidNotReachWhisparr), result);
         Assert.Empty(host.Jobs.Enqueued);
         var line = Assert.Single(host.Log.Lines.Skip(before)).Message;
         Assert.Contains("(" + logged, line, StringComparison.Ordinal);
@@ -199,7 +199,7 @@ public sealed class MissingTrackTests
 
         Assert.Equal(
             new MissingTrackResult(
-                MissingTrackOutcome.NotConfirmed, MonitorRefusalKind.InstanceDidNotReportTheChange),
+                MissingTrackOutcome.NotConfirmed, RefusalKind.InstanceDidNotReportTheChange),
             result);
         Assert.Single(host.Whisparr.Studios);
     }
@@ -213,7 +213,7 @@ public sealed class MissingTrackTests
 
         var result = await host.PostAsync<MissingTrackResult>("entity/studio/1/missing/track", new { mode = "trackOnly" });
 
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotAdded, MonitorRefusalKind.InstanceRefused), result);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotAdded, RefusalKind.InstanceRefused), result);
         Assert.Empty(host.Jobs.Enqueued);
     }
 

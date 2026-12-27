@@ -38,7 +38,7 @@ internal static class SceneDetailProjector
         var named = SceneProfileNames.Of(profiles, row.QualityProfileId);
 
         return new SceneDetailView(
-            SceneRefusalKind.None,
+            RefusalKind.None,
             excluded ? WhisparrEntityState.Excluded : row.State,
             QualityName: row.QualityName,
             QualityProfileName: named.ProfileName,

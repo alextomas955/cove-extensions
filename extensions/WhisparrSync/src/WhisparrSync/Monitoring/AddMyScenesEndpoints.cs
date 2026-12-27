@@ -44,18 +44,14 @@ internal static class AddMyScenesEndpoints
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(new AddMyScenesEnqueued(null, MonitorRefusalKind.NotConfigured));
+            return TypedResults.Ok(new AddMyScenesEnqueued(null, RefusalKind.NotConfigured));
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
         var resolved = await aims.ForRequestAsync(entity, target, ct).ConfigureAwait(false);
         if (resolved.Value is null)
         {
-            return TypedResults.Ok(new AddMyScenesEnqueued(
-                null,
-                resolved.Refusal.Kind,
-                resolved.Refusal.GoneQualityProfile,
-                resolved.Refusal.LibraryPath));
+            return TypedResults.Ok(new AddMyScenesEnqueued(null, resolved.Refusal));
         }
 
         return TypedResults.Accepted(
@@ -67,6 +63,6 @@ internal static class AddMyScenesEndpoints
                     "Add my scenes",
                     (job, progress, runCt) => job.RunAsync(entity, progress, runCt),
                     ct).ConfigureAwait(false),
-                MonitorRefusalKind.None));
+                RefusalKind.None));
     }
 }

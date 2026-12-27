@@ -1,6 +1,6 @@
 using WhisparrSync.Adding;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Missing;
 

@@ -41,7 +41,7 @@ public sealed class SetupGateTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // One route from each refusal vocabulary: an entity verb, a linking run, a scene verb, a Missing
+    // One route of each kind: an entity verb, a linking run, a scene verb, a Missing
     // card verb, the library run and a selection job.
     [Theory]
     [InlineData("entity/studio/1/monitor")]

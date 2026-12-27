@@ -135,7 +135,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
         const { json } = await api.get(
           extensionRoute(`entity/studio/${String(studio.id)}/monitoring`),
         );
-        return { monitored: json?.monitored, refusal: json?.refusal };
+        return { monitored: json?.monitored, refusal: json?.refusal?.kind };
       },
       { timeout: GESTURE_BUDGET_MS },
     )

@@ -25,8 +25,8 @@ public sealed class EntityMonitoringReadTests
         var view = await host.ReadEntityAsync(kind);
 
         Assert.Equal(
-            (true, true, MonitorRefusalKind.None, scope),
-            (view.Present, view.Monitored, view.Refusal, view.Scope));
+            (true, true, RefusalKind.None, scope),
+            (view.Present, view.Monitored, view.Refusal.Kind, view.Scope));
         Assert.Equal($"http://whisparr:6969/{kind}/{foreignId}", view.WhisparrUrl);
         Assert.Equal(
             $"GET {kind}/{foreignId}", Assert.Single(host.Whisparr.Requests).ToString());
@@ -68,7 +68,7 @@ public sealed class EntityMonitoringReadTests
         var view = await host.ReadEntityAsync();
 
         Assert.Equal((monitored, scope), (view.Monitored, view.Scope));
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.Equal(RefusalKind.None, view.Refusal.Kind);
     }
 
     [Fact]
@@ -89,33 +89,33 @@ public sealed class EntityMonitoringReadTests
         await using var host = await StartWithAnOpenSourceAsync();
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, lost);
 
-        Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, (await host.ReadEntityAsync()).Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, (await host.ReadEntityAsync()).Refusal.Kind);
     }
 
     // The source says which of the entity's links names it. An answer that names a source Cove does not
     // read is no refusal of Whisparr's.
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "", MonitorRefusalKind.InstanceRefused)]
+    [InlineData(HttpStatusCode.Unauthorized, "", RefusalKind.InstanceRefused)]
     [InlineData(
-        HttpStatusCode.OK, """{"sceneMetadataSource":"somewhereElse"}""", MonitorRefusalKind.MetadataSourceNotRead)]
+        HttpStatusCode.OK, """{"sceneMetadataSource":"somewhereElse"}""", RefusalKind.MetadataSourceNotRead)]
     public async Task AReadWhoseSourceIsNotNamedSaysWhy(
-        HttpStatusCode status, string answer, MonitorRefusalKind refusal)
+        HttpStatusCode status, string answer, RefusalKind refusal)
     {
         await using var host = await StartWithAnOpenSourceAsync();
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource")
             ? WhisparrDouble.Json(status, answer)
             : null;
 
-        Assert.Equal(refusal, (await host.ReadEntityAsync()).Refusal);
+        Assert.Equal(refusal, (await host.ReadEntityAsync()).Refusal.Kind);
     }
 
     // A page opens with several reads, and each would wait for an instance that is off. A key that was
     // turned down came from an instance that answers, so that read is sent.
     [Theory]
-    [InlineData(true, MonitorRefusalKind.DidNotReachWhisparr, 0)]
-    [InlineData(false, MonitorRefusalKind.None, 1)]
+    [InlineData(true, RefusalKind.DidNotReachWhisparr, 0)]
+    [InlineData(false, RefusalKind.None, 1)]
     public async Task OnlyASetupReadingThatFoundWhisparrOffKeepsTheReadFromBeingSent(
-        bool off, MonitorRefusalKind refusal, int sent)
+        bool off, RefusalKind refusal, int sent)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.Unreachable = off;
@@ -127,7 +127,7 @@ public sealed class EntityMonitoringReadTests
 
         var view = await host.ReadEntityAsync();
 
-        Assert.Equal(refusal, view.Refusal);
+        Assert.Equal(refusal, view.Refusal.Kind);
         Assert.Equal(sent, host.Whisparr.Requests.Count);
     }
 

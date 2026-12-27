@@ -38,7 +38,7 @@ const CURSOR_FOR_A_DEAD_CONTROL = { cursor: "not-allowed" } as const;
 // apart from one it does not, so an add without monitoring is heard to have taken.
 export function controlName(view: EntityMonitoringView | null, readFailed: boolean): string {
   if (view === null) return readFailed ? WHISPARR_STATUS_UNKNOWN : WHISPARR_LOGO_NAME;
-  switch (view.refusal) {
+  switch (view.refusal.kind) {
     case "none":
       break;
     case "notConfigured":

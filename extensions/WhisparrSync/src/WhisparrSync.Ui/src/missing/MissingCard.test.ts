@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { missingActionResult, missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, refusal } from "../common/lib/testAnswers";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -215,7 +215,7 @@ test("a card states what Whisparr has of its scene", () => {
 test("a refusal that names the settings path is drawn as an error and links to the settings page", () => {
   const container = mountCard(
     {},
-    { lastPress: answered("monitor", { refusal: "noAgreedRootForThisEntity" }) },
+    { lastPress: answered("monitor", { refusal: refusal("noAgreedRootForThisEntity") }) },
   );
 
   const link = within(container).getByRole("link", {

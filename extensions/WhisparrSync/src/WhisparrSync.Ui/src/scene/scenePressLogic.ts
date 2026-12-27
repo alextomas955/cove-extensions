@@ -9,7 +9,6 @@ import type {
 } from "../wire";
 import {
   CHANGE_DID_NOT_FINISH,
-  fillRefusal,
   JOB_WAITS_FOR_OTHERS,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
@@ -19,10 +18,10 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { SCENE_LINK_MY_FILE, SCENE_LINKING } from "./sceneCopy";
-import { verbRefusal } from "./sceneRefusalLogic";
 
 /** A press on one verb of the tab, which sends the verb alone. */
 export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
@@ -69,20 +68,20 @@ function answeredLine(
   state: WhisparrEntityState,
   source: MetadataSource | null,
 ): Outcome | null {
-  if (answer.refusal === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
+  if (answer.refusal.kind === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
     return null;
   }
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
   // say that nothing was changed.
   const refused =
-    verb === "exclude" && answer.refusal === "instanceRefused"
+    verb === "exclude" && answer.refusal.kind === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
-      : verbRefusal(answer.refusal, source);
-  if (refused !== null) return { sentence: fillRefusal(refused, answer), mark: "problem" };
+      : describeRefusal(answer.refusal, { kind: "scene", source }, "action");
+  if (refused !== null) return { sentence: refused, mark: "problem" };
   if (answer.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" };
   }
-  return verb === "search" && answer.refusal === "none"
+  return verb === "search" && answer.refusal.kind === "none"
     ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" }
     : null;
 }
@@ -123,7 +122,11 @@ export function fileLinkLine(
 ): Outcome | null {
   if (press.kind === "unanswered") return NOT_FINISHED;
   if (press.kind !== "answered") return null;
-  const refused = verbRefusal(press.answer.refusal, source);
+  const refused = describeRefusal(
+    { kind: press.answer.refusal },
+    { kind: "scene", source },
+    "action",
+  );
   if (refused !== null) return { sentence: refused, mark: "problem" };
   return run === null || run.kind === "underWay"
     ? null

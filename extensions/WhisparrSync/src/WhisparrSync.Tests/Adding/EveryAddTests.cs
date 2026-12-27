@@ -172,8 +172,8 @@ public sealed class EveryAddTests
 
     // The tab of a scene has its own words for each reason.
     [Theory]
-    [InlineData("no quality profile", "instanceOffersNoQualityProfile")]
-    [InlineData("no root folder", "instanceOffersNoRootFolder")]
+    [InlineData("no quality profile", "noQualityProfile")]
+    [InlineData("no root folder", "noRootFolder")]
     [InlineData("GET qualityprofile", "answerTooLargeToRead")]
     public async Task TheSceneTabNamesTheReasonItsAddWasNotMade(string wrong, string refusal)
     {
@@ -265,8 +265,8 @@ public sealed class EveryAddTests
             return (await host.RunJobsAsync()).Summaries[^1];
         }
 
-        return string.Join(' ', new[] { "refusal", "goneQualityProfile", "libraryPath" }
-            .Select(member => answered[member]?.GetValue<string>())
+        return string.Join(' ', new[] { "kind", "goneQualityProfile", "libraryPath" }
+            .Select(member => answered["refusal"]![member]?.GetValue<string>())
             .Where(said => said is not null));
     }
 

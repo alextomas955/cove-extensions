@@ -39,7 +39,7 @@ public sealed class WhisparrInstanceRequestTests
 
         var view = await host.PostAsync<EntityMonitoringView>("entity/performer/1/monitor", new { scope = "allScenes" });
 
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(RefusalKind.InstanceRefused, view.Refusal.Kind);
     }
 
     // Without the slash at its end Whisparr reads the folder as a part of a name, and lists its parent.

@@ -17,7 +17,7 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/remove-exclusion");
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal(
             ["GET /api/v5/exclusions?stashId=" + ExampleLibrary.OwnedScene, $"DELETE /api/v5/exclusions/{row}"],
             host.Whisparr.Requests.Where(sent => sent.Route.StartsWith("exclusions", StringComparison.Ordinal))
@@ -55,7 +55,7 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.DoesNotContain(host.Whisparr.Writes, AddsAScene);
     }
 

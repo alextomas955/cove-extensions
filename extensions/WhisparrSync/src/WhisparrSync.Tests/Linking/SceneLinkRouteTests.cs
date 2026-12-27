@@ -204,7 +204,7 @@ public sealed class SceneLinkRouteTests
         var scene = await host.Library.SceneAsync();
 
         Assert.Equal(
-            new SceneLinkEnqueued(null, SceneRefusalKind.NoIdentityInThisNamespace), await PressAsync(host, scene));
+            new SceneLinkEnqueued(null, RefusalKind.NoIdentityInThisNamespace), await PressAsync(host, scene));
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -217,7 +217,7 @@ public sealed class SceneLinkRouteTests
 
     private static async Task<RecordingJobProgress> PressAndRunAsync(WhisparrSyncHost host, int scene = 1)
     {
-        Assert.Equal(new SceneLinkEnqueued("job-1", SceneRefusalKind.None), await PressAsync(host, scene));
+        Assert.Equal(new SceneLinkEnqueued("job-1", RefusalKind.None), await PressAsync(host, scene));
         return await host.RunJobsAsync();
     }
 

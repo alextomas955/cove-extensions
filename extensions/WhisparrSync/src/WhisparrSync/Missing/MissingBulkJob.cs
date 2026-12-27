@@ -85,7 +85,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
                 (run.Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr))
-            + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
+            + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not RefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
     }

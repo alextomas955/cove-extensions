@@ -88,18 +88,18 @@ public sealed class AddMyScenesRouteTests
     }
 
     [Theory]
-    [InlineData(MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
-    [InlineData(MonitorRefusalKind.NoQualityProfile)]
-    [InlineData(MonitorRefusalKind.NoRootFolder)]
-    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(MonitorRefusalKind refusal)
+    [InlineData(RefusalKind.InstanceHoldsNoSuchEntity)]
+    [InlineData(RefusalKind.NoQualityProfile)]
+    [InlineData(RefusalKind.NoRootFolder)]
+    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(RefusalKind refusal)
     {
         await using var host = await HeldAsync();
         switch (refusal)
         {
-            case MonitorRefusalKind.InstanceHoldsNoSuchEntity:
+            case RefusalKind.InstanceHoldsNoSuchEntity:
                 host.Whisparr.Studios.Clear();
                 break;
-            case MonitorRefusalKind.NoQualityProfile:
+            case RefusalKind.NoQualityProfile:
                 host.Whisparr.QualityProfiles.Clear();
                 break;
             default:

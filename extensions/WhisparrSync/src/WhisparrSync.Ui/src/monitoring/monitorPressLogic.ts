@@ -1,14 +1,8 @@
 /** Pure rules for a press on the entity monitor control: what it sent, and what it came to. */
-import type {
-  EntityMonitoringView,
-  MonitorRefusalKind,
-  MonitorScope,
-  WhisparrEntityKind,
-} from "../wire";
+import type { EntityMonitoringView, MonitorScope, WhisparrEntityKind } from "../wire";
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  type RefusalNames,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   WAITING_FOR_WHISPARR,
@@ -24,14 +18,14 @@ import {
 } from "./monitoringCopy";
 import { OFFERS_A_SCOPE_PAIR, type MonitorActionRoute } from "./monitorActionsLogic";
 import type { MenuReason } from "./monitorMenuLogic";
-import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
+import { describeRefusal, type Refused } from "../common/lib/refusalLogic";
 
 /**
  * What the control reads off the answer of any action route. A route that starts a background run
  * names it. Only a route that adds answers a refusal that names something.
  */
-export interface MonitorActionAnswer extends RefusalNames {
-  readonly refusal: MonitorRefusalKind;
+export interface MonitorActionAnswer {
+  readonly refusal: Refused;
   readonly jobId?: string | null;
   /** These three are answered by the routes that change the entity directly, with its view. */
   readonly present?: boolean | null;
@@ -61,7 +55,7 @@ export function showsStateAskedFor(
   verb: MonitorActionRoute,
   scope: MonitorScope | null,
 ): boolean {
-  if (view?.refusal !== "none") return false;
+  if (view?.refusal.kind !== "none") return false;
   switch (verb) {
     case "monitor":
     case "scope":
@@ -146,7 +140,7 @@ export function controlNotice(
       return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
     case "answered": {
       const { sent, answer } = press;
-      if (answer.refusal === "didNotReachWhisparr" && tookFullEffect(sent, view)) return null;
+      if (answer.refusal.kind === "didNotReachWhisparr" && tookFullEffect(sent, view)) return null;
       return answeredNotice(sent.verb, answer, { kind, source: view?.source ?? null }, run);
     }
   }
@@ -162,7 +156,7 @@ function answeredNotice(
   about: { readonly kind: WhisparrEntityKind; readonly source: EntityMonitoringView["source"] },
   run: Run | null,
 ): Outcome | null {
-  const refused = describeMonitorRefusal(answer, about, "action");
+  const refused = describeRefusal(answer.refusal, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
 
   // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read

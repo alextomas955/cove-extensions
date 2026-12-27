@@ -38,9 +38,9 @@ public sealed class AddRootFolderTests
         Assert.Equal(expected is null ? (string?[])[] : [expected], RootFoldersNamed(host));
         Assert.Equal(
             expected is null
-                ? (MonitorRefusalKind.NoRootFolderInThisLibraryPath, "/mnt/data")
-                : (MonitorRefusalKind.None, null),
-            (view.Refusal, view.LibraryPath));
+                ? new Refusal(RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: "/mnt/data")
+                : RefusalKind.None,
+            view.Refusal);
     }
 
     // A folder is found in another case than its files are stored in. The database's own upper() leaves
@@ -241,7 +241,7 @@ public sealed class AddRootFolderTests
 
         var view = await host.PressEntityAsync("monitor");
 
-        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, view.Refusal);
+        Assert.Equal(RefusalKind.NoAgreedRootForThisEntity, view.Refusal.Kind);
         Assert.Equal(PrincipalKind.System, Assert.Single(asked.Distinct()));
         Assert.Equal(
             "/unseen", Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);

@@ -3197,9 +3197,7 @@
       "AddMyScenesEnqueued": {
         "required": [
           "jobId",
-          "refusal",
-          "goneQualityProfile",
-          "libraryPath"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -3210,19 +3208,7 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "$ref": "#/components/schemas/Refusal"
           }
         }
       },
@@ -3462,9 +3448,7 @@
           "source",
           "whisparrUrl",
           "readsCatalogue",
-          "jobId",
-          "goneQualityProfile",
-          "libraryPath"
+          "jobId"
         ],
         "type": "object",
         "properties": {
@@ -3481,7 +3465,7 @@
             "type": "boolean"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "scope": {
             "oneOf": [
@@ -3516,18 +3500,6 @@
             ]
           },
           "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
             "type": [
               "null",
               "string"
@@ -3997,7 +3969,7 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           }
         }
       },
@@ -4282,9 +4254,7 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr",
-          "goneQualityProfile",
-          "libraryPath"
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
@@ -4292,22 +4262,10 @@
             "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4321,9 +4279,7 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal",
-          "goneQualityProfile",
-          "libraryPath"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -4331,19 +4287,7 @@
             "$ref": "#/components/schemas/MissingTrackOutcome"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "$ref": "#/components/schemas/Refusal"
           }
         }
       },
@@ -4441,26 +4385,6 @@
           }
         }
       },
-      "MonitorRefusalKind": {
-        "enum": [
-          "none",
-          "notConfigured",
-          "callerMayNotReachThisEntity",
-          "noIdentityInThisNamespace",
-          "severalIdentitiesInThisNamespace",
-          "noQualityProfile",
-          "noRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "metadataSourceNotRead",
-          "instanceHoldsNoSuchEntity",
-          "instanceDidNotReportTheChange"
-        ]
-      },
       "MonitorScope": {
         "enum": [
           "futureScenes",
@@ -4522,6 +4446,58 @@
             "format": "int32"
           }
         }
+      },
+      "Refusal": {
+        "required": [
+          "kind",
+          "goneQualityProfile",
+          "libraryPath"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RefusalKind"
+          },
+          "goneQualityProfile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RefusalKind": {
+        "enum": [
+          "none",
+          "notConfigured",
+          "callerMayNotReachThisEntity",
+          "noIdentityInThisNamespace",
+          "severalIdentitiesInThisNamespace",
+          "noQualityProfile",
+          "noRootFolder",
+          "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
+          "chosenQualityProfileGone",
+          "didNotReachWhisparr",
+          "instanceRefused",
+          "answerTooLargeToRead",
+          "metadataSourceNotRead",
+          "instanceHoldsNoSuchEntity",
+          "instanceDidNotReportTheChange",
+          "whisparrHasNoEntryForScene",
+          "whisparrAlreadyHoldsThisScene",
+          "whisparrIsNotMonitoringThisScene",
+          "sceneIsExcluded",
+          "sceneIsNotExcluded",
+          "sceneIsAlreadyExcluded",
+          "sceneIsAlreadyInThatState"
+        ]
       },
       "RegisterCallbackRequest": {
         "required": [
@@ -4622,29 +4598,15 @@
       "SceneActionResult": {
         "required": [
           "refusal",
-          "searchIsWithWhisparr",
-          "goneQualityProfile",
-          "libraryPath"
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4711,7 +4673,7 @@
         "type": "object",
         "properties": {
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           },
           "state": {
             "$ref": "#/components/schemas/WhisparrEntityState"
@@ -4816,33 +4778,9 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           }
         }
-      },
-      "SceneRefusalKind": {
-        "enum": [
-          "none",
-          "noInstanceConnected",
-          "callerMayNotReachThisScene",
-          "noIdentityInThisNamespace",
-          "severalIdentitiesInThisNamespace",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "instanceOffersNoQualityProfile",
-          "instanceOffersNoRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "whisparrHasNoEntryForScene",
-          "whisparrAlreadyHoldsThisScene",
-          "whisparrIsNotMonitoringThisScene",
-          "sceneIsExcluded",
-          "sceneIsNotExcluded",
-          "sceneIsAlreadyExcluded",
-          "sceneIsAlreadyInThatState"
-        ]
       },
       "SettingChangeOutcome": {
         "enum": [

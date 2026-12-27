@@ -3,135 +3,6 @@ using Cove.Extensions.Shared;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>Why the scene surface cannot answer, or that it can.</summary>
-/// <remarks>
-/// The backend answers with a kind, and the sentence a user reads is chosen in the browser from it.
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum SceneRefusalKind
-{
-    /// <summary>Nothing was refused.</summary>
-    None,
-
-    /// <summary>No instance is configured, so nothing was asked.</summary>
-    NoInstanceConnected,
-
-    /// <summary>
-    /// The account that asked holds no read over this scene, so nothing was sent for it.
-    /// </summary>
-    /// <remarks>
-    /// Answered only by a selection's run, which acts elevated and so decides each scene against
-    /// the account that started it.
-    /// </remarks>
-    CallerMayNotReachThisScene,
-
-    /// <summary>
-    /// The library holds no link for the scene the connected instance could be given.
-    /// </summary>
-    NoIdentityInThisNamespace,
-
-    /// <summary>The library holds several conflicting links, each naming a different scene.</summary>
-    /// <remarks>
-    /// Held apart from a missing link because the two send a reader to different places: one link is
-    /// missing and the other is a link on the scene's own page that does not belong there.
-    /// </remarks>
-    SeveralIdentitiesInThisNamespace,
-
-    /// <summary>The instance was asked and no whole answer arrived.</summary>
-    DidNotReachWhisparr,
-
-    /// <summary>The instance answered, and would not do it.</summary>
-    InstanceRefused,
-
-    /// <summary>The instance answered with more than one read of it holds.</summary>
-    AnswerTooLargeToRead,
-
-    /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
-    /// <remarks>
-    /// A stop taken before anything is sent. A profile id of zero would leave the scene monitored
-    /// with nothing it can acquire under.
-    /// </remarks>
-    InstanceOffersNoQualityProfile,
-
-    /// <summary>The instance offers no library root, so no add can be composed.</summary>
-    /// <remarks>
-    /// A stop taken before anything is sent. A fresh instance is exactly this case, and its add
-    /// answers a conflict carrying a full stack trace.
-    /// </remarks>
-    InstanceOffersNoRootFolder,
-
-    /// <summary>
-    /// The library folder this scene's own files sit in is one the instance has agreed no spelling
-    /// for, so no add can be composed.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no
-    /// root at all. Here the instance offers one, and what is not known is where the instance sees
-    /// the library folder. A person states that in the settings of this extension, not in Whisparr.
-    /// </remarks>
-    NoAgreedRootForThisEntity,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
-    NoRootFolderInThisLibraryPath,
-
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
-    ChosenQualityProfileGone,
-
-    /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
-    /// <remarks>
-    /// A legitimate answer rather than a failure: the instance reported an absence instead of
-    /// declining, which sends a reader somewhere different from every other value here.
-    /// </remarks>
-    WhisparrHasNoEntryForScene,
-
-    /// <summary>The instance already holds an entry for the scene, so an add would add nothing.</summary>
-    /// <remarks>
-    /// Read off the instance's own row before the add is composed, so a second entry is never
-    /// created. Not a failure: the state the reader wanted is the state the instance is already in.
-    /// </remarks>
-    WhisparrAlreadyHoldsThisScene,
-
-    /// <summary>The instance holds the scene and is not looking for it, so nothing was sent.</summary>
-    /// <remarks>
-    /// Answered only within a selection's search, which covers the scenes the instance monitors so
-    /// that its cost outside Cove stays bounded. A search on one scene is sent whatever its flag.
-    /// Held apart from an absent entry.
-    /// </remarks>
-    WhisparrIsNotMonitoringThisScene,
-
-    /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
-    /// <remarks>
-    /// Answered for an add, a monitor and a search. The instance itself would act on all three, so
-    /// the exclusion holds only because Cove refuses them.
-    /// </remarks>
-    SceneIsExcluded,
-
-    /// <summary>The scene is not on the instance's exclusion list, so nothing was sent.</summary>
-    /// <remarks>
-    /// Answered for a remove exclusion. Not a failure: the scene is already in the state the reader
-    /// asked for.
-    /// </remarks>
-    SceneIsNotExcluded,
-
-    /// <summary>
-    /// The scene is already on the instance's exclusion list and not monitored, so nothing was sent.
-    /// </summary>
-    /// <remarks>
-    /// Answered for an exclude. Not a failure: the scene is already in the state the reader asked
-    /// for. Held apart from <see cref="SceneIsExcluded"/>, which refuses a verb the exclusion stops.
-    /// </remarks>
-    SceneIsAlreadyExcluded,
-
-    /// <summary>
-    /// The instance already monitors the scene, or already does not, so nothing was sent.
-    /// </summary>
-    /// <remarks>
-    /// Answered for a monitor and an unmonitor. Not a failure: the scene is already in the state the
-    /// reader asked for.
-    /// </remarks>
-    SceneIsAlreadyInThatState,
-}
-
 /// <summary>What one selection of scenes is asked to do.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SceneBatchVerb
@@ -175,18 +46,8 @@ public sealed record SceneBatchRequest(
 /// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
 /// queue.
 /// </para>
-/// <para>
-/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
-/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other refusal.
-/// </para>
 /// </remarks>
-// JsonRequired says in the wire document that an answer always carries the member.
-public sealed record SceneActionResult(
-    SceneRefusalKind Refusal,
-    bool SearchIsWithWhisparr,
-    [property: JsonRequired] string? GoneQualityProfile = null,
-    [property: JsonRequired] string? LibraryPath = null);
+public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>
@@ -214,8 +75,9 @@ public sealed record SceneActionResult(
 /// instance holds no entry for it.
 /// </para>
 /// </remarks>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record SceneDetailView(
-    SceneRefusalKind Refusal,
+    RefusalKind Refusal,
     WhisparrEntityState State,
     string? QualityName,
     string? QualityProfileName,
@@ -232,4 +94,4 @@ public sealed record SceneDetailView(
 /// run reads the scene's entry itself, so an instance holding no entry for the scene is reported
 /// in the run's own line rather than here.
 /// </remarks>
-public sealed record SceneLinkEnqueued(string? JobId, SceneRefusalKind Refusal);
+public sealed record SceneLinkEnqueued(string? JobId, RefusalKind Refusal);

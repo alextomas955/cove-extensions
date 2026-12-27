@@ -21,17 +21,7 @@ public enum MissingTrackOutcome
 }
 
 /// <summary>What the add answered.</summary>
-/// <remarks>
-/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
-/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other refusal.
-/// </remarks>
-// JsonRequired says in the wire document that an answer always carries the member.
-public sealed record MissingTrackResult(
-    MissingTrackOutcome Outcome,
-    MonitorRefusalKind Refusal,
-    [property: JsonRequired] string? GoneQualityProfile = null,
-    [property: JsonRequired] string? LibraryPath = null);
+public sealed record MissingTrackResult(MissingTrackOutcome Outcome, Refusal Refusal);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -63,7 +53,7 @@ public sealed record MissingEntryRequest([property: JsonRequired] MissingEntryMo
 /// <summary>Why the whole catalogue surface cannot answer, or that it can.</summary>
 /// <remarks>
 /// Stated once above the grid. Why one card's verb did not take is a separate vocabulary,
-/// <see cref="SceneRefusalKind"/>. The backend answers with a kind, and the sentence a user
+/// <see cref="RefusalKind"/>. The backend answers with a kind, and the sentence a user
 /// reads is a frontend constant, so nothing a provider or an instance said can reach the copy.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
@@ -245,18 +235,9 @@ public sealed record MissingCountView(int? Count);
 /// <remarks>
 /// <c>SearchIsWithWhisparr</c> is true once a search has been read back as accepted. A search that
 /// carries no refusal and leaves it false was accepted without its confirmation arriving.
-/// <para>
-/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
-/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other refusal.
-/// </para>
 /// </remarks>
 public sealed record MissingSceneActionResult(
-    WhisparrEntityState State,
-    SceneRefusalKind Refusal,
-    bool SearchIsWithWhisparr,
-    [property: JsonRequired] string? GoneQualityProfile = null,
-    [property: JsonRequired] string? LibraryPath = null);
+    WhisparrEntityState State, Refusal Refusal, bool SearchIsWithWhisparr);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

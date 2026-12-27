@@ -14,7 +14,6 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -56,7 +55,7 @@ internal sealed class MissingTrackEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(TrackAnswer(MonitorRefusalKind.NotConfigured));
+            return TypedResults.Ok(TrackAnswer(RefusalKind.NotConfigured));
         }
 
         // No source read means no identifier can be chosen, so nothing was sent.
@@ -91,15 +90,14 @@ internal sealed class MissingTrackEndpoints(
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
-        if (view.Refusal is not MonitorRefusalKind.None)
+        if (view.Refusal.Kind is not RefusalKind.None)
         {
-            if (view.Refusal is MonitorRefusalKind.InstanceDidNotReportTheChange)
+            if (view.Refusal.Kind is RefusalKind.InstanceDidNotReportTheChange)
             {
                 cache.Forget();
             }
 
-            return TrackAnswer(
-                new(view.Refusal, view.GoneQualityProfile, view.LibraryPath));
+            return TrackAnswer(view.Refusal);
         }
 
         if (view.Monitored)
@@ -109,7 +107,7 @@ internal sealed class MissingTrackEndpoints(
         }
 
         cache.Forget();
-        return TrackAnswer(MonitorRefusalKind.None);
+        return TrackAnswer(RefusalKind.None);
     }
 
     private static MonitorScope ScopeOf(MissingEntryMode mode)
@@ -123,17 +121,16 @@ internal sealed class MissingTrackEndpoints(
         };
 
     private static MissingTrackResult TrackAnswer(Refusal refusal)
-        => new(
-            TrackOutcomeOf(refusal.Kind), refusal.Kind, refusal.GoneQualityProfile, refusal.LibraryPath);
+        => new(TrackOutcomeOf(refusal.Kind), refusal);
 
-    private static MissingTrackOutcome TrackOutcomeOf(MonitorRefusalKind refusal)
+    private static MissingTrackOutcome TrackOutcomeOf(RefusalKind refusal)
     {
-        if (refusal is MonitorRefusalKind.None)
+        if (refusal is RefusalKind.None)
         {
             return MissingTrackOutcome.Added;
         }
 
-        return refusal is MonitorRefusalKind.InstanceDidNotReportTheChange
+        return refusal is RefusalKind.InstanceDidNotReportTheChange
             ? MissingTrackOutcome.NotConfirmed
             : MissingTrackOutcome.NotAdded;
     }
@@ -164,7 +161,7 @@ internal sealed class MissingTrackEndpoints(
         {
             var refusal = await TrackHeldEntityAsync(entityKind, state, target, ct).ConfigureAwait(false);
             cache.Forget();
-            if (refusal is MonitorRefusalKind.None)
+            if (refusal is RefusalKind.None)
             {
                 await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
                     .ConfigureAwait(false);
@@ -201,12 +198,12 @@ internal sealed class MissingTrackEndpoints(
         cache.Forget();
         await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
             .ConfigureAwait(false);
-        return TrackAnswer(MonitorRefusalKind.None);
+        return TrackAnswer(RefusalKind.None);
     }
 
     // The instance reads a held entity's catalogue unprompted only on its daily refresh, so it is
     // asked to read it now.
-    private static async Task<MonitorRefusalKind> TrackHeldEntityAsync(
+    private static async Task<RefusalKind> TrackHeldEntityAsync(
         WhisparrEntityKind kind,
         EntityOnInstance held,
         WhisparrTarget target,
@@ -214,18 +211,18 @@ internal sealed class MissingTrackEndpoints(
     {
         if (held.ReadsCatalogue == true)
         {
-            return MonitorRefusalKind.None;
+            return RefusalKind.None;
         }
 
         if (held.EntityId is not { } entityId)
         {
-            return MonitorRefusalKind.InstanceRefused;
+            return RefusalKind.InstanceRefused;
         }
 
         var answered = target.Counted(
             await target.Instance.TrackHeldEntityAsync(kind, entityId, ct).ConfigureAwait(false));
         var refusal = Refusal.OfWrite(answered);
-        if (refusal is MonitorRefusalKind.None)
+        if (refusal is RefusalKind.None)
         {
             // Its answer is not read: the instance's daily refresh reads the catalogue anyway.
             target.Counted(

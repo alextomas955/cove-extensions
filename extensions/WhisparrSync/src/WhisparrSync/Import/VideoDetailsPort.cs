@@ -61,9 +61,9 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
 
         return videoIds.Count switch
         {
-            0 => MonitorRefusalKind.NoIdentityInThisNamespace,
+            0 => RefusalKind.NoIdentityInThisNamespace,
             1 => videoIds[0],
-            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
+            _ => RefusalKind.SeveralIdentitiesInThisNamespace,
         };
     }
 

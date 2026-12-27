@@ -8,6 +8,7 @@ import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
 import {
   jobStatus,
+  refusal,
   sceneActionResult,
   setupFailing,
   setupIncomplete,
@@ -200,7 +201,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
 
 test("a refused verb is stated beneath the controls, which can be pressed again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", sceneActionResult({ refusal: "instanceRefused" }));
+  onRoute("POST", "scene/1/exclude", sceneActionResult({ refusal: refusal("instanceRefused") }));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));

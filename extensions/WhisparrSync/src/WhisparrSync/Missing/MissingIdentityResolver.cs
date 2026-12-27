@@ -23,7 +23,7 @@ internal sealed class MissingIdentityResolver(
             .ResolveAsync(kind, coveId, source, ct)
             .ConfigureAwait(false);
 
-        if (carried.Refusal.Kind == MonitorRefusalKind.SeveralIdentitiesInThisNamespace)
+        if (carried.Refusal.Kind == RefusalKind.SeveralIdentitiesInThisNamespace)
         {
             return new MissingIdentity(null, MissingRefusalKind.SeveralProviderIdsForEntity);
         }

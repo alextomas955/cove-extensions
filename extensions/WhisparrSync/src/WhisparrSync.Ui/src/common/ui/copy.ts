@@ -10,7 +10,7 @@ import type {
 } from "../../wire";
 
 /** What a sentence calls an entity. */
-type EntityNoun = "scene" | WhisparrEntityKind;
+export type EntityNoun = "scene" | WhisparrEntityKind;
 
 /**
  * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add

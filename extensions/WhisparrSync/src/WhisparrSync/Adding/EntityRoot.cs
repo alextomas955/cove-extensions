@@ -63,7 +63,7 @@ internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libr
         if (addressed.InstancePath is not { } agreed)
         {
             return (
-                MonitorRefusalKind.NoAgreedRootForThisEntity,
+                RefusalKind.NoAgreedRootForThisEntity,
                 addressed.Refusal is { } refusal
                     ? new FolderAddressRefusal(addressed.CoveRoot, refusal, addressed.Tried)
                     : null);
@@ -148,6 +148,6 @@ internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libr
 
         return OfferedRootFolder.FirstAvailable(inside) is { } taken
             ? runWide with { RootFolderPath = taken }
-            : new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed);
+            : new Refusal(RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed);
     }
 }

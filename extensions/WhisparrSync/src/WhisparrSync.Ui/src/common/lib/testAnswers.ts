@@ -23,8 +23,9 @@ import type {
   MissingPageView,
   MissingSceneActionResult,
   MissingTrackResult,
-  MonitorRefusalKind,
   QualityProfilesView,
+  Refusal,
+  RefusalKind,
   SceneActionResult,
   SceneDetailView,
   SetupCheckItem,
@@ -197,6 +198,11 @@ export function bannerOf(...roots: ImportBannerRootLine[]): ImportBannerView {
   return { roots, recordsContained: 0 };
 }
 
+/** A refusal that names nothing, for a test to add what it names. */
+export function refusal(kind: RefusalKind, names: Partial<Omit<Refusal, "kind">> = {}): Refusal {
+  return { kind, goneQualityProfile: null, libraryPath: null, ...names };
+}
+
 /**
  * The monitoring of a studio Whisparr holds and does not monitor, as a change answers it. Only the
  * monitoring read carries `readsCatalogue` and `whisparrUrl`.
@@ -208,24 +214,22 @@ export function monitoringView(
     kind: "studio",
     present: true,
     monitored: false,
-    refusal: "none",
+    refusal: refusal("none"),
     scope: null,
     source: null,
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
-    goneQualityProfile: null,
-    libraryPath: null,
     ...overrides,
   };
 }
 
 /** The monitoring answered with a refusal, which establishes nothing about the studio. */
 export function monitoringRefused(
-  refusal: Exclude<MonitorRefusalKind, "none">,
+  kind: Exclude<RefusalKind, "none">,
   source: MetadataSource | null = null,
 ): EntityMonitoringView {
-  return monitoringView({ present: null, refusal, source });
+  return monitoringView({ present: null, refusal: refusal(kind), source });
 }
 
 /** A scene Whisparr holds and does not monitor. */
@@ -248,10 +252,8 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
 /** What a verb on a video's scene answers once Whisparr carried it out, other than a search. */
 export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
   return {
-    refusal: "none",
+    refusal: refusal("none"),
     searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
     ...overrides,
   };
 }
@@ -308,10 +310,8 @@ export function missingActionResult(
 ): MissingSceneActionResult {
   return {
     state: "monitored",
-    refusal: "none",
+    refusal: refusal("none"),
     searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
     ...overrides,
   };
 }
@@ -320,9 +320,7 @@ export function missingActionResult(
 export function trackResult(overrides: Partial<MissingTrackResult> = {}): MissingTrackResult {
   return {
     outcome: "added",
-    refusal: "none",
-    goneQualityProfile: null,
-    libraryPath: null,
+    refusal: refusal("none"),
     ...overrides,
   };
 }

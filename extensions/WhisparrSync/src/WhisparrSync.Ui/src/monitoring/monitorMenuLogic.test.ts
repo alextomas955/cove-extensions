@@ -2,15 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import type {
-  EntityMonitoringView,
-  MonitorRefusalKind,
-  MonitorScope,
-  WhisparrEntityKind,
-} from "../wire";
+import type { EntityMonitoringView, MonitorScope, RefusalKind, WhisparrEntityKind } from "../wire";
 import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
-import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
+import { monitoringView, refusal, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import { MONITOR_ACTIONS, routeFor } from "./monitorActionsLogic";
 import {
@@ -129,9 +124,10 @@ describe("the scope pair", () => {
 });
 
 // How strongly each refused read is stated, and whether a new read can answer differently. Typed over
-// the wire union, so a kind added to the enum fails the build here.
+// the wire union, so a kind added to the enum fails the build here. The kinds left out are about a
+// scene, and no read of a studio or performer answers them.
 const REFUSED_READS: Record<
-  Exclude<MonitorRefusalKind, "none">,
+  Exclude<RefusalKind, "none" | `scene${string}` | `whisparr${string}`>,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],
@@ -152,9 +148,9 @@ const REFUSED_READS: Record<
 };
 
 describe("a refused read", () => {
-  it.each(membersOf(REFUSED_READS))("of kind %s offers no row", (refusal) => {
-    const menu = menuFor({ kind: "studio", refusal });
-    const [kind, offersReadAgain] = REFUSED_READS[refusal];
+  it.each(membersOf(REFUSED_READS))("of kind %s offers no row", (refused) => {
+    const menu = menuFor({ kind: "studio", refusal: refusal(refused) });
+    const [kind, offersReadAgain] = REFUSED_READS[refused];
 
     expect(menu.items).toEqual([]);
     expect(menu.reason?.kind).toBe(kind);
@@ -162,8 +158,8 @@ describe("a refused read", () => {
   });
 
   it("is stated as a read, against the entity and the source its answer named", () => {
-    const sentence = (refusal: MonitorRefusalKind) =>
-      menuFor({ kind: "performer", refusal, source: "thePornDb" }).reason?.sentence;
+    const sentence = (kind: RefusalKind) =>
+      menuFor({ kind: "performer", refusal: refusal(kind), source: "thePornDb" }).reason?.sentence;
 
     expect(sentence("callerMayNotReachThisEntity")).toBe(
       "Your Cove account does not have access to this performer.",
@@ -176,7 +172,7 @@ describe("a refused read", () => {
   it("names the refused API key as the setup does, and offers no new read for it", () => {
     const keyRefused =
       "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.";
-    const refused = view({ kind: "studio", refusal: "instanceRefused" });
+    const refused = view({ kind: "studio", refusal: refusal("instanceRefused") });
 
     const menu = monitorMenu(
       refused,
@@ -231,12 +227,12 @@ describe("the state beside the menu's heading", () => {
     ["monitored", view({ kind: "studio", monitored: true })],
     ["unmonitored", view({ kind: "studio", present: true })],
     ["notAdded", view({ kind: "studio", present: false })],
-    ["statusUnknown", view({ kind: "studio", refusal: "didNotReachWhisparr" })],
+    ["statusUnknown", view({ kind: "studio", refusal: refusal("didNotReachWhisparr") })],
     // Whisparr was not asked about these.
-    [null, view({ kind: "studio", refusal: "notConfigured" })],
-    [null, view({ kind: "studio", refusal: "noIdentityInThisNamespace" })],
-    [null, view({ kind: "studio", refusal: "severalIdentitiesInThisNamespace" })],
-    [null, view({ kind: "studio", refusal: "callerMayNotReachThisEntity" })],
+    [null, view({ kind: "studio", refusal: refusal("notConfigured") })],
+    [null, view({ kind: "studio", refusal: refusal("noIdentityInThisNamespace") })],
+    [null, view({ kind: "studio", refusal: refusal("severalIdentitiesInThisNamespace") })],
+    [null, view({ kind: "studio", refusal: refusal("callerMayNotReachThisEntity") })],
   ] as const)("is %s for %o", (state, answer) => {
     expect(menuState(answer, false)).toBe(state);
   });

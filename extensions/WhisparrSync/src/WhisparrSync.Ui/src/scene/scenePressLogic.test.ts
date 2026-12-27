@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type {
+  RefusalKind,
   SceneActionResult,
   SceneBatchVerb,
   SceneDetailView,
-  SceneRefusalKind,
   WhisparrEntityState,
 } from "../wire";
 import type { Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
-import { sceneActionResult, sceneDetail } from "../common/lib/testAnswers";
+import { refusal, sceneActionResult, sceneDetail } from "../common/lib/testAnswers";
 import { NO_INSTANCE_CONNECTED, SCENE_SEARCH_IS_WITH_WHISPARR } from "../common/ui/copy";
 import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePressLogic";
 
@@ -54,7 +54,7 @@ describe("the line after a press", () => {
     (verb, before, after) => {
       for (const press of [
         { kind: "unanswered", sent: verb, notTaken: false } as const,
-        answered(verb, { refusal: "didNotReachWhisparr" }),
+        answered(verb, { refusal: refusal("didNotReachWhisparr") }),
       ]) {
         expect(actionLine(press, view(before))).toEqual(NOT_FINISHED);
         expect(actionLine(press, view(after))).toBeNull();
@@ -76,7 +76,9 @@ describe("the line after a press", () => {
   });
 
   it("states a refused verb with what the refusal names", () => {
-    const over = { refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" } as const;
+    const over = {
+      refusal: refusal("noRootFolderInThisLibraryPath", { libraryPath: "/archive" }),
+    };
 
     expect(actionLine(answered("add", over), view("statusUnknown"))).toEqual({
       sentence:
@@ -85,14 +87,14 @@ describe("the line after a press", () => {
     });
     // The read that follows the verb puts this state on the tab.
     expect(
-      actionLine(answered("add", { refusal: "sceneIsExcluded" }), view("excluded")),
+      actionLine(answered("add", { refusal: refusal("sceneIsExcluded") }), view("excluded")),
     ).toBeNull();
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
   it("does not say that nothing was changed for a refused Exclude", () => {
     expect(
-      actionLine(answered("exclude", { refusal: "instanceRefused" }), view("unmonitored")),
+      actionLine(answered("exclude", { refusal: refusal("instanceRefused") }), view("unmonitored")),
     ).toEqual({
       sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
       mark: "problem",
@@ -101,10 +103,10 @@ describe("the line after a press", () => {
 });
 
 describe("the line after Link my file", () => {
-  const linked = (refusal: SceneRefusalKind = "none"): LinkFilePress => ({
+  const linked = (kind: RefusalKind = "none"): LinkFilePress => ({
     kind: "answered",
     sent: undefined,
-    answer: { jobId: null, refusal },
+    answer: { jobId: null, refusal: kind },
   });
 
   it.each<[string, LinkFilePress, Run | null, Outcome["mark"] | null, string | null]>([
@@ -116,7 +118,7 @@ describe("the line after Link my file", () => {
       "problem",
       "Cove could not finish the change. Try again.",
     ],
-    ["a refused press", linked("noInstanceConnected"), null, "problem", NO_INSTANCE_CONNECTED],
+    ["a refused press", linked("notConfigured"), null, "problem", NO_INSTANCE_CONNECTED],
     // The notice over the control says it.
     ["a run still going", linked(), { kind: "underWay", queued: false }, null, null],
     [

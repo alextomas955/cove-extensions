@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
-using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Contracts;
 
@@ -39,7 +38,7 @@ public sealed record MonitorEntityRequest(MonitorScope? Scope);
 /// instance is told is read on the server from the library's own rows.
 /// </para>
 /// </remarks>
-public sealed record LinkFilesEnqueued(string? JobId, MonitorRefusalKind Refusal);
+public sealed record LinkFilesEnqueued(string? JobId, RefusalKind Refusal);
 
 /// <summary>What asking for one entity's scenes in the library to be added produced.</summary>
 /// <remarks>
@@ -57,20 +56,7 @@ public sealed record LinkFilesEnqueued(string? JobId, MonitorRefusalKind Refusal
 /// </remarks>
 /// <param name="JobId">The run that started, or null on a refusal.</param>
 /// <param name="Refusal">Why no run started.</param>
-/// <param name="GoneQualityProfile">
-/// The name of the chosen quality profile that the instance no longer has. Null beside every other
-/// refusal.
-/// </param>
-/// <param name="LibraryPath">
-/// The library path, as the instance sees it, that has no root folder of the instance in it. Null
-/// beside every other refusal.
-/// </param>
-// JsonRequired says in the wire document that an answer always carries the member.
-public sealed record AddMyScenesEnqueued(
-    string? JobId,
-    MonitorRefusalKind Refusal,
-    [property: JsonRequired] string? GoneQualityProfile = null,
-    [property: JsonRequired] string? LibraryPath = null);
+public sealed record AddMyScenesEnqueued(string? JobId, Refusal Refusal);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
 /// <remarks>
@@ -117,134 +103,6 @@ public enum MonitorBulkVerb
 public sealed record MonitorBulkRequest(
     string? EntityType, MonitorBulkVerb? Verb, MonitorScope? Scope, int[]? EntityIds);
 
-/// <summary>Why a monitor could not be applied, or that it was.</summary>
-/// <remarks>
-/// One value per reason, never collapsed into a generic failure: each sends the user somewhere
-/// different, and several are indistinguishable under the wrong test.
-/// <para>
-/// The backend answers with a kind, and the sentence a user reads is a frontend constant, so nothing
-/// an instance said can reach the copy. That matters more here than elsewhere: the instance can
-/// answer a refused add with a body carrying a full stack trace.
-/// </para>
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MonitorRefusalKind
-{
-    /// <summary>Nothing was refused.</summary>
-    None,
-
-    /// <summary>No instance is configured, so no request was made.</summary>
-    NotConfigured,
-
-    /// <summary>
-    /// The account that asked holds no read over this entity, so nothing was sent for it.
-    /// </summary>
-    /// <remarks>
-    /// Decided against the caller rather than against the elevated principal the run's per-entity
-    /// work uses, and read rather than write: an entity a scoped account cannot see is one it cannot
-    /// name here either.
-    /// </remarks>
-    CallerMayNotReachThisEntity,
-
-    /// <summary>
-    /// The entity carries no identifier in the connected instance's own namespace, so there is
-    /// nothing to name it by.
-    /// </summary>
-    /// <remarks>
-    /// One kind whether the library holds no link at all or holds one only in another source's
-    /// namespace. The namespace that counts is whichever the connected instance identifies entities
-    /// in, and the answer carrying this kind names it.
-    /// </remarks>
-    NoIdentityInThisNamespace,
-
-    /// <summary>
-    /// The entity carries several different identifiers in the connected instance's namespace, so
-    /// which one names it is undecided.
-    /// </summary>
-    /// <remarks>
-    /// A refusal rather than a first-row pick. The rows are matched by the host's own same-source
-    /// rule, which treats two spellings of one provider as one source, so an entity can hold two
-    /// matching rows carrying two different identifiers. Taking whichever came first would aim this
-    /// extension's stored credential at whichever entity the row order happened to name.
-    /// </remarks>
-    SeveralIdentitiesInThisNamespace,
-
-    /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
-    NoQualityProfile,
-
-    /// <summary>The instance offers no library root, so no add can be composed.</summary>
-    NoRootFolder,
-
-    /// <summary>
-    /// The library root this entity's own files sit under is one the instance has agreed no spelling
-    /// for, so no add can be composed for it.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="NoRootFolder"/>, which is the instance offering no root at all. Here
-    /// the instance offers one, and what is not known is where the instance sees the library root. A
-    /// person states that in the settings of this extension, not in Whisparr.
-    /// </remarks>
-    NoAgreedRootForThisEntity,
-
-    /// <summary>
-    /// The library root this entity's own files sit under has an agreed spelling, and the instance
-    /// has no root folder inside it or around it, so no add can be composed for it.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="NoAgreedRootForThisEntity"/> because the path is known and stating it
-    /// changes nothing: what is missing is a root folder in the instance.
-    /// </remarks>
-    NoRootFolderInThisLibraryPath,
-
-    /// <summary>
-    /// The quality profile the settings choose is no longer in the instance, so nothing is added.
-    /// </summary>
-    /// <remarks>Another profile is never taken in its place: it can download the wrong quality.</remarks>
-    ChosenQualityProfileGone,
-
-    /// <summary>The instance was asked and no whole answer arrived.</summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it is down
-    /// or the address does not reach it, so the reader is sent to the instance rather than to the
-    /// entity.
-    /// </remarks>
-    DidNotReachWhisparr,
-
-    /// <summary>The instance answered, and would not do it.</summary>
-    InstanceRefused,
-
-    /// <summary>The instance answered, and the answer was larger than this product will read.</summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceRefused"/> because the limit is this product's own, so a
-    /// reader sent to look at the instance would find it answering correctly.
-    /// </remarks>
-    AnswerTooLargeToRead,
-
-    /// <summary>The instance answered, and named no metadata source this product reads.</summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing, so its log
-    /// holds no reason.
-    /// </remarks>
-    MetadataSourceNotRead,
-
-    /// <summary>The instance answered, and does not hold the entity.</summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it reported
-    /// an absence. Only a read taken before anything was sent can state it; a read taken after an
-    /// accepted write reports the change not arriving rather than an absence.
-    /// </remarks>
-    InstanceHoldsNoSuchEntity,
-
-    /// <summary>The change was accepted, and the read taken straight after it does not report it.</summary>
-    /// <remarks>
-    /// Its own kind because it is the one refusal reached only after a write left. Every other kind
-    /// can say nothing was changed; this one cannot. What the instance now holds is unknown here
-    /// rather than unchanged, whether the read found no entity, found one it does not monitor, or
-    /// could not be classified at all.
-    /// </remarks>
-    InstanceDidNotReportTheChange,
-}
-
 /// <summary>What one entity's monitoring looks like, as the entity page reads it.</summary>
 /// <remarks>
 /// Discloses no API key and no part of any response body: only a classified kind and the named
@@ -278,41 +136,28 @@ public enum MonitorRefusalKind
 /// <c>JobId</c> names the background run a monitor or a wider scope started, which links the
 /// entity's files and monitors the scenes the instance already lists. It is null where none started.
 /// </para>
-/// <para>
-/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
-/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other refusal.
-/// </para>
 /// </remarks>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
     bool? Present,
     bool Monitored,
-    MonitorRefusalKind Refusal,
+    Refusal Refusal,
     MonitorScope? Scope,
     MetadataSource? Source,
     [property: JsonRequired] string? WhisparrUrl = null,
     [property: JsonRequired] bool? ReadsCatalogue = null,
-    [property: JsonRequired] string? JobId = null,
-    [property: JsonRequired] string? GoneQualityProfile = null,
-    [property: JsonRequired] string? LibraryPath = null)
+    [property: JsonRequired] string? JobId = null)
 {
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
-    public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
+    public static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
         => new(kind, null, false, refusal, null, null);
-
-    internal static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
-        => Refused(kind, refusal.Kind) with
-        {
-            GoneQualityProfile = refusal.GoneQualityProfile,
-            LibraryPath = refusal.LibraryPath,
-        };
 
     /// <summary>
     /// A refusal from resolving the entity's own links, carrying the source they were resolved in.
     /// </summary>
     public static EntityMonitoringView Unidentified(
-        WhisparrEntityKind kind, MonitorRefusalKind refusal, MetadataSource? source)
+        WhisparrEntityKind kind, RefusalKind refusal, MetadataSource? source)
         => new(kind, null, false, refusal, null, source);
 
     /// <summary>The entity's state as the instance reports it.</summary>
@@ -323,5 +168,5 @@ public sealed record EntityMonitoringView(
     /// </remarks>
     public static EntityMonitoringView State(
         WhisparrEntityKind kind, bool? present, bool monitored, MonitorScope? scope)
-        => new(kind, present, monitored, MonitorRefusalKind.None, scope, null);
+        => new(kind, present, monitored, RefusalKind.None, scope, null);
 }

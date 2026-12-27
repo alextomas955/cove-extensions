@@ -17,7 +17,7 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
 {
     // The identity is resolved server-side off the library's own stored row, so no scene identifier
     // a browser supplied reaches a request. It is bounded here, the last point before one could.
-    internal async Task<(SceneVerbTarget? Resolved, SceneRefusalKind Refusal)>
+    internal async Task<(SceneVerbTarget? Resolved, RefusalKind Refusal)>
         ResolveAsync(
             int coveId,
             WhisparrTarget? connected,
@@ -25,12 +25,12 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
     {
         if (connected is not { } target)
         {
-            return (null, SceneRefusalKind.NoInstanceConnected);
+            return (null, RefusalKind.NotConfigured);
         }
 
         if (target.Source is not { } source)
         {
-            return (null, SceneRefusalKind.DidNotReachWhisparr);
+            return (null, RefusalKind.DidNotReachWhisparr);
         }
 
         var identity = await sceneCards.ResolveOneAsync(coveId, source, ct)
@@ -42,15 +42,15 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
 
         if (!RouteInput.IsBoundedSceneId(remoteId))
         {
-            return (null, SceneRefusalKind.NoIdentityInThisNamespace);
+            return (null, RefusalKind.NoIdentityInThisNamespace);
         }
 
-        return (new SceneVerbTarget(target, remoteId), SceneRefusalKind.None);
+        return (new SceneVerbTarget(target, remoteId), RefusalKind.None);
     }
 
     // The order the whole surface shares: the instance, then the identity, then the instance's
     // own row.
-    internal async Task<(SceneGround? Ground, SceneRefusalKind Refusal)>
+    internal async Task<(SceneGround? Ground, RefusalKind Refusal)>
         GroundAsync(
             int coveId,
             WhisparrTarget? connected,
@@ -64,13 +64,13 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
         }
 
         return await resolved.ReadRowAsync(ct).ConfigureAwait(false) is { } row
-            ? (new SceneGround(resolved, row), SceneRefusalKind.None)
-            : (null, SceneRefusalKind.DidNotReachWhisparr);
+            ? (new SceneGround(resolved, row), RefusalKind.None)
+            : (null, RefusalKind.DidNotReachWhisparr);
     }
 
     // No scene read happens here. An exclusion governs what a later catalogue addition takes, and
     // whether the instance holds the scene now does not bear on that.
-    internal async Task<(SceneExclusionGround? Ground, SceneRefusalKind Refusal)>
+    internal async Task<(SceneExclusionGround? Ground, RefusalKind Refusal)>
         GroundExclusionAsync(
             int coveId,
             WhisparrTarget? connected,
@@ -84,8 +84,8 @@ internal sealed class SceneReader(LibraryCardIdentityPort sceneCards)
         }
 
         return (await resolved.FindExclusionAsync(ct).ConfigureAwait(false)).Value is { } held
-            ? (new SceneExclusionGround(resolved, held), SceneRefusalKind.None)
-            : (null, SceneRefusalKind.DidNotReachWhisparr);
+            ? (new SceneExclusionGround(resolved, held), RefusalKind.None)
+            : (null, RefusalKind.DidNotReachWhisparr);
     }
 
     // One exclusion read for a whole selection rather than one per scene in it. The identifiers

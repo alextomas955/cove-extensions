@@ -124,7 +124,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
 
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
         {
-            return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);
+            return MissingBulkSearchRun.NotStarted(RefusalKind.NotConfigured);
         }
 
         if (target.Source is not { } source)
@@ -136,13 +136,13 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
             .ConfigureAwait(false);
         if (reading.Value is not { } rows)
         {
-            if (reading.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
+            if (reading.Refusal.Kind is RefusalKind.InstanceHoldsNoSuchEntity)
             {
                 return new MissingBulkSearchRun(MissingBulkSearchOutcome.NothingToSearch, [], selected.Count);
             }
 
-            return reading.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
-                ? MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead)
+            return reading.Refusal.Kind is RefusalKind.AnswerTooLargeToRead
+                ? MissingBulkSearchRun.NotStarted(RefusalKind.AnswerTooLargeToRead)
                 : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
@@ -199,7 +199,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
             MissingBulkSearchOutcome.NotStarted
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
             MissingBulkSearchOutcome.NotReached
-                => "Nothing was searched. " + RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr),
+                => "Nothing was searched. " + RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr),
             MissingBulkSearchOutcome.Declined
                 => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
             _ => throw new UnreachableException(),

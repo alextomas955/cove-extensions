@@ -1,12 +1,17 @@
 /** Pure rules for the entity monitor menu: which items it offers and which of them can be pressed. */
-import type { EntityMonitoringView, WhisparrEntityKind, WhisparrEntityState } from "../wire";
+import type {
+  EntityMonitoringView,
+  RefusalKind,
+  WhisparrEntityKind,
+  WhisparrEntityState,
+} from "../wire";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   statusNotRead,
   STATUS_NEEDS_VIDEOS_VIEW,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
-import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
 import { actionsFor, MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 
@@ -69,7 +74,7 @@ export function menuState(
   readFailed: boolean,
 ): WhisparrEntityState | null {
   if (view === null) return readFailed ? "statusUnknown" : null;
-  switch (view.refusal) {
+  switch (view.refusal.kind) {
     case "none":
       break;
     case "notConfigured":
@@ -84,11 +89,7 @@ export function menuState(
   return view.present === true ? "unmonitored" : "notAdded";
 }
 
-function refusedMenu(
-  refusal: EntityMonitoringView["refusal"],
-  sentence: string,
-  setup: SetupState,
-): MonitorMenu {
+function refusedMenu(refusal: RefusalKind, sentence: string, setup: SetupState): MonitorMenu {
   const keyRefused = refusal === "instanceRefused" ? keyRefusedSentence(setup) : null;
   return {
     reason: {
@@ -137,8 +138,8 @@ export function monitorMenu(
 ): MonitorMenu {
   // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
   // item can be offered against it.
-  const refused = describeMonitorRefusal(view, view, "read");
-  if (refused !== null) return refusedMenu(view.refusal, refused, setup);
+  const refused = describeRefusal(view.refusal, view, "read");
+  if (refused !== null) return refusedMenu(view.refusal.kind, refused, setup);
 
   if (!canChange) {
     return {

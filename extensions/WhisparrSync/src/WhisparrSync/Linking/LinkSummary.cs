@@ -133,7 +133,7 @@ internal static class LinkSummary
                 1,
                 RunRefusal.SentenceFor(
                     new Refusal(
-                        MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
+                        RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
         }
 
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);

@@ -45,7 +45,7 @@ internal static class EntityLinkEndpoints
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
+            return TypedResults.Ok(Refusing(RefusalKind.NotConfigured));
         }
 
         var identity = await target.IdentityOfAsync(identities, entityKind, coveId, ct)
@@ -60,9 +60,9 @@ internal static class EntityLinkEndpoints
             new LinkFilesEnqueued(
                 await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
                     .ConfigureAwait(false),
-                MonitorRefusalKind.None));
+                RefusalKind.None));
 
-        static LinkFilesEnqueued Refusing(MonitorRefusalKind refusal)
+        static LinkFilesEnqueued Refusing(RefusalKind refusal)
             => new(null, refusal);
     }
 }

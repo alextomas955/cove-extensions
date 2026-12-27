@@ -61,11 +61,11 @@ internal sealed class EntityIdentityPort(DbContext db)
     private static Resolved<string> ResolutionOf(IEnumerable<string> remoteIds)
         => remoteIds.Distinct(StringComparer.Ordinal).ToList() switch
         {
-            [] => MonitorRefusalKind.NoIdentityInThisNamespace,
+            [] => RefusalKind.NoIdentityInThisNamespace,
             [var only] => only,
 
             // Not one of them: which entity the request names would depend on which row was read first.
-            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
+            _ => RefusalKind.SeveralIdentitiesInThisNamespace,
         };
 
     // Each kind has its own identity table and indexed column; no table is reachable from another

@@ -120,7 +120,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
     {
         if (held.EntityId is not { } entityId)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+            return EntityMonitoringView.Refused(kind, RefusalKind.InstanceRefused);
         }
 
         var wasMonitored = held.Monitored;
@@ -155,7 +155,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         var view = await ReadBackMonitoredAsync(kind, foreignId, scope, target, ct)
             .ConfigureAwait(false);
 
-        if (view.Refusal is not MonitorRefusalKind.None)
+        if (view.Refusal.Kind is not RefusalKind.None)
         {
             return view;
         }
@@ -219,8 +219,8 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         return EntityMonitoringView.Refused(
             kind,
             read.Outcome is WhisparrOutcome.TooLarge
-                ? MonitorRefusalKind.AnswerTooLargeToRead
-                : MonitorRefusalKind.InstanceDidNotReportTheChange);
+                ? RefusalKind.AnswerTooLargeToRead
+                : RefusalKind.InstanceDidNotReportTheChange);
     }
 
     // The field a narrower scope is carried in exists on the studio resource only.
@@ -277,7 +277,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
             { Value: { } entity } => await change(
                     entity.EntityId, entity.State.Monitored, ct)
                 .ConfigureAwait(false),
-            { Refusal.Kind: MonitorRefusalKind.InstanceHoldsNoSuchEntity }
+            { Refusal.Kind: RefusalKind.InstanceHoldsNoSuchEntity }
                 => EntityMonitoringView.State(kind, present: false, monitored: false, scope: null),
             _ => NotHeldBecause(kind, reading.Refusal, target),
         };
@@ -286,8 +286,8 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
     // A refusal from the entity's own links names the source they were read in.
     internal static EntityMonitoringView NotHeldBecause(
         WhisparrEntityKind kind, Refusal refusal, WhisparrTarget target)
-        => refusal.Kind is MonitorRefusalKind.NoIdentityInThisNamespace
-            or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
+        => refusal.Kind is RefusalKind.NoIdentityInThisNamespace
+            or RefusalKind.SeveralIdentitiesInThisNamespace
                 ? EntityMonitoringView.Unidentified(kind, refusal.Kind, target.Source)
                 : EntityMonitoringView.Refused(kind, refusal);
 }

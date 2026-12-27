@@ -27,7 +27,7 @@ public sealed class AddDefaultsResolverTests
     {
         var resolved = Offered(EmptyList, EmptyList);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Equal(RefusalKind.NoQualityProfile, resolved.Refusal.Kind);
         Assert.Null(resolved.Value);
     }
 
@@ -38,7 +38,7 @@ public sealed class AddDefaultsResolverTests
     {
         var asReceived = Offered(UnsortedProfiles, OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
+        Assert.Equal(RefusalKind.None, asReceived.Refusal.Kind);
         Assert.Equal(4, asReceived.Value?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
@@ -61,7 +61,7 @@ public sealed class AddDefaultsResolverTests
     {
         var resolved = Offered(offered, OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Equal(RefusalKind.NoQualityProfile, resolved.Refusal.Kind);
         Assert.Null(resolved.Value);
     }
 
@@ -75,7 +75,7 @@ public sealed class AddDefaultsResolverTests
     public void AnUnreadableProfileListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
-            MonitorRefusalKind.NoQualityProfile,
+            RefusalKind.NoQualityProfile,
             Offered(offered, OneRootFolder).Refusal.Kind);
     }
 
@@ -89,7 +89,7 @@ public sealed class AddDefaultsResolverTests
     public void AnUnreadableRootFolderListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
-            MonitorRefusalKind.NoRootFolder,
+            RefusalKind.NoRootFolder,
             Offered(UnsortedProfiles, offered).Refusal.Kind);
     }
 
@@ -116,10 +116,10 @@ public sealed class AddDefaultsResolverTests
         var chosen = new ChosenQualityProfile { Id = 1, Name = "HD Films" };
 
         Assert.Equal(
-            MonitorRefusalKind.NoQualityProfile,
+            RefusalKind.NoQualityProfile,
             Offered(EmptyList, OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
-            MonitorRefusalKind.NoRootFolder,
+            RefusalKind.NoRootFolder,
             Offered(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
 

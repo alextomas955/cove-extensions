@@ -15,7 +15,7 @@ internal sealed class CountWhatWouldSyncJob(SyncCount count)
     {
         var counted = await count.CountAsync(ct).ConfigureAwait(false)
             ?? throw RunReport.NothingDone(
-                SyncCount.NothingCompared + RunRefusal.SentenceFor(MonitorRefusalKind.NotConfigured), progress);
+                SyncCount.NothingCompared + RunRefusal.SentenceFor(RefusalKind.NotConfigured), progress);
 
         new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
     }

@@ -8,6 +8,7 @@ import {
   missingActionResult,
   missingPage,
   permissionDenial,
+  refusal,
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
@@ -39,7 +40,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour)).toBeNull();
 
-  answer.resolve(missingActionResult({ state: "notAdded", refusal: "instanceRefused" }));
+  answer.resolve(missingActionResult({ state: "notAdded", refusal: refusal("instanceRefused") }));
 
   expect(
     await within(pressed).findByText(
@@ -70,7 +71,7 @@ test("a search that found no entry says to monitor the scene first, and reads th
   onRoute(
     "POST",
     `${MISSING}/${CARD.providerSceneId}/search`,
-    missingActionResult({ state: "notAdded", refusal: "whisparrHasNoEntryForScene" }),
+    missingActionResult({ state: "notAdded", refusal: refusal("whisparrHasNoEntryForScene") }),
   );
   const card = await screen.findByRole("article");
 
@@ -85,7 +86,7 @@ test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
   ["whose answer was lost", errorAnswer(500)],
   [
     "that did not get through to Whisparr",
-    missingActionResult({ state: "notAdded", refusal: "didNotReachWhisparr" }),
+    missingActionResult({ state: "notAdded", refusal: refusal("didNotReachWhisparr") }),
   ],
 ])(
   "a press %s says it did not finish, until a read shows the change was made",

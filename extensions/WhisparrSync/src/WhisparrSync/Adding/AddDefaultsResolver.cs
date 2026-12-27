@@ -44,13 +44,13 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
         ReadRunWideAsync(WhisparrTarget target, CancellationToken ct)
     {
         var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
-        if (Refusal.OfRead(profiles) is var noProfiles and not MonitorRefusalKind.None)
+        if (Refusal.OfRead(profiles) is var noProfiles and not RefusalKind.None)
         {
             return (noProfiles, []);
         }
 
         var roots = target.Counted(await target.Instance.ReadRootFoldersAsync(ct).ConfigureAwait(false));
-        if (Refusal.OfRead(roots) is var noRoots and not MonitorRefusalKind.None)
+        if (Refusal.OfRead(roots) is var noRoots and not RefusalKind.None)
         {
             return (noRoots, []);
         }
@@ -66,17 +66,17 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
     {
         if (profiles is not { First: { } firstProfile })
         {
-            return MonitorRefusalKind.NoQualityProfile;
+            return RefusalKind.NoQualityProfile;
         }
 
         if (OfferedRootFolder.FirstAvailable(rootFolders) is not { } rootFolder)
         {
-            return MonitorRefusalKind.NoRootFolder;
+            return RefusalKind.NoRootFolder;
         }
 
         if (chosen is not null && !profiles.Offered.Any(held => held.Id == chosen.Id))
         {
-            return new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, chosen.Name);
+            return new Refusal(RefusalKind.ChosenQualityProfileGone, chosen.Name);
         }
 
         return new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder);

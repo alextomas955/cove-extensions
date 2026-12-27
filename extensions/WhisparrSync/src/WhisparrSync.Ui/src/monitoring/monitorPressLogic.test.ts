@@ -38,7 +38,7 @@ function view(
 }
 
 it("states a refused action as a problem, against the entity the action was for", () => {
-  const answer = { refusal: "callerMayNotReachThisEntity" } as const;
+  const answer = { refusal: { kind: "callerMayNotReachThisEntity" } } as const;
 
   expect(noticeAfter("add-my-scenes", answer, { kind: "performer" })).toEqual({
     mark: "problem",
@@ -74,7 +74,11 @@ describe("what a press that brought no answer states", () => {
 
   it("is that the change did not finish, unless the read shows it made in full", () => {
     const press = { kind: "unanswered", sent, notTaken: false } as const;
-    const lost = { kind: "answered", sent, answer: { refusal: "didNotReachWhisparr" } } as const;
+    const lost = {
+      kind: "answered",
+      sent,
+      answer: { refusal: { kind: "didNotReachWhisparr" } },
+    } as const;
     const unfinished = {
       mark: "problem",
       sentence: "Cove could not finish the change. Try again.",
@@ -107,7 +111,7 @@ describe("what a press that brought no answer states", () => {
     (verb, scope, now, states) => {
       const sentScope = { verb, scope, alreadyShown: false };
       const shown = { view: view({ kind: "studio", monitored: true, scope: now }) };
-      const lost = { refusal: "didNotReachWhisparr" } as const;
+      const lost = { refusal: { kind: "didNotReachWhisparr" } } as const;
 
       expect(
         noticeOf({ kind: "unanswered", sent: sentScope, notTaken: false }, shown) !== null,
@@ -149,13 +153,13 @@ describe("what the control says about a run the last action started", () => {
       { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
-    expect(noticeAfter("link-files", { refusal: "none" }, { run })).toEqual(expected);
+    expect(noticeAfter("link-files", { refusal: { kind: "none" } }, { run })).toEqual(expected);
   });
 });
 
 // The change and the job it starts have one line between them: the change until the job fails.
 describe("what the control says about a change that started a run", () => {
-  const changed = { refusal: "none", monitored: true, scope: "allScenes" } as const;
+  const changed = { refusal: { kind: "none" }, monitored: true, scope: "allScenes" } as const;
 
   it.each([
     [
@@ -193,7 +197,7 @@ describe("what the control says about a change that started no run", () => {
     ],
     ["performer", "search-all-monitored", {}, "Whisparr is searching for the monitored scenes."],
   ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) => {
-    expect(noticeAfter(verb, { refusal: "none", ...answer }, { kind })).toEqual({
+    expect(noticeAfter(verb, { refusal: { kind: "none" }, ...answer }, { kind })).toEqual({
       mark: "done",
       sentence,
     });
@@ -201,7 +205,7 @@ describe("what the control says about a change that started no run", () => {
 });
 
 it("does not say that Whisparr stopped monitoring an item it no longer has", () => {
-  const answer = { refusal: "none", present: false, monitored: false } as const;
+  const answer = { refusal: { kind: "none" }, present: false, monitored: false } as const;
 
   expect(noticeAfter("unmonitor", answer)).toEqual({
     mark: "info",
@@ -210,7 +214,9 @@ it("does not say that Whisparr stopped monitoring an item it no longer has", () 
 });
 
 it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () => {
-  expect(noticeAfter("scope", { refusal: "none", monitored: false, scope: null })).toEqual({
+  expect(
+    noticeAfter("scope", { refusal: { kind: "none" }, monitored: false, scope: null }),
+  ).toEqual({
     mark: "problem",
     sentence: "Whisparr does not monitor this studio now. Select the row again to monitor it.",
   });
