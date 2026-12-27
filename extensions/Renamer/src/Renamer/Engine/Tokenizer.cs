@@ -4,17 +4,10 @@ namespace Renamer.Engine;
 
 public enum SegKind { Literal, Token, GroupOpen, GroupClose }
 
-// Text holds the literal text for a Literal, the token name for a Token, and the brace for a group
-// marker.
 public readonly record struct Segment(SegKind Kind, string Text);
 
-// Template syntax, scanned in one left-to-right pass:
-//   $$ emits one literal $; a name right after it still starts a token.
-//   $name, where name is letters, digits and underscores, is a token.
-//   A lone $ with no name char after it is a literal $.
-//   { and } open and close a group when balanced.
-//   A stray } at depth 0 becomes a literal }, and a { left unclosed renders as opened. The scan never
-//   throws.
+// $$ gives one $, and "$$title" gives a $ followed by the title. A $ before anything but a name stays, and
+// so does a } without its {. A { that is never closed still opens a group. Scan never throws.
 public static class Tokenizer
 {
     public static List<Segment> Scan(string template)
@@ -59,13 +52,10 @@ public static class Tokenizer
         return segs;
     }
 
-    // Scans from the $ at index i and returns the index of the last char it consumed, which the
-    // caller's loop then steps past.
+    // Returns the index of the last character it used.
     private static int ScanDollar(string template, int i, List<Segment> segs, StringBuilder lit)
     {
-        // When a token name follows the second $, as in "$$title", only the first $ is
-        // consumed, so the loop reprocesses the second as a token start. Otherwise both are
-        // consumed and "$$" yields exactly one "$".
+        // In "$$title" only the first $ is used here, so that the loop reads "$title" next.
         if (i + 1 < template.Length && template[i + 1] == '$')
         {
             lit.Append('$');

@@ -4,19 +4,13 @@ using Renamer.Planner;
 
 namespace Renamer.Execution;
 
-// The executor's cross-volume tier, used where DiskMover's atomic same-volume File.Move is
-// unavailable. A cross-volume File.Move is an unverified copy-then-delete that can leave a silent
-// duplicate behind a locked source, so this tier copies, verifies, then deletes. It mirrors
-// DiskMover's shape so the executor consumes either the same way, and it is the only tier that can
-// report VerifyFailed or Cancelled.
+// A File.Move to another volume copies without checking and can leave both files behind. This copies,
+// verifies and only then deletes.
 public sealed class CrossVolumeMover
 {
-    // The stream defaults are too small for multi-gigabyte sequential copies.
     private const int BufferSize = 1 << 20;
 
-    // Test-only seam, invoked on the closed in-flight copy between the copy and the verify so a test
-    // can corrupt it. It is also the only way a test learns the minted name, which is unguessable by
-    // design. Production leaves it null.
+    // For tests, called on the finished copy before it is verified. Null in production.
     private readonly Func<string, CancellationToken, Task>? _postCopyFaultForTests;
 
     public CrossVolumeMover()
@@ -29,9 +23,8 @@ public sealed class CrossVolumeMover
         _postCopyFaultForTests = postCopyFaultForTests;
     }
 
-    // Moves the primary, then each sidecar through the same sequence, skipping rather than clobbering
-    // an occupied target. Nothing throws out, cancellation included. A source that could not be removed
-    // after a successful promote still counts as Moved, with a warning.
+    // Never throws, also not when cancelled. A source that could not be deleted after the copy took its place
+    // still counts as Moved, with a warning.
     public async Task<MoveResult> MoveAsync(
         string oldFull,
         string newFull,
@@ -62,8 +55,6 @@ public sealed class CrossVolumeMover
         return new MoveResult(true, MoveOutcome.Moved, moved, warnings, null);
     }
 
-    // Adds the sidecar to moved only when it moved and its source is gone; every other result becomes a
-    // warning.
     private async Task MoveSidecarAsync(
         SidecarMove sc, List<SidecarMove> moved, List<string> warnings, CancellationToken ct)
     {
@@ -86,17 +77,13 @@ public sealed class CrossVolumeMover
         }
         else
         {
-            // Its source is still in place, so there is nothing for a rollback to put back: a copy-back
-            // would find the slot occupied and leave the promoted copy standing, reporting an incomplete
-            // restore for one that needed no work.
+            // Not in moved: its source is still in place, so a rollback has nothing to put back.
             warnings.Add(scResult.Warning);
         }
     }
 
-    // Reverses a successful MoveAsync, for instance when a database save threw after the move.
-    // Best-effort: a secondary failure goes into the returned warnings rather than throwing, so a
-    // failed save's cleanup cannot crash the batch. An empty list means a clean restore. It takes no
-    // token: a restore stopped part way leaves the file where no row names it.
+    // Never throws; the warnings say what could not be restored. Takes no token, because a rollback that stops
+    // half way leaves a file that no row names.
     public async Task<IReadOnlyList<string>> RollbackAsync(
         string oldFull,
         string newFull,
@@ -104,7 +91,6 @@ public sealed class CrossVolumeMover
     {
         var warnings = new List<string>();
 
-        // Sidecars come back first, the most recent move undone first, then the primary file.
         for (int i = movedSidecars.Count - 1; i >= 0; i--)
         {
             var sc = movedSidecars[i];
@@ -115,10 +101,8 @@ public sealed class CrossVolumeMover
         return warnings;
     }
 
-    // The single-file engine, in an order that survives a crash at any point: the copy is flushed to
-    // media, the verify re-reads it and compares size and hash (size alone would pass a torn write),
-    // the promote is a same-directory rename and so atomic, and the source is deleted last. Every
-    // failure is classified into MoveOutcome; none is thrown.
+    // The order survives a crash at any point: flush the copy to the disk, read it back and compare, rename it
+    // within its folder, delete the source last.
     private async Task<(bool Ok, MoveOutcome Outcome, string? Reason, string? Warning)> CopyVerifyPromoteDeleteAsync(
         string srcFull,
         string finalFull,
@@ -129,8 +113,7 @@ public sealed class CrossVolumeMover
             return (false, MoveOutcome.TargetExists, $"target exists, not overwritten: {finalFull}", null);
         }
 
-        // Every delete below targets this one path, minted in this invocation, so "never removes a
-        // file it did not create" holds by the shape of the code and not by a check.
+        // Every delete below is of this path, which this call made up, so no other file can be deleted.
         var inFlightFull = MintInFlightPath(finalFull);
 
         try
@@ -159,16 +142,14 @@ public sealed class CrossVolumeMover
             catch (IOException ex)
             {
                 TryDelete(inFlightFull);
-                // A racing writer that took the final name and a locked in-flight copy arrive as the
-                // same IOException, so the destination is measured to tell them apart.
+                // A taken name and a locked copy raise the same IOException.
                 return File.Exists(finalFull)
                     ? (false, MoveOutcome.TargetExists, $"target exists at promote, not overwritten: {ex.Message}", null)
                     : (false, MoveOutcome.Locked, $"promote refused, in-flight copy locked: {ex.Message}", null);
             }
 
-            // Past the promote the move has happened whatever the delete does. Reporting it as
-            // not-done would leave the caller's row naming the source, and the next run would copy the
-            // file again and suffix past the survivor, with nothing bounding the pile.
+            // The file has moved from here on, whatever happens to the source. Reporting a failure would make
+            // the next run copy it again under another name.
             try
             {
                 File.Delete(srcFull);
@@ -183,16 +164,13 @@ public sealed class CrossVolumeMover
         }
         catch (OperationCanceledException)
         {
-            // The source is untouched: its delete runs only after a verified promote, which a cancel
-            // never reaches.
             TryDelete(inFlightFull);
             return (false, MoveOutcome.Cancelled, "cancelled", null);
         }
         catch (IOException ex)
         {
             TryDelete(inFlightFull);
-            // A destination present here is a racing writer that took the final name, not a promoted
-            // copy: a post-promote delete failure is caught beside the delete and never reaches here.
+            // A file here belongs to someone else. This copy has not been renamed yet.
             return File.Exists(finalFull)
                 ? (false, MoveOutcome.TargetExists, $"target exists, not overwritten: {ex.Message}", null)
                 : (false, MoveOutcome.Locked, $"the file could not be moved: {ex.Message}", null);
@@ -204,19 +182,14 @@ public sealed class CrossVolumeMover
         }
     }
 
-    // The in-flight path for one call: the final path plus a marker and cryptographic randomness, in
-    // the destination directory so the promote stays a same-directory atomic rename. No two calls
-    // mint the same name, which is what makes an orphan from an earlier crash impossible to collide
-    // with, promote or delete. Hex only, so the segment carries no separator and cannot move the copy
-    // out of the destination directory. The segment is PathOps.InFlightSuffixLength characters, the
-    // margin the planner budgets a cross-volume destination against.
+    // In the destination folder, so that the last step is a rename within one folder. The random part keeps a
+    // copy left by a crash from ever being taken for this one. The planner allows for the length of this part.
     private static string MintInFlightPath(string finalFull) =>
         finalFull
         + PathOps.InFlightMarker
         + RandomNumberGenerator.GetHexString(PathOps.InFlightRandomChars, lowercase: true);
 
-    // Reads the source once, feeding each slice to both the destination stream and a running hash, so
-    // the source is never read a second time. XxHash3 is an integrity check, not a security control.
+    // Hashes while it copies, so that the source is read once.
     private static async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
         string srcNative,
         string inFlightNative,
@@ -228,7 +201,6 @@ public sealed class CrossVolumeMover
         await using var src = new FileStream(
             srcNative, FileMode.Open, FileAccess.Read, FileShare.Read,
             BufferSize, FileOptions.Asynchronous);
-        // CreateNew throws IOException when the in-flight file already exists, so it cannot clobber.
         await using var dst = new FileStream(
             inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None,
             BufferSize, FileOptions.Asynchronous);
@@ -244,20 +216,12 @@ public sealed class CrossVolumeMover
         }
 
         await dst.FlushAsync(ct).ConfigureAwait(false);
-        // The write-back cache is forced to physical media before the stream closes, before the verify
-        // re-reads and before the source is deleted. FlushAsync alone only drains the managed buffer
-        // into the OS file cache; flushToDisk issues the fsync that makes the bytes durable. Without it
-        // the verify would re-read the same volatile cache, and a power loss after the source delete
-        // could leave a destination that never reached media. This is what carries the guarantee that
-        // an interrupted transfer never loses the original across a power loss or an OS crash, not only
-        // across a process crash.
+        // FlushAsync only reaches the system's cache. Without this fsync the verify would read that cache, and
+        // a power loss after the source is deleted could lose the file.
         dst.Flush(flushToDisk: true);
         return (total, hash.GetCurrentHash());
     }
 
-    // Re-reads the file fresh from disk, after the copy stream is flushed and closed, and computes its
-    // size and digest independently, so the verify confirms what landed on disk and not what the copy
-    // buffer held.
     private static async Task<(long Size, byte[] Hash)> HashFileAsync(string native, CancellationToken ct)
     {
         var hash = new XxHash3();
@@ -277,8 +241,6 @@ public sealed class CrossVolumeMover
         return (total, hash.GetCurrentHash());
     }
 
-    // Best-effort copy-back for rollback, through the verified cross-volume sequence. A failure is
-    // recorded in the warnings and never thrown.
     private async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
     {
         try
@@ -310,9 +272,7 @@ public sealed class CrossVolumeMover
         }
     }
 
-    // Best-effort cleanup of the in-flight copy the calling invocation minted; it never throws. Every
-    // call site passes a path minted inside the same invocation, which is the whole of the ownership
-    // guarantee: this helper can only be pointed at a file the mover itself created a moment earlier.
+    // Only ever pass a path from MintInFlightPath.
     private static void TryDelete(string path)
     {
         try
@@ -324,7 +284,7 @@ public sealed class CrossVolumeMover
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best-effort: an in-flight copy we cannot delete is never promoted, so it is harmless.
+            // The leftover copy is never renamed to a real name, so it does no harm.
         }
     }
 }

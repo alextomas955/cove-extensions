@@ -4,28 +4,19 @@ using Renamer.Planner;
 
 namespace Renamer.Options;
 
-/// <summary>Converts the settings an older version saved, once, at load.</summary>
 internal sealed partial class StoredOptionsConversion(
     IExtensionStore store, IRenamerDataPort port, ILogger<StoredOptionsConversion> log)
 {
-    // Which parts of the stored options still have a shape the conversion has not resolved.
     internal async Task<(bool Names, bool Destinations)> PendingAsync(CancellationToken ct)
     {
         var stored = await store.GetAsync(OptionsStore.Key, ct);
         return (OptionsMigration.Scan(stored).Any, OptionsMigration.HasLegacyDestinations(stored));
     }
 
-    // Rewrites the stored options blob into the current model's shape exactly once: name-keyed
-    // entity rules become stable ids, typed destination roots become a library path plus a
-    // relative template, a sort naming a member the enum no longer declares becomes the default, and
-    // settings for a kind the enum no longer declares are removed.
-    //
-    // Defers when a name still needing resolution belongs to an entity table holding no rows: that is
-    // a library the extension cannot read yet, and converting against it resolves every name to
-    // nothing and writes the user's whole rule set away. Deferring costs one pass on the next load;
-    // converting early is unrecoverable, because the names are gone from the blob afterwards. The
-    // stamp is written on the no-work path too, so an install with nothing to convert stops
-    // re-scanning its blob every load.
+    // Defers when a stored name belongs to an entity table that holds no rows. That is a library this
+    // extension cannot read yet, and converting against it would drop every rule for good, because the
+    // names are gone from the blob afterwards. The schema stamp is also written when nothing needed
+    // converting, so the blob is not scanned again on every load.
     internal async Task RunAsync(CancellationToken ct)
     {
         if (await store.GetAsync(OptionsMigration.SchemaKey, ct) == OptionsMigration.CurrentSchema)
@@ -36,7 +27,6 @@ internal sealed partial class StoredOptionsConversion(
         var stored = await store.GetAsync(OptionsStore.Key, ct);
         if (string.IsNullOrWhiteSpace(stored))
         {
-            // An install that never saved options has nothing to convert and nothing to stamp.
             return;
         }
 
@@ -82,9 +72,8 @@ internal sealed partial class StoredOptionsConversion(
         var destinations = OptionsMigration.ConvertDestinationsToRoots(stored, port.LibraryRoots);
         if (destinations.Deferred)
         {
-            // Unstamped for the reason the half above defers: a destination can only be placed under
-            // a library path Cove supplies, and an empty list cannot be told from a host that has not
-            // supplied one yet. Converting anyway drops every rule the user has.
+            // An empty list looks the same as Cove not having supplied its library paths yet, and
+            // converting against it would drop every destination rule.
             LogOptionsDestinationMigrationDeferred();
             return;
         }
@@ -140,8 +129,7 @@ internal sealed partial class StoredOptionsConversion(
         Message = "[Renamer] options conversion deferred: {Tags} tag and {Performers} performer name(s) are still stored, but their table holds no rows yet; retrying on the next load")]
     private partial void LogOptionsMigrationDeferred(int tags, int performers);
 
-    // A dropped rule is configuration the user wrote and will not get back, so the name is logged even
-    // though it is user data: without it they cannot tell which rule stopped applying.
+    // Names the rule although it is user data: the user cannot tell otherwise which rule is gone.
     [LoggerMessage(
         EventId = 1068, Level = LogLevel.Warning,
         Message = "[Renamer] options conversion: the rule for '{Name}' was dropped because no entity of that name exists any more")]

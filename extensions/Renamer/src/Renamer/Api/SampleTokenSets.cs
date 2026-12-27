@@ -2,11 +2,7 @@ using Renamer.Engine;
 
 namespace Renamer.Api;
 
-// Fixed token sets the live preview renders against, held server-side so the sample count is bounded
-// and a preview request cannot amplify work.
-//
-// The Image and Audio sets omit tokens on purpose, to exercise the engine's empty-token and {}-drop
-// behavior.
+// The Image and Audio sets leave out tokens on purpose, to show how empty groups collapse.
 public static class SampleTokenSets
 {
     public sealed record Sample(
@@ -15,7 +11,6 @@ public static class SampleTokenSets
         IReadOnlyDictionary<string, string> Tokens,
         IReadOnlyDictionary<string, IReadOnlyList<string>> MultiValues);
 
-    // In display order.
     public static IReadOnlyList<Sample> All { get; } =
     [
         new Sample(

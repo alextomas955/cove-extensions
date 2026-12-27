@@ -9,17 +9,11 @@ using Renamer.Planner;
 
 namespace Renamer.Jobs;
 
-/// <summary>
-/// The whole-library rename, which walks every kind. It returns no rows, because nothing here may grow
-/// with the library.
-/// </summary>
 internal sealed partial class LibraryRenameJob(
     IExtensionServiceScopeFactory scopes, RenameRunner runner, OptionsStore options, RunSummaryStore summaries,
     ILogger<LibraryRenameJob> log)
 {
-    // Renames every entity of each writable kind a chunk at a time, through the chunk a selection
-    // drives. Every batch the run opens carries one operation id, which is what /undo acts on, so the
-    // whole run is one undoable action. A kind with no entities opens no batch.
+    // All batches share one operation id, so one undo reverses the whole run.
     internal async Task RunAsync(
         CovePrincipal? caller, IReadOnlyList<RenamerFileKind> writableKinds,
         IJobProgress progress, CancellationToken ct, Func<string, long>? freeSpaceProbe = null,
@@ -27,9 +21,8 @@ internal sealed partial class LibraryRenameJob(
     {
         var saved = await options.LoadAsync(ct);
 
-        // Held for the whole run, and deliberately not elevated: the decision reads the caller from
-        // its argument, not from the ambient principal. The calls are sequential from the page loop,
-        // never from a rename worker, so one instance serves the run.
+        // Not elevated: the access check uses the caller passed to it. One instance serves the run, because
+        // the page loop calls it one page at a time.
         await using var authzScope = scopes.CreateAsyncScope();
         var authz = authzScope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         AllowedIds allowedIds = (kind, ids, token) => EntityAccessGuard.AllowedOnlyAsync(
@@ -53,9 +46,6 @@ internal sealed partial class LibraryRenameJob(
         int total = countByKind.Sum(k => k.Count);
         int planned = 0;
 
-        // One click, one operation, however many kinds it spans. Each kind opens its own batches,
-        // since a journal row carries no kind, but the operation is what /undo acts on. It is also the
-        // run id the stored counts carry.
         var operationId = runId ?? Guid.NewGuid().ToString("N");
 
         var refused = new List<RenamerFileKind>();
@@ -66,10 +56,8 @@ internal sealed partial class LibraryRenameJob(
 
             LogLibraryKind(kind, count);
 
-            // A kind that ran out of room stops, and the walk moves to the next kind, which may sit on
-            // another volume. The refusal is collected because the run's own final report is the only
-            // one the host keeps: SliceProgress holds back a kind's closing 1.0, so a kind that refused
-            // would otherwise reach the user as nothing at all.
+            // A kind that ran out of space stops and the next one goes on, because it may be on another drive.
+            // Cove shows only the run's last message, so the kinds that stopped are named there.
             var tally = await runner.RunKindAsync(
                 new RenameRun(kind, count, operationId, saved, freeSpaceProbe), allowedIds,
                 new RenameRunner.SliceProgress(progress, planned, count, total, holdFinal: true), ct);
@@ -97,10 +85,8 @@ internal sealed partial class LibraryRenameJob(
                     + "Files renamed before each stop stay renamed.");
     }
 
-    // Written inside the job, so the counts are stored by the time the job reads as completed. The
-    // renames are done by now, so the write takes no cancellation and a failure is only logged: a job
-    // failing here would be reported as a failed rename after files had moved. The panel reads a
-    // missing summary as a finished run whose counts it could not read.
+    // Inside the job, so the counts are there when the job reads as completed. A failure is only logged: the
+    // files have moved, so the job must not be reported as failed.
     private async Task TryStoreSummaryAsync(LibraryRenameSummary summary)
     {
         try

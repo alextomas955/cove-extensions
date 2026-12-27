@@ -2,11 +2,8 @@ using Renamer.Options;
 
 namespace Renamer.Engine;
 
-// Measures two limits together: the filename component (name + ext) against FilenameMax, and the
-// full generated path (folder + "/" + name + ext) against FullPathMax.
-//
-// The caps are a relative-path budget. The executor re-checks the absolute path including the
-// library root, which the engine never sees.
+// Measures the path below the library folder only. The planner checks the full path, which the engine
+// does not know.
 public static class LengthReducer
 {
     public static bool FitsBoth(string folder, string name, string ext, RenamerOptions o)
@@ -17,9 +14,7 @@ public static class LengthReducer
         return filenameLen <= o.FilenameMax && fullLen <= o.FullPathMax;
     }
 
-    // Returns the fitted result and the DropOrder entries removed to make it fit, in drop order.
-    // reRenderWithout re-renders the folder and name with the cumulative set of dropped fields forced
-    // empty; once a field is dropped it stays dropped.
+    // Also returns the dropped fields, in drop order.
     public static (RenamerResult result, IReadOnlyList<string> dropped) Fit(
         string folder,
         string name,
@@ -47,7 +42,6 @@ public static class LengthReducer
         return (new RenamerResult(folder, name, ext), dropped);
     }
 
-    // Truncates the name to the tighter of the two budgets.
     private static string HardTruncate(string folder, string name, string ext, RenamerOptions o)
     {
         int byFilename = o.FilenameMax - ext.Length;
@@ -64,8 +58,7 @@ public static class LengthReducer
             return name;
         }
 
-        // Cutting between the halves of a surrogate pair leaves a lone surrogate. This runs after
-        // sanitization, so nothing downstream repairs it before the name becomes a basename.
+        // Never cut between the halves of a surrogate pair. Nothing after this would repair it.
         if (budget > 0 && char.IsHighSurrogate(name[budget - 1]))
         {
             budget--;

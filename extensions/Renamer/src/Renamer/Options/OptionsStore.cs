@@ -4,9 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Renamer.Options;
 
-/// <summary>
-/// Persists <see cref="RenamerOptions"/> as a single JSON blob under the <c>"options"</c> key.
-/// </summary>
 public sealed class OptionsStore(IExtensionStore store, ILogger logger)
     : ExtensionOptionsStore<RenamerOptions>(
         store,

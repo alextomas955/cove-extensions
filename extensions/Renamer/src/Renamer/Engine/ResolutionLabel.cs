@@ -2,15 +2,14 @@ using System.Globalization;
 
 namespace Renamer.Engine;
 
-// Cove's own resolution table, transcribed from ui/src/utils/resolutionBuckets.ts so a label
-// written into a filename reads the same as the badge Cove shows on the item. The bucketing is
-// fixed, not configurable.
+// A copy of the table in Cove's ui/src/utils/resolutionBuckets.ts, so that a label in a file name matches
+// the badge Cove shows on the item.
 public static class ResolutionLabel
 {
-    // A frame a little short of a standard resolution still carries that resolution's label.
+    // A frame slightly short of a standard resolution still gets its label.
     private const double LabelMargin = 0.95;
 
-    // Indexed by the long edge. The ranges are contiguous, so the top row covers everything above it.
+    // By the long edge.
     private static readonly (string Label, int Value, int MinDimension, int MaxDimensionExclusive)[] Buckets =
     [
         ("144p", 144, 144, 341),
@@ -29,22 +28,16 @@ public static class ResolutionLabel
         ("HUGE", 9999, 9840, int.MaxValue),
     ];
 
-    // Matched against the short edge: every bucket except the unbounded top one, which names no
-    // standard resolution.
+    // By the short edge. The top bucket has no upper bound and names no standard resolution.
     private static readonly (string Label, int Value)[] StandardLabels =
         Buckets.Where(b => b.MaxDimensionExclusive != int.MaxValue)
             .Select(b => (b.Label, b.Value))
             .ToArray();
 
-    // Every label FromDimensions can emit. The trailing-resolution de-duplication in TemplateEngine
-    // reads this list.
     public static readonly IReadOnlyList<string> KnownLabels =
         Buckets.Select(b => b.Label).ToArray();
 
-    // The larger of the two labels wins, so a portrait file reads the same as the landscape file of
-    // the same shape while a very wide frame keeps its long-edge label. A frame renders empty only
-    // when its long edge falls below the smallest bucket and its short edge below the smallest
-    // standard label's margin.
+    // The larger label wins, so a portrait file gets the same one as a landscape file of that shape.
     public static string FromDimensions(int width, int height)
     {
         if (width <= 0 || height <= 0)
@@ -68,9 +61,8 @@ public static class ResolutionLabel
         return Buckets[bucket].Label;
     }
 
-    // The $height label: the height itself with a p, so 432 lines read 432p where FromDimensions
-    // rounds to a bucket. From Cove's 4K height up it is the K label that height reaches, with no
-    // margin, so 2160 reads 4K and 2159 reads 2159p. Empty for an unknown height.
+    // The height itself, such as 432p. From 4K up it is the label that the height fully reaches: 2160 gives
+    // 4K and 2159 gives 2159p.
     public static string FromHeight(int height)
     {
         if (height <= 0)

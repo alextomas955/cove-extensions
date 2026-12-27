@@ -4,11 +4,9 @@ using Renamer.Options;
 
 namespace Renamer.Engine;
 
-// Cleans one path segment at a time. '/' is treated as an ordinary illegal char here, because the
-// engine splits the folder template on '/' before calling in and rejoins afterwards.
+// Cleans one path segment, so a '/' in it is an illegal character.
 public static class Sanitizer
 {
-    // Illegal in a Windows filename. Control chars are handled separately.
     private static readonly char[] Illegal = { '<', '>', ':', '"', '/', '\\', '|', '?', '*' };
 
     private static readonly char[] TrimEdge = { ' ', '.' };
@@ -33,8 +31,7 @@ public static class Sanitizer
 
         if (IsReservedDeviceName(trimmed))
         {
-            // Windows refuses a reserved device name whatever the extension: CON and CON.mkv both
-            // resolve to the device, so a same-name title needs disambiguating or the move fails.
+            // Windows opens the device for CON and also for CON.mkv.
             int dot = trimmed.IndexOf('.');
             return dot < 0 ? trimmed + "_" : trimmed.Insert(dot, "_");
         }
@@ -44,8 +41,7 @@ public static class Sanitizer
 
     private static void AppendCleanChar(StringBuilder sb, char ch, RenamerOptions o)
     {
-        // A removed char goes before the illegal and space checks, so a char that is both in the
-        // remove set and illegal disappears rather than becoming IllegalReplacement.
+        // Before the check for illegal characters, so that a character in both sets is removed and not replaced.
         if (o.RemoveCharacters.Length > 0 && o.RemoveCharacters.Contains(ch))
         {
             return;
@@ -63,7 +59,6 @@ public static class Sanitizer
                 sb.Append(r);
             }
 
-            // An empty IllegalReplacement strips the char.
             return;
         }
 
@@ -83,8 +78,6 @@ public static class Sanitizer
         return stem.Length > 0 && ReservedDeviceNames.Contains(stem);
     }
 
-    // Spaces always collapse. A configured space-replacement token collapses as well, including a
-    // multi-char one.
     private static string CollapseRuns(string s, RenamerOptions o)
     {
         var spaceRepl = o.SpaceReplacement;
@@ -143,7 +136,6 @@ public static class Sanitizer
         return s.Trim(TrimEdge);
     }
 
-    // The invariant culture is used throughout, so the transform does not vary by host locale.
     public static string ApplyCase(string s, CaseTransform c) => c switch
     {
         CaseTransform.Lower => s.ToLowerInvariant(),
@@ -151,9 +143,8 @@ public static class Sanitizer
         _ => s,
     };
 
-    // Folds Latin diacritics to their base letter. It does not romanize non-Latin scripts: a
-    // Cyrillic, Kanji or Arabic string has no diacritics to fold and comes back unchanged. A caller
-    // that then stripped surviving non-ASCII would empty those titles.
+    // Removes accents only. Text in another script comes back as it was. Do not strip what is not ASCII after
+    // this, or such a title becomes empty.
     public static string Transliterate(string s)
     {
         var decomposed = s.Normalize(NormalizationForm.FormD);
@@ -168,12 +159,8 @@ public static class Sanitizer
         return sb.ToString().Normalize(NormalizationForm.FormC);
     }
 
-    // Folds typographic punctuation to ASCII and leaves every other character alone. Accented
-    // letters are Transliterate's job.
     public static string NormalizePunctuation(string s)
     {
-        // Scrapers store smart quotes and dashes in metadata while the files on disk are plain ASCII.
-        // Folding the punctuation back keeps those straight-quote files as no-ops instead of moves.
         var sb = new StringBuilder(s.Length);
         foreach (var ch in s)
         {

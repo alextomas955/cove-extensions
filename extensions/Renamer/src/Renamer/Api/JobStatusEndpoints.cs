@@ -9,7 +9,6 @@ using Renamer.Jobs;
 
 namespace Renamer.Api;
 
-/// <summary>Where one run of this extension has got to.</summary>
 internal static class JobStatusEndpoints
 {
     private const string JobStatusRoute = "/job-status/{jobId}";
@@ -26,8 +25,7 @@ internal static class JobStatusEndpoints
                 "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The host's own job route is not in this document, and also answers for jobs this extension did not start.");
     }
 
-    // A job another extension or the host started is reported as not found. Answering forbidden would
-    // confirm that id names a real job, which is the fact the host's own route withholds.
+    // Not found, and never forbidden, for another extension's job: that would confirm the id is a real job.
     internal static Results<Ok<RenamerJobStatus>, NotFound> JobStatus(
         string jobId, ICurrentPrincipalAccessor principal, JobQueue jobs)
         => jobs.Find(principal.Current, jobId) is { } job

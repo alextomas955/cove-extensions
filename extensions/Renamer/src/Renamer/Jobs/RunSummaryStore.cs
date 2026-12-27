@@ -4,18 +4,12 @@ using Renamer.Contracts;
 
 namespace Renamer.Jobs;
 
-/// <summary>The counts of the latest whole-library scan and the latest whole-library rename.</summary>
-/// <remarks>
-/// The serializer options carry no converter: each enum type declares its own, and one on the options
-/// would outrank it.
-/// </remarks>
+/// <summary>The totals of the latest library scan and the latest library rename.</summary>
+/// <remarks>Add no enum converter to the serializer options: it would override the one on each type.</remarks>
 internal sealed class RunSummaryStore(IExtensionStore store)
 {
-    // The fixed store key the whole-library scan's bounded aggregate lives under. One value, the
-    // latest scan's, carrying the run id and owner key the readback matches on.
     internal const string ScanKey = "last-scan-summary";
 
-    // The fixed store key the last whole-library rename's per-kind counts live under, on the same terms.
     internal const string LibraryRenameKey = "last-library-rename-summary";
 
     internal Task SaveAsync(ScanSummary summary, CancellationToken ct)
@@ -31,16 +25,8 @@ internal sealed class RunSummaryStore(IExtensionStore store)
         => ReadAsync<LibraryRenameSummary>(
             LibraryRenameKey, LibraryRenameSummary.CurrentSchemaVersion, runId, ownerKey, ct);
 
-    // Reads back the latest run stored under key, or null when it is not runId or was not started by
-    // the caller ownerKey names. Only the latest run is kept, so a caller whose run was replaced reads
-    // null rather than another run's figures.
-    //
-    // The owner match is what keeps the figures honest. A run authorizes every candidate against the
-    // principal that started it, so the figures describe that principal's reach: two callers holding
-    // videos.read can still be granted different videos, and a kind filter alone cannot tell them apart.
-    //
-    // A blob that will not parse, or one stamped with an unrecognised schema version, reads as "no run
-    // yet", so a future shape change costs the user one more run and not a 500.
+    // Null when the latest run is not runId, or when another caller started it. The totals cover only what that
+    // caller may see, so they are shown to nobody else. A stored value of an older shape also reads as no run.
     private async Task<T?> ReadAsync<T>(
         string key, int schemaVersion, string runId, string? ownerKey, CancellationToken ct)
         where T : class, IRunSummary
