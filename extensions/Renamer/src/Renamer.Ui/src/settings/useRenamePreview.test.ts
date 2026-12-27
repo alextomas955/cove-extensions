@@ -170,8 +170,8 @@ test("superseding a request aborts it, and its rejection is not reported as a fa
 });
 
 test("an abort of the request still in force is not reported as a failure", async () => {
-  // Going back to loading aborts the in-flight request without issuing a newer one, so the rejection
-  // arrives under the generation still current and only the abort tells it from a real failure.
+  // Going back to loading aborts the in-flight request without issuing a newer one, so only the
+  // abort tells the rejection from a real failure.
   const options = someOptions();
   const hook = mountHook(options);
   await runDebounceOut();
