@@ -62,9 +62,10 @@ public sealed partial class WhisparrSync
     /// handler asks for a verb and a scope before anything is sent.
     /// </para>
     /// <para>
-    /// No contribution names an icon, so the host draws the <c>default</c> icon of
-    /// <c>extension.json</c> on each. A host that does not read that field draws its own fallback,
-    /// and draws the Missing tabs without an icon.
+    /// The settings tab names the extension's own logo. No other contribution names an icon, so the
+    /// host draws the <c>default</c> icon of <c>extension.json</c>, Whisparr's letter, on each. A
+    /// host that does not read that field draws its own fallback, and draws the Missing tabs
+    /// without an icon.
     /// </para>
     /// </remarks>
     public override UIManifest GetUIManifest()
@@ -75,6 +76,7 @@ public sealed partial class WhisparrSync
                 label: "Whisparr Sync",
                 description: "Connects Cove to a Whisparr v5 instance.",
                 order: 100,
+                icon: "extension:settings",
                 layout: SettingsTabLayout.Page)
             .AddSettingsSection(
                 targetTab: SettingsTabKey,

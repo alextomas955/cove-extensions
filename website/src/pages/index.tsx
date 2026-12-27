@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "@docusaurus/Link";
+import useBaseUrl from "@docusaurus/useBaseUrl";
 import Heading from "@theme/Heading";
 import Layout from "@theme/Layout";
 import renamerShot from "../../../extensions/Renamer/docs/img/live-preview.jpg";
@@ -9,6 +10,7 @@ type Extension = {
   name: string;
   summary: string;
   facts: string[];
+  logo: string;
   image: string;
   imageAlt: string;
   docs: string;
@@ -22,6 +24,7 @@ const extensions: Extension[] = [
     summary:
       "Gives every file a consistent name built from its metadata, and sorts files into folders such as one per studio and year.",
     facts: ["Videos, images, audio and text documents", "Dry run first, undo for 7 days"],
+    logo: "img/renamer.svg",
     image: renamerShot,
     imageAlt:
       "Renamer's live preview: a file's old name crossed out above the new name built from its metadata.",
@@ -46,6 +49,7 @@ const steps = [
 ];
 
 export default function Home(): ReactNode {
+  const baseUrl = useBaseUrl("/");
   return (
     <Layout
       title="Cove Extensions"
@@ -82,7 +86,10 @@ export default function Home(): ReactNode {
                   <img src={extension.image} alt={extension.imageAlt} loading="lazy" />
                 </Link>
                 <div className={styles.extensionBody}>
-                  <h3>{extension.name}</h3>
+                  <h3 className={styles.extensionName}>
+                    <img src={baseUrl + extension.logo} alt="" />
+                    {extension.name}
+                  </h3>
                   <p>{extension.summary}</p>
                   <ul className={styles.facts}>
                     {extension.facts.map((fact) => (

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <None Include="extension.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <None Include="renamer.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <!-- Ships with the extension: neither is host-provided, and the catalog's artifacts list names both. -->
