@@ -9,11 +9,13 @@ public sealed class EntityMonitoringReadTests
 {
     private const string Gate = "2026-09-03";
 
-    // A performer has no scope, whatever date its own entry carries.
+    // A performer has no scope, whatever date its own entry carries. Whisparr spells an absent date as a
+    // member that holds null.
     [Theory]
     [InlineData("studio", ExampleLibrary.Studio, null, MonitorScope.AllScenes)]
     [InlineData("studio", ExampleLibrary.Studio, Gate, MonitorScope.FutureScenes)]
     [InlineData("performer", ExampleLibrary.Performer, Gate, null)]
+    [InlineData("performer", ExampleLibrary.Performer, null, null)]
     public async Task AMonitoredEntityReadsWithItsScopeAndItsPageInWhisparr(
         string kind, string foreignId, string? afterDate, MonitorScope? scope)
     {
@@ -46,6 +48,27 @@ public sealed class EntityMonitoringReadTests
 
         Assert.Equal((true, false, null), (view.Present, view.Monitored, view.Scope));
         Assert.Equal(readsCatalogue, view.ReadsCatalogue);
+    }
+
+    [Theory]
+    [InlineData("""{"id":1,"monitored":true}""", true, MonitorScope.AllScenes)]
+    [InlineData("""{"id":1,"monitored":false}""", false, null)]
+    [InlineData("", false, null)]
+    [InlineData("not json at all", false, null)]
+    [InlineData("[]", false, null)]
+    [InlineData("\"a string\"", false, null)]
+    public async Task AnAnswerThatIsNoStudioHasNoScopeAndOneThatNamesNoDateHasTheWiderOne(
+        string answer, bool monitored, MonitorScope? scope)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio)
+            ? WhisparrDouble.Json(HttpStatusCode.OK, answer)
+            : null;
+
+        var view = await host.ReadEntityAsync();
+
+        Assert.Equal((monitored, scope), (view.Monitored, view.Scope));
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
     }
 
     [Fact]

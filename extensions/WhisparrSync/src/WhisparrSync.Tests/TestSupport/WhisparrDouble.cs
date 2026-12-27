@@ -41,9 +41,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     private static readonly ConcurrentDictionary<(string Request, int? Status), string> Texts = new();
 
     private static readonly Lazy<IReadOnlyList<JsonElement>> Answers = new(() =>
-        [.. new[] { "adds-of-held.json", "answers.json" }.SelectMany(recording => JsonDocument
-            .Parse(ProbeFixtures.Read(Recorded + recording))
-            .RootElement.GetProperty("answers").EnumerateArray())]);
+        [.. JsonDocument.Parse(ProbeFixtures.Read(Recorded + "answers.json"))
+            .RootElement.GetProperty("answers").EnumerateArray()]);
 
     private readonly Lock _gate = new();
     private readonly List<SentRequest> _requests = [];
@@ -246,7 +245,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     // Every rule Whisparr checks a request with is answered in the one form.
     private static JsonNode Refused(string rule, string named, JsonNode value, string said)
     {
-        var refused = Parsed("scene-add-already-held")[0]!.DeepClone();
+        var refused = Captured("POST movie", 400)[0]!.DeepClone();
         var property = named.Replace(" ", "", StringComparison.Ordinal);
         refused["propertyName"] = property;
         refused["errorMessage"] = said;

@@ -81,7 +81,7 @@ internal static class SceneBatchEndpoints
                 nameof(request), verb, "This verb has no label written down for it."),
         };
 
-        var jobId = jobs.Enqueue<SceneSelectionJob>(
+        var jobId = jobs.Enqueue<SceneBatchJob>(
             SceneBatchJob.JobId,
             $"{verbLabel}, {JobQueue.Selected(coveIds.Length, "scene", "scenes")}",
             (job, progress, ct) => job.RunAsync(batch, progress, ct),

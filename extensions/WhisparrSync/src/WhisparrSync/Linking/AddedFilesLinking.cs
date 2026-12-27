@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Options;
 

@@ -236,7 +236,6 @@ export function jobStatus(
     status,
     error: null,
     summary: null,
-    entitiesTotal: null,
     entitiesApplied: null,
     entitiesRefused: null,
     entitiesPassedOver: null,

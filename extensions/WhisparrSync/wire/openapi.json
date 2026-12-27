@@ -3460,7 +3460,6 @@
           "status",
           "error",
           "summary",
-          "entitiesTotal",
           "entitiesApplied",
           "entitiesRefused",
           "entitiesPassedOver"
@@ -3481,13 +3480,6 @@
               "null",
               "string"
             ]
-          },
-          "entitiesTotal": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
           },
           "entitiesApplied": {
             "type": [

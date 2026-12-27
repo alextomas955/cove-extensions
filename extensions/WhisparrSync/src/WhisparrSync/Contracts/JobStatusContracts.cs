@@ -38,11 +38,11 @@ public enum BulkJobState
 /// host's <c>Type</c> or <c>Description</c>: those name the owning extension, and a caller that
 /// cannot be told a foreign job exists must not be handed its identity either.
 /// <para>
-/// The four entity counts are applied, refused by the instance, and passed over for a reason of this
-/// product's own, against the total the run has to get through. A run that links files or monitors
-/// scenes after its own work counts that step as one more, refused where it left something undone. A
-/// run that only links files, or that adds the library's scenes of one studio or performer, reports
-/// a refused count alone, and only where it left something undone.
+/// The three entity counts are applied, refused by the instance, and passed over for a reason of this
+/// product's own. A run that links files or monitors scenes after its own work counts that step as one
+/// more, refused where it left something undone. A run that only links files, or that adds the
+/// library's scenes of one studio or performer, reports a refused count alone, and only where it left
+/// something undone.
 /// </para>
 /// <para>
 /// A run that counts entities is <c>Failed</c>, not <c>Completed</c>, where every one of them failed. A
@@ -55,7 +55,6 @@ public sealed record BulkJobStatus(
     BulkJobState Status,
     string? Error,
     string? Summary,
-    int? EntitiesTotal,
     int? EntitiesApplied,
     int? EntitiesRefused,
     int? EntitiesPassedOver)
@@ -68,7 +67,6 @@ public sealed record BulkJobStatus(
             StateFor(job.Status),
             job.Error,
             job.Summary,
-            job.UnitsTotal,
             job.UnitsSucceeded,
             job.UnitsFailed,
             job.UnitsSkipped);

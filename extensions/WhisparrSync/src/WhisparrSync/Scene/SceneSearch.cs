@@ -3,6 +3,22 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
+/// <summary>What came of one search command.</summary>
+internal enum SceneSearchOutcome
+{
+    Confirmed,
+
+    // The instance took the command, and the read of it did not confirm it.
+    Unconfirmed,
+    DidNotReach,
+    Declined,
+    NoEntry,
+}
+
+/// <summary>A stop that came once a search command was sent, so Whisparr can have it.</summary>
+internal sealed class SearchCancelledException(OperationCanceledException stopped)
+    : OperationCanceledException(stopped.Message, stopped, stopped.CancellationToken);
+
 /// <summary>Asks Whisparr to search for scenes it holds.</summary>
 internal static class SceneSearch
 {

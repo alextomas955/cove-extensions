@@ -1,6 +1,7 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;

@@ -1,12 +1,35 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// The instance's command list, read to learn whether a catalogue read is still running.
+// The instance's commands: one read back by its id, and the list, read to learn whether a catalogue
+// read is still running.
 internal sealed partial class WhisparrInstance
 {
     internal const string CommandPath = "api/v5/command";
+
+    /// <summary>Reads the command <paramref name="commandId"/> names back off the instance.</summary>
+    /// <remarks>
+    /// Establishes that the instance holds the command and nothing about anything being downloaded.
+    /// The identifier comes off the answer to the post rather than from a caller. The value is the
+    /// identifier the answer names. The status a command just posted reports is not read: which value
+    /// that is on a given build is not measured.
+    /// </remarks>
+    public async Task<WhisparrAnswer<int?>> ReadCommandAsync(int commandId, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);
+
+        var answered = await GeneratedReadAsync(
+            (WhisparrApi.CommandApi api) => api.GetCommandByIdAsync(commandId, ct), ct).ConfigureAwait(false);
+        return answered.Read(CommandIdIn);
+    }
+
+    // Null where the answer names no command, which is the instance naming nothing that could be asked
+    // about afterwards.
+    private static int? CommandIdIn(string body)
+        => WhisparrPayloadReader.ObjectIn(body) is { } command ? WhisparrPayloadReader.PositiveId(command) : null;
 
     /// <summary>
     /// Whether the instance has a catalogue read queued or running for the

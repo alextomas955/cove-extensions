@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;

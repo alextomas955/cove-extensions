@@ -1,6 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Linking;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Setup;
 

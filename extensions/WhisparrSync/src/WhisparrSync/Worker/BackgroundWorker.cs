@@ -2,7 +2,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
+using WhisparrSync.Callback;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;

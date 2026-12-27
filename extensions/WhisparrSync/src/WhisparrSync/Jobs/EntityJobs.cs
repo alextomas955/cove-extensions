@@ -1,6 +1,5 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Monitoring;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;

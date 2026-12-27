@@ -73,6 +73,27 @@ internal static class HostDatabase
         return connection;
     }
 
+    // Makes LIKE compare letter case, as Cove's own database does. SQLite does not on its own.
+    private sealed class ComparesCase : DbConnectionInterceptor
+    {
+        private const string Setting = "PRAGMA case_sensitive_like = ON";
+
+        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = Setting;
+            command.ExecuteNonQuery();
+        }
+
+        public override async Task ConnectionOpenedAsync(
+            DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = Setting;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
     // SQLite answers before it gives the thread back, and Cove's own database does not. Without this, two
     // reads started at once over one context would run one after the other here and fail in Cove.
     private sealed class AnswersLater : DbCommandInterceptor

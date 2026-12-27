@@ -1,7 +1,10 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Whisparr5.Net;
+using Whisparr5.Net.Client;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
-using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
@@ -271,5 +274,30 @@ public sealed class WhisparrBodyProjectorTests
         // These resources declare no add-options member, so one here would be discarded and the
         // suppression never applied.
         Assert.False(body.ContainsKey("addOptions"));
+    }
+
+    // Serialised with the generated client's own options, read from its own registration, so a test
+    // asserts what the instance would send. Options restated here would agree with the test, not the
+    // send.
+    private static class ComposedBody
+    {
+        private static readonly JsonSerializerOptions WireOptions = ReadWireOptions();
+
+        public static JsonObject Of<TResource>(TResource resource)
+            => JsonNode.Parse(JsonSerializer.Serialize(resource, WireOptions)) as JsonObject
+                ?? throw new InvalidOperationException("A composed body serialised to no JSON object.");
+
+        private static JsonSerializerOptions ReadWireOptions()
+        {
+            var services = new ServiceCollection();
+            services.AddWhisparr5(new Whisparr5Options
+            {
+                BaseUrl = "http://127.0.0.1",
+                ApiKey = "unused",
+            });
+
+            using var provider = services.BuildServiceProvider();
+            return provider.GetRequiredService<JsonSerializerOptionsProvider>().Options;
+        }
     }
 }

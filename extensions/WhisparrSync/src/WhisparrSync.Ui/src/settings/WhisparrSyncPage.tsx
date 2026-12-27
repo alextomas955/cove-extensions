@@ -27,20 +27,20 @@ import {
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { TRY_AGAIN } from "../common/ui/copy";
-import { ConnectionRow } from "./ConnectionRow";
-import { ConnectForm, ConnectionControls } from "./ConnectionForms";
-import { FolderPrompts } from "./FolderAgreementSection";
-import { ImportBanner } from "./ImportBanner";
-import { LibraryPathsRow } from "./LibraryPathsRow";
-import { RenamingNotice } from "./RenamingNotice";
+import { ConnectionRow } from "./connection/ConnectionRow";
+import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
+import { FolderPrompts } from "./library-paths/FolderAgreementSection";
+import { ImportBanner } from "./import-banner/ImportBanner";
+import { LibraryPathsRow } from "./library-paths/LibraryPathsRow";
+import { RenamingNotice } from "./renaming/RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
-import { LIBRARY_SYNC_ID, SetupStatusCard } from "./SetupStatusCard";
-import { SetupSteps } from "./SetupSteps";
-import { SyncLibrarySection } from "./SyncLibrarySection";
-import { WebhookForm } from "./WebhookForm";
+import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
+import { SetupSteps } from "./setup/SetupSteps";
+import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
+import { WebhookForm } from "./webhook/WebhookForm";
 import { whisparrBase } from "./addressLogic";
 import { hasFailed } from "./changeFailureLogic";
-import { needOf } from "./folderAgreementLogic";
+import { needOf } from "./library-paths/folderAgreementLogic";
 import {
   isFirstRun,
   saveUnavailability,
@@ -53,14 +53,14 @@ import {
   offersCheckAgain,
   setupBlockReason,
   setupSteps,
-} from "./setupStatusLogic";
-import { useFolderAgreement } from "./useFolderAgreement";
+} from "./setup/setupStatusLogic";
+import { useFolderAgreement } from "./library-paths/useFolderAgreement";
 import { useNow } from "./useNow";
 import { useQualityProfile } from "./useQualityProfile";
-import { useRegistration, type UseRegistration } from "./useRegistration";
+import { useRegistration, type UseRegistration } from "./webhook/useRegistration";
 import { useSettingsDraft, type UseSettingsDraft } from "./useSettingsDraft";
-import { useSetupCheck } from "./useSetupCheck";
-import { useSyncLibrary } from "./useSyncLibrary";
+import { useSetupCheck } from "./setup/useSetupCheck";
+import { useSyncLibrary } from "./syncing/useSyncLibrary";
 
 /**
  * The component the host mounts inside the "Whisparr Sync" settings tab.

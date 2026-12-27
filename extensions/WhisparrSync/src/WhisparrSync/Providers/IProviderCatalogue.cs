@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
 
@@ -76,3 +77,22 @@ internal interface IProviderCatalogue
     Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct);
 }
+
+/// <summary>A scene's cover picture can be read from the provider by its stored identifier.</summary>
+/// <remarks>
+/// A provider holding no cover picture does not implement this, so a caller obtains nothing and
+/// leaves the card as the instance composed it. Declared apart from
+/// <see cref="IProviderCatalogue"/> for that reason.
+/// </remarks>
+internal interface IReadsSceneCover
+{
+    Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct);
+}
+
+/// <summary>The catalogue of the metadata source the connected instance reads its scenes from.</summary>
+/// <remarks>
+/// A caller reads the source from the instance once at the boundary of its own operation and uses
+/// the catalogue answered for it for the rest of that operation. The catalogue of the other source
+/// names no scene the instance holds.
+/// </remarks>
+internal delegate IProviderCatalogue ProviderCatalogueSource(MetadataSource source);

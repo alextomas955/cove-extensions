@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;

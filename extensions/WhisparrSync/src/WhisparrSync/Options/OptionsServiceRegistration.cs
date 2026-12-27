@@ -10,7 +10,7 @@ internal static class OptionsServiceRegistration
         services.AddScoped<OptionsWriter>();
 
         // A gate held per scope would hold back no other request.
-        services.AddSingleton<OptionsWriteGate>();
+        services.AddSingleton<SerialGate<OptionsWriter>>();
         return services;
     }
 }

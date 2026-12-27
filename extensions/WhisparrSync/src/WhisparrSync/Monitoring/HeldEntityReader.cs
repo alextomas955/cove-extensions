@@ -5,6 +5,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
+/// <summary>A studio or performer the instance holds, and the id the instance gives it.</summary>
+internal sealed record HeldEntity(int EntityId, EntityOnInstance State);
+
 /// <summary>Reads Whisparr's own entry for a studio or performer of the library.</summary>
 internal sealed class HeldEntityReader(EntityIdentityPort identities)
 {

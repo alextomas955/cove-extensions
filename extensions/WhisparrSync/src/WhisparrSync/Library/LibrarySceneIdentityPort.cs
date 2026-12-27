@@ -2,10 +2,22 @@ using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Identity;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
+
+/// <summary>One file in a library folder, named, and the identifier its video carries.</summary>
+internal sealed record LibraryFileIdentity(string FileName, string RemoteId);
+
+/// <summary>One identifier the library holds, and the folder it is registered from.</summary>
+/// <remarks>
+/// A null <c>Folder</c> means the library holds no file for that identifier, so it is registered
+/// and no folder is linked for it.
+/// </remarks>
+internal sealed record LibrarySceneInFolder(string? Folder, string RemoteId);
+
+/// <summary>How many of some videos carry no identifier from one source, out of how many.</summary>
+internal sealed record VideosWithoutSourceId(int Count, int Total);
 
 /// <summary>The identifiers the library's own scenes are known by, across the whole library.</summary>
 /// <remarks>

@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Renaming;
 using WhisparrSync.Whisparr;
 

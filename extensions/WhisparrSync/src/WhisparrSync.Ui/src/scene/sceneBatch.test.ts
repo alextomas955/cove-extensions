@@ -74,7 +74,7 @@ beforeEach(() => {
   answerSetup();
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
-  onRoute("GET", "job-status/job-1", jobStatus("completed", { entitiesTotal: 2 }));
+  onRoute("GET", "job-status/job-1", jobStatus("completed"));
 });
 
 afterEach(closeSelectionPanel);
@@ -422,7 +422,6 @@ test.each<[string, string, string, BulkJobStatus]>([
     "Add 2 scenes",
     jobStatus("completed", {
       summary: "1 scene added, 1 refused by Whisparr.",
-      entitiesTotal: 2,
       entitiesRefused: 1,
       entitiesPassedOver: 0,
     }),
@@ -441,7 +440,6 @@ test.each<[string, string, string, BulkJobStatus]>([
     "Unmonitor 2 scenes",
     jobStatus("completed", {
       summary: "1 scene unmonitored, 1 skipped.",
-      entitiesTotal: 2,
       entitiesRefused: 0,
       entitiesPassedOver: 1,
     }),
@@ -457,7 +455,7 @@ test.each<[string, string, string, BulkJobStatus]>([
   await chooseRow(BULK_CLOSE);
 });
 
-const EVERY_SCENE = { entitiesTotal: 2, entitiesApplied: 2, entitiesPassedOver: 0 };
+const EVERY_SCENE = { entitiesApplied: 2, entitiesPassedOver: 0 };
 
 test("a search over the whole selection says that it started", async () => {
   const summary = "Whisparr is searching for 2 scenes.";

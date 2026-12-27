@@ -2,7 +2,6 @@ using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;

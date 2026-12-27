@@ -1,6 +1,5 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Import;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
@@ -51,7 +50,7 @@ internal sealed class SampleFilePort(DbContext db)
         // A file deleted, moved or replaced since the last scan is not where the library says at
         // the size it says, so the instance cannot have it either. Where none is on disk the first
         // is answered, because the instance may still reach files this machine cannot.
-        return first.FirstOrDefault(file => ImportPathPort.Probe(file.Path).Size == file.Size)
+        return first.FirstOrDefault(file => FilePathPort.Probe(file.Path).Size == file.Size)
             ?? first.FirstOrDefault();
     }
 }

@@ -1,7 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 

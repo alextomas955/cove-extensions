@@ -1,8 +1,9 @@
 namespace WhisparrSync.Tests.TestSupport;
 
-// The documents are inputs, never expectations: each is a response body taken verbatim from the
-// build its file name states. An expectation computed from one would agree with it whatever it
-// said, so a pin's expected value is transcribed by hand instead.
+// The documents are inputs, never expectations: each is recorded from the service or the build its
+// file name states, and says itself where something was taken out of it. An expectation computed
+// from one would agree with it whatever it said, so a pin's expected value is transcribed by hand
+// instead.
 internal static class ProbeFixtures
 {
     internal static string Read(string fileName)

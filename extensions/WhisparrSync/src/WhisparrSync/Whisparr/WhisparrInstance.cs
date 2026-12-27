@@ -72,32 +72,6 @@ internal sealed partial class WhisparrInstance(
                 .ConfigureAwait(false))
             .Read(OfferedRootFolder.ListIn);
 
-    /// <summary>Reads which metadata source the instance identifies scenes by.</summary>
-    /// <remarks>
-    /// An instance reads its scenes from exactly one source, and a scene's foreign id is the
-    /// identifier that source issued. The answer says whether that choice is locked: until it is, the
-    /// instance's owner can still change it. A source this product does not read is an answer that
-    /// could not be read.
-    /// </remarks>
-    /// <param name="lost">Asked for the level only where the read brought no answer.</param>
-    /// <param name="ct">Cancels the read.</param>
-    public async Task<WhisparrAnswer<StatedMetadataSource>> ReadMetadataSourceAsync(
-        Func<LogLevel> lost, CancellationToken ct)
-        => (await GeneratedReadAsync(
-                (WhisparrApi.MetadataSourceApi api) => api.GetConfigMetadatasourceAsync(ct),
-                ct,
-                lost: lost,
-                about: "its metadata source")
-                .ConfigureAwait(false))
-            .Read(WhisparrSettingsProjector.SourceIn);
-
-    /// <summary>Reads whether the instance monitors the new scenes it finds.</summary>
-    public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
-        => (await GeneratedReadAsync(
-                (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
-                .ConfigureAwait(false))
-            .Read(WhisparrSettingsProjector.MonitorsNewItems);
-
     /// <summary>Reads the quality profiles the instance offers.</summary>
     /// <remarks>
     /// An add cannot be composed without one, and which profiles exist is the instance's own.
@@ -116,15 +90,6 @@ internal sealed partial class WhisparrInstance(
                 (WhisparrApi.HealthApi api) => api.GetHealthAsync(ct), ct, about: "its health messages")
                 .ConfigureAwait(false))
             .Read(HealthProjector.Messages);
-
-    /// <summary>Reads the instance's queue counts, one object however long the queue is.</summary>
-    public async Task<WhisparrAnswer<int?>> ReadQueueStatusAsync(CancellationToken ct)
-        => (await GeneratedReadAsync(
-                (WhisparrApi.QueueStatusApi api) => api.GetQueueStatusAsync(ct),
-                ct,
-                about: "the length of its queue")
-                .ConfigureAwait(false))
-            .Read(QueueProjector.CountIn);
 
     /// <summary>
     /// Reads one page of the instance's import history, with each record's own metadata entity.
@@ -155,27 +120,6 @@ internal sealed partial class WhisparrInstance(
             about: "its import history").ConfigureAwait(false);
         return answered.Read(HistoryProjector.PageIn);
     }
-
-    /// <summary>Reads the command <paramref name="commandId"/> names back off the instance.</summary>
-    /// <remarks>
-    /// Establishes that the instance holds the command and nothing about anything being downloaded.
-    /// The identifier comes off the answer to the post rather than from a caller. The value is the
-    /// identifier the answer names. The status a command just posted reports is not read: which value
-    /// that is on a given build is not measured.
-    /// </remarks>
-    public async Task<WhisparrAnswer<int?>> ReadCommandAsync(int commandId, CancellationToken ct)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);
-
-        var answered = await GeneratedReadAsync(
-            (WhisparrApi.CommandApi api) => api.GetCommandByIdAsync(commandId, ct), ct).ConfigureAwait(false);
-        return answered.Read(CommandIdIn);
-    }
-
-    // Null where the answer names no command, which is the instance naming nothing that could be asked
-    // about afterwards.
-    private static int? CommandIdIn(string body)
-        => WhisparrPayloadReader.ObjectIn(body) is { } command ? WhisparrPayloadReader.PositiveId(command) : null;
 
     // No failure of a request is thrown from here: one that brought no whole answer is an answer of its
     // own, logged once through lost. A caller's own cancellation is still thrown.

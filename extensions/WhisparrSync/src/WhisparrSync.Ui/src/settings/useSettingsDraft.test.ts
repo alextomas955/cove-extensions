@@ -33,9 +33,9 @@ import {
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { useSettingsDraft } = await import("./useSettingsDraft");
-const { useRegistration } = await import("./useRegistration");
-const { useFolderAgreement } = await import("./useFolderAgreement");
-const { useSyncLibrary } = await import("./useSyncLibrary");
+const { useRegistration } = await import("./webhook/useRegistration");
+const { useFolderAgreement } = await import("./library-paths/useFolderAgreement");
+const { useSyncLibrary } = await import("./syncing/useSyncLibrary");
 
 // A save that stored everything it sent.
 const SAVED = { kind: "answered", answer: { qualityProfileRefused: false } };

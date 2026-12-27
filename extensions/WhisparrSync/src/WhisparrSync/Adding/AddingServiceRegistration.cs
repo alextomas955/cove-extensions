@@ -9,7 +9,6 @@ internal static class AddingServiceRegistration
     {
         services.AddScoped<AddDefaultsResolver>();
         services.AddScoped<EntityRoot>();
-        services.AddScoped<QualityProfileReader>();
         return services;
     }
 }

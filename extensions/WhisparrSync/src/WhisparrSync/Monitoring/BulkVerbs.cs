@@ -2,6 +2,7 @@ using System.Diagnostics;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
@@ -66,8 +67,37 @@ internal sealed class BulkVerbs(
     private JobUnitOutcome Settle(MonitorRefusalKind refusal)
     {
         RefusedByWhisparr += refusal is MonitorRefusalKind.InstanceRefused ? 1 : 0;
-        return MonitoringBulkJob.UnitOutcomeFor(refusal);
+        return UnitOutcomeFor(refusal);
     }
+
+    // Every member is named, so a refusal kind added without an arm throws rather than arriving
+    // under whichever outcome a fallthrough chose.
+    // A refusal taken before contacting the instance is a skip; only an answer from the instance is
+    // a failure. An instance holding no such entity is the one instance answer that is still a skip,
+    // because nothing was sent that failed. A change the instance did not report is a failure: the
+    // request was accepted, so the entity is not known to be monitored.
+    private static JobUnitOutcome UnitOutcomeFor(MonitorRefusalKind refusal)
+        => refusal switch
+        {
+            MonitorRefusalKind.None => JobUnitOutcome.Succeeded,
+            MonitorRefusalKind.InstanceRefused
+                or MonitorRefusalKind.DidNotReachWhisparr
+                or MonitorRefusalKind.AnswerTooLargeToRead
+                or MonitorRefusalKind.MetadataSourceNotRead
+                or MonitorRefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
+            MonitorRefusalKind.NotConfigured
+                or MonitorRefusalKind.CallerMayNotReachThisEntity
+                or MonitorRefusalKind.NoIdentityInThisNamespace
+                or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
+                or MonitorRefusalKind.NoQualityProfile
+                or MonitorRefusalKind.NoRootFolder
+                or MonitorRefusalKind.NoAgreedRootForThisEntity
+                or MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                or MonitorRefusalKind.ChosenQualityProfileGone
+                or MonitorRefusalKind.InstanceHoldsNoSuchEntity => JobUnitOutcome.Skipped,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
+        };
 
     // An entity the instance does not hold is reported and not sent: the command fails outright on
     // the first id the instance does not hold, so it would cost every other entity its search.

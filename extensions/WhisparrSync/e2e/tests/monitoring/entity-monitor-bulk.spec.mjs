@@ -90,7 +90,6 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
 
   // The two studios, and the linking of their files.
   expect(await followJob(api, jobId, "the bulk monitor job")).toMatchObject({
-    entitiesTotal: 3,
     entitiesApplied: 3,
     entitiesRefused: 0,
     entitiesPassedOver: 0,

@@ -10,9 +10,9 @@ internal sealed partial class WhisparrDouble
 
     public JsonObject MetadataSource { get; } = Captured("PUT config/metadatasource").AsObject();
 
-    public JsonObject Naming { get; private set; } = Parsed("naming").AsObject();
+    public JsonObject Naming { get; private set; } = Captured("GET config/naming").AsObject();
 
-    public JsonObject MediaManagement { get; private set; } = Parsed("media-management").AsObject();
+    public JsonObject MediaManagement { get; private set; } = Captured("GET config/mediamanagement").AsObject();
 
     public JsonObject HostSettings { get; } = Captured("GET config/host").AsObject();
 

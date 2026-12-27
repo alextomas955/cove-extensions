@@ -1,4 +1,5 @@
-using WhisparrSync.Linking;
+using WhisparrSync.Addressing;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 
@@ -49,7 +50,7 @@ internal sealed class ArrivedFiles(
             && TreePathGuard.IsComposedName(PathText.LeafOf(path), file.Identity);
 
     // Null where there is no file to size.
-    internal static long? SizeAt(string path) => ImportPathPort.Probe(path).Size;
+    internal static long? SizeAt(string path) => FilePathPort.Probe(path).Size;
 
     // Same is the item's file made from this arrival, where it holds one. Beside is a path the item
     // already holds, whose folder a new file goes in.

@@ -22,6 +22,27 @@ internal sealed partial class WhisparrDouble
 
     public List<JsonObject> Commands { get; } = [];
 
+    /// <summary>
+    /// Puts a scene on the exclusion list. Whisparr gives the reason "manual" to an entry a person
+    /// made, and names the release date in the ones it makes itself.
+    /// </summary>
+    public JsonObject Excludes(string foreignId, string reason = "manual")
+        => Added(Exclusions, new JsonObject
+        {
+            ["foreignId"] = foreignId,
+            ["movieTitle"] = _known.GetValueOrDefault(foreignId)?.Title ?? "Example Scene",
+            ["type"] = "scene",
+            ["reason"] = reason,
+        });
+
+    /// <summary>Lists a command that names one studio or performer, at the status given.</summary>
+    public JsonObject HoldsCommand(string name, string ids, int id, string status)
+    {
+        var row = Run(new JsonObject { ["name"] = name, [ids] = new JsonArray(id) });
+        row["status"] = status;
+        return row;
+    }
+
     private HttpResponseMessage? Activity(SentRequest sent)
     {
         switch (sent.ToString())

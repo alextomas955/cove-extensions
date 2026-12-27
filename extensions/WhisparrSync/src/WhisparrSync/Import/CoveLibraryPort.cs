@@ -9,6 +9,35 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
+/// <summary>A file row the library holds at one path.</summary>
+/// <remarks>
+/// A null video key is a row no item claims, the state
+/// <see cref="CoveLibraryPort.DetachSupersededFilesAsync"/> leaves behind. Reading it as "the
+/// library holds nothing here" would hand the host's own import a path it already has a row for and
+/// no item to attach it to, which is the one input that import answers by throwing.
+/// </remarks>
+internal sealed record HeldFile(int FileId, int? VideoId);
+
+/// <summary>One file row, where the library keeps its file, and when Cove first added it.</summary>
+/// <remarks>
+/// A rename or a move inside Cove keeps the row, so it keeps the instant and the size too. While a
+/// move runs, the file can be at neither the old path nor the new one.
+/// </remarks>
+internal sealed record HeldName(int FileId, string Path, DateTimeOffset AddedAtUtc, long Size);
+
+/// <summary>What one call to the host's own import produced.</summary>
+/// <remarks>
+/// <c>FileId</c> is the row the call attached to the item, and <c>HeldBefore</c> is the rows the item
+/// held before the call. The host announces the import before the call returns, so another extension
+/// can have renamed the new file already. A row's key does not change then, and its path does.
+/// </remarks>
+internal sealed record LibraryImport(int VideoId)
+{
+    public int? FileId { get; init; }
+
+    public IReadOnlyList<int> HeldBefore { get; init; } = [];
+}
+
 /// <summary>
 /// The files of Cove's own library: what it holds, and what a delivery adds to it or takes off a video.
 /// </summary>

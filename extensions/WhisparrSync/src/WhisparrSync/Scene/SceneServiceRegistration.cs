@@ -9,7 +9,7 @@ internal static class SceneServiceRegistration
     {
         services.AddScoped<SceneReader>();
         services.AddScoped<SceneActions>();
-        services.AddScoped<SceneSelectionJob>();
+        services.AddScoped<SceneBatchJob>();
         return services;
     }
 }

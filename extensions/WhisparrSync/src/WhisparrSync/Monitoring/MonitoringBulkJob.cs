@@ -1,8 +1,14 @@
 using Cove.Core.Auth;
-using Cove.Core.Interfaces;
+using Cove.Plugins;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
+using WhisparrSync.Missing;
+using WhisparrSync.Setup;
+// The SDK declares a job-progress interface of its own, and the one the host's job service hands a
+// work delegate is the core's. An unqualified reference compiles and means the other one.
+using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
@@ -17,10 +23,87 @@ internal sealed record MonitorBulkBatch(
     internal required CovePrincipal? Caller { get; init; }
 }
 
-/// <summary>The bulk monitoring job's id and the line it reports.</summary>
-internal static class MonitoringBulkJob
+/// <summary>Runs one verb on a selection of studios or performers, and links the files of those it monitored.</summary>
+internal sealed class MonitoringBulkJob(
+    SetupRecheck setup,
+    SelectionRun selection,
+    BulkVerbs acting,
+    BulkLinking linking,
+    IExtensionServiceScopeFactory scopes)
 {
     public const string JobId = "monitoring-bulk";
+
+    internal async Task RunAsync(MonitorBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
+    {
+        var (setupRefusal, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+        if (setupRefusal is not null)
+        {
+            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + setupRefusal, progress);
+        }
+
+        var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
+            .ConfigureAwait(false);
+        if (run.Ending is RunEnding.Reached)
+        {
+            await linking.LinkMonitoredAsync(batch.Kind, acting.Target, progress, ct).ConfigureAwait(false);
+        }
+
+        // The instance the run reached, which is null when nothing resolved. With no instance there
+        // are no readings to file.
+        if (acting.Target is not null)
+        {
+            await OutboundRefusalProjector.RecordAsync(scopes, linking.AddressRefusals).ConfigureAwait(false);
+        }
+
+        // Every entity's own unit closed with its monitoring, so the later step has its own.
+        if (batch.Verb is MonitorBulkVerb.Monitor && run.Ending is RunEnding.Reached)
+        {
+            RunReport.ReportLinking(progress, linking.Outcome);
+        }
+
+        new RunReport(
+            SummaryOf(run, batch),
+            linking.StoppedAnswering ? RunEnding.StoppedAnswering : run.Ending)
+        {
+            NothingWorked = run.EveryOneFailed,
+        }.End(progress, ct);
+    }
+
+    private string SummaryOf(SelectionCounts run, MonitorBulkBatch batch)
+    {
+        if (acting.CancelledBehindASearch)
+        {
+            return SummaryCounts.CancelledBehindASearch;
+        }
+
+        var line = CountsLineOf(
+            run,
+            batch.Kind,
+            batch.Verb,
+            acting.AlreadyInThatState,
+            acting.RefusedByWhisparr,
+            linking.NotLinkedBecause is null ? linking.Summary : null);
+        if (linking.NotLinkedBecause is { } refused)
+        {
+            line += " " + LinkAiming.NothingLinkedSentence(linking.MarksListed) + " " + refused;
+        }
+
+        var summary = acting.NotAdded.After(line);
+        if (linking.Marking is { } marked)
+        {
+            summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);
+            if (linking.ListsNotRead
+                && marked.Outcome
+                    is not (MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted))
+            {
+                summary += " Some scene lists could not be read.";
+            }
+        }
+
+        return linking.MarkingRefusal is { } markingRefused
+            ? summary + " " + markingRefused
+            : summary;
+    }
 
     // Counts, never a list: a sentence naming every entity would grow with the selection. The
     // per-entity answers are the run's own units.
@@ -29,7 +112,7 @@ internal static class MonitoringBulkJob
     // a stop while linking is stated on the linking line rather than on the monitor counts.
     // An entity already in the state asked for is not one the run changed, so it is counted apart. Of
     // the failed ones that Whisparr did not refuse, it did not say what it did.
-    internal static string SummaryOf(
+    private static string CountsLineOf(
         SelectionCounts run,
         WhisparrEntityKind kind,
         MonitorBulkVerb verb,
@@ -73,33 +156,4 @@ internal static class MonitoringBulkJob
                 ? " " + LinkSummary.Of(linked)
                 : string.Empty);
     }
-
-    // Every member is named, so a refusal kind added without an arm throws rather than arriving
-    // under whichever outcome a fallthrough chose.
-    // A refusal taken before contacting the instance is a skip; only an answer from the instance is
-    // a failure. An instance holding no such entity is the one instance answer that is still a skip,
-    // because nothing was sent that failed. A change the instance did not report is a failure: the
-    // request was accepted, so the entity is not known to be monitored.
-    internal static JobUnitOutcome UnitOutcomeFor(MonitorRefusalKind refusal)
-        => refusal switch
-        {
-            MonitorRefusalKind.None => JobUnitOutcome.Succeeded,
-            MonitorRefusalKind.InstanceRefused
-                or MonitorRefusalKind.DidNotReachWhisparr
-                or MonitorRefusalKind.AnswerTooLargeToRead
-                or MonitorRefusalKind.MetadataSourceNotRead
-                or MonitorRefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
-            MonitorRefusalKind.NotConfigured
-                or MonitorRefusalKind.CallerMayNotReachThisEntity
-                or MonitorRefusalKind.NoIdentityInThisNamespace
-                or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
-                or MonitorRefusalKind.NoQualityProfile
-                or MonitorRefusalKind.NoRootFolder
-                or MonitorRefusalKind.NoAgreedRootForThisEntity
-                or MonitorRefusalKind.NoRootFolderInThisLibraryPath
-                or MonitorRefusalKind.ChosenQualityProfileGone
-                or MonitorRefusalKind.InstanceHoldsNoSuchEntity => JobUnitOutcome.Skipped,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
-        };
 }

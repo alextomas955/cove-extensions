@@ -4,12 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -18,6 +20,7 @@ using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
+using WhisparrSync.Syncing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -46,12 +49,14 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddAdding();
         services.AddAddressing();
+        services.AddCallback();
         services.AddConnection();
         services.AddIdentity();
         services.AddImport();
         services.AddJobs();
         services.AddLibrary();
         services.AddLinking();
+        services.AddLinkTree();
         services.AddMissing();
         services.AddMonitoring();
         services.AddPaths();
@@ -60,6 +65,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScene();
         services.AddSetup();
         services.AddStoredOptions();
+        services.AddSyncing();
         services.AddWhisparr();
     }
 

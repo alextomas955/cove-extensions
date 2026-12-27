@@ -6,31 +6,14 @@ public sealed class WhisparrBindingTests
 {
     private const string Key = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
 
-    [Fact]
-    public void AnAbsoluteHttpAddressAndAKeyAreCarriedTogether()
-    {
-        var binding = new WhisparrBinding(new Uri("http://whisparr:6969/"), Key);
-
-        Assert.Equal(new Uri("http://whisparr:6969/"), binding.BaseAddress);
-        Assert.Equal(Key, binding.ApiKey);
-    }
-
-    [Fact]
-    public void AnHttpsAddressUnderAPathIsCarriedWithThatPath()
-    {
-        var binding = new WhisparrBinding(new Uri("https://host.example/whisparr"), Key);
-
-        Assert.Equal(new Uri("https://host.example/whisparr"), binding.BaseAddress);
-    }
-
     // Matching what the address reader does: the authority is rebuilt, so credentials a user
-    // embedded cannot travel on the binding.
+    // embedded cannot travel on the binding. The scheme, the port and the path are kept.
     [Fact]
     public void AnAddressCarryingUserInfoDoesNotKeepIt()
     {
-        var binding = new WhisparrBinding(new Uri("http://someone:secret@host.example:6969/"), Key);
+        var binding = new WhisparrBinding(new Uri("https://someone:secret@host.example:6969/whisparr"), Key);
 
-        Assert.Equal(new Uri("http://host.example:6969/"), binding.BaseAddress);
+        Assert.Equal(new Uri("https://host.example:6969/whisparr"), binding.BaseAddress);
         Assert.Equal("", binding.BaseAddress.UserInfo);
     }
 

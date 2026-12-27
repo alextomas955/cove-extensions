@@ -1,9 +1,10 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
+using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// The instance's download queue, read for the scenes a surface shows.
+// The instance's download queue: how long it is, and where the scenes a surface shows stand in it.
 internal sealed partial class WhisparrInstance
 {
     // A surface asks about the scenes it shows, at most one Missing page of them, and a scene
@@ -11,6 +12,15 @@ internal sealed partial class WhisparrInstance
     internal const int QueueRowsRead = 200;
 
     private const string QueuePath = "api/v5/queue";
+
+    /// <summary>Reads the instance's queue counts, one object however long the queue is.</summary>
+    public async Task<WhisparrAnswer<int?>> ReadQueueStatusAsync(CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.QueueStatusApi api) => api.GetQueueStatusAsync(ct),
+                ct,
+                about: "the length of its queue")
+                .ConfigureAwait(false))
+            .Read(QueueProjector.CountIn);
 
     /// <summary>Where each of the scenes <paramref name="sceneIds"/> names stands in the instance's queue.</summary>
     /// <remarks>

@@ -1,6 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Linking;
+using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.TestSupport;
 

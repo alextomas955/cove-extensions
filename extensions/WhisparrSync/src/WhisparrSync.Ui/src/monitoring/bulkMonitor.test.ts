@@ -71,7 +71,7 @@ beforeEach(() => {
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
-  onRoute("GET", jobStatusRoute(), jobStatus("completed", { entitiesTotal: 2 }));
+  onRoute("GET", jobStatusRoute(), jobStatus("completed"));
 });
 
 afterEach(closeSelectionPanel);
@@ -262,7 +262,6 @@ test.each([
 function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {
     ...jobStatus("completed"),
-    entitiesTotal: 2,
     entitiesApplied: 2,
     entitiesRefused: 0,
     entitiesPassedOver: 0,

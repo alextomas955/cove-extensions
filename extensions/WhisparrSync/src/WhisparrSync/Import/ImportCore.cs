@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
@@ -54,7 +55,7 @@ internal sealed class ImportCore(
         // One is the file the delivery named. None and more than one are separate refusals, because a
         // misconfigured root and one absent file are different things to act on.
         var verified = PathCandidateGuard.Verified(
-            [.. reading.Candidates.Select(path => new ProbedCandidate(path, ImportPathPort.Probe(path)))],
+            [.. reading.Candidates.Select(path => new ProbedCandidate(path, FilePathPort.Probe(path)))],
             candidate.ReportedSize);
         if (verified is not [var path])
         {
@@ -215,7 +216,7 @@ internal sealed class ImportCore(
                         Path.GetDirectoryName(name.Path),
                         Path.GetDirectoryName(arrived),
                         FilesystemPaths.PathComparison)
-                    && !ImportPathPort.Probe(name.Path).Exists)
+                    && !FilePathPort.Probe(name.Path).Exists)
                 .Select(name => name.FileId)]
             : [];
 

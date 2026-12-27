@@ -10,13 +10,18 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
+
+/// <summary>The one catalogue scene a route names, under the entity whose tab listed it.</summary>
+/// <remarks>Every member binds by name from the route. The identifier is the provider's, not the
+/// instance's.</remarks>
+internal sealed record MissingSceneRoute(string Kind, int CoveId, string ProviderSceneId);
 
 /// <summary>The routes of one card of the Missing tab.</summary>
 internal sealed class MissingCardEndpoints(

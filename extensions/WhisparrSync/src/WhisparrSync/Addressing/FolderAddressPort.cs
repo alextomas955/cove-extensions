@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;

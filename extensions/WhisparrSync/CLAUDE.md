@@ -106,9 +106,9 @@ Use the generated client package `Whisparr5.Net`.
 ## Where an e2e spec lives
 
 `e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are:
-`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `renaming`, `settings`. `host` is
-the exception: it holds the specs about the host contract. Playwright collects the directory
-recursively, so a new one needs no configuration.
+`monitoring`, `missing`, `scene`, `library`, `syncing`, `linking`, `import`, `renaming`, `settings`.
+`host` is the exception: it holds the specs about the host contract. Playwright collects the
+directory recursively, so a new one needs no configuration.
 
 `e2e/lib/` holds one file per subject, such as `page-steps.mjs`, `job-steps.mjs` and
 `whisparr-instance.mjs`. A spec follows a job of this extension with `followJob`, which checks how the

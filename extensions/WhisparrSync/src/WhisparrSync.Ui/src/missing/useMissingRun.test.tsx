@@ -69,7 +69,6 @@ test.each<[string, BulkJobStatus, string, string]>([
     "left scenes unchanged",
     jobStatus("completed", {
       summary: "1 scene monitored, 2 refused by Whisparr.",
-      entitiesTotal: 3,
       entitiesRefused: 2,
     }),
     "1 scene monitored, 2 refused by Whisparr.",
@@ -92,7 +91,7 @@ test.each<[string, BulkJobStatus, string, string]>([
   ],
   [
     "was cancelled",
-    jobStatus("cancelled", { summary: "1 scene monitored, then cancelled.", entitiesTotal: 3 }),
+    jobStatus("cancelled", { summary: "1 scene monitored, then cancelled." }),
     "1 scene monitored, then cancelled.",
     AMBER,
   ],
@@ -101,7 +100,6 @@ test.each<[string, BulkJobStatus, string, string]>([
     "skipped scenes",
     jobStatus("completed", {
       summary: "Nothing was unmonitored. Whisparr does not have the scene.",
-      entitiesTotal: 1,
       entitiesRefused: 0,
       entitiesPassedOver: 1,
     }),
@@ -138,7 +136,6 @@ test("a search of every ticked scene says that it started, and keeps the ticks",
     "job-status/job-1",
     jobStatus("completed", {
       summary: "Whisparr is searching for 1 scene.",
-      entitiesTotal: 1,
       entitiesApplied: 1,
       entitiesRefused: 0,
       entitiesPassedOver: 0,
@@ -202,7 +199,7 @@ test("a run that changed every ticked scene clears the ticks once it ends", asyn
   await monitorTheSelection(user);
   expect(within(selectionBar()).getByText("1 selected")).toBeDefined();
 
-  ended.resolve(jobStatus("completed", { entitiesTotal: 1, entitiesApplied: 1 }));
+  ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
 
   await waitFor(() => {
     expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull();
@@ -259,7 +256,7 @@ test("a run that ends after its tab closed has the list read again on the next v
   });
 
   unmount();
-  ended.resolve(jobStatus("completed", { entitiesTotal: 1, entitiesApplied: 1 }));
+  ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
   onRoute("GET", MISSING, missingPage({ cards: [NEIGHBOUR], catalogueSize: 1 }));
   await waitFor(() => {
     expect(client.isFetching()).toBe(0);

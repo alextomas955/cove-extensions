@@ -3,12 +3,13 @@ using Cove.Plugins;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
+using WhisparrSync.Addressing;
+using WhisparrSync.Callback;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
@@ -40,6 +41,7 @@ public sealed class CompositionTests
     [InlineData(typeof(SerialGate<ImportWebhook>))]
     [InlineData(typeof(SerialGate<ImportCore>))]
     [InlineData(typeof(SerialGate<SettingChange>))]
+    [InlineData(typeof(SerialGate<OptionsWriter>))]
     [InlineData(typeof(MetadataSourcePort))]
     [InlineData(typeof(ReportedRootCache))]
     [InlineData(typeof(BackstopRefusalTrail))]

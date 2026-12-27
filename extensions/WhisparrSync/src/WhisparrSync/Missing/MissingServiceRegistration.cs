@@ -11,7 +11,6 @@ internal static class MissingServiceRegistration
         // One slot for the last entity's catalogue, shared by every request, so the count beside a
         // tab and the page under it are one read of the instance.
         services.AddSingleton<InstanceCatalogueCache>();
-        services.AddScoped<OwnedScenePort>();
         services.AddScoped<MissingIdentityResolver>();
         services.AddScoped<MissingSetReader>();
         services.AddScoped<MissingPagePlanner>();

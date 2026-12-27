@@ -16,11 +16,7 @@ const SERVER_SOURCE = join(import.meta.dirname, "provider-stub-server.mjs");
 const CAPTURED_PAGE = join(
   import.meta.dirname,
   "..",
-  "..",
-  "src",
-  "WhisparrSync.Tests",
-  "TestSupport",
-  "Fixtures",
+  "fixtures",
   "stashdb-2026-09-scene-page.json",
 );
 

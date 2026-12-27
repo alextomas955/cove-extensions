@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Api;
+using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
@@ -13,6 +14,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
+using WhisparrSync.Syncing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;

@@ -1,7 +1,7 @@
 using Cove.Core.Entities;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;

@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Library;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 

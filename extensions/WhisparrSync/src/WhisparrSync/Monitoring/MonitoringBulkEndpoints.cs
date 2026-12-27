@@ -84,7 +84,7 @@ internal static class MonitoringBulkEndpoints
             : JobQueue.Selected(entityIds.Length, "performer", "performers");
 
         // Exclusive so two batches over overlapping selections do not issue overlapping adds.
-        var jobId = jobs.Enqueue<MonitorSelectionJob>(
+        var jobId = jobs.Enqueue<MonitoringBulkJob>(
             MonitoringBulkJob.JobId,
             $"{rowLabel}, {selected}",
             (job, progress, ct) => job.RunAsync(batch, progress, ct),

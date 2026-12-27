@@ -1,0 +1,327 @@
+{
+  "recordedOn": "2026-09-06",
+  "recordedAgainst": "https://stashdb.org/graphql",
+  "studio": {
+    "id": "39cee498-a9ac-4403-910a-1a0157ad22d8",
+    "name": "Brazzers Exxtra"
+  },
+  "note": "Only the first scene of the page is kept.",
+  "request": {
+    "query": "query MissingPage($input: SceneQueryInput!) {\n  queryScenes(input: $input) {\n    count\n    scenes {\n      id\n      title\n      details\n      release_date\n      studio { id name }\n      performers { performer { id name images { url } } }\n      tags { id name }\n      images { url }\n    }\n  }\n}",
+    "variables": {
+      "input": {
+        "studios": {
+          "value": ["39cee498-a9ac-4403-910a-1a0157ad22d8"],
+          "modifier": "INCLUDES"
+        },
+        "page": 1,
+        "per_page": 40,
+        "sort": "DATE",
+        "direction": "DESC"
+      }
+    }
+  },
+  "response": {
+    "queryScenes": {
+      "count": 3941,
+      "scenes": [
+        {
+          "id": "01a072ae-4d4a-7430-a086-019101c1c7df",
+          "title": "Respiratory Dickstress",
+          "details": "Raissa Bellini is an EMT who shows up to a call where Girthmasterr is having some respiratory issues; he’s really struggling to catch his breath. When Raissa arrives, being the baddie she is, she's got Girthmasterr’s heart racing even more and his dick hard! The more he looks at her big boobs, tight waist, and pretty face, the worse his condition gets! With Raissa to the rescue, applying the sort of pressure he needs, Girthmasterr’s finally feeling good enough to show his appreciation for all her hard work.",
+          "release_date": "2026-09-05",
+          "studio": {
+            "id": "39cee498-a9ac-4403-910a-1a0157ad22d8",
+            "name": "Brazzers Exxtra"
+          },
+          "performers": [
+            {
+              "performer": {
+                "id": "89d25ce7-2a36-4490-b92e-7ecb2843529b",
+                "name": "Girthmasterr",
+                "images": [
+                  {
+                    "url": "https://stashdb.org/images/a6566ad3-62f9-4f9d-a25a-66bb6f7c283e"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/f4ae5694-736b-4b88-984e-3f0d2946dea0"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/8db69393-6cb6-48c5-a819-bf1599366054"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/8a421dc1-80fd-4d74-8774-f03aef33f0b4"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/e922d471-a502-4894-ac1f-57403e0ab468"
+                  }
+                ]
+              }
+            },
+            {
+              "performer": {
+                "id": "a88a6024-d836-489f-a222-fe5cb064eb10",
+                "name": "Raissa Bellini",
+                "images": [
+                  {
+                    "url": "https://stashdb.org/images/815dfbff-f432-4a65-a87e-ad46324de22e"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/4ead3d2d-d92f-480a-90e1-5a2ec189b2cc"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/1a4fccd5-9f5f-4534-b9d5-26d68d2c7013"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/574c0d52-7fd3-44e3-baf0-01bb06c6ec98"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/3b8e43fc-99ea-42b7-bd58-cf5cf5a140c9"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/0859f14f-8d07-4386-8427-dcf4acff40a4"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/7463d5ad-c9cb-4f28-92c5-4746d1d984d7"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/9a1c83dc-232f-4788-904d-8e3ef07842f3"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/a4828e24-3bb0-4f25-88d2-146818fc3004"
+                  },
+                  {
+                    "url": "https://stashdb.org/images/17eceebd-653c-4a6e-b938-afb1a8535d72"
+                  }
+                ]
+              }
+            }
+          ],
+          "tags": [
+            {
+              "id": "163ff47b-ccad-410d-bc33-fe81ecfd232f",
+              "name": "Shaved"
+            },
+            {
+              "id": "1dc5516b-fd1d-49ca-950d-c775614c4fd3",
+              "name": "Innie Pussy"
+            },
+            {
+              "id": "22420af1-d111-4744-888f-c9a5dac15af9",
+              "name": "Australian"
+            },
+            {
+              "id": "22a1b674-758b-46af-96cd-d34d3ef1a3f8",
+              "name": "MILF (30+)"
+            },
+            {
+              "id": "285a6a52-c34a-4654-b000-eccb648ad121",
+              "name": "Nipple Piercing"
+            },
+            {
+              "id": "28af8302-38ed-4b51-901d-b56ae5f464ec",
+              "name": "Cock Worship"
+            },
+            {
+              "id": "2e2ec8e2-b2ae-4da3-9813-7adabe8046b1",
+              "name": "Big Ass"
+            },
+            {
+              "id": "2e87d2e5-482d-4acd-818c-58450e9ed216",
+              "name": "Face Fuck"
+            },
+            {
+              "id": "305acb67-64df-48c5-832a-141087b9a453",
+              "name": "Brown Hair (Male)"
+            },
+            {
+              "id": "3337bdfa-cc34-449f-8019-edba2a225bf5",
+              "name": "Doggy Style"
+            },
+            {
+              "id": "374ca66f-b478-44c9-9d76-40a3896e1d3f",
+              "name": "Vaginal Sex"
+            },
+            {
+              "id": "3782638f-127e-4277-821a-9f85701dfb7f",
+              "name": "Scissoring"
+            },
+            {
+              "id": "3804ddaf-c9c7-4832-b88c-10676966520f",
+              "name": "Facial"
+            },
+            {
+              "id": "3e563733-8a78-424f-a89a-1abaabdd2494",
+              "name": "Titjob"
+            },
+            {
+              "id": "59a4cb62-008f-4f42-b690-45f2b614d3bf",
+              "name": "Slow Mo"
+            },
+            {
+              "id": "5c6f62cf-54da-42db-b4e5-0aa2281526d0",
+              "name": "Stand and Carry"
+            },
+            {
+              "id": "6399c0b4-3273-4efb-b6dc-91b43e201c21",
+              "name": "Brown Hair"
+            },
+            {
+              "id": "6682b430-871f-4d1d-8cf7-b2707ae48689",
+              "name": "Pussy Licking"
+            },
+            {
+              "id": "68cd43bc-3f86-47ad-bc51-19958d9f2186",
+              "name": "Short Hair (Male)"
+            },
+            {
+              "id": "68d140a3-d823-40a1-8647-99b6f45dd9a6",
+              "name": "Standing Doggy Style"
+            },
+            {
+              "id": "696c6da4-0b24-450e-9d9b-055f9258e138",
+              "name": "Straight"
+            },
+            {
+              "id": "6bcbcad9-1e89-433c-b87b-db70ae9dd97f",
+              "name": "Cumshot Clean-up"
+            },
+            {
+              "id": "7133957c-f6e6-4145-a8c7-e91d3d462e23",
+              "name": "Fake Tits"
+            },
+            {
+              "id": "79a29b02-495d-43eb-bde7-e023a26a1421",
+              "name": "Work Fantasies"
+            },
+            {
+              "id": "848fe14d-e912-4c8a-9438-65713fadd875",
+              "name": "Living Room"
+            },
+            {
+              "id": "86783b99-3e60-4be0-909e-d00afe65c9ef",
+              "name": "Blowjob"
+            },
+            {
+              "id": "8fa828d8-8ce0-403d-abae-9a453fd47fd3",
+              "name": "Pussy Fingering"
+            },
+            {
+              "id": "900ec333-2a4d-4a15-a582-5c746776d03a",
+              "name": "Thick Cock"
+            },
+            {
+              "id": "95e70909-1591-405a-bc34-af443604ab95",
+              "name": "Indoors"
+            },
+            {
+              "id": "9a3898aa-27be-401b-8119-dfafaf5aeb35",
+              "name": "Fingering"
+            },
+            {
+              "id": "a15ae36f-d99b-4bc8-9ecc-a24c69727ce3",
+              "name": "Fetish"
+            },
+            {
+              "id": "a15d6c92-b422-4526-9931-03dd1a6f441c",
+              "name": "Athletic Woman"
+            },
+            {
+              "id": "a6bfbec8-fbda-4d1e-8719-15ecf1c46bf9",
+              "name": "Average Male Body"
+            },
+            {
+              "id": "a73b89ad-85fd-49c9-a9a9-c039a4b3a432",
+              "name": "Piledriver"
+            },
+            {
+              "id": "a970fbf4-0e20-4747-b898-fc944053fcdb",
+              "name": "Cumshot"
+            },
+            {
+              "id": "abf6ee13-682f-44d8-b945-8c4a20329034",
+              "name": "Piercing"
+            },
+            {
+              "id": "aeb90916-4d62-4d52-9e6e-de14b8b3c64d",
+              "name": "Deepthroat"
+            },
+            {
+              "id": "af0ebf86-2028-4e3b-8c7b-de6822329d98",
+              "name": "Tit Worship"
+            },
+            {
+              "id": "af8a6579-e598-4ede-a527-99c896aa430a",
+              "name": "Foot Fetish"
+            },
+            {
+              "id": "bc0a4447-8ae8-4605-815e-a175a1345a1f",
+              "name": "Ass Worship"
+            },
+            {
+              "id": "bfef1317-bd95-4f30-b674-5f17390354d7",
+              "name": "Spanking"
+            },
+            {
+              "id": "d0786ad0-359c-493c-ba9e-d4143156c304",
+              "name": "Brown Hair (Female)"
+            },
+            {
+              "id": "d1ca9aea-11d1-42be-9ed2-ed78204a531e",
+              "name": "4K Available"
+            },
+            {
+              "id": "d4db70c2-17bd-4407-8699-e0d0ce8d9c28",
+              "name": "Medium Ass"
+            },
+            {
+              "id": "e29be098-864f-472e-844e-e9131009e68d",
+              "name": "Big Dick"
+            },
+            {
+              "id": "ec272479-c544-4aa8-8fc8-4bf9e05df467",
+              "name": "Handjob"
+            },
+            {
+              "id": "f117f2ae-6ae4-453e-b134-ad44b1dbc484",
+              "name": "Cowgirl"
+            },
+            {
+              "id": "f1f0536b-5ae1-43d4-a07f-7602000f23f7",
+              "name": "Italian"
+            },
+            {
+              "id": "f2969754-e2e4-46c9-bdf7-08cd8cb48f7c",
+              "name": "Big Tits"
+            },
+            {
+              "id": "f3505f08-383c-460c-9ecb-66da377f01db",
+              "name": "Blouse"
+            },
+            {
+              "id": "f75a64fa-a640-42fa-9530-a14044b3efe8",
+              "name": "Gagging"
+            },
+            {
+              "id": "ff522bd8-f047-4222-acb7-dd7710a9d68f",
+              "name": "Hairless Pussy"
+            },
+            {
+              "id": "ff96ead6-52e8-40bb-9a27-fddf4df597d0",
+              "name": "Kissing"
+            },
+            {
+              "id": "ffd2b4c1-aba6-4dca-840c-5408e9289c8e",
+              "name": "Missionary"
+            }
+          ],
+          "images": [
+            {
+              "url": "https://stashdb.org/images/0674fa69-8d49-4b42-a1d6-ea1c0dd1cb3c"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

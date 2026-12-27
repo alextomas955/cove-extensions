@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using WhisparrSync.Addressing;
 using WhisparrSync.Api;
+using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;

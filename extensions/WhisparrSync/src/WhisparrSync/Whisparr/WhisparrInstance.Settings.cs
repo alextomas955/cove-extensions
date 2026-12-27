@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -10,6 +11,32 @@ internal sealed partial class WhisparrInstance
     internal const string NamingPath = "api/v5/config/naming";
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
+
+    /// <summary>Reads which metadata source the instance identifies scenes by.</summary>
+    /// <remarks>
+    /// An instance reads its scenes from exactly one source, and a scene's foreign id is the
+    /// identifier that source issued. The answer says whether that choice is locked: until it is, the
+    /// instance's owner can still change it. A source this product does not read is an answer that
+    /// could not be read.
+    /// </remarks>
+    /// <param name="lost">Asked for the level only where the read brought no answer.</param>
+    /// <param name="ct">Cancels the read.</param>
+    public async Task<WhisparrAnswer<StatedMetadataSource>> ReadMetadataSourceAsync(
+        Func<LogLevel> lost, CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.MetadataSourceApi api) => api.GetConfigMetadatasourceAsync(ct),
+                ct,
+                lost: lost,
+                about: "its metadata source")
+                .ConfigureAwait(false))
+            .Read(WhisparrSettingsProjector.SourceIn);
+
+    /// <summary>Reads whether the instance monitors the new scenes it finds.</summary>
+    public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
+                .ConfigureAwait(false))
+            .Read(WhisparrSettingsProjector.MonitorsNewItems);
 
     /// <summary>Reads whether the instance hard-links the files it imports and renames folders.</summary>
     /// <remarks>

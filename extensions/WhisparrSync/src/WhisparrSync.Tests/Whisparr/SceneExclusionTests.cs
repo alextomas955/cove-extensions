@@ -72,7 +72,7 @@ public sealed class SceneExclusionTests
             host.Whisparr.Excludes($"padding-{at}");
         }
 
-        foreach (var row in recorded.TakeLast(40))
+        foreach (var row in recorded)
         {
             host.Whisparr.Holds(host.Whisparr.Knows(row["foreignId"]!.GetValue<string>(), ExampleLibrary.Studio));
         }

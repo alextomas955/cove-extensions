@@ -24,7 +24,7 @@ import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
 import { SETTINGS_HREF, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
-import { renamingNotice } from "./renamingLogic";
+import { renamingNotice } from "./renaming/renamingLogic";
 import { useNow } from "./useNow";
 import {
   WIDGET_LAST_IMPORT,

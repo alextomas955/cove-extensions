@@ -1,6 +1,5 @@
 using Cove.Plugins;
 using WhisparrSync.Addressing;
-using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
@@ -9,6 +8,10 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
+
+// One scene to hand over. With a file row named, that file alone is linked and imported, in the
+// library path it is in.
+internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId);
 
 /// <summary>Links the files of the scenes a job names.</summary>
 internal sealed class SceneLinking(

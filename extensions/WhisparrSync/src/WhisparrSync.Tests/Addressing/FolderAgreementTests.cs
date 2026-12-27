@@ -1,5 +1,5 @@
 using WhisparrSync.Addressing;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Tests.Addressing;
 
