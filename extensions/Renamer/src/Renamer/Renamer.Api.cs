@@ -51,9 +51,9 @@ public sealed partial class Renamer
     private string OrphanedRulesRoute => RouteBase + "/orphaned-rules";
     private string OptionsRoute => RouteBase + "/options";
 
-    // An early scan wrote one wire row per file to this key. Retained only so InitializeAsync can
-    // delete it; nothing reads it.
-    internal const string LastScanResultKey = "last-scan-result";
+    // Keys that only older versions wrote. The first held one scan row per file, and the other two held
+    // the undo journal before it had its own tables.
+    private static readonly string[] ObsoleteStoreKeys = ["last-scan-result", "revertlog", "journal-schema"];
 
     // The fixed store key the whole-library scan's bounded aggregate lives under. One value, the
     // latest scan's, carrying the run id and owner key the readback matches on.

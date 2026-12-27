@@ -91,8 +91,6 @@ share the names already given out, so two items that would get one name get diff
 - `UndoReplayer.cs` and `UndoStopReason.cs`: put one page of files back, and say why a file stayed.
 - `IRevertJournal.cs` and `CoveRevertJournal.cs`: write and read the journal.
 - `RevertJournalStorage.cs`: the journal's tables and the migration that creates them.
-- `JournalBlobMigration.cs`: moves the journal that 0.3.0 and earlier kept in the extension store into the
-  tables, once.
 
 #### The journal
 

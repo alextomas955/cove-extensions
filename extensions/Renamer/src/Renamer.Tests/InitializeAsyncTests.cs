@@ -8,11 +8,11 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests;
 
-// What a load does to the legacy per-file scan value an early build wrote to the store.
+// What a load does to the values only older versions wrote to the store.
 public sealed class InitializeAsyncTests
 {
-    // The catch that keeps a load completing when the legacy value cannot be deleted.
-    private const int LegacyScanPurgeFailedEvent = 1053;
+    // The catch that keeps a load completing when an obsolete value cannot be deleted.
+    private const int ObsoleteValuePurgeFailedEvent = 1053;
 
     private sealed class ThrowingDeleteStore : IExtensionStore
     {
@@ -34,23 +34,26 @@ public sealed class InitializeAsyncTests
         await ext.InitializeAsync(journalDb.BuildProvider());
     }
 
-    [Fact]
-    public async Task InitializeAsync_WithALegacyScanValue_DeletesIt_WithoutEverReadingIt()
+    [Theory]
+    [InlineData("last-scan-result")]
+    [InlineData("revertlog")]
+    [InlineData("journal-schema")]
+    public async Task InitializeAsync_WithAnObsoleteValue_DeletesIt_WithoutEverReadingIt(string key)
     {
         var store = new FakeStore();
-        await store.SetAsync(Renamer.LastScanResultKey, "[a legacy per-file array]");
+        await store.SetAsync(key, "[an oversized value]");
         store.GetKeys.Clear();
 
         await InitializeWithStoreAsync(store);
 
         // Reading the value to decide whether to delete it is the one operation guaranteed to hurt: the
         // host's bulk read already fails on it, and its own delete materializes the row it removes.
-        Assert.DoesNotContain(Renamer.LastScanResultKey, store.GetKeys);
-        Assert.Null(await store.GetAsync(Renamer.LastScanResultKey));
+        Assert.DoesNotContain(key, store.GetKeys);
+        Assert.Null(await store.GetAsync(key));
     }
 
     [Fact]
-    public async Task InitializeAsync_WithNoLegacyScanValue_CompletesAndWritesNothing()
+    public async Task InitializeAsync_WithNoObsoleteValue_CompletesAndWritesNothing()
     {
         var store = new FakeStore();
         int setsBefore = store.SetCallCount;
@@ -65,12 +68,12 @@ public sealed class InitializeAsyncTests
     {
         var store = new FakeStore();
         await store.SetAsync(Renamer.LastScanSummaryKey, "{\"schemaVersion\":1}");
-        await store.SetAsync(Renamer.LastScanResultKey, "[legacy]");
+        await store.SetAsync("last-scan-result", "[legacy]");
 
         await InitializeWithStoreAsync(store);
 
         Assert.Equal("{\"schemaVersion\":1}", await store.GetAsync(Renamer.LastScanSummaryKey));
-        Assert.Null(await store.GetAsync(Renamer.LastScanResultKey));
+        Assert.Null(await store.GetAsync("last-scan-result"));
     }
 
     [Fact]
@@ -92,7 +95,7 @@ public sealed class InitializeAsyncTests
             ((IStatefulExtension)ext).SetStore(new ThrowingDeleteStore());
             await ext.InitializeAsync(services.BuildServiceProvider());
 
-            Assert.Single(log.Entries, e => e.EventId == LegacyScanPurgeFailedEvent && e.Error is InvalidOperationException);
+            Assert.Single(log.Entries, e => e.EventId == ObsoleteValuePurgeFailedEvent && e.Error is InvalidOperationException);
         }
         finally
         {

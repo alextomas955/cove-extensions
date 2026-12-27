@@ -99,19 +99,8 @@ public sealed partial class Renamer
 
     [LoggerMessage(
         EventId = 1053, Level = LogLevel.Warning,
-        Message = "[Renamer] could not delete the legacy per-file scan result; the settings page may stay unreadable")]
-    private partial void LogLegacyScanPurgeFailed(Exception ex);
-
-    [LoggerMessage(
-        EventId = 1054, Level = LogLevel.Warning,
-        Message = "[Renamer] could not migrate or clear the legacy stored undo journal; the settings page may stay unreadable until the next load retries")]
-    private partial void LogJournalBlobMigrationFailed(Exception ex);
-
-    // Carries a count and nothing else, because the value it read is a list of the user's file paths.
-    [LoggerMessage(
-        EventId = 1064, Level = LogLevel.Information,
-        Message = "[Renamer] undo journal migration: moved {Rows} row(s) out of the legacy stored journal and deleted both legacy keys")]
-    private partial void LogJournalBlobMigrated(int rows);
+        Message = "[Renamer] could not delete a value that an older version stored; the settings page may stay unreadable")]
+    private partial void LogObsoleteValuePurgeFailed(Exception ex);
 
     [LoggerMessage(
         EventId = 1066, Level = LogLevel.Warning,

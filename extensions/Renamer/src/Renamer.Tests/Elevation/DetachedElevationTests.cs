@@ -12,9 +12,6 @@ namespace Renamer.Tests.Elevation;
 
 public sealed class DetachedElevationTests
 {
-    // The hand-written legacy journal header shape: run, opened-at, kind, status.
-    private static readonly DateTime LegacyOpened = new(2026, 8, 3, 10, 0, 0, DateTimeKind.Utc);
-
     [Fact]
     public async Task TheLoadTimeJournalAssertion_RunsEveryCommandAsSystem()
     {
@@ -27,38 +24,8 @@ public sealed class DetachedElevationTests
 
         await ext.InitializeAsync(library.BuildProvider());
 
-        // An empty store leaves both migrations with nothing to do and neither touches the database, so
-        // what this case observes is the reachability assertion's own read.
+        // An empty store leaves the options conversion with nothing to do, so what this case observes is the reachability assertion's own read.
         AssertRanEntirelyAsSystem(library);
-    }
-
-    [Fact]
-    public async Task TheStoredJournalMigration_RunsEveryCommandAsSystem()
-    {
-        await using var library = await LibraryDatabase.CreateAsync();
-        var store = new FakeStore();
-        await store.SetAsync(JournalBlobMigration.SchemaKey, JournalBlobMigration.CurrentSchema);
-        await store.SetAsync(
-            JournalBlobMigration.Key,
-            string.Join("\n", $"#batch|R1|{LegacyOpened.Ticks}|Video|open", "7|70|/lib/a.mkv"));
-
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-
-        library.Principals.Set(CovePrincipal.Anonymous());
-        library.CommandsExecuted.Clear();
-
-        await ext.InitializeAsync(library.BuildProvider());
-
-        AssertRanEntirelyAsSystem(library);
-
-        // Read back after the assertion, because this read runs unelevated and would otherwise be
-        // recorded alongside the load's commands. It is here so the case cannot pass on the migration
-        // having done nothing: the row it moved has to be in the journal table.
-        await using var db = library.NewContext();
-        var migrated = await new CoveRevertJournal(db).ReadUndoTargetAsync();
-        Assert.NotNull(migrated);
-        Assert.Equal("R1", migrated.Value.OperationId);
     }
 
     [Fact]

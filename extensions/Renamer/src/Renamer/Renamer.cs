@@ -63,42 +63,28 @@ public sealed partial class Renamer : FullExtensionBase
         // will.
         await AssertJournalIsReachableAsync(ct);
 
-        // Deleted unconditionally and never read. An early whole-library scan wrote one wire row per
-        // file to this key, reaching hundreds of megabytes on a large library, and Cove's bulk
-        // extension-data read serializes every value an extension owns into one response, so one
-        // oversized value fails every settings read this extension serves. The host exposes no
-        // per-key size probe, so a conditional purge would have to load the string that cannot be
-        // loaded. The replacement aggregate lives under a different key.
+        // Deleted unconditionally and never read. Cove's bulk extension-data read serializes every value
+        // an extension owns into one response, so one oversized value fails every settings read this
+        // extension serves. The host exposes no per-key size probe, so a conditional purge would have to
+        // load the string that cannot be loaded.
         try
         {
-            await Store.DeleteAsync(LastScanResultKey, ct);
+            foreach (var key in ObsoleteStoreKeys)
+            {
+                await Store.DeleteAsync(key, ct);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A load that refuses to complete because the cleanup failed leaves the user worse off
             // than the oversized value does. Cancellation is not a purge failure and propagates.
-            LogLegacyScanPurgeFailed(ex);
-        }
-
-        // An installation upgrading into the table-backed journal still carries its undo under two
-        // legacy store keys, which a code change alone would discard silently. Safe after the
-        // assertion above, since the host applies the schema migration before InitializeAsync on
-        // every load path. Deleting the source keys is the marker, so a second load does nothing.
-        try
-        {
-            await MigrateStoredJournalAsync(ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // An install that refuses to come up because a legacy cleanup failed leaves the user
-            // worse off than the leftover does.
-            LogJournalBlobMigrationFailed(ex);
+            LogObsoleteValuePurgeFailed(ex);
         }
 
         // A stored blob keyed by tag or performer name does not bind to the current model, and the
         // options store answers a bind failure with defaults, so leaving it unconverted shows an
-        // empty settings panel and renames nothing the user configured. Guarded like the journal
-        // work above: every path that could fix a failure is behind a panel this extension serves.
+        // empty settings panel and renames nothing the user configured. Guarded like the cleanup
+        // above: every path that could fix a failure is behind a panel this extension serves.
         try
         {
             await MigrateStoredOptionsAsync(ct);
@@ -259,23 +245,6 @@ public sealed partial class Renamer : FullExtensionBase
                     + "move files with no record of where they came from and no way to undo it. The "
                     + "extension refuses to load rather than rename unjournalled.",
                 ex);
-        }
-    }
-
-    // Moves the legacy stored journal into the journal table exactly once, then clears it.
-    private async Task MigrateStoredJournalAsync(CancellationToken ct)
-    {
-        await using var scope = ScopeFactory.CreateAsyncScope();
-        int moved = await RunAsSystem.RunAsSystemAsync(scope.ServiceProvider, async () =>
-        {
-            var db = scope.ServiceProvider.GetRequiredService<DbContext>();
-            await using var journal = new CoveRevertJournal(db);
-            return await JournalBlobMigration.RunAsync(Store, journal, DateTime.UtcNow, ct);
-        });
-
-        if (moved > 0)
-        {
-            LogJournalBlobMigrated(moved);
         }
     }
 
