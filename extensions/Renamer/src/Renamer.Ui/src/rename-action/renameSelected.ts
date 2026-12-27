@@ -8,6 +8,7 @@ export async function renameSelected(
   _action: unknown,
   payload: ActionPayload,
 ): Promise<HandlerResult> {
+  const opener = document.activeElement;
   const requestBody = {
     entityType: payload.entityType,
     entityIds: payload.entityIds,
@@ -18,12 +19,10 @@ export async function renameSelected(
   const { title, message, willRenameCount } = buildConfirmSummary(response.items, response.summary);
   const renames = willRenameCount > 0;
 
-  const confirmed = await askToConfirm({
-    title,
-    message,
-    confirmLabel: renames ? "Rename" : "Close",
-    destructive: false,
-  });
+  const confirmed = await askToConfirm(
+    { title, message, confirmLabel: renames ? "Rename" : "Close", destructive: false },
+    opener,
+  );
   if (!confirmed || !renames) {
     return { cancelled: true };
   }

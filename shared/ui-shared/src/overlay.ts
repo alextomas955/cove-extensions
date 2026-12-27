@@ -204,14 +204,18 @@ function returnFocusOnceEnabled(opener: Element | null): void {
 }
 
 /**
- * For a bulk-action handler, which has no React tree of its own. Resolves null on cancel.
+ * For a bulk-action handler, which has no React tree of its own. Resolves null on cancel, and when
+ * the browser goes to another page.
+ *
+ * @param opener gets the focus back. A handler that awaits first has to read it before that, because
+ * the disabled button loses the focus.
  *
  * @public
  */
 export function presentOverlay<T>(
   render: (finish: (result: T | null) => void) => ReactElement,
+  opener: Element | null = document.activeElement,
 ): Promise<T | null> {
-  const opener = document.activeElement;
   return new Promise<T | null>((resolve) => {
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -221,11 +225,17 @@ export function presentOverlay<T>(
     function finish(result: T | null) {
       if (settled) return;
       settled = true;
+      window.removeEventListener("popstate", cancel);
       root.unmount();
       container.remove();
       returnFocusOnceEnabled(opener);
       resolve(result);
     }
+
+    function cancel() {
+      finish(null);
+    }
+    window.addEventListener("popstate", cancel);
 
     root.render(render(finish));
   });
