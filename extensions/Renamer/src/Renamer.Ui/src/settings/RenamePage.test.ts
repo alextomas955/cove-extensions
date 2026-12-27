@@ -228,6 +228,40 @@ test.each([
   expect(endpoint.sent).toEqual([]);
 });
 
+// Naming the cause is not enough: without the remedy a user reads the dead Save button as their own
+// mistake and reconfigures the panel, which is the save this refusal exists to stop.
+test("a pending conversion says why saving is off and whose move it is", async () => {
+  answers({ pendingNameMigration: true });
+  const view = await renderPage();
+
+  expect(view.text()).toContain("still stored by name");
+  expect(view.text()).toContain("waiting for a one-time conversion that runs when Cove starts");
+  expect(view.text()).toContain("Saving is disabled until then");
+  expect(view.text()).toContain("Restart Cove, then reload this page.");
+});
+
+test("a pending destination conversion says what unblocks it, which is not a restart alone", async () => {
+  answers({ pendingDestinationMigration: true });
+  const view = await renderPage();
+
+  expect(view.text()).toContain("still stored as plain paths");
+  expect(view.text()).toContain("Saving is disabled until then");
+  // The two halves wait on different things. Telling this user only to restart sends them round the
+  // loop forever, because the conversion has no root to place a folder under until Cove has one.
+  expect(view.text()).toContain("needs at least one library path configured in Cove");
+  expect(view.text()).toContain("then restart Cove and reload this page");
+  // And it must not borrow the other half's diagnosis: nothing here is stored by name.
+  expect(view.text()).not.toContain("still stored by name");
+});
+
+test("a converted install is told none of that", async () => {
+  const view = await renderPage();
+
+  expect(view.text()).not.toContain("Saving is disabled");
+  expect(view.text()).not.toContain("still stored by name");
+  expect(view.text()).not.toContain("still stored as plain paths");
+});
+
 test("a failed save keeps the edit on screen and offers Save again", async () => {
   const view = await renderPage();
 
