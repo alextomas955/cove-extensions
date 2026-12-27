@@ -14,7 +14,6 @@ async function deviceIds(container, paths) {
 
 test("a move onto another filesystem copies, verifies, and removes the source", async ({
   harness,
-  baseUrl,
   api,
   restoredOptions: _restoredOptions,
 }) => {
@@ -29,7 +28,7 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
   // A restart of the container leaves /data2 root-owned with no world write.
   await harness.container.exec(["chown", "cove:cove", "/data2"], { user: "root" });
 
-  const video = await seedVideo({ container: harness.container, baseUrl });
+  const video = await seedVideo(harness);
   const title = `Cross Device ${Date.now()}`;
   const titled = await api.put(`/api/videos/${video.id}`, { Title: title });
   expect(titled.ok, `setting the title returned ${titled.status}: ${titled.text}`).toBe(true);

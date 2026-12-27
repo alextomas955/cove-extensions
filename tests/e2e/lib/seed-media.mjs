@@ -11,71 +11,44 @@ import { dirname, join } from "node:path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = join(__dirname, "fixtures-media");
 
-async function seedFile({ container, baseUrl, token, route, fixtureName, destName, destDir }) {
+async function seedFile(harness, route, fixtureName, { destName, destDir = "/data" } = {}) {
+  const { container, api } = harness;
   const name = destName ?? `${Date.now()}-${randomUUID()}-${fixtureName}`;
-  const hostPath = join(FIXTURES_DIR, fixtureName);
   const containerPath = `${destDir}/${name}`;
 
-  await container.copyFilesToContainer([{ source: hostPath, target: containerPath }]);
+  await container.copyFilesToContainer([
+    { source: join(FIXTURES_DIR, fixtureName), target: containerPath },
+  ]);
   await container.exec(["chown", "cove:cove", containerPath], { user: "root" });
 
-  const res = await fetch(`${baseUrl}/api/${route}/from-file`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ filePath: containerPath }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "<unreadable body>");
-    throw new Error(`seedFile: POST /api/${route}/from-file failed (${res.status}): ${body}`);
+  const created = await api.post(`/api/${route}/from-file`, { filePath: containerPath });
+  if (!created.ok) {
+    throw new Error(
+      `seedFile: POST /api/${route}/from-file failed (${created.status}): ${created.text}`,
+    );
   }
-
-  return res.json();
+  return created.json;
 }
 
 /**
- * Copies fixtures-media/<fixtureName> into the container at <destDir>/<destName> (default /data)
- * and registers it as a video via POST /api/videos/from-file. Returns the created video.
+ * Copies the test video into the harness's Cove at <destDir>/<destName> (default /data) and registers
+ * it via POST /api/videos/from-file. Returns the created video.
  *
- * `token` is required only against an auth-enabled instance (pass `harness.token`); the import
- * route answers 401 there without it.
+ * @param {{container: object, api: object}} harness
+ * @param {{destName?: string, destDir?: string}} [options]
  */
-export async function seedVideo({
-  container,
-  baseUrl,
-  token,
-  fixtureName = "test-video.mp4",
-  destName,
-  destDir = "/data",
-}) {
-  return seedFile({ container, baseUrl, token, route: "videos", fixtureName, destName, destDir });
+export function seedVideo(harness, options) {
+  return seedFile(harness, "videos", "test-video.mp4", options);
 }
 
 /** The image counterpart of {@link seedVideo}, through POST /api/images/from-file. */
-export async function seedImage({
-  container,
-  baseUrl,
-  token,
-  fixtureName = "test-image.png",
-  destName,
-  destDir = "/data",
-}) {
-  return seedFile({ container, baseUrl, token, route: "images", fixtureName, destName, destDir });
+export function seedImage(harness, options) {
+  return seedFile(harness, "images", "test-image.png", options);
 }
 
 /** The text-document counterpart of {@link seedVideo}, through POST /api/texts/from-file. */
-export async function seedText({
-  container,
-  baseUrl,
-  token,
-  fixtureName = "test-text.txt",
-  destName,
-  destDir = "/data",
-}) {
-  return seedFile({ container, baseUrl, token, route: "texts", fixtureName, destName, destDir });
+export function seedText(harness, options) {
+  return seedFile(harness, "texts", "test-text.txt", options);
 }
 
 /**
@@ -90,15 +63,14 @@ export async function seedText({
  * The destination directory is created and both it and the file are handed to the app's own user.
  * Cove reads as `cove`, and a copied file arrives root-owned.
  *
- * @param {{container: import("testcontainers").StartedTestContainer, fixtureName?: string,
- *          destPath: string}} options
+ * @param {{container: import("testcontainers").StartedTestContainer}} harness
+ * @param {{fixtureName?: string, destPath: string}} options
  * @returns {Promise<string>} the container path the file now occupies
  */
-export async function placeVideoUnregistered({
-  container,
-  fixtureName = "test-video.mp4",
-  destPath,
-}) {
+export async function placeVideoUnregistered(
+  { container },
+  { fixtureName = "test-video.mp4", destPath },
+) {
   if (!destPath?.startsWith("/")) {
     throw new Error(
       `placeVideoUnregistered: destPath must be an absolute container path under a Cove library root; got ${JSON.stringify(destPath)}.`,

@@ -23,11 +23,7 @@ test("a stored journal carried by an upgrading install is migrated into the tabl
   await queryDb(harness, EMPTY_JOURNAL);
 
   // A real rename, so the ids, the on-disk move and the recorded old path are the host's own.
-  const video = await seedVideo({
-    container: harness.container,
-    baseUrl: harness.baseUrl,
-    token: harness.token,
-  });
+  const video = await seedVideo(harness);
   const originalPath = video.files[0].path;
 
   // Without a title the "$title" template renders empty and the rename is a no-op, which would

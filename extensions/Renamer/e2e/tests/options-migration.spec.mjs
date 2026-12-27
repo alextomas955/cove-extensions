@@ -14,7 +14,6 @@ import {
   expect,
   pollUntil,
   seedVideo,
-  clientFor,
   storedOptions,
   RENAMER_EXTENSION,
   EXTENSION_ID,
@@ -55,13 +54,13 @@ function field(scope, label) {
 test("a legacy blob stored before the host starts converts at initialize, and the panel renders the surviving rules as entity names", async ({
   page,
   isolatedHarness,
+  api,
 }) => {
   // Two container lifecycles (a boot for the isolated instance, then a full restart on top of it)
   // plus a browser-driven panel run do not fit the project's default per-test budget.
   test.setTimeout(360_000);
 
   const stamp = Date.now();
-  const seedApi = clientFor(isolatedHarness);
 
   const names = {
     tagKeep: `Qzmig Keep Tag ${stamp}`,
@@ -81,7 +80,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
 
   const ids = {};
   for (const key of ["tagKeep", "tagRoute", "tagExclude"]) {
-    const created = await seedApi.post("/api/tags", { name: names[key] });
+    const created = await api.post("/api/tags", { name: names[key] });
     expect(
       created.ok,
       `POST /api/tags "${names[key]}" answered ${created.status}: ${created.text}`,
@@ -89,7 +88,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     ids[key] = created.json.id;
   }
   for (const key of ["performerKeep", "performerBlock"]) {
-    const created = await seedApi.post("/api/performers", { name: names[key] });
+    const created = await api.post("/api/performers", { name: names[key] });
     expect(
       created.ok,
       `POST /api/performers "${names[key]}" answered ${created.status}: ${created.text}`,
@@ -99,7 +98,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   // A performer's identity is the name key paired with the disambiguation key, so the host holds
   // both spellings only because each carries its own disambiguation.
   for (const key of ["caseFirst", "caseSecond"]) {
-    const created = await seedApi.post("/api/performers", {
+    const created = await api.post("/api/performers", {
       name: names[key],
       disambiguation: `${key} ${stamp}`,
     });
@@ -118,12 +117,8 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   // proves the run would have renamed the first.
   const renameSubjects = {};
   for (const key of ["excluded", "control"]) {
-    const video = await seedVideo({
-      container: isolatedHarness.container,
-      baseUrl: isolatedHarness.baseUrl,
-      token: isolatedHarness.token,
-    });
-    const update = await seedApi.put(`/api/videos/${video.id}`, {
+    const video = await seedVideo(isolatedHarness);
+    const update = await api.put(`/api/videos/${video.id}`, {
       Title: `Qzmig ${key} ${stamp}`,
       TagIds: key === "excluded" ? [ids.tagExclude] : [],
     });
@@ -137,7 +132,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     };
   }
   expect(
-    (await seedApi.get(`/api/videos/${renameSubjects.excluded.id}`)).json.tags?.map((t) => t.id),
+    (await api.get(`/api/videos/${renameSubjects.excluded.id}`)).json.tags?.map((t) => t.id),
     "the excluded video must actually carry the tag, or its staying put below proves nothing",
   ).toContain(ids.tagExclude);
 
@@ -162,7 +157,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     TagDestinations: { [names.tagRoute]: "/data/routed" },
   };
   // Single JSON.stringify: the [FromBody] string binder wants exactly one JSON string literal.
-  const seeded = await seedApi.put(
+  const seeded = await api.put(
     `/api/extensions/${EXTENSION_ID}/data/options`,
     JSON.stringify(legacyBlob),
   );
@@ -174,7 +169,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   // The conversion runs at InitializeAsync and nowhere else, so there is no way to reach it while
   // the host stays up.
   await isolatedHarness.restart();
-  const api = clientFor(isolatedHarness);
 
   // Read from the store rather than from the panel: the panel mounts once and would then show the
   // pre-conversion state forever, so a page opened too early would fail for the wrong reason.

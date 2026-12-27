@@ -5,16 +5,13 @@ import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
 test("scan-library aggregates and pages every seeded item without mutating any of them", async ({
   harness,
-  baseUrl,
   api,
 }) => {
   // Distinct, searchable basenames: the search case below needs a fragment that matches exactly one
   // of the two, which a shared `scan-` prefix would not give.
   const stamp = Date.now();
   const names = [`scanalpha-${stamp}.mp4`, `scanbravo-${stamp}.mp4`];
-  const videos = await Promise.all(
-    names.map((destName) => seedVideo({ container: harness.container, baseUrl, destName })),
-  );
+  const videos = await Promise.all(names.map((destName) => seedVideo(harness, { destName })));
   const originalPaths = videos.map((v) => v.files[0].path);
   const seededFileIds = videos.map((v) => v.files[0].id);
 

@@ -17,7 +17,7 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
 }) => {
   // A "$title" template over a titled video guarantees at least one will-change row, so the footer's
   // rename button is enabled and takes part in the Tab order.
-  const video = await seedVideo({ container: harness.container, baseUrl });
+  const video = await seedVideo(harness);
   await api.put(`/api/videos/${video.id}`, { Title: `Dialog A11y ${Date.now()}` });
 
   const settings = new RenamerSettingsPage(page, baseUrl);

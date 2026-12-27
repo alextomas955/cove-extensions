@@ -29,9 +29,7 @@ test(
     const videos = [];
     for (let i = 0; i < SELECTED; i++) {
       videos.push(
-        await seedVideo({
-          container,
-          baseUrl,
+        await seedVideo(harness, {
           destName: `multi-${stamp}-${i}.mp4`,
         }),
       );

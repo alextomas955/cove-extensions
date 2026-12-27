@@ -72,10 +72,7 @@ test(
   "a saved key reaches neither the settings response nor the host's bulk data route, and the callback secret does not reach that route",
   { tag: "@smoke" },
   async ({ authHarness }) => {
-    const owner = createApiClient(
-      () => authHarness.baseUrl,
-      () => authHarness.token,
-    );
+    const owner = authHarness.api;
     const saved = await owner.put(SETTINGS_ROUTE, {
       connection: { address: SAVED_ADDRESS, keyWrite: "replace", apiKey: SAVED_KEY },
     });

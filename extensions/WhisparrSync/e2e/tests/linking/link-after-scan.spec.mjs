@@ -60,8 +60,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   expect(saved.json?.settings.linkAfterScan, `the setting was not saved: ${saved.text}`).toBe(true);
 
   const path = `${COVE_SHARED}/media/incoming/new file 1080p.mp4`;
-  await placeVideoUnregistered({
-    container: isolatedCove.container,
+  await placeVideoUnregistered(isolatedCove, {
     fixtureName: "test-video-1080p.mp4",
     destPath: path,
   });

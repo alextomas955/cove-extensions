@@ -97,7 +97,7 @@ each against its own isolated Cove instance. This is safe because:
   stored settings.
 - A test that uninstalls the extension, or that needs a state no test can put back, provisions a
   fresh, isolated instance **per test** through `isolatedHarnessFixtures` in `lib/fixtures.mjs`. That
-  also points `baseUrl` at the instance, so the `page` fixture opens it.
+  also points `baseUrl` and `api` at the instance, so the `page` fixture opens it.
 
 **Worker count is capped, not left at Playwright's CPU-based default, and CI gets fewer workers
 than local.** Each worker brings up its own Docker Compose stack and a real browser. Every stack a

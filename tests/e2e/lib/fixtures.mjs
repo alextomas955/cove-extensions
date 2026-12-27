@@ -51,17 +51,20 @@ export function isolatedHarnessFixture(extension, env) {
 }
 
 /**
- * The pair a spec usually wants: `isolatedHarness`, and `baseUrl` pointed at that instance.
+ * The set a spec usually wants: `isolatedHarness`, with `baseUrl` and `api` pointed at that instance.
  *
  * `baseUrl` is overridden so the `page` fixture opens and diagnoses this instance. Left on the worker
- * default, `page` would boot the worker's own instance just to navigate to it, and a failure would be
- * reported against a host the test never drove.
+ * default, either one would boot the worker's own instance, and the test would drive or report a host
+ * it did not mean.
  */
 export function isolatedHarnessFixtures(extension, env) {
   return {
     isolatedHarness: isolatedHarnessFixture(extension, env),
     baseUrl: async ({ isolatedHarness }, use) => {
       await use(isolatedHarness.baseUrl);
+    },
+    api: async ({ isolatedHarness }, use) => {
+      await use(isolatedHarness.api);
     },
   };
 }
@@ -172,15 +175,8 @@ export const test = base.extend({
     expect(crashes, "the page raised an uncaught error or an extension crashed").toEqual([]);
   },
 
-  // `baseUrl` is depended on but not read. It is the fixture that installs the extension, so a
-  // client handed out ahead of it would address an instance without the extension.
-  api: async ({ harness, baseUrl: _baseUrl }, use) => {
-    await use(
-      createApiClient(
-        () => harness.baseUrl,
-        () => harness.token,
-      ),
-    );
+  api: async ({ harness }, use) => {
+    await use(harness.api);
   },
 });
 

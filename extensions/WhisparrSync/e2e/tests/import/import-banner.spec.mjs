@@ -74,8 +74,7 @@ test("the banner names a file Cove could not take, and goes once that file is de
   await expect(banner).toContainText("Not found in a library path");
   await expect(banner).toContainText(`${WHISPARR_ROOT}/${tail}`);
 
-  const covePath = await placeVideoUnregistered({
-    container: isolatedCove.container,
+  const covePath = await placeVideoUnregistered(isolatedCove, {
     destPath: `${COVE_ROOT}/${tail}`,
   });
   await deliverFile(await sizeOnDisk(isolatedCove, covePath));

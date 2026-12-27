@@ -152,6 +152,9 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     /** The bootstrapped owner's bearer token. Undefined until `bootstrapOwner()` runs. */
     token: undefined,
 
+    /** A client for this instance as its owner. It follows a restart to the new address and token. */
+    api,
+
     get baseUrl() {
       return `http://${coveContainer.getHost()}:${hostPort}`;
     },

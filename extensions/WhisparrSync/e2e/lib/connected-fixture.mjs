@@ -2,7 +2,6 @@
 // browser and the API client.
 import { randomUUID } from "node:crypto";
 
-import { createApiClient } from "@cove-extensions/e2e";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
@@ -83,10 +82,7 @@ export async function ownFile({
   identity,
 }) {
   const onInstance = instanceMount ?? isolatedCove.sharedPath;
-  const video = await seedVideo({
-    container: isolatedCove.container,
-    baseUrl: isolatedCove.baseUrl,
-    token: isolatedCove.token,
+  const video = await seedVideo(isolatedCove, {
     destDir: `${isolatedCove.sharedPath}${destDir.slice(onInstance.length)}`,
     destName,
   });
@@ -214,14 +210,8 @@ const connectedTest = base.extend({
     await use(isolatedCove.baseUrl);
   },
 
-  // Both read through the handle as getters, for the reason createApiClient documents.
   api: async ({ isolatedCove }, use) => {
-    await use(
-      createApiClient(
-        () => isolatedCove.baseUrl,
-        () => isolatedCove.token,
-      ),
-    );
+    await use(isolatedCove.api);
   },
 
   /**
@@ -269,10 +259,7 @@ const connectedTest = base.extend({
       // The root folder check needs a library file the instance can find under its root. Outside every
       // studio, so no entity owns it.
       if (setupReady && owned === null && instanceMount === null) {
-        await seedVideo({
-          container: isolatedCove.container,
-          baseUrl: isolatedCove.baseUrl,
-          token: isolatedCove.token,
+        await seedVideo(isolatedCove, {
           destDir: isolatedCove.sharedPath,
           destName: `Cove E2E Setup Sample ${run}.mp4`,
         });
@@ -332,11 +319,7 @@ export const test = connectedTest.extend({
   isolatedCove: async ({ isolatedCove, renamer }, use) => {
     if (renamer !== null) {
       await isolatedCove.installExtension(RENAMER_EXTENSION);
-      const api = createApiClient(
-        () => isolatedCove.baseUrl,
-        () => isolatedCove.token,
-      );
-      await switchRenamer(api, renamer);
+      await switchRenamer(isolatedCove.api, renamer);
     }
     await use(isolatedCove);
   },

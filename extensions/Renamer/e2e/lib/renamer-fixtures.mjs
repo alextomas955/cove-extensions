@@ -3,7 +3,7 @@
 //
 // The harness is imported by package name through npm workspaces. A second @playwright/test install
 // under this directory would break Playwright's module singleton, so this must never declare one.
-import { test as baseTest, expect, createApiClient } from "@cove-extensions/e2e";
+import { test as baseTest, expect } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
 
 export const EXTENSION_ID = "com.alextomas955.renamer";
@@ -34,17 +34,6 @@ export const test = baseTest.extend({
 });
 
 export { expect };
-
-/**
- * An API client for a harness that outlives a restart: both the address and the token are read on
- * every call, because a restart re-mints the token and may republish the port.
- */
-export function clientFor(harness) {
-  return createApiClient(
-    () => harness.baseUrl,
-    () => harness.token,
-  );
-}
 
 /**
  * The extension's stored options blob, parsed, or undefined when the key is absent. The blob is the

@@ -18,7 +18,6 @@ import {
   expect,
   pollUntil,
   seedVideo,
-  clientFor,
   queryDb,
   RENAMER_EXTENSION,
   EXTENSION_ID,
@@ -66,13 +65,13 @@ function stemOf(path) {
 test("the host creates the journal on Postgres, undo brings sidecars home, a partial undo retries, and a reinstall still loads", async ({
   page,
   isolatedHarness,
+  api,
 }) => {
   // Several rename/undo rounds and a reinstall against one instance. The default per-test budget
   // covers a single rename.
   test.setTimeout(900_000);
 
   const container = isolatedHarness.container;
-  const api = clientFor(isolatedHarness);
   const stamp = Date.now();
 
   expect(
@@ -104,10 +103,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   await seedCompanion(container, captionPath, "1\n00:00:00,000 --> 00:00:01,000\nundo restore\n");
   await seedCompanion(container, neighbourPath, "<nfo><title>undo restore</title></nfo>\n");
 
-  const primary = await seedVideo({
-    container,
-    baseUrl: isolatedHarness.baseUrl,
-    token: isolatedHarness.token,
+  const primary = await seedVideo(isolatedHarness, {
     destName: primaryName,
   });
   const primaryOriginalPath = primary.files[0].path;
@@ -222,10 +218,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const pairNames = [`undo-restore-a-${stamp}.mp4`, `undo-restore-b-${stamp}.mp4`];
   const pair = [];
   for (const [index, destName] of pairNames.entries()) {
-    const video = await seedVideo({
-      container,
-      baseUrl: isolatedHarness.baseUrl,
-      token: isolatedHarness.token,
+    const video = await seedVideo(isolatedHarness, {
       destName,
     });
     const title = `Undo Restore Pair ${index} ${stamp}`;
@@ -377,10 +370,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   ).toBe(true);
 
   const revenantName = `undo-restore-reinstall-${stamp}.mp4`;
-  const revenant = await seedVideo({
-    container,
-    baseUrl: isolatedHarness.baseUrl,
-    token: isolatedHarness.token,
+  const revenant = await seedVideo(isolatedHarness, {
     destName: revenantName,
   });
   const revenantOriginalPath = revenant.files[0].path;

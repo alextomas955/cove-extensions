@@ -23,7 +23,7 @@ test("enabling Auto-rename on update and editing a title through the UI renames 
   await settingsPage.setFilenameTemplate("$title");
   await settingsPage.save();
 
-  const video = await seedVideo({ container: harness.container, baseUrl });
+  const video = await seedVideo(harness);
   const originalPath = video.files[0].path;
 
   const title = "Auto Rename Test Title";

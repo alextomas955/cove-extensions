@@ -14,7 +14,7 @@ import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 test(
   "renaming two items to the same computed target name auto-suffixes rather than clobbering",
   { tag: "@smoke" },
-  async ({ harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
+  async ({ harness, api, restoredOptions: _restoredOptions }) => {
     const container = harness.container;
 
     // A "$title"-only template makes both items' computed target basename exactly "<title>.mp4",
@@ -25,14 +25,10 @@ test(
     );
     expect(setTemplate.ok).toBe(true);
 
-    const first = await seedVideo({
-      container,
-      baseUrl,
+    const first = await seedVideo(harness, {
       destName: `collision-a-${Date.now()}.mp4`,
     });
-    const second = await seedVideo({
-      container,
-      baseUrl,
+    const second = await seedVideo(harness, {
       destName: `collision-b-${Date.now()}.mp4`,
     });
 
@@ -111,7 +107,6 @@ test(
 // One request runs its items at the same time, which the two separate jobs above never do.
 test("items with one title in one request are all renamed, each to its own number", async ({
   harness,
-  baseUrl,
   api,
   restoredOptions: _restoredOptions,
 }) => {
@@ -126,9 +121,7 @@ test("items with one title in one request are all renamed, each to its own numbe
   const names = [`${title}.mp4`, ...[1, 2, 3, 4, 5].map((n) => `${title} (${n}).mp4`)];
   const videos = [];
   for (const index of names.keys()) {
-    const video = await seedVideo({
-      container,
-      baseUrl,
+    const video = await seedVideo(harness, {
       destName: `same-request-${index}-${Date.now()}.mp4`,
     });
     expect((await api.put(`/api/videos/${video.id}`, { Title: title })).ok).toBe(true);

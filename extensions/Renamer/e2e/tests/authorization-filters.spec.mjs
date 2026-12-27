@@ -50,11 +50,7 @@ const test = base.extend({
         const videoIds = [];
         const fileIds = [];
         for (let i = 0; i < SEEDED_VIDEOS; i++) {
-          const video = await seedVideo({
-            container: harness.container,
-            baseUrl: harness.baseUrl,
-            token: harness.token,
-          });
+          const video = await seedVideo(harness);
           videoIds.push(video.id);
           fileIds.push(video.files[0].id);
         }
@@ -69,7 +65,7 @@ const test = base.extend({
           routeBase: `/api/extensions/${extensionId}`,
           videoIds,
           fileIds,
-          owner: createApiClient(() => harness.baseUrl, harness.token),
+          owner: harness.api,
           restricted: createApiClient(() => harness.baseUrl, restricted.token),
         });
       } finally {
