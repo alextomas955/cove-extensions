@@ -25,8 +25,7 @@ several separable behaviors takes a class per behavior, each named for the type 
 (`OptionsMigrationScanTests`, `OptionsMigrationConvertTests`). A test covering no single production
 type is named for the behavior. So a `--filter-class` pattern built from a filename matches.
 
-Never extract a helper so a test can reach it. That moves the seam rather than testing the thing,
-and it leaves production code shaped by the test. Drive the view, the handler or the endpoint.
+Drive the view, the handler or the endpoint, not a helper extracted for the test.
 
 A UI component test uses React Testing Library and `user-event`. `render` and every `user` action
 run inside `act`, so a test that flushes or polls is working around a missing query, not a timing

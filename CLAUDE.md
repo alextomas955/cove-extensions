@@ -70,7 +70,7 @@ npm test                                           # tests for scripts/
 - Cove source precedence: `-p:CoveSourceMode=source|none` (or `COVE_SOURCE_MODE`), then
   `-p:CoveRepoRoot` (or `COVE_REPO`), then the `../cove` sibling, then NuGet at `CoveSdkVersion`.
   Read the result from `UseLocalCoveSource` and `CoveRepoRootResolved`, not from the switch you set.
-  A build that fell back to NuGet compiles fewer tests and still reports success.
+  An extension project built alone falls back to the published packages with no warning.
 - Every package version lives in `Directory.Packages.props`. `Cove.Sdk` is the exception. Its
   version is `CoveSdkVersion`, read from the `minCoveVersion` in the `extension.json` beside the
   project, falling back to `CoveMinVersion` in `Directory.Build.props`. So an extension compiles
@@ -82,19 +82,14 @@ npm test                                           # tests for scripts/
   at load. `Cove.Sdk.targets` strips them. On the local ProjectReference path the root targets file
   imports it explicitly. Verify the published file set against the catalog's `artifacts` list.
 
-## Extension contract
+## Rules that protect user data
 
-- Implement `IExtension` from `Cove.Plugins`, normally by subclassing `FullExtensionBase`.
-  `extension.json` is the load manifest. Its `entryDll` must equal the built assembly name.
 - Never write to Cove's database directly. Go through the host-provided `DbContext` and
   `SaveChangesAsync`. `CoveContext` and the rest of `Cove.Data` are host internals, not contract.
-- Run work the extension starts by itself as System through `RunAsSystemAsync` in
-  `shared/Cove.Extensions.Shared`. An anonymous principal returns zero rows with no error.
+- Run work the extension starts by itself as System, through `RunInSystemScopeAsync` in
+  `shared/Cove.Extensions.Shared`, or `RunAsSystemAsync` over a scope you already have. An anonymous
+  principal returns zero rows with no error.
 - A job serving a user's request keeps that elevation and authorizes each entity against its caller.
-- A swallowed exception emits exactly one `[LoggerMessage]` line.
-- Cancellation on shutdown classifies as `Cancelled`, never `Failed`.
-- A capability a backend cannot honor is a role interface it does not implement. No `Supports*`
-  probe, no version-mismatch throw.
 
 ## Library size is unbounded
 
@@ -112,59 +107,36 @@ Libraries reach millions of files. Nothing may grow with the library.
 
 ## Before you add code
 
-Ask these in order before writing a job runner, a progress poller, a dialog, a request helper, a
-cache, an authorization check, or a UI component.
-
-1. Does the host provide it? C# reaches Cove's services through DI and `FullExtensionBase`; the UI
-   reaches `@cove/runtime/components` and `@cove/runtime/api`. The per-tier rules in
-   `.claude/rules/` name what each already carries.
-2. Does a library the host already serves provide it? The import map serves
-   `@tanstack/react-query`, externalized in `shared/ui-shared/vite/host-externals.json`, so it costs
-   a bundle nothing. A dependency outside that list ships inside the bundle and needs a stated
-   benefit.
-3. Does it belong in `shared/`? Only with one named responsibility and a second extension that can
-   use it unchanged, now or in work already planned. One caller is not a framework.
-
-## Scope and new abstractions
-
-- A new abstraction says, in the change that adds it, why it exists, what host, library or shared
-  code was considered, and what code it replaces. No answer to the third means it is speculative.
-- No one-line wrapper, no pass-through service, no interface one class implements with no boundary
-  behind it, no helper extracted only so a test can reach it.
-- A structure rule names a kind of module. It does not require that every kind exist. Where a
-  separate store, hook, interface or file makes the code harder to read, keep it in one place.
+- Use what Cove provides, then a library Cove serves, then `shared/`. Read "Check the host first" in
+  `website/docs/contributing/authoring-patterns.md` before you write a job runner, a poller, a dialog,
+  a request helper, a cache, an authorization check or a UI component.
+- When you write one that Cove has, name in a comment there what did not fit. When you raise a
+  `minCoveVersion`, read those comments again and delete each replacement whose reason is gone.
+- Code goes in `shared/` only when it has one responsibility and a second extension can use it
+  unchanged, now or in work already planned.
+- A new abstraction says, in the change that adds it, why it exists, what was considered, and what
+  code it replaces. If it replaces nothing, leave it out.
+- No one-line wrapper, no service that only forwards, no interface with one implementation and no
+  boundary behind it, no helper extracted only so a test can reach it.
 - Do not clean up around a feature. Report an unrelated defect and fix it in its own change.
 
 ## Code shape
 
-- Dependencies point toward models and to shared code, never the other way and never to a sibling
-  feature. `eslint.config.mjs` enforces the sibling rule for UI code.
-  `website/docs/contributing/authoring-patterns.md` carries the responsibilities to place a module
-  by. `.claude/rules/csharp.md` and `.claude/rules/typescript.md` carry the per-tier shape rules.
-- Name folders for what the code does, never for an entity.
-- Repo-level `shared/` is for code every extension can use unchanged. Code shared inside one
-  extension goes in that extension's `common/ui` or `common/lib`, never in `shared/`.
-- An interface member with no production caller is deleted, not kept for symmetry. A seam that only
-  a test double implements is not a boundary.
+- `website/docs/contributing/authoring-patterns.md` has the folders, the file-name suffixes, the wire
+  contract and the frontend rules. `.claude/rules/` has what each language adds.
+- UI: a feature folder imports `common/`, `wire/` and `shared/`, never another feature. ESLint
+  enforces this.
+- C#: a capability may call another capability. A foundation folder, such as contracts, options,
+  identity or diagnostics, never imports a capability. Neither does the client for another service.
 
 ## Wire contract
 
-- Responses are all camelCase, property names and enum values alike. Declare an enum's wire
-  spelling with `[JsonConverter(typeof(CamelCaseStringEnumConverter))]` on the enum type, never on a
-  serializer options object. An options-level converter overrides the attribute.
-- Every response is a projection DTO in a `Contracts/` unit, never an EF entity.
-- Requests bind case-insensitively, so read the casing from the server for each direction. The
-  settings blob an extension persists travels in the PascalCase spelling of its C# record and is
-  absent from the wire document.
-- A test emits `wire/openapi.json` from the shipped endpoint registrations and fails when the
-  committed copy differs. Set `COVE_WIRE_DOC_UPDATE=1` for one test run to rewrite it.
-- `npm run generate:wire` turns that document into the gitignored `src/wire/`: the types, the
-  client, one function per operation and the TanStack Query helpers over them. Consume the types
-  with `import type`, and reach a route through the generated function or query helper.
-- Each UI supplies `src/common/lib/wireClient.ts`, which binds the host's `extensionFetch` into
-  that client. The generator refuses an extension without one, because a client on the global
-  `fetch` answers 401 for every request.
+- Every response is camelCase, property names and enum values alike.
+- The settings blob is stored in the PascalCase spelling of its C# record. Only code that reads the
+  extension store directly, such as an e2e helper, sees PascalCase.
 - Never hand-write a TypeScript wire type. A wrong one type-checks and reads `undefined` at runtime.
+- A test compares `wire/openapi.json` with the shipped routes. Set `COVE_WIRE_DOC_UPDATE=1` for one
+  test run to rewrite it, then run `npm run generate:wire`.
 
 ## Tests
 
@@ -188,11 +160,8 @@ cache, an authorization check, or a UI component.
 
 A change to settings, options, API, or behavior updates `extensions/<Name>/docs/`, its `README.md`,
 its `CHANGELOG.md`, and the matching docs-site page in the same change. A UI change also recaptures
-any screenshot of the screen it altered. How to write them, and how to capture and strip images:
-`.claude/rules/docs-writing.md`.
-
-User docs are for people who run Cove, not developers. Steps and screenshots come first. Edge cases go on
-the extension's troubleshooting page.
+any screenshot of the screen it altered. `website/docs/contributing/writing-docs.md` says how to write
+them and how to capture images.
 
 ## Adding an extension
 

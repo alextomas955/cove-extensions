@@ -5,53 +5,49 @@ paths:
 
 # C#
 
-`.claude/rules/csharp-comments.md` carries the comment rules. This file carries the shape rules.
+Read `website/docs/contributing/authoring-patterns.md` before you add or move a file, a route or a
+wire type. It has the folders, the file-name suffixes and the wire contract. This file has only what
+that page does not.
 
-## Check the host before building infrastructure
+## Host contract
 
-`FullExtensionBase` already provides job definitions, migrations, event handlers, scan
-participation and the extension store. A job runner receives an `IJobProgress` and a
-`CancellationToken`; the progress object carries the sub-task and the unit tallies the host's own
-job view renders, so an extension needs no progress model of its own. Cove's services arrive through
-DI: the host-provided `DbContext`, `IJobService`, and the repositories in `Cove.Core.Interfaces`.
-`EndpointAuthorizationExtensions` carries the endpoint authorization helpers.
-
-Write infrastructure only where the host has none, and say in the code which host capability did not
-fit. Renamer polls its own `job-status` route because the host's job route requires unrestricted
-read, which a scoped account does not have. That is the standard: a named reason, not silence.
-
-## An abstraction needs a boundary
-
-- No one-method service that forwards to another, and no wrapper that adds a name and nothing else.
-- An interface earns its place as a dependency inversion, never as a test seam. Renamer's
-  `IRenamerDataPort` exists because production takes no runtime dependency on `Cove.Core` entities.
-  One implementation with no inversion behind it is a class.
-- A member no production code calls is deleted, not kept for symmetry.
-- Validate at the boundary: request bodies, filesystem paths, responses from another service.
-  Inside, rely on the invariants the boundary established. A guard against a state the framework
-  rules out hides the real failure when one arrives.
+- Implement `IExtension` from `Cove.Plugins`, normally by subclassing `FullExtensionBase`.
+- `extension.json` is the only source of identity, and its `entryDll` must equal the built assembly
+  name. Do not override the base class's identity properties. An override replaces the manifest
+  value with no warning.
+- A job receives an `IJobProgress` that already carries the sub-task and unit counts Cove's job view
+  shows. Write no progress model.
+- A service that takes a scope factory by constructor injection takes `IExtensionServiceScopeFactory`,
+  never `IServiceScopeFactory`. Cove does not track a scope of the second one, and can dispose the
+  container while the work still runs.
 
 ## Endpoints
 
-Every route carries a `.WithName()`. It is the ASP.NET endpoint name and the `operationId` in the
-emitted document at once. Endpoint names must be unique across the host process every installed
-extension shares, so prefix each with the extension's own: `RenamerGetOptions`, never `GetOptions`.
-A generator names its output from the `operationId` and falls back to the method and path without
-one, so a rename is a breaking change to the generated client.
+- Declare a permission gate on every route. Cove lets any signed-in account call a route that declares
+  none, whatever its permissions.
+- The handler checks the principal again. The route and the handler read one shared array of
+  permissions.
+- Cove's middleware enforces the declaration before the handler runs. A test host does not run that
+  middleware, so a route test there reaches only the handler's check.
 
-## Layout
+## Structure
 
-Capability slices at the project root beside the foundation folders (`Api/`, `Contracts/`,
-`Options/`). One rich capability may layer by domain instead, as Renamer's `Engine/`, `Planner/`
-and `Execution/` do. Name a folder for what the code does, never for an entity. A partial class file
-is named for the one thing it holds and holds only that. A job body lives with the work it runs,
-never with the endpoint that enqueues it. The suffix tells the kind: `*Guard` and `*Projector`
-domain, `*Port` infrastructure, `*Contracts` wire.
+- The entry class holds only what Cove calls: service registration, route mapping, the manifest,
+  events and migrations. Handlers, jobs and queries are classes of their own in the folder of their
+  capability.
+- Use a partial class for source-generated members, or to group the host overrides of the entry
+  class. If a partial file would work as a class with its own constructor, make it one.
+- A job body lives with the work it runs, not with the endpoint that enqueues it.
+- Delete a member that no production code calls.
+
+## Failures
+
+- A caught failure ends in one place: a typed answer the caller reports, or exactly one
+  `[LoggerMessage]` line.
+- Work stopped by a shutdown is `Cancelled`, never `Failed`.
 
 ## Simplifying must not drop a guarantee
 
-Collapsing a layer is where the extension contract in the root `CLAUDE.md` gets lost: the System
-principal for self-started work, per-entity authorization against the caller, cancellation
-classified as `Cancelled`, the single log line on a swallowed exception, and the bounded table
-behind a persisted journal. Filesystem safety and the undo path keep their ordering too. Check the
-diff against that list before calling a simplification equivalent.
+Before you call a simplification equivalent, check the diff for each of these: the System principal,
+the check of each entity against the caller, the two rules under "Failures", the bounded table behind
+a journal, and the order of file operations and undo steps.
