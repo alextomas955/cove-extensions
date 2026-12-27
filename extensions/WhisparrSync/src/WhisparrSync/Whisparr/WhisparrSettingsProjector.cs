@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;

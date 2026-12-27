@@ -14,9 +14,10 @@ internal sealed partial class WhisparrSyncHost
     /// Starts <see cref="ExampleLibrary"/> with the setup already read, so what a case finds in
     /// <see cref="WhisparrDouble.Requests"/> is what its own press sent.
     /// </summary>
-    public static async Task<WhisparrSyncHost> StartReadyAsync(bool held, bool monitored = true)
+    public static async Task<WhisparrSyncHost> StartReadyAsync(
+        bool held, bool monitored = true, TimeProvider? clock = null)
     {
-        var host = await ExampleLibrary.StartAsync(held, monitored);
+        var host = await ExampleLibrary.StartAsync(held, monitored, clock);
         await host.HoldSetupAsync();
         return host;
     }

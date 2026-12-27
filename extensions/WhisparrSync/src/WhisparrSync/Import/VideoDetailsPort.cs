@@ -43,8 +43,6 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
     public async Task<Resolved<int?>> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-
         // Narrowed on the identifier in the query and on the endpoint in memory. The endpoint rule
         // is the host's and no provider can translate it; the identifier is what bounds the rows.
         var carriers = await db.Set<VideoRemoteId>()
@@ -78,9 +76,6 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
     public async Task<bool> StampIdentityAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
-        ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-
         var stored = await db.Set<VideoRemoteId>()
             .AsNoTracking()
             .Where(row => row.VideoId == videoId)

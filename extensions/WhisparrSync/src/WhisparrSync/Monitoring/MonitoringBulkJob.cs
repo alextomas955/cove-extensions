@@ -1,11 +1,8 @@
 using Cove.Core.Auth;
-using Cove.Plugins;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Setup;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -28,31 +25,19 @@ internal sealed class MonitoringBulkJob(
     SetupRecheck setup,
     SelectionRun selection,
     BulkVerbs acting,
-    BulkLinking linking,
-    IExtensionServiceScopeFactory scopes)
+    BulkLinking linking)
 {
     public const string JobId = "monitoring-bulk";
 
     internal async Task RunAsync(MonitorBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
-        var (setupRefusal, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (setupRefusal is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + setupRefusal, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
             .ConfigureAwait(false);
         if (run.Ending is RunEnding.Reached)
         {
             await linking.LinkMonitoredAsync(batch.Kind, acting.Target, progress, ct).ConfigureAwait(false);
-        }
-
-        // The instance the run reached, which is null when nothing resolved. With no instance there
-        // are no readings to file.
-        if (acting.Target is not null)
-        {
-            await OutboundRefusalProjector.RecordAsync(scopes, linking.AddressRefusals).ConfigureAwait(false);
         }
 
         // Every entity's own unit closed with its monitoring, so the later step has its own.

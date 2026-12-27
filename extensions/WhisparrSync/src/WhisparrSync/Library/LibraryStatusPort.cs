@@ -45,19 +45,19 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
     // exclusion here would be a fact no instance answered.
     private static LibraryCardReading EntityReading(
         IReadOnlyDictionary<string, WhisparrHeldCard>? held, string foreignId)
-        => new(EntityStateProjector.StateOf(false, HeldStateOf(held, foreignId)));
+        => new(HeldStateOf(held, foreignId));
 
     // An identifier the answer carries no row for is the instance stating it holds none. A read that
     // dropped establishes nothing, and so does a row carrying no monitored flag.
-    private static MissingSceneState HeldStateOf(
+    private static WhisparrEntityState HeldStateOf(
         IReadOnlyDictionary<string, WhisparrHeldCard>? held, string id)
     {
         if (held is null)
         {
-            return MissingSceneState.StatusUnknown;
+            return WhisparrEntityState.StatusUnknown;
         }
 
-        return held.TryGetValue(id, out var card) ? card.State : MissingSceneState.NotAdded;
+        return held.TryGetValue(id, out var card) ? card.State : WhisparrEntityState.NotAdded;
     }
 
     // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
@@ -81,10 +81,12 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
         foreach (var identity in identities)
         {
-            var state = excluded.Value is { } listed
-                ? EntityStateProjector.StateOf(
-                    listed.Contains(identity.RemoteId), HeldStateOf(held, identity.RemoteId))
-                : EntityStateProjector.StateOf(false, MissingSceneState.StatusUnknown);
+            var state = excluded.Value switch
+            {
+                null => WhisparrEntityState.StatusUnknown,
+                { } listed when listed.Contains(identity.RemoteId) => WhisparrEntityState.Excluded,
+                _ => HeldStateOf(held, identity.RemoteId),
+            };
 
             // A scene the answer carries no row for is held by no entry, and by the same answer
             // carries no file either. A read that dropped establishes no file.

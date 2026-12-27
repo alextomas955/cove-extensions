@@ -1,13 +1,11 @@
 using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
-
-/// <summary>One file in a library folder, named, and the identifier its video carries.</summary>
-internal sealed record LibraryFileIdentity(string FileName, string RemoteId);
 
 /// <summary>One identifier the library holds, and the folder it is registered from.</summary>
 /// <remarks>
@@ -21,8 +19,8 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 
 /// <summary>The identifiers the library's own scenes are known by, across the whole library.</summary>
 /// <remarks>
-/// Streamed, never answered as a collection: libraries reach millions of files, so a materialized
-/// answer would grow with the library.
+/// The database projects and de-duplicates the rows, and EF Core holds all of them until the read ends.
+/// A read of the whole library therefore costs memory for one short row per identified scene.
 /// <para>
 /// A video carrying a link only in the other source's namespace is not an identified scene here and
 /// is not answered.
@@ -40,12 +38,9 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 /// </remarks>
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
 // against the assembly its context lives in, and the host registers the context as the base type.
-// The de-duplication and the ordering are the database's and nothing here collects. A set assembled
-// in memory would cost one loaded row per identified scene, so it would grow with the library.
 // The host's context retries failed commands, and EF Core buffers a query's whole result under a
-// retrying strategy, so a streamed read here still holds its projected rows until it ends. Reading the
-// identifiers in pages would sort every one of them again for each page, because the host indexes them by
-// video alone.
+// retrying strategy, so AsAsyncEnumerable holds every projected row. Reading the identifiers in pages
+// would sort every one of them again for each page, because the host indexes them by video alone.
 // The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
 // that a video the host treats as identified carries no identity.
 internal sealed class LibrarySceneIdentityPort(DbContext db)
@@ -82,50 +77,11 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     }
 
     /// <summary>
-    /// The identifier each file directly in <paramref name="coveFolder"/> carries, by file name.
-    /// </summary>
-    /// <remarks>
-    /// One row per identified file in that one folder, so nothing here grows with the library. The
-    /// name rather than the whole path, because a caller pairs these against a listing the instance
-    /// answered for the same folder under its own spelling of it.
-    /// </remarks>
-    public async IAsyncEnumerable<LibraryFileIdentity> FileIdentitiesIn(
-        string coveFolder,
-        MetadataSource source,
-        [EnumeratorCancellation] CancellationToken ct)
-    {
-        var namespaced = IdentityEndpoint.StandardFor(source);
-
-        var carried = db.Set<VideoFile>()
-            .AsNoTracking()
-            .Join(
-                db.Set<Folder>().Where(folder => folder.Path == coveFolder),
-                file => file.ParentFolderId,
-                folder => folder.Id,
-                (file, _) => file)
-            .Join(
-                db.Set<VideoRemoteId>().AsNoTracking(),
-                file => file.VideoId,
-                row => row.VideoId,
-                (file, row) => new { file.Path, row.Endpoint, row.RemoteId })
-            .Distinct()
-            .AsAsyncEnumerable();
-
-        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-            {
-                yield return new LibraryFileIdentity(PathText.LeafOf(row.Path), row.RemoteId);
-            }
-        }
-    }
-
-    /// <summary>
     /// Every file the scene <paramref name="remoteId"/> names holds under
     /// <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, in path order.
     /// </summary>
     /// <remarks>
-    /// One row per file of that one scene, streamed, so nothing here grows with the library. A
+    /// One row per file of that one scene, so nothing here grows with the library. A
     /// scene the library holds several files for answers all of them: they are one scene's files
     /// and belong in one folder.
     /// </remarks>
@@ -167,11 +123,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// under none of them is walked after all of them. A folder under several nested roots is walked
     /// once, under the first of them in that order.
     /// <para>
-    /// Ordered by that and then by folder, so a caller walking this stream
-    /// reaches a folder's identifiers together and knows the folder is finished when the next one
-    /// arrives. A caller that puts the roots its instance can reach first therefore reaches
-    /// something it can act on early. Streamed one row at a time for the reason
-    /// <see cref="SceneIdentities"/> is.
+    /// A caller that puts the roots its instance can reach first therefore reaches something it can act
+    /// on early.
     /// </para>
     /// <para>
     /// An identifier whose files sit in several folders is carried under the first of them in path
@@ -232,8 +185,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
         // The identifiers with no folder first, then the folders by the first root in the order that
         // holds them, then by path. Sorting by one root after another does that, because a root inside an
-        // earlier one holds no folder that the earlier one does not, and is left out. The order of the
-        // paths is the database's collation, so a reader only tests two of them for equality.
+        // earlier one holds no folder that the earlier one does not, and is left out.
         var ordered = placed.OrderBy(row => row.Folder != null);
         foreach (var root in rootOrder.Where((root, at) =>
             !rootOrder.Take(at).Any(earlier => PathText.IsAtOrBelow(root, earlier))))

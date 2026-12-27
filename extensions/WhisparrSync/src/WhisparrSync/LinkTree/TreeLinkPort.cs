@@ -87,8 +87,6 @@ internal static partial class TreeLinkPort
     /// </remarks>
     public static ProbedLink? Identify(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
         try
         {
             return OperatingSystem.IsWindows() ? IdentifyOnWindows(path) : IdentifyOnUnix(path);
@@ -108,9 +106,6 @@ internal static partial class TreeLinkPort
     /// </remarks>
     public static LinkOutcome Link(string existingPath, string newPath, FileRefusalLog refusals)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(existingPath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(newPath);
-
         try
         {
             // Neither platform's call follows a symbolic link, so one given here would get a second
@@ -139,8 +134,6 @@ internal static partial class TreeLinkPort
     /// </remarks>
     public static FolderEnsured EnsureFolder(string path, FileRefusalLog refusals)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
         try
         {
             if (Directory.Exists(path))
@@ -170,11 +163,7 @@ internal static partial class TreeLinkPort
     /// that is not there or cannot be read.
     /// </remarks>
     public static IEnumerable<string> NamesIn(string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
-        return Streamed(() => Directory.EnumerateFileSystemEntries(folder));
-    }
+        => Streamed(() => Directory.EnumerateFileSystemEntries(folder));
 
     /// <summary>The folders directly inside <paramref name="folder"/>.</summary>
     /// <remarks>
@@ -184,11 +173,7 @@ internal static partial class TreeLinkPort
     /// entities has no business with the file.
     /// </remarks>
     public static IEnumerable<string> FoldersIn(string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
-        return Streamed(() => Directory.EnumerateDirectories(folder));
-    }
+        => Streamed(() => Directory.EnumerateDirectories(folder));
 
     /// <summary>Removes the name at <paramref name="path"/>, which must be below <paramref name="treeRoot"/>.</summary>
     /// <remarks>
@@ -233,8 +218,6 @@ internal static partial class TreeLinkPort
     /// </remarks>
     public static bool WriteIgnore(string treeRoot, FileRefusalLog refusals)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
-
         if (TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile)
         {
             return false;

@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -87,23 +88,26 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
     //
     // The library root that Whisparr does not reach is recorded, because the settings page asks for a
     // folder's path, or for a scanned video in it, only where a check or an add needed the folder.
-    private static async Task<Resolved<AddDefaults>> ForRequestAsync(
+    private static Task<Resolved<AddDefaults>> ForRequestAsync(
         IExtensionServiceScopeFactory scopes,
         WhisparrTarget target,
         Func<EntityFiles, IQueryable<VideoFile>> filesOf,
         CancellationToken ct)
-    {
-        var (defaults, notReached) = await RunAsSystem.RunInSystemScopeAsync(
+        => RunAsSystem.RunInSystemScopeAsync(
             scopes,
-            services => services.GetRequiredService<AddDefaultsResolver>().ComposeAsync(
-                target, filesOf(services.GetRequiredService<EntityFiles>()), ct)).ConfigureAwait(false);
-        if (notReached is not null)
-        {
-            await OutboundRefusalProjector.RecordAsync(scopes, [notReached]).ConfigureAwait(false);
-        }
+            async services =>
+            {
+                var (defaults, notReached) = await services.GetRequiredService<AddDefaultsResolver>()
+                    .ComposeAsync(target, filesOf(services.GetRequiredService<EntityFiles>()), ct)
+                    .ConfigureAwait(false);
+                if (notReached is not null)
+                {
+                    await services.GetRequiredService<OutboundRefusals>().RecordAsync([notReached])
+                        .ConfigureAwait(false);
+                }
 
-        return defaults;
-    }
+                return defaults;
+            });
 
     private async Task<(Resolved<AddDefaults> Defaults, FolderAddressRefusal? NotReached)> ComposeAsync(
         WhisparrTarget target, IQueryable<VideoFile> toAdd, CancellationToken ct)

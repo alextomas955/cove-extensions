@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>Answers the Whisparr that the stored connection names. The only maker of a client.</summary>
 /// <remarks>
@@ -17,6 +17,7 @@ internal sealed class WhisparrTargets(
     WhisparrTransport transport,
     MetadataSourcePort sources,
     SetupReadingHold setup,
+    TimeProvider clock,
     ILogger<WhisparrTargets> log)
 {
     private string? _checkedAddress;
@@ -94,7 +95,7 @@ internal sealed class WhisparrTargets(
         return instance;
     }
 
-    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, log);
+    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, clock, log);
 
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAsync(WhisparrInstance instance, CancellationToken ct)
         => sources.ReadAsync(instance, ct);

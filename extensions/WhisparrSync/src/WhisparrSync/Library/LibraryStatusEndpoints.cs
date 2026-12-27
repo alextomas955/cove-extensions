@@ -7,9 +7,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
 
@@ -21,12 +20,7 @@ internal static class LibraryStatusEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/library/{kind}/status",
-            (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets,
-             LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
-                => ReadLibraryStatusAsync(
-                    kind, request, principal, targets, cards, sceneCards, ct))
+        endpoints.MapPost("/library/{kind}/status", ReadLibraryStatusAsync)
             .WithName("WhisparrSyncGetLibraryStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

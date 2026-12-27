@@ -1,7 +1,6 @@
 using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -158,7 +157,7 @@ public sealed class MissingJobTests
 
         Assert.Single(host.Whisparr.Writes);
         AssertEnded(host, progress, JobStatus.Failed, "0 scenes monitored, 1 not confirmed by Whisparr.");
-        Assert.Equal(MissingSceneState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
+        Assert.Equal(WhisparrEntityState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
     }
 
     [Theory]
@@ -214,9 +213,13 @@ public sealed class MissingJobTests
     [InlineData(MissingJobs.Ticked, "monitor", "works")]
     [InlineData(MissingJobs.Ticked, "monitor", "exclusions")]
     [InlineData(MissingJobs.Ticked, "unmonitor", "works")]
+    [InlineData(MissingJobs.Ticked, "search", "works")]
+    [InlineData(MissingJobs.Ticked, "search", "exclusions")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "works")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "exclusions")]
     [InlineData(MissingJobs.Ticked, "monitor", "metadatasource",
+        "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(MissingJobs.Ticked, "search", "metadatasource",
         "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "metadatasource",
         "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
@@ -226,8 +229,8 @@ public sealed class MissingJobTests
         await using var host = await MissingJobs.StartAsync("a");
         host.Whisparr.MetadataSource["locked"] = false;
         await MissingJobs.QueueAsync(host, route, verb, "a", "b");
-        MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
 
         var progress = await host.RunJobsAsync();
 
@@ -288,28 +291,18 @@ public sealed class MissingJobTests
 
     // Whisparr refused none of the scenes it could not be given, so its log has no reason.
     [Theory]
-    [InlineData("new,other", false, false, JobStatus.Failed,
+    [InlineData("new,other", false, JobStatus.Failed,
         "Nothing was monitored. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("a,new", false, false, JobStatus.Completed,
+    [InlineData("a,new", false, JobStatus.Completed,
         "1 scene monitored, 1 not added to Whisparr. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("a,new", false, true, JobStatus.Failed,
+    [InlineData("a,new", true, JobStatus.Failed,
         "Nothing was monitored. 1 scene refused by Whisparr, 1 not added to Whisparr. Whisparr has no quality profile. "
             + "Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("new", true, false, JobStatus.Failed,
-        "Nothing was monitored. Best is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
     public async Task ASceneThatCannotBeAddedIsCountedApartWithTheReason(
-        string ticked, bool chosen, bool refuses, JobStatus status, string line)
+        string ticked, bool refuses, JobStatus status, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
-        if (chosen)
-        {
-            await host.ChooseProfileAsync(id: 99, name: "Best");
-        }
-        else
-        {
-            host.Whisparr.QualityProfiles.Clear();
-        }
-
+        host.Whisparr.QualityProfiles.Clear();
         host.Whisparr.Answering = sent
             => refuses && sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
 
@@ -317,52 +310,6 @@ public sealed class MissingJobTests
 
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Method == HttpMethod.Post);
         AssertEnded(host, progress, status, line);
-    }
-
-    // The job can wait behind another for hours, so what the press checked can have changed.
-    [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor")]
-    [InlineData(MissingJobs.Ticked, "search")]
-    [InlineData(MissingJobs.MonitorAll, "monitor")]
-    public async Task ARunWhoseSetupIsNoLongerFinishedChangesNothingAndSaysWhatToDo(string route, string verb)
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        await MissingJobs.QueueAsync(host, route, verb, "a");
-        host.Whisparr.Notifications.Clear();
-
-        var progress = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        AssertEnded(
-            host,
-            progress,
-            JobStatus.Failed,
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. "
-                + "Finish the setup in Settings → Extensions → Whisparr Sync.");
-    }
-
-    [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor")]
-    [InlineData(MissingJobs.Ticked, "search")]
-    [InlineData(MissingJobs.MonitorAll, "monitor")]
-    public async Task ARunWhoseWhisparrIsReplacedAfterItsChecksSendsNothingToTheOther(string route, string verb)
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        await MissingJobs.QueueAsync(host, route, verb, "a");
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "config/host"))
-            {
-                await host.MoveConnectionAsync("http://elsewhere:6969");
-            }
-        };
-
-        await host.RunJobsAsync();
-
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
-        Assert.Empty(host.Whisparr.Writes);
-        var job = host.Jobs.GetAllJobs().Single();
-        Assert.Equal((JobStatus.Failed, ConnectionChangedException.Reason), (job.Status, job.Error));
     }
 
     // A page can find Whisparr down and hold that for a few seconds, while it is answering again.
@@ -520,25 +467,6 @@ public sealed class MissingJobTests
 
         Assert.Equal(commands, host.Whisparr.Writes.Count);
         AssertEnded(host, progress, JobStatus.Cancelled, line);
-    }
-
-    [Theory]
-    [InlineData("works")]
-    [InlineData("exclusions")]
-    [InlineData("metadatasource", "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
-    public async Task ASearchThatCannotReadItsScenesSendsNoCommandAndFails(
-        string unread, string because = "Cove could not read the list of scenes. Try again.")
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        host.Whisparr.MetadataSource["locked"] = false;
-        await MissingJobs.QueueAsync(host, MissingJobs.Ticked, "search", "a");
-        MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
-
-        var progress = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        AssertEnded(host, progress, JobStatus.Failed, "Nothing was searched. " + because);
     }
 
     // A failed job shows its error, which is the same line unless Whisparr stopped answering.

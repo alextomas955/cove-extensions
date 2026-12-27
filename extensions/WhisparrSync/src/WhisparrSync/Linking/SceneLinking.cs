@@ -1,9 +1,6 @@
-using Cove.Plugins;
-using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
@@ -17,10 +14,8 @@ internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId);
 internal sealed class SceneLinking(
     SetupRecheck setup,
     LinkAiming aiming,
-    ReportedRootPort reportedRoots,
     LibraryCardIdentityPort cards,
-    SceneHandOver scenes,
-    IExtensionServiceScopeFactory scopes)
+    SceneHandOver scenes)
 {
     // Answers why where a setup check failed and nothing was sent, and null otherwise.
     //
@@ -43,11 +38,8 @@ internal sealed class SceneLinking(
         }
 
         var target = await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false);
-        var run = target is null
-            ? new LinkRun()
-            : await LinkEachAsync(target, linking, answered, ct).ConfigureAwait(false);
-
-        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+        var run = await aiming.RunAsync(target, pass => LinkEachAsync(pass, linking, answered, ct), ct)
+            .ConfigureAwait(false);
 
         // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
         // entity's run passes over such scenes, because its scope can leave them out on purpose.
@@ -59,45 +51,33 @@ internal sealed class SceneLinking(
         return null;
     }
 
-    private async Task<LinkRun> LinkEachAsync(
-        LinkTarget target,
+    // Whether Whisparr took a scene's files is read from a tally of that scene alone. The tally counts for
+    // the run also where the scene was stopped.
+    private async Task LinkEachAsync(
+        LinkPass pass,
         IReadOnlyList<SceneToLink> linking,
         Action<SceneToLink, bool> answered,
         CancellationToken ct)
     {
-        if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
-        {
-            return LinkRun.RootsUnread;
-        }
-
-        var total = new LinkTally();
         foreach (var scene in linking)
         {
-            var pass = new LinkPass(target, instanceRoots, new LinkTally());
+            pass.Whisparr.Unanswered.ThrowIfStopped();
+            var ofScene = pass with { Tally = new LinkTally() };
             bool isAnswered;
             try
             {
-                target.Whisparr.Unanswered.ThrowIfStopped();
-                isAnswered = await LinkAsync(pass, scene, ct).ConfigureAwait(false);
+                isAnswered = await LinkAsync(ofScene, scene, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            finally
             {
-                total.Add(pass.Tally.Total);
-                return total.Total with { Ending = RunEnding.Cancelled };
-            }
-            catch (WhisparrStoppedAnsweringException)
-            {
-                return total.Total with { Ending = RunEnding.StoppedAnswering };
+                pass.Tally.Add(ofScene.Tally.Total);
             }
 
-            total.Add(pass.Tally.Total);
             if (isAnswered)
             {
-                answered(scene, pass.Tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
+                answered(scene, ofScene.Tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
             }
         }
-
-        return total.Total;
     }
 
     // False where Whisparr gave no answer that says what it did with the scene. A scene that names no file

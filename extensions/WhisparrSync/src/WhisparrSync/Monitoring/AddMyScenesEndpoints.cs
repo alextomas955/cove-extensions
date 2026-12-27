@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
@@ -19,10 +19,7 @@ internal static class AddMyScenesEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entity/{kind}/{coveId}/add-my-scenes",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             AddMyScenesAimReader aims, EntityJobs jobs, CancellationToken ct)
-                => EnqueueAsync(route, principal, targets, aims, jobs, ct))
+        endpoints.MapPost("/entity/{kind}/{coveId}/add-my-scenes", EnqueueAsync)
             .WithName("WhisparrSyncAddMyScenes")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -33,7 +30,7 @@ internal static class AddMyScenesEndpoints
     // caller holds a request thread for the length of an entity's catalogue.
     private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueAsync(
-            EntityRoute route,
+            [AsParameters] EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             AddMyScenesAimReader aims,

@@ -6,12 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
@@ -20,11 +20,7 @@ internal static class SceneLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/scene/{coveId}/link-file",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneReader scenes, LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
-                => LinkSceneFileAsync(
-                    coveId, principal, targets, scenes, sceneCards, jobs, ct))
+        endpoints.MapPost("/scene/{coveId}/link-file", LinkSceneFileAsync)
             .WithName("WhisparrSyncLinkSceneFile")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();

@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -8,7 +9,7 @@ namespace WhisparrSync.Linking;
 /// A scene Whisparr does not have is never added, so a scope that left it out stays in force. The files
 /// go to the entry by Whisparr's own number for it, never by what Whisparr reads out of a file name.
 /// </remarks>
-internal sealed class SceneHandOver(SceneTreeLinking scenes)
+internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep)
 {
     // Answers null where Whisparr's answers settled the scene, a stated refusal included. Otherwise it
     // names what a later try may get past: the library path where the answer missing was about that
@@ -26,7 +27,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
             return remoteId;
         }
 
-        if (held.State is MissingSceneState.NotAdded)
+        if (held.State is WhisparrEntityState.NotAdded)
         {
             pass.Tally.Add(new LinkRun { ScenesWithoutAnEntry = 1 });
             return null;
@@ -64,6 +65,11 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
             pass.Tally.Add(NotMoved(relocated));
             return relocated.Answer is { NotAnswered: true } ? remoteId : null;
         }
+
+        pass.Tally.Add(new LinkRun
+        {
+            LinksRemoved = sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots),
+        });
 
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;

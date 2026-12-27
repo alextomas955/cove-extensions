@@ -2,7 +2,6 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Identity;
 
@@ -32,13 +31,6 @@ internal sealed class EntityIdentityPort(DbContext db)
     public async Task<Resolved<string>> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
         => (await ResolveEachAsync(kind, [coveId], source, ct).ConfigureAwait(false))[coveId];
-
-    /// <summary>The same in the source <paramref name="target"/> reads, or why that source is not known.</summary>
-    public async Task<Resolved<string>> ResolveAsync(
-        WhisparrEntityKind kind, int coveId, WhisparrTarget target, CancellationToken ct)
-        => target.Source is { } source
-            ? await ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
-            : target.SourceRefusal;
 
     /// <summary>What each of <paramref name="coveIds"/> is known as, by its Cove id, from one query.</summary>
     /// <remarks>

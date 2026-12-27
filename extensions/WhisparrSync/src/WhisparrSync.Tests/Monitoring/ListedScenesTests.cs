@@ -137,10 +137,8 @@ public sealed class ListedScenesTests
                 + "Check that Whisparr is running.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
-        Assert.Equal(
-            (JobStatus.Failed,
-                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
-            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
+        host.AssertFailed(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Import;
 

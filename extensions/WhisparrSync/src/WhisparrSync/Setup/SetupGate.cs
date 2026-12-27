@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 

@@ -1,4 +1,4 @@
-using WhisparrSync.Addressing;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -30,9 +30,6 @@ internal sealed class BulkLinking(
     private readonly List<int> _unmarked = [];
 
     private bool _aimed;
-
-    internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
-        => _tally.Total.AddressRefusals;
 
     // Null where no instance was reached to aim at, which the summary states as an absence
     // rather than as a run that linked nothing.
@@ -69,7 +66,7 @@ internal sealed class BulkLinking(
             || StoppedAnswering
             || _tally.Total.LeftFilesUnlinked
             || ListsNotRead
-            || Marking is { Failed: > 0 };
+            || Marking is { Scenes.Failed: > 0 };
 
     // Some entity was monitored with the scenes the instance already listed left unmonitored.
     internal bool MarksListed => _unmarked.Count > 0;
@@ -160,7 +157,7 @@ internal sealed class BulkLinking(
 
     // One reason is stated beside the sum, so two different ones leave none.
     private static Refusal ReasonFor(MissingBulkRun before, MissingBulkRun run)
-        => (before.NotAdded, run.NotAdded) switch
+        => (before.Scenes[SceneRegistration.NotAdded], run.Scenes[SceneRegistration.NotAdded]) switch
         {
             (0, _) => run.Refusal,
             (_, 0) => before.Refusal,
@@ -186,18 +183,12 @@ internal sealed class BulkLinking(
 
             ListsNotRead |= run.Outcome
                 is MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted;
-            var outcome = run.Ending is RunEnding.Reached
-                ? MissingBulkRunOutcome.Completed
-                : run.Outcome;
             Marking = Marking is { } before
-                ? new MissingBulkRun(
-                    outcome,
-                    before.Marked + run.Marked,
-                    before.AlreadyHeld + run.AlreadyHeld,
-                    before.Refused + run.Refused,
-                    Unanswered: before.Unanswered + run.Unanswered,
-                    NotAdded: before.NotAdded + run.NotAdded,
-                    Refusal: ReasonFor(before, run))
+                ? new MissingBulkRun(MissingBulkRunOutcome.ScenesOffered, ReasonFor(before, run))
+                {
+                    Ending = run.Ending,
+                    Scenes = before.Scenes.Plus(run.Scenes),
+                }
                 : run;
 
             if (run.Ending is not RunEnding.Reached)

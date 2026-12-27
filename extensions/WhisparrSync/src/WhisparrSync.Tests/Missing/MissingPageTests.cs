@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -170,23 +169,6 @@ public sealed class MissingPageTests
 
         Assert.Equal(["a", "c"], IdsOn(page));
         Assert.Equal((2, 1), (page.CatalogueSize, page.ExcludedCount));
-        Assert.Equal(2, await CountAsync(host));
-    }
-
-    // The excluded scenes are back in the list, so the page says that they could not be read.
-    [Fact]
-    public async Task AListWhoseExclusionsWereNotReadIsShownUnderItsOwnRefusal()
-    {
-        await using var host = await StartAsync("a", "b");
-        host.Whisparr.Excludes("b");
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions")
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]")
-            : null;
-
-        var page = await host.MissingPageAsync();
-
-        Assert.Equal(MissingRefusalKind.WhisparrExclusionsNotRead, page.Refusal);
-        Assert.Equal(["a", "b"], IdsOn(page));
         Assert.Equal(2, await CountAsync(host));
     }
 

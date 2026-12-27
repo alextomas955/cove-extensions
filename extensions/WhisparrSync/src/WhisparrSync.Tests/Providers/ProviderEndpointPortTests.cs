@@ -1,5 +1,5 @@
 using Cove.Core.Interfaces;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Providers;
 
 namespace WhisparrSync.Tests.Providers;

@@ -26,6 +26,7 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance(
     WhisparrBinding binding,
     WhisparrTransport transport,
+    TimeProvider clock,
     ILogger log)
 {
     internal WhisparrBinding Binding => binding;

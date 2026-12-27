@@ -1,11 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
@@ -16,7 +14,7 @@ namespace WhisparrSync.Linking;
 /// differently from a click.
 /// </remarks>
 internal sealed class EntityLinking(
-    ReportedRootPort reportedRoots,
+    LinkAiming aiming,
     LibrarySceneIdentityPort library,
     EntityFiles files,
     HeldEntityReader entities,
@@ -27,43 +25,22 @@ internal sealed class EntityLinking(
     // How often Whisparr's command list is read again while it reads an entity's catalogue.
     private static readonly TimeSpan CatalogueReadPoll = TimeSpan.FromSeconds(5);
 
-    // The target is null where no Whisparr is connected any more.
-    internal async Task<LinkRun> RunAsync(
+    internal Task<LinkRun> RunAsync(
         LinkTarget? target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
+        => aiming.RunAsync(target, pass => LinkAsync(pass, entity, progress, ct), ct);
+
+    private async Task LinkAsync(
+        LinkPass pass, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
     {
-        if (target is null)
-        {
-            return new LinkRun();
-        }
+        await WaitForCatalogueReadAsync(pass.Whisparr, entity, progress, ct).ConfigureAwait(false);
+        var anyScene = await HandOverEachAsync(pass, entity, ct).ConfigureAwait(false);
+        pass.Tally.Add(await performers.ListForEntityAsync(entity, pass.Whisparr, ct).ConfigureAwait(false));
 
-        if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
+        if (!anyScene
+            && await files.FilesOf(entity.Kind, entity.CoveId).AnyAsync(ct).ConfigureAwait(false))
         {
-            return LinkRun.RootsUnread;
+            pass.Tally.Add(new LinkRun { NoIdentifiedScene = true });
         }
-
-        var pass = new LinkPass(target, instanceRoots, new LinkTally());
-        try
-        {
-            await WaitForCatalogueReadAsync(target.Whisparr, entity, progress, ct).ConfigureAwait(false);
-            var anyScene = await HandOverEachAsync(pass, entity, ct).ConfigureAwait(false);
-            pass.Tally.Add(await performers.ListForEntityAsync(entity, target.Whisparr, ct).ConfigureAwait(false));
-
-            if (!anyScene
-                && await files.FilesOf(entity.Kind, entity.CoveId).AnyAsync(ct).ConfigureAwait(false))
-            {
-                pass.Tally.Add(new LinkRun { NoIdentifiedScene = true });
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return pass.Tally.Total with { Ending = RunEnding.Cancelled };
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            return pass.Tally.Total with { Ending = RunEnding.StoppedAnswering };
-        }
-
-        return pass.Tally.Total;
     }
 
     // Whether the entity has a scene with an ID and a file.

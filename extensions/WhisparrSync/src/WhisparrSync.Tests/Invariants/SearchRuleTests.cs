@@ -69,7 +69,7 @@ public sealed class SearchRuleTests
         host.Renamer.Install();
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
         {
-            LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = DateTimeOffset.UnixEpoch, FileId = 0 },
+            LinkAfterScan = LinkAfterScanMark.TurnedOnAt(DateTimeOffset.UnixEpoch),
         });
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
         await host.AddFileAsync(

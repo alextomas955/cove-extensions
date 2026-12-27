@@ -30,6 +30,11 @@ internal sealed partial class WhisparrSyncHost
         answered.EnsureSuccessStatusCode();
     }
 
+    /// <summary>The one file the library holds at /arrived/scene.mp4.</summary>
+    public async Task<LibraryFile> ArrivedAsync()
+        => Assert.Single(
+            await FilesAsync(), file => file.Path.EndsWith("/arrived/scene.mp4", StringComparison.Ordinal));
+
     /// <summary>Sends <paramref name="body"/> to the callback route as it is, so a case can see it read.</summary>
     public Task<HttpContext> CallbackAsync(
         Stream body, string? secret, long? declaredLength = null)

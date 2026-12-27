@@ -26,8 +26,9 @@ namespace WhisparrSync.Worker;
 /// </remarks>
 internal sealed class BackgroundWorker(
     IExtensionServiceScopeFactory scopes,
-    ImportFollowUp followUp,
-    DownloadLinkQueue downloads,
+    FollowUpScanCoalescer scan,
+    ArrivedScenes arrived,
+    DownloadsToLink downloads,
     RenamerPresence renamer,
     TimeProvider clock,
     ILogger<BackgroundWorker> log)
@@ -55,7 +56,7 @@ internal sealed class BackgroundWorker(
         {
             // Dropped rather than flushed: a scan started after shutdown has begun reaches a host
             // that is stopping.
-            followUp.Scan.Drop();
+            scan.Drop();
             throw;
         }
     }
@@ -65,7 +66,7 @@ internal sealed class BackgroundWorker(
         // Before the interval gate: the live channel's batch is covered whether or not this wake runs
         // a pass, so the follow-up does not wait for the next pass.
         await StepAsync(() => FollowUpAsync(ct), WhisparrSyncLog.FollowUpFaulted, ct).ConfigureAwait(false);
-        await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
+        await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
         await StepAsync(
             () =>
             {
@@ -126,11 +127,11 @@ internal sealed class BackgroundWorker(
     // no host service and touches no database.
     private async Task FollowUpAsync(CancellationToken ct)
     {
-        if (followUp.Scan.ScanIsDue)
+        if (scan.ScanIsDue)
         {
             await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
-                services => followUp.Scan.FlushIfQuietAsync(services.GetRequiredService<CoveLibraryPort>(), ct))
+                services => scan.FlushIfQuietAsync(services.GetRequiredService<CoveLibraryPort>(), ct))
                 .ConfigureAwait(false);
         }
     }

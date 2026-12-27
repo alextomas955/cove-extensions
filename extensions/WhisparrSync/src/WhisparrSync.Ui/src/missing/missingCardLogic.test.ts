@@ -18,8 +18,8 @@ import type {
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionResult,
-  MissingSceneState,
   SceneRefusalKind,
+  WhisparrEntityState,
 } from "../wire";
 import {
   cardPressLine,
@@ -185,7 +185,7 @@ describe("what is stated beneath the action row", () => {
 });
 
 describe("the state the card draws, and which way its monitor control acts", () => {
-  it.each<[string, MissingSceneState, CardPress | undefined, MissingSceneState, string]>([
+  it.each<[string, WhisparrEntityState, CardPress | undefined, WhisparrEntityState, string]>([
     ["with no press, the page's", "monitored", undefined, "monitored", "unmonitor"],
     [
       "while Monitor waits, what it asks for",

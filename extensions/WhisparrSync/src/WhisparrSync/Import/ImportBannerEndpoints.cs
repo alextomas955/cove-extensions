@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
@@ -22,23 +23,15 @@ internal static class ImportBannerEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(Route,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
-                => ReadImportBannerAsync(principal, options, ct))
+        endpoints.MapGet(Route, ReadImportBannerAsync)
             .WithName("WhisparrSyncGetImportBanner")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost(Route + "/dismiss",
-            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsWriter options,
-             CancellationToken ct)
-                => DismissImportBannerAsync(shown, principal, options, ct))
+        endpoints.MapPost(Route + "/dismiss", DismissImportBannerAsync)
             .WithName("WhisparrSyncDismissImportBanner")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost(Route + "/retry",
-            (ImportRetryRequest request, ICurrentPrincipalAccessor principal,
-             IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => RetryImportAsync(request, principal, scopes, ct))
+        endpoints.MapPost(Route + "/retry", RetryImportAsync)
             .WithName("WhisparrSyncRetryImport")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }

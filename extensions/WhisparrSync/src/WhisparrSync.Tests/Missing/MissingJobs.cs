@@ -40,7 +40,7 @@ internal static class MissingJobs
         var queued = await host.PostAsync<JobEnqueued>(
             $"entity/studio/1/missing/{RouteFor(route, verb)}",
             route == Ticked ? new { providerSceneIds = ticked, verb } : null);
-        Assert.Equal(host.Jobs.GetAllJobs()[^1].Id, queued.JobId);
+        Assert.Equal(host.LastJob.Id, queued.JobId);
         host.Whisparr.Forget();
     }
 
@@ -49,17 +49,6 @@ internal static class MissingJobs
     {
         await QueueAsync(host, route, verb, ticked);
         return await host.RunJobsAsync();
-    }
-
-    /// <summary>What Whisparr answers from the moment the job has checked the setup again.</summary>
-    public static void AnswersAfterTheChecks(WhisparrSyncHost host, Func<SentRequest, HttpResponseMessage?> answer)
-    {
-        var read = false;
-        host.Whisparr.Answering = sent =>
-        {
-            read |= sent.Is(HttpMethod.Get, "config/host");
-            return read ? answer(sent) : null;
-        };
     }
 
     public static bool IsWorks(SentRequest sent) => sent.Route == $"studio/{ExampleLibrary.Studio}/works";

@@ -1,6 +1,7 @@
 using Cove.Core.Interfaces;
+using WhisparrSync.Connection;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
@@ -47,6 +48,25 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         if (NothingWorked)
         {
             throw new InvalidOperationException(Summary);
+        }
+    }
+
+    /// <summary>Does <paramref name="work"/>, and answers how it came to its end.</summary>
+    /// <remarks>What was done before a stop stands, so the caller keeps its counts outside the work.</remarks>
+    internal static async Task<RunEnding> EndingOfAsync(Func<Task> work, CancellationToken ct)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+            return RunEnding.Reached;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return RunEnding.Cancelled;
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return RunEnding.StoppedAnswering;
         }
     }
 

@@ -1,4 +1,4 @@
-using WhisparrSync.Adding;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
@@ -28,7 +28,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         WhisparrTarget target,
         CancellationToken ct)
     {
-        var identity = await identities.ResolveAsync(kind, coveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, kind, coveId, ct)
             .ConfigureAwait(false);
 
         if (identity.Value is not { } foreignId)
@@ -65,7 +65,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         CancellationToken ct)
     {
         var (kind, coveId) = entity;
-        var identity = await identities.ResolveAsync(kind, coveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, kind, coveId, ct)
             .ConfigureAwait(false);
 
         if (identity.Value is not { } foreignId)

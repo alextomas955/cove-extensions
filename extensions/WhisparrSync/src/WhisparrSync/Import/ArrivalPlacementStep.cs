@@ -48,7 +48,6 @@ internal static class ArrivalPlacementStep
     /// <paramref name="heldByTheItem"/> is a file of the item this delivery names, null where it has none.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
     internal static string? Place(
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
@@ -56,8 +55,6 @@ internal static class ArrivalPlacementStep
         FileRefusalLog refusals,
         CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
-
         if (TreePathGuard.RootOfTreeHolding(arrivalPath, coveRoots) is not { } coveRoot)
         {
             return arrivalPath;

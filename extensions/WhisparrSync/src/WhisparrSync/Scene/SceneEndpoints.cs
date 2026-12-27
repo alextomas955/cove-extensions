@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
@@ -18,11 +19,7 @@ internal static class SceneEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/scene/{coveId}",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneReader scenes, LibraryCardIdentityPort sceneCards, CancellationToken ct)
-                => SceneDetailAsync(
-                    coveId, principal, targets, scenes, sceneCards, ct))
+        endpoints.MapGet("/scene/{coveId}", SceneDetailAsync)
             .WithName("WhisparrSyncGetSceneDetail")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 

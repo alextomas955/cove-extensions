@@ -17,9 +17,7 @@ internal static class SceneBatchEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/scenes/batch",
-            (SceneBatchRequest request, ICurrentPrincipalAccessor principal, JobQueue jobs)
-                => EnqueueSceneBatch(request, principal, jobs))
+        endpoints.MapPost("/scenes/batch", EnqueueSceneBatch)
             .WithName("WhisparrSyncSceneBatch")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();

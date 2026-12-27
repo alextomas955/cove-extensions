@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
@@ -19,11 +19,7 @@ internal static class EntityLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entity/{kind}/{coveId}/link-files",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
-             EntityJobs jobs, CancellationToken ct)
-                => LinkEntityFilesAsync(
-                    route, principal, targets, identities, jobs, ct))
+        endpoints.MapPost("/entity/{kind}/{coveId}/link-files", LinkEntityFilesAsync)
             .WithName("WhisparrSyncLinkFiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -35,7 +31,7 @@ internal static class EntityLinkEndpoints
     // an entity's folder set.
     private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest, ForbiddenProblem>>
         LinkEntityFilesAsync(
-            EntityRoute route,
+            [AsParameters] EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             EntityIdentityPort identities,
@@ -59,7 +55,7 @@ internal static class EntityLinkEndpoints
             return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
         }
 
-        var identity = await identities.ResolveAsync(entityKind, coveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, entityKind, coveId, ct)
             .ConfigureAwait(false);
         if (identity.Value is null)
         {

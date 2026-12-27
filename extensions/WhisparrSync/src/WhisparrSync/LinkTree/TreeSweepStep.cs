@@ -20,9 +20,11 @@ internal sealed record TreeSweep(
             NotComposedHere + other.NotComposedHere);
 }
 
-/// <summary>Takes back the links in the folders for links whose library files are gone.</summary>
+/// <summary>
+/// Takes back the links in the folders for links whose library files are gone, or are linked elsewhere now.
+/// </summary>
 /// <remarks>
-/// Its own pass over the folders on disk, apart from the one that builds them. The library no longer names
+/// The first is its own pass over the folders on disk, apart from the one that builds them. The library no longer names
 /// a scene whose last file was deleted, and that is the case a removal is for.
 /// <para>
 /// It reads one name, decides it and forgets it. Whether the library still has the file is the count of
@@ -54,6 +56,52 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         return swept;
     }
 
+    /// <summary>
+    /// Takes back the links to the files of one scene that are left in its folder under another library
+    /// path of the same drive, and answers how many.
+    /// </summary>
+    /// <remarks>
+    /// A file that moved there has a link in <paramref name="entityFolder"/> too, and the pass over the
+    /// trees keeps each of two links for the other. Only for a scene that Whisparr records at
+    /// <paramref name="entityFolder"/>: until it does, its record of a file can name the old link.
+    /// </remarks>
+    internal int SweepLeftBehind(string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
+    {
+        var removed = 0;
+        HashSet<FileIdentity>? linkedNow = null;
+        foreach (var coveRoot in coveRoots)
+        {
+            if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
+                || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } oldFolder
+                || string.Equals(oldFolder, entityFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            foreach (var name in TreeLinkPort.NamesIn(oldFolder))
+            {
+                if (PathText.CandidateUnder(oldFolder, name) is { } namePath
+                    && TreeLinkRemovalGuard.IsLeftBehind(
+                        oldFolder, namePath, TreeLinkPort.Identify(namePath), linkedNow ??= LinkedIn(entityFolder))
+                    && TreeLinkPort.Remove(treeRoot, namePath, refusals))
+                {
+                    removed++;
+                }
+            }
+        }
+
+        return removed;
+    }
+
+    private static HashSet<FileIdentity> LinkedIn(string entityFolder)
+        => [.. TreeLinkPort.NamesIn(entityFolder)
+            .Select(name => PathText.CandidateUnder(entityFolder, name) is { } path
+                && TreeLinkPort.Identify(path) is { } file
+                && TreePathGuard.IsComposedName(name, file.Identity)
+                    ? file.Identity
+                    : (FileIdentity?)null)
+            .OfType<FileIdentity>()];
+
     // Every folder in one tree, including the ones this product did not make: the instance imports
     // into a folder of its own naming, and the check leaves every name in one of those
     // where it is.
@@ -73,9 +121,9 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         return swept;
     }
 
-    // Every removal this extension issues is here, behind TreeLinkRemovalGuard, and each one
-    // happens inside a pass that goes on to report what it did, so there is no state in which names
-    // went and nothing said so.
+    // Every link this extension takes back is taken back in this class, behind TreeLinkRemovalGuard, and
+    // inside a pass that goes on to report what it did, so there is no state in which names went and
+    // nothing said so.
     private TreeSweep SweptFolder(
         string treeRoot,
         string entityFolder,

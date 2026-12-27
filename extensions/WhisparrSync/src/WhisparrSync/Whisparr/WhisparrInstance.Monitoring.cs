@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -51,10 +50,10 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct), ct),
+                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, clock.GetUtcNow()), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct), ct),
+                    WhisparrBodyProjector.AddPerformer(foreignId, tracksOnly: false, defaults), ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false)).Read(EntityIdIn);
 
@@ -112,7 +111,7 @@ internal sealed partial class WhisparrInstance
         int entityId, MonitorScope scope, CancellationToken ct)
         => await GeneratedSendAsync(
             (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.MonitorStudioAt(entityId, scope, DateTimeOffset.UtcNow), ct), ct)
+                WhisparrBodyProjector.MonitorStudioAt(entityId, scope, clock.GetUtcNow()), ct), ct)
             .ConfigureAwait(false);
 
     /// <summary>Sets the monitor scope on the studio <paramref name="entityId"/> names.</summary>
@@ -124,7 +123,7 @@ internal sealed partial class WhisparrInstance
         int entityId, MonitorScope scope, CancellationToken ct)
         => await GeneratedSendAsync(
             (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.WithScope(entityId, scope, DateTimeOffset.UtcNow), ct), ct)
+                WhisparrBodyProjector.WithScope(entityId, scope, clock.GetUtcNow()), ct), ct)
             .ConfigureAwait(false);
 
     /// <summary>
@@ -147,10 +146,10 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct), ct, about: TrackingAdd),
+                    WhisparrBodyProjector.AddStudio(foreignId, scope: null, defaults, clock.GetUtcNow()), ct), ct, about: TrackingAdd),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct), ct, about: TrackingAdd),
+                    WhisparrBodyProjector.AddPerformer(foreignId, tracksOnly: true, defaults), ct), ct, about: TrackingAdd),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false)).Read(EntityIdIn);
 

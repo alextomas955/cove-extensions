@@ -9,17 +9,14 @@ using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>The route that reads Whisparr's queue and history.</summary>
 internal static class ActivityEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/activity",
-            (ICurrentPrincipalAccessor principal, OptionsStore options, WhisparrTargets targets,
-             CancellationToken ct)
-                => ReadActivityAsync(principal, options, targets, ct))
+        endpoints.MapGet("/activity", ReadActivityAsync)
             .WithName("WhisparrSyncGetActivity")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

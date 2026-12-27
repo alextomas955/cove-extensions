@@ -1,9 +1,11 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Jobs;
-using WhisparrSync.Options;
-using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
+
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
@@ -15,20 +17,18 @@ internal sealed class SyncLibraryJob(
     SyncLibraryAiming aiming,
     SyncLibraryWalk walk,
     SyncCount count,
+    OutboundRefusals refusals,
     IExtensionServiceScopeFactory scopes)
 {
     internal const string JobId = "sync-library";
 
     internal async Task RunAsync(bool alsoMonitor, CoreJobProgress progress, CancellationToken ct)
     {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var aim = await aiming.AimAsync(alsoMonitor, checkedAddress, progress, ct).ConfigureAwait(false);
         var run = await walk.RunAsync(aim, progress, ct).ConfigureAwait(false);
+        await refusals.RecordAsync(run.Linked.AddressRefusals).ConfigureAwait(false);
 
         try
         {
@@ -46,7 +46,8 @@ internal sealed class SyncLibraryJob(
         if (run.EverySceneFailed)
         {
             // The linking part of the summary holds the reason a scene was not added.
-            throw new InvalidOperationException(run.Scenes.NotAdded > 0 ? run.Summary : run.ScenesSummary);
+            throw new InvalidOperationException(
+                run.Scenes[SceneRegistration.NotAdded] > 0 ? run.Summary : run.ScenesSummary);
         }
     }
 

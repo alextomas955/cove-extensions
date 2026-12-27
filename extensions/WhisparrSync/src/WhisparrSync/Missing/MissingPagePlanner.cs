@@ -13,9 +13,10 @@ internal sealed class MissingPagePlanner(
     LibrarySceneIdentityPort library,
     InstanceCatalogueCache cache)
 {
-    // The source holds every caller to a number of requests a minute and each cover is one request,
-    // so a page past this many bare cards leaves the rest of them without a cover.
-    private const int MaxCoverReads = 40;
+    // Each cover is one request, and ThePornDB takes few in a short time. With the two that the count
+    // takes, this many go out together, and more would keep the reader waiting for the page. The bare
+    // cards past it show no cover.
+    private const int MaxCoverReads = 16;
 
     internal async Task<MissingPageView> PlanAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
@@ -104,7 +105,7 @@ internal sealed class MissingPagePlanner(
     }
 
     // A card the instance named no cover for takes the source's own picture. The shared pacer holds
-    // the minute's total. A source holding no cover role leaves the list as composed.
+    // them to the source's limits. A source holding no cover role leaves the list as composed.
     private static async Task FillCoversAsync(
         List<MissingCard> cards, IProviderCatalogue catalogue, CancellationToken ct)
     {
@@ -148,7 +149,7 @@ internal sealed class MissingPagePlanner(
             scene.Description,
             [.. scene.Performers.Select(
                 performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
-            scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
+            scene.Monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

@@ -13,11 +13,11 @@ public sealed class MissingSceneActionTests
     private const string Scene = ExampleLibrary.OtherScene;
 
     [Theory]
-    [InlineData("studio", "monitor", MissingSceneState.Monitored)]
-    [InlineData("studio", "unmonitor", MissingSceneState.Unmonitored)]
-    [InlineData("performer", "monitor", MissingSceneState.Monitored)]
+    [InlineData("studio", "monitor", WhisparrEntityState.Monitored)]
+    [InlineData("studio", "unmonitor", WhisparrEntityState.Unmonitored)]
+    [InlineData("performer", "monitor", WhisparrEntityState.Monitored)]
     public async Task ASceneWhisparrHasIsChangedInItsOwnRowAndNothingElseIsWritten(
-        string kind, string verb, MissingSceneState expected)
+        string kind, string verb, WhisparrEntityState expected)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: verb == "unmonitor");
 
@@ -53,7 +53,7 @@ public sealed class MissingSceneActionTests
 
         var result = await ActAsync(host, "monitor");
 
-        Assert.Equal(new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
+        Assert.Equal(new MissingSceneActionResult(WhisparrEntityState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
         var added = Assert.Single(host.Whisparr.Writes);
         Assert.Equal(("POST movie", Scene), (added.ToString(), added.Json!["foreignId"]!.GetValue<string>()));
         Assert.False(added.Json!["addOptions"]!["searchForMovie"]!.GetValue<bool>());
@@ -86,7 +86,7 @@ public sealed class MissingSceneActionTests
 
         var result = await ActAsync(host, "monitor");
 
-        Assert.Equal(MissingSceneState.Monitored, result.State);
+        Assert.Equal(WhisparrEntityState.Monitored, result.State);
         Assert.True(host.Whisparr.SceneRow(Scene)["monitored"]!.GetValue<bool>());
         Assert.Empty(host.Whisparr.Exclusions);
     }
@@ -100,7 +100,7 @@ public sealed class MissingSceneActionTests
 
         var result = await ActAsync(host, "unmonitor");
 
-        Assert.Equal(new MissingSceneActionResult(MissingSceneState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
+        Assert.Equal(new MissingSceneActionResult(WhisparrEntityState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -166,7 +166,7 @@ public sealed class MissingSceneActionTests
         host.Whisparr.AnsweringAfter = sent => AnswerTo(sent.Method != HttpMethod.Get, Failure.TooLong);
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, false),
+            new MissingSceneActionResult(WhisparrEntityState.Monitored, SceneRefusalKind.None, false),
             await ActAsync(host, "monitor"));
         Assert.Single(host.Whisparr.Writes);
     }
@@ -174,11 +174,8 @@ public sealed class MissingSceneActionTests
     [Theory]
     [InlineData(SceneRefusalKind.InstanceOffersNoQualityProfile)]
     [InlineData(SceneRefusalKind.InstanceOffersNoRootFolder)]
-    [InlineData(SceneRefusalKind.NoRootFolderInThisLibraryPath, null, WhisparrDouble.RootFolder)]
-    [InlineData(SceneRefusalKind.ChosenQualityProfileGone, "Best")]
     [InlineData(SceneRefusalKind.AnswerTooLargeToRead)]
-    public async Task ASceneThatCannotBeAddedSaysWhatIsMissing(
-        SceneRefusalKind refusal, string? goneQualityProfile = null, string? libraryPath = null)
+    public async Task ASceneThatCannotBeAddedSaysWhatIsMissing(SceneRefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         switch (refusal)
@@ -189,22 +186,13 @@ public sealed class MissingSceneActionTests
             case SceneRefusalKind.InstanceOffersNoRootFolder:
                 host.Whisparr.RootFolders.Clear();
                 break;
-            case SceneRefusalKind.NoRootFolderInThisLibraryPath:
-                host.Whisparr.RootFolders[0]!["path"] = "/elsewhere";
-                break;
-            case SceneRefusalKind.ChosenQualityProfileGone:
-                await host.ChooseProfileAsync(id: 99, name: goneQualityProfile!);
-                break;
             case SceneRefusalKind.AnswerTooLargeToRead:
                 host.Whisparr.Answering = sent
                     => sent.Is(HttpMethod.Get, "qualityprofile") ? AnswerOf(Failure.TooLong) : null;
                 break;
         }
 
-        var result = await ActAsync(host, "monitor");
-
-        Assert.Equal(
-            Refused(refusal) with { GoneQualityProfile = goneQualityProfile, LibraryPath = libraryPath }, result);
+        Assert.Equal(Refused(refusal), await ActAsync(host, "monitor"));
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -228,15 +216,15 @@ public sealed class MissingSceneActionTests
         await ActAsync(host, verb);
 
         Assert.Equal(
-            verb == "search" ? [] : [MissingSceneState.Monitored],
+            verb == "search" ? [] : [WhisparrEntityState.Monitored],
             (await host.MissingPageAsync()).Cards.Select(card => card.State));
     }
 
     // Whisparr takes a command that names no scene it knows, and then searches for nothing.
     [Theory]
-    [InlineData(true, MissingSceneState.Monitored)]
-    [InlineData(false, MissingSceneState.Unmonitored)]
-    public async Task ASearchNamesTheSceneByItsNumberInWhisparrAndIsReadBack(bool monitored, MissingSceneState state)
+    [InlineData(true, WhisparrEntityState.Monitored)]
+    [InlineData(false, WhisparrEntityState.Unmonitored)]
+    public async Task ASearchNamesTheSceneByItsNumberInWhisparrAndIsReadBack(bool monitored, WhisparrEntityState state)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
 
@@ -262,7 +250,7 @@ public sealed class MissingSceneActionTests
             : AnswerTo(sent.Route.StartsWith("command/", StringComparison.Ordinal), Failure.Error);
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false),
+            new MissingSceneActionResult(WhisparrEntityState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false),
             await ActAsync(host, "search"));
     }
 
@@ -279,7 +267,7 @@ public sealed class MissingSceneActionTests
             : null;
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.NotAdded, SceneRefusalKind.WhisparrHasNoEntryForScene, SearchIsWithWhisparr: false),
+            new MissingSceneActionResult(WhisparrEntityState.NotAdded, SceneRefusalKind.WhisparrHasNoEntryForScene, SearchIsWithWhisparr: false),
             await ActAsync(host, "search"));
         Assert.Empty(host.Whisparr.Writes);
     }
@@ -352,7 +340,7 @@ public sealed class MissingSceneActionTests
         };
 
     private static MissingSceneActionResult Refused(SceneRefusalKind refusal)
-        => new(MissingSceneState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
+        => new(WhisparrEntityState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
 
     private static Task<MissingSceneActionResult> ActAsync(
         WhisparrSyncHost host, string verb, string kind = "studio", int id = 1)

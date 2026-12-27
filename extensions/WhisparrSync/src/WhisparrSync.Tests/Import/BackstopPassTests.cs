@@ -291,6 +291,22 @@ public sealed class BackstopPassTests
         Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedPageOrder"));
     }
 
+    // Each page is in order by itself. The second starts with a file newer than the last one of the first.
+    [Fact]
+    public async Task APageThatDoesNotGoOnFromTheOneBeforeItIsNotImportedAndTheMarkStays()
+    {
+        await using var host = await StartAsync(mark: Noon.AddMinutes(-60));
+        Report(host, BackstopWalk.PageSize + 1, there: [0, BackstopWalk.PageSize]);
+        host.Whisparr.History[^1]!["date"] = host.Whisparr.History[0]!["date"]!.DeepClone();
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(["1", "2"], PagesRead(host));
+        Assert.Equal([host.LibraryFolder + Below(0)], await PathsAsync(host));
+        Assert.Equal(Noon.AddMinutes(-60), await MarkAsync(host));
+        Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedPageOrder"));
+    }
+
     // Every record carries one instant, so only the records themselves say the page was sent before.
     [Fact]
     public async Task AnAnswerThatRepeatsOnePageForEverIsReadTwiceAndKeepsTheMark()

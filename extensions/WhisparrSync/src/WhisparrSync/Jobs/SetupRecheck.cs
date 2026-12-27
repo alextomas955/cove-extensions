@@ -1,4 +1,5 @@
 using WhisparrSync.Setup;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
 
@@ -19,5 +20,16 @@ internal sealed class SetupRecheck(SetupReadingHold hold)
         return (
             reading.View.Ready ? null : SetupGate.IncompleteSentence(reading.View),
             reading.Address);
+    }
+
+    /// <summary>The address that was checked, for a job that a person pressed.</summary>
+    /// <remarks>Throws where the setup keeps the job from its work, so Cove shows the job as failed.</remarks>
+    internal async Task<string?> RequireAsync(
+        IJobProgress progress, CancellationToken ct, string nothingDone = SetupGate.NothingChangedSentence)
+    {
+        var (refused, checkedAddress) = await ReadAsync(ct).ConfigureAwait(false);
+        return refused is null
+            ? checkedAddress
+            : throw RunReport.NothingDone(nothingDone + " " + refused, progress);
     }
 }

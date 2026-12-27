@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Whisparr5.Net.Client;
 using Whisparr5.Net.Model;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -41,10 +40,17 @@ internal static class WhisparrBodyProjector
 
     internal const string RefreshPerformersCommand = "RefreshPerformers";
 
+    // A null scope tracks the studio's catalogue and wants none of it. The member that governs whether a
+    // catalogue arrival is wanted defaults to true on the instance, so a tracking body without it marks
+    // every scene of the studio wanted. A tracking add has no after date, because the instance does not
+    // add a scene older than that date at all.
+    //
+    // Both adds set the monitored flag: the instance syncs a catalogue only for an entity that has it.
+    //
     // Throws on an unexpressed scope, which must never resolve to the one that marks a whole back
     // catalogue wanted.
     internal static StudioResource AddStudio(
-        string foreignId, MonitorScope scope, AddDefaults defaults, DateTimeOffset now)
+        string foreignId, MonitorScope? scope, AddDefaults defaults, DateTimeOffset now)
     {
         Require(foreignId, defaults);
 
@@ -54,15 +60,19 @@ internal static class WhisparrBodyProjector
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
             monitored: true,
+            whisparrMonitorNewItems: OffWhere(scope is null),
             searchOnAdd: NoAcquisition,
 
             // A flag for movie-type items, needing a metadata link this product never
             // adds. Scenes are governed by the monitored flag alone.
             moviesMonitored: false,
-            afterDate: AfterDateFor(scope, now) is { } afterDate
+            afterDate: scope is { } wanted && AfterDateFor(wanted, now) is { } afterDate
                 ? new Option<string?>(afterDate)
                 : default);
     }
+
+    private static Option<bool?> OffWhere(bool tracksOnly)
+        => tracksOnly ? new Option<bool?>(false) : default;
 
     // The gate's absence is the whole catalogue, and null here means no gate. An add ignores an empty
     // value, so it leaves the member out.
@@ -76,8 +86,8 @@ internal static class WhisparrBodyProjector
         };
 
     // Takes no scope: this product sets no date gate on a performer, so a monitored performer with
-    // no gate is the whole catalogue.
-    internal static PerformerResource AddPerformer(string foreignId, AddDefaults defaults)
+    // no gate is the whole catalogue. A performer that is only tracked wants none of it, as a studio.
+    internal static PerformerResource AddPerformer(string foreignId, bool tracksOnly, AddDefaults defaults)
     {
         Require(foreignId, defaults);
 
@@ -87,47 +97,9 @@ internal static class WhisparrBodyProjector
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
             monitored: true,
-            searchOnAdd: NoAcquisition);
-    }
-
-    // Tracks an entity's catalogue and wants none of it. The member that governs whether a catalogue
-    // arrival is wanted defaults to true on the instance, so a body without it adds the entity and
-    // marks every scene of it wanted, which is the opposite of what this add is for.
-    //
-    // No after date, because the whole catalogue is the point: the instance does not add a scene
-    // older than that date at all, so a date here would hide most of what a reader is missing.
-    //
-    // The instance syncs a catalogue only for an entity whose monitored flag is set, so that flag is
-    // what makes the entity's scenes listable at all. Movie-type items need a metadata link this
-    // product never adds.
-    internal static StudioResource TrackStudio(string foreignId, AddDefaults defaults)
-    {
-        Require(foreignId, defaults);
-
-        return new StudioResource(
-            foreignId: foreignId,
-            rootFolderPath: defaults.RootFolderPath,
-            qualityProfileId: defaults.QualityProfileId,
-            tags: new List<int>(),
-            monitored: true,
-            whisparrMonitorNewItems: false,
+            whisparrMonitorNewItems: OffWhere(tracksOnly),
             searchOnAdd: NoAcquisition,
-            moviesMonitored: false);
-    }
-
-    internal static PerformerResource TrackPerformer(string foreignId, AddDefaults defaults)
-    {
-        Require(foreignId, defaults);
-
-        return new PerformerResource(
-            foreignId: foreignId,
-            rootFolderPath: defaults.RootFolderPath,
-            qualityProfileId: defaults.QualityProfileId,
-            tags: new List<int>(),
-            monitored: true,
-            whisparrMonitorNewItems: false,
-            searchOnAdd: NoAcquisition,
-            moviesMonitored: false);
+            moviesMonitored: OffWhere(tracksOnly));
     }
 
     // The same pair of flags the tracking add sends, for an entity the instance already holds. The

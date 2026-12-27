@@ -126,8 +126,7 @@ public sealed class LinkSweepTests
 
         await SyncAsync(host, stopping);
 
-        Assert.Equal(
-            whisparrStopped ? JobStatus.Failed : JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(whisparrStopped ? JobStatus.Failed : JobStatus.Cancelled, host.LastJob.Status);
         Assert.Contains(link, WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 

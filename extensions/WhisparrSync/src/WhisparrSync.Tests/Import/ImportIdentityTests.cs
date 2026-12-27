@@ -36,7 +36,7 @@ public sealed class ImportIdentityTests
         await host.DeliverTakenAsync(delivery);
         await host.DeliverTakenAsync(delivery);
 
-        var added = await ArrivedAsync(host);
+        var added = await host.ArrivedAsync();
         var video = await host.VideoAsync(added.VideoId!.Value);
         var identity = Assert.Single(video.RemoteIds);
         Assert.Equal((endpoint, Scene), (identity.Endpoint, identity.RemoteId));
@@ -55,7 +55,7 @@ public sealed class ImportIdentityTests
 
         await host.DeliverTakenAsync(Download(host));
 
-        Assert.Equal(scene, (await ArrivedAsync(host)).VideoId);
+        Assert.Equal(scene, (await host.ArrivedAsync()).VideoId);
         var video = await host.VideoAsync(scene);
         Assert.Equal(title, video.Title);
         Assert.Single(video.RemoteIds);
@@ -73,7 +73,7 @@ public sealed class ImportIdentityTests
 
         await host.DeliverTakenAsync(Download(host));
 
-        Assert.Equal(scene, (await ArrivedAsync(host)).VideoId);
+        Assert.Equal(scene, (await host.ArrivedAsync()).VideoId);
         Assert.Null((await host.VideoAsync(scene)).Title);
         Assert.Empty(host.Metadata.Merged);
     }
@@ -129,7 +129,7 @@ public sealed class ImportIdentityTests
 
         Assert.Equal([("", Root + "/arrived/scene.mp4", ImportRefusalCause.HeldByAnotherVideo)], await host.RefusedAsync());
         Assert.Empty((await host.VideoAsync(found)).RemoteIds);
-        Assert.Equal(found, (await ArrivedAsync(host)).VideoId);
+        Assert.Equal(found, (await host.ArrivedAsync()).VideoId);
     }
 
     // What Cove raises for a server that is not set up, one that is down and one that takes too long.
@@ -145,7 +145,7 @@ public sealed class ImportIdentityTests
         var delivery = Download(host);
 
         await host.DeliverTakenAsync(delivery);
-        var scene = (await ArrivedAsync(host)).VideoId!.Value;
+        var scene = (await host.ArrivedAsync()).VideoId!.Value;
         Assert.Equal(Scene, Assert.Single((await host.VideoAsync(scene)).RemoteIds).RemoteId);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("stashdb.org applied nothing", StringComparison.Ordinal));
 
@@ -170,15 +170,11 @@ public sealed class ImportIdentityTests
 
         await host.DeliverTakenAsync(Download(host));
 
-        Assert.NotNull((await ArrivedAsync(host)).VideoId);
+        Assert.NotNull((await host.ArrivedAsync()).VideoId);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("could not be written", StringComparison.Ordinal));
         Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("applied nothing", StringComparison.Ordinal));
     }
 
     private static System.Text.Json.Nodes.JsonObject Download(WhisparrSyncHost host)
         => host.Whisparr.Downloads(Scene, Root + "/arrived/scene.mp4", Now);
-
-    private static async Task<LibraryFile> ArrivedAsync(WhisparrSyncHost host)
-        => Assert.Single(
-            await host.FilesAsync(), file => file.Path.EndsWith("/arrived/scene.mp4", StringComparison.Ordinal));
 }

@@ -8,16 +8,14 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>The route that reads Whisparr's own health.</summary>
 internal static class HealthEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/whisparr-health",
-            (ICurrentPrincipalAccessor principal, WhisparrTargets targets, CancellationToken ct)
-                => ReadHealthAsync(principal, targets, ct))
+        endpoints.MapGet("/whisparr-health", ReadHealthAsync)
             .WithName("WhisparrSyncGetWhisparrHealth")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

@@ -25,9 +25,9 @@ import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
-  MissingSceneState,
   SceneDownload,
   SceneDownloadStage,
+  WhisparrEntityState,
 } from "../wire";
 import {
   deselectSceneName,
@@ -303,7 +303,7 @@ function CardPill({
   working,
   state,
   download,
-}: Readonly<{ working: boolean; state: MissingSceneState; download: SceneDownload | null }>) {
+}: Readonly<{ working: boolean; state: WhisparrEntityState; download: SceneDownload | null }>) {
   if (working) return <WorkingChip />;
   return download === null ? <StateChip state={state} /> : <DownloadPill download={download} />;
 }

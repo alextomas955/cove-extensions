@@ -1,7 +1,7 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
-using WhisparrSync.Setup;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
@@ -31,11 +31,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 
     internal async Task RunAsync(MissingBulkBatch batch, IJobProgress progress, CancellationToken ct)
     {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-        }
+        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var run = await marker.RunAsync(batch, checkedAddress, progress, ct).ConfigureAwait(false);
 
@@ -72,7 +68,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
         }
 
         if (run.Outcome == MissingBulkRunOutcome.NotStarted
-            || (run.Outcome == MissingBulkRunOutcome.EverySceneFailed && run.NotAdded == run.Failed))
+            || (run.Outcome == MissingBulkRunOutcome.EverySceneFailed && run.Scenes[SceneRegistration.NotAdded] == run.Scenes.Failed))
         {
             return $"{nothing} {RunRefusal.SentenceFor(run.Refusal)}";
         }
@@ -81,15 +77,15 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 nothing,
                 did,
                 CountedNoun.Scene,
-                run.Marked,
+                run.Scenes[SceneRegistration.Registered],
                 run.Ending,
-                (run.AlreadyHeld, $"already {did}"),
-                (run.Excluded, "excluded in Whisparr"),
-                (run.NotHeld, SummaryCounts.NotInWhisparr),
-                (run.Refused, SummaryCounts.RefusedByWhisparr),
-                (run.Unanswered, SummaryCounts.NotConfirmed),
-                (run.NotAdded, SummaryCounts.NotAddedToWhisparr))
-            + (run.NotAdded > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
+                (run.Scenes[SceneRegistration.AlreadyHeld], $"already {did}"),
+                (run.Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
+                (run.Scenes[SceneRegistration.NotHeld], SummaryCounts.NotInWhisparr),
+                (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
+                (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
+                (run.Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr))
+            + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
     }

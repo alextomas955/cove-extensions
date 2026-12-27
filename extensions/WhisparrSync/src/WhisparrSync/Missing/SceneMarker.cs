@@ -1,10 +1,12 @@
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
@@ -63,7 +65,7 @@ internal sealed class SceneMarker(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+            return new MissingBulkRun(MissingBulkRunOutcome.ScenesOffered) { Ending = RunEnding.Cancelled };
         }
         finally
         {
@@ -93,8 +95,13 @@ internal sealed class SceneMarker(
         }
 
         var tally = new RegistrationTally();
+        var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
+        var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
+            ? MissingBulkRunOutcome.EverySceneFailed
+            : MissingBulkRunOutcome.ScenesOffered;
+        return new MissingBulkRun(outcome, addRefusal) { Ending = ending, Scenes = tally };
 
-        try
+        async Task MarkEachAsync()
         {
             progress?.DeclareUnitCount(scenes.Count);
             foreach (var providerSceneId in scenes)
@@ -106,31 +113,6 @@ internal sealed class SceneMarker(
                 unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return Ended(MissingBulkRunOutcome.Cancelled);
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            return Ended(MissingBulkRunOutcome.StoppedAnswering);
-        }
-
-        var run = Ended(MissingBulkRunOutcome.Completed);
-        return run.Failed == scenes.Count
-            ? run with { Outcome = MissingBulkRunOutcome.EverySceneFailed }
-            : run;
-
-        MissingBulkRun Ended(MissingBulkRunOutcome outcome)
-            => new(
-                outcome,
-                tally.Registered,
-                tally.AlreadyHeld,
-                tally.Refused,
-                tally.Excluded,
-                tally.Unanswered,
-                tally.NotHeld,
-                tally.NotAdded,
-                addRefusal);
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run

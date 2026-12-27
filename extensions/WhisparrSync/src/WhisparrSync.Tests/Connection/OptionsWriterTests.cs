@@ -1,10 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Options;
+namespace WhisparrSync.Tests.Connection;
 
 // The interleave is constructed rather than waited for. The store parks on a signal a case releases,
 // so the moment one writer has loaded and not yet saved is one the case chooses.

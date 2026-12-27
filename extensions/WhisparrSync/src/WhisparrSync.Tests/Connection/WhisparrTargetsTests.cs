@@ -5,9 +5,8 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Whisparr;
+namespace WhisparrSync.Tests.Connection;
 
 public sealed class WhisparrTargetsTests
 {

@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Whisparr;
+namespace WhisparrSync.Tests.Connection;
 
 public sealed class WhisparrHealthRouteTests
 {

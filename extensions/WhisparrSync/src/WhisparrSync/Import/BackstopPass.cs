@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -36,7 +37,7 @@ internal sealed record BackstopPassResult(
 
 // One pass over a Whisparr instance's import history. No method it reaches can make the
 // instance search for, download, move or delete anything.
-internal sealed class BackstopPass(
+internal sealed partial class BackstopPass(
     WhisparrTargets targets,
     OptionsWriter options,
     BackstopWalk walk,
@@ -92,7 +93,7 @@ internal sealed class BackstopPass(
         }
         else if (IsRefusal(walked.Outcome))
         {
-            WhisparrSyncLog.BackstopPassRefused(
+            LogRefused(
                 log,
                 trail.Starts(walked.Outcome, host)
                     ? LogLevel.Warning
@@ -138,6 +139,13 @@ internal sealed class BackstopPass(
             ct).ConfigureAwait(false);
         return (mark, instance);
     }
+
+    // Warning for the pass that starts a refusal, Debug for each pass that repeats it.
+    [LoggerMessage(
+        EventId = 2107,
+        Message = "[WhisparrSync] a backstop pass over Whisparr at {Host} did not finish and kept its place ({Outcome})")]
+    private static partial void LogRefused(
+        ILogger logger, LogLevel level, BackstopPassOutcome outcome, string host);
 
     private static BackstopPassOutcome SourceRefusal(WhisparrAnswer reading)
         => reading.Outcome is WhisparrOutcome.KeyRejected

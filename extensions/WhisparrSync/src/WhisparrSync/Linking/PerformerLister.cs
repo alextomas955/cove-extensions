@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -36,7 +37,7 @@ internal sealed class PerformerLister(
             return new LinkRun();
         }
 
-        var identity = await identities.ResolveAsync(entity.Kind, entity.CoveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, entity.Kind, entity.CoveId, ct)
             .ConfigureAwait(false);
         if (identity.Value is not { } foreignId)
         {

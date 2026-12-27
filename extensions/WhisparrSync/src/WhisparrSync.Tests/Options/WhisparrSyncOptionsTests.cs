@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Tests.TestSupport;
@@ -327,14 +326,14 @@ public sealed class WhisparrSyncOptionsTests
         RecordsContained = 3,
         LinkAfterScan = new()
         {
-            AddedAtUtc = ReachableAt.AddMinutes(3),
-            FileId = 71,
-            FailedRuns = 1,
-            FailedRemoteId = "scene-a",
-            IdentifiedAfterRow = 72,
-            IdentifiedFailedRuns = 2,
-            IdentifiedFailedRemoteId = "scene-b",
             SinceUtc = ReachableAt.AddMinutes(4),
+            Files = new()
+            {
+                AddedAtUtc = ReachableAt.AddMinutes(3),
+                FileId = 71,
+                FailedAt = new() { Unread = "scene-a", Runs = 1 },
+            },
+            Identified = new() { RowId = 72, FailedAt = new() { Unread = "scene-b", Runs = 2 } },
         },
         InstanceSettings = new()
         {

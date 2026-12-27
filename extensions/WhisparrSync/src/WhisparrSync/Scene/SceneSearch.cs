@@ -1,3 +1,4 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
@@ -28,7 +29,7 @@ internal static class SceneSearch
     internal static async Task<SceneSearchOutcome> SearchRowAsync(
         SceneOnInstance row, WhisparrTarget target, CancellationToken ct)
     {
-        if (row.State == MissingSceneState.NotAdded)
+        if (row.State == WhisparrEntityState.NotAdded)
         {
             return SceneSearchOutcome.NoEntry;
         }

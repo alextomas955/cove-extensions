@@ -26,7 +26,8 @@ public sealed class MonitorPathTests
     public async Task MonitorAddsWhatWhisparrDoesNotHoldAndReadsItBack(
         string kind, string foreignId, MonitorScope? scope)
     {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(
+            held: false, clock: new MovableClock(new DateTimeOffset(2026, 9, 2, 14, 30, 5, TimeSpan.Zero)));
         var offeredFirst = host.Whisparr.HoldsQualityProfile("Offered first");
         host.Whisparr.QualityProfiles.Remove(offeredFirst);
         host.Whisparr.QualityProfiles.Insert(0, offeredFirst);
@@ -65,7 +66,8 @@ public sealed class MonitorPathTests
         Assert.Empty(add["tags"]!.AsArray());
         Assert.True(add["monitored"]!.GetValue<bool>());
         Assert.False(add["searchOnAdd"]!.GetValue<bool>());
-        Assert.Equal(kind == "studio", add.ContainsKey("afterDate"));
+        Assert.Equal(
+            kind == "studio" ? "2026-09-02T14:30:05Z" : null, add["afterDate"]?.GetValue<string>());
 
         // Neither resource has this member, so Whisparr would take no notice of a search turned off in it.
         Assert.False(add.ContainsKey("addOptions"));
@@ -200,6 +202,7 @@ public sealed class MonitorPathTests
     }
 
     // Whisparr adds the performers of a scene itself, unmonitored, and reads their scenes only when asked.
+    // One added in Whisparr can hold searchOnAdd true, so the body turns it off.
     [Fact]
     public async Task MonitorTurnsAHeldPerformerOnAndAsksForItsScenes()
     {
@@ -211,11 +214,13 @@ public sealed class MonitorPathTests
         Assert.Equal(
             [ReadPerformer, "PUT performer/editor", ReadPerformer, "POST command"],
             Sent(host));
+        var id = host.Whisparr.Performers[0]["id"]!.GetValue<int>();
+        Assert.Equal(
+            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false}""",
+            host.Whisparr.Writes[0].Body);
         var refresh = host.Whisparr.Writes[^1].Json!;
         Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
-        Assert.Equal(
-            [host.Whisparr.Performers[0]["id"]!.GetValue<int>()],
-            refresh["performerIds"]!.AsArray().Select(id => id!.GetValue<int>()));
+        Assert.Equal([id], refresh["performerIds"]!.AsArray().Select(one => one!.GetValue<int>()));
     }
 
     [Fact]

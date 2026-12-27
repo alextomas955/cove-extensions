@@ -23,8 +23,6 @@ internal static class FilePathPort
     /// </remarks>
     public static ProbedPath Probe(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
         try
         {
             var file = new FileInfo(path);

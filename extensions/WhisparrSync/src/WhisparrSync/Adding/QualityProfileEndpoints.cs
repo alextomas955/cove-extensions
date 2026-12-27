@@ -6,19 +6,16 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
 
 internal static class QualityProfileEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/adding/quality-profiles",
-            (ICurrentPrincipalAccessor principal, WhisparrTargets targets, SetupReadingHold setup,
-             CancellationToken ct)
-                => ReadAsync(principal, targets, setup, ct))
+        => endpoints.MapGet("/adding/quality-profiles", ReadAsync)
             .WithName("WhisparrSyncGetQualityProfiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 

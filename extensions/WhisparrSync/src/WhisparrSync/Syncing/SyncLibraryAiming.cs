@@ -1,9 +1,11 @@
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
+
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;

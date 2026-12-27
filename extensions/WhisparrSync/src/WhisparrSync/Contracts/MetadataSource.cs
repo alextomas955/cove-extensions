@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
 
-namespace WhisparrSync.Identity;
+namespace WhisparrSync.Contracts;
 
 /// <summary>A metadata source a scene's identity can be read from.</summary>
 /// <remarks>

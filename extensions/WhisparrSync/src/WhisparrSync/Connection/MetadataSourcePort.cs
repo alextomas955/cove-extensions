@@ -1,8 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>Which metadata source a connected instance identifies scenes by.</summary>
 /// <remarks>

@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
-using WhisparrSync.Identity;
 
 namespace WhisparrSync.Contracts;
 
@@ -75,6 +74,10 @@ public enum WhisparrEntityState
     Unmonitored,
 
     /// <summary>The instance's user has put the scene on its exclusion list.</summary>
+    /// <remarks>
+    /// A scene's row does not say so, and an excluded scene is left out of the Missing tab, so only a
+    /// library card and the scene tab report it.
+    /// </remarks>
     Excluded,
 
     /// <summary>No state could be established, so nothing about the instance is claimed.</summary>

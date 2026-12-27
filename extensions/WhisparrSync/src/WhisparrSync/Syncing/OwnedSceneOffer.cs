@@ -1,4 +1,5 @@
 using WhisparrSync.Adding;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
@@ -83,7 +84,7 @@ internal static class OwnedSceneOffer
         SyncRegistration offered,
         CancellationToken ct)
     {
-        if (offered.Held is { State: not MissingSceneState.Monitored })
+        if (offered.Held is { State: not WhisparrEntityState.Monitored })
         {
             var listed = await new SceneRegistrar(target)
                 .ReadExclusionBeforeActingAsync(identity, ct).ConfigureAwait(false);

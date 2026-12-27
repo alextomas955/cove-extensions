@@ -1,7 +1,10 @@
-using Cove.Plugins;
+using Cove.Core.Interfaces;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
+using WhisparrSync.Renaming;
+using WhisparrSync.Setup;
 
-namespace WhisparrSync.Renaming;
+namespace WhisparrSync.Linking;
 
 // One download in the library that Whisparr records under the library's own file name. The file is the
 // row the follow-up scan covers once the scene is linked. TellRenamer is set where no update of the
@@ -9,17 +12,18 @@ namespace WhisparrSync.Renaming;
 internal sealed record DownloadToLink(
     int VideoId, string RemoteId, int FileId, bool TellRenamer, int Unanswered = 0);
 
-// What an import leaves to do where Renamer is active. Renamer renames the library's own file. A
-// download outside the tree is recorded in Whisparr under that file's name, so a rename makes Whisparr
-// lose the file and download it again. Linking the scene first makes Whisparr record the name in the
-// tree, which no rename changes.
+// The downloads to link before Renamer renames them, and what starts the job that does it. Renamer
+// renames the library's own file. A download outside the tree is recorded in Whisparr under that file's
+// name, so a rename makes Whisparr lose the file and download it again. Linking the scene first makes
+// Whisparr record the name in the tree, which no rename changes.
 //
 // A download stays here until a job that has started takes it, because Cove drops a job cancelled
 // before it started without running any of it.
 //
 // Held in memory only. A download a restart loses keeps the library's name in Whisparr until its scene
 // is linked.
-internal sealed class RenamerFollowUp(FollowUpScanCoalescer scan, ExtensionManager extensions)
+internal sealed class DownloadsToLink(
+    FollowUpScanCoalescer scan, RenamerPresence renamer, SetupReadingHold setup, JobQueue jobs)
 {
     // The most downloads one job links.
     internal const int BatchCeiling = 100;
@@ -34,35 +38,7 @@ internal sealed class RenamerFollowUp(FollowUpScanCoalescer scan, ExtensionManag
     private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
     private bool _waitsForSetup;
 
-    // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
-    // once that rename has, which Cove's own event bus does not tell.
-    public Task RaiseUpdatedAsync(int videoId)
-        => Task.Run(() => extensions.DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId)));
-
-    public bool AnyToLink
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _toLink.Count > 0;
-            }
-        }
-    }
-
-    // Whether the downloads wait for the setup checks to pass, so no job is started for them.
-    public bool WaitsForSetup
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _waitsForSetup && _toLink.Count > 0;
-            }
-        }
-    }
-
-    public void NoteToLink(DownloadToLink download)
+    public void Note(DownloadToLink download)
     {
         lock (_gate)
         {
@@ -128,16 +104,69 @@ internal sealed class RenamerFollowUp(FollowUpScanCoalescer scan, ExtensionManag
         }
     }
 
-    // For a Renamer that was turned off: no rename is left to protect the downloads from.
-    public void LeaveToTheScan()
+    // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing. With
+    // Renamer turned off, no rename is left to protect the downloads from.
+    public void StartLinking()
+    {
+        var renamerIsActive = renamer.IsActive();
+        var setupIsNotReady = setup.HeldNotReady;
+        lock (_gate)
+        {
+            if (_toLink.Count == 0)
+            {
+                return;
+            }
+
+            if (!renamerIsActive)
+            {
+                NoteAllForTheScanUnderTheLock();
+                _toLink.Clear();
+                _waitsForSetup = false;
+                return;
+            }
+
+            if (_waitsForSetup)
+            {
+                return;
+            }
+
+            if (setupIsNotReady)
+            {
+                _waitsForSetup = true;
+                NoteAllForTheScanUnderTheLock();
+                return;
+            }
+        }
+
+        // Outside the lock, because the job list has a lock of its own.
+        Enqueue();
+    }
+
+    public async Task ReadSetupAsync(CancellationToken ct)
+    {
+        if (IsWaitingForSetup() && (await setup.ReadAsync(ct).ConfigureAwait(false)).View.Ready)
+        {
+            SetupIsReady();
+        }
+    }
+
+    private bool IsWaitingForSetup()
     {
         lock (_gate)
         {
-            NoteAllForTheScanUnderTheLock();
-            _toLink.Clear();
-            _waitsForSetup = false;
+            return _waitsForSetup && _toLink.Count > 0;
         }
     }
+
+    // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
+    // Exclusive for the reason one scene's is.
+    private void Enqueue()
+        => jobs.EnqueueUnless<LinkDownloadsJob>(
+            [JobStatus.Pending],
+            LinkDownloadsJob.JobId,
+            "Link new downloads",
+            (job, progress, ct) => job.RunAsync(progress, ct),
+            exclusive: true);
 
     // Of two files of one video the later one is Whisparr's now. The other still needs its previews.
     private void KeepUnderTheLock(DownloadToLink download)

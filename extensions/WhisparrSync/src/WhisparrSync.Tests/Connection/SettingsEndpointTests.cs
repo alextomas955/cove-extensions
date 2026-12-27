@@ -72,6 +72,23 @@ public sealed class SettingsEndpointTests
         Assert.True(WhisparrBinding.IsSameAddress(WhisparrDouble.Address, view.Connection.Address));
     }
 
+    // Cove lets any account that may configure an extension read its stored settings, and no request
+    // carries what comes before the host.
+    [Fact]
+    public async Task AUserNameAndPasswordInAnAddressAreNeitherStoredNorAnswered()
+    {
+        await using var host = await StartAsync();
+        const string typed = "http://ada:s3cret@whisparr:6969/base/";
+
+        var view = (await SaveAsync(
+            host, Saving(typed, KeyWriteSignal.Keep, null) with { WebAddress = typed })).Settings;
+
+        const string kept = "http://whisparr:6969/base";
+        Assert.Equal((kept, kept), (view.Connection.Address, view.WebAddress));
+        Assert.Equal(kept, (await host.StoredConnectionAsync())?.Address);
+        Assert.Equal(kept, (await host.StoredOptionsAsync()).WhisparrWebAddress);
+    }
+
     [Theory]
     [InlineData(KeyWriteSignal.Keep, null, WhisparrDouble.ApiKey)]
     [InlineData(KeyWriteSignal.Replace, null, WhisparrDouble.ApiKey)]
@@ -193,10 +210,14 @@ public sealed class SettingsEndpointTests
 
         Assert.True((await SaveAsync(host, new(null, LinkAfterScan: true))).Settings.LinkAfterScan);
         Assert.Equal(
-            new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
+            new LinkAfterScanMark
+            {
+                SinceUtc = Now,
+                Files = new AddedFileCursor { AddedAtUtc = Now, FileId = int.MaxValue },
+            },
             (await host.StoredOptionsAsync()).LinkAfterScan);
 
-        var reached = new LinkAfterScanMark { AddedAtUtc = Reached, FileId = 7 };
+        var reached = LinkAfterScanMark.TurnedOnAt(Reached);
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { LinkAfterScan = reached });
         await SaveAsync(host, new(null, LinkAfterScan: true));
         Assert.Equal(reached, (await host.StoredOptionsAsync()).LinkAfterScan);

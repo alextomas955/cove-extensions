@@ -73,25 +73,6 @@ public sealed class BulkLinkingTests
         Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
-    // A job can wait behind a long one, so what the route checked may be gone when it starts.
-    [Theory]
-    [InlineData("monitor")]
-    [InlineData("unmonitor")]
-    [InlineData("searchAllMonitored")]
-    public async Task ASetupThatIsUndoneBeforeTheJobStartsChangesNothing(string verb)
-    {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: verb != "monitor");
-        host.Whisparr.Notifications.Clear();
-
-        var progress = await host.RunSelectionAsync(verb, [1]);
-
-        Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal("Nothing was changed. " + WebhookIsGone, progress.Summaries[^1]);
-        Assert.Equal(
-            (JobStatus.Failed, progress.Summaries[^1]),
-            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
-    }
-
     [Fact]
     public async Task AConnectionThatWasChangedByTheLinkStepLeavesTheFilesAlone()
     {
@@ -152,7 +133,7 @@ public sealed class BulkLinkingTests
         var progress = await host.RunSelectionAsync("monitor", [1, 2], "allScenes", stopping);
 
         Assert.Equal(summary, progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.All(host.Whisparr.Studios, studio => Assert.True(studio["monitored"]!.GetValue<bool>()));
         Assert.Equal(links, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
     }

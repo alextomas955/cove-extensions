@@ -47,6 +47,7 @@ public sealed class RequestBudgetTests
         await ask(new WhisparrInstance(
             new WhisparrBinding(new Uri(WhisparrDouble.Address), WhisparrDouble.ApiKey),
             shipped.GetRequiredService<WhisparrTransport>(),
+            TimeProvider.System,
             NullLogger.Instance));
 
         return clients.Made.Select(client => client.Timeout);

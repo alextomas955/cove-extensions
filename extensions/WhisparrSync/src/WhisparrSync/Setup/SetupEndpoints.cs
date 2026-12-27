@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Renaming;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
@@ -20,43 +20,27 @@ internal static class SetupEndpoints
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         // The read tier: every page whose controls change Whisparr reads it to say why they are off.
-        endpoints.MapGet("/setup",
-            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             CancellationToken ct)
-                => ReadSetupAsync(principal, hold, ct))
+        endpoints.MapGet("/setup", ReadSetupAsync)
             .WithName("WhisparrSyncGetSetupCheck")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
-        endpoints.MapPost("/setup/check",
-            (ICurrentPrincipalAccessor principal, WhisparrRenaming renaming, SetupReadingHold hold,
-             CancellationToken ct)
-                => CheckSetupAsync(principal, renaming, hold, ct))
+        endpoints.MapPost("/setup/check", CheckSetupAsync)
             .WithName("WhisparrSyncRunSetupCheck")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost("/setup/renaming",
-            (RenamingActionRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrRenaming renaming, CancellationToken ct)
-                => ActOnRenamingAsync(request, principal, renaming, ct))
+        endpoints.MapPost("/setup/renaming", ActOnRenamingAsync)
             .WithName("WhisparrSyncActOnRenaming")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
 
-        endpoints.MapPost("/setup/setting",
-            (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, SerialGate<SettingChange> gate, SetupReadingHold hold,
-             ILogger<SettingChange> log, CancellationToken ct)
-                => ChangeSetupSettingAsync(request, principal, targets, gate, hold, log, ct))
+        endpoints.MapPost("/setup/setting", ChangeSetupSettingAsync)
             .WithName("WhisparrSyncChangeSetupSetting")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         // The read tier, because the controls that ask Whisparr again sit on pages a reader opens.
         // It replaces only a reading that found Whisparr unreachable, and each such reading once, so
         // repeating it adds at most one check to each unreachable lifetime.
-        endpoints.MapPost("/setup/read-again",
-            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
-             CancellationToken ct)
-                => ReadSetupAgainAsync(principal, hold, ct))
+        endpoints.MapPost("/setup/read-again", ReadSetupAgainAsync)
             .WithName("WhisparrSyncReadSetupAgain")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }

@@ -1,5 +1,7 @@
 using Cove.Plugins;
 using WhisparrSync.Adding;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;

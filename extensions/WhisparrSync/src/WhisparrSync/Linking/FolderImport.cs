@@ -1,11 +1,14 @@
 using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
 /// <summary>Gives Whisparr the files of one folder.</summary>
-/// <remarks>What was done goes into the tally of the pass.</remarks>
+/// <remarks>
+/// The files and the entry they go to are in the one folder. Whisparr copies a file in full where it
+/// cannot link it, and reports an import that worked.
+/// <para>What was done goes into the tally of the pass.</para>
+/// </remarks>
 internal static class FolderImport
 {
     // Every link Cove made in a scene's own folder is a file of that scene, so each goes to the one entry
@@ -36,29 +39,28 @@ internal static class FolderImport
         string? onlyFile,
         CancellationToken ct)
     {
-        var scene = new RegisteredScene(entityId, addressed.OnInstance);
-        var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-        var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
+        var linked = new List<string>();
+        var inLibrary = new List<string>();
         var names = TreeLinkPort.NamesIn(addressed.EntityFolder).ToList();
         foreach (var (name, file) in ComposedLinks(addressed.EntityFolder, names, onlyFile))
         {
-            linked[name] = scene;
+            linked.Add(name);
             if (file.Names > 1)
             {
-                inLibrary[name] = scene;
+                inLibrary.Add(name);
             }
         }
 
         var files = inLibrary.Count > 0 ? inLibrary : linked;
         if (heldFile is not null && names.Contains(heldFile, StringComparer.Ordinal))
         {
-            var handsOverHeldFile = files.ContainsKey(heldFile);
+            var handsOverHeldFile = files.Contains(heldFile, StringComparer.Ordinal);
             if (onlyFile is not null && !handsOverHeldFile)
             {
                 return false;
             }
 
-            var heldLinkIsLeftOut = !handsOverHeldFile && linked.ContainsKey(heldFile);
+            var heldLinkIsLeftOut = !handsOverHeldFile && linked.Contains(heldFile, StringComparer.Ordinal);
             if (await RecordedAlreadyAsync(pass, entityId, files, heldLinkIsLeftOut, ct).ConfigureAwait(false)
                 is { } unread)
             {
@@ -66,7 +68,7 @@ internal static class FolderImport
             }
         }
 
-        return await FilesAsync(pass, addressed.OnInstance, files, ct).ConfigureAwait(false);
+        return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false);
     }
 
     // Null where the files are to be handed over. The scene names one file, so the files Whisparr records
@@ -74,7 +76,7 @@ internal static class FolderImport
     private static async Task<bool?> RecordedAlreadyAsync(
         LinkPass pass,
         int entityId,
-        Dictionary<string, RegisteredScene> files,
+        List<string> files,
         bool heldLinkIsLeftOut,
         CancellationToken ct)
     {
@@ -89,7 +91,7 @@ internal static class FolderImport
                 return answer.NotAnswered;
             }
 
-            recordedHere = files.Keys.Count(onRecord.Contains);
+            recordedHere = files.Count(onRecord.Contains);
         }
 
         if (heldLinkIsLeftOut && recordedHere == 0)
@@ -117,38 +119,33 @@ internal static class FolderImport
         }
     }
 
-    // The files of one folder, by name, each with the entry it belongs to. The caller settles which entry
-    // that is: Whisparr reads a studio and a date out of a file name, so it attaches nothing from a
-    // library whose names it cannot parse.
-    //
     // Each batch is sent as it is ready. The reads take long, and a stop would lose a folder held back
     // until its last file was read.
     //
     // Answers whether Whisparr gave no answer for a file or for an import.
-    internal static async Task<bool> FilesAsync(
+    private static async Task<bool> FilesAsync(
         LinkPass pass,
         string onInstance,
-        IReadOnlyDictionary<string, RegisteredScene> identified,
+        int entityId,
+        List<string> fileNames,
         CancellationToken ct)
     {
         var target = pass.Whisparr;
         var filesAttached = 0;
         var filesRefused = 0;
-        var leftUnderAnotherRoot = 0;
         var notRead = 0;
         var unread = false;
 
         await foreach (var batch in ImportBatches
             .ComposedAsync(
                 onInstance,
-                identified,
-                [.. pass.InstanceRoots.Select(root => root.Path)],
+                entityId,
+                fileNames,
                 async (path, readCt) => target.Counted(
                     await target.Instance.ReadFileAsync(path, readCt).ConfigureAwait(false)),
                 ct)
             .ConfigureAwait(false))
         {
-            leftUnderAnotherRoot += batch.LeftUnderAnotherRoot;
             notRead += batch.NotRead;
             unread |= batch.Unread;
             if (batch.Entries.Count == 0)
@@ -171,7 +168,6 @@ internal static class FolderImport
 
         pass.Tally.Add(new LinkRun
         {
-            EntriesLeftUnderAnotherRoot = leftUnderAnotherRoot,
             FilesAttached = filesAttached,
             FilesRefused = filesRefused,
             FilesNotRead = notRead,

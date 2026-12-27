@@ -8,11 +8,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
@@ -23,18 +22,11 @@ internal static class FolderMappingEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(Route,
-            (ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => ReadFolderMappingsAsync(principal, scopes, ct))
+        endpoints.MapGet(Route, ReadFolderMappingsAsync)
             .WithName("WhisparrSyncGetFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPut(Route,
-            (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, OptionsWriter options, LibraryRoots libraryRoots,
-             FolderAddressPort addressing, CancellationToken ct)
-                => SaveFolderMappingAsync(
-                    request, principal, targets, options, libraryRoots, addressing, ct))
+        endpoints.MapPut(Route, SaveFolderMappingAsync)
             .WithName("WhisparrSyncSaveFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();

@@ -69,6 +69,20 @@ internal sealed partial class WhisparrSyncHost
         return folder[..parent] + folder[parent..].ToUpperInvariant();
     }
 
+    /// <summary>Gives Cove one library folder a second time, under another path to it.</summary>
+    /// <remarks>Windows does not tell case apart, and makes no symbolic link for every user.</remarks>
+    public void NameTwice(string libraryFolder)
+    {
+        var again = OperatingSystem.IsWindows() ? InCapitals(libraryFolder) : libraryFolder + "-again";
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(again, libraryFolder);
+            _folders.Insert(0, again);
+        }
+
+        Configuration.CovePaths.Add(new CovePath { Path = again });
+    }
+
     /// <summary>
     /// Puts <paramref name="path"/>, a folder that is not there yet, on another device than the library
     /// folder it is in, as a mounted drive would be. Skips the case where this machine has none.
@@ -114,6 +128,11 @@ internal sealed partial class WhisparrSyncHost
         return same;
     }
 
+    /// <summary>Gives the file one more name, at a path that no file is at.</summary>
+    public static void LinkAgain(string file, string at)
+        => Assert.Equal(
+            LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));
+
     /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)
@@ -138,6 +157,8 @@ internal sealed partial class WhisparrSyncHost
 
         File.WriteAllText(TreeIn(libraryFolder), "in the way");
     }
+
+    public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
 
     private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
 

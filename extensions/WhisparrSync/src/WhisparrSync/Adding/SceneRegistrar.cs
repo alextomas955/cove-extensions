@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using WhisparrSync.Connection;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
