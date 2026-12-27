@@ -6,7 +6,8 @@
 //
 // No extension is named below. The selection predicate is the one playwright.config.mjs derives its
 // projects from, so an extension that gains an e2e suite gains its publish step with no edit here.
-// Catalog names given as arguments narrow the run to those entries.
+// Catalog names given as arguments narrow the run to those entries. deploy-dev.mjs publishes one entry
+// with the function below.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -20,7 +21,7 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 // Where the output lands is not this script's choice: tests/e2e/lib/resolve-extension.mjs derives
 // <extension>/artifacts/publish from an extension's own fixtures module, and the harness looks
 // nowhere else.
-const PUBLISH_SEGMENTS = ["artifacts", "publish"];
+export const PUBLISH_SEGMENTS = ["artifacts", "publish"];
 
 // No shell, so an argument stays one argv element and never becomes text something else parses. stdio
 // is inherited rather than piped: the child's own output is the log, and a status read off the end of
@@ -53,7 +54,14 @@ function resolveNpmCli() {
   return { cli: candidates.find((candidate) => fs.existsSync(candidate)) ?? null, candidates };
 }
 
-function publishEntry(entry, label) {
+/**
+ * Publishes `entry` and builds its UI bundle, and returns why that failed or null.
+ *
+ * CoveSourceMode defaults to `none`, as in ci.yml's build job, so the extension compiles against the
+ * published Cove packages users receive. A build that chose for itself would use a local checkout.
+ */
+export function publishEntry(entry, coveSourceMode = "none") {
+  const label = entry.name;
   const publishDir = path.resolve(repoRoot, entry.path, ...PUBLISH_SEGMENTS);
   if (!publishDir.startsWith(repoRoot + path.sep)) {
     return `the derived publish directory is outside this repository: ${publishDir}`;
@@ -66,9 +74,6 @@ function publishEntry(entry, label) {
   // manifest is enough to redden a spec that pins what an extension ships.
   fs.rmSync(publishDir, { recursive: true, force: true });
 
-  // CoveSourceMode is pinned to `none`, as in ci.yml's build job, so the extension compiles against
-  // the published Cove packages users receive; without the pin a developer with a local Cove checkout
-  // would stage a differently-built assembly than CI does.
   const publishFailure = run(
     "dotnet",
     [
@@ -78,7 +83,7 @@ function publishEntry(entry, label) {
       "Release",
       "-o",
       publishDir,
-      "-p:CoveSourceMode=none",
+      `-p:CoveSourceMode=${coveSourceMode}`,
     ],
     repoRoot,
     `${label}: dotnet publish`,
@@ -130,7 +135,7 @@ function main() {
     const label = entry.name;
     // Stops at the first failure, so the reported outcome describes every extension named above it
     // and none below.
-    const failure = publishEntry(entry, label);
+    const failure = publishEntry(entry);
     if (failure) {
       console.error(`publish-extensions: ${label} FAILED - ${failure}`);
       return 1;
@@ -142,4 +147,4 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+if (import.meta.main) process.exitCode = main();

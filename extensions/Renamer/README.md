@@ -90,10 +90,10 @@ Do not commit `dist/`. CI builds the bundle from source.
 
 ## Local dev deploy
 
-From `extensions/Renamer/`:
+From the repo root:
 
 ```sh
-pwsh scripts/deploy-dev.ps1
+node scripts/deploy-dev.mjs Renamer
 ```
 
 This builds against the `../cove` sibling (or `$COVE_REPO`), assembles the file set a release ships

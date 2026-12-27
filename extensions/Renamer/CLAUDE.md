@@ -20,12 +20,6 @@ The repo-root `CLAUDE.md` rules apply here. This file adds only what is specific
   conversions; `settings/options.ts` derives its types from the generated `wire/` and holds
   only what the panel decides for itself.
 
-## Build and deploy
-
-- `pwsh scripts/deploy-dev.ps1` builds against the local Cove checkout, builds the UI, assembles the
-  catalog's file set and installs it. It does not restart Cove. Always `pwsh`. Set `COVE_HOME` off
-  Windows.
-
 ## Where comments are needed
 
 The safety invariants: TOCTOU windows, copy-verify-delete across volumes, MAX_PATH re-anchoring,

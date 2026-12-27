@@ -78,16 +78,18 @@ against old types, and a field the server no longer sends is `undefined` in the 
 
 ## Deploy into a local Cove host
 
+From the repo root, with the extension's name as `extensions/catalog.json` spells it:
+
 ```sh
-pwsh extensions/Renamer/scripts/deploy-dev.ps1
+node scripts/deploy-dev.mjs Renamer
 ```
 
-The script builds Renamer against your Cove checkout, builds the UI, assembles the files a release
+The script builds the extension against your Cove checkout, builds the UI, assembles the files a release
 ships, and installs them in Cove's data directory. Restart Cove afterwards, because it loads an
 extension only at startup.
 
-- Use `pwsh`, not Windows PowerShell 5.1.
-- The script replaces everything in Renamer's folder under `extensions/` in that data directory.
+- Run `npm ci` first if the extension has a UI.
+- The script replaces everything in the extension's folder under `extensions/` in that data directory.
 - On macOS and Linux, set `COVE_HOME` to the data directory. The script stops without it.
 
 ## Format and lint
