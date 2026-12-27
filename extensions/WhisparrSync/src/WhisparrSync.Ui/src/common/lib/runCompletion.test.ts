@@ -13,7 +13,7 @@ beforeEach(() => {
 
 const STATUS = "job-status/job-1";
 
-// Follows the job for longer than any wait between two reads, and answers what the follow holds.
+// Longer than any wait between two reads.
 async function followed() {
   const observer = new QueryObserver(createTestQueryClient(), followRunOptions("job-1"));
   onTestFinished(observer.subscribe(() => undefined));

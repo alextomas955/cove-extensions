@@ -1,10 +1,8 @@
 /**
- * A stand-in for the host's `extensionFetch`, for a test that drives the real generated client.
+ * A stand-in for Cove's `extensionFetch`, for a test that drives the real generated client. A
+ * request nobody scripted is refused, so a test cannot pass on a call it did not mean to make.
  *
- * Every test resolves `@cove/runtime/api` to this module and scripts an answer per route it expects.
- * A request nobody scripted is refused, so a test cannot pass on a call it did not mean to make.
- * Importing this module also registers the error interceptor, as the bundle entry does, so a
- * refusal reaches the code under test as the `ApiError` or `ProblemError` it meets in production.
+ * Importing this module also registers the error interceptor, as the bundle entry does.
  */
 import type { CoveAuthorizationDenial, ExtensionProblemDetails } from "../../wire";
 import type { Answer, AnswerOf, Method } from "./testRoutes";
@@ -12,7 +10,7 @@ import "./wireErrors";
 
 const PREFIX = "/api/extensions/com.alextomas955.whisparrsync/";
 
-/** One request the code under test sent, with the route relative to this extension's prefix. */
+/** The route is relative to this extension's prefix. */
 export interface HostCall {
   readonly method: string;
   readonly route: string;
@@ -20,7 +18,6 @@ export interface HostCall {
   readonly body: unknown;
 }
 
-/** An answer that is not the route's own success body. Built by {@link errorAnswer}. */
 class ErrorAnswer {
   readonly #status: number;
   readonly #body: string | null;
@@ -40,7 +37,6 @@ class ErrorAnswer {
   }
 }
 
-/** What one route can answer: its own success body, or a failure. */
 export type RouteAnswer<M extends Method, Route extends string> = AnswerOf<M, Route> | ErrorAnswer;
 
 type Reply<Given> = Given | ((call: HostCall) => Given | Promise<Given>);
@@ -55,12 +51,10 @@ type AnyAnswer = Answer | ErrorAnswer;
 
 const scripted = new Map<string, (call: HostCall) => AnyAnswer | Promise<AnyAnswer>>();
 
-/** Every request sent since the last {@link resetHost}, in the order it was sent. */
+/** Since the last {@link resetHost}, in the order sent. */
 export const hostCalls: HostCall[] = [];
 
 /**
- * Answers every `method` request to `route` with `reply`.
- *
  * @param route the path after the extension's own prefix, with no query, such as `settings`
  * @param reply the route's answer, or a function of the call that gives one
  */
@@ -74,10 +68,8 @@ export function onRoute(method: string, route: string, reply: Reply<AnyAnswer>):
 }
 
 /**
- * A failed request's answer.
- *
- * @param body a problem or a denial, or the page a proxy answers with. A failure Cove itself does
- *   not describe carries none.
+ * @param body a problem, a denial, or the page a proxy answers with. None for a failure Cove does
+ * not describe
  */
 export function errorAnswer(
   status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
@@ -92,10 +84,8 @@ export function errorAnswer(
 /** A success whose body the connection cut short. */
 export const TRUNCATED_ANSWER = new ErrorAnswer(200, "{", "application/json");
 
-/** A request the server never answers. */
 export const neverAnswers = (): Promise<never> => new Promise(() => undefined);
 
-/** The calls sent to one route, in order. */
 export function callsTo(method: string, route: string): HostCall[] {
   return hostCalls.filter((call) => call.method === method && call.route === route);
 }

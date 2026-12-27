@@ -23,7 +23,6 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 
-// Everything the two kinds of announcement say, in the order they say it.
 function listen(): { heard: string[]; stop: () => void } {
   const heard: string[] = [];
   const stops = [
@@ -50,9 +49,7 @@ test("an announcement reaches every listener and carries what changed", () => {
   expect(heard).toEqual(["studio 7,8 changed"]);
 });
 
-// The press settles in milliseconds and the run goes on. A surface told only at the end cannot tell
-// a slow run from a press that never registered, and a card read before the end reports a state the
-// next entity is about to leave.
+// A card read before the run ends reports a state the run is about to change.
 test("a run is announced as under way at once, and as changed only when it has stopped", async () => {
   answeringJob("job-1", ["running", "completed"]);
   const { heard, stop } = listen();
@@ -90,8 +87,8 @@ test("a failed poll part way through a run does not end the wait for it", async 
   stop();
 });
 
-// What is on screen is read again because the run may well have done its work. Left as under way, a
-// card would say so for as long as the page stayed open.
+// The run may well have done its work, and a card left as under way would say so for as long as the
+// page stayed open.
 test("polls that keep failing still announce the end, with no status", async () => {
   answeringJob("job-2", []);
   const { heard, stop } = listen();

@@ -1,12 +1,7 @@
 /**
- * A control that may be unavailable, and that says why when it is.
- *
- * An unavailable control is `aria-disabled` and ignores the press rather than `disabled`, so it
- * keeps focus and a keyboard reader hears its reason. Its title and accessible name are both
- * `<name>. <reason>`.
- *
- * It draws its own `<button>` because the shared `Button` takes no `aria-*`, `ref` or class. The
- * classes come from the same `BUTTON_CLASS` record, so the two cannot drift apart.
+ * A control that says why when it is unavailable. It is then `aria-disabled` rather than
+ * `disabled`, so it keeps focus and a screen reader reads its reason. It draws its own `<button>`
+ * because the shared `Button` takes no `aria-*`, `ref` or class.
  */
 import type { ReactNode, Ref } from "react";
 import { BUTTON_CLASS, Spinner, StatusText } from "@cove-extensions/ui-shared";
@@ -29,36 +24,26 @@ export function DisabledControl({
   className,
   ref,
 }: Readonly<{
-  /** Announced first, and drawn on screen unless only the glyph is. */
+  /** Announced first, and drawn unless only the glyph is. */
   name: string;
-  /**
-   * Announced after the name and not drawn, for a control repeated per row that has to say which
-   * row it acts on.
-   */
+  /** Announced after the name and not drawn, for a control repeated per row. */
   nameSuffix?: string;
-  /**
-   * Why the control is unavailable, or null when it is available. A reason disables and an absent
-   * reason enables, so an unavailable control with no reason cannot be expressed.
-   */
+  /** Null when the control is available. */
   reason: string | null;
   /** Receives the control itself, for a panel anchored to it. */
   onClick: (control: HTMLElement) => void;
   /** "plain" draws only `className`, for a control set in a bar that draws its own. */
   variant?: "primary" | "ghost" | "plain";
-  /** Draw the control as a full-width bar. */
   fill?: boolean;
-  /** Drawn before the name. */
   glyph?: (props: Readonly<{ className: string }>) => ReactNode;
-  /** Draw the glyph alone. The control then states its whole name as its title. */
+  /** The control then has its whole name as its title. */
   glyphOnly?: boolean;
-  /** A spinner takes the glyph's place while the control's own request runs. */
+  /** Draws a spinner in the glyph's place. */
   busy?: boolean;
   /**
-   * Also draw the reason beside the control, hidden from assistive technology because the name
-   * already carries it. Not drawn while busy, where the spinner says the same.
+   * Hidden from a screen reader, because the name already carries the reason. Not drawn while busy.
    */
   showReason?: boolean;
-  /** Appended after the variant's classes. */
   className?: string;
   ref?: Ref<HTMLButtonElement>;
 }>) {

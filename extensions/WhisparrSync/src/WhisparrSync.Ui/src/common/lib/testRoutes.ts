@@ -1,9 +1,4 @@
-/**
- * The type of the answer each route gives, for the scripted host in `testHost`.
- *
- * A route's path and its answer both come from the generated wire types. The method is written here,
- * because those types do not carry it.
- */
+/** The method is written here, because the generated wire types do not carry it. */
 import type * as Wire from "../../wire/types.gen";
 
 interface On<Method extends string, Data extends { url: string }, Responses> {
@@ -129,14 +124,11 @@ type AnswerOn<One, M, Route extends string> = One extends {
 
 export type Method = Operation["method"];
 
-/** Every answer some route gives. */
 export type Answer = Operation["answer"];
 
 /**
- * What the server answers a `method` request to `route` with. `never` where it has no such route.
- *
- * For a union of routes, the answer every one of them can give. A conditional type infers that
- * intersection from a parameter position.
+ * `never` where the server has no such route. For a union of routes, the answer every one of them
+ * can give: a conditional type infers that intersection from a parameter position.
  */
 export type AnswerOf<M extends Method, Route extends string> = (
   Route extends unknown ? (answer: AnswerOn<Operation, M, Route>) => void : never

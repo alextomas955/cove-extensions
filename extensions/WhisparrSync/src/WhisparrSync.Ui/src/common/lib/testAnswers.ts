@@ -1,9 +1,7 @@
 /**
- * The server's answers, for the unit tests and for the browser specs.
- *
- * The comment on a builder function says what its defaults mean. A test whose assertions read any
- * other value passes that value itself, so a default can change without moving an assertion. Node
- * loads this file as it stands, so it imports types only.
+ * The server's answers, for the unit tests and for the browser specs. A test whose assertions read
+ * a value that is not a default passes it itself. Node loads this file as it stands, so it imports
+ * types only.
  */
 import type {
   AccessView,
@@ -73,9 +71,9 @@ export const SETUP_READY: SetupCheckView = {
 };
 
 /**
- * A reading in which only `failing` fails, and every check after the connection still ran.
+ * Every check after the connection still ran.
  *
- * @param failing the one failed item, which names no subject and no folders unless it says so
+ * @param failing names no subject and no folders unless it says so
  */
 export function setupFailing(
   failing: Pick<SetupCheckItem, "kind" | "reason"> &
@@ -90,14 +88,13 @@ export function setupFailing(
   };
 }
 
-/** A ready reading that states `renaming` about Whisparr's own file naming. */
 export function setupRenaming(renaming: Partial<SetupCheckView["renaming"]>): SetupCheckView {
   return { ...SETUP_READY, renaming: { ...SETUP_READY.renaming, ...renaming } };
 }
 
 export const FULL_ACCESS: AccessView = { canChangeWhisparr: true, canOpenSettings: true };
 
-/** Settings that name a connection, with every other setting as the extension ships it. */
+/** Every setting but the connection is as the extension ships it. */
 export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   connection: {
     address: "http://whisparr:6969",
@@ -112,7 +109,6 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   qualityProfile: null,
 };
 
-/** A save that writes nothing, for a test to add what its save writes. */
 export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
   connection: null,
   upgradeBehavior: null,
@@ -123,12 +119,10 @@ export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
   qualityProfileAddress: null,
 };
 
-/** What a save answers that left `settings` stored. */
 export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSettingsSaveResult {
   return { settings, qualityProfileRefused: false };
 }
 
-/** Whisparr's quality profiles, with one to add anything with. */
 export function qualityProfiles(overrides: Partial<QualityProfilesView> = {}): QualityProfilesView {
   return {
     address: "http://whisparr:6969",
@@ -145,7 +139,6 @@ export const CONNECTED: ConnectionTestView = {
   address: "http://whisparr:6969",
 };
 
-/** A webhook Whisparr holds. */
 export function callbackView(overrides: Partial<CallbackView> = {}): CallbackView {
   return {
     status: "registered",
@@ -162,15 +155,13 @@ export function callbackView(overrides: Partial<CallbackView> = {}): CallbackVie
   };
 }
 
-/** Whisparr's health with nothing to report. */
 export const HEALTHY: WhisparrHealthView = { outcome: "read", messages: [] };
 
-/** Whisparr's health with one warning. */
 export function healthWarning(message: string, wikiUrl: string): WhisparrHealthView {
   return { outcome: "read", messages: [{ level: "warning", message, wikiUrl }] };
 }
 
-/** The sync preview before anything counted the library. */
+/** Before anything counted the library. */
 export const NOTHING_COUNTED: SyncPreviewRead = {
   view: null,
   refusal: "none",
@@ -179,7 +170,7 @@ export const NOTHING_COUNTED: SyncPreviewRead = {
   recountFailed: false,
 };
 
-/** A root's line, with `paths` of its newest paths, each one no library path holds and none retryable. */
+/** Each path is one no library path holds, and none can be tried again. */
 export function bannerLineFor(root: string, count: number, paths: number): ImportBannerRootLine {
   return {
     root,
@@ -193,19 +184,17 @@ export function bannerLineFor(root: string, count: number, paths: number): Impor
   };
 }
 
-/** An import banner that carries these root lines and has contained nothing. */
 export function bannerOf(...roots: ImportBannerRootLine[]): ImportBannerView {
   return { roots, recordsContained: 0 };
 }
 
-/** A refusal that names nothing, for a test to add what it names. */
 export function refusal(kind: RefusalKind, names: Partial<Omit<Refusal, "kind">> = {}): Refusal {
   return { kind, goneQualityProfile: null, libraryPath: null, ...names };
 }
 
 /**
- * The monitoring of a studio Whisparr holds and does not monitor, as a change answers it. Only the
- * monitoring read carries `readsCatalogue` and `whisparrUrl`.
+ * A studio Whisparr has and does not monitor, as a change answers it. Only the monitoring read
+ * carries `readsCatalogue` and `whisparrUrl`.
  */
 export function monitoringView(
   overrides: Partial<EntityMonitoringView> = {},
@@ -224,7 +213,6 @@ export function monitoringView(
   };
 }
 
-/** The monitoring answered with a refusal, which establishes nothing about the studio. */
 export function monitoringRefused(
   kind: Exclude<RefusalKind, "none">,
   source: MetadataSource | null = null,
@@ -232,7 +220,7 @@ export function monitoringRefused(
   return monitoringView({ present: null, refusal: refusal(kind), source });
 }
 
-/** A scene Whisparr holds and does not monitor. */
+/** A scene Whisparr has and does not monitor. */
 export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailView {
   return {
     refusal: "none",
@@ -249,7 +237,7 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
   };
 }
 
-/** What a verb on a video's scene answers once Whisparr carried it out, other than a search. */
+/** Any verb but a search. */
 export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
   return {
     refusal: refusal("none"),
@@ -258,7 +246,7 @@ export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): S
   };
 }
 
-/** Where a job stands, for a job that counted nothing. */
+/** For a job that counted nothing. */
 export function jobStatus(
   status: BulkJobState,
   overrides: Partial<Omit<BulkJobStatus, "status">> = {},
@@ -274,7 +262,6 @@ export function jobStatus(
   };
 }
 
-/** The status of the cards one library page asked about. */
 export function libraryStatus(overrides: Partial<LibraryStatusView>): LibraryStatusView {
   return {
     kind: "video",
@@ -286,7 +273,7 @@ export function libraryStatus(overrides: Partial<LibraryStatusView>): LibrarySta
   };
 }
 
-/** A scene the metadata source lists and Whisparr does not hold. */
+/** A scene the metadata source lists and Whisparr does not have. */
 export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
   return {
     providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
@@ -304,7 +291,7 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
   };
 }
 
-/** What a verb on a card of the Missing tab answers once it left the scene monitored. */
+/** For a verb that left the scene monitored. */
 export function missingActionResult(
   overrides: Partial<MissingSceneActionResult> = {},
 ): MissingSceneActionResult {
@@ -316,7 +303,7 @@ export function missingActionResult(
   };
 }
 
-/** What an add from the Missing tab answers once Whisparr has the studio or performer. */
+/** For an add that Whisparr took. */
 export function trackResult(overrides: Partial<MissingTrackResult> = {}): MissingTrackResult {
   return {
     outcome: "added",
@@ -325,7 +312,7 @@ export function trackResult(overrides: Partial<MissingTrackResult> = {}): Missin
   };
 }
 
-/** A Missing tab page that was read and lists nothing. */
+/** A page that was read and lists nothing. */
 export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPageView {
   return {
     cards: [],
@@ -359,14 +346,14 @@ export const PERFORMER: MissingFacetMenu = {
   ],
 };
 
-/** The body of the 403 Cove answers an account that lacks `permission`. */
+/** Cove's own 403 body. */
 export function permissionDenial(
   permission: "videos.read" | "extensions.configure",
 ): CoveAuthorizationDenial {
   return { code: "FORBIDDEN", missing: [permission] };
 }
 
-/** The body of the 409 a change answers while the setup check named `check` fails. */
+/** The 409 a change answers while the setup check named `check` fails. */
 export function setupIncomplete(check: string): ExtensionProblemDetails {
   return {
     type: "urn:cove:extension:error:SETUP_INCOMPLETE",
@@ -377,7 +364,7 @@ export function setupIncomplete(check: string): ExtensionProblemDetails {
   };
 }
 
-/** The body of the 409 a change answers when the Whisparr address moved after its setup checks. */
+/** The 409 a change answers when the Whisparr address moved after its setup checks. */
 export const CONNECTION_CHANGED: ExtensionProblemDetails = {
   type: "urn:cove:extension:error:CONNECTION_CHANGED",
   title: "Conflict",

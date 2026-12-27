@@ -1,7 +1,4 @@
-/**
- * A tinted box for one thing the reader has to know: a heading, what it means or how to fix it, and
- * at most one control that answers it. Amber is for a problem and accent for information.
- */
+/** Amber is for a problem and accent for information. */
 import { useId, type ReactNode } from "react";
 import { Info, TriangleAlert } from "lucide-react";
 import { hueColor, hueFrame, useLightScheme } from "@cove-extensions/ui-shared";
@@ -14,7 +11,7 @@ export interface NoticeText {
   readonly body: string | null;
 }
 
-/** A stated reason as a notice reads it: its first sentence heads the box, and the rest explains. */
+/** The first sentence heads the box, and the rest explains. */
 export function noticeTextOf(reason: string): NoticeText {
   const end = reason.indexOf(". ");
   return end === -1
@@ -35,7 +32,7 @@ export function Notice({
   /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
   heading?: "h2" | "h3" | "h4";
-  /** Called once a Cove place's page opens, for an overlay the host does not unmount with the page. */
+  /** For an overlay Cove does not unmount with the page. */
   onFollow?: () => void;
   children?: ReactNode;
 }>) {

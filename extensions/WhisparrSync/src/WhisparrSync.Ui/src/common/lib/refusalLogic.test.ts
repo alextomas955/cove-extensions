@@ -4,11 +4,7 @@ import type { RefusalKind } from "../../wire";
 import { membersOf } from "./totalTableLogic";
 import { describeRefusal } from "./refusalLogic";
 
-// What each kind states about a studio whose answer named no source, after an action, transcribed
-// by hand from the copy table. Importing the constants would make this table agree with the record
-// under test.
-//
-// Typed over the wire union, so a kind added to the enum fails the build here.
+// For a studio whose answer named no source.
 const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   none: null,
   notConfigured: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
@@ -80,7 +76,6 @@ const EXPECTED_SCENE_READ_NOTICE: Record<RefusalKind, string | null> = {
 const KINDS = membersOf(EXPECTED_NOTICE);
 
 describe("what a refusal states", () => {
-  // An answer that named no source. The next test pins the sentences that name one.
   it.each(KINDS)("gives %s its own sentence after an action and after a read", (kind) => {
     const refusal = { kind, goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
     const studio = { kind: "studio", source: null } as const;

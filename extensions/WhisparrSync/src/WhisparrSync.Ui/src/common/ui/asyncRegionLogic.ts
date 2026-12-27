@@ -1,8 +1,3 @@
-/**
- * The four-way split every read surface renders through: reading, loaded with content, loaded and
- * empty, failed.
- */
-
 type AsyncRegionStatus = "reading" | "content" | "empty" | "failed";
 
 export interface AsyncRegionState {
@@ -13,16 +8,12 @@ export interface AsyncRegionState {
 
 export interface AsyncRead {
   readonly reading: boolean;
-  /** The most recent completed read failed. */
   readonly failed: boolean;
-  /** Content from an earlier successful read is on screen. */
+  /** From an earlier successful read. */
   readonly hasContent: boolean;
 }
 
-/**
- * The read a query's own flags describe: in flight while it fetches, content once it has data. A read
- * that waits for the browser to be online again got no answer, so it counts as failed.
- */
+/** A read that waits for the browser to be online again got no answer, so it counts as failed. */
 export function asyncReadOf(query: {
   isFetching: boolean;
   isPaused: boolean;
@@ -37,10 +28,8 @@ export function asyncReadOf(query: {
 }
 
 /**
- * Which of the four states `read` is in.
- *
- * A read in flight over content keeps the content, and a failed read over content keeps it and
- * raises the outage flag. Blanking on a failed refresh would replace a correct answer with none.
+ * A read in flight over content keeps the content, and a failed one keeps it and raises the outage
+ * flag.
  */
 export function deriveAsyncRegionState(read: AsyncRead): AsyncRegionState {
   if (read.hasContent) {

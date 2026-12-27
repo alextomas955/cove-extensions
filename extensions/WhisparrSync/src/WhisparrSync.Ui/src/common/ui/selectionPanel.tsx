@@ -1,4 +1,3 @@
-/** The panels a selection bar's handler opens over the selected entities. */
 import { useEffect, useState } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
@@ -11,10 +10,10 @@ import { CoveLinksContext } from "./PlaceSentence";
 import { PortaledConfirm } from "./PortaledConfirm";
 
 // Cove's list page wraps its selection bar in this class. The handler is called with no event, so
-// the button that still holds focus is the only trace of which control opened the panel.
+// the button that still holds focus is the only trace of which one was pressed.
 const SELECTION_BAR = ".list-page-selection-anchor";
 
-/** The selection-bar button that was pressed, or undefined to centre the panel. */
+/** Undefined centres the panel. */
 function pressedSelectionButton(): HTMLElement | undefined {
   const active = document.activeElement;
   if (!(active instanceof HTMLButtonElement) || active.closest(SELECTION_BAR) === null) {
@@ -23,7 +22,7 @@ function pressedSelectionButton(): HTMLElement | undefined {
   return active;
 }
 
-/** States `text` over a selection of `count`, with nothing to choose. Settles once the panel closes. */
+/** Settles once the panel closes. */
 export async function stateOverSelection(
   count: number,
   tone: "problem" | "info",
@@ -45,11 +44,8 @@ export async function stateOverSelection(
   ));
 }
 
-/** What a selection's panel offers. */
 interface SelectionOffer<TRow extends ChoiceRow> {
   /**
-   * The rows over the selection.
-   *
    * @param maxSearched how many scenes one search may hold, or null until the setup has answered
    */
   readonly rows: (maxSearched: number | null) => readonly TRow[];
@@ -84,8 +80,8 @@ function offered<TRow extends ChoiceRow>(
   }
 }
 
-// The panel opens at once and states that the setup is being read. It stays mounted when the
-// answer arrives, so a refusal lands in the live region the reader already has.
+// The panel stays mounted when the setup answers, so a refusal lands in a live region that a screen
+// reader already knows.
 function SelectionChoice<TRow extends ChoiceRow>({
   offer,
   anchor,
@@ -122,10 +118,10 @@ function SelectionChoice<TRow extends ChoiceRow>({
 }
 
 /**
- * Offers the rows over a selection, which can be pressed once every setup check passes. Where one
- * fails, or the selection is larger than any row may act on, states why with nothing to choose.
+ * States why with nothing to choose where a setup check fails, or where the selection is larger
+ * than any row may act on.
  *
- * @returns the chosen row, or null when the reader leaves without choosing
+ * @returns null when the user leaves without choosing
  */
 export function chooseOverSelection<TRow extends ChoiceRow>(
   offer: SelectionOffer<TRow>,
@@ -137,17 +133,13 @@ export function chooseOverSelection<TRow extends ChoiceRow>(
 }
 
 /**
- * Asks the reader to confirm the row they chose. A second overlay after the
- * chooser has resolved, rather than a dialog inside it: a selection-bar handler owns no React tree.
- *
- * @returns true when the reader confirms
+ * A second overlay after the chooser has resolved, because a selection-bar handler owns no React
+ * tree.
  */
 export async function confirmOverSelection(question: {
-  /** The row's own label, on the confirm button. */
   readonly label: string;
   readonly title: string;
   readonly message: string;
-  /** True where Cove cannot undo what the row does. */
   readonly destructive: boolean;
 }): Promise<boolean> {
   const answer = await presentOverlay<true>((finish) => (

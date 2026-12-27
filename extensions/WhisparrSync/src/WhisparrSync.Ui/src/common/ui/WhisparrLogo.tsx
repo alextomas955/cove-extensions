@@ -1,20 +1,12 @@
 /**
- * Whisparr's mark as a monochrome silhouette, knocked out through an SVG mask. The shape takes
- * `currentColor` from whatever draws it, so it can carry a state. Assistive technology does not
- * meet it, because everything that draws it states the name itself.
- *
- * The mask id comes from `useId`, because two instances sharing one id would have the second
- * overwrite the first's mask in the document.
- *
- * It is inline because an asset needs a URL this bundle cannot rely on, and because a bundle's CSS
- * is page-global in this host.
+ * Whisparr's mark in `currentColor`, so it can carry a state. The mask id comes from `useId`,
+ * because two marks with one id would share the first one's mask. Inline, because a bundle's CSS
+ * applies to every Cove page and an image file needs a URL this bundle cannot rely on.
  */
 import { useId } from "react";
 
-// Coordinates are cut to three decimals.
 const DISC = { cx: 600, cy: 600, rx: 566, ry: 566 };
 
-// The matrix carries the scale and the shear.
 const LETTERFORM_TRANSFORM =
   "matrix(7.986133, 0.000461, -0.135944, 8.98858, -961.198181, -1658.144775)";
 

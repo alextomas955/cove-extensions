@@ -1,4 +1,3 @@
-/** Pure rule for how a refused read or a refused action of a studio, a performer or a scene reads. */
 import type { MetadataSource, RefusalKind } from "../../wire";
 import {
   CHANGE_DID_NOT_FINISH,
@@ -25,22 +24,15 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../ui/copy";
 
-/** A refusal and what it names. An answer whose refusal can name nothing carries its kind alone. */
+/** An answer whose refusal can name nothing carries its kind alone. */
 export interface Refused extends RefusalNames {
   readonly kind: RefusalKind;
 }
 
-/**
- * What each refusal reads as.
- *
- * Total by type, so a kind added to the wire enum fails this build. One sentence per kind and never
- * two combined: the server has already chosen which reason the reader gets.
- */
 const REFUSALS: Record<RefusalKind, string | null> = {
   none: null,
   notConfigured: NO_INSTANCE_CONNECTED,
-  // These three are stated against the entity and the source its answer named, by describeRefusal,
-  // so the table holds no sentence for them.
+  // `describeRefusal` words these three from the entity and the source its answer named.
   callerMayNotReachThisEntity: null,
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
@@ -55,8 +47,7 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   metadataSourceNotRead: METADATA_SOURCE_NOT_READ,
   instanceHoldsNoSuchEntity: INSTANCE_HOLDS_NO_SUCH_ENTRY,
   instanceDidNotReportTheChange: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
-  // Each of these names a state of the scene. The read after every action puts that state on the
-  // page.
+  // The read after every action puts these states of the scene on the page.
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -67,9 +58,6 @@ const REFUSALS: Record<RefusalKind, string | null> = {
 };
 
 /**
- * How a refusal reads, or null where there is nothing to say of it.
- *
- * @param about what the refusal is about, and the source its answer named
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 export function describeRefusal(
@@ -85,8 +73,7 @@ export function describeRefusal(
       return noLinkFromTheInstanceSource(about.kind, about.source);
     case "severalIdentitiesInThisNamespace":
       return severalLinksFromTheInstanceSource(about.kind, about.source);
-    // Whisparr can carry out an action whose answer never arrived, so this does not say that nothing
-    // was changed.
+    // Whisparr can carry out an action whose answer never arrived.
     case "didNotReachWhisparr":
       return ofASceneAction ? CHANGE_DID_NOT_FINISH : REFUSALS[refusal.kind];
     case "instanceRefused":

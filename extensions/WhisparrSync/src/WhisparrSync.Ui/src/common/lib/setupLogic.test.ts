@@ -20,7 +20,6 @@ const RENAMING_THEN_CALLBACK = {
 
 const NO_ANSWER = new Error("no answer");
 
-// Copied from the copy table, so a reason naming the wrong check reads differently.
 const WEBHOOK_FAILED =
   "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
@@ -60,8 +59,7 @@ describe("the reason a control that changes Whisparr states", () => {
     expect(setupStateOf(view, null)).toEqual({ kind: "failed", check, reason, sentence });
   });
 
-  // Nothing yet says a check passed, so the controls wait rather than offer a press the server
-  // may refuse.
+  // Nothing yet says a check passed, so the server may refuse a press.
   it("waits while the setup is unread, and says so when the read failed", () => {
     expect(setupStateOf(undefined, null)).toEqual({
       kind: "checking",
