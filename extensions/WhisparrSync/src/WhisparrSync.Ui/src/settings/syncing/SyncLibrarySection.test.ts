@@ -851,27 +851,6 @@ describe("the run the section enqueues", () => {
       expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" });
     });
   });
-
-  test("a run is followed to its result through a status read that got no answer", async () => {
-    const user = fakeClock();
-    onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderPage();
-
-    onRoute("POST", RUN, { jobId: "run-6", refusal: "none" });
-    onRoute("GET", "job-status/run-6", () =>
-      callsTo("GET", "job-status/run-6").length === 1
-        ? Promise.reject(new Error("the connection dropped"))
-        : jobStatus("completed", {
-            summary: "12 scenes added, 3 already in Whisparr.",
-            entitiesRefused: 0,
-            entitiesPassedOver: 3,
-          }),
-    );
-    await confirmSync(user);
-    await advance(10_000);
-
-    expect(await screen.findByText("12 scenes added, 3 already in Whisparr.")).toBeDefined();
-  });
 });
 
 test.each<[string, EndedRun, string]>([

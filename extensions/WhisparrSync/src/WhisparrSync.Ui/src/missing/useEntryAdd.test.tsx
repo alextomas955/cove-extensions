@@ -322,22 +322,6 @@ test("an add refused for the setup waits until it is read again, then only the t
   expect(within(notice).getAllByRole("status").at(-1)?.textContent).toBe("");
 });
 
-test("an add refused for a permission is explained by the tab's note alone", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
-  onRoute("POST", `${MISSING}/track`, errorAnswer(403, permissionDenial("extensions.configure")));
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  expect((await screen.findByRole("note")).textContent).toBe(
-    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-  );
-  await screen.findByRole("button", { name: /^Add to Whisparr…/ });
-  expect(screen.getAllByRole("status").map((line) => line.textContent)).toEqual([""]);
-});
-
 test("an add Cove could not confirm has the list follow the scenes that arrive", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));

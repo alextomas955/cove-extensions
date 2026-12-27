@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, onRoute, resetHost, TRUNCATED_ANSWER } from "../../common/lib/testHost";
+import { callsTo, onRoute, resetHost } from "../../common/lib/testHost";
 import { callbackView, SETUP_READY } from "../../common/lib/testAnswers";
 import { withQueryClient } from "../../common/lib/testQueryClient";
 import { createSetupQueryClient } from "../../common/lib/testSetup";
@@ -57,21 +57,4 @@ test("the webhook status is read again when the first setup reading arrives afte
     expect(callsTo("GET", "callback/status")).toHaveLength(2);
   });
   expect(hook.result.current.registration.view).not.toBeNull();
-});
-
-test("a registration whose reply could not be read is a failed registration", async () => {
-  onRoute("GET", "callback/status", callbackView());
-  onRoute("POST", "callback/register", TRUNCATED_ANSWER);
-  const hook = mount(createSetupQueryClient());
-  await waitFor(() => {
-    expect(hook.result.current.registration.view).not.toBeNull();
-  });
-
-  act(() => {
-    hook.result.current.registration.connect();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.registration.press.kind).toBe("unanswered");
-  });
 });

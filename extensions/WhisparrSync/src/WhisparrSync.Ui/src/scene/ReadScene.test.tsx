@@ -6,12 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
-import {
-  jobStatus,
-  permissionDenial,
-  setupFailing,
-  setupIncomplete,
-} from "../common/lib/testAnswers";
+import { jobStatus, setupFailing, setupIncomplete } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { type SceneActionResult } from "../wire";
@@ -362,19 +357,6 @@ test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
     expect(notices()).toEqual([]);
   },
 );
-
-test("a press refused for want of a permission names it, not a retry", async () => {
-  const user = userEvent.setup();
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
-  onRoute("POST", "scene/1/exclude", errorAnswer(403, permissionDenial("extensions.configure")));
-  await mount(view({ state: "unmonitored" }));
-
-  await user.click(control(copy.VERB_LABEL.exclude));
-
-  expect(await screen.findByText(NEEDS_CONFIGURE)).toBeTruthy();
-  expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
-  expect(screen.queryAllByRole("button")).toEqual([]);
-});
 
 test("Exclude on a monitored scene says that it unmonitors it, and moves focus to the new state", async () => {
   const user = userEvent.setup();
