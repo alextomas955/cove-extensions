@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
@@ -111,19 +112,23 @@ public sealed class ScanLibraryEndpointTests
     }
 
     [Fact]
-    public async Task RunScanLibraryJobAsync_MissingImagesRead_OmitsImageItems_ButKeepsVideoItems()
+    public async Task ScanLibraryEnqueue_WithoutImagesRead_RunsAJobThatNeverLooksAtTheImage_ButScansTheVideo()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
         await ExecutorTestSeed.SeedImageAsync(db, "/library/pics", "pic.jpg", "Pic");
 
-        var (ext, store) = await NewExtensionOverAsync(db);
+        var authz = new RecordingAuthorizationService();
+        var (ext, store) = await NewExtensionOverAsync(db, authz);
+        var jobs = new RecordingJobService();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-        var progress = new FakeJobProgress();
-        // Without images.read, only Video is in the captured readable set.
-        var caller = Caller(Permissions.VideosRead);
-        await ext.RunScanLibraryJobAsync(
-            caller, [RenamerFileKind.Video], null, RunFor(caller), progress, default);
+        Assert.Equal(202, StatusOf(ext.ScanLibraryEnqueue(null, principal, jobs)));
+        await jobs.RunTheOnlyJobAsync();
+
+        // The per-entity check would refuse the image too, so the result alone does not show which
+        // kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
         var json = await store.GetAsync(Renamer.LastScanSummaryKey);
         var summary = JsonSerializer.Deserialize<ScanSummary>(json!, PreviewContracts.PreviewResponseJsonOptions)!;
@@ -132,7 +137,6 @@ public sealed class ScanLibraryEndpointTests
         Assert.Equal(RenamerFileKind.Video, kind.Kind);
         Assert.Equal(1, kind.StatusCounts.Sum(c => c.Count));
 
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var page = await ReadRowsAsync(ext, principal);
         Assert.Equal(videoFileId, Assert.Single(page.Rows).FileId);
         Assert.Equal(RenamerFileKind.Video, page.Rows[0].Kind);

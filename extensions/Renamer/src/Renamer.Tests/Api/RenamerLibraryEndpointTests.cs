@@ -1,4 +1,5 @@
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Contracts;
@@ -200,14 +201,17 @@ public sealed class RenamerLibraryEndpointTests
         var (videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
         var (beforeImageName, beforeImagePath) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
 
-        var ext = await NewExtensionAsync(db);
+        var authz = new RecordingAuthorizationService();
+        var ext = await NewExtensionAsync(db, authorization: authz);
         var jobs = new RecordingJobService();
 
-        // The per-entity check allows everything here, so only the kinds the enqueue captured from
-        // this caller's permissions keep the job away from the image.
         Assert.Equal(202, StatusOf(ext.RenamerLibraryEnqueue(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite), jobs)));
         await jobs.RunTheOnlyJobAsync();
+
+        // The per-entity check would refuse the image too, so an untouched image alone does not show
+        // which kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
         var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);
         Assert.Equal("Film.mkv", videoBasename);
