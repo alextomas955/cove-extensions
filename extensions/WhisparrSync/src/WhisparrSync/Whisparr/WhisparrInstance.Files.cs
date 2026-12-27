@@ -86,7 +86,7 @@ internal sealed partial class WhisparrInstance
             (answer, token) => ListedRows.In(answer, "files", token),
             async rows =>
             {
-                await foreach (var row in rows.ConfigureAwait(false))
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
                     if (WhisparrPayloadReader.Text(row, "path") is { } listed
                         && string.Equals(PathText.Normalize(listed), asked, StringComparison.OrdinalIgnoreCase))
