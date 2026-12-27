@@ -74,6 +74,15 @@ const config: Config = {
       },
     ],
     [
+      "@docusaurus/plugin-content-docs",
+      {
+        id: "research-after-scan",
+        path: "../extensions/ResearchAfterScan/docs",
+        routeBasePath: "/extensions/research-after-scan",
+        sidebarPath: "./sidebars-researchafterscan.ts",
+      },
+    ],
+    [
       "@docusaurus/plugin-client-redirects",
       {
         // Pages that were renamed or split, so a link someone saved still lands somewhere useful.
@@ -98,8 +107,18 @@ const config: Config = {
         // instance's pages reach the index because its content-docs plugin instance is registered
         // above, so an omission here surfaces as a reader holding a stale index after a docs edit
         // rather than as a build failure.
-        docsRouteBasePath: ["/", "/extensions/renamer", "/extensions/whisparr-sync"],
-        docsDir: ["docs", "../extensions/Renamer/docs", "../extensions/WhisparrSync/docs"],
+        docsRouteBasePath: [
+          "/",
+          "/extensions/renamer",
+          "/extensions/whisparr-sync",
+          "/extensions/research-after-scan",
+        ],
+        docsDir: [
+          "docs",
+          "../extensions/Renamer/docs",
+          "../extensions/WhisparrSync/docs",
+          "../extensions/ResearchAfterScan/docs",
+        ],
       },
     ],
   ],

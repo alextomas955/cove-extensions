@@ -176,13 +176,17 @@ jobs:
 
       # The e2e job installs this exact output rather than building its own, so the package it tests is
       # the package a release ships.
+      #
+      # The artifact keeps paths relative to the folder that holds every path below, and the e2e job
+      # expects them relative to the repository root. So the second path stays inside the repository for
+      # an extension without a UI, where it matches nothing.
       - name: Upload build output for e2e
         uses: actions/upload-artifact@v7
         with:
           name: build-${{ matrix.extension.id }}
           path: |
             artifacts/publish/${{ matrix.extension.name }}/
-            ${{ matrix.extension.uiPath }}/dist/
+            ${{ matrix.extension.uiPath || matrix.extension.path }}/dist/
           retention-days: 1
           if-no-files-found: error
 
