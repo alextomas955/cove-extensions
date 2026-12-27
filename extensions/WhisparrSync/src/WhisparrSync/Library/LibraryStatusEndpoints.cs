@@ -12,10 +12,9 @@ using WhisparrSync.Identity;
 
 namespace WhisparrSync.Library;
 
-/// <summary>The route that says what Whisparr has of the cards on one page.</summary>
 internal static class LibraryStatusEndpoints
 {
-    // One rendered page, the figure Cove's list pages default perPage to.
+    // One page, as Cove's list pages default perPage.
     private const int MaxLibraryStatusIds = 40;
 
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -25,8 +24,6 @@ internal static class LibraryStatusEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
-    // One row per requested identifier, in the order requested. The row count is the caller's and
-    // never the library's.
     private static async Task<Results<Ok<LibraryStatusView>, BadRequest>>
         ReadLibraryStatusAsync(
             string kind,
@@ -43,8 +40,6 @@ internal static class LibraryStatusEndpoints
             return TypedResults.BadRequest();
         }
 
-        // A longer body is answered as far as the bound reaches, and the response says it was
-        // trimmed.
         var asked = request.CoveIds.Count > MaxLibraryStatusIds
             ? request.CoveIds.Take(MaxLibraryStatusIds).ToArray()
             : request.CoveIds;
@@ -55,8 +50,6 @@ internal static class LibraryStatusEndpoints
                 new LibraryStatusView(card, [], LibraryStatusRefusalKind.NoInstanceConnected));
         }
 
-        // The identities a card is asked about are read in the instance's own source, so with no
-        // source read nothing could be asked.
         if (target.Source is not { } source)
         {
             return TypedResults.Ok(
@@ -84,8 +77,6 @@ internal static class LibraryStatusEndpoints
                 source));
     }
 
-    // Rows come back in the requested order, and a card the identity read answered nothing for
-    // carries a null reading.
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             EntityIdentityPort identities,
@@ -107,12 +98,10 @@ internal static class LibraryStatusEndpoints
             answered.Dropped);
     }
 
-    // A page-wide refusal needs both halves: a read of the instance gave no usable answer, and no
-    // card on the page established whether the instance holds it. Reads that all answered establish
-    // no page-wide reason, because an unresolved or unreadable identifier is a fact about one card
-    // and that card already shows it by drawing no badge. An excluded card comes off the exclusion
-    // list, which says nothing about whether the batch answered, so it counts with the cards
-    // nothing was established for.
+    // A reason for the whole page needs both: a read of Whisparr gave no usable answer, and no card
+    // established whether Whisparr holds it. Otherwise each card shows its own by drawing no badge.
+    // An excluded card comes off the exclusion list, which says nothing about whether the batch
+    // answered, so it counts as not established.
     private static LibraryStatusRefusalKind RefusalOver(
         IReadOnlyList<LibraryStatusRow> rows, LibraryStatusRefusalKind dropped)
     {

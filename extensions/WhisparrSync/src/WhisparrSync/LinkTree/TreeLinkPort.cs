@@ -5,46 +5,24 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.LinkTree;
 
 /// <summary>
-/// The one class through which this extension changes the host's filesystem.
+/// The only class that changes the file system. It hard-links and never copies, because a copy uses
+/// disk space again and the two files then differ.
 /// </summary>
 /// <remarks>
-/// Narrow on purpose. It copies nothing, moves nothing, renames nothing, opens no file's contents
-/// and walks nothing below the folder it was given, so no call site can express any of those.
+/// A removal takes the tree root beside the path and is refused outside it. The call site checks
+/// that too, because a removal cannot be undone.
 /// <para>
-/// A file reaches a second folder by being given a second name there, never by being copied: a copy
-/// is a second set of a reader's bytes on their disk, and the two then drift apart. That is why
-/// there is no copy member and why a link across devices is refused rather than served some other
-/// way.
-/// </para>
-/// <para>
-/// Nothing here renames, because a name this extension made carries the identity of the file it
-/// names, and that identity does not change. A file needing a different name needs a new one made
-/// and the old one removed, which are two acts a caller has to write out.
-/// </para>
-/// <para>
-/// The listing answers the names directly inside one folder and never descends, so no caller can
-/// walk a reader's library with this class, and it is streamed so that a folder's contents are
-/// never held whole.
-/// </para>
-/// <para>
-/// Every path handed in is one <see cref="PathText"/> composed. A removal takes
-/// the tree root beside the path and is refused outside it, checked here as well as at the call
-/// site, because a removal is the one act here that cannot be undone.
-/// </para>
-/// <para>
-/// Members answer rather than throw. A path that cannot be read and a path with nothing at it are
-/// the same thing to act on. An act that the file system refuses is logged with its cause.
+/// Members answer rather than throw, and a path that cannot be read answers as one with nothing at
+/// it. An act the file system refuses is logged with its cause.
 /// </para>
 /// </remarks>
-// Interop on both platforms, because the runtime offers neither act: System.IO can create a
-// symbolic link and not a hard one, and it reports no file identity at all. A symbolic link is not
-// a substitute; it points at a name, so it dangles the moment the reader renames the file.
+// Interop, because System.IO makes no hard link and reports no file identity. A symbolic link is no
+// substitute: it points at a name, so it breaks when the user renames the file.
 internal static partial class TreeLinkPort
 {
-    // The one line the host's scan needs to leave everything below the tree alone.
+    // Keeps Cove's scan out of everything below the tree.
     private const string IgnoreEverything = "*\n";
 
-    // What was refused, as the log names it.
     private const string HardLink = "a hard link";
     private const string NewFolder = "a new folder";
     private const string IgnoreFile = "the ignore file";
@@ -55,7 +33,6 @@ internal static partial class TreeLinkPort
     private const int Enoent = 2;
     private const int Exdev = 18;
 
-    // Win32 error codes.
     private const int ErrorFileNotFound = 2;
     private const int ErrorPathNotFound = 3;
     private const int ErrorNotSameDevice = 17;
@@ -64,11 +41,10 @@ internal static partial class TreeLinkPort
     // FILE_FLAG_BACKUP_SEMANTICS, without which Windows opens no folder.
     private const uint BackupSemantics = 0x02000000;
 
-    // struct stat as the C library on Linux lays it out. The volume and the file number lead on
-    // every architecture; the number of names and the file mode swap places between them, and the
-    // name count narrows to four bytes where it follows the mode. Reading a wrong name count is
-    // what would let a removal take a file's last name, so the architecture decides the offset
-    // rather than one layout being assumed.
+    // struct stat as the C library on Linux lays it out. The volume and the file number come first
+    // on every architecture. The number of names and the file mode change places between
+    // architectures, and the name count is four bytes where it follows the mode. A wrong name count
+    // would let a removal take a file's last name.
     private const int StatBufferBytes = 256;
     private const int VolumeOffset = 0;
     private const int NumberOffset = 8;
@@ -77,17 +53,15 @@ internal static partial class TreeLinkPort
     private const int ChangedSecondsOffset = 88;
     private const int ChangedNanosecondsOffset = 96;
 
-    // struct stat as macOS lays it out. The volume there is four bytes and the name count two.
+    // struct stat as macOS lays it out. The volume is four bytes there and the name count two.
     private const int MacNameCountOffset = 6;
     private const int MacChangedSecondsOffset = 48;
     private const int MacChangedNanosecondsOffset = 56;
 
-    /// <summary>What the file at <paramref name="path"/> is, or null where nothing could be read.</summary>
-    /// <remarks>
-    /// One call, because the identity and the number of names it carries have to describe one
-    /// moment: a second reading for the count would answer about a file that may have gained or
-    /// lost a name since.
-    /// </remarks>
+    /// <summary>
+    /// Null where nothing could be read. One call, because the identity and the number of names
+    /// have to describe one moment.
+    /// </summary>
     public static ProbedLink? Identify(string path)
     {
         try
@@ -100,8 +74,10 @@ internal static partial class TreeLinkPort
         }
     }
 
-    /// <summary>Which folder is at <paramref name="path"/>, or null where that could not be read.</summary>
-    /// <remarks>Two paths to one folder, through a symbolic link or a second mount, answer the same.</remarks>
+    /// <summary>
+    /// Null where that could not be read. Two paths to one folder, through a symbolic link or a
+    /// second mount, answer the same.
+    /// </summary>
     public static FileIdentity? IdentifyFolder(string path)
     {
         try
@@ -114,19 +90,13 @@ internal static partial class TreeLinkPort
         }
     }
 
-    /// <summary>
-    /// Gives the file at <paramref name="existingPath"/> a second name at <paramref name="newPath"/>.
-    /// </summary>
-    /// <remarks>
-    /// Never overwrites: a name already held answers <see cref="LinkOutcome.NameAlreadyThere"/> and
-    /// whatever holds it is left alone. The folder above the new name has to be there already.
-    /// </remarks>
+    /// <summary>Never overwrites. The folder above the new name has to be there already.</summary>
     public static LinkOutcome Link(string existingPath, string newPath, FileRefusalLog refusals)
     {
         try
         {
-            // Neither platform's call follows a symbolic link, so one given here would get a second
-            // name for the symbolic link instead of the file.
+            // Neither platform's call follows a symbolic link, so the new name would be for the
+            // symbolic link and not for the file.
             var file = new FileInfo(existingPath) is { LinkTarget: not null } symbolic
                 && symbolic.ResolveLinkTarget(returnFinalTarget: true) is { } target
                     ? target.FullName
@@ -143,12 +113,9 @@ internal static partial class TreeLinkPort
         }
     }
 
-    /// <summary>Makes the folder at <paramref name="path"/>, and answers whether it is there after.</summary>
-    /// <remarks>
-    /// A folder already there is not an error. It answers <see cref="FolderEnsured.AlreadyThere"/>,
-    /// so a run counts only the folders it made.
-    /// A folder it makes gets the permissions of the folder above it, which has to be there already.
-    /// </remarks>
+    /// <summary>
+    /// A new folder gets the permissions of the folder above it, which has to be there already.
+    /// </summary>
     public static FolderEnsured EnsureFolder(string path, FileRefusalLog refusals)
     {
         try
@@ -174,33 +141,24 @@ internal static partial class TreeLinkPort
         }
     }
 
-    /// <summary>The names directly inside <paramref name="folder"/>.</summary>
-    /// <remarks>
-    /// Leaf names rather than paths, streamed as the platform answers them, and empty for a folder
-    /// that is not there or cannot be read.
-    /// </remarks>
+    /// <summary>
+    /// Leaf names, streamed. Empty for a folder that is not there or cannot be read.
+    /// </summary>
     public static IEnumerable<string> NamesIn(string folder)
         => Streamed(() => Directory.EnumerateFileSystemEntries(folder));
 
-    /// <summary>The folders directly inside <paramref name="folder"/>.</summary>
-    /// <remarks>
-    /// Leaf names rather than paths, streamed as the platform answers them, and empty for a folder
-    /// that is not there or cannot be read. Folders alone, because a tree root holds the file that
-    /// keeps the host's scan out beside the folders the entities are kept in, and a pass over the
-    /// entities has no business with the file.
-    /// </remarks>
+    /// <summary>
+    /// Leaf names, streamed. Empty for a folder that is not there or cannot be read.
+    /// </summary>
     public static IEnumerable<string> FoldersIn(string folder)
         => Streamed(() => Directory.EnumerateDirectories(folder));
 
-    /// <summary>Removes the name at <paramref name="path"/>, which must be below <paramref name="treeRoot"/>.</summary>
-    /// <remarks>
-    /// Removes a name and never a file: the bytes survive as long as another name points at them.
-    /// A path that is not below the root is refused with nothing touched.
-    /// </remarks>
-    /// <returns>
-    /// Whether this call removed the name. False where nothing held it, and where it is still there: it
-    /// lies outside the tree, or the platform refused.
-    /// </returns>
+    /// <summary>
+    /// Removes a name, not a file: the bytes stay while another name points at them. A path that is
+    /// not below
+    /// <paramref name="treeRoot"/> is refused.
+    /// </summary>
+    /// <returns>Whether this call removed the name.</returns>
     public static bool Remove(string treeRoot, string path, FileRefusalLog refusals)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
@@ -228,11 +186,10 @@ internal static partial class TreeLinkPort
         }
     }
 
-    /// <summary>Writes the file that keeps the host's own scan out of the tree at <paramref name="treeRoot"/>.</summary>
-    /// <remarks>
-    /// Answers whether that file is there afterwards. A file already saying what it should is left
-    /// untouched, so a run does not rewrite a reader's disk to change nothing.
-    /// </remarks>
+    /// <summary>
+    /// Writes the file that keeps Cove's scan out of the tree, and answers whether it is there
+    /// after.
+    /// </summary>
     public static bool WriteIgnore(string treeRoot, FileRefusalLog refusals)
     {
         if (TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile)
@@ -263,12 +220,12 @@ internal static partial class TreeLinkPort
         }
     }
 
-    // Whisparr replaces and deletes the files in these folders, and it often runs as another user. A
-    // new folder on Linux keeps group and other write off, whatever the library folder allows.
+    // Whisparr replaces and deletes the files in these folders, and it often runs as another user.
+    // A new folder on Linux keeps group and other write off, whatever the library folder allows.
     private static void MakeWithItsParentsPermissions(string path)
     {
-        // A drive that is not mounted. Made here, the library folder would look to Cove like one whose
-        // files are all gone.
+        // The drive is not mounted. If the folder were made here, Cove would see a library folder
+        // whose files are all gone.
         var parent = Path.GetDirectoryName(path);
         if (!Directory.Exists(parent))
         {
@@ -281,17 +238,16 @@ internal static partial class TreeLinkPort
             return;
         }
 
-        // Others can write in the parent, so the new folder can be swapped for a symbolic link before
-        // this line. File.SetUnixFileMode would change the folder that link points to.
+        // Others can write in the parent, so the new folder can be swapped for a symbolic link
+        // before this line. File.SetUnixFileMode would change the folder that link points to.
         //
-        // The answer is not read. Some network mounts keep no permissions and refuse to set any, and the
-        // folder is usable there.
+        // The answer is not read. Some network mounts refuse to set permissions, and the folder is
+        // usable there.
         _ = ChangeModeUnix(path, (uint)File.GetUnixFileMode(parent));
     }
 
     // A folder that cannot be read raises at the call that opens the walk, and one that goes away
-    // part way through raises on a later step, so both are caught. Ending the stream answers what
-    // an absent folder answers, which is what every caller here acts on.
+    // part way through raises on a later step.
     private static IEnumerable<string> Streamed(Func<IEnumerable<string>> entries)
     {
         var walk = Opened(entries);
@@ -390,8 +346,7 @@ internal static partial class TreeLinkPort
             case Eexist:
                 return LinkOutcome.NameAlreadyThere;
 
-            // Also what a missing folder above the new name answers. Both are a path the caller
-            // composed that is not on disk, and the caller makes the folder before it links.
+            // Also the answer for a missing folder above the new name.
             case Enoent:
                 return LinkOutcome.SourceNotThere;
             case Exdev:
@@ -497,9 +452,8 @@ internal static partial class TreeLinkPort
     private static partial bool GetFileInformationByHandle(
         SafeFileHandle file, out FileInformation information);
 
-    // BY_HANDLE_FILE_INFORMATION. Every member is four bytes wide, including each half of the three
-    // times, so the pairs are spelled out rather than declared as one wider field: a wider field
-    // would take a wider alignment and move everything after it.
+    // BY_HANDLE_FILE_INFORMATION. Each half of the three times is its own field, because one wider
+    // field would be aligned differently and move everything after it.
     [StructLayout(LayoutKind.Sequential)]
     private struct FileInformation
     {

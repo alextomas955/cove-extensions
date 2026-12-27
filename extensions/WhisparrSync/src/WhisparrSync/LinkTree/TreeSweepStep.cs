@@ -3,16 +3,13 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.LinkTree;
 
-/// <summary>What one pass over the names in a scene's folder did with them.</summary>
 internal sealed record TreeSweep(
     int Removed,
     int WaitingToSettle,
     int NotComposedHere)
 {
-    /// <summary>A pass that looked at no name.</summary>
     internal static TreeSweep Nothing { get; } = new(0, 0, 0);
 
-    /// <summary>Folds one folder's pass into the total a pass over the tree carries.</summary>
     internal TreeSweep Plus(TreeSweep other)
         => new TreeSweep(
             Removed + other.Removed,
@@ -21,20 +18,14 @@ internal sealed record TreeSweep(
 }
 
 /// <summary>
-/// Takes back the links in the folders for links whose library files are gone, or are linked elsewhere now.
+/// Takes back the links whose library files are gone, or are linked elsewhere now. A pass of its
+/// own over the folders on disk, because the library no longer names a scene whose last file was
+/// deleted.
 /// </summary>
-/// <remarks>
-/// The first is its own pass over the folders on disk, apart from the one that builds them. The library no longer names
-/// a scene whose last file was deleted, and that is the case a removal is for.
-/// <para>
-/// It reads one name, decides it and forgets it. Whether the library still has the file is the count of
-/// names in that one reading.
-/// </para>
-/// </remarks>
 internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, FileRefusalLog refusals)
 {
-    // Only for a walk that reached the end of the library. One that stopped has settled nothing about the
-    // files it did not reach.
+    // Only for a walk that reached the end of the library. One that stopped settles nothing about
+    // the files it did not reach.
     internal TreeSweep Sweep(CancellationToken ct)
     {
         var swept = TreeSweep.Nothing;
@@ -57,13 +48,13 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     }
 
     /// <summary>
-    /// Takes back the links to the files of one scene that are left in its folder under another library
-    /// path of the same drive, and answers how many.
+    /// Takes back the links to the files of one scene that are left in its folder under another
+    /// library path of the same drive, and answers how many.
     /// </summary>
     /// <remarks>
-    /// A file that moved there has a link in <paramref name="entityFolder"/> too, and the pass over the
-    /// trees keeps each of two links for the other. Only for a scene that Whisparr records at
-    /// <paramref name="entityFolder"/>: until it does, its record of a file can name the old link.
+    /// A file that moved there has a link in <paramref name="entityFolder"/> too, and the sweep
+    /// keeps each of two links for the other. Only for a scene that Whisparr records at <paramref
+    /// name="entityFolder"/>: until it does, its record of a file can name the old link.
     /// </remarks>
     internal int SweepLeftBehind(string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
@@ -109,9 +100,8 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     : (FileIdentity?)null)
             .OfType<FileIdentity>()];
 
-    // Every folder in one tree, including the ones this product did not make: the instance imports
-    // into a folder of its own naming, and the check leaves every name in one of those
-    // where it is.
+    // Whisparr imports into folders of its own naming here too. The guard keeps every name in
+    // those.
     private TreeSweep Swept(string treeRoot, CancellationToken ct)
     {
         var swept = TreeSweep.Nothing;
@@ -128,24 +118,16 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         return swept;
     }
 
-    // Every link this extension takes back is taken back in this class, behind TreeLinkRemovalGuard, and
-    // inside a pass that goes on to report what it did, so there is no state in which names went and
-    // nothing said so.
     private TreeSweep SweptFolder(
         string treeRoot,
         string entityFolder,
         CancellationToken ct)
     {
-        // One reading for the folder. A clock read per name would put the names at the end of a
-        // long listing under a window a fraction wider than the ones at its start.
         var now = clock.GetUtcNow();
         var removed = 0;
         var waitingToSettle = 0;
         var notComposedHere = 0;
 
-        // A name this pass can settle nothing about is left where it is and not retried inside the
-        // pass: one the composition would put outside the folder, one whose identity could not be
-        // read, one the library still names elsewhere, and one whose removal was refused.
         foreach (var name in TreeLinkPort.NamesIn(entityFolder))
         {
             ct.ThrowIfCancellationRequested();
@@ -176,9 +158,6 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     throw new UnreachableException();
             }
 
-            // A name nothing holds by the time the removal is issued is not counted with what this
-            // pass freed: the listing and the removal are two moments, and only the first of them is
-            // this pass's own work.
             if (TreeLinkPort.Remove(treeRoot, namePath, refusals))
             {
                 removed++;

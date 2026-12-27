@@ -7,54 +7,30 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
 
-/// <summary>One identifier the library holds, and the folder it is registered from.</summary>
-/// <remarks>
+/// <summary>
 /// A null <c>Folder</c> means the library holds no file for that identifier, so it is registered
 /// and no folder is linked for it.
-/// </remarks>
+/// </summary>
 internal sealed record LibrarySceneInFolder(string? Folder, string RemoteId);
 
-/// <summary>How many of some videos carry no identifier from one source, out of how many.</summary>
 internal sealed record VideosWithoutSourceId(int Count, int Total);
 
-/// <summary>The identifiers the library's own scenes are known by, across the whole library.</summary>
+/// <summary>The identifiers of the library's scenes in one source, for the whole library or one
+/// entity.</summary>
 /// <remarks>
-/// The database projects and de-duplicates the rows, and EF Core holds all of them until the read ends.
-/// A read of the whole library therefore costs memory for one short row per identified scene.
-/// <para>
-/// A video carrying a link only in the other source's namespace is not an identified scene here and
-/// is not answered.
-/// </para>
-/// <para>
-/// Every member that takes a studio or a performer reads that entity's videos alone, through a subquery
-/// in the database that holds nothing per video. Null reads the whole library.
-/// </para>
-/// <para>
-/// A caller needing the number of identifiers enumerates <see cref="SceneIdentities"/> and counts
-/// what it yields, never a count query of its own. The host's same-source rule is applied after the
-/// query's own <c>Distinct</c>, and two spellings of one source occur in real data, so a count taken
-/// in the database answers a different number from the stream a run walks.
-/// </para>
+/// To count the identifiers, enumerate <see cref="SceneIdentities"/>. Cove's same-source rule runs
+/// after the query's <c>Distinct</c>, so a count in the database gives a different number from the
+/// one a run walks.
 /// </remarks>
-// Binds the base DbContext: this extension compiles against the host's entity assembly but not
-// against the assembly its context lives in, and the host registers the context as the base type.
-// The host's context retries failed commands, and EF Core buffers a query's whole result under a
-// retrying strategy, so AsAsyncEnumerable holds every projected row. Reading the identifiers in pages
-// would sort every one of them again for each page, because the host indexes them by video alone.
-// The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
-// that a video the host treats as identified carries no identity.
+// Cove's context retries failed commands, and EF Core buffers a whole result under a retrying
+// strategy, so AsAsyncEnumerable holds one short row for each scene. Reading in pages would sort
+// them all again for each page, because Cove indexes identifiers by video alone.
 internal sealed class LibrarySceneIdentityPort(DbContext db)
 {
     /// <summary>
-    /// The identifier every identified scene carries in <paramref name="source"/>'s namespace.
+    /// Answers every match, because several identifiers under one video can be two spellings of one
+    /// source. Whisparr answers the second as a scene it holds.
     /// </summary>
-    /// <remarks>
-    /// Every match is answered rather than one per video: several identifiers under one video are
-    /// two spellings of one source, and the instance answers the second offer as a scene it holds.
-    /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="within"/> names a kind this product does not express.
-    /// </exception>
     public async IAsyncEnumerable<string> SceneIdentities(
         MetadataSource source, MonitoredEntity? within, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -77,14 +53,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     }
 
     /// <summary>
-    /// Every file the scene <paramref name="remoteId"/> names holds under
-    /// <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, in path order.
+    /// Every file the scene holds under <paramref name="coveRoot"/>, one of <paramref
+    /// name="coveRoots"/>, in path order.
     /// </summary>
-    /// <remarks>
-    /// One row per file of that one scene, so nothing here grows with the library. A
-    /// scene the library holds several files for answers all of them: they are one scene's files
-    /// and belong in one folder.
-    /// </remarks>
     public async IAsyncEnumerable<string> SceneFilePathsUnder(
         string remoteId,
         MetadataSource source,
@@ -108,8 +79,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
         await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
         {
-            // The host's same-source rule cannot be expressed as a query, so a row carrying the
-            // identifier under another source's namespace is dropped here rather than joined out.
+            // Cove's same-source rule cannot be translated into a query, so it is applied in
+            // memory.
             if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced))
             {
                 yield return row.Path;
@@ -117,26 +88,13 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         }
     }
 
-    /// <summary>The same identifiers, each carried under one folder the library holds its files in.</summary>
+    /// <summary>The same identifiers as <see cref="SceneIdentities"/>, each with one folder that
+    /// holds its files.</summary>
     /// <remarks>
-    /// The root order is the library roots in the order their folders are to be walked, and a folder
-    /// under none of them is walked after all of them. A folder under several nested roots is walked
-    /// once, under the first of them in that order.
-    /// <para>
-    /// A caller that puts the roots its instance can reach first therefore reaches something it can act
-    /// on early.
-    /// </para>
-    /// <para>
-    /// An identifier whose files sit in several folders is carried under the first of them in path
-    /// order and under no other, and one the library holds no file for is carried under no folder
-    /// at all, so the identifiers this member yields are the same set, and the same number, as
-    /// <see cref="SceneIdentities"/> yields.
-    /// </para>
+    /// Folders come in the order of the library roots given, and a folder under none of them comes
+    /// last. An identifier with files in several folders comes once, under the first in path order,
+    /// and one with no file comes with no folder.
     /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="within"/> names a kind this product does not express.
-    /// </exception>
-    // One query, whatever the number of roots.
     public async IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
@@ -146,15 +104,12 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         var namespaced = IdentityEndpoint.StandardFor(source);
         var videos = VideosOf(within);
 
-        // Joined rather than selected per row: the correlated form translates to SQL APPLY, which one of
-        // the two providers this runs on refuses outright. Left, so an identifier the library holds no
-        // file for keeps its place; the aggregate passes over the empty side, so an identifier held on
-        // two videos, one of them without files, still takes the folder of the one that has them.
+        // Joined, because the correlated form translates to SQL APPLY, which one of the two
+        // providers this runs on refuses. A left join keeps an identifier that has no file.
         //
-        // The folder is joined by its key rather than reached through the file's navigation. Through the
-        // navigation the aggregate becomes a subquery correlated on each identifier, which scans the
-        // identity table once per identifier: the host indexes it by video only. That grows with the
-        // square of the library and outlives the host's command timeout well before a large one.
+        // The folder is joined by its key. Reached through the file's navigation, the aggregate
+        // becomes a subquery that scans the identity table once for each identifier, which outlives
+        // Cove's command timeout on a large library.
         var placed = IdentitiesOf(videos)
             .GroupJoin(
                 FilesOf(videos)
@@ -183,9 +138,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                 Folder = group.Min(row => row.Folder),
             });
 
-        // The identifiers with no folder first, then the folders by the first root in the order that
-        // holds them, then by path. Sorting by one root after another does that, because a root inside an
-        // earlier one holds no folder that the earlier one does not, and is left out.
+        // Identifiers with no folder first, then by root, then by path. A root inside an earlier
+        // one is left out, because the earlier one already sorted its folders.
         var ordered = placed.OrderBy(row => row.Folder != null);
         foreach (var root in rootOrder.Where((root, at) =>
             !rootOrder.Take(at).Any(earlier => PathText.IsAtOrBelow(root, earlier))))
@@ -208,7 +162,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         }
     }
 
-    // A null answer is every video the library holds.
+    // Null is every video in the library.
     private IQueryable<int>? VideosOf(MonitoredEntity? within)
         => within is null ? null : EntityFiles.VideoIdsOf(db, within.Kind, within.CoveId);
 
@@ -224,16 +178,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         return videos is null ? files : files.Where(file => videos.Any(id => id == file.VideoId));
     }
 
-    /// <summary>
-    /// How many videos carry no identifier in <paramref name="source"/>'s namespace, so none of them can
-    /// be matched to a scene.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="within"/> names a kind this product does not express.
-    /// </exception>
-    // Derived as the number of videos minus the ones an identity row names. The same-source rule cannot
-    // be expressed as a query, so it picks the stored endpoint spellings first. Those are a handful
-    // however large the library is, and the database counts the videos carrying one.
+    // Counted as all videos less the ones an identity row names. Cove's same-source rule cannot be
+    // translated into a query, so it picks the stored endpoint spellings first. There are only a
+    // few, however large the library is.
     public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
         MetadataSource source, MonitoredEntity? within, CancellationToken ct)
     {
@@ -255,8 +202,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
             .CountAsync(ct)
             .ConfigureAwait(false);
 
-        // Never below zero. The two reads are separate statements, so a video added between them would
-        // otherwise make the count read as a negative number on the page.
+        // The two reads are separate statements, so a video can be added between them.
         return new VideosWithoutSourceId(Math.Max(0, total - identified), total);
     }
 }

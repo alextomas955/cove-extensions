@@ -4,11 +4,10 @@ using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.LinkTree;
 
-/// <summary>Logs why the file system refused what this extension asked of it.</summary>
-/// <remarks>
-/// One for each run, delivery and setup reading. A run over a library can be refused at every file, so
-/// each cause is logged once, with the first folder it was met in. No file name is logged.
-/// </remarks>
+/// <summary>
+/// One for each run, delivery and setup reading. A run can be refused at every file, so each cause
+/// is logged once, with the first folder it was met in. No file name is logged.
+/// </summary>
 internal sealed class FileRefusalLog(ILogger<FileRefusalLog> log)
 {
     private readonly HashSet<(string Act, string Cause)> _logged = [];
@@ -21,7 +20,7 @@ internal sealed class FileRefusalLog(ILogger<FileRefusalLog> log)
         }
     }
 
-    // errorCode is the platform's own, an errno or a Win32 code.
+    // errorCode is an errno or a Win32 code.
     internal void Note(string act, string? folder, int errorCode)
         => Note(act, folder, Marshal.GetPInvokeErrorMessage(errorCode));
 
