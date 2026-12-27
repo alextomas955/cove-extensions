@@ -102,8 +102,7 @@ the files you staged, so a clean commit does not mean a clean solution.
 Add a NuGet version to `Directory.Packages.props`, and leave the version out of the `.csproj`. Read the
 comment on an entry before you change it. Some versions are held back for a reason.
 
-`Cove.Sdk` and `Cove.Plugins` are the exception. They use `$(CoveSdkVersion)`, so Dependabot does not
-raise them.
+`Cove.Sdk` is the exception. It uses `$(CoveSdkVersion)`, so Dependabot does not raise it.
 
 ## Node packages and scripts
 
