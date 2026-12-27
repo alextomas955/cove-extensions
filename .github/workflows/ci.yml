@@ -335,7 +335,6 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # The mode is named, because a build that found no checkout would run fewer tests and pass.
   test-cove-present:
     needs: validate
     runs-on: ubuntu-latest
@@ -366,7 +365,7 @@ jobs:
           TEST_PROJECT_PATH: ${{ matrix.extension.testProjectPath }}
           COVE_REPO_ROOT: ${{ github.workspace }}/cove
 
-  # Against the published Cove packages, which an extension also ships with.
+  # Compiled against the published Cove packages, as a released extension is.
   test-shared:
     runs-on: ubuntu-latest
     timeout-minutes: 15

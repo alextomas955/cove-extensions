@@ -32,9 +32,9 @@ internal static class ImportCallbackEndpoints
     // Authenticated by the secret this extension minted, in a header or in the address. Whisparr
     // signs no delivery, so on a Cove with sign-in off nothing else protects this route.
     //
-    // Runs as System, because an anonymous read of the stored secret answers no row and would
-    // refuse every delivery. The body is read only after the secret matches. The answer does not
-    // say whether a file was found, which would let a caller probe the file system.
+    // Runs as System, because the caller is anonymous and Cove would hide the library's videos from
+    // the import. The body is read only after the secret matches. The answer does not say whether a
+    // file was found, which would let a caller probe the file system.
     private static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> DeliverAsync(
         HttpContext http,
         IExtensionServiceScopeFactory scopes,

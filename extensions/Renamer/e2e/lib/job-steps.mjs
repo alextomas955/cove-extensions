@@ -1,5 +1,4 @@
-// Reads the extension's own job-status route, as the panel does. Cove's own job route needs another
-// permission.
+// Reads the extension's own job-status route, as the panel does.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 

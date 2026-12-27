@@ -107,7 +107,6 @@ public sealed partial class Renamer : FullExtensionBase
     {
         try
         {
-            // Without elevation the read returns no rows and no error, so the check would prove nothing.
             await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
                 services.GetRequiredService<DbContext>().Set<RevertBatchEntity>().AsNoTracking().AnyAsync(ct));
         }

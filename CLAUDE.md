@@ -124,12 +124,8 @@ Libraries reach millions of files. Nothing may grow with the library.
 
 ## Code shape
 
-- `website/docs/contributing/authoring-patterns.md` has the folders, the file-name suffixes, the wire
-  contract and the frontend rules. `.claude/rules/` has what each language adds.
-- UI: a feature folder imports `common/`, `wire/` and `shared/`, never another feature. ESLint
-  enforces this.
-- C#: a capability may call another capability. A foundation folder, such as contracts, options,
-  identity or diagnostics, never imports a capability. Neither does the client for another service.
+`website/docs/contributing/authoring-patterns.md` has the folders, the file-name suffixes, which folder
+may import which, the wire contract and the frontend rules. `.claude/rules/` has what each language adds.
 
 ## Wire contract
 

@@ -12,8 +12,8 @@ namespace WhisparrSync.Worker;
 
 /// <summary>What this extension does by itself while Cove runs.</summary>
 /// <remarks>
-/// Every read runs through <see cref="RunAsSystem"/>. The worker carries no principal, and Cove's
-/// query filters answer an anonymous read with no rows and no error.
+/// Every read runs through <see cref="RunAsSystem"/>, because the worker can carry the caller that
+/// started it, and Cove hides rows from a caller with fewer permissions and reports no error.
 /// <para>
 /// Cove does not restart a worker that threw, so an exception let out of a step would stop the
 /// reading of Whisparr's history until the extension is reloaded. Every step is contained. The

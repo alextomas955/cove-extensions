@@ -117,8 +117,9 @@ node scripts/generate-host-types.mjs
 Without the host types some rules do not run, and lint still passes. CI then fails on what you did not
 see.
 
-ESLint also refuses a Tailwind class that Cove has no style for. Cove's Tailwind build does not read your
-bundle, so such a class has no effect in the browser.
+Cove's Tailwind build does not read your bundle, so a class that Cove itself does not use has no effect in
+the browser. ESLint refuses arbitrary-value classes such as `w-[123px]` and a few classes that Cove is
+known to lack. For any other class, check that Cove's own source uses it.
 
 ### C# formatting
 

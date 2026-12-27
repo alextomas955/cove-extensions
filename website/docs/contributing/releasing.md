@@ -35,9 +35,9 @@ Do steps 1 to 4 in one pull request.
 Do step 7 last. The registry downloads the ZIP to compute its checksum, and refuses the pull request
 when the address returns a 404.
 
-The workflow refuses the tag before it builds anything when step 1, 2 or 3 is missing. It checks that
-the tag matches one `tagPrefix`, that `extension.json` has the tag's version, that the changelog
-has text under a heading for it, and that the first row of the registry file has it too.
+Before it builds anything, the workflow checks that the tag matches one `tagPrefix`, that
+`extension.json` has the tag's version, that the changelog has text under a heading for it, and that the
+first row of the registry file, if there is one, has it too.
 
 ## What the workflow does
 

@@ -13,7 +13,7 @@ test, take the context as `DbContext` and name `CoveContext` only where you cons
 ## Where a test file goes and what it is called
 
 The folders mirror `../Renamer/`. `TestSupport/` and the folders named for what they exercise
-(`Concurrency/`, `Elevation/`, `Events/`, `Preview/`, `Wire/`) have no source counterpart.
+(`Concurrency/`, `Elevation/`, `Events/`, `Wire/`) have no source counterpart.
 
 One top-level test class per file, and the file is named for the class. A class testing one
 production type is `<Type>Tests`; `TemplateEngine.cs` is tested by `Engine/TemplateEngineTests.cs`.

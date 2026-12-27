@@ -9,9 +9,9 @@ namespace WhisparrSync.Jobs;
 
 /// <summary>Puts the work of this extension in Cove's job list.</summary>
 /// <remarks>
-/// A job outlives the request that enqueued it, so it runs in a scope of its own, and as System:
-/// Cove answers a caller with no principal zero rows and no error. A job that a user started checks
-/// what that user may read by itself.
+/// A job outlives the request that enqueued it, so it runs in a scope of its own. It runs as System,
+/// because Cove hides rows from a caller with fewer permissions and reports no error. A job that a user
+/// started checks what that user may read by itself.
 /// </remarks>
 internal sealed class JobQueue(
     IJobService jobs, IExtensionServiceScopeFactory scopes, ExtensionIdentity extension)

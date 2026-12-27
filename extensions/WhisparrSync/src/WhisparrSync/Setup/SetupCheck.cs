@@ -17,8 +17,8 @@ internal sealed record SetupReading(string? Address, SetupCheckView View);
 /// <summary>Takes one setup reading: every check, in order, against the stored
 /// connection.</summary>
 /// <remarks>
-/// Run it inside a scope elevated to System. A caller with no principal is answered zero rows with
-/// no error, which would read as a library path that holds nothing. A check that needs one that
+/// Run it inside a scope elevated to System. Cove hides rows from a caller with fewer permissions and
+/// reports no error, which would read as a library path that holds nothing. A check that needs one that
 /// failed before it is reported as not run. A warning never stops the reading being ready.
 /// </remarks>
 internal sealed class SetupCheck(

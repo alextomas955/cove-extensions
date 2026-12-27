@@ -15,7 +15,7 @@ feature movies and JAV items.
 ## Metadata source
 
 A v5 instance uses exactly one scene metadata source: StashDB (the default) or ThePornDB. The
-person chooses it in Whisparr, and Whisparr locks it after the first add. The extension reads the
+user chooses it in Whisparr, and Whisparr locks it after the first add. The extension reads the
 source from the instance and follows it for identity, import matching and the Missing tab. It never
 chooses a source itself. An id from the other source matches nothing on that instance.
 
@@ -29,7 +29,7 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - The entry class holds only what Cove calls. Services are registered in `WhisparrSync.Services.cs`,
   grouped by folder. Each folder maps its routes in `*Endpoints` classes.
 - `JobQueue` starts every job, in a tracked scope and as System. A job is a scoped class.
-- A job that a person pressed and that the setup stops throws, so Cove shows it as failed. A job that
+- A job that the user pressed and that the setup stops throws, so Cove shows it as failed. A job that
   nobody pressed waits for the setup and reports its linking as failed with `RunReport.ReportLinking`.
 - A job acts on the Whisparr that is connected when it starts, not when it was pressed. A job that
   changes Whisparr reads the setup through `SetupRecheck`, then takes its client from
@@ -83,7 +83,7 @@ Use the generated client package `Whisparr5.Net`.
 - Stream the exclusions read because its row count grows with the library. Stream the studio and
   performer works reads because a large entity's answer passes the read bound the generated
   client buffers within. Keep per-operation memory bounded independently of library size.
-- The package's own registration fixes the address and key, and both are settings a person edits. So
+- The package's own registration fixes the address and key, and both are settings the user edits. So
   `WhisparrTransport` makes the generated classes itself and sets address, key and time limit on each
   request.
 - The generated client applies no response bound, no redirect cap and no timeout of its own. Both
