@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { ComponentProps } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { choicePanel } from "./testChoicePanel";
@@ -10,8 +10,6 @@ import { CoveLinksContext } from "./PlaceSentence";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
-
-afterEach(cleanup);
 
 const GLYPH: ChoiceRow["icon"] = ({ className }) => <svg className={className} data-glyph="row" />;
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createElement } from "react";
-import { cleanup, render, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { missingCard } from "../common/lib/testAnswers";
@@ -48,8 +48,6 @@ function answered(sent: MissingBulkVerb, over: Partial<MissingSceneActionResult>
   };
   return { press: { kind: "answered", sent, answer }, readSince: false };
 }
-
-afterEach(cleanup);
 
 vi.mock("@cove/runtime/components", async (importOriginal) => {
   const { createElement: create } = await import("react");

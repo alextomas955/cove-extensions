@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { onlineManager } from "@tanstack/react-query";
 
-import {
-  callsTo,
-  errorAnswer,
-  hostCalls,
-  neverAnswers,
-  onRoute,
-  resetHost,
-} from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { permissionDenial, setupFailing } from "../common/lib/testAnswers";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
@@ -30,17 +23,6 @@ import {
   SCENE_NOT_READ,
   labels,
 } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 test("a scene with more than one thing to read again offers one Try again", async () => {
   answerSetupReadAgain();

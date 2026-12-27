@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render } from "@testing-library/react";
 
 import { CONNECT_TESTING } from "./connectionCopy";
 import { CONNECTED, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import { SENT, section } from "./testConnectionControls";
-
-afterEach(cleanup);
 
 test("a connected test names the version Whisparr reported", () => {
   const { container: host } = render(

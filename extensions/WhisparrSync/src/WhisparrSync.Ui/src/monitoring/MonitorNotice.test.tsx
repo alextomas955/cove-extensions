@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers, onRoute } from "../common/lib/testHost";
@@ -25,13 +25,9 @@ import {
   pressLinkFiles,
 } from "./testMonitorControl";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

@@ -1,26 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import {
-  callsTo,
-  errorAnswer,
-  onRoute,
-  resetHost,
-  type RouteAnswer,
-} from "../../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute, type RouteAnswer } from "../../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { WhisparrMessages } = await import("./WhisparrMessages");
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(cleanup);
+import { WhisparrMessages } from "./WhisparrMessages";
 
 function mount(answered: RouteAnswer<"GET", "whisparr-health">): void {
   onRoute("GET", "whisparr-health", answered);

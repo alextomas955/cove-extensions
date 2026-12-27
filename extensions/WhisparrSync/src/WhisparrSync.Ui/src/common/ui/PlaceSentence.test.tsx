@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { CoveLinksContext, PlaceSentence } from "./PlaceSentence";
@@ -11,7 +11,6 @@ vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
 beforeEach(() => {
   navigateToUrl.mockClear();
 });
-afterEach(cleanup);
 
 const TWO_COVE_PLACES =
   "Add a metadata server in Settings → Data Sources & Data → Metadata Servers. The reason is in Settings → System Info → Logs.";

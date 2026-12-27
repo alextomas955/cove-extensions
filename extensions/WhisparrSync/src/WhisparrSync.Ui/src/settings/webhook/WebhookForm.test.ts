@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callbackView } from "../../common/lib/testAnswers";
@@ -62,8 +62,6 @@ beforeEach(() => {
     },
   });
 });
-
-afterEach(cleanup);
 
 function rowOf(name: string): HTMLElement {
   const row = screen.getByRole("button", { name }).closest<HTMLElement>("div.flex");

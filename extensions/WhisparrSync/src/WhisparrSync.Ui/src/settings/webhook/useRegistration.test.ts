@@ -1,20 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, onRoute } from "../../common/lib/testHost";
 import { callbackView, SETUP_READY } from "../../common/lib/testAnswers";
 import { withQueryClient } from "../../common/lib/testQueryClient";
 import { createSetupQueryClient } from "../../common/lib/testSetup";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { useRegistration } = await import("./useRegistration");
-const { useSetupCheck } = await import("../setup/useSetupCheck");
-
-beforeEach(resetHost);
-afterEach(cleanup);
+import { useRegistration } from "./useRegistration";
+import { useSetupCheck } from "../setup/useSetupCheck";
 
 // The webhook beside the setup reading, as the page mounts them.
 function mount(client?: QueryClient) {

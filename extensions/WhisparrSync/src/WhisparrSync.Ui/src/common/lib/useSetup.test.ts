@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { errorAnswer, neverAnswers, onRoute, resetHost } from "./testHost";
+import { errorAnswer, neverAnswers, onRoute } from "./testHost";
 import { permissionDenial, SETUP_READY, setupIncomplete } from "./testAnswers";
 import { createTestQueryClient, withQueryClient } from "./testQueryClient";
 import { createSetupQueryClient } from "./testSetup";
@@ -12,15 +12,9 @@ import {
   whisparrSyncGetSetupCheckQueryKey,
   type SetupCheckView,
 } from "../../wire";
-
-vi.mock("@cove/runtime/api", () => import("./testHost"));
-
-const { useRereadSetupOnRefusal, useSetup } = await import("./useSetup");
+import { useRereadSetupOnRefusal, useSetup } from "./useSetup";
 
 const queryKey = whisparrSyncGetSetupCheckQueryKey();
-
-beforeEach(resetHost);
-afterEach(cleanup);
 
 function mount() {
   const client = createTestQueryClient();

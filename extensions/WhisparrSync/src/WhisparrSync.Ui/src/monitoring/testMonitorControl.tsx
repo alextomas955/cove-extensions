@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 
-import { hostCalls, onRoute, resetHost, type RouteAnswer } from "../common/lib/testHost";
+import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
 import { monitoringView } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
@@ -51,7 +51,6 @@ export const DECLINED: AddMyScenesEnqueued = {
 };
 
 export function answerEntityRoutes(): void {
-  resetHost();
   answers.read = () => monitoringView();
   answers.change = () => monitoringView({ monitored: true, scope: "allScenes" });
   answers.job = () => STARTED;

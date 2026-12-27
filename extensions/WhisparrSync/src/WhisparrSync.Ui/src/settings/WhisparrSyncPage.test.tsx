@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import {
   bannerLineFor,
   bannerOf,
@@ -28,10 +28,7 @@ import type {
   WhisparrSyncSettingsView,
 } from "../wire";
 import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
+import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
 const CALLBACK = callbackView({
   coveAddress: "http://cove:5073",
@@ -39,13 +36,10 @@ const CALLBACK = callbackView({
 });
 
 beforeEach(() => {
-  resetHost();
   answerSettingsPage();
   onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   onRoute("GET", "callback/status", CALLBACK);
 });
-
-afterEach(cleanup);
 
 // The innermost elements whose text starts with the key refusal, so a sentence drawn with a link
 // inside it is still found once.
@@ -629,47 +623,39 @@ test("settings that could not be read draw no form over them, and Try again read
 
 test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    answerSetup(
-      setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-    );
-    render(withQueryClient(<WhisparrSyncPage />));
-    await screen.findByRole("heading", { name: "Connect to Whisparr" });
+  answerSetup(
+    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+  await screen.findByRole("heading", { name: "Connect to Whisparr" });
 
-    answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+  answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
 
-    expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
-    const asked = callsTo("GET", "setup").length;
-    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
-    expect(callsTo("GET", "setup")).toHaveLength(asked);
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  const asked = callsTo("GET", "setup").length;
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+  expect(callsTo("GET", "setup")).toHaveLength(asked);
 });
 
 test("a setup that could not be read keeps its sentence and the focus on Check again while it is asked for again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    onRoute("GET", "setup", errorAnswer(500));
-    render(withQueryClient(<WhisparrSyncPage />));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe(
-      "Cove could not check the Whisparr Sync setup. Select Check again.",
-    );
-    const checkAgain = screen.getByRole("button", { name: "Check again" });
-    checkAgain.focus();
-    const asked = callsTo("GET", "setup").length;
+  onRoute("GET", "setup", errorAnswer(500));
+  render(withQueryClient(<WhisparrSyncPage />));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe(
+    "Cove could not check the Whisparr Sync setup. Select Check again.",
+  );
+  const checkAgain = screen.getByRole("button", { name: "Check again" });
+  checkAgain.focus();
+  const asked = callsTo("GET", "setup").length;
 
-    onRoute("GET", "setup", neverAnswers);
-    await act(() => vi.advanceTimersByTimeAsync(5_100));
+  onRoute("GET", "setup", neverAnswers);
+  await act(() => vi.advanceTimersByTimeAsync(5_100));
 
-    expect(callsTo("GET", "setup")).toHaveLength(asked + 1);
-    expect(screen.getByRole("alert")).toBe(alert);
-    expect(document.activeElement).toBe(checkAgain);
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(callsTo("GET", "setup")).toHaveLength(asked + 1);
+  expect(screen.getByRole("alert")).toBe(alert);
+  expect(document.activeElement).toBe(checkAgain);
 });
 
 test("a setup read Cove refused for want of a permission names it, and offers no Check again", async () => {

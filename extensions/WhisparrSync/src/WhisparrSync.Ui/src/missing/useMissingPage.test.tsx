@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   jobStatus,
   missingPage,
@@ -30,16 +30,9 @@ import {
 } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   window.history.replaceState({}, "", "/");
 });
 

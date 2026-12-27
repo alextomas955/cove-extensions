@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../../common/lib/testHost";
 import { withQueryClient } from "../../common/lib/testQueryClient";
 import {
   callbackView,
@@ -44,12 +44,9 @@ import {
 } from "./syncCopy";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
 import type { UseSyncLibrary } from "./useSyncLibrary";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { SyncLibrarySection } = await import("./SyncLibrarySection");
-const { WhisparrSyncPage } = await import("../WhisparrSyncPage");
-const { useSyncLibrary } = await import("./useSyncLibrary");
+import { SyncLibrarySection } from "./SyncLibrarySection";
+import { WhisparrSyncPage } from "../WhisparrSyncPage";
+import { useSyncLibrary } from "./useSyncLibrary";
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
@@ -58,13 +55,7 @@ const RUN = "sync/run";
 const POLL_MS = 1500;
 
 beforeEach(() => {
-  resetHost();
   answerSettingsPage();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
 });
 
 const COUNTS: SyncPreviewView = {

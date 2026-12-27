@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 
-import { resetHost } from "../../common/lib/testHost";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NEEDS_A_VIDEO,
@@ -21,12 +20,6 @@ import {
   lineWithNoVideoFor,
   puts,
 } from "./testFolderList";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-
-afterEach(cleanup);
 
 test("one unresolved folder shows one prompt, naming it, its state and the path that was tried", async () => {
   answerReads(viewOf(lineFor("/media")));

@@ -1,18 +1,11 @@
 // @vitest-environment jsdom
 // The overlay is mounted imperatively into the document rather than returned as a value, so a DOM
 // and the real mounter are both needed.
-import { test, expect, vi, afterEach, beforeEach } from "vitest";
+import { test, expect, afterEach, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import {
-  callsTo,
-  type HostCall,
-  hostCalls,
-  neverAnswers,
-  onRoute,
-  resetHost,
-} from "../common/lib/testHost";
+import { callsTo, type HostCall, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { FULL_ACCESS, jobStatus, SETUP_READY } from "../common/lib/testAnswers";
 import {
   answerDialog,
@@ -26,8 +19,14 @@ import {
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
 import type { BulkJobStatus } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+import { monitorSelected } from "./bulkMonitor";
+import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
+import {
+  BULK_CLOSE,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+  SETUP_IS_BEING_CHECKED,
+} from "../common/ui/copy";
 
 const SETUP = "setup";
 const BULK = "entities/bulk-monitor";
@@ -35,11 +34,6 @@ const BULK = "entities/bulk-monitor";
 function posts(): HostCall[] {
   return callsTo("POST", BULK);
 }
-
-const { monitorSelected } = await import("./bulkMonitor");
-const { ACTION_SEARCH_ALL_MONITORED } = await import("./monitoringCopy");
-const { BULK_CLOSE, SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, SETUP_IS_BEING_CHECKED } =
-  await import("../common/ui/copy");
 
 const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
@@ -65,7 +59,6 @@ let jobId = "";
 const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
 
 beforeEach(() => {
-  resetHost();
   testIndex++;
   jobId = `job-${testIndex}`;
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { jobStatus, libraryStatus, monitoringView } from "./common/lib/testAnswers";
@@ -13,8 +13,6 @@ import { libraryStatusOn, toggleLibraryStatus } from "./library/libraryToggleSto
 import { WhisparrStudioActions } from "./monitoring/EntityMonitorButton";
 import { answerEntityRoutes, answers, pressLinkFiles } from "./monitoring/testMonitorControl";
 import type { BulkJobStatus, WhisparrEntityState } from "./wire";
-
-vi.mock("@cove/runtime/api", () => import("./common/lib/testHost"));
 
 const STATUS = "library/video/status";
 
@@ -32,7 +30,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   FULL_ACCESS,
   libraryStatus,
@@ -30,14 +30,7 @@ import {
   answering,
 } from "./testLibraryRow";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 

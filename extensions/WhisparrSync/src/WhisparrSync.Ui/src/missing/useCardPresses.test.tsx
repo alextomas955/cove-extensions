@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import {
   missingPage,
   permissionDenial,
@@ -14,16 +14,9 @@ import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { MissingPageView, MissingSceneActionResult } from "../wire";
 import { CARD, MISSING, NEIGHBOUR, tabOver } from "./testMissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   window.history.replaceState({}, "", "/");
 });
 

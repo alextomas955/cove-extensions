@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -13,8 +13,6 @@ import {
 import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { CONNECTED } from "../../common/lib/testAnswers";
 import { NO_DRAFT, section, SENT, STORED } from "./testConnectionControls";
-
-afterEach(cleanup);
 
 test.each([
   [CONNECT_ADDRESS, "The address Cove uses to reach Whisparr."],

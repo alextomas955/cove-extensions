@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 import { MarkedOutcomeLine, OutcomeLine } from "./OutcomeLine";
 import { CoveLinksContext } from "./PlaceSentence";
 
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl: () => true }));
-
-afterEach(cleanup);
 
 function WithCoveLinks({ children }: Readonly<{ children: ReactNode }>) {
   return <CoveLinksContext value={true}>{children}</CoveLinksContext>;

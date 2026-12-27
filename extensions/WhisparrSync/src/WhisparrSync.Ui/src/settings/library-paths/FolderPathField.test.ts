@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 
-import { callsTo, resetHost } from "../../common/lib/testHost";
+import { callsTo } from "../../common/lib/testHost";
 import type { FolderMappingSaveResult } from "../../wire";
 import { FOLDER_AGREEMENT_WITHDRAW } from "./libraryPathsCopy";
 import {
@@ -18,12 +18,6 @@ import {
   puts,
   lineWithNoVideoFor,
 } from "./testFolderList";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-
-afterEach(cleanup);
 
 test("a cleared field cannot be saved, so it does not remove the path", async () => {
   answerReads(viewOf(settledLineFor("/media", "/data/media")));

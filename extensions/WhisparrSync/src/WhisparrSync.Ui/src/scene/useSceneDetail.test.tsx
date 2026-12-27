@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { jobStatus } from "../common/lib/testAnswers";
@@ -22,17 +22,6 @@ import {
   mount,
   NOT_REACHED,
 } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 // The run completes at once, and the read made as it ends still finds no file, because Whisparr
 // has not yet run its import. Answers when the run was reported ended.

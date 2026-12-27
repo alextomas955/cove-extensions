@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { render, screen } from "@testing-library/react";
 
-import { onRoute, resetHost } from "../../common/lib/testHost";
+import { onRoute } from "../../common/lib/testHost";
 import { withQueryClient } from "../../common/lib/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import { REGISTERED, Status } from "../setup/testSetupStatusCard";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
 beforeEach(() => {
-  resetHost();
   onRoute("GET", "whisparr-health", HEALTHY);
 });
-
-afterEach(cleanup);
 
 test.each([
   {

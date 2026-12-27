@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { Profiler } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 
 import {
   MARKER_NOT_LINKED,
@@ -10,7 +10,7 @@ import {
   STATE_STATUS_UNKNOWN,
   WORKING_IN_WHISPARR,
 } from "../common/ui/copy";
-import { callsTo, hostCalls, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { jobStatus, libraryStatus } from "../common/lib/testAnswers";
 import { announceCardsChanged, announceWhenRunEnds } from "../common/lib/cardsChanged";
 import type { LibraryStatusView } from "../wire";
@@ -22,8 +22,6 @@ import {
 import { cardStatusOf, registerStatusRow, requestCardStatus } from "./cardStatusStore";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 // A host object as the slot delivers one. The identity rows and title beside the Cove id are what
 // the browser must not send anywhere.
 const HOST_OBJECT = {
@@ -33,12 +31,7 @@ const HOST_OBJECT = {
   providerIds: ["another-identity-row-value"],
 };
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 

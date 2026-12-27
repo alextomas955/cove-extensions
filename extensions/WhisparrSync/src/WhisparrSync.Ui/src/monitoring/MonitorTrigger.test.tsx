@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers } from "../common/lib/testHost";
@@ -17,13 +17,9 @@ import {
   isUnavailable,
 } from "./testMonitorControl";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

@@ -1,22 +1,15 @@
 // @vitest-environment jsdom
 import { QueryObserver } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
 import { jobStatus } from "./testAnswers";
-import { callsTo, errorAnswer, onRoute, resetHost } from "./testHost";
+import { callsTo, errorAnswer, onRoute } from "./testHost";
 import { createTestQueryClient } from "./testQueryClient";
 import { followRunOptions, pollDelayMs, runHasStopped } from "./runCompletion";
 
-vi.mock("@cove/runtime/api", () => import("./testHost"));
-
 beforeEach(() => {
-  resetHost();
   vi.useFakeTimers();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const STATUS = "job-status/job-1";

@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 // The table is the one place a verb picks up a shape. Each surface that offers a verb asserts it
 // draws the table's mark in its own suite, because a slice may not reach into a sibling slice.
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render } from "@testing-library/react";
 
 import { membersOf } from "../lib/totalTableLogic";
 import { VERB_GLYPH } from "./verbGlyphs";
-
-afterEach(cleanup);
 
 const VERBS = membersOf(VERB_GLYPH);
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { expect, onTestFinished, test } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
 import { jobStatus, setupFailing, setupIncomplete } from "../common/lib/testAnswers";
@@ -22,17 +22,6 @@ import {
   values,
   labels,
 } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 test.each([
   [

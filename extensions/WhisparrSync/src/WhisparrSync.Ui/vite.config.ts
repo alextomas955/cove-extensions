@@ -11,6 +11,7 @@ export default defineConfig({
     name: "whisparr-sync-ui",
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "node",
+    setupFiles: ["src/testSetupFile.ts"],
     coverage: {
       provider: "v8",
       // lcovonly writes the report alone; the lcov reporter also emits an HTML tree, which a scanner
@@ -39,7 +40,7 @@ export default defineConfig({
       "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
       react: path.resolve(__dirname, "node_modules/react"),
       "lucide-react": path.resolve(__dirname, "node_modules/lucide-react"),
-      "@cove/runtime/api": path.resolve(sharedUiRoot, "src/coveRuntimeApiStub.ts"),
+      "@cove/runtime/api": path.resolve(__dirname, "src/common/lib/testHost.ts"),
       "@cove/runtime/components": path.resolve(sharedUiRoot, "src/coveRuntimeComponentsStub.tsx"),
     },
   },

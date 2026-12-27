@@ -1,10 +1,14 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
 import { jobStatus } from "./testAnswers";
-import { callsTo, errorAnswer, onRoute, resetHost } from "./testHost";
-
-vi.mock("@cove/runtime/api", () => import("./testHost"));
+import { callsTo, errorAnswer, onRoute } from "./testHost";
+import {
+  announceCardsChanged,
+  announceWhenRunEnds,
+  onCardsChanged,
+  onCardsRunning,
+} from "./cardsChanged";
 
 function answeringJob(jobId: string, answers: BulkJobState[]): void {
   onRoute("GET", `job-status/${jobId}`, () => {
@@ -16,16 +20,8 @@ function answeringJob(jobId: string, answers: BulkJobState[]): void {
 }
 
 beforeEach(() => {
-  resetHost();
   vi.useFakeTimers();
 });
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const { announceCardsChanged, announceWhenRunEnds, onCardsChanged, onCardsRunning } =
-  await import("./cardsChanged");
 
 // Everything the two kinds of announcement say, in the order they say it.
 function listen(): { heard: string[]; stop: () => void } {

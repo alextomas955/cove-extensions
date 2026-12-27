@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { allScenesConfirmation, newReleasesConfirmation } from "../common/ui/copy";
 import type { MissingEntryMode } from "../wire";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-
-afterEach(cleanup);
 
 function open(
   chosen: (mode: MissingEntryMode | null) => void,
