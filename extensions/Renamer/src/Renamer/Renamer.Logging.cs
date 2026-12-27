@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Renamer.Planner;
 
@@ -9,79 +8,6 @@ namespace Renamer;
 // path, skip reasons and a summary.
 public sealed partial class Renamer
 {
-    [LoggerMessage(
-        EventId = 1000, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId} ({Kind}) started: {Count} item(s)")]
-    private partial void LogBatchStarted(string runId, RenamerFileKind kind, int count);
-
-    [LoggerMessage(
-        EventId = 1001, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} {Status} '{Old}' -> '{New}'")]
-    private partial void LogItemRenamed(
-        string runId, RenamerFileKind kind, int entityId, RenamerStatus status, string old, string @new);
-
-    [LoggerMessage(
-        EventId = 1002, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} skipped ({Status}): {Reason}")]
-    private partial void LogItemSkipped(
-        string runId, RenamerFileKind kind, int entityId, RenamerStatus status, string reason);
-
-    // A renamed item can carry a warning for work that failed after the save committed: an unwritten
-    // undo row, an unpublished event, a source folder left behind.
-    [LoggerMessage(
-        EventId = 1014, Level = LogLevel.Warning,
-        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} renamed WITH a warning: {Reason}")]
-    private partial void LogItemRenamedWithWarning(string runId, RenamerFileKind kind, int entityId, string reason);
-
-    [LoggerMessage(
-        EventId = 1003, Level = LogLevel.Warning,
-        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} FAILED '{Old}' -> '{New}': {Reason}")]
-    private partial void LogItemFailed(
-        string runId, RenamerFileKind kind, int entityId, string old, string @new, string reason);
-
-    [LoggerMessage(
-        EventId = 1004, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId} done: {Renamed} renamed, {Skipped} skipped, {Failed} failed")]
-    private partial void LogBatchDone(string runId, int renamed, int skipped, int failed);
-
-    [LoggerMessage(
-        EventId = 1005, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId} ({Kind}): planning {Count} item(s)…")]
-    private partial void LogPlanningStarted(string runId, RenamerFileKind kind, int count);
-
-    [LoggerMessage(
-        EventId = 1006, Level = LogLevel.Debug,
-        Message = "[Renamer] batch {RunId}: planning {Index}/{Count} id={EntityId}: {ActingFiles} file(s) will act")]
-    private partial void LogItemPlanned(string runId, int index, int count, int entityId, int actingFiles);
-
-    [LoggerMessage(
-        EventId = 1007, Level = LogLevel.Information,
-        Message = "[Renamer] batch {RunId}: planning complete: {Acting} file(s) will act across {Planned} item(s)")]
-    private partial void LogPlanningDone(string runId, int acting, int planned);
-
-    // The one trace of a refused source-path claim: the rename cannot tell which of the rows owns the
-    // file, so it moves none of them and names the path a maintainer has to reconcile.
-    [LoggerMessage(
-        EventId = 1009, Level = LogLevel.Warning,
-        Message = "[Renamer] batch {RunId}: {Claims} file rows name the source path '{Path}', so none of them renamed")]
-    private partial void LogContestedSourcePath(string runId, string path, int claims);
-
-    // Logged before a move runs: a cross-volume move is a full copy, verify and delete that can take
-    // many seconds for a large file, while a same-volume rename is near-instant. At Debug, so a
-    // rename writes one line per file at Cove's default level.
-    [LoggerMessage(
-        EventId = 1008, Level = LogLevel.Debug,
-        Message = "[Renamer] batch {RunId}: {Done}/{Total} starting {Kind} id={EntityId} (crossVolume={CrossVolume}, {SizeMb} MB) '{Old}'")]
-    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
-        Justification = "Each parameter is one placeholder of the structured log message.")]
-    private partial void LogItemStarting(
-        string runId, int done, int total, RenamerFileKind kind, int entityId, bool crossVolume, long sizeMb, string old);
-
-    [LoggerMessage(
-        EventId = 1040, Level = LogLevel.Information,
-        Message = "[Renamer] library rename: {Kind}: {Count} item(s) to plan")]
-    private partial void LogLibraryKind(RenamerFileKind kind, int count);
-
     [LoggerMessage(
         EventId = 1053, Level = LogLevel.Warning,
         Message = "[Renamer] could not delete a value that an older version stored; the settings page may stay unreadable")]
@@ -164,11 +90,6 @@ public sealed partial class Renamer
         EventId = 1022, Level = LogLevel.Error,
         Message = "[Renamer] auto-renamer failed for {Kind} id={EntityId}")]
     private partial void LogAutoRenamerError(Exception ex, RenamerFileKind kind, int entityId);
-
-    [LoggerMessage(
-        EventId = 1075, Level = LogLevel.Warning,
-        Message = "[Renamer] library rename {RunId}: completed, but its counts could not be stored")]
-    private partial void LogLibraryRenameSummaryNotStored(Exception ex, string runId);
 
     [LoggerMessage(
         EventId = 1076, Level = LogLevel.Information,

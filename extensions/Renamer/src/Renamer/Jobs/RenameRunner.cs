@@ -1,12 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
+using Cove.Core.Events;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Planner;
 
-namespace Renamer;
+namespace Renamer.Jobs;
 
 // One rename run's fixed settings, carried whole from the entry point down to the chunk body. A null
 // FreeSpaceProbe measures the real volume.
@@ -16,12 +18,12 @@ internal sealed record RenameRun(
     string OperationId,
     RenamerOptions Options,
     Func<string, long>? FreeSpaceProbe = null,
-    int ChunkEntities = Renamer.RenameChunkEntities);
+    int ChunkEntities = RenameRunner.ChunkEntities);
 
 /// <summary>
 /// The selected-item rename path: the "Rename selected" action's job body. It splits the selection
 /// into chunks, plans and executes each one through <see cref="RenamerExecutor"/>, and journals what
-/// it moved so undo can replay it. The whole-library counterpart is <c>Renamer.Library.cs</c>.
+/// it moved so undo can replay it. <see cref="LibraryRenameJob"/> drives it for the whole library.
 /// </summary>
 /// <remarks>
 /// It schedules its own work rather than handing the units to Cove's <c>IJobService</c>
@@ -32,17 +34,17 @@ internal sealed record RenameRun(
 /// per-pair bound is what a substitution would quietly lose, because every file would still be
 /// renamed.
 /// </remarks>
-public sealed partial class Renamer
+internal sealed partial class RenameRunner(
+    IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<RenameRunner> log)
 {
     // The fraction of a chunk's progress bar the planning pass owns, execution taking the rest. The
     // split is cosmetic: both passes scale linearly, so the bar only advances.
     private const double PlanningProgressShare = 0.5;
 
-    // The entities a rename run plans and executes before starting the next chunk. Equal to
-    // MaxEntityIdsPerRequest, so one selection is one chunk. A run's plans, projected moves and
-    // destination-folder map are released with each chunk, so a whole-library run costs what one full
-    // selection costs.
-    internal const int RenameChunkEntities = MaxEntityIdsPerRequest;
+    // The entities a rename run plans and executes before starting the next chunk. A run's plans,
+    // projected moves and destination-folder map are released with each chunk, so a whole-library run
+    // costs what one full selection costs.
+    internal const int ChunkEntities = 1000;
 
     // One acting file's unit of execution work. The move tuple partitions same- from cross-volume
     // and re-checks free space in flight; the entity id is for per-item logging.
@@ -63,7 +65,7 @@ public sealed partial class Renamer
     // Maps one slice's progress onto its share of a run over `total` entities, clamped so a report
     // below 0 cannot step the bar backward. With holdFinal a report that would complete the run is
     // dropped, so only the caller's own closing report lands the bar.
-    private sealed class SliceProgress(
+    internal sealed class SliceProgress(
         IJobProgress inner, int offset, int share, int total, bool holdFinal = false) : IJobProgress
     {
         public void Report(double percent, string? message = null)
@@ -99,7 +101,7 @@ public sealed partial class Renamer
     // Renames every selected id. One selection is one user action, so this call is its own operation
     // and everything it renames comes back from a single undo. An empty selection is a no-op that
     // still reports the final 1.0.
-    internal async Task RunRenamerBatchAsync(
+    internal async Task RunSelectionAsync(
         RenamerFileKind kind, IReadOnlyList<int> ids, IJobProgress progress, CancellationToken ct,
         Func<string, long>? freeSpaceProbe = null)
     {
@@ -109,11 +111,11 @@ public sealed partial class Renamer
             return;
         }
 
-        var options = await StoredOptions.LoadAsync(ct);
+        var saved = await options.LoadAsync(ct);
 
         var run = new RenameRun(
-            kind, ids.Count, Guid.NewGuid().ToString("N"), options, freeSpaceProbe);
-        await RunRenameChunksAsync(run, ids.Chunk(RenameChunkEntities).ToAsyncEnumerable(), progress, ct);
+            kind, ids.Count, Guid.NewGuid().ToString("N"), saved, freeSpaceProbe);
+        await RunRenameChunksAsync(run, ids.Chunk(ChunkEntities).ToAsyncEnumerable(), progress, ct);
     }
 
     // Renames every entity of one kind, walking its ids a page at a time through the same chunk the
@@ -122,15 +124,15 @@ public sealed partial class Renamer
     // cursor is the entity id, which a rename never changes, so the run's own writes can neither
     // skip a page nor repeat one. A cancellation between chunks leaves earlier chunks done and
     // undoable.
-    internal Task<RunTally> RunRenamerKindAsync(
+    internal Task<RunTally> RunKindAsync(
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
         => RunRenameChunksAsync(
             run,
             EntityAccessGuard.AllowedPagesAsync(
                 run.Kind,
                 (after, token) => RunAsSystem.RunInSystemScopeAsync(
-                    ScopeFactory,
-                    services => new CoveRenamerDataPort(services.GetRequiredService<DbContext>(), _coveConfig)
+                    scopes,
+                    services => services.GetRequiredService<IRenamerDataPort>()
                         .LoadEntityIdPageAsync(run.Kind, after, run.ChunkEntities, token)),
                 allowedIds,
                 ct),
@@ -150,15 +152,15 @@ public sealed partial class Renamer
         // pre-parsed source-path regex set, so the resolver never re-walks or re-compiles them per
         // entity. An invalid user regex is caught at this build step and skipped with a log, so it can
         // never throw mid-match.
-        var lookups = RouteLookups.From(run.Options, _log);
+        var lookups = RouteLookups.From(run.Options, log);
 
         // The journal gets its own scope, and therefore its own DbContext, for the whole run: every
         // parallel worker of every chunk shares it because it mints each row's sequence number, and a
         // DbContext is not thread-safe, so it cannot ride on a worker's scope. Its writes need no
         // elevation because its two tables are extension-owned and carry none of CoveContext's
         // per-principal query filters.
-        await using var journalScope = ScopeFactory.CreateAsyncScope();
-        await using var journal = new CoveRevertJournal(journalScope.ServiceProvider.GetRequiredService<DbContext>());
+        await using var journalScope = scopes.CreateAsyncScope();
+        var journal = journalScope.ServiceProvider.GetRequiredService<CoveRevertJournal>();
 
         int renamed = 0, skipped = 0, failed = 0, contested = 0, planSkipped = 0, entitiesDone = 0;
         string? shortfall = null;
@@ -220,7 +222,7 @@ public sealed partial class Renamer
         RouteLookups lookups,
         CoveRevertJournal journal,
         Func<string, long> freeSpaceProbe,
-        IJobProgress progress,
+        SliceProgress progress,
         CancellationToken ct)
     {
         // A fresh run id per chunk, and the operation id constant across the run. An undo acts on the
@@ -321,11 +323,10 @@ public sealed partial class Renamer
             LogItemStarting(runId, doneNow, totalUnits, run.Kind, unit.EntityId,
                 crossVolume, sizeMb, unit.Move.OldFullPath);
 
-            var result = await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, services =>
+            var result = await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
             {
-                var db = services.GetRequiredService<DbContext>();
                 var exec = new RenamerExecutor(
-                    new CoveRenamerDataPort(db, _coveConfig), EventBus, journal, runId);
+                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId);
                 return exec.ExecuteAsync(unit.Plan, run.Options, folderIdByPath, token);
             });
             LogBatchItem(runId, run.Kind, unit.EntityId, result);
@@ -376,16 +377,15 @@ public sealed partial class Renamer
         IReadOnlyList<int> ids,
         RouteLookups lookups,
         string runId,
-        IJobProgress progress,
+        SliceProgress progress,
         CancellationToken ct)
     {
-        return RunAsSystem.RunInSystemScopeAsync(ScopeFactory, async services =>
+        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             var units = new List<BatchUnit>();
             int skipped = 0;
-            var readDb = services.GetRequiredService<DbContext>();
-            var port = new CoveRenamerDataPort(readDb, _coveConfig);
-            var planner = new RenamerPlanner(port);
+            var port = services.GetRequiredService<IRenamerDataPort>();
+            var planner = services.GetRequiredService<RenamerPlanner>();
 
             // The chunk's entities in one bounded set of round-trips. The walk below still follows the
             // caller's id order, so the units do not depend on what the database returned first. An id
@@ -477,8 +477,8 @@ public sealed partial class Renamer
         IReadOnlyDictionary<string, int> claimsByPath = new Dictionary<string, int>();
         if (bySourcePath.Count > 0)
         {
-            claimsByPath = await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, services =>
-                new CoveRenamerDataPort(services.GetRequiredService<DbContext>(), _coveConfig)
+            claimsByPath = await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
+                services.GetRequiredService<IRenamerDataPort>()
                     .CountSourcePathClaimsAsync([.. bySourcePath.Select(g => g.Key)], ct));
         }
 
@@ -505,9 +505,9 @@ public sealed partial class Renamer
         List<BatchUnit> acting, CancellationToken ct)
     {
         var folderIdByPath = new Dictionary<string, int>(DestinationResolver.SourcePathComparer);
-        await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, async services =>
+        await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var port = new CoveRenamerDataPort(services.GetRequiredService<DbContext>(), _coveConfig);
+            var port = services.GetRequiredService<IRenamerDataPort>();
             foreach (var unit in acting)
             {
                 var planItem = unit.Plan.Items[0];
@@ -553,4 +553,72 @@ public sealed partial class Renamer
             LogItemFailed(runId, kind, entityId, f.OldPath, f.NewPath, f.Reason ?? "no reason given");
         }
     }
+
+    [LoggerMessage(
+        EventId = 1000, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId} ({Kind}) started: {Count} item(s)")]
+    private partial void LogBatchStarted(string runId, RenamerFileKind kind, int count);
+
+    [LoggerMessage(
+        EventId = 1001, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} {Status} '{Old}' -> '{New}'")]
+    private partial void LogItemRenamed(
+        string runId, RenamerFileKind kind, int entityId, RenamerStatus status, string old, string @new);
+
+    [LoggerMessage(
+        EventId = 1002, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} skipped ({Status}): {Reason}")]
+    private partial void LogItemSkipped(
+        string runId, RenamerFileKind kind, int entityId, RenamerStatus status, string reason);
+
+    // A renamed item can carry a warning for work that failed after the save committed: an unwritten
+    // undo row, an unpublished event, a source folder left behind.
+    [LoggerMessage(
+        EventId = 1014, Level = LogLevel.Warning,
+        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} renamed WITH a warning: {Reason}")]
+    private partial void LogItemRenamedWithWarning(string runId, RenamerFileKind kind, int entityId, string reason);
+
+    [LoggerMessage(
+        EventId = 1003, Level = LogLevel.Warning,
+        Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} FAILED '{Old}' -> '{New}': {Reason}")]
+    private partial void LogItemFailed(
+        string runId, RenamerFileKind kind, int entityId, string old, string @new, string reason);
+
+    [LoggerMessage(
+        EventId = 1004, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId} done: {Renamed} renamed, {Skipped} skipped, {Failed} failed")]
+    private partial void LogBatchDone(string runId, int renamed, int skipped, int failed);
+
+    [LoggerMessage(
+        EventId = 1005, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId} ({Kind}): planning {Count} item(s)…")]
+    private partial void LogPlanningStarted(string runId, RenamerFileKind kind, int count);
+
+    [LoggerMessage(
+        EventId = 1006, Level = LogLevel.Debug,
+        Message = "[Renamer] batch {RunId}: planning {Index}/{Count} id={EntityId}: {ActingFiles} file(s) will act")]
+    private partial void LogItemPlanned(string runId, int index, int count, int entityId, int actingFiles);
+
+    [LoggerMessage(
+        EventId = 1007, Level = LogLevel.Information,
+        Message = "[Renamer] batch {RunId}: planning complete: {Acting} file(s) will act across {Planned} item(s)")]
+    private partial void LogPlanningDone(string runId, int acting, int planned);
+
+    // The one trace of a refused source-path claim: the rename cannot tell which of the rows owns the
+    // file, so it moves none of them and names the path a maintainer has to reconcile.
+    [LoggerMessage(
+        EventId = 1009, Level = LogLevel.Warning,
+        Message = "[Renamer] batch {RunId}: {Claims} file rows name the source path '{Path}', so none of them renamed")]
+    private partial void LogContestedSourcePath(string runId, string path, int claims);
+
+    // Logged before a move runs: a cross-volume move is a full copy, verify and delete that can take
+    // many seconds for a large file, while a same-volume rename is near-instant. At Debug, so a
+    // rename writes one line per file at Cove's default level.
+    [LoggerMessage(
+        EventId = 1008, Level = LogLevel.Debug,
+        Message = "[Renamer] batch {RunId}: {Done}/{Total} starting {Kind} id={EntityId} (crossVolume={CrossVolume}, {SizeMb} MB) '{Old}'")]
+    [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
+        Justification = "Each parameter is one placeholder of the structured log message.")]
+    private partial void LogItemStarting(
+        string runId, int done, int total, RenamerFileKind kind, int entityId, bool crossVolume, long sizeMb, string old);
 }

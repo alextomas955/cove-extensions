@@ -45,17 +45,19 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
     public Task RunRenamerBatchAsync(
         RenamerFileKind kind, IReadOnlyList<int> ids, IJobProgress progress, CancellationToken ct,
         Func<string, long>? freeSpaceProbe = null)
-        => extension.RunRenamerBatchAsync(kind, ids, progress, ct, freeSpaceProbe);
+        => services.GetRequiredService<RenameRunner>().RunSelectionAsync(
+            kind, ids, progress, ct, freeSpaceProbe);
 
-    public Task<Renamer.RunTally> RunRenamerKindAsync(
+    public Task<RenameRunner.RunTally> RunRenamerKindAsync(
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
-        => extension.RunRenamerKindAsync(run, allowedIds, progress, ct);
+        => services.GetRequiredService<RenameRunner>().RunKindAsync(run, allowedIds, progress, ct);
 
     public Task RunRenamerLibraryJobAsync(
         CovePrincipal? caller, IReadOnlyList<RenamerFileKind> writableKinds,
         IJobProgress progress, CancellationToken ct, Func<string, long>? freeSpaceProbe = null,
         string? runId = null, string? ownerKey = null)
-        => extension.RunRenamerLibraryJobAsync(caller, writableKinds, progress, ct, freeSpaceProbe, runId, ownerKey);
+        => services.GetRequiredService<LibraryRenameJob>().RunAsync(
+            caller, writableKinds, progress, ct, freeSpaceProbe, runId, ownerKey);
 
     public Task RunScanLibraryJobAsync(
         CovePrincipal? caller, IReadOnlyList<RenamerFileKind> readableKinds, RenamerOptions? overrideOptions,
@@ -80,11 +82,12 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
     public Task<Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem>> RenamerEnqueue(
         RenamerRequest req, ICurrentPrincipalAccessor principal, IJobService jobs,
         IAuthorizationService authz, CancellationToken ct)
-        => extension.RenamerEnqueue(req, principal, jobs, authz, ct);
+        => extension.RenamerEnqueue(
+            req, principal, jobs, services.GetRequiredService<RenameRunner>(), authz, ct);
 
     public Results<Accepted<LibraryRenameEnqueued>, ForbiddenProblem> RenamerLibraryEnqueue(
         ICurrentPrincipalAccessor principal, IJobService jobs)
-        => extension.RenamerLibraryEnqueue(principal, jobs);
+        => extension.RenamerLibraryEnqueue(principal, jobs, services.GetRequiredService<LibraryRenameJob>());
 
     public Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
         string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)

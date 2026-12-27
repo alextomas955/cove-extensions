@@ -61,8 +61,9 @@ public sealed partial class Renamer
 
     // Upper bound on how many ids a single /preview or /renamer request may carry. Preview plans each
     // id on the request thread and /renamer fans the same ids into one job, so a caller-supplied array
-    // is an unbounded fan-out; an oversized one is refused with a 400 before any per-id work.
-    private const int MaxEntityIdsPerRequest = 1000;
+    // is an unbounded fan-out; an oversized one is refused with a 400 before any per-id work. One chunk
+    // of a run, so one selection is one chunk.
+    private const int MaxEntityIdsPerRequest = RenameRunner.ChunkEntities;
 
     // The "Rename selected" bulk action, registered once per entity kind so each carries its own
     // RequiredPermission. The host allows one RequiredPermission per action and filters visibility by
@@ -162,8 +163,8 @@ public sealed partial class Renamer
 
         routes.MapPost(RenamerRoute,
             (RenamerRequest req, ICurrentPrincipalAccessor principal, IJobService jobs,
-                IAuthorizationService authz, CancellationToken ct)
-                => RenamerEnqueue(req, principal, jobs, authz, ct))
+                RenameRunner runner, IAuthorizationService authz, CancellationToken ct)
+                => RenamerEnqueue(req, principal, jobs, runner, authz, ct))
             .RequireCovePermission(PermissionMode.Any, AnyWritePermissions)
             .WithName("RenamerRenameSelected")
             .WithSummary("Rename a named selection")
@@ -243,7 +244,8 @@ public sealed partial class Renamer
                 "Only the most recent run's counts are kept, so a run replaced by a later rename answers 404.");
 
         routes.MapPost(RenamerLibraryRoute,
-            (ICurrentPrincipalAccessor principal, IJobService jobs) => RenamerLibraryEnqueue(principal, jobs))
+            (ICurrentPrincipalAccessor principal, IJobService jobs, LibraryRenameJob rename)
+                => RenamerLibraryEnqueue(principal, jobs, rename))
             .RequireCovePermission(PermissionMode.Any, AnyWritePermissions)
             .WithName("RenamerRenameLibrary")
             .WithSummary("Rename the whole library")
@@ -548,7 +550,7 @@ public sealed partial class Renamer
     // scope, where the caller's principal is live, so it needs no snapshot.
     internal async Task<Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem>> RenamerEnqueue(
         RenamerRequest req, ICurrentPrincipalAccessor principal, IJobService jobs,
-        IAuthorizationService authz, CancellationToken ct)
+        RenameRunner runner, IAuthorizationService authz, CancellationToken ct)
     {
         // The kind is resolved first so the check gates on that kind's write permission.
         if (!TryParseKind(req.EntityType, out var kind))
@@ -579,7 +581,7 @@ public sealed partial class Renamer
         var jobId = jobs.Enqueue(
             OwnJobType("renamer-batch"),
             $"[{Name}] Rename selected",
-            (coreProgress, ct) => RunRenamerBatchAsync(kind, req.EntityIds, new HostProgress(coreProgress), ct),
+            (coreProgress, ct) => runner.RunSelectionAsync(kind, req.EntityIds, new HostProgress(coreProgress), ct),
             exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
@@ -795,7 +797,7 @@ public sealed partial class Renamer
     // principal is captured beside them, because holding a kind's write permission does not grant
     // write access to every entity of that kind and the job authorizes each candidate it derives.
     internal Results<Accepted<LibraryRenameEnqueued>, ForbiddenProblem> RenamerLibraryEnqueue(
-        ICurrentPrincipalAccessor principal, IJobService jobs)
+        ICurrentPrincipalAccessor principal, IJobService jobs, LibraryRenameJob rename)
     {
         if (!HasAnyWritePermission(principal))
         {
@@ -810,7 +812,7 @@ public sealed partial class Renamer
         var jobId = jobs.Enqueue(
             OwnJobType("renamer-library"),
             $"[{Name}] Rename library",
-            (coreProgress, ct) => RunRenamerLibraryJobAsync(
+            (coreProgress, ct) => rename.RunAsync(
                 caller, writableKinds, new HostProgress(coreProgress), ct, runId: runId, ownerKey: ownerKey),
             exclusive: true);
 

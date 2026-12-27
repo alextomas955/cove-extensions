@@ -1,6 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 

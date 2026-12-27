@@ -43,6 +43,8 @@ public sealed partial class Renamer : FullExtensionBase
         services.AddSingleton(_ => new RunSummaryStore(Store));
 
         // A run outlives the request that starts it, so it opens its own scopes.
+        services.AddSingleton<RenameRunner>();
+        services.AddSingleton<LibraryRenameJob>();
         services.AddSingleton<LibraryScanJob>();
 
         services.AddScoped<IRenamerDataPort, CoveRenamerDataPort>();
@@ -271,8 +273,6 @@ public sealed partial class Renamer : FullExtensionBase
                 ex);
         }
     }
-
-    private RunSummaryStore RunSummaries => new(Store);
 
     private OptionsStore StoredOptions => new(Store, _log);
 
