@@ -176,7 +176,8 @@ Before you edit one of them:
 - **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
   C# `using` lines, but it counts every test.
 - **`.syncpackrc.json`** lists its files in `source`, because npm's workspace list misses the UI
-  projects. Each ignored group has its reason in `label`.
+  projects. It leaves out `website/`, which shares no code with the extensions. Each ignored group has
+  its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
   does not replace it.
 
