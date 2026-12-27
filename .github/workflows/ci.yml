@@ -29,6 +29,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # An explicit bash shell runs with -eo pipefail; the implicit default omits pipefail.
+#
+# Neither option sees a failure inside `< <(...)`, so a step that loops over a command's output
+# captures it in a variable first.
 defaults:
   run:
     shell: bash
@@ -514,7 +517,8 @@ jobs:
         env:
           COVE_REPO_ROOT: ${{ github.workspace }}/cove
         run: |
-          mapfile -t tests < <(node scripts/ci-catalog.mjs list testProjectPath)
+          list=$(node scripts/ci-catalog.mjs list testProjectPath)
+          mapfile -t tests <<< "$list"
           for test in "${tests[@]}"; do
             echo "::group::dotnet test $test"
             dotnet test --project "$test" -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
@@ -597,7 +601,8 @@ jobs:
       - name: Install each extension's UI deps
         working-directory: extensions
         run: |
-          mapfile -t uiPaths < <(node scripts/ci-catalog.mjs list uiPath)
+          list=$(node scripts/ci-catalog.mjs list uiPath)
+          mapfile -t uiPaths <<< "$list"
           for ui in "${uiPaths[@]}"; do
             echo "::group::npm ci $ui"
             (cd "$ui" && npm ci --ignore-scripts)
@@ -689,7 +694,8 @@ jobs:
       - name: Install each extension's UI deps
         working-directory: extensions
         run: |
-          mapfile -t uiPaths < <(node scripts/ci-catalog.mjs list uiPath)
+          list=$(node scripts/ci-catalog.mjs list uiPath)
+          mapfile -t uiPaths <<< "$list"
           for ui in "${uiPaths[@]}"; do
             echo "::group::npm ci $ui"
             (cd "$ui" && npm ci --ignore-scripts)
@@ -708,7 +714,8 @@ jobs:
         env:
           COVE_REPO: ${{ github.workspace }}/cove
         run: |
-          mapfile -t uiPaths < <(node scripts/ci-catalog.mjs list uiPath)
+          list=$(node scripts/ci-catalog.mjs list uiPath)
+          mapfile -t uiPaths <<< "$list"
           for ui in "${uiPaths[@]}"; do
             echo "::group::verify $ui"
             (cd "$ui" && npm run verify)

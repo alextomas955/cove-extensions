@@ -82,7 +82,8 @@ jobs:
         if: matrix.language == 'csharp'
         shell: bash
         run: |
-          mapfile -t projects < <(node scripts/ci-catalog.mjs list projectPath)
+          list=$(node scripts/ci-catalog.mjs list projectPath)
+          mapfile -t projects <<< "$list"
           for project in "${projects[@]}"; do
             echo "::group::dotnet build $project"
             dotnet build "$project" -c Release -p:CoveSourceMode=none
