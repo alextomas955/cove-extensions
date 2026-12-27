@@ -108,9 +108,9 @@ for (const [name, given] of [
 // members the planner emits (`Planner/RenamerPlanner.cs`) rather than from the whole wire union: the
 // rest are executor-only and are produced after this confirm has already been approved.
 //
-// Written out because the failure this guards is silent. A status with no clause is not counted, so the
-// headline the user approves a rename against reads lower than the truth, and where it is the only
-// reason anything was skipped the explanation disappears from the dialog altogether.
+// Written out because the failure this guards is silent. Where a status is not counted, the headline the
+// user approves a rename against reads lower than the truth, and where it is the only reason anything
+// was skipped the explanation disappears from the dialog altogether.
 const PLANNER_SKIP_STATUSES = [
   "skipGated",
   "skipNotOrganized",
@@ -169,7 +169,7 @@ test("a single-kind skip still collapses to the compact reason form", () => {
     summary(),
   );
 
-  assert.match(text, /⚠ 2 skipped \(excluded by a rule\)\./);
+  assert.match(text, /⚠ 2 skipped \(an exclude rule matched\)\./);
 });
 
 // Each cause asks the user for something else, so each has its own words in both forms of the line.

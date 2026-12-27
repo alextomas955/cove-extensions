@@ -11,6 +11,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Button, Spinner } from "@cove-extensions/ui-shared";
 import { ErrorBox } from "./Dialog";
+import { basename } from "../../common/lib/pathLogic";
 import type { RenamerOptions } from "../options";
 import type { ScanBucketKind, ScanRow } from "../../wire";
 import { WarningBadges } from "./WarningBadge";
@@ -31,11 +32,6 @@ const ROW_HEIGHT = 37;
 const PREFETCH_ROWS = 12;
 
 const COLUMNS = ["Type", "Current name", "New name", "destination"] as const;
-
-function basename(p: string): string {
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i < 0 ? p : p.slice(i + 1);
-}
 
 function dirname(p: string): string {
   const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));

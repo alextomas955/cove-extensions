@@ -1,7 +1,5 @@
 /**
- * Per-row status pill. The label set and the derivation live in warningBadgeLogic.ts, which is
- * exhaustive over the wire's status union - so a status the server grows cannot reach a row with no
- * pill saying why it was skipped.
+ * Per-row status pill. Which pills a row earns is warningBadgeLogic.ts's decision.
  *
  * Colour is never the only signal: an amber or red badge leads with an `AlertTriangle` glyph and
  * always carries text.
