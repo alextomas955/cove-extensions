@@ -13,49 +13,41 @@ public sealed class CaptionRowWriteTests
     public async Task ARenamedCaption_HasItsRowWritten_WhenNothingHasLoadedTheFilesCaptions()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+
+        db.Set<VideoCaption>().Add(new VideoCaption
         {
-            string folderPath = dir.Root.Replace('\\', '/');
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
+            FileId = fileId,
+            Filename = "clip.en.vtt",
+            LanguageCode = "en",
+            CaptionType = "vtt",
+        });
+        await db.SaveChangesAsync();
+        int captionId = await db.Set<VideoCaption>().Where(c => c.FileId == fileId)
+            .Select(c => c.Id).SingleAsync();
 
-            db.Set<VideoCaption>().Add(new VideoCaption
-            {
-                FileId = fileId,
-                Filename = "clip.en.vtt",
-                LanguageCode = "en",
-                CaptionType = "vtt",
-            });
-            await db.SaveChangesAsync();
-            int captionId = await db.Set<VideoCaption>().Where(c => c.FileId == fileId)
-                .Select(c => c.Id).SingleAsync();
+        File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
+        File.WriteAllText(Path.Combine(dir.Root, "clip.en.vtt"), "caption");
 
-            File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-            File.WriteAllText(Path.Combine(dir.Root, "clip.en.vtt"), "caption");
+        // Seeding through this context leaves the caption tracked, and relationship fix-up then
+        // populates the file's Captions navigation - state production never has, because every
+        // read the port makes is AsNoTracking and each batch worker saves through a context that
+        // has loaded nothing.
+        db.ChangeTracker.Clear();
 
-            // Seeding through this context leaves the caption tracked, and relationship fix-up then
-            // populates the file's Captions navigation - state production never has, because every
-            // read the port makes is AsNoTracking and each batch worker saves through a context that
-            // has loaded nothing.
-            db.ChangeTracker.Clear();
+        var result = await RealExecutor(db).ExecuteAsync(
+            Plan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), new RenamerOptions());
 
-            var result = await RealExecutor(db).ExecuteAsync(
-                Plan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), new RenamerOptions());
+        Assert.Single(result.Renamed);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.en.vtt")), "the caption file moves");
 
-            Assert.Single(result.Renamed);
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Film A.en.vtt")), "the caption file moves");
-
-            db.ChangeTracker.Clear();
-            string stored = await db.Set<VideoCaption>().AsNoTracking()
-                .Where(c => c.Id == captionId).Select(c => c.Filename).SingleAsync();
-            Assert.Equal("Film A.en.vtt", stored);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        db.ChangeTracker.Clear();
+        string stored = await db.Set<VideoCaption>().AsNoTracking()
+            .Where(c => c.Id == captionId).Select(c => c.Filename).SingleAsync();
+        Assert.Equal("Film A.en.vtt", stored);
     }
 
     private static RenamerPlan Plan(

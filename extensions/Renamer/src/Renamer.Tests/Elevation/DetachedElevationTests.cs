@@ -3,7 +3,6 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -219,15 +218,11 @@ public sealed class DetachedElevationTests
     private static async Task<(Renamer ext, FakeStore store)> LoadedExtensionAsync(
         LibraryDatabase library, RenamerOptions options, params string[] libraryRoots)
     {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(options);
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider(libraryRoots));
+        var loaded = await ExtensionHarness.CreateOverAsync(library.BuildProvider(libraryRoots), options);
 
         library.Principals.Set(CovePrincipal.Anonymous());
         library.CommandsExecuted.Clear();
-        return (ext, store);
+        return loaded;
     }
 
     [Fact]
@@ -245,18 +240,10 @@ public sealed class DetachedElevationTests
 
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
-
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-
-        // Present but unprivileged, which is the case the elevation exists for. Leaving the accessor
-        // empty instead would prove the safe case: no principal bypasses the filters anyway.
-        library.Principals.Set(CovePrincipal.Anonymous());
-        library.CommandsExecuted.Clear();
+        // The principal it leaves is present but unprivileged, which is the case the elevation exists
+        // for. An empty accessor would prove the safe case: no principal bypasses the filters anyway.
+        var (ext, _) = await LoadedExtensionAsync(
+            library, new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 

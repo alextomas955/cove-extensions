@@ -19,23 +19,15 @@ public sealed class CancelDuringSaveTests
 
         using var source = new TempDir();
         using var destination = new SecondVolume();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (plan, fileId) = await SeedMoveAsync(db, source.Root, destination.Root);
-            await using var journal = new CoveRevertJournal(db);
-            await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (plan, fileId) = await SeedMoveAsync(db, source.Root, destination.Root);
+        await using var journal = new CoveRevertJournal(db);
+        await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
 
-            await RunCancelledAsync(db, journal, plan, SaveEnd.Commits);
+        await RunCancelledAsync(db, journal, plan, SaveEnd.Commits);
 
-            Assert.True(File.Exists(Path.Combine(destination.Root, "b.mkv")));
-            Assert.Equal(fileId, Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, RunId)).FileId);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.True(File.Exists(Path.Combine(destination.Root, "b.mkv")));
+        Assert.Equal(fileId, Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, RunId)).FileId);
     }
 
     [Theory]
@@ -47,23 +39,15 @@ public sealed class CancelDuringSaveTests
 
         using var source = new TempDir();
         using var destination = new SecondVolume();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (plan, fileId) = await SeedMoveAsync(db, source.Root, destination.Root);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (plan, fileId) = await SeedMoveAsync(db, source.Root, destination.Root);
 
-            await RunCancelledAsync(db, new CoveRevertJournal(db), plan, end);
+        await RunCancelledAsync(db, new CoveRevertJournal(db), plan, end);
 
-            Assert.True(File.Exists(Path.Combine(source.Root, "a.mkv")));
-            Assert.False(File.Exists(Path.Combine(destination.Root, "b.mkv")));
-            Assert.Equal(
-                plan.Items[0].OldFullPath, (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.True(File.Exists(Path.Combine(source.Root, "a.mkv")));
+        Assert.False(File.Exists(Path.Combine(destination.Root, "b.mkv")));
+        Assert.Equal(
+            plan.Items[0].OldFullPath, (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
     }
 
     // The run may end by throwing the cancel. What it leaves behind is what each case asserts.

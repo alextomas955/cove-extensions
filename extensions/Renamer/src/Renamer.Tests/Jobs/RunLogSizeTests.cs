@@ -1,7 +1,5 @@
 using Cove.Core.Auth;
-using Cove.Plugins;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -44,12 +42,8 @@ public sealed class RunLogSizeTests
             dir.Touch($"raw {i}.mkv", "bytes");
         }
 
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
+        var (ext, _) = await ExtensionHarness.CreateOverAsync(
+            library.BuildProvider(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
         log.Entries.Clear();
         await run(ext, ids);

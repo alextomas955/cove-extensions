@@ -15,23 +15,15 @@ public sealed class UnsupportedEntityTypeTests
     [Fact]
     public async Task PreviewAsync_AKindThisExtensionDoesNotRename_RefusesWithTheKindCode()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var ext = RenamerFixture.CreateWithStore();
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var ext = RenamerFixture.CreateWithStore();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-            var result = await ext.PreviewAsync(
-                new RenamerRequest(Unsupported, [1]), db, principal, default);
+        var result = await ext.PreviewAsync(
+            new RenamerRequest(Unsupported, [1]), db, principal, default);
 
-            var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-            Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
+        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
     }
 
     [Fact]

@@ -1,8 +1,4 @@
-using Cove.Core.Events;
-using Cove.Data;
 using Cove.Plugins;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Renamer.Tests.TestSupport;
 
@@ -14,14 +10,14 @@ public sealed class InitializeAsyncTests
     // The catch that keeps a load completing when an obsolete value cannot be deleted.
     private const int ObsoleteValuePurgeFailedEvent = 1053;
 
-    private static async Task InitializeWithStoreAsync(FakeStore store)
+    private static async Task InitializeWithStoreAsync(FakeStore store, ILogger<Renamer>? log = null)
     {
         // A database carrying the journal and nothing else: the extension refuses to load without a
         // readable journal, and these tests are about what load does to the store.
         await using var journalDb = await JournalOnlyDatabase.CreateAsync();
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(journalDb.BuildProvider());
+        await ext.InitializeAsync(journalDb.BuildProvider(log));
     }
 
     [Theory]
@@ -70,29 +66,11 @@ public sealed class InitializeAsyncTests
     public async Task InitializeAsync_WhenTheDeleteThrows_CompletesAndLogsTheFailureOnce()
     {
         // A load that refuses to finish because the cleanup failed leaves the user strictly worse off.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await db.DisposeAsync();
-        try
-        {
-            var log = new CapturingLogger<Renamer>();
-            var services = new ServiceCollection();
-            services.AddScoped<DbContext>(_ => new CoveContext(
-                new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options, principalAccessor: null));
-            services.AddSingleton<IEventBus>(new CapturingEventBus());
-            services.AddSingleton<ILogger<Renamer>>(log);
+        var log = new CapturingLogger<Renamer>();
+        var store = new FakeStore { Deleting = _ => throw new InvalidOperationException("store unavailable") };
 
-            var ext = RenamerFixture.Create();
-            ((IStatefulExtension)ext).SetStore(new FakeStore
-            {
-                Deleting = _ => throw new InvalidOperationException("store unavailable"),
-            });
-            await ext.InitializeAsync(services.BuildServiceProvider());
+        await InitializeWithStoreAsync(store, log);
 
-            Assert.Single(log.Entries, e => e.EventId == ObsoleteValuePurgeFailedEvent && e.Error is InvalidOperationException);
-        }
-        finally
-        {
-            await conn.DisposeAsync();
-        }
+        Assert.Single(log.Entries, e => e.EventId == ObsoleteValuePurgeFailedEvent && e.Error is InvalidOperationException);
     }
 }

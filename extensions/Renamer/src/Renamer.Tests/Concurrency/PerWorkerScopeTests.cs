@@ -31,7 +31,13 @@ public sealed class PerWorkerScopeTests
 
         var constructed = new ConcurrentBag<DbContext>();
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-            shared, new RenamerOptions { FilenameTemplate = "$title" }, onContextCreated: constructed.Add);
+            () =>
+            {
+                var context = shared.NewContext();
+                constructed.Add(context);
+                return context;
+            },
+            new RenamerOptions { FilenameTemplate = "$title" });
 
         // The load opens scopes of its own, which would pad the count below.
         constructed.Clear();

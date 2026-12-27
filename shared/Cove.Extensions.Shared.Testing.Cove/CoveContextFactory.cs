@@ -1,7 +1,9 @@
+using System.Data.Common;
 using Cove.Core.Auth;
 using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace Cove.Extensions.Shared.Testing;
@@ -21,52 +23,60 @@ namespace Cove.Extensions.Shared.Testing;
 internal static class CoveContextFactory
 {
     /// <summary>
-    /// Opens an in-memory SQLite connection and builds a <see cref="CoveContext"/> over it, then calls
-    /// <c>EnsureCreatedAsync()</c> so the relational schema - including the <c>(ParentFolderId, Basename)</c>
-    /// unique index and real transaction support - is materialized. A null principal accessor is fine in
-    /// the save path, and is the default.
-    ///
-    /// The open connection is what keeps the in-memory database alive for the context's lifetime, so the
-    /// caller owns both returned disposables and must dispose them:
-    /// <code>await db.DisposeAsync(); await conn.DisposeAsync();</code>
-    ///
-    /// Pass <paramref name="principalAccessor"/> to build a context that really ENFORCES Cove's
-    /// per-principal authorization query filters. A null accessor bypasses them, so a test whose
-    /// subject is the elevation must supply a real one and set an under-privileged principal on it.
+    /// A context over its own in-memory SQLite database, with the relational schema in place - including
+    /// the <c>(ParentFolderId, Basename)</c> unique index and real transaction support. The context owns
+    /// the open connection that keeps the database alive, so disposing it drops the database.
     /// </summary>
-    public static async Task<(DbContext db, SqliteConnection conn)> CreateSqliteContextAsync(
-        ICurrentPrincipalAccessor? principalAccessor = null)
+    public static async Task<DbContext> CreateSqliteContextAsync(IInterceptor? interceptor = null)
     {
-        var (db, connection) = CreateSqliteContextWithoutSchema(principalAccessor);
+        var db = CreateSqliteContextWithoutSchema(interceptor);
         await db.Database.EnsureCreatedAsync();
-        return (db, connection);
+        return db;
     }
 
     /// <summary>
-    /// The same context over the same in-memory SQLite connection, but with no schema materialized -
-    /// the database is genuinely empty. For a test whose subject is a schema-creating statement: a
-    /// context that already carries every table cannot tell a statement that creates one from a
-    /// statement that does nothing.
-    ///
-    /// The caller owns both returned disposables, exactly as with <see cref="CreateSqliteContextAsync"/>.
+    /// The same context, but with no schema materialized - the database is genuinely empty. For a test
+    /// whose subject is a schema-creating statement: a context that already carries every table cannot
+    /// tell a statement that creates one from a statement that does nothing.
     /// </summary>
-    public static (DbContext db, SqliteConnection conn) CreateSqliteContextWithoutSchema(
-        ICurrentPrincipalAccessor? principalAccessor = null)
+    public static DbContext CreateSqliteContextWithoutSchema(IInterceptor? interceptor = null)
     {
         var connection = CreateConnection();
         connection.Open();
+        return NewContext(connection, interceptor: interceptor, contextOwnsConnection: true);
+    }
 
+    /// <summary>
+    /// A second context over the database of <paramref name="db"/>, which must outlive it. The two share
+    /// one connection, so they must not be used at the same time.
+    /// </summary>
+    public static DbContext NewContextBeside(DbContext db, IInterceptor? interceptor = null)
+        => NewContext(db.Database.GetDbConnection(), interceptor: interceptor);
+
+    /// <summary>
+    /// A context over <paramref name="connection"/>. A null principal accessor is fine in the save path.
+    /// Pass one to give Cove's own context the principal it consults.
+    /// </summary>
+    public static DbContext NewContext(
+        DbConnection connection,
+        ICurrentPrincipalAccessor? principalAccessor = null,
+        IInterceptor? interceptor = null,
+        bool contextOwnsConnection = false)
+    {
         var options = new DbContextOptionsBuilder<CoveContext>()
-            .UseSqlite(connection)
+            .UseSqlite(connection, contextOwnsConnection)
             // Production's own cache-key factory, from Cove.Data's AddCoveData. EF's default key ignores
             // CoveContext.ModelGeneration, so whichever context is built first in the process pins the
             // model for every context after it, and a data extension registered later has its entity
             // types missing from a model that is never rebuilt. The failure is a "cannot create a DbSet
             // for X" that depends on test order. Keyed on the generation, a registration rebuilds.
-            .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
-            .Options;
+            .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
+        if (interceptor is not null)
+        {
+            options.AddInterceptors(interceptor);
+        }
 
-        return (new CoveContext(options, principalAccessor), connection);
+        return new CoveContext(options.Options, principalAccessor);
     }
 
     /// <summary>

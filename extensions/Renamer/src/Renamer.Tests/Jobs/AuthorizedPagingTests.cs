@@ -28,41 +28,34 @@ public sealed class AuthorizedPagingTests
     private static async Task<RecordingAuthorizationService> RunOverVideosAsync(
         TempDir dir, int count, int chunkEntities, int[] deniedIndexes)
     {
-        var shared = await SharedCacheSqlite.CreateAsync();
-        try
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seedDb = shared.NewContext())
         {
-            IReadOnlyList<int> ids;
-            await using (var seedDb = shared.NewContext())
-            {
-                ids = await SeedVideosAsync(seedDb, dir.Root, count);
-            }
-
-            var authz = new RecordingAuthorizationService();
-            foreach (int index in deniedIndexes)
-            {
-                authz.Denied.Add((EntityKinds.Video, ids[index]));
-            }
-
-            var options = new RenamerOptions { FilenameTemplate = "$title" };
-            var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-                shared, options, authorization: authz);
-
-            var caller = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite).Current;
-            AllowedIds allowedIds = (kind, pageIds, token) =>
-                EntityAccessGuard.AllowedOnlyAsync(
-                    authz, caller, kind, Permissions.VideosWrite, pageIds, token);
-
-            await ext.RunRenamerKindAsync(
-                new RenameRun(
-                    RenamerFileKind.Video, count, "op", options, ChunkEntities: chunkEntities),
-                allowedIds, new FakeJobProgress(), default);
-
-            return authz;
+            ids = await SeedVideosAsync(seedDb, dir.Root, count);
         }
-        finally
+
+        var authz = new RecordingAuthorizationService();
+        foreach (int index in deniedIndexes)
         {
-            await shared.DisposeAsync();
+            authz.Denied.Add((EntityKinds.Video, ids[index]));
         }
+
+        var options = new RenamerOptions { FilenameTemplate = "$title" };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext, options, authorization: authz);
+
+        var caller = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite).Current;
+        AllowedIds allowedIds = (kind, pageIds, token) =>
+            EntityAccessGuard.AllowedOnlyAsync(
+                authz, caller, kind, Permissions.VideosWrite, pageIds, token);
+
+        await ext.RunRenamerKindAsync(
+            new RenameRun(
+                RenamerFileKind.Video, count, "op", options, ChunkEntities: chunkEntities),
+            allowedIds, new FakeJobProgress(), default);
+
+        return authz;
     }
 
     [Theory]

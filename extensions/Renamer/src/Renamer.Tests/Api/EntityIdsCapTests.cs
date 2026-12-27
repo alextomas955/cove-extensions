@@ -2,10 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Cove.Core.Auth;
-using Cove.Data;
 using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Renamer.Api;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -34,31 +32,19 @@ public sealed class EntityIdsCapTests
     public async Task PreviewAsync_OverCapIds_Returns400_BeforeAnyDatabaseRead()
     {
         var interceptor = new CommandCountingInterceptor();
-        var connection = CoveContextFactory.CreateConnection();
-        await connection.OpenAsync();
-        try
-        {
-            await using var db = new CoveContext(
-                new DbContextOptionsBuilder<CoveContext>().UseSqlite(connection).AddInterceptors(interceptor).Options,
-                principalAccessor: null);
-            await db.Database.EnsureCreatedAsync();
-            await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "raw.mkv", "Film");
-            interceptor.ReaderCount = 0;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(interceptor);
+        await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "raw.mkv", "Film");
+        interceptor.ReaderCount = 0;
 
-            var ext = RenamerFixture.CreateWithStore();
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-            var ids = Enumerable.Range(1, Cap + 1).ToArray();
+        var ext = RenamerFixture.CreateWithStore();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        var ids = Enumerable.Range(1, Cap + 1).ToArray();
 
-            var result = await ext.PreviewAsync(
-                new RenamerRequest("video", ids), db, principal, default);
+        var result = await ext.PreviewAsync(
+            new RenamerRequest("video", ids), db, principal, default);
 
-            AssertTooManyIds(result);
-            Assert.Equal(0, interceptor.ReaderCount);
-        }
-        finally
-        {
-            await connection.DisposeAsync();
-        }
+        AssertTooManyIds(result);
+        Assert.Equal(0, interceptor.ReaderCount);
     }
 
     [Fact]

@@ -1,8 +1,7 @@
 using Cove.Core.Events;
-using Cove.Data;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
 
@@ -12,35 +11,29 @@ namespace Renamer.Tests.TestSupport;
 // same way production would be wrong, rather than in its own way.
 internal sealed class JournalOnlyDatabase : IAsyncDisposable
 {
-    private readonly SqliteConnection _conn;
+    private readonly DbContext _db;
 
-    private JournalOnlyDatabase(SqliteConnection conn) => _conn = conn;
+    private JournalOnlyDatabase(DbContext db) => _db = db;
 
     public static async Task<JournalOnlyDatabase> CreateAsync()
     {
-        var (db, conn) = CoveContextFactory.CreateSqliteContextWithoutSchema();
-        await using (db)
-        {
-            await SqliteJournalSchema.CreateAsync(db);
-        }
-
-        return new JournalOnlyDatabase(conn);
+        var db = CoveContextFactory.CreateSqliteContextWithoutSchema();
+        await SqliteJournalSchema.CreateAsync(db);
+        return new JournalOnlyDatabase(db);
     }
 
-    public ServiceProvider BuildProvider()
+    public ServiceProvider BuildProvider(ILogger<Renamer>? log = null)
     {
         var services = new ServiceCollection();
-        services.AddScoped<DbContext>(_ => NewContext());
+        services.AddScoped<DbContext>(_ => CoveContextFactory.NewContextBeside(_db));
         services.AddSingleton<IEventBus>(new CapturingEventBus());
+        if (log is not null)
+        {
+            services.AddSingleton(log);
+        }
+
         return services.BuildServiceProvider();
     }
 
-    public ValueTask DisposeAsync() => _conn.DisposeAsync();
-
-    // Concrete because CA1859 requires it on a private member. The only consumer is the
-    // AddScoped<DbContext> registration above, which is where the host-provided type is named.
-    private CoveContext NewContext() =>
-        new CoveContext(
-            new DbContextOptionsBuilder<CoveContext>().UseSqlite(_conn).Options,
-            principalAccessor: null);
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 }

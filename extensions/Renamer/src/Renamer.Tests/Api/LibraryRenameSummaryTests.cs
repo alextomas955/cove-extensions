@@ -1,15 +1,9 @@
 using System.Text.Json;
 using Cove.Core.Auth;
-using Cove.Core.Events;
 using Cove.Core.Interfaces;
-using Cove.Data;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -28,34 +22,15 @@ public sealed class LibraryRenameSummaryTests
     // The catch that keeps a completed run completed when its counts cannot be stored.
     private const int SummaryNotStoredEvent = 1075;
 
-    private static async Task<(Renamer Ext, FakeStore Store)> NewExtensionAsync(
-        SqliteConnection conn, ILogger<Renamer>? log = null)
-    {
-        var services = new ServiceCollection();
-        services.AddScoped<DbContext>(_ =>
-        {
-            var contextOptions = new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options;
-            return new CoveContext(contextOptions, principalAccessor: null);
-        });
-        services.AddSingleton<IEventBus>(new CapturingEventBus());
-        services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
-        services.AddLibraryPaths();
-        if (log is not null)
-        {
-            services.AddSingleton(log);
-        }
-
-        var ext = RenamerFixture.Create();
-        var store = new FakeStore();
-        // Without the filename fallback an untitled item is missing its required title, so the planner
-        // skips it.
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", FilenameAsTitle = false });
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(services.BuildServiceProvider());
-        return (ext, store);
-    }
-
+    // Without the filename fallback an untitled item is missing its required title, so the planner
+    // skips it.
+    private static Task<(Renamer Ext, FakeStore Store)> NewExtensionAsync(
+        DbContext db, ILogger<Renamer>? log = null)
+        => ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db),
+            new RenamerOptions { FilenameTemplate = "$title", FilenameAsTitle = false },
+            authorization: new RecordingAuthorizationService(),
+            log: log);
 
     private static LibraryRenameSummaryView ViewOf(IResult result) =>
         Assert.IsType<LibraryRenameSummaryView>(Assert.IsType<IValueHttpResult>(Unwrap(result), exactMatch: false).Value);
@@ -87,131 +62,91 @@ public sealed class LibraryRenameSummaryTests
     public async Task AWholeLibraryRun_ReportsWhatItRenamed_AndWhatThePlannerSkipped()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await SeedThreeVideosAsync(db, dir);
-            var (ext, _) = await NewExtensionAsync(conn);
-            await RunLibraryAsync(ext);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await SeedThreeVideosAsync(db, dir);
+        var (ext, _) = await NewExtensionAsync(db);
+        await RunLibraryAsync(ext);
 
-            var view = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
+        var view = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
 
-            // Beta.mkv is already named correctly, so it is in none of the three counts.
-            Assert.Equal(1, view.Renamed);
-            Assert.Equal(1, view.Skipped);
-            Assert.Equal(0, view.Failed);
-            Assert.Empty(view.StoppedForSpace);
-            Assert.Equal([RenamerFileKind.Video], view.Kinds);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        // Beta.mkv is already named correctly, so it is in none of the three counts.
+        Assert.Equal(1, view.Renamed);
+        Assert.Equal(1, view.Skipped);
+        Assert.Equal(0, view.Failed);
+        Assert.Empty(view.StoppedForSpace);
+        Assert.Equal([RenamerFileKind.Video], view.Kinds);
     }
 
     [Fact]
     public async Task ARunThatCompletedAfterTheCallers_ReadsAsNotFound_NotAsTheCallersCounts()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (ext, store) = await NewExtensionAsync(conn);
-            await StoreAsync(store, new LibraryRenameSummary(
-                LibraryRenameSummary.CurrentSchemaVersion, "a-later-run", OwnerKey, 0,
-                [new LibraryRenameKindTally(RenamerFileKind.Video, 9, 0, 0, StoppedForSpace: false)]));
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, store) = await NewExtensionAsync(db);
+        await StoreAsync(store, new LibraryRenameSummary(
+            LibraryRenameSummary.CurrentSchemaVersion, "a-later-run", OwnerKey, 0,
+            [new LibraryRenameKindTally(RenamerFileKind.Video, 9, 0, 0, StoppedForSpace: false)]));
 
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
 
     [Fact]
     public async Task ASummaryThatCannotBeStored_LeavesTheRunCompleted_AndLogsOnce()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await SeedThreeVideosAsync(db, dir);
-            var log = new CapturingLogger<Renamer>();
-            var (ext, store) = await NewExtensionAsync(conn, log);
-            store.Writing = key => key == Renamer.LastLibraryRenameSummaryKey
-                ? throw new InvalidOperationException("the summary write failed")
-                : Task.CompletedTask;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await SeedThreeVideosAsync(db, dir);
+        var log = new CapturingLogger<Renamer>();
+        var (ext, store) = await NewExtensionAsync(db, log);
+        store.Writing = key => key == Renamer.LastLibraryRenameSummaryKey
+            ? throw new InvalidOperationException("the summary write failed")
+            : Task.CompletedTask;
 
-            await RunLibraryAsync(ext);
+        await RunLibraryAsync(ext);
 
-            Assert.True(File.Exists(Path.Combine(dir.Root, "Alpha.mkv")), "the rename did not happen");
-            Assert.Single(log.Entries, e => e.EventId == SummaryNotStoredEvent && e.Error is InvalidOperationException);
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Alpha.mkv")), "the rename did not happen");
+        Assert.Single(log.Entries, e => e.EventId == SummaryNotStoredEvent && e.Error is InvalidOperationException);
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
 
     [Fact]
     public async Task TheReadback_SumsOnlyTheKindsTheCallerMayRead()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (ext, store) = await NewExtensionAsync(conn);
-            await StoreAsync(store, new LibraryRenameSummary(
-                LibraryRenameSummary.CurrentSchemaVersion,
-                RunId,
-                OwnerKey,
-                42,
-                [
-                    new LibraryRenameKindTally(RenamerFileKind.Video, 5, 2, 1, StoppedForSpace: true),
-                    new LibraryRenameKindTally(RenamerFileKind.Image, 30, 7, 0, StoppedForSpace: false),
-                ]));
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, store) = await NewExtensionAsync(db);
+        await StoreAsync(store, new LibraryRenameSummary(
+            LibraryRenameSummary.CurrentSchemaVersion,
+            RunId,
+            OwnerKey,
+            42,
+            [
+                new LibraryRenameKindTally(RenamerFileKind.Video, 5, 2, 1, StoppedForSpace: true),
+                new LibraryRenameKindTally(RenamerFileKind.Image, 30, 7, 0, StoppedForSpace: false),
+            ]));
 
-            var videoOnly = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
-            Assert.Equal((5, 2, 1), (videoOnly.Renamed, videoOnly.Skipped, videoOnly.Failed));
-            Assert.Equal([RenamerFileKind.Video], videoOnly.StoppedForSpace);
-            Assert.Equal([RenamerFileKind.Video], videoOnly.Kinds);
+        var videoOnly = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
+        Assert.Equal((5, 2, 1), (videoOnly.Renamed, videoOnly.Skipped, videoOnly.Failed));
+        Assert.Equal([RenamerFileKind.Video], videoOnly.StoppedForSpace);
+        Assert.Equal([RenamerFileKind.Video], videoOnly.Kinds);
 
-            var both = ViewOf(await ext.LibraryRenameResultAsync(
-                RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.ImagesRead), default));
-            Assert.Equal((35, 9, 1), (both.Renamed, both.Skipped, both.Failed));
-            Assert.Equal(42, both.CompletedAtUtcTicks);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var both = ViewOf(await ext.LibraryRenameResultAsync(
+            RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.ImagesRead), default));
+        Assert.Equal((35, 9, 1), (both.Renamed, both.Skipped, both.Failed));
+        Assert.Equal(42, both.CompletedAtUtcTicks);
     }
 
     [Fact]
     public async Task NoRunYet_AnUnreadableBlob_AndAnUnknownSchema_AllRead_AsNotFound()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (ext, store) = await NewExtensionAsync(conn);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, store) = await NewExtensionAsync(db);
 
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
 
-            await store.SetAsync(Renamer.LastLibraryRenameSummaryKey, "{not json");
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
+        await store.SetAsync(Renamer.LastLibraryRenameSummaryKey, "{not json");
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
 
-            await StoreAsync(store, new LibraryRenameSummary(99, RunId, OwnerKey, 0, []));
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        await StoreAsync(store, new LibraryRenameSummary(99, RunId, OwnerKey, 0, []));
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
 
     // The counts cover only the entities the running caller could write, so holding the run id is not
@@ -219,37 +154,21 @@ public sealed class LibraryRenameSummaryTests
     [Fact]
     public async Task ARunStartedByAnotherPrincipal_ReadsAsNotFound()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (ext, store) = await NewExtensionAsync(conn);
-            await StoreAsync(store, new LibraryRenameSummary(
-                LibraryRenameSummary.CurrentSchemaVersion, RunId, "user:999", 0,
-                [new LibraryRenameKindTally(RenamerFileKind.Video, 9, 0, 0, StoppedForSpace: false)]));
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, store) = await NewExtensionAsync(db);
+        await StoreAsync(store, new LibraryRenameSummary(
+            LibraryRenameSummary.CurrentSchemaVersion, RunId, "user:999", 0,
+            [new LibraryRenameKindTally(RenamerFileKind.Video, 9, 0, 0, StoppedForSpace: false)]));
 
-            Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
 
     [Fact]
     public async Task ACallerHoldingNoReadPermission_IsRefused()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var (ext, _) = await NewExtensionAsync(conn);
-            Assert.Equal(403, StatusOf(await ext.LibraryRenameResultAsync(
-                RunId, FakePrincipalAccessor.WithPermissions(), default)));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, _) = await NewExtensionAsync(db);
+        Assert.Equal(403, StatusOf(await ext.LibraryRenameResultAsync(
+            RunId, FakePrincipalAccessor.WithPermissions(), default)));
     }
 }

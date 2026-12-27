@@ -1,6 +1,5 @@
 using System.Data.Common;
 using Cove.Core.Entities;
-using Cove.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Renamer.Execution;
@@ -14,56 +13,36 @@ public sealed class CoveRenamerDataPortSaveTests
     [Fact]
     public async Task AFolderTheDatabaseRefused_IsNotSentAgainByTheNextSave()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            static void Refuse(object? sender, SavingChangesEventArgs e) => throw new DbUpdateException("forced");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        static void Refuse(object? sender, SavingChangesEventArgs e) => throw new DbUpdateException("forced");
 
-            db.SavingChanges += Refuse;
-            await Assert.ThrowsAsync<DbUpdateException>(
-                () => new CoveRenamerDataPort(db).GetOrCreateFolderIdAsync("media/refused"));
-            db.SavingChanges -= Refuse;
+        db.SavingChanges += Refuse;
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => new CoveRenamerDataPort(db).GetOrCreateFolderIdAsync("media/refused"));
+        db.SavingChanges -= Refuse;
 
-            await db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
-            Assert.False(await db.Set<Folder>().AnyAsync(f => f.Path == "media/refused"));
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.False(await db.Set<Folder>().AnyAsync(f => f.Path == "media/refused"));
     }
 
     [Fact]
     public async Task AReadThatFailsBeforeTheSave_LeavesNoChangeForTheNextSave()
     {
-        var connection = CoveContextFactory.CreateConnection();
-        await connection.OpenAsync();
-        try
-        {
-            var titleRead = new FailingRead("\"videos\"");
-            await using var db = new CoveContext(
-                new DbContextOptionsBuilder<CoveContext>().UseSqlite(connection).AddInterceptors(titleRead).Options,
-                principalAccessor: null);
-            await db.Database.EnsureCreatedAsync();
-            var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
-            db.ChangeTracker.Clear();
+        var titleRead = new FailingRead("\"videos\"");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(titleRead);
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
+        db.ChangeTracker.Clear();
 
-            titleRead.Armed = true;
-            await Assert.ThrowsAsync<TimeoutException>(() => new CoveRenamerDataPort(db).ApplyAndSaveAsync(
-                new RenamerFileMutation(
-                    fileId, "new.mkv", null, EntityTitle: new RenamerEntityTitleWrite(RenamerFileKind.Video, videoId, "raw"))));
-            titleRead.Armed = false;
+        titleRead.Armed = true;
+        await Assert.ThrowsAsync<TimeoutException>(() => new CoveRenamerDataPort(db).ApplyAndSaveAsync(
+            new RenamerFileMutation(
+                fileId, "new.mkv", null, EntityTitle: new RenamerEntityTitleWrite(RenamerFileKind.Video, videoId, "raw"))));
+        titleRead.Armed = false;
 
-            await db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
-            Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
-        }
-        finally
-        {
-            await connection.DisposeAsync();
-        }
+        Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
     }
 
     private sealed class FailingRead(string table) : DbCommandInterceptor

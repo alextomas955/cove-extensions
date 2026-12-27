@@ -10,97 +10,81 @@ public sealed class AutoRenamerRoutingTests
     public async Task FlagOn_MatchedSourcePathRule_RelocatesToRoutedDestination()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        // Sibling folders under one temp root, so the same-volume atomic move path applies.
+        string srcFolder = Path.Combine(dir.Root, "incoming");
+        string destRoot = Path.Combine(dir.Root, "sorted");
+        Directory.CreateDirectory(srcFolder);
+        Directory.CreateDirectory(destRoot);
+
+        string srcPathFwd = srcFolder.Replace('\\', '/');
+        string destRootFwd = destRoot.Replace('\\', '/');
+
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, srcPathFwd, "raw.mkv", "My Film");
+        File.WriteAllText(Path.Combine(srcFolder, "raw.mkv"), "bytes");
+
+        var options = new RenamerOptions
         {
-            // Sibling folders under one temp root, so the same-volume atomic move path applies.
-            string srcFolder = Path.Combine(dir.Root, "incoming");
-            string destRoot = Path.Combine(dir.Root, "sorted");
-            Directory.CreateDirectory(srcFolder);
-            Directory.CreateDirectory(destRoot);
+            AutoRenamerOnUpdate = true,
+            FilenameTemplate = "$title",
+            FolderTemplate = "Films",
+            PathDestinations =
+                [new PathDestinationRule
+                {
+                    Pattern = srcPathFwd, Dest = Dest.At(destRootFwd, "Films"), IsRegex = false,
+                }],
+        };
+        var bus = new CapturingEventBus();
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+            db, options, bus, srcPathFwd, destRootFwd);
 
-            string srcPathFwd = srcFolder.Replace('\\', '/');
-            string destRootFwd = destRoot.Replace('\\', '/');
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, srcPathFwd, "raw.mkv", "My Film");
-            File.WriteAllText(Path.Combine(srcFolder, "raw.mkv"), "bytes");
+        string expected = Path.Combine(destRoot, "Films", "My Film.mkv");
+        Assert.True(File.Exists(expected), $"expected routed file at {expected}");
+        Assert.False(File.Exists(Path.Combine(srcFolder, "raw.mkv")));
 
-            var options = new RenamerOptions
-            {
-                AutoRenamerOnUpdate = true,
-                FilenameTemplate = "$title",
-                FolderTemplate = "Films",
-                PathDestinations =
-                    [new PathDestinationRule
-                    {
-                        Pattern = srcPathFwd, Dest = Dest.At(destRootFwd, "Films"), IsRegex = false,
-                    }],
-            };
-            var bus = new CapturingEventBus();
-            var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
-                db, options, bus, srcPathFwd, destRootFwd);
-
-            await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-
-            string expected = Path.Combine(destRoot, "Films", "My Film.mkv");
-            Assert.True(File.Exists(expected), $"expected routed file at {expected}");
-            Assert.False(File.Exists(Path.Combine(srcFolder, "raw.mkv")));
-
-            var (_, pathAfter) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
-            Assert.Contains("sorted/Films/My Film.mkv", pathAfter.Replace('\\', '/'));
-            Assert.Single(bus.Published);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var (_, pathAfter) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
+        Assert.Contains("sorted/Films/My Film.mkv", pathAfter.Replace('\\', '/'));
+        Assert.Single(bus.Published);
     }
 
     [Fact]
     public async Task UnmatchedItem_TakesTheDefaultDestination_LikeThePreviewAndTheBatch()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        // The item matches no explicit (tag/studio/path) rule, so it takes the default destination.
+        string srcFolder = Path.Combine(dir.Root, "incoming");
+        string defaultRoot = Path.Combine(dir.Root, "overflow");
+        Directory.CreateDirectory(srcFolder);
+        Directory.CreateDirectory(defaultRoot);
+
+        string srcPathFwd = srcFolder.Replace('\\', '/');
+        string defaultRootFwd = defaultRoot.Replace('\\', '/');
+
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, srcPathFwd, "raw.mkv", "My Film");
+        File.WriteAllText(Path.Combine(srcFolder, "raw.mkv"), "bytes");
+
+        var options = new RenamerOptions
         {
-            // The item matches no explicit (tag/studio/path) rule, so it takes the default destination.
-            string srcFolder = Path.Combine(dir.Root, "incoming");
-            string defaultRoot = Path.Combine(dir.Root, "overflow");
-            Directory.CreateDirectory(srcFolder);
-            Directory.CreateDirectory(defaultRoot);
+            AutoRenamerOnUpdate = true,
+            FilenameTemplate = "$title",
+            FolderRoot = defaultRootFwd,
+        };
+        var bus = new CapturingEventBus();
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+            db, options, bus, srcPathFwd, defaultRootFwd);
 
-            string srcPathFwd = srcFolder.Replace('\\', '/');
-            string defaultRootFwd = defaultRoot.Replace('\\', '/');
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
-            var (_, videoId, fileId) =
-                await ExecutorTestSeed.SeedVideoAsync(db, srcPathFwd, "raw.mkv", "My Film");
-            File.WriteAllText(Path.Combine(srcFolder, "raw.mkv"), "bytes");
+        Assert.True(File.Exists(Path.Combine(defaultRoot, "My Film.mkv")));
+        Assert.False(File.Exists(Path.Combine(srcFolder, "raw.mkv")));
 
-            var options = new RenamerOptions
-            {
-                AutoRenamerOnUpdate = true,
-                FilenameTemplate = "$title",
-                FolderRoot = defaultRootFwd,
-            };
-            var bus = new CapturingEventBus();
-            var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
-                db, options, bus, srcPathFwd, defaultRootFwd);
-
-            await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-
-            Assert.True(File.Exists(Path.Combine(defaultRoot, "My Film.mkv")));
-            Assert.False(File.Exists(Path.Combine(srcFolder, "raw.mkv")));
-
-            var (_, pathAfter) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
-            Assert.Contains("overflow/My Film.mkv", pathAfter.Replace('\\', '/'));
-            Assert.Single(bus.Published);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var (_, pathAfter) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
+        Assert.Contains("overflow/My Film.mkv", pathAfter.Replace('\\', '/'));
+        Assert.Single(bus.Published);
     }
 }

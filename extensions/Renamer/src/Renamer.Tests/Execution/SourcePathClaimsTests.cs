@@ -8,75 +8,51 @@ public sealed class SourcePathClaimsTests
     [Fact]
     public async Task APathNamedOnce_IsAbsent()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Only");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Only");
 
-            var claims = await new CoveRenamerDataPort(db)
-                .CountSourcePathClaimsAsync(["media/clip.mkv"]);
+        var claims = await new CoveRenamerDataPort(db)
+            .CountSourcePathClaimsAsync(["media/clip.mkv"]);
 
-            Assert.Empty(claims);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Empty(claims);
     }
 
     [Fact]
     public async Task TwoRowsDifferingOnlyInCase_FollowThePlatformRule()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Lower");
+        await ExecutorTestSeed.SeedVideoAsync(db, "Media", "Clip.mkv", "Upper");
+
+        // Observed, not read off PathOps: production picks its comparison from the same flag, so a
+        // flag that answered wrongly for this host would rewrite the expectation to match it.
+        File.WriteAllText(Path.Combine(dir.Root, "probe.mkv"), "probe");
+        bool caseInsensitiveVolume = File.Exists(Path.Combine(dir.Root, "PROBE.mkv"));
+
+        var claims = await new CoveRenamerDataPort(db)
+            .CountSourcePathClaimsAsync(["media/clip.mkv"]);
+
+        if (caseInsensitiveVolume)
         {
-            await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Lower");
-            await ExecutorTestSeed.SeedVideoAsync(db, "Media", "Clip.mkv", "Upper");
-
-            // Observed, not read off PathOps: production picks its comparison from the same flag, so a
-            // flag that answered wrongly for this host would rewrite the expectation to match it.
-            File.WriteAllText(Path.Combine(dir.Root, "probe.mkv"), "probe");
-            bool caseInsensitiveVolume = File.Exists(Path.Combine(dir.Root, "PROBE.mkv"));
-
-            var claims = await new CoveRenamerDataPort(db)
-                .CountSourcePathClaimsAsync(["media/clip.mkv"]);
-
-            if (caseInsensitiveVolume)
-            {
-                Assert.Equal(2, claims["media/clip.mkv"]);
-            }
-            else
-            {
-                Assert.Empty(claims);
-            }
+            Assert.Equal(2, claims["media/clip.mkv"]);
         }
-        finally
+        else
         {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
+            Assert.Empty(claims);
         }
     }
 
     [Fact]
     public async Task AnUnaskedPath_IsAbsentWhateverItsCase()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Lower");
-            await ExecutorTestSeed.SeedVideoAsync(db, "Media", "Clip.mkv", "Upper");
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, "media", "clip.mkv", "Lower");
+        await ExecutorTestSeed.SeedVideoAsync(db, "Media", "Clip.mkv", "Upper");
 
-            var claims = await new CoveRenamerDataPort(db)
-                .CountSourcePathClaimsAsync(["media/other.mkv"]);
+        var claims = await new CoveRenamerDataPort(db)
+            .CountSourcePathClaimsAsync(["media/other.mkv"]);
 
-            Assert.Empty(claims);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        Assert.Empty(claims);
     }
 }

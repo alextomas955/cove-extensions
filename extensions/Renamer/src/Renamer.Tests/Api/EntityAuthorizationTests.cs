@@ -3,10 +3,8 @@ using System.Text.Json.Serialization;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Options;
@@ -102,17 +100,9 @@ public sealed class EntityAuthorizationTests
         Assert.Empty(authz.Asked);
     }
 
-    private static async Task<(Renamer Ext, FakeStore Store)> LoadedExtensionAsync(
-        LibraryDatabase library)
-    {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-        return (ext, store);
-    }
+    private static Task<(Renamer Ext, FakeStore Store)> LoadedExtensionAsync(LibraryDatabase library) =>
+        ExtensionHarness.CreateOverAsync(
+            library.BuildProvider(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
     // Seeds two single-file videos in one folder with real bytes, and returns their entity ids.
     private static async Task<(int First, int Second)> SeedTwoVideosAsync(LibraryDatabase library, TempDir dir)

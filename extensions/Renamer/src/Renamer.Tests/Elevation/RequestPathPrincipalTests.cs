@@ -1,7 +1,5 @@
 using Cove.Core.Auth;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -107,14 +105,8 @@ public sealed class RequestPathPrincipalTests
         Permissions = new HashSet<string>(permissions),
     };
 
-    private static async Task<Renamer> LoadedExtensionAsync(LibraryDatabase library)
-    {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-        return ext;
-    }
+    private static async Task<Renamer> LoadedExtensionAsync(LibraryDatabase library) =>
+        (await ExtensionHarness.CreateOverAsync(
+            library.BuildProvider(),
+            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 })).Extension;
 }

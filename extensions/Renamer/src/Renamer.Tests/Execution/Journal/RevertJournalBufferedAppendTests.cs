@@ -26,9 +26,7 @@ public sealed class RevertJournalBufferedAppendTests
     [InlineData((CoveRevertJournal.AppendFlushEvery * 2) + 7)]
     public async Task AFinishedRun_HasEveryRowAndATallyThatMatches(int rows)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using (var journal = new CoveRevertJournal(db))
         {
@@ -51,9 +49,7 @@ public sealed class RevertJournalBufferedAppendTests
     [Fact]
     public async Task ARunUnderTheFlushSize_HasWrittenNothingYet_AndWritesItAllOnDisposal()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("run", "op", RenamerFileKind.Video, Opened);
@@ -73,9 +69,7 @@ public sealed class RevertJournalBufferedAppendTests
     [Fact]
     public async Task AReadOnTheWritingInstance_SeesWhatIsStillBuffered()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("run", "op", RenamerFileKind.Video, Opened);

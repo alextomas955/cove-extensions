@@ -1,7 +1,6 @@
 using System.Data.Common;
 using Cove.Core.Auth;
 using Cove.Core.Events;
-using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -50,12 +49,7 @@ internal sealed class LibraryDatabase : IAsyncDisposable
     }
 
     public DbContext NewContext() =>
-        new CoveContext(
-            new DbContextOptionsBuilder<CoveContext>()
-                .UseSqlite(_conn)
-                .AddInterceptors(new PrincipalRecorder(Principals, CommandsExecuted))
-                .Options,
-            Principals);
+        CoveContextFactory.NewContext(_conn, Principals, new PrincipalRecorder(Principals, CommandsExecuted));
 
     // Registered as the extension's logger when set. The host forwards one and the extension falls
     // back to NullLogger, so a suite whose subject is what the load recorded has to supply its own.

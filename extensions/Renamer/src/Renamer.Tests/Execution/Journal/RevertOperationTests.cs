@@ -9,9 +9,7 @@ public sealed class RevertOperationTests
     [Fact]
     public async Task TheSummary_SumsTheOperationsCounts_AndTakesItsEarliestTimestamp()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
         await SeedAsync(journal, "run-video", "op", RenamerFileKind.Video, rows: 2, Opened);
@@ -35,9 +33,7 @@ public sealed class RevertOperationTests
     [Fact]
     public async Task TheOperationsBatches_ComeBackNewestFirst_AndTheCursorEndsTheWalk()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
         await SeedAsync(journal, "run-video", "op", RenamerFileKind.Video, rows: 1, Opened);
@@ -64,9 +60,7 @@ public sealed class RevertOperationTests
     [Fact]
     public async Task TheKindsOfAnOperation_AreEveryKindItsBatchesName()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
         await SeedAsync(journal, "run-video", "op", RenamerFileKind.Video, rows: 1, Opened);
@@ -83,9 +77,7 @@ public sealed class RevertOperationTests
     [Fact]
     public async Task ABatchWithNoOperationId_ReadsAsAnOperationOfOne()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         // The state a batch written before the operation column existed is in.
         var journal = new CoveRevertJournal(db);
