@@ -29,3 +29,9 @@ internal sealed record WhisparrStatusDocument(
                 WhisparrPayloadReader.Text(status, "appName"))
             : null;
 }
+
+/// <summary>What a status answer said, whatever its status.</summary>
+/// <remarks>
+/// <c>ContentType</c> is the header as received, unparsed. A rejected key answers with none.
+/// </remarks>
+internal sealed record StatusReading(string? ContentType, WhisparrStatusDocument? Document);

@@ -4,35 +4,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Everything one connection attempt produced, in the form the classifier reads.</summary>
-/// <remarks>
-/// Build one through the factories rather than the constructor, so a caller cannot assemble a
-/// combination the decision table has no row for.
-/// <para>
-/// <c>ContentType</c> is the header as received, unparsed. The measured values include a form with
-/// no space after the semicolon, so matching the header string would fail on a body that is JSON.
-/// </para>
-/// </remarks>
-internal sealed record ConnectionObservation(
-    bool NoResponse,
-    int? StatusCode,
-    string? ContentType,
-    WhisparrStatusDocument? Document)
-{
-    /// <summary>A request was made and produced no response.</summary>
-    public static ConnectionObservation TransportFailed()
-        => new(true, null, null, null);
-
-    /// <summary>A request was made and something answered it.</summary>
-    public static ConnectionObservation Answered(
-        int? statusCode,
-        string? contentType,
-        WhisparrStatusDocument? document)
-        => new(false, statusCode, contentType, document);
-}
-
 /// <summary>
-/// Turns one connection observation into the kind that describes it.
+/// Turns the answer to one status read into the kind that describes it.
 /// </summary>
 /// <remarks>
 /// The step order below is load-bearing. A rejected key answers with an empty content-type, and a
@@ -45,16 +18,12 @@ internal static class ConnectionFailureClassifier
     // The value appName carries on Whisparr.
     private const string WhisparrAppName = "Whisparr";
 
-    public static ConnectionFailureKind Classify(ConnectionObservation observation)
+    public static ConnectionFailureKind Classify(WhisparrAnswer<StatusReading> answered)
     {
-        if (observation.NoResponse)
-        {
-            return ConnectionFailureKind.Unreachable;
-        }
-
-        // Runs before the content-type test.
-        var outcome = observation.StatusCode is { } status ? WhisparrAnswer.OutcomeOf(status) : (WhisparrOutcome?)null;
-        if (outcome is WhisparrOutcome.Failed)
+        // Runs before the content-type test. The status decides, not the outcome, because an answer that
+        // was too large to read still says by its status that the key was rejected.
+        var outcome = answered.StatusCode is { } status ? WhisparrAnswer.OutcomeOf(status) : WhisparrOutcome.NoAnswer;
+        if (outcome is WhisparrOutcome.NoAnswer or WhisparrOutcome.Failed)
         {
             return ConnectionFailureKind.Unreachable;
         }
@@ -64,13 +33,13 @@ internal static class ConnectionFailureClassifier
             return ConnectionFailureKind.KeyRejected;
         }
 
-        if (!IsJsonMediaType(observation.ContentType))
+        if (!IsJsonMediaType(answered.Value?.ContentType))
         {
             return ConnectionFailureKind.NotWhisparr;
         }
 
         // A problem+json body reaches here, parses, and fails on the absent version.
-        if (observation.Document is not { } document || string.IsNullOrWhiteSpace(document.Version))
+        if (answered.Value?.Document is not { } document || string.IsNullOrWhiteSpace(document.Version))
         {
             return ConnectionFailureKind.NotWhisparr;
         }

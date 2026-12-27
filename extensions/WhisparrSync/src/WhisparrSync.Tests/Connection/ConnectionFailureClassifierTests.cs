@@ -13,7 +13,7 @@ public sealed class ConnectionFailureClassifierTests
     public void ATransportFailureIsUnreachable()
         => Assert.Equal(
             ConnectionFailureKind.Unreachable,
-            ConnectionFailureClassifier.Classify(ConnectionObservation.TransportFailed()));
+            ConnectionFailureClassifier.Classify(new WhisparrAnswer<StatusReading>(WhisparrOutcome.NoAnswer, null, null)));
 
     // Whisparr answers a rejected key with 401 and an empty content-type, so a
     // table that tested content type before status would read this input as not the API.
@@ -24,14 +24,24 @@ public sealed class ConnectionFailureClassifierTests
         => Assert.Equal(
             ConnectionFailureKind.KeyRejected,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(401, contentType, document: null)));
+                Answered(401, contentType, document: null)));
 
     [Fact]
     public void ForbiddenIsARejectedKey()
         => Assert.Equal(
             ConnectionFailureKind.KeyRejected,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(403, contentType: null, document: null)));
+                Answered(403, contentType: null, document: null)));
+
+    // An answer past the read bound has no body, and its status still tells the two apart.
+    [Theory]
+    [InlineData(401, ConnectionFailureKind.KeyRejected)]
+    [InlineData(200, ConnectionFailureKind.NotWhisparr)]
+    public void AnAnswerTooLargeToReadIsJudgedOnItsStatus(int status, ConnectionFailureKind expected)
+        => Assert.Equal(
+            expected,
+            ConnectionFailureClassifier.Classify(
+                new WhisparrAnswer<StatusReading>(WhisparrOutcome.TooLarge, status, null)));
 
     // What a proxy in front of Whisparr answers while Whisparr is stopped or starts.
     [Theory]
@@ -42,7 +52,7 @@ public sealed class ConnectionFailureClassifierTests
         => Assert.Equal(
             ConnectionFailureKind.Unreachable,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(status, contentType, document: null)));
+                Answered(status, contentType, document: null)));
 
     // An empty content-type on a non-401 is the measured shape of a 404 under /api/v5.
     [Fact]
@@ -50,14 +60,14 @@ public sealed class ConnectionFailureClassifierTests
         => Assert.Equal(
             ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(404, "", document: null)));
+                Answered(404, "", document: null)));
 
     [Fact]
     public void JsonThatDidNotParseIsNotWhisparr()
         => Assert.Equal(
             ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(
+                Answered(
                     200,
                     JsonContentType,
                     WhisparrStatusDocument.Parse("<html><body>not json</body></html>"))));
@@ -71,7 +81,7 @@ public sealed class ConnectionFailureClassifierTests
         => Assert.Equal(
             ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(200, JsonContentType, WhisparrStatusDocument.Parse(body))));
+                Answered(200, JsonContentType, WhisparrStatusDocument.Parse(body))));
 
     // A problem document is valid JSON, so it passes the media type and parse steps and is refused
     // only for the version it does not carry.
@@ -86,7 +96,7 @@ public sealed class ConnectionFailureClassifierTests
         Assert.Equal(
             ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(404, "application/problem+json; charset=utf-8", document)));
+                Answered(404, "application/problem+json; charset=utf-8", document)));
     }
 
     [Theory]
@@ -149,11 +159,15 @@ public sealed class ConnectionFailureClassifierTests
         => Assert.Equal(
             expected,
             ConnectionFailureClassifier.Classify(
-                ConnectionObservation.Answered(
+                Answered(
                     200, contentType, Document("5.0.0.320", "Whisparr"))));
 
-    private static ConnectionObservation Answered(WhisparrStatusDocument document)
-        => ConnectionObservation.Answered(200, JsonContentType, document);
+    private static WhisparrAnswer<StatusReading> Answered(WhisparrStatusDocument document)
+        => Answered(200, JsonContentType, document);
+
+    private static WhisparrAnswer<StatusReading> Answered(
+        int status, string? contentType, WhisparrStatusDocument? document)
+        => new(WhisparrAnswer.OutcomeOf(status), status, new StatusReading(contentType, document));
 
     private static WhisparrStatusDocument Document(string version, string appName)
         => new(version, appName);

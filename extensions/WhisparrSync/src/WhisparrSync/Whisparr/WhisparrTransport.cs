@@ -92,13 +92,14 @@ internal sealed class WhisparrTransport(
 
     // The read a connection test takes, whose binding names no stored connection. Returns whatever the
     // instance answered, a non-success status included: classifying the answer belongs to the caller.
-    internal Task<WhisparrAnswer<StatusBody>> ReadStatusAsync(WhisparrBinding binding, CancellationToken ct)
+    internal Task<WhisparrAnswer<StatusReading>> ReadStatusAsync(WhisparrBinding binding, CancellationToken ct)
         => ReadAsync(() => GeneratedSendAsync(
             binding,
             RequestTimeout,
             (Whisparr5.Net.Api.SystemApi api) => api.GetSystemStatusAsync(ct),
-            answered => new StatusBody(
-                answered.ContentHeaders?.ContentType?.ToString(), answered.RawContent ?? string.Empty)));
+            answered => new StatusReading(
+                answered.ContentHeaders?.ContentType?.ToString(),
+                WhisparrStatusDocument.Parse(answered.RawContent))));
 
     // Every read that is asked again where no whole answer arrived. Asking again creates nothing, and
     // the failure of the last attempt is the caller's.
@@ -241,7 +242,3 @@ internal sealed class WhisparrTransport(
             => new(_key);
     }
 }
-
-/// <summary>The body of a status answer, and the content type header as it arrived.</summary>
-/// <remarks>A rejected key answers with no content type.</remarks>
-internal sealed record StatusBody(string? ContentType, string Body);

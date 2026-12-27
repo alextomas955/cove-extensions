@@ -23,15 +23,11 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
             return ConnectionTestView.NotConfigured(baseAddress?.ToString());
         }
 
-        ConnectionObservation observation;
+        WhisparrAnswer<StatusReading> answered;
         try
         {
-            var response = await transport
+            answered = await transport
                 .ReadStatusAsync(new WhisparrBinding(baseAddress, apiKey), ct).ConfigureAwait(false);
-            observation = ConnectionObservation.Answered(
-                response.StatusCode,
-                response.Value?.ContentType,
-                WhisparrStatusDocument.Parse(response.Value?.Body));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -39,22 +35,22 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
             // swallowed failure emits exactly one line.
             WhisparrSyncLog.ConnectionTestProducedNoResponse(
                 logger, WhisparrSyncLog.Classify(failure), baseAddress.Host);
-            observation = ConnectionObservation.TransportFailed();
+            answered = new WhisparrAnswer<StatusReading>(WhisparrOutcome.NoAnswer, null, null);
         }
 
-        return Describe(observation, baseAddress);
+        return Describe(answered, baseAddress);
     }
 
-    private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
+    private static ConnectionTestView Describe(WhisparrAnswer<StatusReading> answered, Uri baseAddress)
     {
-        var kind = ConnectionFailureClassifier.Classify(observation);
-        var otherApplication = ConnectionFailureClassifier.OtherApplication(observation.Document);
+        var document = answered.Value?.Document;
+        var otherApplication = ConnectionFailureClassifier.OtherApplication(document);
 
         // Nothing between the response buffer's ceiling and this projection bounds what the answering
         // instance sent, so every echoed string is shortened here.
         return new ConnectionTestView(
-            kind,
-            BoundedText.Shorten(observation.Document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
+            ConnectionFailureClassifier.Classify(answered),
+            BoundedText.Shorten(document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
             BoundedText.Shorten(otherApplication, ReportedNameMaxLength),
             baseAddress.ToString());
     }
