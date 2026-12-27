@@ -9,7 +9,7 @@ const repoRoot = join(__dirname, "..", "..");
 // A suite is registered in the catalog, not here. There is exactly one shared @playwright/test
 // install for the whole monorepo: a second install breaks Playwright's module singleton the moment
 // a test file imports a fixture module across the two, so an extension gets a project here rather
-// than an install of its own (see tests/e2e/README.md).
+// than an install of its own.
 //
 // This harness's own `tests/` directory is deliberately not a catalog entry. `template.spec.mjs`
 // there resolves extension paths self-relatively, so it addresses a real extension only once it has
