@@ -2,15 +2,14 @@
 
 One git repo holding several Cove extensions plus the first-party code they share.
 `extensions/catalog.json` lists the extensions. `shared/` holds the cross-extension C# and UI
-packages. `README.md` and the docs site under `website/docs/contributing/` explain the repo for
-people.
+packages. `README.md` and `website/docs/contributing/` explain the repo for people.
 
 Launch Claude Code at this root, never inside an extension's folder. With a sibling `../cove`
 checkout, add `--add-dir ../cove` so SDK source is readable.
 
 This file holds only what Claude cannot read from the code. Keep it under 200 lines. Path-specific
-guidance (comment policy, docs style) lives in `.claude/rules/` and loads only when matching files
-are touched. When a change makes a rule here false, rewrite or delete the rule in the same change.
+guidance lives in `.claude/rules/` and loads only when matching files are touched. When a change
+makes a rule here false, rewrite or delete the rule in the same change.
 
 ## Writing style
 
@@ -57,7 +56,7 @@ npm test                                           # tests for scripts/
 
 - `extensions/catalog.json` is the registry. CI (`.github/workflows/ci.yml`) builds every entry
   on every PR and every push to `main`. Its `required-checks` job gates on every other job, so a new
-  job must be added to that job's `needs`. Pushing a tag `<tagPrefix>v<semver>`, for example `renamer/v1.0.0`, releases that one
+  job must be added to that job's `needs`. Pushing a tag `<tagPrefix>v<semver>` releases that one
   extension. Adding an extension's release is a catalog edit, not a workflow change.
 - Read the catalog's field set from the file and from `scripts/validate-extension-repo.mjs`. Do not
   copy the field list into prose. A copy goes stale.
@@ -167,21 +166,6 @@ cache, an authorization check, or a UI component.
   `fetch` answers 401 for every request.
 - Never hand-write a TypeScript wire type. A wrong one type-checks and reads `undefined` at runtime.
 
-## Host runtime types
-
-- Cove publishes no types for `@cove/runtime/components` and `@cove/runtime/api`.
-  `npm run generate:host-types` emits them from a Cove checkout into the gitignored `.host-types/`,
-  and each UI tsconfig maps the two specifiers there. `typecheck` runs it first.
-- The generator resolves Cove through `COVE_REPO`, then the `../cove` sibling, and fails when it
-  finds neither. No checkout means no UI typecheck, the same way the C# suite refuses to build
-  without one rather than checking a smaller set.
-- Declarations are emitted rather than read from Cove's source directly. A tsconfig pointed at
-  `extension-shared.ts` pulls Cove's `.ts` into this program, where this repo's `noUnusedLocals` and
-  `verbatimModuleSyntax` then report inside Cove's own files. `skipLibCheck` covers a `.d.ts`.
-- Nothing generated is committed, so no checkout path reaches the repo.
-- The `build` CI job runs no frontend verify: it proves the shipped artifact needs no Cove source.
-  `ui-verify` owns the typecheck and the UI suites, with a Cove checkout.
-
 ## Tests
 
 - An extension has one backend test project. It references Cove's own source unconditionally, so the
@@ -212,6 +196,4 @@ the extension's troubleshooting page.
 
 ## Adding an extension
 
-Register it in `catalog.json`. Ship a manifest and a `FullExtensionBase` subclass. Follow the shape
-rules above. Add docs: README, site page, CHANGELOG, and a short `CLAUDE.md` holding only what is
-specific to it. `README.md` has the human-facing steps.
+Follow `CONTRIBUTING.md`. Add a README, docs pages, a CHANGELOG and a short `CLAUDE.md`.

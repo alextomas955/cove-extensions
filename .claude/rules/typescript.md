@@ -60,6 +60,15 @@ component for: a menu, or a modal with a body of its own. No overlay library, an
 `<dialog>`: `showModal()` makes the host page inert, covers the host's own overlays, and can let a
 repeated Escape close it while the page is blocking a close.
 
+## Host runtime types
+
+- Cove publishes no types for `@cove/runtime/components` and `@cove/runtime/api`.
+  `npm run generate:host-types` emits them from a Cove checkout into the gitignored `.host-types/`.
+  `typecheck` runs it first, and fails when neither `COVE_REPO` nor `../cove` holds a checkout.
+- Do not point a tsconfig at Cove's source instead. Its `.ts` files then join this program, and this
+  repo's `noUnusedLocals` and `verbatimModuleSyntax` report inside them. `skipLibCheck` covers a
+  `.d.ts`.
+
 ## Types tell the truth
 
 - Named exports only. The one default export is the bundle entry object in `index.ts`.
