@@ -13,23 +13,12 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Monitoring;
 
 // Counts only. A member listing the identifiers would grow with the entity.
-internal sealed record AddMyScenesRun(
-    RunEnding Ending,
-    int Registered,
-    int AlreadyHeld,
-    int Refused,
-    int Excluded,
-    int Unanswered)
+internal sealed record AddMyScenesRun(RunEnding Ending, RegistrationTally Scenes)
 {
-    internal int Failed => Refused + Unanswered;
-
     // The library holds no scene to offer.
-    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Scenes.Offered == 0;
 
-    internal bool EverySceneFailed
-        => Ending is RunEnding.Reached && Offered > 0 && Failed == Offered;
-
-    private int Offered => Registered + AlreadyHeld + Excluded + Failed;
+    internal bool EverySceneFailed => Ending is RunEnding.Reached && Scenes.EveryOneFailed;
 }
 
 /// <summary>Adds every scene the library has of one studio or performer, and links their files.</summary>
@@ -65,7 +54,7 @@ internal sealed class AddMyScenesJob(
         var added = await AddAsync(entity, target, aim, ct).ConfigureAwait(false);
         var report = new RunReport(SummaryOf(added), added.Ending)
         {
-            Unfinished = added.Failed > 0,
+            Unfinished = added.Scenes.Failed > 0,
             NothingWorked = added.EverySceneFailed,
         };
 
@@ -128,23 +117,14 @@ internal sealed class AddMyScenesJob(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return Ended(RunEnding.Cancelled);
+            return new AddMyScenesRun(RunEnding.Cancelled, tally);
         }
         catch (WhisparrStoppedAnsweringException)
         {
-            return Ended(RunEnding.StoppedAnswering);
+            return new AddMyScenesRun(RunEnding.StoppedAnswering, tally);
         }
 
-        return Ended(RunEnding.Reached);
-
-        AddMyScenesRun Ended(RunEnding ending)
-            => new(
-                ending,
-                tally.Registered,
-                tally.AlreadyHeld,
-                tally.Refused,
-                tally.Excluded,
-                tally.Unanswered);
+        return new AddMyScenesRun(RunEnding.Reached, tally);
     }
 
     private async Task<RunReport> LinkAsync(
@@ -183,10 +163,10 @@ internal sealed class AddMyScenesJob(
             : SummaryCounts.Outcome(
                 "added",
                 CountedNoun.Scene,
-                run.Registered,
+                run.Scenes[SceneRegistration.Registered],
                 run.Ending,
-                (run.AlreadyHeld, "already in Whisparr"),
-                (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, SummaryCounts.RefusedByWhisparr),
-                (run.Unanswered, SummaryCounts.NotConfirmed));
+                (run.Scenes[SceneRegistration.AlreadyHeld], "already in Whisparr"),
+                (run.Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
+                (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
+                (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed));
 }

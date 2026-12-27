@@ -97,9 +97,8 @@ internal sealed class SyncLibraryWalk(
         await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
-            walked.Offered++;
             var line = string.Create(
-                CultureInfo.InvariantCulture, $"Scene {walked.Offered:N0} of {total:N0}");
+                CultureInfo.InvariantCulture, $"Scene {walked.Scenes.Offered + 1:N0} of {total:N0}");
             using var unit = progress.StartUnit(scene.RemoteId, line);
 
             var placed = walked.Links && scene.Folder is { } folder
@@ -246,13 +245,11 @@ internal sealed class SyncLibraryWalk(
     // What one walk has done so far.
     private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, bool Links)
     {
-        internal int Offered { get; set; }
-
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
 
         internal SyncLibraryRun Ended(RunEnding ending)
-            => new(ending, Offered, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);
+            => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);
     }
 }

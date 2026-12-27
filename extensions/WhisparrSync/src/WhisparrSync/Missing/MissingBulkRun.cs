@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WhisparrSync.Adding;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 
@@ -29,18 +30,10 @@ internal enum MissingBulkRunOutcome
 // Counts only: a member listing the identifiers would grow with the selection. Refusal is why the run
 // did not start, or why it added none of the NotAdded scenes. It is None beside a NotAdded count
 // where the sum of several runs has more than one reason.
-internal sealed record MissingBulkRun(
-    MissingBulkRunOutcome Outcome,
-    int Marked = 0,
-    int AlreadyHeld = 0,
-    int Refused = 0,
-    int Excluded = 0,
-    int Unanswered = 0,
-    int NotHeld = 0,
-    int NotAdded = 0,
-    Refusal Refusal = default)
+internal sealed record MissingBulkRun(MissingBulkRunOutcome Outcome, Refusal Refusal = default)
 {
-    internal int Failed => Refused + Unanswered + NotAdded;
+    // A scene counted as registered is one the run marked.
+    internal RegistrationTally Scenes { get; init; } = new();
 
     internal RunEnding Ending
         => Outcome switch
@@ -62,5 +55,5 @@ internal sealed record MissingBulkRun(
             or MissingBulkRunOutcome.ScenesNotRead;
 
     internal static MissingBulkRun NotStarted(Refusal refusal)
-        => new(MissingBulkRunOutcome.NotStarted, Refusal: refusal);
+        => new(MissingBulkRunOutcome.NotStarted, refusal);
 }

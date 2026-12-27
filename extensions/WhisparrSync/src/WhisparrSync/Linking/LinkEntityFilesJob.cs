@@ -82,7 +82,7 @@ internal sealed class LinkEntityFilesJob(
                     Unfinished = report.Unfinished
                         || marked is
                     { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
-                            or { Failed: > 0 },
+                            or { Scenes.Failed: > 0 },
                 };
             }
         }

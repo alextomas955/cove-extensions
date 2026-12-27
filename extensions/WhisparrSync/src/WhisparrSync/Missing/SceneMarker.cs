@@ -115,22 +115,11 @@ internal sealed class SceneMarker(
             return Ended(MissingBulkRunOutcome.StoppedAnswering);
         }
 
-        var run = Ended(MissingBulkRunOutcome.Completed);
-        return run.Failed == scenes.Count
-            ? run with { Outcome = MissingBulkRunOutcome.EverySceneFailed }
-            : run;
+        return Ended(tally.EveryOneFailed
+            ? MissingBulkRunOutcome.EverySceneFailed
+            : MissingBulkRunOutcome.Completed);
 
-        MissingBulkRun Ended(MissingBulkRunOutcome outcome)
-            => new(
-                outcome,
-                tally.Registered,
-                tally.AlreadyHeld,
-                tally.Refused,
-                tally.Excluded,
-                tally.Unanswered,
-                tally.NotHeld,
-                tally.NotAdded,
-                addRefusal);
+        MissingBulkRun Ended(MissingBulkRunOutcome outcome) => new(outcome, addRefusal) { Scenes = tally };
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run

@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -69,7 +70,7 @@ internal sealed class BulkLinking(
             || StoppedAnswering
             || _tally.Total.LeftFilesUnlinked
             || ListsNotRead
-            || Marking is { Failed: > 0 };
+            || Marking is { Scenes.Failed: > 0 };
 
     // Some entity was monitored with the scenes the instance already listed left unmonitored.
     internal bool MarksListed => _unmarked.Count > 0;
@@ -160,7 +161,7 @@ internal sealed class BulkLinking(
 
     // One reason is stated beside the sum, so two different ones leave none.
     private static Refusal ReasonFor(MissingBulkRun before, MissingBulkRun run)
-        => (before.NotAdded, run.NotAdded) switch
+        => (before.Scenes[SceneRegistration.NotAdded], run.Scenes[SceneRegistration.NotAdded]) switch
         {
             (0, _) => run.Refusal,
             (_, 0) => before.Refusal,
@@ -190,14 +191,7 @@ internal sealed class BulkLinking(
                 ? MissingBulkRunOutcome.Completed
                 : run.Outcome;
             Marking = Marking is { } before
-                ? new MissingBulkRun(
-                    outcome,
-                    before.Marked + run.Marked,
-                    before.AlreadyHeld + run.AlreadyHeld,
-                    before.Refused + run.Refused,
-                    Unanswered: before.Unanswered + run.Unanswered,
-                    NotAdded: before.NotAdded + run.NotAdded,
-                    Refusal: ReasonFor(before, run))
+                ? new MissingBulkRun(outcome, ReasonFor(before, run)) { Scenes = before.Scenes.Plus(run.Scenes) }
                 : run;
 
             if (run.Ending is not RunEnding.Reached)

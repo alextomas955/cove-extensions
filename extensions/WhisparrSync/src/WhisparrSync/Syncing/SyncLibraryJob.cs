@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Jobs;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -41,7 +42,8 @@ internal sealed class SyncLibraryJob(
         if (run.EverySceneFailed)
         {
             // The linking part of the summary holds the reason a scene was not added.
-            throw new InvalidOperationException(run.Scenes.NotAdded > 0 ? run.Summary : run.ScenesSummary);
+            throw new InvalidOperationException(
+                run.Scenes[SceneRegistration.NotAdded] > 0 ? run.Summary : run.ScenesSummary);
         }
     }
 
