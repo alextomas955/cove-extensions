@@ -29,6 +29,10 @@ export class RenamerSettingsPage {
     this.baseUrl = baseUrl;
     this.panelUrl = `${baseUrl}${SETTINGS_PATH}`;
     this.filenameTemplateInput = page.getByRole("textbox", { name: "Filename template" });
+    this.presetButtons = page
+      .getByText("Presets", { exact: true })
+      .locator("..")
+      .getByRole("button");
     // Scoped to the default destination's own block: every destination on the panel draws a
     // folder-template input, so the page-wide name is not unique once any rule exists. That block
     // nests inside the "Filename & folder" card and both render a <section>, so the handle is the
@@ -39,6 +43,11 @@ export class RenamerSettingsPage {
     this.saveChangesButton = page.getByRole("button", { name: "Save changes" });
     this.unsavedChangesIndicator = page.getByText("Unsaved changes");
     this.renameAllButton = page.getByRole("button", { name: "Rename all files" });
+    // Its accept button carries the same name as the button that opens it.
+    this.renameAllDialog = page.getByRole("dialog", { name: "Rename all files?" });
+    this.renameAllConfirmButton = this.renameAllDialog.getByRole("button", {
+      name: "Rename all files",
+    });
     // The whole-library run's success banner: a poll target that says the rename job settled, never
     // a correctness proof. Matched on the opening sentence alone, so a spec's own seeding decides
     // nothing about the locator.
@@ -189,8 +198,8 @@ export class RenamerSettingsPage {
   }
 
   /**
-   * Clicks "Rename all files" and waits for the in-panel success banner. Saves first when the panel
-   * is dirty, because the panel disables the button while there are unsaved edits: a whole-library
+   * Clicks "Rename all files", confirms, and waits for the in-panel success banner. Saves first when
+   * the panel is dirty, because the panel disables the button while there are unsaved edits: a whole-library
    * rename runs the saved rules, not the in-flight ones. The banner only says the scan and rename
    * jobs settled; the caller proves disk and DB state itself.
    */
@@ -199,6 +208,7 @@ export class RenamerSettingsPage {
       await this.save();
     }
     await this.renameAllButton.click();
+    await this.renameAllConfirmButton.click();
     await this.renameAllFeedback.waitFor({ state: "visible", timeout: 60_000 });
   }
 

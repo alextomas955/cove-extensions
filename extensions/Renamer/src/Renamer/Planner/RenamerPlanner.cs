@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Renamer.Engine;
 using Renamer.Options;
 
@@ -34,8 +33,13 @@ public sealed class RenamerPlanner
 
     // Plans an already-loaded entity, performing no DB load of its own. That is the seam a batch
     // loader uses: load many entities in one round-trip, then plan each one here.
+    //
+    // claimedTargets carries the paths already handed out from one entity to the next. A caller that
+    // executes several plans together passes one set for all of them, because two entities that render
+    // one name are otherwise planned at one path. Without it each entity is planned on its own.
     public async Task<RenamerPlan> PlanLoadedEntity(
-        RenamerEntity entity, RenamerOptions options, RouteLookups lookups, CancellationToken ct)
+        RenamerEntity entity, RenamerOptions options, RouteLookups lookups, CancellationToken ct,
+        HashSet<string>? claimedTargets = null)
     {
         // Routing runs before gating, so an item that both matches an exclude rule and would be gated
         // is attributed to the exclude.
@@ -60,10 +64,10 @@ public sealed class RenamerPlanner
             return new RenamerPlan(entity.EntityId, entity.Kind, undecided);
         }
 
-        if (TryGate(entity, options, out var gateReason))
+        if (GateOf(entity, options) is { } gate)
         {
             var gated = entity.Files
-                .Select(f => SkipItem(f, RenamerStatus.SkipGated, gateReason))
+                .Select(f => SkipItem(f, gate.Status, gate.Reason))
                 .ToList();
             return new RenamerPlan(entity.EntityId, entity.Kind, gated);
         }
@@ -95,14 +99,12 @@ public sealed class RenamerPlanner
         // one effective value of FolderTemplate.
         var effective = options with { FolderTemplate = destination.Template };
 
-        // The destination paths this plan has already handed out. The port's collision check sees only
-        // existing rows, and a sibling of the plan being built is not one yet, so without this two
-        // files of one entity that render one name are planned at one path. Bounded by the entity's
-        // own file count.
+        // The port's collision check sees only existing rows, and a file planned a moment ago is not one
+        // yet, so without this two files that render one name are planned at one path.
         //
         // Membership follows the platform's own case rule, because what it decides is whether two
         // planned paths name one file on disk.
-        var claimedTargets = new HashSet<string>(PathComparer);
+        claimedTargets ??= new HashSet<string>(PathComparer);
         var context = new EntityPlanContext(entity, effective, route, destination, derivedTitle);
 
         var items = new List<RenamerPlanItem>(entity.Files.Count);
@@ -134,7 +136,8 @@ public sealed class RenamerPlanner
             && PathConfinement.IsUnderRoot(root, configured)
             && PathConfinement.IsUnderRoot(configured, root));
 
-    private static bool TryGate(RenamerEntity entity, RenamerOptions options, [NotNullWhen(true)] out string? reason)
+    // Null when nothing stops the item from being planned.
+    private static (RenamerStatus Status, string Reason)? GateOf(RenamerEntity entity, RenamerOptions options)
     {
         // The kind switch answers a different question from the other gates: they decide whether this
         // item qualifies, while this one says the extension does not rename the kind at all.
@@ -142,8 +145,8 @@ public sealed class RenamerPlanner
         // selection-based rename of a disabled kind meets.
         if (!options.IsKindEnabled(entity.Kind))
         {
-            reason = $"skipped: renaming is turned off for {entity.Kind.ToString().ToLowerInvariant()} items";
-            return true;
+            return (RenamerStatus.SkipKindOff,
+                $"skipped: renaming is turned off for {entity.Kind.ToString().ToLowerInvariant()} items");
         }
 
         // A configured unorganized destination takes precedence over the only-organized gate: routing
@@ -152,8 +155,7 @@ public sealed class RenamerPlanner
         // only-organized gate skips the item.
         if (options.OnlyOrganized && !entity.Organized && options.UnorganizedDestination is null)
         {
-            reason = "skipped: item is not organized (only-organized gate)";
-            return true;
+            return (RenamerStatus.SkipNotOrganized, "skipped: item is not organized (only-organized gate)");
         }
 
         if (options.RequiredFields.Count > 0)
@@ -167,19 +169,17 @@ public sealed class RenamerPlanner
                 {
                     if (TemplateEngine.ResolveField(tokens, multi, options, field, entity.Performers, entity.TagRefs).Length == 0)
                     {
-                        reason = $"skipped: required field '{field}' is empty (require-fields gate)";
-                        return true;
+                        return (RenamerStatus.SkipGated,
+                            $"skipped: required field '{field}' is empty (require-fields gate)");
                     }
                 }
             }
         }
 
-        reason = null;
-        return false;
+        return null;
     }
 
-    // claimedTargets is the caller's set of destination paths already handed out in this plan,
-    // read-only here.
+    // claimedTargets is the caller's set of destination paths already handed out, read-only here.
     private async Task<RenamerPlanItem> PlanFileAsync(
         EntityPlanContext context, RenamerFile file, HashSet<string> claimedTargets, CancellationToken ct)
     {
@@ -337,7 +337,8 @@ public sealed class RenamerPlanner
             file.FileId, oldFullPath, newFullPath,
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized,
-            resolvedRoot, route.MatchedRule, targetVolume, derivedTitle);
+            resolvedRoot, route.MatchedRule, targetVolume, derivedTitle,
+            rendered.Filename + rendered.Ext);
     }
 
     // The anchor a moving file is measured from. Null when the file does not move, and null when it
@@ -360,10 +361,10 @@ public sealed class RenamerPlanner
     // The first free name in the target folder and the suffix attempt that produced it, or null when
     // every attempt up to MaxSuffixAttempts is taken.
     //
-    // A candidate is taken by a path this plan has already handed out exactly as it is by an
-    // existing row. The in-memory test runs first so a claimed candidate costs no round trip, and it
-    // compares the whole candidate path: a non-moving file keeps its own folder, and a whole-path
-    // comparison cannot be wrong about which folder a claim was made in.
+    // A candidate is taken by a path already handed out exactly as it is by an existing row. The
+    // in-memory test runs first so a claimed candidate costs no round trip, and it compares the whole
+    // candidate path: a non-moving file keeps its own folder, and a whole-path comparison cannot be
+    // wrong about which folder a claim was made in.
     private async Task<(string Candidate, int Attempt)?> FindFreeNameAsync(
         RenamerResult rendered, string relTargetFolder, int? targetFolderId, int fileId,
         string suffixFormat, HashSet<string> claimedTargets, CancellationToken ct)

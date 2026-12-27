@@ -31,6 +31,8 @@ const SERVER_BUCKETS: Record<RenamerStatus, DryRunBucket> = {
   noOp: "no-change",
   skipCollision: "attention",
   skipGated: "attention",
+  skipNotOrganized: "attention",
+  skipKindOff: "attention",
   skipExcluded: "attention",
   skipRuleTimedOut: "attention",
   skipLocked: "attention",

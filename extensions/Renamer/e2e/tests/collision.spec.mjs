@@ -107,3 +107,51 @@ test(
     expect(secondExists.exitCode, `Second item's renamed file ${secondNewPath} is missing`).toBe(0);
   },
 );
+
+// One request runs its items at the same time, which the two separate jobs above never do.
+test("items with one title in one request are all renamed, each to its own number", async ({
+  harness,
+  baseUrl,
+  api,
+  restoredOptions: _restoredOptions,
+}) => {
+  const container = harness.container;
+  const setTemplate = await api.put(
+    `${ROUTE}/data/options`,
+    JSON.stringify({ FilenameTemplate: "$title" }),
+  );
+  expect(setTemplate.ok).toBe(true);
+
+  const title = `Same Request ${Date.now()}`;
+  const names = [`${title}.mp4`, ...[1, 2, 3, 4, 5].map((n) => `${title} (${n}).mp4`)];
+  const videos = [];
+  for (const index of names.keys()) {
+    const video = await seedVideo({
+      container,
+      baseUrl,
+      destName: `same-request-${index}-${Date.now()}.mp4`,
+    });
+    expect((await api.put(`/api/videos/${video.id}`, { Title: title })).ok).toBe(true);
+    videos.push(video);
+  }
+  const request = { EntityType: "video", EntityIds: videos.map((v) => v.id) };
+
+  // The confirmation is worded from this answer, so it has to name what the rename then does.
+  const preview = await api.post(`${ROUTE}/preview`, request);
+  expect(preview.json.items.map((item) => item.newBasename)).toEqual(names);
+
+  const rename = await api.post(`${ROUTE}/renamer`, request);
+  expect(rename.status).toBe(202);
+  const job = await pollRenamerJob(api, ROUTE, rename.json.jobId);
+  expect(job.status.toLowerCase()).toBe("completed");
+
+  for (const [index, video] of videos.entries()) {
+    await assertRenamedTo({
+      api,
+      container,
+      videoId: video.id,
+      expectedBasename: names[index],
+      originalPath: video.files[0].path,
+    });
+  }
+});

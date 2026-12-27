@@ -63,4 +63,34 @@ public sealed class DiskMoverTests
         Assert.True(File.Exists(old));
         Assert.Equal("new", File.ReadAllText(old));
     }
+
+    // Only a Unix rename replaces an existing file, so only there can this fail.
+    [Fact]
+    public void MovesToOneNameAtOnce_OneWins_TheOthersKeepTheirFile()
+    {
+        using var dir = new TempDir();
+        const int movers = 4;
+        for (int round = 0; round < 200; round++)
+        {
+            string dest = Path.Combine(dir.Root, $"Same {round}.mkv");
+            var sources = Enumerable.Range(0, movers).Select(i => dir.Touch($"{round}-{i}.mkv", $"{i}")).ToArray();
+            var results = new MoveResult[movers];
+            using var start = new Barrier(movers);
+            var threads = Enumerable.Range(0, movers).Select(i => new Thread(() =>
+            {
+                start.SignalAndWait();
+                results[i] = DiskMover.Move(sources[i], dest);
+            })).ToArray();
+            Array.ForEach(threads, t => t.Start());
+            Array.ForEach(threads, t => t.Join());
+
+            int winner = Assert.Single(Enumerable.Range(0, movers), i => results[i].Moved);
+            Assert.Equal($"{winner}", File.ReadAllText(dest));
+            foreach (int i in Enumerable.Range(0, movers).Where(i => i != winner))
+            {
+                Assert.Equal(MoveOutcome.TargetExists, results[i].Outcome);
+                Assert.Equal($"{i}", File.ReadAllText(sources[i]));
+            }
+        }
+    }
 }

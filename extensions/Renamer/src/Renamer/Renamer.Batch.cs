@@ -466,6 +466,7 @@ public sealed partial class Renamer
                 byId[entity.EntityId] = entity;
             }
 
+            var claimedTargets = new HashSet<string>(PathOps.PathComparer);
             int planIndex = 0;
             foreach (var id in ids)
             {
@@ -474,7 +475,7 @@ public sealed partial class Renamer
                 int actingThisItem = 0;
                 if (byId.TryGetValue(id, out var entity))
                 {
-                    var plan = await planner.PlanLoadedEntity(entity, run.Options, lookups, ct);
+                    var plan = await planner.PlanLoadedEntity(entity, run.Options, lookups, ct, claimedTargets);
 
                     // File sizes for the free-space sum live on the loaded entity's files, not on the
                     // plan item, so they are read off the entity the plan was built from.

@@ -16,7 +16,7 @@ public sealed class GatingTests
             Date: null, Organized: organized, Performers: [], TagRefs: [], Files: files);
 
     [Fact]
-    public async Task OnlyOrganized_UnorganizedItem_SkipGated()
+    public async Task OnlyOrganized_UnorganizedItem_SkipNotOrganized()
     {
         var port = new FakeRenamerDataPort();
         port.SeedEntity(Entity("My Film", organized: false, File(1), File(2)));
@@ -28,7 +28,7 @@ public sealed class GatingTests
         Assert.Equal(2, plan.Items.Count);
         Assert.All(plan.Items, i =>
         {
-            Assert.Equal(RenamerStatus.SkipGated, i.Status);
+            Assert.Equal(RenamerStatus.SkipNotOrganized, i.Status);
             Assert.NotNull(i.Reason);
         });
     }

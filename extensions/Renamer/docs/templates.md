@@ -53,12 +53,11 @@ does not change.
 | ------------------------------------- | ------------------------------------ |
 | Date – Title [Resolution] _(default)_ | `{$date - }$title{ [$resolution]}`   |
 | Title + resolution                    | `$title{ [$resolution]}`             |
-| Studio – Title [Res]                  | `$studio{ - $title}{ [$resolution]}` |
-| Date – Title                          | `$date{ - $title}`                   |
-| Performers – Title                    | `$performers{ - $title}`             |
+| Studio – Title [Res]                  | `{$studio - }$title{ [$resolution]}` |
+| Date – Title                          | `{$date - }$title`                   |
+| Performers – Title                    | `{$performers - }$title`             |
 
-The last three presets start with a token that can be empty. When it is, the name starts with a dash.
-To prevent that, type a template such as `{$studio - }$title` instead.
+When the studio, date or performers are empty, the name starts with the title.
 
 ## Token reference
 

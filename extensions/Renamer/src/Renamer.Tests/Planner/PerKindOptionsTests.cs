@@ -52,7 +52,7 @@ public sealed class PerKindOptionsTests
         Assert.Equal(2, plan.Items.Count);
         Assert.All(plan.Items, i =>
         {
-            Assert.Equal(RenamerStatus.SkipGated, i.Status);
+            Assert.Equal(RenamerStatus.SkipKindOff, i.Status);
             Assert.Contains("text", i.Reason!, StringComparison.Ordinal);
         });
     }

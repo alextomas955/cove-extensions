@@ -71,7 +71,7 @@ public sealed partial class Renamer
                 var plan = await new RenamerPlanner(port).PlanAsync(kind, entityId, options, lookups, ct);
 
                 // Re-entrancy guard: nothing moves, so the executor is not touched, no save happens,
-                // and the save-event-re-enter loop never starts. Gated items land here as SkipGated.
+                // and the save-event-re-enter loop never starts. Gated items land here too.
                 int actingFiles = plan.Items.Count(i =>
                     i.Status is RenamerStatus.Rename or RenamerStatus.Move);
                 if (actingFiles == 0)

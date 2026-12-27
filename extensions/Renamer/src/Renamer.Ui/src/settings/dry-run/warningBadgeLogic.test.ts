@@ -16,6 +16,7 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   move: null,
   noOp: "No change needed",
   skipGated: "Needs a required field",
+  skipNotOrganized: "Not organized",
   skipCollision: "Name conflict",
   skipExcluded: "An exclude rule matched",
   skipRuleTimedOut: "A regex rule timed out",
@@ -31,6 +32,8 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   skipCancelled: "Cancelled",
   // the batch runner assigns this at move time, so no row a badge is drawn for can carry it
   skipNoSpace: null,
+  // a dry run leaves an excluded kind out of its walk
+  skipKindOff: null,
 };
 
 function row(status: RenamerStatus, flags: Partial<Badgeable> = {}): Badgeable {
@@ -131,9 +134,9 @@ test("the overflow badge is appended whatever the status, because the server set
   }
 });
 
-// The statuses the planner assigns, copied from `Planner/RenamerPlanner.cs`. Every scanned row is
-// planner output; the rest are set at move time, by the batch runner, or only in the run log.
-const PLANNER_EMITS: Record<RenamerStatus, boolean> = {
+// The statuses a scanned row can carry, copied from `Planner/RenamerPlanner.cs`. The rest are set at
+// move time, by the batch runner, only in the run log, or only for a selection.
+const SCAN_ROW_CARRIES: Record<RenamerStatus, boolean> = {
   rename: true,
   move: true,
   noOp: true,
@@ -141,6 +144,7 @@ const PLANNER_EMITS: Record<RenamerStatus, boolean> = {
   skipExcluded: true,
   skipRuleTimedOut: true,
   skipGated: true,
+  skipNotOrganized: true,
   skipMissingSource: true,
   skipNotAllowed: true,
   skipRootMissing: true,
@@ -155,12 +159,14 @@ const PLANNER_EMITS: Record<RenamerStatus, boolean> = {
   failed: false,
   // Renamer.Batch.cs, reported through the run log and never becoming an item result
   skipNoSpace: false,
+  // Renamer.Api.cs drops a disabled kind before the walk, so only a selection meets it
+  skipKindOff: false,
 };
 
 // An attention row's new-name cell is empty, so its badge is the only reason it shows.
-test("every planner-emittable attention status earns a badge", () => {
-  const silent = (Object.keys(PLANNER_EMITS) as RenamerStatus[])
-    .filter((status) => PLANNER_EMITS[status])
+test("every attention status a scanned row can carry earns a badge", () => {
+  const silent = (Object.keys(SCAN_ROW_CARRIES) as RenamerStatus[])
+    .filter((status) => SCAN_ROW_CARRIES[status])
     .filter((status) => classifyItem({ status }) === "attention")
     .filter((status) => badgesFor(row(status)).length === 0);
 

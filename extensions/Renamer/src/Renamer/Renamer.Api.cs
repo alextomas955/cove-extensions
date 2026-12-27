@@ -497,6 +497,7 @@ public sealed partial class Renamer
         var loaded = await port.LoadEntitiesAsync(kind, req.EntityIds, ct);
         var byId = loaded.ToDictionary(e => e.EntityId);
 
+        var claimedTargets = new HashSet<string>(PathOps.PathComparer);
         var items = new List<RenamerPlanItem>();
         var sizeByFileId = new Dictionary<int, long>();
         foreach (var id in req.EntityIds)
@@ -507,7 +508,7 @@ public sealed partial class Renamer
                 continue;
             }
 
-            var plan = await planner.PlanLoadedEntity(entity, options, lookups, ct);
+            var plan = await planner.PlanLoadedEntity(entity, options, lookups, ct, claimedTargets);
             items.AddRange(plan.Items);
             foreach (var file in entity.Files)
             {

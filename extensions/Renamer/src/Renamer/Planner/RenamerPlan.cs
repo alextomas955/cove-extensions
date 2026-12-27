@@ -21,8 +21,16 @@ public enum RenamerStatus
     // A taken target the suffix loop could not free. The executor must not attempt a move.
     SkipCollision,
 
-    // Gating, the kind switch, only-organized or require-fields, excluded this item.
+    // Planner-only: a required field is empty. The stored summary of the last scan carries this name, so
+    // renaming the member makes that summary unreadable.
     SkipGated,
+
+    // Planner-only: only organized items are renamed, and this one is not organized.
+    SkipNotOrganized,
+
+    // Planner-only: renaming is turned off for the item's kind. A selection and an automatic rename meet
+    // it; a whole-library walk leaves the kind out.
+    SkipKindOff,
 
     // An exclude rule matched on tag, studio including parents, or source path. Every file of the item
     // is skipped; the matched rule travels in the Reason.
@@ -85,7 +93,8 @@ public enum RenamerStatus
 // carry the routing facts, and DerivedTitle is the filename-derived title the executor records on the
 // entity in the same save as the rename. All of them are set only on a final acting item, because a
 // plan that changes nothing must write nothing. DerivedTitle is also null when the item keeps a stored
-// title or the fallback is off; see MetadataProjector.DerivedTitle.
+// title or the fallback is off; see MetadataProjector.DerivedTitle. UnnumberedBasename is the
+// name before any number, so that an executor that needs another number does not add it to the first.
 public sealed record RenamerPlanItem(
     int FileId,
     string OldFullPath,
@@ -99,7 +108,8 @@ public sealed record RenamerPlanItem(
     string? ResolvedDestinationRoot = null,
     string MatchedRule = "",
     string TargetVolume = "",
-    string? DerivedTitle = null);
+    string? DerivedTitle = null,
+    string? UnnumberedBasename = null);
 
 // The dry-run output of the planner: one item per physical file of the entity, in file order, plus the
 // entity id and kind it planned. It carries no disk or DB mutation.

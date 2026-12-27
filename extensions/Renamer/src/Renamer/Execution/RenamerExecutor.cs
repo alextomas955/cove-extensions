@@ -242,7 +242,7 @@ public sealed class RenamerExecutor
         RenamerPlanItem item, int targetFolderId, RenamerOptions options, CancellationToken ct)
     {
         string targetFolder = item.TargetFolderPath;
-        var (filename, ext) = SplitBasename(item.NewBasename);
+        var (filename, ext) = SplitBasename(item.UnnumberedBasename ?? item.NewBasename);
         string candidate = item.NewBasename;
         string newFull = JoinPath(targetFolder, candidate);
         int attempt = 0;

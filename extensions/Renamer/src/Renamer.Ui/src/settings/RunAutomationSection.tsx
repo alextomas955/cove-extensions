@@ -1,4 +1,6 @@
 import type { SetOption } from "./useRenamerOptions";
+import { useState } from "react";
+import { ConfirmDialog } from "@cove/runtime/components";
 import { AlertTriangle } from "lucide-react";
 
 import { type RenamerOptions } from "./options";
@@ -24,6 +26,8 @@ export function RunAutomationSection({
   onDryRun,
   onRenameAll,
 }: Readonly<RunAutomationSectionProps>) {
+  const [confirming, setConfirming] = useState(false);
+
   return (
     <SectionCard title="Run & automation">
       <Toggle
@@ -46,7 +50,12 @@ export function RunAutomationSection({
             <Button variant="ghost" onClick={onDryRun}>
               Dry run
             </Button>
-            <Button onClick={onRenameAll} disabled={dirty || renamingLibrary}>
+            <Button
+              onClick={() => {
+                setConfirming(true);
+              }}
+              disabled={dirty || renamingLibrary}
+            >
               {renamingLibrary ? <Spinner /> : null}
               Rename all files
             </Button>
@@ -93,6 +102,24 @@ export function RunAutomationSection({
           </p>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={confirming}
+        title="Rename all files?"
+        message={
+          "This applies your saved settings to every kind that is not excluded. Files also move when those settings give them a new folder.\n\n" +
+          "To see the changes first, select Cancel, then Dry run.\n\n" +
+          "You can undo the last rename for 7 days."
+        }
+        confirmLabel="Rename all files"
+        destructive={false}
+        onConfirm={() => {
+          setConfirming(false);
+          onRenameAll();
+        }}
+        onCancel={() => {
+          setConfirming(false);
+        }}
+      />
     </SectionCard>
   );
 }

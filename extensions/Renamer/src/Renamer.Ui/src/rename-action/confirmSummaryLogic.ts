@@ -33,6 +33,11 @@ interface SkipClause {
  */
 const SKIP_CLAUSES: Record<RenamerStatus, SkipClause | null> = {
   skipGated: { clause: "need a required field", reason: "needs a required field" },
+  skipNotOrganized: { clause: "are not organized", reason: "not organized" },
+  skipKindOff: {
+    clause: "are of a kind excluded in Renamer's settings",
+    reason: "this kind is excluded in Renamer's settings",
+  },
   skipCollision: { clause: "have a name conflict", reason: "name conflict" },
   skipExcluded: { clause: "are excluded by a rule", reason: "excluded by a rule" },
   skipRuleTimedOut: {

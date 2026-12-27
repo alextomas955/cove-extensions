@@ -70,8 +70,11 @@ only copy of the old rules with blanks.
 - `ScanAggregator.cs`: counts a dry run of the whole library. It stores totals and no rows.
 - `ScanRowPager.cs`: plans one page of dry-run rows when the UI asks for it.
 
-A page of rows matches the full scan, because planning one item never depends on another. The table has
-no column sort for the same reason: a sort would have to plan the whole library to answer one page.
+A page of rows matches the full scan, because a dry run plans each item on its own. The table has no
+column sort for the same reason: a sort would have to plan the whole library to answer one page.
+
+A rename plans up to 1,000 items together, and so does the **Rename selected** confirmation. The items
+share the names already given out, so two items that would get one name get different names.
 
 ### Execution
 
@@ -176,7 +179,8 @@ Keep these true when you change the code.
 
 - **The file and its record change together.** A file never moves without its Cove record. If the save
   fails, the file moves back.
-- **A rename never overwrites a file.** It adds a number to the name, or skips the file.
+- **A rename never overwrites a file.** It adds a number to the name, or skips the file. On Linux and
+  macOS two moves at once can overwrite each other, so every move goes through `Movers.MoveNoClobber`.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
   deletes the source. If the source cannot be deleted, the rename counts as done and reports the file

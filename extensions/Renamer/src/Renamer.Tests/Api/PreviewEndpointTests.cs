@@ -114,6 +114,35 @@ public sealed class PreviewEndpointTests
     }
 
     [Fact]
+    public async Task PreviewAsync_TwoItemsThatRenderOneName_NumbersTheSecond()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var ids = await ExecutorTestSeed.SeedVideosAsync(db, 2, i => (folderPath, $"raw {i}.mkv", "Same Film"));
+            dir.Touch("raw 0.mkv", "first");
+            dir.Touch("raw 1.mkv", "second");
+
+            var ext = await BuildExtensionAsync();
+            var result = await ext.PreviewAsync(
+                new RenamerRequest("video", [.. ids]), db,
+                FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default);
+            var response = Assert.IsType<Ok<PreviewResponse>>(Unwrap(result)).Value!;
+
+            Assert.Equal(
+                [("Same Film.mkv", false), ("Same Film (1).mkv", true)],
+                response.Items.Select(i => (i.NewBasename, i.Suffixed)));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task PreviewAsync_CoversEveryFileOfAMultiFileEntity()
     {
         var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
