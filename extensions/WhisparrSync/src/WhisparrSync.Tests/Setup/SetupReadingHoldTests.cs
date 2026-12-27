@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -221,6 +222,25 @@ public sealed class SetupReadingHoldTests
         await ReadAsync(host);
 
         // A route may ask for the system status itself. Only a check asks for the host settings.
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/host"));
+    }
+
+    // Whisparr has the webhook by then, and the reading says that it has none.
+    [Fact]
+    public async Task ARouteThatFailsAfterItsWriteDropsTheHeldReadingToo()
+    {
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
+        host.Whisparr.Forget();
+        host.Whisparr.Arriving = _ => host.Whisparr.Writes.Any(sent => sent.Route.StartsWith("notification", StringComparison.Ordinal))
+            ? throw new InvalidOperationException("Not a failure of a request.")
+            : Task.CompletedTask;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.Http.PostAsJsonAsync(
+            host.Route("callback/register"), new { callbackAddress = (string?)null }, Ct));
+        host.Whisparr.Arriving = _ => Task.CompletedTask;
+        await ReadAsync(host);
+
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/host"));
     }
 

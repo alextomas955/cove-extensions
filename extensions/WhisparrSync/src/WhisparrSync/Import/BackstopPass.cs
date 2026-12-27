@@ -150,11 +150,11 @@ internal sealed class BackstopPass(
             or BackstopPassOutcome.RefusedUnreachable
             or BackstopPassOutcome.RefusedKeyRejected;
 
-    // One fold, so the mark and the health cannot be written against two readings of the blob, and
+    // One fold, so the mark and the count cannot be written against two readings of the blob, and
     // folded onto the stored options as they are then: the ingest core writes the refusal aggregate
     // to the same blob while the walk runs. Contained records are added to the stored total, never
     // replacing it. The mark is refused when the stored record no longer names the walked address,
-    // because it would then name a position in a different instance's history; the health half is
+    // because it would then name a position in a different instance's history; the count is
     // written either way.
     private async Task RecordWalkedAsync(
         string walkedAddress,
@@ -164,10 +164,7 @@ internal sealed class BackstopPass(
             walkedAddress,
             (stored, stillThere) => Marked(stored, stillThere, walk) with
             {
-                ImportHealth = stored.ImportHealth with
-                {
-                    RecordsContained = stored.ImportHealth.RecordsContained + walk.Contained,
-                },
+                RecordsContained = stored.RecordsContained + walk.Contained,
             },
             ct).ConfigureAwait(false);
 

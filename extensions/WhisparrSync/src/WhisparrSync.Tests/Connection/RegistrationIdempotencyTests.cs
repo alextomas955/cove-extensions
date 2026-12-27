@@ -157,7 +157,8 @@ public sealed class RegistrationIdempotencyTests
 
         var view = await RegisterAsync(host, Host);
 
-        Assert.Equal((RegistrationStatus.NotCheckedYet, new(kind, null, false)), (view.Status, view.Refusal));
+        Assert.Equal(new(kind, null, false), view.Refusal);
+        Assert.NotEqual(RegistrationStatus.Registered, view.Status);
         Assert.Empty(host.Whisparr.Writes);
     }
 

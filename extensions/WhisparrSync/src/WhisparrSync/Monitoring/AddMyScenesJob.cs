@@ -45,7 +45,7 @@ internal sealed class AddMyScenesJob(
     EntityLinking linking,
     IExtensionServiceScopeFactory scopes)
 {
-    public const string JobId = "add-all-missing";
+    public const string JobId = "add-my-scenes";
 
     internal async Task RunAsync(MonitoredEntity entity, CoreJobProgress progress, CancellationToken ct)
     {

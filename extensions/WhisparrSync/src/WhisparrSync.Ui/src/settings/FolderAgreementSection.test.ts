@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { resetHost } from "../common/lib/testHost";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
-  FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
+  FOLDER_AGREEMENT_NEEDS_A_VIDEO,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
 } from "./settingsCopy";
@@ -114,7 +114,7 @@ test("a set path of a folder that is no longer a library path can only be remove
     viewOf({ ...settledLineFor("/old", "/data/old"), state: "noLongerALibraryPath" }),
     viewOf(),
   );
-  answerSaves({ "/old": { outcome: "removed", refusal: null, tried: [] } });
+  answerSaves({ "/old": { outcome: "removed", refusal: null } });
 
   const page = await mount();
   expect(screen.getByText("No longer a Cove library path")).toBeDefined();
@@ -130,7 +130,7 @@ test("a set path of a folder that is no longer a library path can only be remove
 test("Cancel on a set path that does not work brings the path and its removal back", async () => {
   answerReads(viewOf(lineFor("/films", ["/movies"], "/movies")));
   answerSaves({
-    "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies/new"] },
+    "/films": { outcome: "refused", refusal: "nothingResolved" },
   });
 
   const page = await mount();
@@ -172,7 +172,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
   const page = await mount();
 
   expect(page.prompts().length).toBe(1);
-  expect(page.text()).toContain(FOLDER_AGREEMENT_NOTHING_TO_SETTLE);
+  expect(page.text()).toContain(FOLDER_AGREEMENT_NEEDS_A_VIDEO);
   expect(page.inputFor("/empty")).toBeNull();
   expect(page.saveFor("/empty")).toBeNull();
 });
@@ -189,7 +189,7 @@ test("a folder with a stated path and nothing to probe with offers only the with
 
 test("a save that resolved removes its own prompt and leaves the other standing", async () => {
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")), viewOf(lineFor("/archive")));
-  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
+  answerSaves({ "/media": { outcome: "stored", refusal: null } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");

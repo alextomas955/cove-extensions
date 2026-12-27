@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Providers;
@@ -42,13 +43,14 @@ internal sealed class MissingIdentityResolver(
             .LookUpByNameAsync(kind, named.Name, named.Aliases, ct)
             .ConfigureAwait(false);
 
-        // A lookup that did not reach the source states nothing about which entity it holds, so it
-        // refuses as unreachable rather than as no identifier.
-        return found switch
+        return found.Outcome switch
         {
-            { ProviderEntityId: { Length: > 0 } matched } => new MissingIdentity(matched, MissingRefusalKind.None),
-            { WasReached: true } => new MissingIdentity(null, MissingRefusalKind.NoProviderIdForEntity),
-            _ => new MissingIdentity(null, MissingRefusalKind.ProviderUnreachable),
+            ProviderLookupOutcome.Matched => new MissingIdentity(found.ProviderEntityId, MissingRefusalKind.None),
+            ProviderLookupOutcome.Unmatched or ProviderLookupOutcome.Ambiguous
+                => new MissingIdentity(null, MissingRefusalKind.NoProviderIdForEntity),
+            ProviderLookupOutcome.NotReached => new MissingIdentity(null, MissingRefusalKind.ProviderUnreachable),
+            ProviderLookupOutcome.KeyRefused => new MissingIdentity(null, MissingRefusalKind.ProviderRefusedKey),
+            _ => throw new UnreachableException(),
         };
     }
 }

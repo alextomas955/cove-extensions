@@ -76,7 +76,7 @@ internal static class FolderMappingEndpoints
         if (string.IsNullOrWhiteSpace(request.InstancePath))
         {
             await StoreAsync(request.CoveRoot, mapping: null).ConfigureAwait(false);
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.Removed));
+            return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Removed, Refusal: null));
         }
 
         // The host's own spelling of the root, not the caller's: what is stored has to key the same
@@ -84,12 +84,12 @@ internal static class FolderMappingEndpoints
         if (libraryRoots.Read().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));
+            return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.NotALibraryRoot, Refusal: null));
         }
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
+            return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.NotConfigured, Refusal: null));
         }
 
         var addressed = await addressing
@@ -98,16 +98,14 @@ internal static class FolderMappingEndpoints
         if (addressed.InstancePath is not { } agreed)
         {
             return TypedResults.Ok(
-                Answering(
-                    FolderMappingSaveOutcome.Refused, addressed.Refusal, addressed.Tried));
+                new FolderMappingSaveResult(FolderMappingSaveOutcome.Refused, addressed.Refusal));
         }
 
         // The spelling the probe verified rather than the one that was typed, so what is stored is
         // what the instance answered to.
         await StoreAsync(coveRoot, agreed).ConfigureAwait(false);
 
-        return TypedResults.Ok(
-            Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
+        return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Stored, Refusal: null));
 
         Task StoreAsync(string root, string? mapping)
             => options.MutateAsync(
@@ -121,24 +119,16 @@ internal static class FolderMappingEndpoints
                             mapping),
                         OutboundRefusals = mapping is null
                             ? stored.InstanceSettings.OutboundRefusals
-                            : OutboundRefusalProjector.Fold(
-                                stored.InstanceSettings.OutboundRefusals,
-                                refused: null,
-                                [root]),
+                            : [.. stored.InstanceSettings.OutboundRefusals
+                                .Where(refusal => !SameRoot(refusal.Root, root))],
                     },
                 },
                 ct);
-
-        static FolderMappingSaveResult Answering(
-            FolderMappingSaveOutcome outcome,
-            FolderAgreementRefusal? refusal = null,
-            IReadOnlyList<string>? tried = null)
-            => new(outcome, refusal, tried ?? []);
     }
 
     private static bool SameRoot(string? left, string? right)
         => string.Equals(
-            ImportRootRefusals.NormaliseRoot(left),
-            ImportRootRefusals.NormaliseRoot(right),
+            PathText.NormaliseRoot(left),
+            PathText.NormaliseRoot(right),
             StringComparison.Ordinal);
 }

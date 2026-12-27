@@ -135,7 +135,7 @@ public sealed class SceneLinkRouteTests
         var ran = await PressAndRunAsync(host);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.",
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 scene not confirmed by Whisparr.",
             Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
         Assert.Empty(host.Whisparr.SceneFiles);

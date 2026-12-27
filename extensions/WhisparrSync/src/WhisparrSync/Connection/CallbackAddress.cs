@@ -20,12 +20,7 @@ internal static class CallbackAddress
     internal const string Route = "/callback";
 
     /// <summary>The route this extension mounts the inbound callback on, relative to the host root.</summary>
-    /// <exception cref="ArgumentException"><paramref name="extensionId"/> is empty or whitespace.</exception>
-    public static string RouteFor(string extensionId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(extensionId);
-        return ExtensionIdentity.RouteBaseOf(extensionId) + Route;
-    }
+    public static string RouteFor(string extensionId) => ExtensionIdentity.RouteBaseOf(extensionId) + Route;
 
     /// <summary>
     /// The part of <paramref name="editedAddress"/> a user is allowed to change: scheme, host, port
@@ -33,9 +28,8 @@ internal static class CallbackAddress
     /// </summary>
     /// <remarks>
     /// Idempotent, so a saved and reloaded address does not drift. An address that is not an absolute
-    /// http or https URL yields the empty string, which callers fall back from to the request host.
+    /// http or https URL yields the empty string.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="extensionId"/> is empty or whitespace.</exception>
     public static string HostPartOf(string? editedAddress, string extensionId)
     {
         var route = RouteFor(extensionId);
@@ -59,34 +53,11 @@ internal static class CallbackAddress
         return authority + path.TrimEnd('/');
     }
 
-    /// <summary>
-    /// The callback host to build on: the stored one when one is stored, otherwise the host this
-    /// request arrived on.
-    /// </summary>
-    /// <remarks>
-    /// A stored host always wins, so a later request arriving on a different host does not silently
-    /// move the address.
-    /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="requestHost"/> is empty or whitespace.</exception>
-    public static string ResolveHost(string? storedCallbackHost, string requestHost)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(requestHost);
-        return string.IsNullOrWhiteSpace(storedCallbackHost)
-            ? requestHost.Trim().TrimEnd('/')
-            : storedCallbackHost.Trim().TrimEnd('/');
-    }
-
     /// <summary>The address to register, which carries no secret.</summary>
     /// <remarks>
     /// The secret travels in a request header the registration sets, because a query
     /// string is written to the access log of every proxy on the delivery path.
     /// </remarks>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="callbackHost"/> or <paramref name="extensionId"/> is empty or whitespace.
-    /// </exception>
     public static string WithoutSecret(string callbackHost, string extensionId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(callbackHost);
-        return callbackHost.Trim().TrimEnd('/') + RouteFor(extensionId);
-    }
+        => callbackHost + RouteFor(extensionId);
 }

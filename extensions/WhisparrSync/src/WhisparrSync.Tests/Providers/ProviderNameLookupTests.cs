@@ -56,24 +56,32 @@ public sealed class ProviderNameLookupTests
     }
 
     // Read as a name nobody has, a refusal would say Whisparr Sync cannot match the entity. The alias
-    // would be asked for next if the search went on.
+    // would be asked for next if the search went on. A refused key is told apart, because only a change
+    // in Cove's settings clears it.
     [Theory]
-    [InlineData(WhisparrEntityKind.Studio, HttpStatusCode.Unauthorized, "{}")]
-    [InlineData(WhisparrEntityKind.Performer, HttpStatusCode.Unauthorized, "{}")]
+    [InlineData(false, WhisparrEntityKind.Studio, HttpStatusCode.Unauthorized, "{}", MissingRefusalKind.ProviderRefusedKey)]
+    [InlineData(true, WhisparrEntityKind.Studio, HttpStatusCode.Unauthorized, "{}", MissingRefusalKind.ProviderRefusedKey)]
+    [InlineData(false, WhisparrEntityKind.Performer, HttpStatusCode.Forbidden, "{}", MissingRefusalKind.ProviderRefusedKey)]
+    [InlineData(true, WhisparrEntityKind.Performer, HttpStatusCode.Forbidden, "{}", MissingRefusalKind.ProviderRefusedKey)]
     [InlineData(
-        WhisparrEntityKind.Studio, HttpStatusCode.OK,
-        """{"message":"Unauthenticated.","errors":[{"message":"not authorized"}]}""")]
+        false, WhisparrEntityKind.Performer, HttpStatusCode.OK,
+        """{"errors":[{"message":"not authorized"}],"data":null}""", MissingRefusalKind.ProviderRefusedKey)]
+    [InlineData(
+        false, WhisparrEntityKind.Studio, HttpStatusCode.OK,
+        """{"errors":[{"message":"database is locked"}],"data":null}""", MissingRefusalKind.ProviderUnreachable)]
+    [InlineData(
+        true, WhisparrEntityKind.Studio, HttpStatusCode.UnprocessableEntity, "{}", MissingRefusalKind.ProviderUnreachable)]
     public async Task ARefusalIsNotReadAsANameNobodyHas(
-        WhisparrEntityKind kind, HttpStatusCode status, string answer)
+        bool fromThePornDb, WhisparrEntityKind kind, HttpStatusCode status, string answer, MissingRefusalKind refusal)
     {
-        foreach (var fromThePornDb in new[] { false, true })
-        {
-            await using var host = await StartAsync(fromThePornDb, kind, "Brazzers", "Brazzers Exxtra");
-            host.Whisparr.Answering = sent => IsLookup(sent) ? WhisparrDouble.Json(status, answer) : null;
+        await using var host = await StartAsync(fromThePornDb, kind, "Brazzers", "Brazzers Exxtra");
+        host.Whisparr.Answering = sent => IsLookup(sent) ? WhisparrDouble.Json(status, answer) : null;
 
-            Assert.Equal(MissingRefusalKind.ProviderUnreachable, await RefusalAsync(host, kind));
-            Assert.Single(host.Whisparr.Requests, IsLookup);
-        }
+        Assert.Equal(refusal, await RefusalAsync(host, kind));
+        Assert.Single(host.Whisparr.Requests, IsLookup);
+        Assert.Single(host.Log.Lines, line => line.Message.Contains(
+            status is HttpStatusCode.OK ? "refused the catalogue query" : $"answered {(int)status}",
+            StringComparison.Ordinal));
     }
 
     // The address is a setting, so another server can answer there.

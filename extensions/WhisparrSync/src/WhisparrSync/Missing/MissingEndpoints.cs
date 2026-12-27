@@ -38,8 +38,6 @@ internal sealed class MissingEndpoints(
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
-    // The sort, the title search and every facet selection travel to the provider unchanged, so
-    // they narrow the catalogue rather than the page that happened to load.
     private async Task<Results<Ok<MissingPageView>, BadRequest, ForbiddenProblem>>
         ReadPageAsync(
             EntityRoute route,
@@ -48,7 +46,7 @@ internal sealed class MissingEndpoints(
             CancellationToken ct)
     {
         var (_, coveId) = route;
-        var (page, perPage, sort, q, filters, menusHeld, fresh) = narrowing;
+        var (page, perPage, sort, q, filters, fresh) = narrowing;
 
         if (!RoutePermissions.MayRead(principal))
         {
@@ -76,7 +74,6 @@ internal sealed class MissingEndpoints(
             RouteInput.Blank(sort),
             RouteInput.Blank(q),
             MissingFilterForm.Read(filters),
-            menusHeld ?? false,
             fresh ?? false);
 
         return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
@@ -115,8 +112,7 @@ internal sealed class MissingEndpoints(
             RouteInput.MissingPerPage,
             Sort: null,
             TitleSearch: null,
-            MissingFilterForm.Read(null),
-            MenusAlreadyHeld: true);
+            MissingFilterForm.Read(null));
 
         return TypedResults.Ok(await sets.CountAsync(request, context, ct).ConfigureAwait(false));
     }

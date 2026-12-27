@@ -141,7 +141,7 @@ public sealed class AddedFilesLinkTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused, 1 not imported.",
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 not imported.",
             progress.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         await host.EndLibraryScanAsync();
@@ -180,7 +180,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((TurnedOn, 2), await PositionAsync(host));
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 folder refused.",
+            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 scene not confirmed by Whisparr.",
             await ScanAndRunAsync(host));
         Assert.Equal([One, Two], ScenesRead(host));
         Assert.Equal((Day(2), 0), await PositionAsync(host));
@@ -286,7 +286,7 @@ public sealed class AddedFilesLinkTests
         host.Whisparr.Answering = Unread(Two);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 folder refused." + TriedAgain,
+            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 scene not confirmed by Whisparr." + TriedAgain,
             await RunAsync(host));
 
         host.Whisparr.Answering = null;
@@ -309,7 +309,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([One], ScenesRead(host));
 
         Assert.StartsWith(
-            "0 imported by Whisparr, 2 folders refused. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
+            "0 imported by Whisparr, 2 scenes not confirmed by Whisparr. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
         Assert.Equal([One, Two], ScenesRead(host));
 
         host.Whisparr.Answering = null;

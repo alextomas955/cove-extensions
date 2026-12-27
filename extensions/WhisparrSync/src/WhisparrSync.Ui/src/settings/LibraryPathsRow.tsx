@@ -109,8 +109,6 @@ export function LibraryPathsRow({
                 )}
               </>
             }
-            // Unreachable: an answer that holds no folder is content, which the summary states.
-            empty={null}
           />
         </div>
       </div>

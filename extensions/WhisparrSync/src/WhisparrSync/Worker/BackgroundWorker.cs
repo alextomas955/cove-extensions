@@ -54,7 +54,7 @@ internal sealed class BackgroundWorker(
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Dropped rather than flushed: a scan started after shutdown has begun reaches a host
-            // that is stopping. The files are on disk and Cove's own library scan finds them.
+            // that is stopping.
             followUp.Scan.Drop();
             throw;
         }

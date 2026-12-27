@@ -12,14 +12,14 @@ public sealed class ReachingRootTests
     public void AFolderIsRegisteredOnTheRootThatReachesItsOwnVolume()
     {
         OfferedRootFolder[] roots =
-            [new("/i/cove-dev/whisparr/library", true), new("/g/tmp/whisparr-library", true)];
+            [new("/disk1/whisparr", true), new("/disk2/whisparr", true)];
 
         Assert.Equal(
-            "/g/tmp/whisparr-library",
-            ReachingRoot.From("/g/Downloads/P/videos/Studio", roots));
+            "/disk2/whisparr",
+            ReachingRoot.From("/disk2/library/Studio", roots));
         Assert.Equal(
-            "/i/cove-dev/whisparr/library",
-            ReachingRoot.From("/i/Downloads/P/videos/Studio", roots));
+            "/disk1/whisparr",
+            ReachingRoot.From("/disk1/library/Studio", roots));
     }
 
     // A folder on a volume no declared root sits on answers none, so nothing is registered where a
@@ -29,6 +29,6 @@ public sealed class ReachingRootTests
     {
         Assert.Null(
             ReachingRoot.From(
-                "/elsewhere/videos", [new("/i/cove-dev/whisparr/library", true)]));
+                "/elsewhere/videos", [new("/disk1/whisparr", true)]));
     }
 }

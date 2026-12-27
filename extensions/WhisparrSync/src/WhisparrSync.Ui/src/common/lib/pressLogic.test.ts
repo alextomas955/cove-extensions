@@ -26,6 +26,11 @@ test.each([
     { kind: "refused", sent, by: "setup" },
   ],
   [
+    "a Whisparr that does not answer the setup check",
+    new ProblemError(409, "", "/setup/renaming", "WHISPARR_UNREACHABLE"),
+    { kind: "refused", sent, by: "unreachable" },
+  ],
+  [
     "a permission the account lacks",
     new ApiError(403, "", "/setup/renaming"),
     { kind: "refused", sent, by: "permission" },

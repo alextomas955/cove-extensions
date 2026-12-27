@@ -100,6 +100,24 @@ internal static class PathText
         return slashed.Length > 1 ? slashed.TrimEnd('/') : slashed;
     }
 
+    /// <summary>The one spelling that a library root or a root folder is stored and compared under.</summary>
+    /// <remarks>
+    /// Trailing separators are dropped, in both spellings, so a reporter that appends one and a
+    /// reporter that does not name the same root. A root that is nothing but separators keeps one, so
+    /// the root of a filesystem stays addressable. Case is left alone: on the platforms these paths
+    /// come from, two casings are two different roots.
+    /// </remarks>
+    internal static string NormaliseRoot(string? root)
+    {
+        if (string.IsNullOrEmpty(root))
+        {
+            return "";
+        }
+
+        var trimmed = root.TrimEnd('/', '\\');
+        return trimmed.Length == 0 ? root[..1] : trimmed;
+    }
+
     // What every path under the root starts with. The trailing separator keeps a sibling whose name
     // begins with the root's own name out of the match.
     internal static string PrefixOf(string root) => Normalize(root).TrimEnd('/') + "/";

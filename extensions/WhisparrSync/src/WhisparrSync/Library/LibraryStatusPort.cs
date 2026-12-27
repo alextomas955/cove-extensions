@@ -57,17 +57,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
             return MissingSceneState.StatusUnknown;
         }
 
-        if (!held.TryGetValue(id, out var card))
-        {
-            return MissingSceneState.NotAdded;
-        }
-
-        return card.Monitored switch
-        {
-            true => MissingSceneState.Monitored,
-            false => MissingSceneState.Unmonitored,
-            null => MissingSceneState.StatusUnknown,
-        };
+        return held.TryGetValue(id, out var card) ? card.State : MissingSceneState.NotAdded;
     }
 
     // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read

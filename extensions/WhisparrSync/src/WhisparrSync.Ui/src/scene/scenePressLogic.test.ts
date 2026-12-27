@@ -59,7 +59,7 @@ describe("the line after a press", () => {
     "says that a %s with no answer did not finish on a scene that is %s, and nothing once it is %s",
     (verb, before, after) => {
       for (const press of [
-        { kind: "unanswered", sent: verb } as const,
+        { kind: "unanswered", sent: verb, notTaken: false } as const,
         answered(verb, { refusal: "didNotReachWhisparr" }),
       ]) {
         expect(actionLine(press, view(before))).toEqual(NOT_FINISHED);
@@ -117,7 +117,7 @@ describe("the line after Link my file", () => {
     ["no press", { kind: "atRest" }, null, null, null],
     [
       "a press with no answer",
-      { kind: "unanswered", sent: undefined },
+      { kind: "unanswered", sent: undefined, notTaken: false },
       null,
       "problem",
       "Cove could not finish the change. Try again.",

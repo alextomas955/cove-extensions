@@ -55,7 +55,6 @@ export function RegistrationStatus({
       reading={null}
       outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
       content={status}
-      empty={status}
       failed={
         <p>
           <StatusText kind="error" size={size}>

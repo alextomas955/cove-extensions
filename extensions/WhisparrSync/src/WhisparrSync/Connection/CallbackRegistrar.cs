@@ -67,9 +67,9 @@ internal sealed class CallbackRegistrar(
         // The outcome's tests are in the order the candidates were offered, and end with one that passed.
         string? reached = null;
         var unreached = new List<UnreachedAddress>();
-        foreach (var (candidate, test) in candidates.Zip(outcome.Tests))
+        foreach (var (candidate, notReached) in candidates.Zip(outcome.Tests))
         {
-            if (test.Reason is { } reason)
+            if (notReached is { } reason)
             {
                 unreached.Add(new UnreachedAddress(candidate, reason));
             }
@@ -83,7 +83,8 @@ internal sealed class CallbackRegistrar(
         // registration is an outbound round trip, the longest window another writer of this record
         // has to commit in, and the secret-position write is one such writer on every delivery.
         // A writer that moved the address in that window leaves the status unwritten: it describes
-        // an instance the row no longer names.
+        // an instance the row no longer names. Where Whisparr's list could not be read, the status of
+        // the last check that read it stays.
         //
         // The host Whisparr reached is stored only once Whisparr holds it, even when it equals the host
         // the request arrived on, so a later request from a different host does not move the
@@ -95,7 +96,7 @@ internal sealed class CallbackRegistrar(
             (fresh, stillThere) => fresh with
             {
                 CallbackHost = keptHost ?? fresh.CallbackHost,
-                Connection = stillThere
+                Connection = stillThere && outcome.Status is not RegistrationStatus.NotCheckedYet
                     ? fresh.ConnectionOrNew(clock.GetUtcNow()) with { CallbackRegistration = outcome.Status }
                     : fresh.Connection,
             },

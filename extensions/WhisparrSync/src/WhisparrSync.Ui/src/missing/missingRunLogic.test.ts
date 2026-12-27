@@ -78,7 +78,7 @@ test.each<
   ["a press on its way", { kind: "inFlight", sent: TICKED }, null, TICKED, false, null],
   [
     "a press with no answer",
-    { kind: "unanswered", sent: TICKED },
+    { kind: "unanswered", sent: TICKED, notTaken: false },
     null,
     null,
     true,

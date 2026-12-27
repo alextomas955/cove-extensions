@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -94,7 +93,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return null;
         }
 
-        var (_, entity) = await EntityAsync(resolved, ScenesRoute, providerSceneId, ct)
+        var entity = await EntityAsync(resolved, ScenesRoute, providerSceneId, ct)
             .ConfigureAwait(false);
 
         return entity is null
@@ -139,7 +138,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     {
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
-            return ProviderIdentityLookup.NotReached;
+            return new ProviderIdentityLookup(ProviderLookupOutcome.NotReached);
         }
 
         return await ProviderLookup.FirstDecidedAsync(
@@ -210,16 +209,14 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         string property,
         CancellationToken ct)
     {
-        var (_, entity) = await EntityAsync(resolved, collection, storedId, ct)
+        var entity = await EntityAsync(resolved, collection, storedId, ct)
             .ConfigureAwait(false);
 
         return entity is null ? null : Identifier(entity.Value, property);
     }
 
-    // One row of one collection, addressed by the identifier Cove stores. The send is carried
-    // beside the row, so a caller can tell a row the provider states it has none of from a read
-    // that established nothing.
-    private async Task<(ProviderSend Send, JsonElement? Entity)> EntityAsync(
+    // One row of one collection, addressed by the identifier Cove stores.
+    private async Task<JsonElement?> EntityAsync(
         ResolvedProvider resolved, string collection, string storedId, CancellationToken ct)
     {
         var answered = await AskAsync(
@@ -229,8 +226,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return answered.Body is { } body
             && body.TryGetProperty("data", out var entity)
             && entity.ValueKind == JsonValueKind.Object
-                ? (answered, entity)
-                : (answered, null);
+                ? entity
+                : null;
     }
 
     private async Task<ProviderIdentityLookup> SearchExactAsync(
@@ -242,22 +239,22 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
         for (var page = 1; page <= MaxLookupPages; page++)
         {
-            var answered = (await AskAsync(
-                        resolved,
-                        collection,
-                        Query(("q", term), ("page", page.ToString(CultureInfo.InvariantCulture))),
-                        ct)
-                    .ConfigureAwait(false)).Body;
+            var answered = await AskAsync(
+                    resolved,
+                    collection,
+                    Query(("q", term), ("page", page.ToString(CultureInfo.InvariantCulture))),
+                    ct)
+                .ConfigureAwait(false);
 
-            if (answered is null)
+            if (answered.Body is not { } body)
             {
-                return ProviderIdentityLookup.NotReached;
+                return ProviderIdentityLookup.NotFoundOut(answered);
             }
 
-            if (!answered.Value.TryGetProperty("data", out var rows)
+            if (!body.TryGetProperty("data", out var rows)
                 || rows.ValueKind != JsonValueKind.Array)
             {
-                return ProviderIdentityLookup.Unmatched;
+                return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
             }
 
             if (MatchedOnThisPage(rows, term, property) is { } decided)
@@ -265,13 +262,13 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 return decided;
             }
 
-            if (page >= (ProviderLookup.Number(Meta(answered.Value), "last_page") ?? 1))
+            if (page >= (ProviderLookup.Number(Meta(body), "last_page") ?? 1))
             {
                 break;
             }
         }
 
-        return ProviderIdentityLookup.Unmatched;
+        return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
     // Null where the page named none, which is what makes the walk read the next one. Two rows
@@ -293,7 +290,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         {
             0 => null,
             1 => ProviderIdentityLookup.Matched(matched[0]),
-            _ => ProviderIdentityLookup.Ambiguous,
+            _ => new ProviderIdentityLookup(ProviderLookupOutcome.Ambiguous),
         };
     }
 
@@ -302,10 +299,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private Task<ProviderSend> AskAsync(
         ResolvedProvider resolved, string collection, string query, CancellationToken ct)
         => _exchange.AskAsync(
-            resolved.MaxRequestsPerMinute,
-            () => Compose(resolved, collection, query),
-            (response, answered) => Parse(answered, response.IsSuccessStatusCode, response.StatusCode),
-            ct);
+            resolved.MaxRequestsPerMinute, () => Compose(resolved, collection, query), Parse, ct);
 
     // The API address rather than the configured one: the configured spelling is where identity
     // rows are stamped, and this provider serves no catalogue there.
@@ -319,16 +313,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return message;
     }
 
-    private ProviderSend Parse(string answered, bool wasSuccess, HttpStatusCode status)
+    private ProviderSend Parse(string answered)
     {
-        // A failure status is the provider's own answer whatever the body says. ThePornDB puts a
-        // message member under its rate limit too, so reading the body first refuses a passing
-        // failure.
-        if (!wasSuccess)
-        {
-            return ProviderSend.From(status);
-        }
-
         JsonDocument parsed;
         try
         {

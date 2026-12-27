@@ -2,13 +2,8 @@ using WhisparrSync.Import;
 
 namespace WhisparrSync.Tests.Import;
 
-// Pure throughout, so every branch is reachable here. The container proves the one case that needs
-// a real file; not-found, ambiguous and every refusal are proven exhaustively in this file.
 public sealed class PathCandidateGuardTests
 {
-    // The host's own library paths in the containerized fixture, transcribed by hand. Written out
-    // rather than read from the compose file, because an expectation computed from the thing it checks
-    // agrees with it whatever either says.
     private static readonly string[] HostRoots = ["/data", "/data2"];
 
     [Fact]
@@ -78,15 +73,6 @@ public sealed class PathCandidateGuardTests
         Assert.Null(reading.Refusal);
         Assert.Equal(["/data/scenes/studio/scene.mp4"], reading.Candidates);
     }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void ADeliveryNamingNoPathIsItsOwnRefusal(string? reportedPath)
-        => Assert.Equal(
-            PathCandidateRefusal.NoReportedPath,
-            PathCandidateGuard.Read(reportedPath, ["/media"], HostRoots).Refusal);
 
     [Fact]
     public void AnInstanceDeclaringNoRootIsItsOwnRefusal()

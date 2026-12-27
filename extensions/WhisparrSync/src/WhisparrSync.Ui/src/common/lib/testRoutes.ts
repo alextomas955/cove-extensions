@@ -49,8 +49,8 @@ type Operation =
       Wire.WhisparrSyncSearchAllMonitoredResponses
     >
   | On<"POST", Wire.WhisparrSyncSetMonitorScopeData, Wire.WhisparrSyncSetMonitorScopeResponses>
-  | On<"POST", Wire.WhisparrSyncReflectOwnedData, Wire.WhisparrSyncReflectOwnedResponses>
-  | On<"POST", Wire.WhisparrSyncAddAllMissingData, Wire.WhisparrSyncAddAllMissingResponses>
+  | On<"POST", Wire.WhisparrSyncLinkFilesData, Wire.WhisparrSyncLinkFilesResponses>
+  | On<"POST", Wire.WhisparrSyncAddMyScenesData, Wire.WhisparrSyncAddMyScenesResponses>
   | On<"POST", Wire.WhisparrSyncBulkMonitorData, Wire.WhisparrSyncBulkMonitorResponses>
   | On<"GET", Wire.WhisparrSyncGetJobStatusData, Wire.WhisparrSyncGetJobStatusResponses>
   | On<"GET", Wire.WhisparrSyncGetMissingPageData, Wire.WhisparrSyncGetMissingPageResponses>

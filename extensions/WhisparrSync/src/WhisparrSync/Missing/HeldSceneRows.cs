@@ -26,7 +26,7 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
             .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
         if (identity.ProviderEntityId is not { } foreignId)
         {
-            return identity.Refusal is MissingRefusalKind.ProviderUnreachable
+            return identity.Refusal is MissingRefusalKind.ProviderUnreachable or MissingRefusalKind.ProviderRefusedKey
                 ? MonitorRefusalKind.DidNotReachWhisparr
                 : MonitorRefusalKind.InstanceHoldsNoSuchEntity;
         }

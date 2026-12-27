@@ -5,36 +5,38 @@ namespace WhisparrSync.Providers;
 /// <summary>The entity whose whole provider catalogue is counted.</summary>
 internal sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
 
-/// <summary>What a provider is known to call one entity, or why it has no name for it.</summary>
-/// <remarks>
-/// A lookup that never reached the provider names no entity and states no absence. The two are held
-/// apart so an implementation cannot answer one for the other. Two exact matches would leave the
-/// choice to match order, so ambiguity is its own answer and counts as no identifier.
-/// </remarks>
-internal sealed record ProviderIdentityLookup
+/// <summary>What came of looking one entity up by its name.</summary>
+internal enum ProviderLookupOutcome
 {
-    private ProviderIdentityLookup(string? providerEntityId, bool isAmbiguous, bool wasReached)
-    {
-        ProviderEntityId = providerEntityId;
-        IsAmbiguous = isAmbiguous;
-        WasReached = wasReached;
-    }
+    /// <summary>The provider did not answer, which states no absence.</summary>
+    NotReached,
 
-    public string? ProviderEntityId { get; }
+    /// <summary>The provider does not accept the key, so nothing was looked up.</summary>
+    KeyRefused,
 
-    public bool IsAmbiguous { get; }
+    /// <summary>The provider has no entity with the name.</summary>
+    Unmatched,
 
-    // The provider answered, whatever it answered.
-    public bool WasReached { get; }
+    /// <summary>
+    /// The provider has several entities with the name. A pick would be left to the order they came in.
+    /// </summary>
+    Ambiguous,
 
-    public static ProviderIdentityLookup NotReached { get; } = new(null, false, false);
+    /// <summary>The provider has exactly one, and ProviderEntityId names it.</summary>
+    Matched,
+}
 
-    public static ProviderIdentityLookup Unmatched { get; } = new(null, false, true);
+/// <summary>What a provider is known to call one entity, or why it has no name for it.</summary>
+internal sealed record ProviderIdentityLookup(ProviderLookupOutcome Outcome, string? ProviderEntityId = null)
+{
+    internal static ProviderIdentityLookup Matched(string providerEntityId)
+        => new(ProviderLookupOutcome.Matched, providerEntityId);
 
-    public static ProviderIdentityLookup Ambiguous { get; } = new(null, true, true);
-
-    public static ProviderIdentityLookup Matched(string providerEntityId)
-        => new(providerEntityId, false, true);
+    // For an answer that carries no body.
+    internal static ProviderIdentityLookup NotFoundOut(ProviderSend answered)
+        => new(answered.Outcome is ProviderOutcome.KeyRefused
+            ? ProviderLookupOutcome.KeyRefused
+            : ProviderLookupOutcome.NotReached);
 }
 
 /// <summary>The metadata provider Cove is configured with, as this product reads it.</summary>

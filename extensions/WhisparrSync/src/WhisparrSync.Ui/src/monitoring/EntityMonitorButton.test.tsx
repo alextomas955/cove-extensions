@@ -20,8 +20,8 @@ import {
   TRY_AGAIN,
 } from "../common/ui/copy";
 import {
-  ACTION_ADD_ALL_MISSING,
-  ACTION_REFLECT_OWNED,
+  ACTION_ADD_MY_SCENES,
+  ACTION_LINK_MY_FILES,
   ACTION_SEARCH_ALL_MONITORED,
 } from "./monitoringCopy";
 import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
@@ -39,7 +39,7 @@ import {
   posted,
   reads,
   openMenu,
-  pressReflectOwned,
+  pressLinkFiles,
   NEEDS_CONFIGURE,
   PAGES,
 } from "./testMonitorControl";
@@ -157,7 +157,7 @@ test("an item already on its way is not pressable again", async () => {
   render(studio(1));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
   await user.click(control());
 
   const rows = [
@@ -215,12 +215,12 @@ test("each verb posts its own route rather than the monitor one", async () => {
   await user.click(await screen.findByRole("menuitem", { name: UNMONITOR }));
   expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
 
-  await user.click(await screen.findByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+  await user.click(await screen.findByRole("menuitem", { name: ACTION_ADD_MY_SCENES }));
   await openMenu(user);
   await user.click(await screen.findByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
   await confirm(ACTION_SEARCH_ALL_MONITORED, user);
   expect(posted().slice(2)).toEqual([
-    "entity/studio/1/add-all-missing",
+    "entity/studio/1/add-my-scenes",
     "entity/studio/1/search-all-monitored",
   ]);
 });
@@ -232,7 +232,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
   onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   await waitFor(() => {
     expect(notices()).toEqual([NEEDS_CONFIGURE]);

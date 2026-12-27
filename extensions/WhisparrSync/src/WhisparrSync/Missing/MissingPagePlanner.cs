@@ -53,9 +53,7 @@ internal sealed class MissingPagePlanner(
             request.TitleSearch,
             request.Filters);
 
-        var menus = request.MenusAlreadyHeld
-            ? []
-            : InstanceCatalogueLogic.FacetsOf(remaining);
+        var menus = InstanceCatalogueLogic.FacetsOf(remaining);
 
         // Asked for the page's own scenes after the slice, so the read is bounded by one page whatever
         // the catalogue holds. The catalogue itself may be held from an earlier page, and the queue

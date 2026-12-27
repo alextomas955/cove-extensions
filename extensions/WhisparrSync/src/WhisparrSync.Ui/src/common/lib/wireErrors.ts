@@ -51,9 +51,17 @@ export function isPermissionRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;
 }
 
+/** Whether the server refused a press because Whisparr did not answer the setup check. */
+export function isUnreachableRefusal(error: unknown): boolean {
+  return error instanceof ProblemError && error.code === "WHISPARR_UNREACHABLE";
+}
+
 /** Whether the server refused a press because a setup check failed after the control last read it. */
 export function isSetupRefusal(error: unknown): boolean {
-  return error instanceof ProblemError && error.code === "SETUP_INCOMPLETE";
+  return (
+    isUnreachableRefusal(error) ||
+    (error instanceof ProblemError && error.code === "SETUP_INCOMPLETE")
+  );
 }
 
 /**

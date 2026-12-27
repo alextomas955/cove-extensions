@@ -434,22 +434,18 @@ export function Button({
   children,
   onClick,
   disabled,
-  fill = false,
 }: {
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
-  /** Draw the button as a full-width bar with its contents centred. */
-  fill?: boolean;
 }) {
-  const box = fill ? "flex w-full justify-center" : "inline-flex";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`${box} ${BUTTON_CLASS[variant]}`}
+      className={`inline-flex ${BUTTON_CLASS[variant]}`}
     >
       {children}
     </button>

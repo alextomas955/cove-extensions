@@ -14,8 +14,6 @@ internal sealed class SameInstanceRedirectHandler(int maxRedirects, HttpMessageH
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         for (var followed = 0; followed < maxRedirects; followed++)
         {

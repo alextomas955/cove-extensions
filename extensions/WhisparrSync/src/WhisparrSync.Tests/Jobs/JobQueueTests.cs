@@ -86,8 +86,8 @@ public sealed class JobQueueTests
     [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""")]
     [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"searchAllMonitored","entityIds":[1]}""")]
     [InlineData("scenes/batch", """{"entityType":"video","verb":"unmonitor","coveIds":[1]}""")]
-    [InlineData("entity/studio/1/add-all-missing", null)]
-    [InlineData("entity/studio/1/reflect-owned", null)]
+    [InlineData("entity/studio/1/add-my-scenes", null)]
+    [InlineData("entity/studio/1/link-files", null)]
     public async Task AJobWhoseWhisparrIsReplacedAfterItsChecksSendsNothingToTheOther(string route, string? body)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);

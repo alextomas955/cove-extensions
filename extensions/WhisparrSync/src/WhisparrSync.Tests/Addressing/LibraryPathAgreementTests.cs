@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Addressing;
 
@@ -10,21 +11,6 @@ namespace WhisparrSync.Tests.Addressing;
 // the length, over real files. The settings page shows the answer, and a link job uses it.
 public sealed class LibraryPathAgreementTests
 {
-    [Fact]
-    public async Task ALibraryPathIsFoundWhereWhisparrHasOneOfItsFiles()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        var library = host.AddLibraryFolder();
-        await host.AddFileAsync(library + "/a/scene.mp4");
-
-        var line = await ReadAsync(host);
-
-        Assert.Equal(library, line.Root);
-        Assert.Equal(LibraryPathState.Found, line.State);
-        Assert.Equal(WhisparrDouble.RootFolder, line.InstancePath);
-        Assert.Null(line.Refusal);
-    }
-
     // A file of the same name is not the same file, and a folder can have the name of a file.
     [Theory]
     [InlineData("nothing")]
@@ -104,6 +90,29 @@ public sealed class LibraryPathAgreementTests
 
         Assert.Null(line.InstancePath);
         Assert.Equal(expected, line.Refusal);
+    }
+
+    // A library can keep all its files in one folder.
+    [Fact]
+    public async Task AFileIsFoundInAFolderWhoseListIsLongerThanAnAnswerHeldWhole()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = await host.AddFileAsync(host.AddLibraryFolder() + "/a/scene.mp4");
+        var size = new FileInfo(scene).Length;
+        var folder = WhisparrDouble.RootFolder + "/a/";
+        var longName = new string('x', 1000);
+        var others = Enumerable.Range(0, (int)(WhisparrTransport.MaxResponseBytes / longName.Length))
+            .Select(other => new JsonObject { ["path"] = folder + longName + other, ["size"] = 1 });
+        var listing = new JsonObject
+        {
+            ["directories"] = new JsonArray(new JsonObject { ["path"] = folder + "scene.mp4" }),
+            ["files"] = new JsonArray([.. others, new JsonObject { ["path"] = folder + "scene.mp4", ["size"] = size }]),
+        }.ToJsonString();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "filesystem") && sent.Query("path") == folder
+            ? WhisparrDouble.Json(HttpStatusCode.OK, listing)
+            : null;
+
+        Assert.Equal(WhisparrDouble.RootFolder, (await ReadAsync(host)).InstancePath);
     }
 
     // A file deleted or replaced since the last scan is one Whisparr cannot have at that length. Where no

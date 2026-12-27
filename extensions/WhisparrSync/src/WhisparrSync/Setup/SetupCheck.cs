@@ -70,8 +70,10 @@ internal sealed class SetupCheck(
 
         // Recorded where the folder section reads it, because a run, which records the same
         // refusals, cannot start while a root fails. Without this the section never offers the path.
-        await OutboundRefusalProjector.RecordAsync(
-            options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
+        if (roots.Refused is { } refused)
+        {
+            await OutboundRefusalProjector.ReplaceAsync(options, refused, ct).ConfigureAwait(false);
+        }
 
         var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;
         var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
@@ -119,7 +121,7 @@ internal sealed class SetupCheck(
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
             FlagReason(
-                (await instance.ReadHostSettingsAsync(ct).ConfigureAwait(false)).Value,
+                (await instance.ReadMonitorsNewItemsAsync(ct).ConfigureAwait(false)).Value,
                 wanted: true,
                 SetupFailureReason.MonitorNewItemsOff,
                 SetupFailureReason.MonitorNewItemsUnreadable)));

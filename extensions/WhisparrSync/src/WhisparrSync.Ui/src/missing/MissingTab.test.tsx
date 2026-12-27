@@ -158,20 +158,35 @@ test("alerts that Whisparr lists more scenes than Cove can read, without asking 
 });
 
 test.each([
-  [true, ["Settings → Data Sources & Data → Metadata Servers"]],
-  [false, []],
-])(
-  "with no metadata server in Cove, the place is a link only to an account that can open settings (%s)",
-  async (canOpenSettings, links) => {
+  [
+    "noMetadataProviderConfigured",
+    true,
+    "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
+    ["Settings → Data Sources & Data → Metadata Servers"],
+  ],
+  [
+    "noMetadataProviderConfigured",
+    false,
+    "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
+    [],
+  ],
+  [
+    "providerRefusedKey",
+    true,
+    "StashDB refused Cove's API key. Check it in Settings → Data Sources & Data → Metadata Servers.",
+    ["Settings → Data Sources & Data → Metadata Servers"],
+  ],
+] as const)(
+  "for %s, the place is a link only to an account that can open settings (%s)",
+  async (refusal, canOpenSettings, sentence, links) => {
     tabOver(
-      missingPage({ refusal: "noMetadataProviderConfigured", providerName: "StashDB" }),
+      missingPage({ refusal, providerName: "StashDB" }),
       "allScenes",
       "/studios/7",
       SETUP_READY,
       { canChangeWhisparr: canOpenSettings, canOpenSettings },
     );
 
-    const sentence = "Add StashDB in Settings → Data Sources & Data → Metadata Servers.";
     expect(
       await screen.findByText(
         (_, element) => element?.tagName === "P" && element.textContent === sentence,

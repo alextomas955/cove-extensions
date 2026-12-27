@@ -237,10 +237,17 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     }
 
     /// <summary>The settings as they are stored now.</summary>
-    public Task<WhisparrSyncOptions> StoredOptionsAsync() => Extension.NewOptionsStore().LoadAsync(Ct);
+    public async Task<WhisparrSyncOptions> StoredOptionsAsync()
+    {
+        using var scope = CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<OptionsStore>().LoadAsync(Ct);
+    }
 
-    public Task StoreOptionsAsync(WhisparrSyncOptions options)
-        => Extension.NewOptionsStore().SaveAsync(options, Ct);
+    public async Task StoreOptionsAsync(WhisparrSyncOptions options)
+    {
+        using var scope = CreateScope();
+        await scope.ServiceProvider.GetRequiredService<OptionsStore>().SaveAsync(options, Ct);
+    }
 
     /// <summary>Stores a settings blob as an edit by hand left it.</summary>
     public Task StoreBlobAsync(string blob) => Store.SetAsync(OptionsStore.Key, blob, Ct);

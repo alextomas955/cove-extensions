@@ -3,20 +3,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// The invariant each case carries as a trait, so a run can be filtered to one of them.
-internal static class SafetyInvariant
-{
-    public const string Trait = "Invariant";
-
-    public const string NothingMovedOrDeleted = "nothing moved or deleted in a Whisparr root";
-
-    public const string NoAutoRetriedGrab = "a grab verb is never auto-retried";
-
-    public const string OnlyAnExplicitSearchGrabs = "only an explicit search grabs";
-
-    public const string NothingGrowsWithTheLibrary = "nothing stored or returned grows with the library";
-}
-
 // What holds for this product whatever it is asked to do. Which of its requests search is in
 // SearchRuleTests.
 public sealed class SafetyInvariantTests
@@ -24,7 +10,6 @@ public sealed class SafetyInvariantTests
     // Whisparr goes on reading each file where it put it. A file is taken in from its own folder and from
     // the one Cove keeps for links, and by both channels. The others are turned down.
     [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingMovedOrDeleted)]
     public async Task AnImportWritesNothingToWhisparrAndLeavesEachOfItsFilesWhereItIs()
     {
         const string Root = WhisparrDouble.RootFolder;
@@ -71,7 +56,6 @@ public sealed class SafetyInvariantTests
     // Whisparr lists every scene of a studio at once and has no page of them. A read for each card would
     // send one request more for each scene it lists. The last request asks StashDB for its scene count.
     [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
     public async Task APageCostsOneReadOfEachListAndNoneForACard()
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);

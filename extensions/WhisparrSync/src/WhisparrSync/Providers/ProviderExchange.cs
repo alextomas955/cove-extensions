@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
@@ -13,7 +14,7 @@ internal sealed class ProviderExchange(
     internal async Task<ProviderSend> AskAsync(
         int maxRequestsPerMinute,
         Func<HttpRequestMessage> compose,
-        Func<HttpResponseMessage, string, ProviderSend> read,
+        Func<string, ProviderSend> read,
         CancellationToken ct)
     {
         var attempts = WhisparrTransport.ReadAttempts;
@@ -21,7 +22,7 @@ internal sealed class ProviderExchange(
         for (var attempt = 1; attempt <= attempts; attempt++)
         {
             sent = await TrySendAsync(maxRequestsPerMinute, compose, read, ct).ConfigureAwait(false);
-            if (sent.Body is not null || sent.WasDefinite)
+            if (sent.Outcome is not ProviderOutcome.Nothing)
             {
                 return sent;
             }
@@ -33,7 +34,7 @@ internal sealed class ProviderExchange(
     private async Task<ProviderSend> TrySendAsync(
         int maxRequestsPerMinute,
         Func<HttpRequestMessage> compose,
-        Func<HttpResponseMessage, string, ProviderSend> read,
+        Func<string, ProviderSend> read,
         CancellationToken ct)
     {
         if (!await pacer.WaitForTurnAsync(maxRequestsPerMinute, ct).ConfigureAwait(false))
@@ -54,10 +55,22 @@ internal sealed class ProviderExchange(
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
 
+            // A failure status decides alone. ThePornDB puts the member it refuses with under its rate
+            // limit too, so a body read first would refuse a failure that passes.
+            if (!response.IsSuccessStatusCode)
+            {
+                // ThePornDB answers so for each scene it does not have.
+                WhisparrSyncLog.ProviderAnsweredWith(
+                    log,
+                    response.StatusCode is HttpStatusCode.NotFound ? LogLevel.Debug : LogLevel.Warning,
+                    providerName,
+                    (int)response.StatusCode);
+                return ProviderSend.From(response.StatusCode);
+            }
+
             await response.Content.LoadIntoBufferAsync(WhisparrTransport.MaxResponseBytes, attempt.Token)
                 .ConfigureAwait(false);
-            return read(
-                response, await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false));
+            return read(await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false));
         }
         catch (HttpRequestException beyond)
             when (beyond.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)

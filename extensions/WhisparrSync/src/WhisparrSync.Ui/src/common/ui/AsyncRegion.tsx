@@ -1,4 +1,4 @@
-/** A read surface's four slots, chosen by the pure derivation beside it. */
+/** What a read surface draws, chosen by the pure derivation beside it. An empty answer draws nothing. */
 import type { ReactNode } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
@@ -20,7 +20,6 @@ export function AsyncRegion({
   // renders nothing. A coalesce in the branch would give a caller asking for nothing a spinner.
   reading = READING,
   content,
-  empty,
   failed,
 }: Readonly<{
   state: AsyncRegionState;
@@ -29,7 +28,6 @@ export function AsyncRegion({
   /** Omit for the spinner; pass `null` for a surface that must draw nothing while it reads. */
   reading?: ReactNode;
   content: ReactNode;
-  empty: ReactNode;
   failed: ReactNode;
 }>) {
   switch (state.status) {
@@ -43,7 +41,7 @@ export function AsyncRegion({
         </>
       );
     case "empty":
-      return <>{empty}</>;
+      return null;
     case "failed":
       return <>{failed}</>;
   }

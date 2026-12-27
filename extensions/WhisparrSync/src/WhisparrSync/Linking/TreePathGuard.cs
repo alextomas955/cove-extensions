@@ -5,18 +5,16 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Where a tree, an entity's folder inside it and one link name are.</summary>
+/// <summary>Where a tree, a scene's folder inside it and one link name are.</summary>
 /// <remarks>
 /// A link is named after the identity of the file it points at rather than after that file's own
 /// name, and two things follow that the rest of this capability depends on.
 /// <para>
-/// The name a library file's link should have is computable from that file alone, so a pass asks
-/// about one name instead of holding a folder's contents to search it. A rename on either side
-/// leaves the name alone, because a rename does not change the identity, so one file never
-/// collects a second link.
+/// A rename on either side leaves the name alone, because a rename does not change the identity, so
+/// one file never collects a second link.
 /// </para>
 /// <para>
-/// Whether a name in an entity folder is one this extension composed is answerable from that name
+/// Whether a name in a scene's folder is one this extension composed is answerable from that name
 /// and the file at it alone. The spelling ends in the file's number, and a file put there by
 /// anything else does not carry its own number as its name. That is the question a removal turns
 /// on.
@@ -58,12 +56,12 @@ internal static class TreePathGuard
         return PathText.CandidateUnder(coveRoot, TreeFolder);
     }
 
-    /// <summary>Where the entity <paramref name="remoteId"/> names keeps its links.</summary>
+    /// <summary>Where the scene <paramref name="remoteId"/> names keeps its links.</summary>
     /// <remarks>
     /// The folder name is the identifier with every character a folder name should not carry
     /// replaced, capped, and marked with a short digest of the identifier wherever the result is
     /// not the identifier itself. Two identifiers therefore never share a folder, which they must
-    /// not: entities sharing one would attach each other's files. Null where the composition would
+    /// not: scenes sharing one would attach each other's files. Null where the composition would
     /// leave the tree.
     /// </remarks>
     /// <exception cref="ArgumentException">Either argument is blank.</exception>
@@ -193,8 +191,8 @@ internal static class TreePathGuard
         var derived = replaced.ToString();
         var capped = derived.Length > FolderNameCap ? derived[..FolderNameCap] : derived;
 
-        // A name of nothing but dots is the folder itself or the one above it, which would leave an
-        // entity's links loose in the tree where nothing says whose they are. Marked like any other
+        // A name of nothing but dots is the folder itself or the one above it, which would leave a
+        // scene's links loose in the tree where nothing says whose they are. Marked like any other
         // name that is not its identifier.
         return string.Equals(capped, remoteId, StringComparison.Ordinal) && capped.Trim('.').Length > 0
             ? capped

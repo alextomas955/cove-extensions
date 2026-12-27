@@ -20,6 +20,8 @@ internal static class SetupGate
 {
     internal const string ProblemCode = "SETUP_INCOMPLETE";
 
+    internal const string UnreachableCode = "WHISPARR_UNREACHABLE";
+
     internal const string ConnectionChangedCode = "CONNECTION_CHANGED";
 
     /// <summary>Refuses with a <c>409</c> unless every setup check passed.</summary>
@@ -35,36 +37,51 @@ internal static class SetupGate
             item => item.Kind is SetupCheckKind.Connection
                 && item.State is SetupCheckState.Failed));
 
-    /// <summary>Drops the held reading once the route has answered.</summary>
-    /// <remarks>For a route that writes a setting one of the checks reads.</remarks>
+    /// <summary>Drops the held reading once the route has ended.</summary>
+    /// <remarks>
+    /// For a route that writes a setting one of the checks reads. A request that is cancelled or fails can
+    /// have written it already.
+    /// </remarks>
     internal static RouteHandlerBuilder DropsSetupReading(this RouteHandlerBuilder route)
         => route.AddEndpointFilter(async (context, next) =>
         {
-            var answered = await next(context).ConfigureAwait(false);
-            context.HttpContext.RequestServices.GetRequiredService<SetupReadingHold>().Drop();
-            return answered;
+            try
+            {
+                return await next(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                context.HttpContext.RequestServices.GetRequiredService<SetupReadingHold>().Drop();
+            }
         });
 
     internal const string NothingChangedSentence = "Nothing was changed.";
 
     /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
-    /// <remarks>The caller states first what was not done.</remarks>
+    /// <remarks>
+    /// The caller states first what was not done. An instance that gave no answer is stated as that: no
+    /// setting has to change, and the setup of the reader is finished.
+    /// </remarks>
     internal static string IncompleteSentence(SetupCheckView view)
-        => "Whisparr Sync setup is not finished. "
-            + (FirstFailing(view) is { } failing
+    {
+        if (SetupReadingHold.UnreachableIn(view))
+        {
+            return RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr);
+        }
+
+        var failing = FirstFailing(view);
+        if (failing is { Kind: SetupCheckKind.Connection, Reason: SetupFailureReason.KeyRejected })
+        {
+            return "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into "
+                + "Settings → Extensions → Whisparr Sync.";
+        }
+
+        return "Whisparr Sync setup is not finished. "
+            + (failing is not null
                 ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
             + "Finish the setup in Settings → Extensions → Whisparr Sync.";
-
-    /// <summary>Why a run did nothing, where its own reading found the setup not ready.</summary>
-    /// <remarks>
-    /// An instance that gave no answer is stated as that: no setting has to change, and the setup of
-    /// the reader is finished.
-    /// </remarks>
-    internal static string RunSentence(SetupCheckView view)
-        => SetupReadingHold.UnreachableIn(view)
-            ? RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr)
-            : IncompleteSentence(view);
+    }
 
     // The settings page makes the connection its first step and the webhook its second, so the
     // refusal names the check of the step the reader is on.
@@ -99,7 +116,7 @@ internal static class SetupGate
                 if (refusing(reading.View) is not null)
                 {
                     return new ConflictProblem(
-                        ProblemCode,
+                        SetupReadingHold.UnreachableIn(reading.View) ? UnreachableCode : ProblemCode,
                         NothingChangedSentence + " " + IncompleteSentence(reading.View));
                 }
 

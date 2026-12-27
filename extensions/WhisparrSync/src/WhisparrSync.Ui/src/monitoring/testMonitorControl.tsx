@@ -7,9 +7,9 @@ import { hostCalls, onRoute, resetHost, type RouteAnswer } from "../common/lib/t
 import { monitoringView } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
-import type { AddAllMissingEnqueued } from "../wire";
+import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
-import { ACTION_REFLECT_OWNED } from "./monitoringCopy";
+import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
 
 // Each answer is a function called at request time, not a promise created ahead of one. A promise
 // that settles before anything reads it is reported as unhandled.
@@ -17,7 +17,7 @@ type Answer<Given> = () => Given | Promise<Given>;
 interface EntityAnswers {
   read: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
   change: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
-  job: Answer<RouteAnswer<"POST", "entity/studio/1/add-all-missing">>;
+  job: Answer<RouteAnswer<"POST", "entity/studio/1/add-my-scenes">>;
 }
 
 /** What the routes of every mounted entity answer. A test sets the ones it is about. */
@@ -35,15 +35,15 @@ const ENTITIES_MOUNTED = [
   "performer/42",
 ] as const;
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
-const JOBS = ["reflect-owned", "add-all-missing"] as const;
+const JOBS = ["link-files", "add-my-scenes"] as const;
 
-export const STARTED: AddAllMissingEnqueued = {
+export const STARTED: AddMyScenesEnqueued = {
   jobId: "job-1",
   refusal: "none",
   goneQualityProfile: null,
   libraryPath: null,
 };
-export const DECLINED: AddAllMissingEnqueued = {
+export const DECLINED: AddMyScenesEnqueued = {
   jobId: null,
   refusal: "instanceRefused",
   goneQualityProfile: null,
@@ -148,9 +148,9 @@ export async function openMenu(user: ReturnType<typeof userEvent.setup>): Promis
   await user.click(control());
 }
 
-export async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await openMenu(user);
-  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
 }
 
 export const NEEDS_CONFIGURE =

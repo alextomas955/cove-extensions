@@ -3,24 +3,21 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-// Where an entity's registration is moved to, as the instance spells it.
+// Where a scene's registration is moved to, as the instance spells it.
 //
-// The instance derives the root from the path, so the path is what relocates an entity and a root
+// The instance derives the root from the path, so the path is what relocates a scene and a root
 // folder changed on its own is accepted and relocates nothing. The root is sent beside it to state
 // the intent.
 //
 // A folder this product built is sent as it is rather than recomposed: its last segment names the
-// entity, and the entity's own held path names wherever the instance put it, so carrying that
-// segment across would move the entity to a folder no entity owns. With no folder built, the held
+// scene, and the scene's own held path names wherever the instance put it, so carrying that
+// segment across would move the scene to a folder no scene owns. With no folder built, the held
 // path's last segment is carried under the new root.
-internal static class MovedEntityFolder
+internal static class MovedSceneFolder
 {
     internal static (string Path, string Root) Composed(
         string heldPath, string instanceRoot, string? entityFolderPath)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(heldPath);
-        ArgumentException.ThrowIfNullOrWhiteSpace(instanceRoot);
-
         var separator = SeparatorOf(heldPath);
         var root = Respelled(instanceRoot, separator);
 
@@ -59,7 +56,7 @@ internal static class MovedEntityFolder
             : string.Create(CultureInfo.InvariantCulture, $"{root}{separator}{lastSegment}");
     }
 
-    // The separator comes off the entity's own held path rather than off the root, because that path
+    // The separator comes off the scene's own held path rather than off the root, because that path
     // is in the instance's own spelling. Joining a Windows path with a forward slash yields one that
     // instance will not resolve.
     private static char SeparatorOf(string path)

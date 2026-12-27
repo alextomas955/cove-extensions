@@ -1,6 +1,7 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
@@ -38,6 +39,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Contains("\"replace\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"notFoundUnderAnyRoot\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"ambiguousCandidates\"", blob, StringComparison.Ordinal);
+        Assert.Contains("\"nothingResolved\"", blob, StringComparison.Ordinal);
     }
 
     // A key belongs to a table this record knows nothing about, so a save that rotates one leaves
@@ -156,10 +158,10 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public void ARootOfNothingButSeparatorsKeepsOne()
     {
-        Assert.Equal("/", ImportRootRefusals.NormaliseRoot("/"));
-        Assert.Equal("/", ImportRootRefusals.NormaliseRoot("///"));
-        Assert.Equal("", ImportRootRefusals.NormaliseRoot(""));
-        Assert.Equal("", ImportRootRefusals.NormaliseRoot(null));
+        Assert.Equal("/", PathText.NormaliseRoot("/"));
+        Assert.Equal("/", PathText.NormaliseRoot("///"));
+        Assert.Equal("", PathText.NormaliseRoot(""));
+        Assert.Equal("", PathText.NormaliseRoot(null));
     }
 
     // A path is shortened where it is stored, so one delivery naming an arbitrarily long path
@@ -322,7 +324,7 @@ public sealed class WhisparrSyncOptionsTests
         UpgradeBehavior = UpgradeBehavior.Replace,
         PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
         WhisparrWebAddress = "https://whisparr.example.net",
-        ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
+        RecordsContained = 3,
         LinkAfterScan = new()
         {
             AddedAtUtc = ReachableAt.AddMinutes(3),

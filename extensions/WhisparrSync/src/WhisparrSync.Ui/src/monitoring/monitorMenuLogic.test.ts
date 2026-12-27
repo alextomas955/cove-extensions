@@ -60,8 +60,8 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 }
 
 const SECONDARY_KEYS = [
-  "secondary:addAllMissing",
-  "secondary:reflectOwned",
+  "secondary:addMyScenes",
+  "secondary:linkFiles",
   "secondary:searchAllMonitored",
 ];
 
@@ -361,8 +361,8 @@ describe("the verbs this build carries out", () => {
   );
 
   it.each([
-    ["addAllMissing", "add-all-missing"],
-    ["reflectOwned", "reflect-owned"],
+    ["addMyScenes", "add-my-scenes"],
+    ["linkFiles", "link-files"],
     ["searchAllMonitored", "search-all-monitored"],
   ] as const)("carries %s out at its own route", (action, route) => {
     const row = menuFor({ kind: "studio", monitored: true }).items.find(

@@ -19,7 +19,13 @@ export default defineConfig({
       // Only this package. The shared UI package is measured by Renamer's suite, which runs it as a
       // second project; a second set of records for those files reaches the scanner as duplicates.
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["**/src/wire/**", "**/*.test.ts", "**/*.test.tsx"],
+      exclude: [
+        "**/src/wire/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        // The helpers of the tests.
+        "**/src/**/test[A-Z]*.{ts,tsx}",
+      ],
     },
     // The shared UI source has no node_modules of its own. In a build its React and icon imports
     // are host externals, so nothing ever has to resolve them; a test runs that same source for

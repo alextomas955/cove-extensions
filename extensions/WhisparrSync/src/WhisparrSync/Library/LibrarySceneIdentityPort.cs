@@ -82,8 +82,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         MetadataSource source,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveFolder);
-
         var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = db.Set<VideoFile>()
@@ -119,23 +117,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// scene the library holds several files for answers all of them: they are one scene's files
     /// and belong in one folder.
     /// </remarks>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="remoteId"/> or <paramref name="coveRoot"/> is blank.
-    /// </exception>
-    public IAsyncEnumerable<string> SceneFilePathsUnder(
-        string remoteId,
-        MetadataSource source,
-        string coveRoot,
-        IReadOnlyList<string> coveRoots,
-        CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-
-        return SceneFilesAsync(remoteId, source, coveRoot, coveRoots, ct);
-    }
-
-    private async IAsyncEnumerable<string> SceneFilesAsync(
+    public async IAsyncEnumerable<string> SceneFilePathsUnder(
         string remoteId,
         MetadataSource source,
         string coveRoot,
@@ -264,7 +246,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
     // A null answer is every video the library holds.
     private IQueryable<int>? VideosOf(MonitoredEntity? within)
-        => within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
+        => within is null ? null : EntityFiles.VideoIdsOf(db, within.Kind, within.CoveId);
 
     private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
     {

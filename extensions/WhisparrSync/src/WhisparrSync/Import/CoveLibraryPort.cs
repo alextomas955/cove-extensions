@@ -125,8 +125,7 @@ internal sealed class CoveLibraryPort(
     /// save, which gathers both the current and the original value of a changed video key.
     /// </para>
     /// </remarks>
-    /// <returns>How many rows were detached.</returns>
-    public async Task<int> DetachSupersededFilesAsync(
+    public async Task DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
         // Tracked, because these rows are about to be written. The set is one item's files.
@@ -137,7 +136,7 @@ internal sealed class CoveLibraryPort(
         var detached = held.Where(file => superseded.Contains(file.Id)).ToList();
         if (detached.Count == 0 || held.Except(detached).MaxBy(file => file.Id) is not { } kept)
         {
-            return 0;
+            return;
         }
 
         foreach (var file in detached)
@@ -156,7 +155,6 @@ internal sealed class CoveLibraryPort(
         }
 
         await db.SaveAndForgetAsync(ct).ConfigureAwait(false);
-        return detached.Count;
     }
 
     /// <summary>Starts one host scan over the files at the rows in <paramref name="fileIds"/>.</summary>

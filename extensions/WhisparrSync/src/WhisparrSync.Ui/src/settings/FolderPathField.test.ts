@@ -42,7 +42,7 @@ test("a cleared field cannot be saved, so it does not remove the path", async ()
 
 test("a set path Whisparr does not have can be saved again unedited", async () => {
   answerReads(viewOf(lineFor("/films", ["/movies"], "/movies")));
-  answerSaves({ "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies"] } });
+  answerSaves({ "/films": { outcome: "refused", refusal: "nothingResolved" } });
 
   const page = await mount();
   expect(page.inputFor("/films")?.value).toBe("/movies");
@@ -79,7 +79,7 @@ test("one folder's save holds the other folder's until it has ended", async () =
 
   expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
 
-  save.resolve({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/archive"] });
+  save.resolve({ outcome: "refused", refusal: "nothingResolved" });
 
   await waitFor(() => {
     expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
@@ -91,7 +91,7 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
   // The draft survives the re-read that turns /media into a line with no field. So the press below
   // meets a draft nothing on screen can reach.
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")), viewOf(withdrawable));
-  answerSaves({ "/archive": { outcome: "stored", refusal: null, tried: ["/data/archive"] } });
+  answerSaves({ "/archive": { outcome: "stored", refusal: null } });
 
   const page = await mount();
   await typeInto(page, "/media", "/typed/earlier");
@@ -102,7 +102,7 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
     expect(page.buttonNamesFor("/media")).toEqual([`${FOLDER_AGREEMENT_WITHDRAW} /media`]);
   });
 
-  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
+  answerSaves({ "/media": { outcome: "removed", refusal: null } });
   await press(page.user, page.removeFor("/media"));
 
   await waitFor(() => {
@@ -113,7 +113,7 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
 test("a refused save sent its own folder and the typed path alone, and leaves that path in the field", async () => {
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
   answerSaves({
-    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] },
+    "/media": { outcome: "refused", refusal: "nothingResolved" },
   });
 
   const page = await mount();
@@ -134,7 +134,7 @@ test("a refused save sent its own folder and the typed path alone, and leaves th
 
 test("a saved path stays in its field when the folders could not be read again", async () => {
   answerReads(viewOf(settledLineFor("/media", "/data/media")), new Error("nothing answered"));
-  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/new"] } });
+  answerSaves({ "/media": { outcome: "stored", refusal: null } });
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -164,7 +164,7 @@ test("the field and the control cannot act while that folder's save is in flight
   expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
   expect(page.promptFor("/media")?.querySelector("svg.animate-spin")).not.toBeNull();
 
-  save.resolve({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] });
+  save.resolve({ outcome: "refused", refusal: "nothingResolved" });
 
   await waitFor(() => {
     expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();

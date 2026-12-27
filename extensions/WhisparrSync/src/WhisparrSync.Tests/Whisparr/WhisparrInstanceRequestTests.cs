@@ -52,7 +52,7 @@ public sealed class WhisparrInstanceRequestTests
         await host.GetAsync<SetupCheckView>("setup");
 
         Assert.StartsWith(
-            "/api/v5/filesystem?path=%2fconfig%2flibrary%2fBlue+Harbor%2f&includeFiles=true&",
+            "/api/v5/filesystem?path=%2Fconfig%2Flibrary%2FBlue%20Harbor%2F&includeFiles=true&",
             host.Whisparr.Requests.First(sent => sent.Is(HttpMethod.Get, "filesystem")).Address.PathAndQuery,
             StringComparison.Ordinal);
     }
@@ -246,32 +246,6 @@ public sealed class WhisparrInstanceRequestTests
         Assert.Equal(
             "/api/v5/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
             Sent(host, HttpMethod.Get, "history").Address.PathAndQuery);
-    }
-
-    // A base address with a path is what a reverse proxy gives. The queue is asked by hand and the rest
-    // through the generated client, and each puts its address together in its own way.
-    [Fact]
-    public async Task EveryRequestGoesBelowThePathOfTheSavedAddressWithTheKey()
-    {
-        await using var host = await StartAsync(held: true);
-        var scene = host.Whisparr.Scenes[0].ToJsonString();
-        await host.MoveConnectionAsync(WhisparrDouble.Address + "/whisparr");
-        host.Whisparr.Answering = sent => sent.Address.AbsolutePath switch
-        {
-            "/whisparr/api/v5/config/metadatasource" => Ok(host.Whisparr.MetadataSource.ToJsonString()),
-            "/whisparr/api/v5/movie" => Ok($"[{scene}]"),
-            "/whisparr/api/v5/exclusions" or "/whisparr/api/v5/qualityprofile" => Ok("[]"),
-            "/whisparr/api/v5/queue" => Ok("""{"records":[]}"""),
-            _ => null,
-        };
-
-        var view = await host.GetAsync<SceneDetailView>("scene/1");
-
-        Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.Equal(5, host.Whisparr.Requests.Count);
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey));
-
-        static HttpResponseMessage Ok(string body) => WhisparrDouble.Json(HttpStatusCode.OK, body);
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(

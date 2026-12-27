@@ -242,8 +242,6 @@ internal sealed class ImportCore(
             PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,
             PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => ImportRefusalCause.NotFoundUnderAnyRoot,
-            PathCandidateRefusal.NoReportedPath => throw new ArgumentException(
-                "Both channels refuse a delivery that names no path.", nameof(refusal)),
             _ => throw new UnreachableException(),
         };
 

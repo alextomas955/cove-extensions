@@ -12,7 +12,7 @@ public sealed class LinkRunTests
     {
         var part = new LinkRun
         {
-            FoldersRefused = 2,
+            ScenesNotConfirmed = 2,
             EntriesLeftUnderAnotherRoot = 4,
             FilesAttached = 5,
             ScenesWithoutAnEntry = 6,
@@ -32,15 +32,15 @@ public sealed class LinkRunTests
         };
 
         Assert.Equal(
-            "20 folders created, 46 files linked, 10 imported by Whisparr, 4 folders refused, 30 not imported, "
+            "20 folders created, 46 files linked, 10 imported by Whisparr, 4 scenes not confirmed by Whisparr, "
+                + "30 not imported, "
                 + "16 links removed, 18 waiting for a later job, 34 performers listed in Whisparr. "
                 + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "
                 + "Some files were not linked: Whisparr has their scene under a different root folder from the "
                 + "files. Nothing was copied. "
-                + "Some files were not linked: they are on a different drive from the studio's or performer's "
-                + "folder. Nothing was copied. "
-                + "Some files were not linked: Cove could not create a hard link to them. Give the account Cove "
-                + "runs as write access to those files. "
+                + "Some files were not linked: they are on a different drive from the top of their library path. "
+                + "Nothing was copied. "
+                + "Some files were not linked: they are not on disk, or Cove cannot write to them. "
                 + "Some files were not imported: Whisparr gave no quality for them. "
                 + "Some files were not linked. Whisparr does not have their scenes. "
                 + "Cove could not list every performer in Whisparr. The next Link my files run tries again. "

@@ -23,7 +23,6 @@ import {
   type SyncPreviewView,
 } from "../wire";
 import type { EndedRun } from "../common/lib/run";
-import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   SETUP_COULD_NOT_BE_READ,
   unavailableUntilCheckPasses,
@@ -379,6 +378,27 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
   });
 
+  test("a count refused because a sync runs shows the sync, and what came of the sync's own count", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NOTHING_COUNTED);
+    await renderPage();
+
+    onRoute("POST", PREVIEW, { jobId: null, refusal: "alreadyRunning" });
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
+    await user.click(countButton());
+
+    await waitFor(() => {
+      expect(isRunning()).toBe(true);
+    });
+    // The control that was pressed is gone, so the line that replaced it holds the focus.
+    expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
+
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, recountFailed: true });
+    await advance(4000);
+
+    expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
+  });
+
   // The counts are read again whenever the window regains focus, and on a save or a test of the
   // stored connection. Such a read answers no counts while Whisparr is down.
   test("a failed count stands when the counts are read again", async () => {
@@ -623,15 +643,17 @@ describe("the run the section enqueues", () => {
     await user.click(within(confirmDialog()).getByRole("button", { name: SYNC_LIBRARY }));
   }
 
-  test("a refused enqueue says the run was not started", async () => {
+  test("a start while a sync started elsewhere runs says that the sync runs", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
 
-    onRoute("POST", RUN, { jobId: null, refusal: "alreadyRunning" });
+    onRoute("POST", RUN, { jobId: "run-5", refusal: "alreadyRunning" });
+    onRoute("GET", "job-status/run-5", jobStatus("running"));
     await confirmSync(userEvent.setup());
 
-    expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
-    expect(reasonsStated()).toEqual([]);
+    await waitFor(() => {
+      expect(isRunning()).toBe(true);
+    });
   });
 
   test.each([

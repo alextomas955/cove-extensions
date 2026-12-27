@@ -1,22 +1,8 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Options;
-
-/// <summary>What the backstop pass could not take, as state rather than as a journal.</summary>
-/// <remarks>
-/// A fixed member set: a thousand passes leave this the same size as one. The settings page's import
-/// banner reads it.
-/// </remarks>
-internal sealed record ImportHealthAggregate
-{
-    /// <summary>How many history records a backstop pass could not take, over every pass.</summary>
-    /// <remarks>
-    /// A running total rather than a streak: the mark moves past a contained record, so this channel
-    /// never offers it again and no later success clears the total. Only the reader's dismiss does.
-    /// </remarks>
-    public int RecordsContained { get; init; }
-}
 
 /// <summary>One offending path and why it was not imported.</summary>
 internal sealed record ImportRefusalEntry
@@ -85,7 +71,7 @@ internal sealed record ImportRootRefusals
     public string Root
     {
         get => _root;
-        init => _root = NormaliseRoot(value);
+        init => _root = PathText.NormaliseRoot(value);
     }
 
     public int CountSinceLastSuccess { get; init; }
@@ -97,25 +83,5 @@ internal sealed record ImportRootRefusals
         init => _newestPaths = value.Count <= NewestPathsKept
             ? value
             : [.. value.Take(NewestPathsKept)];
-    }
-
-    /// <summary>
-    /// <paramref name="root"/> in the one spelling this aggregate stores it under.
-    /// </summary>
-    /// <remarks>
-    /// Trailing separators are dropped, in both spellings, so a reporter that appends one and a
-    /// reporter that does not produce the same entry. A root that is nothing but separators keeps
-    /// one, so the root of a filesystem stays addressable. Case is left alone: on the platforms
-    /// these paths come from, two casings are two different roots.
-    /// </remarks>
-    public static string NormaliseRoot(string? root)
-    {
-        if (string.IsNullOrEmpty(root))
-        {
-            return "";
-        }
-
-        var trimmed = root.TrimEnd('/', '\\');
-        return trimmed.Length == 0 ? root[..1] : trimmed;
     }
 }

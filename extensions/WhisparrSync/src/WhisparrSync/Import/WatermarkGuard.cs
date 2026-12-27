@@ -1,3 +1,5 @@
+using WhisparrSync.Whisparr;
+
 namespace WhisparrSync.Import;
 
 // Where a walk stops on one page, and where the mark moves to. Refused means the page could not be
@@ -7,15 +9,6 @@ namespace WhisparrSync.Import;
 internal sealed record WatermarkReading(
     bool Refused, int Skip, int Take, bool Continue, DateTimeOffset? Newest);
 
-// The instants and the ids of the records on one page, both in page order. Ids is null where a record
-// carried none.
-internal sealed record WalkedPage(IReadOnlyList<DateTimeOffset> Instants, IReadOnlyList<long>? Ids)
-{
-    internal DateTimeOffset? Newest => Instants.Count > 0 ? Instants[0] : null;
-
-    internal DateTimeOffset? Oldest => Instants.Count > 0 ? Instants[^1] : null;
-}
-
 // The stop rule a backstop walk runs on: how far into a page it reads, and what the stored mark
 // becomes. A record whose instant equals the mark is taken again, so two sharing one instant may be
 // read twice; the dedupe downstream is by resolved path.
@@ -23,128 +16,50 @@ internal sealed record WalkedPage(IReadOnlyList<DateTimeOffset> Instants, IReadO
 // A page is placed against the one before it by the ids they share. One repeating the whole
 // previous page is refused. One opening on the records the previous page ended with is a window the
 // route shifted under the walk, records arriving at the head of an offset-paged history pushing it
-// back, and is read on from the first record not yet seen. A page carrying no id is placed by its
-// instants: refused if its records do not descend, or if its whole range repeats the previous
-// page's.
+// back, and is read on from the first record not yet seen.
 internal static class WatermarkGuard
 {
-    // A page starting newer than the previous page's oldest instant is refused unless the ids place
-    // it, because the pages are then not descending through the history. With no predecessor there
-    // is no range to repeat, so the range rule cannot fire.
+    // A page that shares no record with the previous one and starts newer than its oldest instant is
+    // refused, because the pages are then not descending through the history.
     internal static WatermarkReading Read(
-        WalkedPage page, DateTimeOffset mark, DateTimeOffset? newest, WalkedPage? previous)
+        IReadOnlyList<HistoryRecord> page,
+        DateTimeOffset mark,
+        DateTimeOffset? newest,
+        IReadOnlyList<HistoryRecord>? previous)
     {
-        var instants = page.Instants;
-        var (identity, skip) = IdentityOf(page.Ids, previous?.Ids);
-
-        if (!DescendsWithin(instants)
-            || identity == PageIdentity.Repeated
-            || (identity != PageIdentity.Shifted && !DescendsFrom(previous?.Oldest, page)))
+        var skip = previous is null ? 0 : SharedWith(previous, page);
+        var follows = previous is null
+            || (skip == 0 ? Descends(previous[^1], page) : skip < previous.Count);
+        if (!follows || !page.Zip(page.Skip(1)).All(pair => pair.Second.At <= pair.First.At))
         {
             return new WatermarkReading(true, 0, 0, false, newest);
         }
 
-        var seen = newest ?? page.Newest;
-        var take = 0;
-        while (skip + take < instants.Count && instants[skip + take] >= mark)
-        {
-            take++;
-        }
-
-        // A page whose whole instant range repeats the one before it, with nothing older than the
-        // mark, has already been read. Refused rather than continued: the walk cannot reach older
-        // history through a route answering it, and the refusal leaves the mark alone. Consulted
-        // only where the ids did not place the page, because the instants alone cannot tell this
-        // from a run of records sharing one instant.
-        if (identity == PageIdentity.Unknown
-            && take == instants.Count
-            && previous is not null
-            && page.Newest == previous.Newest
-            && page.Oldest == previous.Oldest)
-        {
-            return new WatermarkReading(true, 0, 0, false, seen);
-        }
-
+        var take = page.Skip(skip).TakeWhile(record => record.At >= mark).Count();
         return new WatermarkReading(
-            false, skip, take, skip + take == instants.Count && take > 0, seen);
+            false,
+            skip,
+            take,
+            skip + take == page.Count && take > 0,
+            newest ?? (page.Count > 0 ? page[0].At : null));
     }
 
-    // How the records on a page relate to those on the page read before it.
-    private enum PageIdentity
+    // How many records the page opens with that the previous page ended with. The longest overlap
+    // wins, so a page the route shifted is read on from the first record the walk has not seen.
+    private static int SharedWith(IReadOnlyList<HistoryRecord> previous, IReadOnlyList<HistoryRecord> page)
     {
-        // One of the two pages carried no ids, so only the instants place them.
-        Unknown,
-
-        // The page holds no record the page before it held.
-        Fresh,
-
-        // The page opens on records the page before it ended with.
-        Shifted,
-
-        // The page opens on every record the page before it held.
-        Repeated,
-    }
-
-    // The longest overlap wins, so a page the route shifted is read on from the first record the
-    // walk has not seen.
-    private static (PageIdentity Identity, int Skip) IdentityOf(
-        IReadOnlyList<long>? ids, IReadOnlyList<long>? previousPageIds)
-    {
-        if (ids is not { Count: > 0 } page || previousPageIds is not { Count: > 0 } previous)
+        for (var length = Math.Min(previous.Count, page.Count); length > 0; length--)
         {
-            return (PageIdentity.Unknown, 0);
-        }
-
-        for (var start = 0; start < previous.Count; start++)
-        {
-            if (!OpensWith(page, previous, start))
+            if (previous.Skip(previous.Count - length).Select(record => record.Id)
+                .SequenceEqual(page.Take(length).Select(record => record.Id)))
             {
-                continue;
-            }
-
-            return start == 0
-                ? (PageIdentity.Repeated, 0)
-                : (PageIdentity.Shifted, previous.Count - start);
-        }
-
-        return (PageIdentity.Fresh, 0);
-    }
-
-    private static bool OpensWith(
-        IReadOnlyList<long> page, IReadOnlyList<long> previous, int start)
-    {
-        var length = previous.Count - start;
-        if (length > page.Count)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < length; index++)
-        {
-            if (page[index] != previous[start + index])
-            {
-                return false;
+                return length;
             }
         }
 
-        return true;
+        return 0;
     }
 
-    private static bool DescendsWithin(IReadOnlyList<DateTimeOffset> instants)
-    {
-        for (var index = 1; index < instants.Count; index++)
-        {
-            if (instants[index] > instants[index - 1])
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool DescendsFrom(DateTimeOffset? previousPageOldest, WalkedPage page)
-        => previousPageOldest is not { } boundary
-            || page.Newest is not { } newest
-            || newest <= boundary;
+    private static bool Descends(HistoryRecord from, IReadOnlyList<HistoryRecord> page)
+        => page.Count == 0 || page[0].At <= from.At;
 }

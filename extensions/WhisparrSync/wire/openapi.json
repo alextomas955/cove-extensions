@@ -1286,12 +1286,12 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/reflect-owned": {
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/link-files": {
       "post": {
         "tags": [
           "WhisparrSync"
         ],
-        "operationId": "WhisparrSyncReflectOwned",
+        "operationId": "WhisparrSyncLinkFiles",
         "parameters": [
           {
             "name": "kind",
@@ -1317,7 +1317,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReflectOwnedEnqueued"
+                  "$ref": "#/components/schemas/LinkFilesEnqueued"
                 }
               }
             }
@@ -1327,7 +1327,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReflectOwnedEnqueued"
+                  "$ref": "#/components/schemas/LinkFilesEnqueued"
                 }
               }
             }
@@ -1373,12 +1373,12 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/add-all-missing": {
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/add-my-scenes": {
       "post": {
         "tags": [
           "WhisparrSync"
         ],
-        "operationId": "WhisparrSyncAddAllMissing",
+        "operationId": "WhisparrSyncAddMyScenes",
         "parameters": [
           {
             "name": "kind",
@@ -1404,7 +1404,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddAllMissingEnqueued"
+                  "$ref": "#/components/schemas/AddMyScenesEnqueued"
                 }
               }
             }
@@ -1414,7 +1414,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddAllMissingEnqueued"
+                  "$ref": "#/components/schemas/AddMyScenesEnqueued"
                 }
               }
             }
@@ -1655,13 +1655,6 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "menusHeld",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
             }
           },
           {
@@ -3421,7 +3414,7 @@
           }
         }
       },
-      "AddAllMissingEnqueued": {
+      "AddMyScenesEnqueued": {
         "required": [
           "jobId",
           "refusal",
@@ -3918,8 +3911,7 @@
       "FolderMappingSaveResult": {
         "required": [
           "outcome",
-          "refusal",
-          "tried"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -3935,12 +3927,6 @@
                 "$ref": "#/components/schemas/FolderAgreementRefusal"
               }
             ]
-          },
-          "tried": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -4225,6 +4211,24 @@
           }
         }
       },
+      "LinkFilesEnqueued": {
+        "required": [
+          "jobId",
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/MonitorRefusalKind"
+          }
+        }
+      },
       "MetadataSource": {
         "enum": [
           "stashDb",
@@ -4495,6 +4499,7 @@
           "noProviderIdForEntity",
           "severalProviderIdsForEntity",
           "providerUnreachable",
+          "providerRefusedKey",
           "entityNotInWhisparr",
           "whisparrCatalogueNotRead",
           "whisparrCatalogueTooLarge",
@@ -4751,24 +4756,6 @@
               "integer"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "ReflectOwnedEnqueued": {
-        "required": [
-          "jobId",
-          "refusal"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
           }
         }
       },

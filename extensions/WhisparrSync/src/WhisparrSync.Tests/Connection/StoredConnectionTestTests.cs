@@ -66,7 +66,7 @@ public sealed class StoredConnectionTestTests
     [InlineData(
         200, "application/json", """{"appName":"Whisparr","version":"3.3.8.1097"}""",
         ConnectionFailureKind.VersionNotManaged)]
-    public async Task AnAnswerThatIsNoConnectionRecordsOnlyThatSomethingAnswered(
+    public async Task AnAnswerThatIsNoConnectionRecordsNothing(
         int status, string? contentType, string body, ConnectionFailureKind kind)
     {
         await using var host = await StartAsync();
@@ -79,7 +79,7 @@ public sealed class StoredConnectionTestTests
 
         Assert.Equal(kind, (await TestAsync(host)).Kind);
 
-        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
+        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
     }
 
     [Fact]

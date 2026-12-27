@@ -19,10 +19,6 @@ namespace WhisparrSync.Whisparr;
 /// composes its own acquisition-suppressing flags. The two search members are sent once and never
 /// re-issued, because a second search is a second download.
 /// </para>
-/// <para>
-/// The status read is not here: a connection test runs it before any binding exists, so it lives on
-/// the transport.
-/// </para>
 /// </remarks>
 // Presence here is a scene add, and a studio or performer the scene names arrives as a side effect
 // of one. Requests go through the generated Whisparr client, except the verbs hand-composed onto the
@@ -38,6 +34,7 @@ internal sealed partial class WhisparrInstance(
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
     internal const string NotificationPath = "api/v5/notification";
+    private const string FilesystemPath = "api/v5/filesystem";
 
     // What a request was about, as the log says it.
     private const string Entities = "a scene, studio or performer";
@@ -94,12 +91,8 @@ internal sealed partial class WhisparrInstance(
                 .ConfigureAwait(false))
             .Read(WhisparrSettingsProjector.SourceIn);
 
-    /// <summary>Reads the instance's whole general settings resource.</summary>
-    /// <remarks>
-    /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route
-    /// replaces what it is sent. Nothing writes this one back.
-    /// </remarks>
-    public async Task<WhisparrAnswer<bool?>> ReadHostSettingsAsync(CancellationToken ct)
+    /// <summary>Reads whether the instance monitors the new scenes it finds.</summary>
+    public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
                 .ConfigureAwait(false))
@@ -143,7 +136,7 @@ internal sealed partial class WhisparrInstance(
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="page"/> or <paramref name="pageSize"/> is below one.
     /// </exception>
-    public async Task<WhisparrAnswer<HistoryPage>> ReadHistoryAsync(
+    public async Task<WhisparrAnswer<IReadOnlyList<HistoryRecord>>> ReadHistoryAsync(
         int page, int pageSize, LogLevel lost, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
@@ -253,16 +246,26 @@ internal sealed partial class WhisparrInstance(
         => GeneratedSendAsync(
             (WhisparrApi.CommandApi api) => api.SendCommandAsync(command.Name, command.Payload, ct), ct);
 
-    // A list read row by row as it arrives, so its length costs nothing here. Not asked again where no
-    // whole answer arrived. notRead logs why no rows came.
     private Task<WhisparrAnswer<TRead>> RowsAsync<TRead>(
         string path,
         Func<IAsyncEnumerable<JsonObject>, Task<TRead>> read,
         Action<string> notRead,
         CancellationToken ct)
+        => RowsAsync(path, WhisparrPayloadReader.RowsIn, read, notRead, WhisparrTransport.RequestTimeout, ct);
+
+    // A list read row by row as it arrives, so its length costs nothing here. notRead logs why no rows
+    // came.
+    private Task<WhisparrAnswer<TRead>> RowsAsync<TRead>(
+        string path,
+        Func<Stream, CancellationToken, IAsyncEnumerable<JsonObject>> rowsIn,
+        Func<IAsyncEnumerable<JsonObject>, Task<TRead>> read,
+        Action<string> notRead,
+        TimeSpan budget,
+        CancellationToken ct)
     {
         return ContainedAsync(
-            () => transport.StreamAsync(binding, path, WhisparrTransport.RequestTimeout, ReadRowsAsync, ct),
+            () => WhisparrTransport.ReadAsync(
+                () => transport.StreamAsync(binding, path, budget, ReadRowsAsync, ct)),
             notRead,
             ct);
 
@@ -281,7 +284,7 @@ internal sealed partial class WhisparrInstance(
                 return new WhisparrAnswer<TRead>(
                     WhisparrOutcome.Accepted,
                     status,
-                    await read(WhisparrPayloadReader.RowsIn(rows, token)).ConfigureAwait(false));
+                    await read(rowsIn(rows, token)).ConfigureAwait(false));
             }
             catch (JsonException failure)
             {

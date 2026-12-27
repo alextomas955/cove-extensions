@@ -15,7 +15,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
 import { InAppLink, PlaceSentence } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
-import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
+import { groupThousands } from "../common/ui/copy";
 import {
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
@@ -70,7 +70,7 @@ export function SyncLibrarySection({
   // result and a run replaces the count's.
   const [lastPress, setLastPress] = useState<"count" | "sync" | null>(null);
   // A run found by a read replaced no button that was pressed here, so it takes no focus.
-  const pressed = syncRunning && lastPress === "sync";
+  const pressed = syncRunning && lastPress !== null;
   const running = useKeptFocus(pressed, pressed);
 
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
@@ -97,7 +97,6 @@ export function SyncLibrarySection({
             // The line beside the controls says that a count runs.
             reading={null}
             content={counts === null ? null : <Figures counts={counts} />}
-            empty={null}
             outageNotice={<StatusText kind="error">{failure}</StatusText>}
             failed={<StatusText kind="error">{failure}</StatusText>}
           />
@@ -202,9 +201,6 @@ export function SyncLibrarySection({
 /** How the last sync this page started came out, or null where it has nothing to say yet. */
 function syncOutcome({ press, run }: UseSyncLibrary): StatusOutcome | null {
   if (hasFailed(press)) return startFailure(press);
-  if (press.kind === "answered" && press.answer.jobId === null) {
-    return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
-  }
   return run === null || run.kind === "underWay"
     ? null
     : { kind: problemIn(run) ?? "success", sentence: syncResultSentence(run.line) };

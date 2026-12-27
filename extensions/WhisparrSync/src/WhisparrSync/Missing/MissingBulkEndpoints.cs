@@ -114,7 +114,8 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             {
                 MissingBulkVerb.Monitor => "Monitor ",
                 MissingBulkVerb.Unmonitor => "Unmonitor ",
-                MissingBulkVerb.Search or _ => throw new UnreachableException(),
+                MissingBulkVerb.Search => throw new UnreachableException(),
+                _ => throw new UnreachableException(),
             } + scenes,
             (job, progress, runCt) => job.RunAsync(batch, progress, runCt),
             ct);

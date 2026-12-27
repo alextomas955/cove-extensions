@@ -7,15 +7,14 @@ namespace WhisparrSync.Tests.Addressing;
 // library of any size leaves these the same length.
 public sealed class OutboundRefusalProjectorTests
 {
-    private const string CoveRoot = "G:/Downloads/P";
+    private const string CoveRoot = "D:/Media";
 
     [Fact]
     public void ARunThatCouldNotAddressARootStoresTheReasonAndThePathsTried()
     {
         var folded = OutboundRefusalProjector.Fold(
             [],
-            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/Blue Harbor/a.mp4")],
-            addressed: []);
+            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/Blue Harbor/a.mp4")]);
 
         var entry = Assert.Single(folded);
         Assert.Equal(CoveRoot, entry.Root);
@@ -30,13 +29,11 @@ public sealed class OutboundRefusalProjectorTests
     {
         var first = OutboundRefusalProjector.Fold(
             [],
-            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4")],
-            addressed: []);
+            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4")]);
 
         var second = OutboundRefusalProjector.Fold(
             first,
-            [Refused(CoveRoot, FolderAgreementRefusal.InstanceDeclaresNoRoot)],
-            addressed: []);
+            [Refused(CoveRoot, FolderAgreementRefusal.InstanceDeclaresNoRoot)]);
 
         var entry = Assert.Single(second);
         Assert.Equal(FolderAgreementRefusal.InstanceDeclaresNoRoot, entry.Refusal);
@@ -44,31 +41,26 @@ public sealed class OutboundRefusalProjectorTests
     }
 
     [Fact]
-    public void ARootARunAddressedLosesItsEntryAndTheOthersKeepTheirs()
+    public void ARunKeepsTheEntryOfARootItDidNotRefuse()
     {
         var stored = OutboundRefusalProjector.Fold(
-            [],
-            [
-                Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4"),
-                Refused("/shared", FolderAgreementRefusal.ProbeCouldNotBeRead),
-            ],
-            addressed: []);
+            [], [Refused("/shared", FolderAgreementRefusal.ProbeCouldNotBeRead)]);
 
-        var folded = OutboundRefusalProjector.Fold(stored, refused: [], addressed: [CoveRoot]);
+        var folded = OutboundRefusalProjector.Fold(
+            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)]);
 
-        Assert.Equal("/shared", Assert.Single(folded).Root);
+        Assert.Equal(["/shared", CoveRoot], folded.Select(entry => entry.Root));
     }
 
     [Fact]
     public void TwoSpellingsOfOneRootDifferingOnlyByATrailingSeparatorAreOneEntry()
     {
         var stored = OutboundRefusalProjector.Fold(
-            [],
-            [Refused(CoveRoot + "/", FolderAgreementRefusal.NothingResolved)],
-            addressed: []);
+            [], [Refused(CoveRoot + "/", FolderAgreementRefusal.NothingResolved)]);
 
         Assert.Equal(CoveRoot, Assert.Single(stored).Root);
-        Assert.Empty(OutboundRefusalProjector.Fold(stored, refused: [], addressed: [CoveRoot]));
+        Assert.Single(OutboundRefusalProjector.Fold(
+            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)]));
     }
 
     [Fact]

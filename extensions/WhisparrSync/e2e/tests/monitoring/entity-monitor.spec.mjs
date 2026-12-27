@@ -9,7 +9,7 @@ import {
   VERB_LABEL,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
-  ACTION_ADD_ALL_MISSING,
+  ACTION_ADD_MY_SCENES,
   ACTION_SEARCH_ALL_MONITORED,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
@@ -142,13 +142,13 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   // The instance refuses an identifier its metadata source does not know, so the one scene is
   // offered and refused. A job in which every scene failed is a failed job.
   const enqueued = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/add-all-missing"),
+    new URL(response.url()).pathname.endsWith("/add-my-scenes"),
   );
   await monitoredMenu(page)
-    .getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING, exact: true })
+    .getByRole("menuitem", { name: ACTION_ADD_MY_SCENES, exact: true })
     .click();
   const { jobId } = await (await enqueued).json();
-  await followJob(api, jobId, "the add-all-missing run", { ends: "failed" });
+  await followJob(api, jobId, "the add-my-scenes run", { ends: "failed" });
   await expect(page.getByRole("status").filter({ hasText: ADD_REFUSED })).toBeVisible({
     timeout: GESTURE_BUDGET_MS,
   });

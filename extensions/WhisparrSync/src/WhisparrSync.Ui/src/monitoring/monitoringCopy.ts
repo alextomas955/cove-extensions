@@ -2,6 +2,7 @@
 import type { MonitorScope, WhisparrEntityKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
+  MARKER_NOT_LINKED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   STATE_MONITORED,
@@ -14,9 +15,6 @@ import {
 
 /** What unmonitoring a studio or performer leaves in place, stated where it is chosen. */
 export const UNMONITOR_KEEPS_MONITORED_SCENES = "Scenes already monitored can still download.";
-
-/** The entity control's own name before its monitored state has been read. */
-export const WHISPARR_UNREAD = "Whisparr";
 
 /** The entity control's own name while Whisparr does not have the entity. */
 export const WHISPARR_NOT_MONITORED = `Whisparr: ${STATE_NOT_ADDED}`;
@@ -34,7 +32,7 @@ export const WHISPARR_STATUS_UNKNOWN = `Whisparr: ${STATE_STATUS_UNKNOWN}`;
 export const WHISPARR_NOT_CONNECTED = "Whisparr: Not connected";
 
 /** The same control's name when Cove holds no usable ID for the entity, so Whisparr was never asked. */
-export const WHISPARR_NO_USABLE_ID = "Whisparr: No usable ID";
+export const WHISPARR_NO_USABLE_ID = `Whisparr: ${MARKER_NOT_LINKED}`;
 
 /** The label on the row that names a studio's scope, for an account that cannot change it. */
 export const MONITOR_SCOPE_FACT = "Scope";
@@ -74,9 +72,9 @@ export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
 /** The result line after Whisparr took a search for everything it monitors for one entity. */
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 
-export const ACTION_ADD_ALL_MISSING = "Add my scenes";
+export const ACTION_ADD_MY_SCENES = "Add my scenes";
 
-export const ACTION_REFLECT_OWNED = "Link my files";
+export const ACTION_LINK_MY_FILES = "Link my files";
 
 export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
 

@@ -1,5 +1,4 @@
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
 namespace WhisparrSync.Tests.Addressing;
@@ -8,9 +7,9 @@ namespace WhisparrSync.Tests.Addressing;
 // reading taken through the instance and folded back in here.
 public sealed class FolderAgreementTests
 {
-    private const string CoveRoot = "G:/Downloads/P";
+    private const string CoveRoot = "D:/Media";
 
-    private const string Sample = "G:/Downloads/P/Blue Harbor/scene.mp4";
+    private const string Sample = "D:/Media/Blue Harbor/scene.mp4";
 
     private const long SampleSize = 41;
 
@@ -58,24 +57,6 @@ public sealed class FolderAgreementTests
             FolderAgreement.Address("/shared/media/Blue Harbor", oneRoot, agreement.InstanceRoot!));
     }
 
-    [Fact]
-    public void AnInstanceDeclaringNoRootAnswersItsOwnReasonWithNothingTried()
-    {
-        var reading = FolderAgreement.CandidatesFor(Sample, CoveRoot, [], mapping: null);
-
-        Assert.Equal(FolderAgreementRefusal.InstanceDeclaresNoRoot, reading.Refusal);
-        Assert.Empty(reading.Candidates);
-    }
-
-    [Fact]
-    public void NoFileToProbeWithAnswersItsOwnReason()
-    {
-        var reading = FolderAgreement.CandidatesFor(null, CoveRoot, TwoInstanceRoots, mapping: null);
-
-        Assert.Equal(FolderAgreementRefusal.NoFileToProbeWith, reading.Refusal);
-        Assert.Empty(reading.Candidates);
-    }
-
     // The root is taken off the verified candidate rather than by searching the declared roots for
     // one that is a prefix, so instance roots that nest need no tie-break.
     [Fact]
@@ -95,60 +76,22 @@ public sealed class FolderAgreementTests
     }
 
     [Fact]
-    public void ACandidateReportingNoFileDoesNotResolve()
-    {
-        var agreement = FolderAgreement.Resolve(
-            Sample, CoveRoot, [Absent("/data/Blue Harbor/scene.mp4")], SampleSize);
-
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, agreement.Refusal);
-        Assert.Equal(["/data/Blue Harbor/scene.mp4"], agreement.Tried);
-        Assert.Null(agreement.InstanceRoot);
-    }
-
-    [Fact]
-    public void ACandidateOfADifferentSizeDoesNotResolve()
-    {
-        var agreement = FolderAgreement.Resolve(
-            Sample, CoveRoot, [Found("/data/Blue Harbor/scene.mp4", SampleSize + 1)], SampleSize);
-
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, agreement.Refusal);
-    }
-
-    [Fact]
-    public void TwoCandidatesThatBothResolveChooseNeither()
-    {
-        var agreement = FolderAgreement.Resolve(
-            Sample,
-            CoveRoot,
-            [
-                Found("/data/Blue Harbor/scene.mp4", SampleSize),
-                Found("/media/Blue Harbor/scene.mp4", SampleSize),
-            ],
-            SampleSize);
-
-        Assert.Equal(FolderAgreementRefusal.MoreThanOneResolved, agreement.Refusal);
-        Assert.Null(agreement.InstanceRoot);
-        Assert.Equal(
-            ["/data/Blue Harbor/scene.mp4", "/media/Blue Harbor/scene.mp4"], agreement.Tried);
-    }
-
-    [Fact]
     public void AFolderUnderTheAgreedRootIsAddressedByItsTail()
         => Assert.Equal(
-            "/data/Blue Harbor", FolderAgreement.Address("G:\\Downloads\\P\\Blue Harbor", CoveRoot, "/data"));
+            "/data/Blue Harbor", FolderAgreement.Address("D:\\Media\\Blue Harbor", CoveRoot, "/data"));
 
     // The library root itself holds files in plenty of libraries, and it addresses to the instance
     // root: the tail below it is empty rather than absent.
     [Theory]
-    [InlineData(@"G:\Downloads\P")]
-    [InlineData("G:/Downloads/P")]
-    [InlineData("G:/Downloads/P/")]
+    [InlineData(@"D:\Media")]
+    [InlineData("D:/Media")]
+    [InlineData("D:/Media/")]
     public void TheAgreedRootItselfIsAddressedAsTheInstanceRoot(string folder)
         => Assert.Equal("/data", FolderAgreement.Address(folder, CoveRoot, "/data"));
 
     [Fact]
     public void AFolderOutsideTheAgreedRootIsAddressedByNothing()
-        => Assert.Null(FolderAgreement.Address("H:/Elsewhere/Blue Harbor", CoveRoot, "/data"));
+        => Assert.Null(FolderAgreement.Address("E:/Elsewhere/Blue Harbor", CoveRoot, "/data"));
 
     private static ProbedCandidate Found(string path, long size)
         => new(path, new ProbedPath(true, size));

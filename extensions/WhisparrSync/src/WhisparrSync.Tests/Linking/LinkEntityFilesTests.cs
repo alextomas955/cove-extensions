@@ -19,8 +19,8 @@ public sealed class LinkEntityFilesTests
     // Cove's job list shows only the description, so the job carries the name. The press reads neither a
     // scene nor what an add would name, so it does not grow with the studio.
     [Theory]
-    [InlineData("studio", "reflect-owned", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Studio 1")]
-    [InlineData("performer", "reflect-owned", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Performer 2")]
+    [InlineData("studio", "link-files", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Studio 1")]
+    [InlineData("performer", "link-files", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Performer 2")]
     [InlineData("studio", "monitor", HttpStatusCode.OK, "[Whisparr Sync] Link my files, Studio 1")]
     public async Task APressStartsOneJobNamedForTheEntityAndReadsNoScene(
         string kind, string verb, HttpStatusCode status, string named)
@@ -263,7 +263,7 @@ public sealed class LinkEntityFilesTests
         }
         else
         {
-            await host.PostAsync<ReflectOwnedEnqueued>("entity/studio/1/reflect-owned");
+            await host.PostAsync<LinkFilesEnqueued>("entity/studio/1/link-files");
         }
 
         host.Whisparr.Forget();

@@ -19,12 +19,12 @@ internal static class EntityLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entity/{kind}/{coveId}/reflect-owned",
+        endpoints.MapPost("/entity/{kind}/{coveId}/link-files",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
              EntityJobs jobs, CancellationToken ct)
                 => LinkEntityFilesAsync(
                     route, principal, targets, identities, jobs, ct))
-            .WithName("WhisparrSyncReflectOwned")
+            .WithName("WhisparrSyncLinkFiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
@@ -33,7 +33,7 @@ internal static class EntityLinkEndpoints
     // the identity from stored rows, so a caller supplies nothing the outbound request carries.
     // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
     // an entity's folder set.
-    private static async Task<Results<Ok<ReflectOwnedEnqueued>, Accepted<ReflectOwnedEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest, ForbiddenProblem>>
         LinkEntityFilesAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -68,12 +68,12 @@ internal static class EntityLinkEndpoints
 
         return TypedResults.Accepted(
             (string?)null,
-            new ReflectOwnedEnqueued(
+            new LinkFilesEnqueued(
                 await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
                     .ConfigureAwait(false),
                 MonitorRefusalKind.None));
 
-        static ReflectOwnedEnqueued Refusing(MonitorRefusalKind refusal)
+        static LinkFilesEnqueued Refusing(MonitorRefusalKind refusal)
             => new(null, refusal);
     }
 }

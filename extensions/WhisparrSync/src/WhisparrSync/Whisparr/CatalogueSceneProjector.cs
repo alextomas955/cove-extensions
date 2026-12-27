@@ -35,7 +35,6 @@ internal static class CatalogueSceneProjector
             Performers(entry),
             Strings(entry["genres"]),
             Flag(entry, "monitored") ?? false,
-            Flag(entry, "hasFile") ?? false,
 
             // The instance's own row id, where it holds one. A works listing carries a catalogue
             // item the instance may hold no entry for, and such a row carries none.

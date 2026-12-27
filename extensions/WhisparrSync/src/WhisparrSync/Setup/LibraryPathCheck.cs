@@ -11,12 +11,13 @@ namespace WhisparrSync.Setup;
 /// <remarks>
 /// Items holds one check for each root the instance declares, or the one that says why there is none.
 /// Agreed holds the library paths a root agreed with. Refused holds, for each root that agreed
-/// with nothing, the library path that explains why, which the settings page offers a path for.
+/// with nothing, the library path that explains why, which the settings page offers a path for. It is
+/// null where the instance's roots could not be read.
 /// </remarks>
 internal sealed record RootFolderReading(
     IReadOnlyList<SetupCheckItem> Items,
     IReadOnlyList<string> Agreed,
-    IReadOnlyList<FolderAddressRefusal> Refused);
+    IReadOnlyList<FolderAddressRefusal>? Refused);
 
 /// <summary>The two checks about Cove's library paths: what Whisparr's roots agree with, and writing.</summary>
 internal sealed class LibraryPathCheck(
@@ -38,23 +39,21 @@ internal sealed class LibraryPathCheck(
         rootCache.Forget(instance.Binding.Instance);
         agreementCache.ForgetRefusals(instance.Binding.Instance);
         var declared = await instanceRoots.ReadAsync(ct).ConfigureAwait(false);
-        if (declared is null || declared.Count == 0)
+        if (declared is null)
         {
-            var reason = declared is null ? SetupFailureReason.RootsUnreadable : SetupFailureReason.NoRootFolders;
-            return new RootFolderReading([SetupCheck.Item(SetupCheckKind.RootFolders, reason)], [], []);
+            return Failing(SetupFailureReason.RootsUnreadable, refused: null);
         }
 
-        var readings = new List<AddressedFolder>();
-        var refused = new List<FolderAddressRefusal>();
-        foreach (var coveRoot in libraryRoots.Read())
+        if (declared.Count == 0)
         {
-            var reading = await addressing.AgreedRootAsync(instance, coveRoot, ct).ConfigureAwait(false);
-            readings.Add(reading);
-            if (reading.Refusal is { } refusal)
-            {
-                refused.Add(new FolderAddressRefusal(reading.CoveRoot, refusal, reading.Tried));
-            }
+            return Failing(SetupFailureReason.NoRootFolders, refused: []);
         }
+
+        var readings = await addressing.AgreedRootsAsync(instance, libraryRoots.Read(), ct).ConfigureAwait(false);
+        var refused = readings
+            .Where(reading => reading.Refusal is not null)
+            .Select(reading => new FolderAddressRefusal(reading.CoveRoot, reading.Refusal!.Value, reading.Tried))
+            .ToList();
 
         var items = new List<SetupCheckItem>();
         var explaining = new List<FolderAddressRefusal>();
@@ -88,6 +87,10 @@ internal sealed class LibraryPathCheck(
                 .Where(reading => reading.InstancePath is not null)
                 .Select(reading => reading.CoveRoot)],
             explaining);
+
+        static RootFolderReading Failing(
+            SetupFailureReason reason, IReadOnlyList<FolderAddressRefusal>? refused)
+            => new([SetupCheck.Item(SetupCheckKind.RootFolders, reason)], [], refused);
     }
 
     // A library path that asked about a path under the root says why the root agreed with nothing.

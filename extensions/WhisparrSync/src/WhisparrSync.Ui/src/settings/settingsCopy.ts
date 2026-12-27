@@ -239,7 +239,7 @@ export const FOLDER_AGREEMENT_SAVE_IS_RUNNING = "Cove is checking this path with
 export const FOLDER_AGREEMENT_NEEDS_A_PATH = "Needs a path";
 
 /** Nothing under the folder can be asked about, so no stated path would change anything. */
-export const FOLDER_AGREEMENT_NOTHING_TO_SETTLE = "Needs a scanned video";
+export const FOLDER_AGREEMENT_NEEDS_A_VIDEO = "Needs a scanned video";
 
 /** No candidate path held a file of the size the library holds. */
 export const FOLDER_NOTHING_RESOLVED =
@@ -272,22 +272,12 @@ export const FOLDER_SAVE_NOT_A_LIBRARY_ROOT =
 export const FOLDER_SAVE_NOT_CONFIGURED =
   "Whisparr is not connected. Cove could not check the path.";
 
-/** No answer to the save came back. Cove can still have stored the path. */
-export const FOLDER_SAVE_DID_NOT_REACH = "Cove could not save that path. Try again.";
-
 export function folderNotAtPath(path: string): string {
   return `Whisparr does not have this folder's files at ${path}. Check the path and save again.`;
 }
 
 export function folderAgreementTriedSummary(count: number): string {
   return `Paths Cove tried (${String(count)})`;
-}
-
-export function folderAgreementTriedSentence(tried: readonly string[]): string {
-  if (tried.length === 0) {
-    return "Cove had no path to ask Whisparr about.";
-  }
-  return `Cove asked Whisparr about ${listWithAnd(tried)}.`;
 }
 
 export const STATUS_TITLE = "Status";
@@ -349,7 +339,7 @@ export const WEBHOOK_CONNECT = "Connect Whisparr to Cove";
 
 export const WEBHOOK_CONNECTING = "Connecting";
 
-export const WEBHOOK_TRYING = "Whisparr is trying the addresses this computer has.";
+export const WEBHOOK_TRYING = "Whisparr is trying the addresses of the computer Cove runs on.";
 
 /** @param address the address Whisparr was given for Cove, without the webhook's path */
 export function webhookReachedSentence(address: string): string {
@@ -394,7 +384,7 @@ export const WEBHOOK_COPY_SECRET = "Copy header value";
 export const WEBHOOK_STATUS_NOT_READ =
   "Cove could not read the webhook status. Select Check again.";
 
-export const WEBHOOK_ADDRESS_COPIED = "Copied.";
+export const WEBHOOK_COPIED = "Copied.";
 
 export const WEBHOOK_CLIPBOARD_NOT_REACHED =
   "Cove could not copy. Select the URL and copy it yourself.";
@@ -885,7 +875,7 @@ export const SETTING_FIX: Record<
   SetupSetting,
   {
     check: SetupCheckKind;
-    reason: SetupFailureReason;
+    reason: OtherFailureReason;
     why: string;
     button: string;
     done: string;
@@ -962,40 +952,35 @@ export function fullAddressNeeded(field: string): string {
 
 const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
 
+/** The reasons whose sentence names the address, which `connectionFailure` words. */
+type AddressFailureReason = "unreachable" | "notWhisparr";
+
 /**
  * Worded the same for the connection test and for the stored setup check.
  *
- * @param address the address Cove tried, or null where the surface does not hold it
+ * @param address the address Cove tried
  */
-export function connectionFailure(
-  reason: "unreachable" | "keyRejected" | "notWhisparr",
-  address: string | null,
-): string {
+export function connectionFailure(reason: AddressFailureReason, address: string): string {
   switch (reason) {
     case "unreachable":
-      if (address === null) {
-        return "Cove could not reach Whisparr. Start Whisparr, or correct the address.";
-      }
       return LOOPBACK_ADDRESS.test(address)
         ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
         : `Whisparr did not answer at ${address}. Check that it is running.`;
-    case "keyRejected":
-      return `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`;
     case "notWhisparr":
-      return `${address ?? "The Whisparr address"} is not the Whisparr API. Check the address and any URL base.`;
+      return `${address} is not the Whisparr API. Check the address and any URL base.`;
   }
 }
 
+type OtherFailureReason = Exclude<SetupFailureReason, AddressFailureReason>;
+
 /**
- * What to change, for each reason a setup check fails or warns, in one line. Total by type, so a
- * reason added to the wire enum fails this build. Stated on the settings page beside Check again,
+ * What to change, for each other reason a setup check fails or warns, in one line. Total by type, so
+ * a reason added to the wire enum fails this build. Stated on the settings page beside Check again,
  * so no sentence asks for a fresh check.
  */
-export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
+export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   notConfigured: "Enter Whisparr's address and API key.",
-  unreachable: connectionFailure("unreachable", null),
-  keyRejected: connectionFailure("keyRejected", null),
-  notWhisparr: connectionFailure("notWhisparr", null),
+  keyRejected: `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`,
   versionNotManaged: "The address answers as an app other than Whisparr v5. Connect Whisparr v5.",
   sourceUnread: `Finish the first-time setup in Whisparr and select ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
   rootsUnreadable: "Cove could not read Whisparr's root folders.",

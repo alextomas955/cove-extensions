@@ -42,7 +42,7 @@ public enum WhisparrEntityKind
 /// </param>
 public sealed record MonitorEntityRequest(MonitorScope? Scope);
 
-/// <summary>What asking for one entity's owned files to be reflected produced.</summary>
+/// <summary>What asking for one entity's files to be linked produced.</summary>
 /// <remarks>
 /// Exactly one of the two carries the answer: a refusal taken before anything was sent, or the id
 /// of the run that was started.
@@ -52,9 +52,9 @@ public sealed record MonitorEntityRequest(MonitorScope? Scope);
 /// instance is told is read on the server from the library's own rows.
 /// </para>
 /// </remarks>
-public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refusal);
+public sealed record LinkFilesEnqueued(string? JobId, MonitorRefusalKind Refusal);
 
-/// <summary>What asking for one entity's missing scenes to be registered produced.</summary>
+/// <summary>What asking for one entity's scenes in the library to be added produced.</summary>
 /// <remarks>
 /// Exactly one of the two carries the answer: a refusal taken before anything was sent, or the id
 /// of the run that was started.
@@ -79,7 +79,7 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// beside every other refusal.
 /// </param>
 // JsonRequired says in the wire document that an answer always carries the member.
-public sealed record AddAllMissingEnqueued(
+public sealed record AddMyScenesEnqueued(
     string? JobId,
     MonitorRefusalKind Refusal,
     [property: JsonRequired] string? GoneQualityProfile = null,
@@ -310,10 +310,6 @@ public sealed record EntityMonitoringView(
     [property: JsonRequired] string? GoneQualityProfile = null,
     [property: JsonRequired] string? LibraryPath = null)
 {
-    /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
-    public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
-        => new(kind, null, false, MonitorRefusalKind.NotConfigured, null, null);
-
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
         => new(kind, null, false, refusal, null, null);

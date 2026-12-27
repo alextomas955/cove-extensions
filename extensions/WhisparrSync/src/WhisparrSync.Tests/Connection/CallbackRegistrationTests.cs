@@ -176,10 +176,12 @@ public sealed class CallbackRegistrationTests
         Assert.Empty(host.Whisparr.Requests);
     }
 
+    // The setup check before it reads the list, and never the schema.
     [Theory]
-    [InlineData("notification/schema")]
-    [InlineData("notification")]
-    public async Task ALostConnectionBeforeTheTestsIsRefusedAndNothingIsRegistered(string route)
+    [InlineData("notification/schema", RegistrationStatus.NotRegistered)]
+    [InlineData("notification", RegistrationStatus.NotCheckedYet)]
+    public async Task ALostConnectionBeforeTheTestsIsRefusedAndNothingIsRegistered(
+        string route, RegistrationStatus status)
     {
         await using var host = await StartAsync();
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, route);
@@ -187,7 +189,7 @@ public sealed class CallbackRegistrationTests
         var view = await RegisterAsync(host, ThirdOfMachine);
 
         Assert.Equal(new(RegistrationRefusalKind.NotSent, null, false), view.Refusal);
-        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
+        Assert.Equal(status, view.Status);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("", await StoredHostAsync(host));
     }
@@ -275,7 +277,7 @@ public sealed class CallbackRegistrationTests
         var view = await RegisterAsync(host, ThirdOfMachine);
 
         Assert.Equal(new(RegistrationRefusalKind.NotConfirmed, null, false), view.Refusal);
-        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
+        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
     }
 
     // The reason is known, whether or not the list can be read after it. What the list holds is not.
@@ -296,8 +298,27 @@ public sealed class CallbackRegistrationTests
         var view = await RegisterAsync(host, ThirdOfMachine);
 
         Assert.Equal(new(RegistrationRefusalKind.Refused, said, false), view.Refusal);
-        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
+        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("answered 500 and", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhereTheListIsNotReadTheStatusOfTheLastCheckStays(bool written)
+    {
+        await using var host = await StartAsync();
+        await RegisterAsync(host, ThirdOfMachine);
+        host.Whisparr.Forget();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "notification")
+            && (!written || host.Whisparr.Writes.Any(write => write.Route.StartsWith("notification/", StringComparison.Ordinal)))
+                ? WhisparrDouble.Lost()
+                : null;
+
+        Assert.NotNull((await RegisterAsync(host, ThirdOfMachine)).Refusal);
+
+        Assert.Equal(
+            RegistrationStatus.Registered, (await host.GetAsync<CallbackView>("callback/status")).Status);
     }
 
     // A save that moves the connection while Whisparr is asked leaves an answer about another Whisparr.

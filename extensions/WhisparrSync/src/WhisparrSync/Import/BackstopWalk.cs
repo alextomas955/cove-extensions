@@ -30,19 +30,18 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
         DateTimeOffset? newest = null;
 
         // Replaced by each page, never appended to, so it holds one page however far the walk reads.
-        WalkedPage? previous = null;
+        IReadOnlyList<HistoryRecord>? previous = null;
 
         while (true)
         {
             // A pass that ends on a read is logged once, as the pass.
             var read = await instance.ReadHistoryAsync(number, PageSize, LogLevel.Debug, ct).ConfigureAwait(false);
-            if (read.Value is not { Records: { } records, Ids: var ids })
+            if (read.Value is not { } records)
             {
                 return Ended(HistoryRefusal(read));
             }
 
-            var page = new WalkedPage([.. records.Select(record => record.At)], ids);
-            var reading = WatermarkGuard.Read(page, mark.At, newest, previous);
+            var reading = WatermarkGuard.Read(records, mark.At, newest, previous);
             newest = reading.Newest;
             if (reading.Refused)
             {
@@ -66,7 +65,7 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
                 return Ended(BackstopPassOutcome.Walked);
             }
 
-            previous = page;
+            previous = records;
             number++;
         }
 

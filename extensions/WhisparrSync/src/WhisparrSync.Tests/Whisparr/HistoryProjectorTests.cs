@@ -98,7 +98,7 @@ public sealed class HistoryProjectorTests
     // opposite things to a walk, and one refuses the pass while the other ends it.
     [Fact]
     public void AnEmptyPageIsAPage()
-        => Assert.Empty(Assert.IsType<HistoryPage>(PageOf()).Records);
+        => Assert.Empty(PageOf()!);
 
     [Fact]
     public void EachRecordsInstantIsReadInPageOrder()
@@ -108,7 +108,7 @@ public sealed class HistoryProjectorTests
                 new DateTimeOffset(2026, 8, 30, 11, 59, 0, TimeSpan.Zero),
             ],
             PageOf(Record(ImportedPath, "2026-08-30T12:00:00Z"), Record(ImportedPath, "2026-08-30T11:59:00Z"))
-                ?.Records.Select(record => record.At));
+                ?.Select(record => record.At));
 
     // The stop rule compares this against a stored instant, so a page read in the host container's zone
     // would place every record by however that container is configured.
@@ -116,37 +116,29 @@ public sealed class HistoryProjectorTests
     public void AnInstantCarryingNoZoneIsReadAsUniversal()
         => Assert.Equal(
             new DateTimeOffset(2026, 8, 30, 12, 0, 0, TimeSpan.Zero),
-            PageOf(Record(ImportedPath, "2026-08-30T12:00:00"))?.Records[0].At);
+            PageOf(Record(ImportedPath, "2026-08-30T12:00:00"))?[0].At);
 
-    [Fact]
-    public void APageCarryingARecordWithNoReadableInstantYieldsNone()
+    [Theory]
+    [InlineData("date")]
+    [InlineData("id")]
+    public void APageCarryingARecordWithNoReadableInstantOrIdYieldsNone(string left)
     {
-        var undated = Record(ImportedPath);
-        undated.Remove("date");
+        var unplaced = Record(ImportedPath);
+        unplaced.Remove(left);
 
-        Assert.Null(PageOf(Record(ImportedPath), undated));
+        Assert.Null(PageOf(Record(ImportedPath), unplaced));
     }
 
-    // One record without an id leaves a page that ids cannot place.
-    [Fact]
-    public void TheIdsOfAPageAreReadOnlyWhereEachRecordCarriesOne()
-    {
-        var numbered = Record(ImportedPath);
-        numbered["id"] = 7;
-
-        Assert.Equal([7], PageOf((JsonObject)numbered.DeepClone())?.Ids);
-        Assert.Null(PageOf(numbered, Record(ImportedPath))?.Ids);
-    }
-
-    private static HistoryPage? PageOf(params JsonNode[] records)
+    private static IReadOnlyList<HistoryRecord>? PageOf(params JsonNode[] records)
         => HistoryProjector.PageIn(new JsonObject { ["records"] = new JsonArray(records) }.ToJsonString());
 
     private static HistoryImport? ImportOf(JsonObject record)
-        => Assert.IsType<HistoryPage>(PageOf(record)).Records[0].Import;
+        => PageOf(record)![0].Import;
 
     private static JsonObject Record(string path, string date = "2026-08-30T12:00:00Z")
         => new()
         {
+            ["id"] = 7,
             ["eventType"] = HistoryProjector.ImportedEventType,
             ["date"] = date,
             ["sourceTitle"] = "Cove.E2E.Seeded.0.1080p.WEB-DL",

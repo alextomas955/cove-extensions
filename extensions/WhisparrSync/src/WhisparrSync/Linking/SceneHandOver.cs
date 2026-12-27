@@ -22,7 +22,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
         if (target.Counted(await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false))
             .Value is not { } held)
         {
-            pass.Tally.Add(new LinkRun { FoldersRefused = 1 });
+            pass.Tally.Add(new LinkRun { ScenesNotConfirmed = 1 });
             return remoteId;
         }
 
@@ -34,7 +34,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
 
         if (held.InstanceId is not { } entityId)
         {
-            pass.Tally.Add(new LinkRun { FoldersRefused = 1 });
+            pass.Tally.Add(new LinkRun { ScenesNotConfirmed = 1 });
             return null;
         }
 
@@ -61,7 +61,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
         if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
         {
-            pass.Tally.Add(new LinkRun { FoldersRefused = 1 });
+            pass.Tally.Add(new LinkRun { ScenesNotConfirmed = 1 });
             return relocated.Answer is { NotAnswered: true } ? remoteId : null;
         }
 

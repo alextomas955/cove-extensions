@@ -40,7 +40,7 @@ function view(
 it("states a refused action as a problem, against the entity the action was for", () => {
   const answer = { refusal: "callerMayNotReachThisEntity" } as const;
 
-  expect(noticeAfter("add-all-missing", answer, { kind: "performer" })).toEqual({
+  expect(noticeAfter("add-my-scenes", answer, { kind: "performer" })).toEqual({
     mark: "problem",
     sentence: "Your Cove account does not have access to this performer. Nothing was changed.",
   });
@@ -73,7 +73,7 @@ describe("what a press that brought no answer states", () => {
   });
 
   it("is that the change did not finish, unless the read shows it made in full", () => {
-    const press = { kind: "unanswered", sent } as const;
+    const press = { kind: "unanswered", sent, notTaken: false } as const;
     const unfinished = {
       mark: "problem",
       sentence: "Cove could not finish the change. Try again.",
@@ -85,7 +85,10 @@ describe("what a press that brought no answer states", () => {
       unfinished,
     );
     expect(
-      noticeOf({ kind: "unanswered", sent: { ...sent, alreadyShown: true } }, { view: shown }),
+      noticeOf(
+        { kind: "unanswered", sent: { ...sent, alreadyShown: true }, notTaken: false },
+        { view: shown },
+      ),
     ).toEqual(unfinished);
   });
 
@@ -104,7 +107,9 @@ describe("what a press that brought no answer states", () => {
       const shown = { view: view({ kind: "studio", monitored: true, scope: now }) };
       const lost = { refusal: "didNotReachWhisparr" } as const;
 
-      expect(noticeOf({ kind: "unanswered", sent: sentScope }, shown) !== null).toBe(states);
+      expect(
+        noticeOf({ kind: "unanswered", sent: sentScope, notTaken: false }, shown) !== null,
+      ).toBe(states);
       expect(noticeOf({ kind: "answered", sent: sentScope, answer: lost }, shown) !== null).toBe(
         states,
       );
@@ -142,7 +147,7 @@ describe("what the control says about a run the last action started", () => {
       { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
-    expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);
+    expect(noticeAfter("link-files", { refusal: "none" }, { run })).toEqual(expected);
   });
 });
 

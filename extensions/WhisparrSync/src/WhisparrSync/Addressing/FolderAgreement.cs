@@ -23,7 +23,7 @@ internal sealed record FolderAgreementReading(
 {
     /// <summary>Whether the refusal is a request the instance gave no answer to.</summary>
     /// <remarks>
-    /// False where an answer arrived that could not be used, such as a listing past the read bound.
+    /// False where an answer arrived that could not be used, such as one that is no listing.
     /// The same request gets the same answer again, so a caller has nothing to wait for.
     /// </remarks>
     public bool Unanswered { get; init; }
@@ -51,16 +51,11 @@ internal static class FolderAgreement
     /// removes. The mapping is still only a candidate, and the instance's answer to it decides.
     /// </remarks>
     public static FolderCandidates CandidatesFor(
-        string? sampleFilePath,
+        string sampleFilePath,
         string coveRoot,
         IReadOnlyList<string> instanceRoots,
         string? mapping)
     {
-        if (string.IsNullOrWhiteSpace(sampleFilePath))
-        {
-            return new FolderCandidates([], FolderAgreementRefusal.NoFileToProbeWith);
-        }
-
         var supplied = string.IsNullOrWhiteSpace(mapping) ? null : mapping;
 
         // A single Cove root to strip under, so exactly one tail is produced and each root to rebuild
@@ -173,8 +168,7 @@ internal static class FolderAgreement
             PathCandidateRefusal.NoLibraryRoots => FolderAgreementRefusal.InstanceDeclaresNoRoot,
             PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => FolderAgreementRefusal.NothingResolved,
-            PathCandidateRefusal.NoReportedPath
-                or PathCandidateRefusal.NoReportedRoots
+            PathCandidateRefusal.NoReportedRoots
                 or PathCandidateRefusal.PathOutsideEveryReportedRoot
                 => FolderAgreementRefusal.NoFileToProbeWith,
             _ => throw new UnreachableException(),

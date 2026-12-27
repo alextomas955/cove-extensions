@@ -17,7 +17,7 @@ namespace WhisparrSync.Adding;
 //
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an add
 // naming quality profile id zero, and a fresh instance declares no root folder to name.
-internal sealed class AddDefaultsResolver(EntityFolderPort files, EntityRoot roots)
+internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
 {
     internal static Task<Resolved<AddDefaults>> ForEntityInRequestAsync(
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
@@ -28,7 +28,7 @@ internal sealed class AddDefaultsResolver(EntityFolderPort files, EntityRoot roo
         => ForRequestAsync(scopes, target, held => held.FilesOf(videoId), ct);
 
     // For a run, whose services are System already. It records no library root that Whisparr does not
-    // reach: an add-all-missing run's root was read and recorded when the route enqueued it, and a bulk
+    // reach: the root of an "Add my scenes" run was read and recorded when the route enqueued it, and a bulk
     // monitor records what its own linking pass reads. A selection's run and a whole-catalogue run
     // record none.
     internal async Task<Resolved<AddDefaults>> ForEntityInRunAsync(
@@ -89,13 +89,13 @@ internal sealed class AddDefaultsResolver(EntityFolderPort files, EntityRoot roo
     private static async Task<Resolved<AddDefaults>> ForRequestAsync(
         IExtensionServiceScopeFactory scopes,
         WhisparrTarget target,
-        Func<EntityFolderPort, IQueryable<VideoFile>> filesOf,
+        Func<EntityFiles, IQueryable<VideoFile>> filesOf,
         CancellationToken ct)
     {
         var (defaults, notReached) = await RunAsSystem.RunInSystemScopeAsync(
             scopes,
             services => services.GetRequiredService<AddDefaultsResolver>().ComposeAsync(
-                target, filesOf(services.GetRequiredService<EntityFolderPort>()), ct)).ConfigureAwait(false);
+                target, filesOf(services.GetRequiredService<EntityFiles>()), ct)).ConfigureAwait(false);
         if (notReached is not null)
         {
             await OutboundRefusalProjector.RecordAsync(scopes, [notReached]).ConfigureAwait(false);

@@ -19,7 +19,7 @@ export function startFailure(press: FailedPress<unknown>): {
   readonly sentence: string;
 } {
   if (press.kind === "refused") return { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] };
-  return press.notTaken === true
+  return press.notTaken
     ? { kind: "error", sentence: RUN_WAS_NOT_STARTED }
     : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
 }

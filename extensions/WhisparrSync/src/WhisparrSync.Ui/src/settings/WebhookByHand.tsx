@@ -13,7 +13,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import {
   NOTHING_TO_COPY,
-  WEBHOOK_ADDRESS_COPIED,
+  WEBHOOK_COPIED,
   WEBHOOK_BY_HAND,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
   WEBHOOK_COPY,
@@ -112,7 +112,7 @@ function CopyOutcome({
 }: Readonly<{ result: CopyResult | null; target: CopyResult["target"] }>) {
   let sentence: string | null = null;
   if (result?.target === target) {
-    if (result.copied) sentence = WEBHOOK_ADDRESS_COPIED;
+    if (result.copied) sentence = WEBHOOK_COPIED;
     else
       sentence =
         target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;

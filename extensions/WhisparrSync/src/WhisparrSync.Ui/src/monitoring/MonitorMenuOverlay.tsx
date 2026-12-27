@@ -32,8 +32,8 @@ export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
   "scope:allScenes": VERB_GLYPH.monitorBackCatalogue,
   monitor: VERB_GLYPH.monitor,
   unmonitor: VERB_GLYPH.unmonitor,
-  "secondary:addAllMissing": VERB_GLYPH.add,
-  "secondary:reflectOwned": VERB_GLYPH.reflectOwned,
+  "secondary:addMyScenes": VERB_GLYPH.add,
+  "secondary:linkFiles": VERB_GLYPH.linkFiles,
   "secondary:searchAllMonitored": VERB_GLYPH.search,
 };
 

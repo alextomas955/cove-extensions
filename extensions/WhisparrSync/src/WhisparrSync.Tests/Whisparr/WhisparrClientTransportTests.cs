@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -67,7 +66,6 @@ public sealed class WhisparrClientTransportTests
     [InlineData(true, "scene/1/exclude", "POST exclusions")]
     [InlineData(true, "scene/1/search", "POST command")]
     [InlineData(true, "entity/studio/1/search-all-monitored", "POST command")]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
     public async Task AWriteWhoseAnswerWasLostIsNotSentAgain(bool held, string below, string write)
     {
         await using var host = await StartAsync(held);

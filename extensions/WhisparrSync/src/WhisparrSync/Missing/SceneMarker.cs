@@ -46,13 +46,18 @@ internal sealed class SceneMarker(
     {
         try
         {
-            var marking = await AimAsync(batch, checkedAddress, ct).ConfigureAwait(false);
+            if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
+            {
+                return MissingBulkRun.NotStarted(MonitorRefusalKind.NotConfigured);
+            }
+
+            var marking = await AimAsync(batch, target, ct).ConfigureAwait(false);
             if (marking.Mark is not { } mark)
             {
                 return marking.Instead;
             }
 
-            return (batch.Selected ?? await ReadListedAsync(batch, checkedAddress, ct).ConfigureAwait(false))
+            return (batch.Selected ?? await ReadListedAsync(batch, target, ct).ConfigureAwait(false))
                 is { } scenes
                     ? await MarkAsync(scenes, mark, marking.Refusal, progress, ct).ConfigureAwait(false)
                     : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
@@ -133,13 +138,8 @@ internal sealed class SceneMarker(
     // leaves out the selected scenes the list names. A list not read whole cannot say a scene is not
     // on it, so the run marks none. The scenes the tab lists have the excluded ones taken out already.
     private async Task<SceneMarking> AimAsync(
-        MissingBulkBatch batch, string? checkedAddress, CancellationToken runCt)
+        MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
-        if (await targets.ResolveForRunAsync(checkedAddress, runCt).ConfigureAwait(false) is not { } target)
-        {
-            return SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
-        }
-
         var marking = await ComposeAsync(batch, target, runCt).ConfigureAwait(false);
         if (marking.Mark is not { } mark
             || batch is not { Verb: MissingBulkVerb.Monitor, Selected: { } selected })
@@ -263,10 +263,9 @@ internal sealed class SceneMarker(
     // so the run marks what the reader was looking at. No ordering is asked for: an ordering decides
     // which page a scene lands on and not whether it is in the set.
     private async Task<IReadOnlyList<string>?> ReadListedAsync(
-        MissingBulkBatch batch, string? checkedAddress, CancellationToken ct)
+        MissingBulkBatch batch, WhisparrTarget target, CancellationToken ct)
     {
-        var (context, _) = MissingPageContext.Of(
-            await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false), endpoints);
+        var (context, _) = MissingPageContext.Of(target, endpoints);
         if (context is null)
         {
             return null;
@@ -293,8 +292,7 @@ internal sealed class SceneMarker(
             RouteInput.MissingPerPage,
             Sort: null,
             batch.TitleSearch,
-            MissingFilterForm.Read(batch.Filters),
-            MenusAlreadyHeld: true);
+            MissingFilterForm.Read(batch.Filters));
 
         return await sets.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
     }

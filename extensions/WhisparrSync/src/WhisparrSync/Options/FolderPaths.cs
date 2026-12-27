@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Options;
 
@@ -24,7 +25,7 @@ internal sealed record OutboundRootRefusal
     public string Root
     {
         get => _root;
-        init => _root = ImportRootRefusals.NormaliseRoot(value);
+        init => _root = PathText.NormaliseRoot(value);
     }
 
     public FolderAgreementRefusal Refusal { get; init; }
@@ -56,13 +57,13 @@ internal sealed record OutboundRootMapping
     public string CoveRoot
     {
         get => _coveRoot;
-        init => _coveRoot = ImportRootRefusals.NormaliseRoot(value);
+        init => _coveRoot = PathText.NormaliseRoot(value);
     }
 
     /// <summary>Where the instance holds that root, as the operator stated it.</summary>
     public string InstanceRoot
     {
         get => _instanceRoot;
-        init => _instanceRoot = ImportRootRefusals.NormaliseRoot(value);
+        init => _instanceRoot = PathText.NormaliseRoot(value);
     }
 }

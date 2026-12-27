@@ -2,7 +2,7 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Why one name in an entity's folder was left where it is.</summary>
+/// <summary>Why one name in a scene's folder was left where it is.</summary>
 internal enum TreeNameKept
 {
     /// <summary>This extension did not compose the name, so the file is somebody else's.</summary>
@@ -14,14 +14,14 @@ internal enum TreeNameKept
     /// <summary>The file was written more recently than the settle window.</summary>
     WaitingToSettle,
 
-    /// <summary>The name is not directly inside the entity's own folder.</summary>
+    /// <summary>The name is not directly inside the scene's own folder.</summary>
     OutsideTheEntityFolder,
 
     /// <summary>Nothing could be read at the name.</summary>
     IdentityCouldNotBeRead,
 }
 
-/// <summary>Whether one name in an entity's folder may be removed.</summary>
+/// <summary>Whether one name in a scene's folder may be removed.</summary>
 /// <remarks>
 /// Removing a name frees the file's bytes once it is the last one, so this is the only check in
 /// this product whose wrong answer destroys a reader's media. It rests on one rule: a name this
@@ -42,12 +42,7 @@ internal enum TreeNameKept
 /// <para>
 /// Whether the library still holds the file is the name count from the same reading: a link this
 /// extension composed has the library's own name beside it while the library holds the file, and
-/// only itself when it does not. That is one call about one name and no collection, which is what
-/// lets a studio owning the whole library be passed over one name at a time.
-/// </para>
-/// <para>
-/// Pure, and takes no collection. A later change that hands it one is the change this unit exists
-/// to prevent: a set of the entity's identities is a set the size of the library.
+/// only itself when it does not.
 /// </para>
 /// </remarks>
 internal static class TreeLinkRemovalGuard
@@ -111,7 +106,7 @@ internal static class TreeLinkRemovalGuard
             : null;
     }
 
-    // The entity folder itself, the tree root above it, another entity's folder and anything nested
+    // The scene's folder itself, the tree root above it, another scene's folder and anything nested
     // below this one all answer null. A name is one segment directly inside the folder and nothing
     // else, which is what the listing this is driven from answers with.
     private static string? NameDirectlyIn(string entityFolder, string namePath)

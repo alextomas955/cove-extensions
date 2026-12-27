@@ -199,7 +199,7 @@ public sealed class FolderMappingRouteTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task APathWithoutTheFileIsNotStoredAndTheAnswerNamesWhatWasTried(bool anotherFileIsThere)
+    public async Task APathWithoutTheFileIsNotStored(bool anotherFileIsThere)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var library = await AddLibraryAsync(host, WhisparrDouble.RootFolder);
@@ -214,7 +214,6 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(
             (FolderMappingSaveOutcome.Refused, FolderAgreementRefusal.NothingResolved),
             (saved.Outcome, saved.Refusal));
-        Assert.Equal([WhisparrDouble.RootFolder + "/other/held/scene.mp4"], saved.Tried);
         Assert.Empty((await host.StoredOptionsAsync()).InstanceSettings.OutboundMappings);
     }
 

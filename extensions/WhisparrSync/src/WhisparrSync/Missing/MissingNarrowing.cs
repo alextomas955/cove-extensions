@@ -16,5 +16,4 @@ internal sealed record MissingNarrowing(
     [FromQuery(Name = "sort")] string? Sort,
     [FromQuery(Name = "q")] string? Q,
     [FromQuery(Name = "filters")] string? Filters,
-    [FromQuery(Name = "menusHeld")] bool? MenusHeld,
     [FromQuery(Name = "fresh")] bool? Fresh);

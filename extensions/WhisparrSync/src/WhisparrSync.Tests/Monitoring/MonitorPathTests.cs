@@ -282,9 +282,9 @@ public sealed class MonitorPathTests
     [InlineData("unmonitor", "PUT studio/editor")]
     [InlineData("scope", "PUT studio/editor")]
     [InlineData("search-all-monitored", "POST command")]
-    [InlineData("add-all-missing", "GET config/metadatasource")]
-    [InlineData("add-all-missing", "GET qualityprofile")]
-    [InlineData("reflect-owned", "GET config/metadatasource")]
+    [InlineData("add-my-scenes", "GET config/metadatasource")]
+    [InlineData("add-my-scenes", "GET qualityprofile")]
+    [InlineData("link-files", "GET config/metadatasource")]
     public async Task APressThatGetsNoWholeAnswerSaysWhisparrWasNotReached(
         string verb, string request, bool held = true, bool stopsPartWay = false)
     {

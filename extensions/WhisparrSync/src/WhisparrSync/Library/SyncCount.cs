@@ -46,8 +46,9 @@ internal sealed class SyncCount(
             .WithCancellation(ct)
             .ConfigureAwait(false))
         {
-            var held = (await target.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false)).Value
-                ?? throw new InvalidOperationException("The count could not be finished, so no count was held.");
+            var answered = await target.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false);
+            var held = answered.Value
+                ?? throw new InvalidOperationException("The count did not finish. " + WhyNotRead(answered));
 
             // Each scene asked about is looked up, and the answers are not counted: two spellings of one
             // source can name a scene twice.
@@ -70,6 +71,11 @@ internal sealed class SyncCount(
         counts.Hold(target.Binding.Instance, counted);
         return counted;
     }
+
+    private static string WhyNotRead(WhisparrAnswer answer)
+        => Refusal.OfRead(answer) is not MonitorRefusalKind.None and var refusal
+            ? RunRefusal.SentenceFor(refusal)
+            : RunRefusal.ScenesNotRead;
 
     // The counts were forgotten when the sync was enqueued, so they are taken again for a reader who comes
     // back after it ended. A count that fails, in Whisparr or in Cove, leaves the result of the sync standing,

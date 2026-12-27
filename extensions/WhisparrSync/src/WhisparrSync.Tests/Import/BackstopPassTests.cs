@@ -65,7 +65,7 @@ public sealed class BackstopPassTests
         var newest = (await host.FilesAsync())[0].VideoId!.Value;
         Assert.Equal(SceneId(0), Assert.Single((await host.VideoAsync(newest)).RemoteIds).RemoteId);
         Assert.Equal(Noon, await MarkAsync(host));
-        Assert.Equal(0, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(0, (await host.StoredOptionsAsync()).RecordsContained);
 
         // One scan for all three. Cove puts each scan in its queue as a job of its own.
         Assert.Equal(
@@ -382,14 +382,14 @@ public sealed class BackstopPassTests
         await worker.PassAsync();
         Assert.Equal([folder + Below(1)], await PathsAsync(host));
         Assert.Equal(Noon, await MarkAsync(host));
-        Assert.Equal(2, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(2, (await host.StoredOptionsAsync()).RecordsContained);
 
         await worker.PassAsync();
-        Assert.Equal(2, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(2, (await host.StoredOptionsAsync()).RecordsContained);
 
         host.Whisparr.Downloads(SceneId(9), Root + Below(9), Noon.AddMinutes(1));
         await worker.PassAsync();
-        Assert.Equal(3, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(3, (await host.StoredOptionsAsync()).RecordsContained);
     }
 
     // One pass saves every scene it reads. What Cove could not save for one of them is not sent again
@@ -419,7 +419,7 @@ public sealed class BackstopPassTests
         Assert.Equal(2, (await host.FilesAsync()).Count);
         Assert.Null((await host.VideoAsync(host.Metadata.Merged[0].VideoId)).Title);
         Assert.Equal("Title from the provider", (await host.VideoAsync(host.Metadata.Merged[1].VideoId)).Title);
-        Assert.Equal(0, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(0, (await host.StoredOptionsAsync()).RecordsContained);
         Assert.Equal(Noon, await MarkAsync(host));
     }
 
@@ -472,7 +472,7 @@ public sealed class BackstopPassTests
 
         Assert.Single(host.Scans.Imported);
         Assert.Equal(BeforeAll, await MarkAsync(host));
-        Assert.Equal(0, (await host.StoredOptionsAsync()).ImportHealth.RecordsContained);
+        Assert.Equal(0, (await host.StoredOptionsAsync()).RecordsContained);
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
         Assert.Empty(LevelsOf(host, "applied nothing"));
     }

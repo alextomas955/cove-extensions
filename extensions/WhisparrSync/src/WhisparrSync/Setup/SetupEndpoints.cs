@@ -49,8 +49,7 @@ internal static class SetupEndpoints
              ILogger<SettingChange> log, CancellationToken ct)
                 => ChangeSetupSettingAsync(request, principal, targets, gate, hold, log, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
-            .DropsSetupReading();
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         // The read tier, because the controls that ask Whisparr again sit on pages a reader opens.
         // It replaces only a reading that found Whisparr unreachable, and each such reading once, so
@@ -130,9 +129,8 @@ internal static class SetupEndpoints
 
         ArgumentNullException.ThrowIfNull(request);
 
-        var change = request.Setting is SetupSetting.RenameFolders
-            ? SettingChange.MediaManagement(request.Setting, enabled: false)
-            : SettingChange.MediaManagement(request.Setting, enabled: true);
+        var change = SettingChange.MediaManagement(
+            request.Setting, enabled: request.Setting is not SetupSetting.RenameFolders);
         return TypedResults.Ok(new SetupSettingResult(
             await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
                 ? await change.ApplyAsync(gate, instance, hold, log, ct).ConfigureAwait(false)

@@ -280,9 +280,9 @@ export const WHISPARR_REFUSED_THE_READ =
 
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
-  "Whisparr's answer is too large for Cove to read. Reload the page.";
+  "Whisparr's answer is too large for Cove to read.";
 
-/** The text of a heading that names Whisparr, beside the product's mark. */
+/** Whisparr's name alone: a heading beside its mark, or a control whose state is not read yet. */
 export const WHISPARR_LOGO_NAME = "Whisparr";
 
 /** Each stage of Whisparr's queue, in Whisparr's own words and this product's sentence case. */
@@ -462,5 +462,6 @@ export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setu
 /** What a press that Cove did not take says, by what stopped it. */
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
+  unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
   permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
 };

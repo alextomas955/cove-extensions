@@ -8,7 +8,7 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
-  ACTION_REFLECT_OWNED,
+  ACTION_LINK_MY_FILES,
   WHISPARR_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
@@ -44,17 +44,17 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
-/** Presses the reflect-owned row and answers what the browser itself received. */
-async function pressReflectOwned(page) {
+/** Presses the link-files row and answers what the browser itself received. */
+async function pressLinkFiles(page) {
   const answered = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith("/reflect-owned"),
+    (response) => new URL(response.url()).pathname.endsWith("/link-files"),
     { timeout: GESTURE_BUDGET_MS },
   );
   const row = monitoredMenu(page).getByRole("menuitem", {
-    name: ACTION_REFLECT_OWNED,
+    name: ACTION_LINK_MY_FILES,
     exact: true,
   });
-  await expect(row, `the menu offers no "${ACTION_REFLECT_OWNED}" row`).toBeVisible();
+  await expect(row, `the menu offers no "${ACTION_LINK_MY_FILES}" row`).toBeVisible();
   await row.click();
 
   const response = await answered;
@@ -102,7 +102,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   const linkFromTheMenu = async (marker) => {
     const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, marker);
     expect(await heldNames()).not.toContain(treeName);
-    await followJob(api, (await pressReflectOwned(page)).jobId, "the reflect-owned run");
+    await followJob(api, (await pressLinkFiles(page)).jobId, "the link-files run");
     await expect
       .poll(heldNames, {
         message: "the instance holds no file row for the file the library owns",

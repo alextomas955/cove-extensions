@@ -12,10 +12,10 @@ public sealed record ConnectionTestRequest(string? Address, string? ApiKey);
 
 /// <summary>What one connection attempt turned out to be.</summary>
 /// <remarks>
-/// The four refusals are distinct values on purpose and must never be collapsed into one generic
-/// failure: each sends the user somewhere different. The backend answers with a kind, and the
-/// sentence a user reads is a frontend constant, so no server value reaches the copy except through
-/// a named field on the view.
+/// Each refusal is a value of its own and must never be collapsed into one generic failure: each
+/// sends the user somewhere different. The backend answers with a kind, and the sentence a user
+/// reads is a frontend constant, so no server value reaches the copy except through a named field
+/// on the view.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ConnectionFailureKind
