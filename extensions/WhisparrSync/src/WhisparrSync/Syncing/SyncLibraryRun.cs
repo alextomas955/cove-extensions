@@ -4,11 +4,10 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>What one sync of the library did.</summary>
-/// <remarks>
-/// Counts only, because a list of scenes would grow with the library. <c>Monitoring</c> is null where the
-/// reader did not ask for the scenes to be monitored.
-/// </remarks>
+/// <summary>
+/// What one sync of the library did. Counts only, because a list of scenes would grow with the
+/// library. <c>Monitoring</c> is null where the user did not ask for the scenes to be monitored.
+/// </summary>
 internal sealed record SyncLibraryRun(
     RunEnding Ending, RegistrationTally Scenes, SceneMonitorTally? Monitoring, LinkRun Linked)
 {

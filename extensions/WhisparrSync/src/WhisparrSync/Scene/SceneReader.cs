@@ -6,17 +6,14 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>A scene and Whisparr's own row for it.</summary>
 internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row);
 
-/// <summary>A scene and what Whisparr's exclusion list says of it.</summary>
 internal sealed record SceneExclusionGround(SceneVerbTarget Resolved, SceneExclusionLookup Held);
 
-/// <summary>Reads what Whisparr holds of the scenes of this library.</summary>
 internal sealed class SceneReader(EntityIdentityPort identities)
 {
-    // The identity is resolved server-side off the library's own stored row, so no scene identifier
-    // a browser supplied reaches a request. It is bounded here, the last point before one could.
+    // The identity comes from the library's own stored row and is bounded here, the last point
+    // before a request.
     internal async Task<(SceneVerbTarget? Resolved, RefusalKind Refusal)>
         ResolveAsync(
             int coveId,
@@ -48,8 +45,6 @@ internal sealed class SceneReader(EntityIdentityPort identities)
         return (new SceneVerbTarget(target, remoteId), RefusalKind.None);
     }
 
-    // The order the whole surface shares: the instance, then the identity, then the instance's
-    // own row.
     internal async Task<(SceneGround? Ground, RefusalKind Refusal)>
         GroundAsync(
             int coveId,
@@ -68,8 +63,7 @@ internal sealed class SceneReader(EntityIdentityPort identities)
             : (null, RefusalKind.DidNotReachWhisparr);
     }
 
-    // No scene read happens here. An exclusion governs what a later catalogue addition takes, and
-    // whether the instance holds the scene now does not bear on that.
+    // The scene is not read, because an exclusion does not depend on whether Whisparr holds it now.
     internal async Task<(SceneExclusionGround? Ground, RefusalKind Refusal)>
         GroundExclusionAsync(
             int coveId,
@@ -88,8 +82,7 @@ internal sealed class SceneReader(EntityIdentityPort identities)
             : (null, RefusalKind.DidNotReachWhisparr);
     }
 
-    // One exclusion read for a whole selection rather than one per scene in it. The identifiers
-    // stay in this process: the list is read whole and reduced here.
+    // One exclusion read for a whole selection.
     internal async Task<WhisparrAnswer<IReadOnlySet<string>>> ReadSelectionExclusionsAsync(
         IReadOnlyList<int> coveIds,
         WhisparrTarget target,
@@ -107,8 +100,8 @@ internal sealed class SceneReader(EntityIdentityPort identities)
             .ConfigureAwait(false);
     }
 
-    // Null where the instance did not say what it holds. An identifier with no key is a scene it does not
-    // hold.
+    // Null where Whisparr did not say what it holds. An identifier with no key is a scene it does
+    // not hold.
     internal static async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadHeldAsync(
         IReadOnlyList<string> remoteIds, WhisparrTarget target, CancellationToken ct)
         => target.CountedWhereRead(

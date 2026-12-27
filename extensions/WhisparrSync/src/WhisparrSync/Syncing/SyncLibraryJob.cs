@@ -10,8 +10,10 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>Adds the scenes of the library to Whisparr and links their files.</summary>
-/// <remarks>Scenes alone, because Whisparr makes the studio and the performers of a scene itself.</remarks>
+/// <summary>
+/// Adds the scenes of the library to Whisparr and links their files. Scenes alone, because Whisparr
+/// makes the studio and the performers of a scene itself.
+/// </summary>
 internal sealed class SyncLibraryJob(
     SetupRecheck setup,
     SyncLibraryAiming aiming,
@@ -51,12 +53,11 @@ internal sealed class SyncLibraryJob(
         }
     }
 
-    // What follows the last scene: the sync is recorded, and the counts are taken again.
     private async Task EndAsync(WhisparrBinding aimedAt, SyncLibraryRun run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
-        // Failed rather than completed, so the run does not read as a sync that reached every scene.
+        // Failed and not completed, because the run did not reach every scene.
         if (run.Ending is RunEnding.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
@@ -70,8 +71,7 @@ internal sealed class SyncLibraryJob(
         await count.CountAgainAsync(aimedAt.Instance, ct).ConfigureAwait(false);
     }
 
-    // Withheld where a save moved the address while the run was going: the instant describes an
-    // instance the stored connection no longer names.
+    // Withheld where a save moved the address while the run was going.
     private async Task RecordSyncedAsync(string aimedAt, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();

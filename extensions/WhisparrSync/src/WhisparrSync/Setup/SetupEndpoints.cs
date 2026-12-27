@@ -13,12 +13,12 @@ using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>The routes of the setup check.</summary>
 internal static class SetupEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        // The read tier: every page whose controls change Whisparr reads it to say why they are off.
+        // The read tier: every page whose controls change Whisparr reads it to say why they are
+        // off.
         endpoints.MapGet("/setup", ReadSetupAsync)
             .WithName("WhisparrSyncGetSetupCheck")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
@@ -36,8 +36,8 @@ internal static class SetupEndpoints
             .WithName("WhisparrSyncChangeSetupSetting")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        // The read tier, because the controls that ask Whisparr again sit on pages a reader opens.
-        // It replaces only a reading that found Whisparr unreachable, and each such reading once, so
+        // The read tier, because the controls that ask Whisparr again are on ordinary pages. It
+        // replaces only a reading that found Whisparr unreachable, and each such reading once, so
         // repeating it adds at most one check to each unreachable lifetime.
         endpoints.MapPost("/setup/read-again", ReadSetupAgainAsync)
             .WithName("WhisparrSyncReadSetupAgain")
@@ -53,7 +53,7 @@ internal static class SetupEndpoints
         SetupReadingHold hold,
         CancellationToken ct)
     {
-        // The connection check comes first, so an instance that does not answer is waited for once.
+        // The connection check comes first, so a Whisparr that does not answer is waited for once.
         var view = (await hold.FreshAsync(ct).ConfigureAwait(false)).View;
         var connected = view.Items.Any(item =>
             item is { Kind: SetupCheckKind.Connection, State: SetupCheckState.Passed });

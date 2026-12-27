@@ -17,8 +17,7 @@ internal sealed record SceneBatch(SceneBatchVerb Verb, int[] CoveIds)
     internal required CovePrincipal? Caller { get; init; }
 }
 
-// What acting on one scene answered. SearchUnconfirmed is a search Whisparr took that the read after
-// it did not confirm, which is neither a refusal nor a search known to be running.
+// SearchUnconfirmed is a search Whisparr took that the read after it did not confirm.
 internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool SearchUnconfirmed = false)
 {
     public static implicit operator SceneBatchActed(RefusalKind refusal) => new(refusal);
@@ -33,10 +32,9 @@ internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool Search
         => SearchUnconfirmed ? "SearchNotConfirmed" : Refusal.ToString();
 }
 
-// Counts only: a member listing the identifiers would grow with the selection.
 // AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused and
-// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say what
-// it did.
+// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say
+// what it did.
 internal sealed record SceneBatchRun(
     SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0, int SearchesNotConfirmed = 0)
 {
@@ -49,7 +47,6 @@ internal sealed record SceneBatchRun(
     internal bool EverySceneFailed => Counts.EveryOneFailed && SearchesNotConfirmed == 0;
 }
 
-/// <summary>Runs one action on a selection of scenes.</summary>
 internal sealed class SceneBatchJob(
     SetupRecheck setup,
     SelectionRun selection,
@@ -119,7 +116,6 @@ internal sealed class SceneBatchJob(
         return outcome;
     }
 
-    // A refusal is answered per scene and the run carries on.
     private async Task<SceneBatchActed?> ActOnOneAsync(
         SceneBatch batch, string? checkedAddress, int coveId, CancellationToken ct)
     {
@@ -166,8 +162,6 @@ internal sealed class SceneBatchJob(
             _ => throw new UnreachableException(),
         };
 
-    // Counts, never a list: a sentence naming every scene would grow with the selection. The
-    // per-scene answers are the run's own units.
     internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
         var ending = run.CancelledBehindASearch ? RunEnding.Reached : run.Counts.Ending;

@@ -13,7 +13,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>The routes of one scene of the library.</summary>
 internal static class SceneEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -40,10 +39,8 @@ internal static class SceneEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-    // Nothing is cached, so what the tab states is what the instance held at that moment.
-    // The exclusion list is read as well as the scene, because the state vocabulary tests exclusion
-    // first: an unread list would let an excluded scene read as monitored, so a list that answered
-    // nothing refuses the whole read.
+    // A scene's state tests the exclusion first, so an unread exclusion list would let an excluded
+    // scene read as monitored. A list that did not arrive therefore refuses the whole read.
     private static async Task<Results<Ok<SceneDetailView>, BadRequest>>
         SceneDetailAsync(
             int coveId,

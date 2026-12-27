@@ -12,7 +12,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>The route that runs one action on a selection of scenes.</summary>
 internal static class SceneBatchEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -23,7 +22,7 @@ internal static class SceneBatchEndpoints
             .RequiresSetup();
     }
 
-    // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
+    // Exclusive, so two runs over overlapping selections cannot send overlapping adds.
     private static Results<Accepted<JobEnqueued>, BadRequestProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
         ICurrentPrincipalAccessor principal,
@@ -83,7 +82,7 @@ internal static class SceneBatchEndpoints
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }
 
-    // A search becomes one search per scene against every indexer the instance has, so its cost
+    // A search becomes one search per scene against every indexer Whisparr has, so its cost
     // multiplies outside Cove and it takes the lower bound.
     private static int BoundFor(SceneBatchVerb verb)
         => verb == SceneBatchVerb.Search ? SelectionInput.MaxSceneSearchIdsPerRequest : SelectionInput.MaxEntityIdsPerRequest;

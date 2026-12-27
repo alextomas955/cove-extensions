@@ -8,25 +8,22 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>What a selection reads once for all its scenes, by what its verb asks about.</summary>
 internal sealed record SceneSelectionReading(
     WhisparrAnswer<IReadOnlySet<string>>? Exclusions = null,
     IReadOnlyDictionary<string, WhisparrHeldCard>? Held = null);
 
-/// <summary>The actions on one scene of the library.</summary>
-/// <remarks>A click and a selection both come through here, so the two cannot behave differently.</remarks>
+/// <summary>
+/// The actions on one scene of the library. A click and a selection both come through here, so the
+/// two cannot behave differently.
+/// </summary>
 internal sealed class SceneActions(
     SceneReader scenes, EntityNamePort names, IExtensionServiceScopeFactory scopes)
 {
-    /// <summary>Carries out one verb on one scene.</summary>
-    /// <remarks>
-    /// The caller answers for who may do it: a route checks the tier, and a run carries no principal of
-    /// its own. <paramref name="selection"/> is null for a click, which reads what it needs for its
-    /// one scene.
-    /// </remarks>
-    // A selection searches only the scenes the instance monitors, so its cost outside Cove stays
-    // bounded by what the reader already asked the instance to want. One scene is searched whatever
-    // its flag, as the instance runs a search posted through its API either way.
+    /// <summary>Carries out one verb on one scene. The caller answers for who may do it.</summary>
+    /// <param name="selection">Null for a click, which reads what it needs for its one
+    /// scene.</param>
+    // A selection searches only the scenes Whisparr monitors, so its cost outside Cove stays
+    // bounded by what the user already wants. One scene is searched whatever its flag.
     internal Task<SceneActionResult> ActAsync(
         SceneBatchVerb verb,
         int coveId,
@@ -47,8 +44,6 @@ internal sealed class SceneActions(
             _ => throw new UnreachableException(),
         };
 
-    // Composes the scene add with the acquisition-suppressing flag set, so the instance is asked to
-    // look for nothing.
     private async Task<SceneActionResult> AddAsync(
         int coveId,
         WhisparrTarget? connected,
@@ -75,10 +70,7 @@ internal sealed class SceneActions(
 
         var target = ground.Resolved.Target;
 
-        // The indexer list is not read and no verb is refused for it: an absent indexer is the
-        // instance's own business.
-        //
-        // The root is counted over this scene's own files rather than its studio's.
+        // The root is counted over this scene's own files, not its studio's.
         var defaults = await AddDefaultsResolver.ForVideoInRequestAsync(scopes, target, coveId, ct)
             .ConfigureAwait(false);
         if (defaults.Value is not { } composeWith)
@@ -91,10 +83,8 @@ internal sealed class SceneActions(
             .ConfigureAwait(false));
     }
 
-    // Sets the monitored flag and nothing else: the instance is asked to look for nothing now, and
-    // nothing already downloaded is retracted. The read decides whether the verb is sent at all: a
-    // scene the instance holds no entry for has no instance-side identifier for the field-scoped patch
-    // to name.
+    // Whisparr starts no search for this, and nothing already downloaded is taken back. A scene
+    // Whisparr holds no entry for has no id to set the flag on.
     private async Task<SceneActionResult> SetMonitoringAsync(
         bool monitored,
         int coveId,
@@ -109,8 +99,8 @@ internal sealed class SceneActions(
             return Refused(refusal);
         }
 
-        // Only the monitoring direction is refused: an unmonitor stops the instance wanting the
-        // scene, which the exclusion asks for too.
+        // Only monitoring is refused. An unmonitor stops Whisparr wanting the scene, which the
+        // exclusion asks for too.
         if (monitored
             && await ground.Resolved.ExclusionRefusalAsync(selection, ct).ConfigureAwait(false)
                 is var excluded and not RefusalKind.None)
@@ -145,9 +135,8 @@ internal sealed class SceneActions(
     }
 
     // Whisparr downloads a monitored scene even while it is on the exclusion list, so the scene is
-    // unmonitored as well. One a person already excluded and Whisparr does not monitor is in the state
-    // asked for, so nothing is sent. The entry a date gate made does not keep the scene from being
-    // added, so it is turned into the person's own. Retracts nothing already downloaded.
+    // unmonitored as well. An entry that a date gate made does not keep the scene from being added,
+    // so it is turned into the user's own.
     private async Task<SceneActionResult> ExcludeAsync(
         int coveId,
         WhisparrTarget? connected,
@@ -197,8 +186,7 @@ internal sealed class SceneActions(
         return Classified(excluded);
     }
 
-    // The exclusion is addressed by the exclusion row's own identifier, so the list is read first.
-    // A list naming no exclusion for the scene leaves it in the state asked for, so nothing is sent.
+    // The exclusion is addressed by its row's own identifier, so the list is read first.
     private async Task<SceneActionResult> RemoveExclusionAsync(
         int coveId,
         WhisparrTarget? connected,
@@ -224,9 +212,8 @@ internal sealed class SceneActions(
         return Classified(removed);
     }
 
-    // The one verb here that can make an instance download. The answer claims only that the instance
-    // holds the command, read back by the command's own identifier. Nothing here waits for a download,
-    // reads a queue, or says a release was taken.
+    // The one action here that can make Whisparr download. The answer claims only that Whisparr
+    // holds the command, not that a release was found.
     private async Task<SceneActionResult> SearchAsync(
         int coveId,
         WhisparrTarget? connected,
@@ -269,7 +256,6 @@ internal sealed class SceneActions(
 
     private static SceneActionResult Refused(Refusal refusal) => new(refusal, SearchIsWithWhisparr: false);
 
-    // What the instance then holds is read by the browser's own re-read rather than claimed here.
     private static SceneActionResult Classified(WhisparrAnswer answered)
         => Refused(Refusal.OfWrite(answered));
 }

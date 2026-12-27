@@ -12,15 +12,10 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>Offers every scene of the library to Whisparr and links its files.</summary>
-/// <remarks>
-/// What is kept about a scene is its place in a count. The rows of the library read are held until the
-/// sync ends. <see cref="LibrarySceneIdentityPort"/> says why.
-/// <para>
-/// Whether Whisparr has a scene already is its own answer for that scene, so a second sync adds nothing
-/// twice. A refusal never ends the sync.
-/// </para>
-/// </remarks>
+/// <summary>
+/// Offers every scene of the library to Whisparr and links its files. The rows of the library read
+/// are held until the sync ends, for the reason <see cref="LibrarySceneIdentityPort"/> gives.
+/// </summary>
 internal sealed class SyncLibraryWalk(
     LibrarySceneIdentityPort library,
     SceneTreeLinking scenes,
@@ -30,8 +25,8 @@ internal sealed class SyncLibraryWalk(
     internal async Task<SyncLibraryRun> RunAsync(
         SyncLibraryAim aim, IJobProgress progress, CancellationToken ct)
     {
-        // Without the root folders nothing is linked, because an import made without comparing them can
-        // copy the files. The scenes are still added.
+        // Without the root folders nothing is linked, because an import made without comparing them
+        // can copy the files. The scenes are still added.
         var instanceRoots = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
         var pass = new LinkPass(aim.Target, instanceRoots ?? [], new LinkTally());
         if (instanceRoots is null)
@@ -64,11 +59,11 @@ internal sealed class SyncLibraryWalk(
     }
 
     // Cove wants this order: the number of units, the units, and the summary last. It works out no
-    // fraction for a job that declares zero, so an empty library declares nothing. It keeps the state of a
-    // unit until the unit is disposed.
+    // fraction for a job that declares zero, so an empty library declares nothing. It keeps the
+    // state of a unit until the unit is disposed.
     //
-    // The library is read twice, to count and to offer. One stream answers both, because some of its rules
-    // are applied after the query, and a count in the database would differ.
+    // The library is read twice, to count and to offer. One stream answers both, because some of
+    // its rules are applied after the query, and a count in the database would differ.
     private async Task OfferEachAsync(Walked walked, IJobProgress progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -113,16 +108,16 @@ internal sealed class SyncLibraryWalk(
         }
     }
 
-    // Whisparr downloads a monitored scene that has no file. A scene with no folder for its links gets
-    // none in this run, so a later sync monitors it.
+    // Whisparr downloads a monitored scene that has no file. A scene with no folder for its links
+    // gets none in this run, so a later sync monitors it.
     private static bool WouldDownloadAFileTheLibraryHas(
         LibrarySceneInFolder scene, SceneInTree placed, SyncRegistration answered)
         => scene.Folder is not null
             && placed.Addressed is null
             && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
-    // The library paths Whisparr reaches come first, so a library it reaches only in part still links
-    // something early.
+    // The library paths Whisparr reaches come first, so a library it reaches only in part still
+    // links something early.
     private IAsyncEnumerable<LibrarySceneInFolder> Scenes(SyncLibraryAim aim, CancellationToken ct)
         => library.SceneIdentitiesByFolder(aim.Target.Source, aim.RootOrder, within: null, ct);
 
@@ -142,8 +137,8 @@ internal sealed class SyncLibraryWalk(
         var answered = await OwnedSceneOffer.OfferAsync(
             pass.Whisparr, aim.RunWide, remoteId, placed.Placement, ct).ConfigureAwait(false);
 
-        // A scene with no folder of its own gets its file from a later sync. Whisparr deletes its record of
-        // a file when the folder it is told to use holds none.
+        // A scene with no folder of its own gets its file from a later sync. Whisparr deletes its
+        // record of a file when the folder it is told to use holds none.
         if (placed.Addressed is not { HoldsALink: true } addressed)
         {
             return answered;
@@ -154,7 +149,8 @@ internal sealed class SyncLibraryWalk(
             answered = await MovedAsync(pass, remoteId, answered, addressed, ct).ConfigureAwait(false);
         }
 
-        // An entry that did not move can still be at another folder, so it gets no file from this one.
+        // An entry that did not move can still be at another folder, so it gets no file from this
+        // one.
         if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
             && EntryToAttachTo(answered) is { } entityId)
         {
@@ -165,9 +161,9 @@ internal sealed class SyncLibraryWalk(
         return answered;
     }
 
-    // Where the add's own refusal said that Whisparr has the scene, one read answers the folder it is
-    // recorded at. A move that did not happen is a failure of the scene: Whisparr has it where none of its
-    // files are, until a later sync moves it.
+    // Where the add's own refusal said that Whisparr has the scene, one read answers the folder it
+    // is recorded at. A move that did not happen is a failure of the scene: Whisparr has it where
+    // none of its files are, until a later sync moves it.
     private async Task<SyncRegistration> MovedAsync(
         LinkPass pass,
         string remoteId,
@@ -209,8 +205,7 @@ internal sealed class SyncLibraryWalk(
         };
     }
 
-    // The entry that a scene's files go to, by Whisparr's own number for it. A scene Whisparr had already
-    // is named by its row, and only where that row records no file.
+    // A scene Whisparr had already is named by its row, and only where that row records no file.
     private static int? EntryToAttachTo(SyncRegistration answered)
         => answered switch
         {
@@ -230,7 +225,6 @@ internal sealed class SyncLibraryWalk(
         };
     }
 
-    // What one walk has done so far.
     private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, bool Links)
     {
         internal RegistrationTally Scenes { get; } = new();
