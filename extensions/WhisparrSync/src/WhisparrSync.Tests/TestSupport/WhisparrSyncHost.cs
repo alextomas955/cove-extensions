@@ -73,6 +73,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         services.AddScoped<IScanService>(_ => Scans);
         services.AddScoped<IMetadataServerService>(_ => Metadata);
         Cove = services.BuildServiceProvider();
+        Jobs.Asking = Cove.GetRequiredService<ICurrentPrincipalAccessor>();
 
         _overlay = new ExtensionServiceOverlay(Cove, [.. services], null);
         var context = new ExtensionContext

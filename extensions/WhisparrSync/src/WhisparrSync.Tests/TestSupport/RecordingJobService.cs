@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -12,10 +13,14 @@ public sealed record EnqueuedJob(
 internal sealed class RecordingJobService : IJobService
 {
     private readonly Dictionary<string, JobInfo> _jobs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JobOwner?> _owners = new(StringComparer.Ordinal);
     private readonly List<string> _enqueuedIds = [];
     private int _minted;
 
     public List<EnqueuedJob> Enqueued { get; } = [];
+
+    // Who is asking when a job is enqueued. Cove records that person as the owner of the job.
+    public ICurrentPrincipalAccessor? Asking { get; set; }
 
     // Runs once, before the next job is listed.
     public Action? OnEnqueue { get; set; }
@@ -34,6 +39,7 @@ internal sealed class RecordingJobService : IJobService
         Enqueued.Add(new EnqueuedJob(type, description, exclusive, work));
         _enqueuedIds.Add(jobId);
         _jobs[jobId] = Holding(jobId, type);
+        _owners[jobId] = JobOwner.FromPrincipal(Asking?.Current);
         return jobId;
     }
 
@@ -94,6 +100,9 @@ internal sealed class RecordingJobService : IJobService
     public bool ReorderQueued(string jobId, string? beforeJobId) => false;
 
     public JobInfo? GetJob(string jobId) => _jobs.GetValueOrDefault(jobId);
+
+    public JobInfo? GetJobFor(JobOwner? owner, string jobId, bool includeAll)
+        => includeAll || (owner is not null && _owners.GetValueOrDefault(jobId) == owner) ? GetJob(jobId) : null;
 
     public IReadOnlyList<JobInfo> GetAllJobs() => [.. _jobs.Values];
 
