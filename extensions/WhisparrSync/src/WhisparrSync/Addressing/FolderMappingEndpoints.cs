@@ -15,7 +15,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>How Cove's folders and Whisparr's agree, and the folder a person names for one that does not.</summary>
 internal static class FolderMappingEndpoints
 {
     private const string Route = "/addressing/folder-mappings";
@@ -39,10 +38,8 @@ internal static class FolderMappingEndpoints
             services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
             .ConfigureAwait(false));
 
-    // A typed mapping is stored only where the probe found the library's own sample file at the
-    // size the library holds. A path taken on trust would attach the wrong file to a scene with
-    // nothing downstream to reveal it. A save that resolved also clears that root's stored
-    // refusal, so the next run does not report a refusal that no longer holds.
+    // A path is stored only where the probe found the library's own sample file at its size. One
+    // taken on trust would attach the wrong file to a scene, and nothing later would show it.
     private static async Task<Ok<FolderMappingSaveResult>>
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
@@ -54,16 +51,16 @@ internal static class FolderMappingEndpoints
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
-        // removed.
+        // Before the library path check, so that a mapping whose path was taken out of Cove can
+        // still be removed.
         if (string.IsNullOrWhiteSpace(request.InstancePath))
         {
             await StoreAsync(request.CoveRoot, mapping: null).ConfigureAwait(false);
             return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Removed, Refusal: null));
         }
 
-        // The host's own spelling of the root, not the caller's: what is stored has to key the same
-        // way the sample-file read and the folder loop key it.
+        // Cove's own spelling of the root, because the sample-file read and the folder loop key on
+        // it.
         if (libraryRoots.Read().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
@@ -84,8 +81,6 @@ internal static class FolderMappingEndpoints
                 new FolderMappingSaveResult(FolderMappingSaveOutcome.Refused, addressed.Refusal));
         }
 
-        // The spelling the probe verified rather than the one that was typed, so what is stored is
-        // what the instance answered to.
         await StoreAsync(coveRoot, agreed).ConfigureAwait(false);
 
         return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Stored, Refusal: null));

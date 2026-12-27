@@ -3,8 +3,7 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
 
-// The sentence a run ends on where a refusal kept it from its work. A route answers the refusal
-// itself and the browser words it; a run has only its one line.
+// The sentence a run ends on. The browser words the refusal of a route.
 internal static class RunRefusal
 {
     internal const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
@@ -15,7 +14,7 @@ internal static class RunRefusal
 
     internal const string ReasonIsInItsLog = "The reason is in Whisparr's System → Log Files.";
 
-    // The heading in the settings under which the path of a Cove folder in Whisparr is entered.
+    // The heading in the settings under which the user enters the path.
     private const string LibraryPathsCard = "Library paths";
 
     internal static string SentenceFor(Refusal refusal)

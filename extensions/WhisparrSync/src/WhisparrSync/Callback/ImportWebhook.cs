@@ -5,15 +5,13 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Callback;
 
-/// <summary>What one registration attempt turned out to be, read back off the instance.</summary>
+/// <summary>
+/// What one registration came to. The status is what the last read of Whisparr's list found, also
+/// after a refused write, because a refused update leaves the earlier webhook delivering.
+/// </summary>
 /// <remarks>
-/// The status is what the last read of the list found, after a refused write too: a refused update
-/// leaves the earlier webhook in place and still delivering. An accepted write says only that the
-/// request was well formed, not that the notification now points anywhere.
-/// <para>
-/// <c>Tests</c> holds why the instance did not reach each address offered, in the order offered, up to
-/// and including the first it reached, which is null. When no test passed, nothing was written.
-/// </para>
+/// <c>Tests</c> holds why Whisparr did not reach each address, in the order offered, up to and
+/// including the first it reached, which is null. When no test passed, nothing was written.
 /// </remarks>
 internal sealed record WebhookRegistration(
     RegistrationStatus Status, string? StoredAddress, RegistrationRefusal? Refusal = null)
@@ -21,29 +19,25 @@ internal sealed record WebhookRegistration(
     public IReadOnlyList<string?> Tests { get; init; } = [];
 }
 
-/// <summary>Registers and reads back this extension's webhook on one Whisparr instance.</summary>
 internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportWebhook> log)
 {
-    // What a test that got no answer within the transport's bound reports, and a connection the
-    // instance found nothing at.
     private const string NoAnswer = "no answer";
 
     private const string ConnectionRefused = "the connection was refused";
 
     private const string NoReason = "Whisparr gave no reason";
 
-    // The prefixes the instance puts before the failure a webhook test met. They name the test, not
-    // the failure.
+    // The prefixes Whisparr puts before the failure of a webhook test. They name the test, not the
+    // failure.
     private static readonly string[] TestFailurePrefixes =
         ["Unable to send test message:", "Unable to post to webhook:"];
 
-    // Long enough for the instance's own failure line, short enough to read beside an address.
+    // Long enough for Whisparr's own failure line, short enough to read beside an address.
     private const int ReasonChars = 200;
 
-    // The instance tests every address offered, all at once, with the body the write would carry,
-    // and the first offered that it reached is created or updated in place. The tests run together
-    // because an address the instance cannot reach takes it longer than the transport's bound to give
-    // up on, so the whole call stays within one attempt bound beside the reads and the write.
+    // Whisparr tests every address at once, and the webhook is written with the first offered that
+    // it reached. At once, because an address it cannot reach can take it longer than one attempt's
+    // time limit.
     //
     // The secret travels in a request header the registration sets, never in the address.
     public async Task<WebhookRegistration> RegisterAsync(
@@ -60,7 +54,7 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
             return NothingSent(RegistrationRefusalKind.NoWebhookOffered);
         }
 
-        // Without the list, an entry already there would be missed and a second one created.
+        // Without the list, a webhook already there would be missed and a second one created.
         if (await ListAsync(instance, ct).ConfigureAwait(false) is not { } list)
         {
             return NothingSent(RegistrationRefusalKind.NotSent);
@@ -91,10 +85,8 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
         };
     }
 
-    // Whether the instance holds this extension's registration, as it answers now. An answer that is
-    // not a list settles nothing and is not an absent registration: a caller recording this reading
-    // would otherwise write "not registered" whenever the key was turned down or the route answered
-    // an error, which is the reading a registered instance least deserves.
+    // An answer that is not a list settles nothing. A caller that recorded it as not registered
+    // would do so whenever the key was turned down.
     public async Task<WebhookRegistration> ReadAsync(WhisparrInstance instance, CancellationToken ct)
         => await ListAsync(instance, ct).ConfigureAwait(false) is { } list
             ? Found(RegistrationIn(list))
@@ -108,8 +100,8 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
     private static WebhookRegistration NothingSent(RegistrationRefusalKind kind)
         => new(RegistrationStatus.NotCheckedYet, null, new RegistrationRefusal(kind, null, false));
 
-    // Null where the list confirms an accepted write. A refused update leaves the earlier entry, which
-    // can hold this same address beside an older secret, so the address alone settles nothing.
+    // Null where the list confirms an accepted write. A refused update leaves the earlier entry,
+    // which can hold this address beside an older secret, so the address alone settles nothing.
     private RegistrationRefusal? RefusalOf(
         WhisparrAnswer<string> written, WebhookRegistration readBack, string sent, string secret)
     {

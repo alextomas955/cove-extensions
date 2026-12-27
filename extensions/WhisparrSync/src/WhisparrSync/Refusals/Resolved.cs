@@ -2,7 +2,7 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
 
-// What was asked for, or why there is none. Exactly one of the two is stated.
+// Exactly one of the two is stated.
 internal readonly record struct Resolved<T>(T? Value, Refusal Refusal)
 {
     public static implicit operator Resolved<T>(T value) => new(value, RefusalKind.None);

@@ -3,16 +3,11 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
 
-/// <summary>How the unit of one item of a selection ends, by what acting on the item answered.</summary>
 internal static class RefusedUnit
 {
-    // Every member is named, so a refusal kind added without an arm throws rather than arriving
-    // under whichever outcome a fallthrough chose.
-    // A scene already in the asked-for state needed nothing, so it succeeded. Any other refusal taken
-    // before contacting the instance is a skip. Only an answer from the instance, or a request that
-    // produced none, is a failure. An instance that does not hold the entity is the one instance answer
-    // that is still a skip, because nothing was sent that failed. A change the instance did not report
-    // is a failure: the request was accepted, so the entity is not known to be monitored.
+    // A scene already in the state asked for succeeded. A refusal taken before anything was sent is
+    // a skip, and so is an entity Whisparr does not hold. An answer that turned the request down,
+    // or none, is a failure, and so is a change Whisparr accepted and did not report.
     internal static JobUnitOutcome OutcomeOf(RefusalKind refusal)
         => refusal switch
         {

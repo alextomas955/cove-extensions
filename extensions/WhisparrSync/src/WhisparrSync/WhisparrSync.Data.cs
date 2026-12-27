@@ -6,9 +6,8 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync;
 
-// The base class already declares the data-extension capability interface, so overriding these two
-// members is the whole contract. The host calls DefineMigrations repeatedly after clearing the list,
-// so it must stay deterministic and free of side effects.
+// Cove calls DefineMigrations repeatedly after clearing the list, so it must stay deterministic and
+// free of side effects.
 public sealed partial class WhisparrSync
 {
     public override void ConfigureModel(ModelBuilder modelBuilder)

@@ -3,14 +3,9 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
-// The output is one entry per Cove library root, each holding a reason and at most
-// OutboundRootRefusal.PathsTriedKept paths. The folders under a root are never counted here.
-// Entries are keyed through PathText.NormaliseRoot, so two spellings of one root that
-// differ only by a trailing separator are one entry.
 internal static class OutboundRefusalProjector
 {
-    // A root's entry is replaced, never added to: the reason and the paths are what the last run
-    // established, and an accumulated entry would report a reason that no longer holds.
+    // A root's entry is replaced, because the old reason may no longer hold.
     internal static List<OutboundRootRefusal> Fold(
         IReadOnlyList<OutboundRootRefusal> current, IReadOnlyList<FolderAddressRefusal> refused, bool byARun)
     {
@@ -28,8 +23,7 @@ internal static class OutboundRefusalProjector
         return [.. current.ExceptBy(replacing.Select(entry => entry.Root), entry => entry.Root), .. replacing];
     }
 
-    // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
-    // first, because a root has one place on the instance.
+    // A blank instanceRoot removes the mapping.
     internal static List<OutboundRootMapping> WithMapping(
         IReadOnlyList<OutboundRootMapping> current, string coveRoot, string? instanceRoot)
     {

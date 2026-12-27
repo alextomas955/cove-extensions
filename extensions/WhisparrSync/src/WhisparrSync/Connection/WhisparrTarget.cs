@@ -6,11 +6,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-// The Whisparr one request or one run acts on. SourceRead is the read of the metadata source that
-// Whisparr identifies scenes by, taken once when the target is resolved. Source is null where it named
-// none: a verb that needs an identity refuses rather than guessing a namespace.
-// PageAddress is where the Open in Whisparr links are built.
-// Unanswered counts the requests sent through this target that got no answer.
+// The Whisparr one request or one run acts on. Source is null where Whisparr named no metadata
+// source this extension reads, and an action that needs an identity then refuses. SourceRead is the
+// read it came from. PageAddress is where the Open in Whisparr links are built. Unanswered counts
+// the requests through this target that got no answer.
 internal sealed record WhisparrTarget(
     WhisparrInstance Instance,
     WhisparrAnswer<MetadataSource?> SourceRead,
@@ -20,17 +19,15 @@ internal sealed record WhisparrTarget(
 
     internal MetadataSource? Source => SourceRead.Value;
 
-    // The quality profile the reader chose in this Whisparr, as it was stored when the target was
-    // resolved. Null where none was chosen in it.
+    // The profile the user chose in this Whisparr, as stored when the target was resolved. Null
+    // where none was chosen in it.
     internal ChosenQualityProfile? ChosenProfile { get; init; }
 
     internal UnansweredRequests Unanswered { get; } = new();
 
-    // Why a verb refuses where Source is null.
     internal RefusalKind SourceRefusal
         => SourceRead.Taken ? RefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
 
-    // What a studio or performer of the library is known as in the source this Whisparr reads.
     internal async Task<Resolved<string>> IdentityOfAsync(
         EntityIdentityPort identities, WhisparrEntityKind kind, int coveId, CancellationToken ct)
         => Source is { } source
@@ -52,8 +49,8 @@ internal sealed record WhisparrTarget(
         return answer;
     }
 
-    // For a list of what the instance holds or excludes. One it refused to answer, or that cannot be
-    // read, stops a run as an answer that did not arrive does.
+    // For a list of what Whisparr holds or excludes. One it refused, or that cannot be read, stops
+    // a run as one that did not arrive does.
     internal WhisparrAnswer<T> CountedWhereRead<T>(WhisparrAnswer<T> answer)
     {
         if (answer.Value is null)
@@ -69,12 +66,11 @@ internal sealed record WhisparrTarget(
     }
 }
 
-/// <summary>How many requests in a row one connection sent that Whisparr gave no answer to.</summary>
-/// <remarks>
-/// One request with no answer can be a dropped connection. Several in a row with no answer between
-/// them is an instance that has stopped or is restarting, and a run that went on would send every
-/// item it has left to it and count each as failed. A run checks this before each item it starts.
-/// </remarks>
+/// <summary>
+/// How many requests in a row got no answer. One can be a dropped connection. Several are a
+/// Whisparr that stopped or is restarting, and a run that went on would count each item it has left
+/// as failed.
+/// </summary>
 internal sealed class UnansweredRequests
 {
     private const int StoppedAfter = 3;
@@ -85,9 +81,7 @@ internal sealed class UnansweredRequests
 
     internal void NotAnswered() => Interlocked.Increment(ref _inARow);
 
-    /// <exception cref="WhisparrStoppedAnsweringException">
-    /// The last requests in a row had no answer.
-    /// </exception>
+    /// <summary>Call it before each item a run starts.</summary>
     internal void ThrowIfStopped()
     {
         if (Volatile.Read(ref _inARow) >= StoppedAfter)
@@ -97,7 +91,6 @@ internal sealed class UnansweredRequests
     }
 }
 
-/// <summary>Whisparr gave no answer to several requests in a row, so a run sent it nothing more.</summary>
 internal sealed class WhisparrStoppedAnsweringException() : Exception(Reason)
 {
     internal const string Reason =

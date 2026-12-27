@@ -15,9 +15,8 @@ public sealed partial class WhisparrSync
 
     private const int MissingTabOrder = 150;
 
-    // Derived from the mapped route, so the endpoint the host calls and the endpoint this extension
-    // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
-    // {coveId} for the binding every entity route shares.
+    // Derived from the mapped route, so the two cannot differ. Cove fills in only {entityId}, and
+    // the mapped route names it {coveId}.
     private string MissingCountEndpointFor(string kind)
         => (Identity.RouteBase + MissingEndpoints.CountRoute)
             .Replace("{kind}", kind, StringComparison.Ordinal)
@@ -42,30 +41,21 @@ public sealed partial class WhisparrSync
     private const string SceneBatchHandlerName = "whisparrSceneBatch";
 
     /// <summary>
-    /// The surfaces the host mounts: a settings tab, a control in the studio and performer action
-    /// rows, a catalogue tab per entity page type, a scene tab on the video detail page, one
-    /// bulk action per selection bar, and a dashboard widget.
+    /// Every <c>componentName</c> and <c>handlerName</c> must equal the key in the bundle's
+    /// <c>defineExtension</c> map exactly. Where they differ, Cove renders or dispatches nothing,
+    /// with no error.
     /// </summary>
     /// <remarks>
-    /// Every <c>componentName</c> and <c>handlerName</c> must be byte-identical to the key in the
-    /// bundle's <c>defineExtension</c> map: the host resolves one to the other by exact string and
-    /// renders or dispatches nothing, with no error, when they differ.
+    /// The studio and performer controls are action-row slots, because Cove answers its
+    /// entity-action contribution point only for a video or an image.
     /// <para>
-    /// The action-row slot is the only position an extension can reach on either page. The host's
-    /// own entity-action contribution point answers with an empty list for anything but a video or an
-    /// image, so a control registered there would never render at all.
+    /// A bulk action is registered once per entity kind, because Cove allows one required
+    /// permission per action. Each declares a handler and no api endpoint, because the handler asks
+    /// for a verb and a scope before anything is sent.
     /// </para>
     /// <para>
-    /// A bulk action is registered once per entity kind rather than once carrying both types: the
-    /// host allows a single required permission per action and filters visibility by both the entity
-    /// type in context and that permission. Each declares a handler and no api endpoint, because the
-    /// handler asks for a verb and a scope before anything is sent.
-    /// </para>
-    /// <para>
-    /// The settings tab names the extension's own logo. No other contribution names an icon, so the
-    /// host draws the <c>default</c> icon of <c>extension.json</c>, Whisparr's letter, on each. A
-    /// host that does not read that field draws its own fallback, and draws the Missing tabs
-    /// without an icon.
+    /// No contribution but the settings tab names an icon, so Cove draws the <c>default</c> icon of
+    /// <c>extension.json</c> on each. A Cove that does not read that field draws its own fallback.
     /// </para>
     /// </remarks>
     public override UIManifest GetUIManifest()
@@ -88,11 +78,9 @@ public sealed partial class WhisparrSync
             .AddSlot("studio-card-footer", componentName: "WhisparrStudioCardBadge", order: 100)
             .AddSlot("studios-list-row", componentName: "WhisparrStudioLibraryRow", order: 100)
 
-            // One component for each page type: the host passes a tab component only the entity id and
-            // a navigate callback, so nothing it is given names the kind.
-            //
-            // Each countEndpoint bakes its own kind: the host substitutes the literal {entityId} and
-            // nothing else, so the kind cannot travel as a second placeholder.
+            // One component for each page type, because Cove passes a tab component only the entity
+            // id and a navigate callback, and nothing that names the kind. For the same reason each
+            // countEndpoint carries its own kind.
             .AddTab(
                 pageType: "studio",
                 key: MissingTabKey,
@@ -110,8 +98,8 @@ public sealed partial class WhisparrSync
                 handlerName: BulkHandlerName,
                 order: 100,
                 requiredPermission: Permissions.ExtensionsConfigure,
-                // The work reports into the host's own job drawer, so its queued-success alert would
-                // say the same thing twice.
+                // The work reports into Cove's job drawer, so its queued-success alert would say it
+                // twice.
                 suppressSuccessAlert: true)
 
             .AddSlot("videos-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
@@ -138,7 +126,8 @@ public sealed partial class WhisparrSync
             .AddSlot(
                 "performers-list-row", componentName: "WhisparrPerformerLibraryRow", order: 100)
 
-            // No countEndpoint, because the video detail page fetches no count for a contributed tab.
+            // No countEndpoint, because the video detail page fetches no count for a contributed
+            // tab.
             .AddTab(
                 pageType: "video",
                 key: SceneTabKey,
@@ -170,8 +159,8 @@ public sealed partial class WhisparrSync
                 requiredPermission: Permissions.ExtensionsConfigure,
                 suppressSuccessAlert: true)
 
-            // Gated on the tier of the two routes it reads, so a person who would see only
-            // refusals is not offered it.
+            // The permission of the two routes it reads, so an account that would see only refusals
+            // is not offered it.
             .AddDashboardWidget(
                 new UIDashboardWidgetContribution(
                     Id: "whisparr-status",

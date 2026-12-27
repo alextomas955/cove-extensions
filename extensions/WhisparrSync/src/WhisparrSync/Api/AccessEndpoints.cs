@@ -10,8 +10,8 @@ namespace WhisparrSync.Api;
 
 internal static class AccessEndpoints
 {
-    // The host serves an account's permissions and does not give an extension's UI its rule for matching
-    // a wildcard among them. So the server answers with the check Cove makes for the routes.
+    // Answered by the server, because Cove does not give an extension's UI its rule for matching a
+    // wildcard permission.
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/access", ReadAccess)

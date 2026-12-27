@@ -5,40 +5,30 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Which metadata source a connected instance identifies scenes by.</summary>
+/// <summary>Which metadata source the connected Whisparr identifies scenes by.</summary>
 /// <remarks>
-/// Every identity read and every provider catalogue follows this answer: a scene's foreign id is the
-/// identifier that one source issued, and an identifier from the other source matches nothing.
-/// <para>
-/// An answer the instance states as locked is held for the address, because the instance refuses to
-/// change a locked source. It is asked again only after <see cref="Forget"/>, which covers another
-/// instance taking over the address. An unlocked answer is used for the request that read it and
-/// asked again on the next one.
-/// </para>
+/// An answer Whisparr states as locked is held for the address, because Whisparr refuses to change
+/// a locked source. <see cref="Forget"/> covers another Whisparr at the same address. An unlocked
+/// answer is asked again on the next request.
 /// </remarks>
 internal sealed class MetadataSourcePort
 {
-    // Keyed by address. A binding is built only from the stored connection, so the set holds the
-    // addresses that connection has named.
     private readonly ConcurrentDictionary<string, MetadataSource> _locked =
         new(StringComparer.OrdinalIgnoreCase);
 
-    // The address whose last read got no answer, so an instance that stays down is logged at warning
-    // once and at debug on every read after. Cleared by any answer.
+    // The address whose last read got no answer, so a Whisparr that stays down is logged at warning
+    // once and at debug after that.
     private string? _unanswered;
 
-    /// <summary>Drops the held answer for <paramref name="binding"/>, so the next read asks.</summary>
     public void Forget(WhisparrBinding binding)
     {
         _locked.TryRemove(binding.Instance, out _);
     }
 
-    /// <summary>The source <paramref name="instance"/> reads, and whether it answered.</summary>
-    /// <remarks>
-    /// The source is null for an instance that did not answer, an answer that could not be read, and
-    /// a source this product does not read. A caller refuses on it rather than guessing a source,
-    /// because a guess would read every scene in the library as missing.
-    /// </remarks>
+    /// <summary>
+    /// Null where the source could not be read or is not one this extension reads. Refuse on null
+    /// and never guess, because a guess reads every scene in the library as missing.
+    /// </summary>
     public async Task<WhisparrAnswer<MetadataSource?>> ReadAsync(
         WhisparrInstance instance, CancellationToken ct)
     {

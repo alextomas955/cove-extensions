@@ -2,11 +2,10 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
 
-/// <summary>Why a run over a selection could not add some of it, each reason once.</summary>
-/// <remarks>
-/// The unit of each item carries only its own outcome and the line of the run only counts, so neither
-/// says what a person can do about it.
-/// </remarks>
+/// <summary>
+/// Why a run over a selection could not add some of it, each reason once, for the line the run ends
+/// on. The unit of each item carries only its outcome.
+/// </summary>
 internal sealed class NotAddedReasons
 {
     private readonly List<Refusal> _reasons = [];

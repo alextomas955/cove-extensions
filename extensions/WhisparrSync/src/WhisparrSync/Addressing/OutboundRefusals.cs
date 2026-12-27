@@ -6,12 +6,14 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>Stores the library paths that Whisparr has no known path for.</summary>
-/// <remarks>The settings page asks for the path of a library path that is stored here.</remarks>
+/// <summary>
+/// Stores the library paths that Whisparr has no known path for, for which the settings page then
+/// asks the user.
+/// </summary>
 internal sealed class OutboundRefusals(IExtensionServiceScopeFactory scopes)
 {
-    // refused is every library path that a root folder of the instance needs, and agreed every one whose
-    // place on the instance is known. One that an add or a job needed stays until it is among those.
+    // refused is every library path that a Whisparr root folder needs, and agreed every one whose
+    // place in Whisparr is known. One that an add or a job needed stays until it is among those.
     internal static Task ReplaceAsync(
         OptionsWriter options,
         IReadOnlyList<FolderAddressRefusal> refused,
@@ -30,9 +32,9 @@ internal sealed class OutboundRefusals(IExtensionServiceScopeFactory scopes)
             ct);
     }
 
-    // Adds refusals only: what is no longer needed is cleared by the next setup reading. Written outside
-    // the run's own cancellation and in a scope of its own, because what a run established about a root
-    // holds whether or not the run finished.
+    // Only adds: the next setup reading clears what is no longer needed. Written in a scope of its
+    // own and outside the run's cancellation, because what a run found out about a root holds
+    // whether or not the run finished.
     internal async Task RecordAsync(IReadOnlyList<FolderAddressRefusal> refused)
     {
         if (refused.Count == 0)

@@ -11,7 +11,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Callback;
 
-/// <summary>The routes that register the import webhook and say how it stands.</summary>
 internal static class CallbackEndpoints
 {
     private const string NotAFullAddress = "not a full address with http:// or https:// at the start";
@@ -29,8 +28,7 @@ internal static class CallbackEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }
 
-    // The answer reports what a re-read of the instance's notification list found, not what the write
-    // answered.
+    // The answer reports what a read of Whisparr's connections found after the write.
     private static async Task<Ok<CallbackView>> RegisterCallbackAsync(
         RegisterCallbackRequest request,
         HttpContext http,
@@ -43,10 +41,8 @@ internal static class CallbackEndpoints
 
         var before = await views.ReadAsync(http.Request, ct).ConfigureAwait(false);
 
-        // The address comes from the row that holds the key, so a registration cannot write this
-        // product's secret into the instance a save is moving away from. Refused here rather than by
-        // handing an empty pair on, so an unconfigured connection reaches nothing that could make a
-        // request.
+        // The address comes from the row that holds the key, so a registration cannot write the
+        // secret into a Whisparr that a save is moving away from.
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return TypedResults.Ok(before with

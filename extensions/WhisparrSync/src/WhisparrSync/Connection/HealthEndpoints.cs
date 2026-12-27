@@ -9,7 +9,6 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>The route that reads Whisparr's own health.</summary>
 internal static class HealthEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -19,8 +18,6 @@ internal static class HealthEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
-    // Nothing is cached: the instance re-runs its checks on its own schedule, and the page states
-    // what it reports at the moment of the read.
     private static async Task<Ok<WhisparrHealthView>> ReadHealthAsync(
         WhisparrTargets targets, CancellationToken ct)
     {

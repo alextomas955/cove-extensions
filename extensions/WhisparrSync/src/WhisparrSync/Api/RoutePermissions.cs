@@ -2,14 +2,12 @@ using Cove.Core.Auth;
 
 namespace WhisparrSync.Api;
 
-/// <summary>The two tiers of permission a route of this extension asks for.</summary>
-/// <remarks>
-/// Read tier where a route only reports what the library, the instance or the source already holds.
-/// Configure tier where it aims the stored credential outward, writes settings, or spends the reader's
-/// traffic and disk; no default Viewer or Member role holds it, which keeps the connection test away
-/// from a caller who could aim it at an internal address. Whether a route reaches one entity or a set
-/// does not lower the tier.
-/// </remarks>
+/// <summary>
+/// The read tier only reports what the library, Whisparr or the source already holds. The configure
+/// tier sends the stored API key, writes settings, or spends the user's traffic and disk. No
+/// default Viewer or Member role holds it, so such an account cannot aim the connection test at an
+/// internal address.
+/// </summary>
 internal static class RoutePermissions
 {
     internal static readonly string[] Read = [Permissions.VideosRead];
