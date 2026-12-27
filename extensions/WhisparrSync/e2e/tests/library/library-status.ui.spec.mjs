@@ -1,4 +1,5 @@
-// @ts-check Every read is answered here, so no Whisparr is started.
+// @ts-check
+// Every read is answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";

@@ -1,4 +1,5 @@
-// @ts-check What the Missing tab takes from the Cove page around it. Each page of scenes is
+// @ts-check
+// What the Missing tab takes from the Cove page around it. Each page of scenes is
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
