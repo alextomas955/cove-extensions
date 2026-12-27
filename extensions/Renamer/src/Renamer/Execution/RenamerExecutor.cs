@@ -19,7 +19,7 @@ public sealed class RenamerExecutor
 {
     private readonly IRenamerDataPort _port;
     private readonly IEventBus _eventBus;
-    private readonly IRevertJournal _journal;
+    private readonly CoveRevertJournal _journal;
     private readonly string _runId;
     private readonly CrossVolumeMover _cross;
 
@@ -29,7 +29,7 @@ public sealed class RenamerExecutor
     // The run id names the batch every journalled row belongs to. A row that names no batch can be
     // stored but never read back, so an undo would find nothing; the caller passes the run id it
     // opened the batch with.
-    public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, IRevertJournal journal, string runId,
+    public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
     {
         _port = port;

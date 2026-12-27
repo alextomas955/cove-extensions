@@ -89,7 +89,7 @@ share the names already given out, so two items that would get one name get diff
 - `CoveRenamerDataPort.cs`: the real `IRenamerDataPort`, on Cove's `DbContext`.
 - `KindEvents.cs`: tells the rest of Cove which kind of item changed.
 - `UndoReplayer.cs` and `UndoStopReason.cs`: put one page of files back, and say why a file stayed.
-- `IRevertJournal.cs` and `CoveRevertJournal.cs`: write and read the journal.
+- `CoveRevertJournal.cs` and `RevertRecords.cs`: write and read the journal, and the records it speaks in.
 - `RevertJournalStorage.cs`: the journal's tables and the migration that creates them.
 
 #### The journal

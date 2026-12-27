@@ -52,7 +52,7 @@ public sealed class CancelDuringSaveTests
         {
             var (plan, fileId) = await SeedMoveAsync(db, source.Root, destination.Root);
 
-            await RunCancelledAsync(db, new FakeRevertJournal(), plan, end);
+            await RunCancelledAsync(db, new CoveRevertJournal(db), plan, end);
 
             Assert.True(File.Exists(Path.Combine(source.Root, "a.mkv")));
             Assert.False(File.Exists(Path.Combine(destination.Root, "b.mkv")));
@@ -67,7 +67,7 @@ public sealed class CancelDuringSaveTests
     }
 
     // The run may end by throwing the cancel. What it leaves behind is what each case asserts.
-    private static async Task RunCancelledAsync(DbContext db, IRevertJournal journal, RenamerPlan plan, SaveEnd end)
+    private static async Task RunCancelledAsync(DbContext db, CoveRevertJournal journal, RenamerPlan plan, SaveEnd end)
     {
         using var run = new CancellationTokenSource();
         var executor = new RenamerExecutor(

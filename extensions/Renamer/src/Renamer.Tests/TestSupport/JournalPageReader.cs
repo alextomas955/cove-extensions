@@ -2,8 +2,8 @@ using Renamer.Execution;
 
 namespace Renamer.Tests.TestSupport;
 
-// Pages a whole batch out of an IRevertJournal into one list, for tests that assert over all of it
-// at once. It lives here and deliberately not on the port: a production read that returned all of a
+// Pages a whole batch out of a CoveRevertJournal into one list, for tests that assert over all of it
+// at once. It lives here and deliberately not on the journal: a production read that returned all of a
 // batch would tie memory to the batch size, while the fixtures here are small and this call site
 // can never reach production. It pages through the same public reads an undo uses, so a cursor bug
 // shows up here too.
@@ -17,7 +17,7 @@ public static class JournalPageReader
     // settled operation so its aggregate stays readable, which is a question about the aggregate
     // rather than about the rows.
     public static async Task<RevertBatch?> ReadWholeUndoTargetAsync(
-        IRevertJournal journal, int pageSize = TestPageSize, CancellationToken ct = default)
+        CoveRevertJournal journal, int pageSize = TestPageSize, CancellationToken ct = default)
     {
         var target = await journal.ReadUndoTargetAsync(ct);
         if (target is null)
@@ -26,7 +26,7 @@ public static class JournalPageReader
         }
 
         var batch = await journal.ReadNextBatchAsync(
-            target.Value.OperationId, IRevertJournal.FirstBatchTicks, IRevertJournal.FirstBatchRunId, ct);
+            target.Value.OperationId, CoveRevertJournal.FirstBatchTicks, CoveRevertJournal.FirstBatchRunId, ct);
         if (batch is null)
         {
             return null;
@@ -38,7 +38,7 @@ public static class JournalPageReader
 
     // Every row runId still holds, newest-first, across as many pages as it takes.
     public static async Task<IReadOnlyList<RevertRow>> ReadAllRowsAsync(
-        IRevertJournal journal, string runId, int pageSize = TestPageSize, CancellationToken ct = default)
+        CoveRevertJournal journal, string runId, int pageSize = TestPageSize, CancellationToken ct = default)
     {
         var all = new List<RevertRow>();
         long cursor = long.MaxValue;

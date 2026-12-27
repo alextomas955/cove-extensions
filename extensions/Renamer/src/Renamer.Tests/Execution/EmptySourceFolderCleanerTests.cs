@@ -153,7 +153,7 @@ public sealed class EmptySourceFolderCleanerTests
                 CovePaths = [new CovePath { Path = Path.Combine(dir.Root, libraryPath) }],
             };
             var executor = new RenamerExecutor(
-                new CoveRenamerDataPort(db, config), new CapturingEventBus(), new FakeRevertJournal(), RunId);
+                new CoveRenamerDataPort(db, config), new CapturingEventBus(), new CoveRevertJournal(db), RunId);
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions { RemoveEmptyFolder = true });
 
@@ -201,7 +201,7 @@ public sealed class EmptySourceFolderCleanerTests
             var (dstFolder, plan, fileId) = await SeedMoveOutOfSrcAsync(db, dir);
 
             var port = new CoveRenamerDataPort(db);
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var options = new RenamerOptions { RemoveEmptyFolder = true };
 
             await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
@@ -256,5 +256,5 @@ public sealed class EmptySourceFolderCleanerTests
     }
 
     private static RenamerExecutor NewExecutor(DbContext db) =>
-        new(new CoveRenamerDataPort(db), new CapturingEventBus(), new FakeRevertJournal(), RunId);
+        new(new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), RunId);
 }

@@ -45,8 +45,8 @@ public sealed class RevertOperationTests
         await SeedAsync(journal, "run-other", "op-other", RenamerFileKind.Video, rows: 1, Opened.AddMinutes(9));
 
         var walked = new List<RenamerFileKind>();
-        long ticks = IRevertJournal.FirstBatchTicks;
-        string runId = IRevertJournal.FirstBatchRunId;
+        long ticks = CoveRevertJournal.FirstBatchTicks;
+        string runId = CoveRevertJournal.FirstBatchRunId;
 
         // Nothing is retired between the reads, so every batch still holds every row it started with -
         // the state in which a visited-set-free walk would re-offer the same batch forever.
@@ -97,7 +97,7 @@ public sealed class RevertOperationTests
         Assert.Equal(2, summary.Value.OriginalCount);
 
         var batch = await journal.ReadNextBatchAsync(
-            "legacy", IRevertJournal.FirstBatchTicks, IRevertJournal.FirstBatchRunId);
+            "legacy", CoveRevertJournal.FirstBatchTicks, CoveRevertJournal.FirstBatchRunId);
         Assert.NotNull(batch);
         Assert.Equal("legacy", batch!.Value.RunId);
         Assert.Equal(2, (await journal.ReadBatchPageAsync("legacy", long.MaxValue, limit: 10)).Count);

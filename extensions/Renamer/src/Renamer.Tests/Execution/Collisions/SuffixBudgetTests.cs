@@ -45,7 +45,7 @@ public sealed class SuffixBudgetTests
 
             var bus = new CapturingEventBus();
             var executor = new RenamerExecutor(
-                new CoveRenamerDataPort(db), bus, new FakeRevertJournal(), "run-test");
+                new CoveRenamerDataPort(db), bus, new CoveRevertJournal(db), "run-test");
 
             var result = await executor.ExecuteAsync(
                 plan,

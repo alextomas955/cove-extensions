@@ -33,7 +33,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "two.mkv"), "2");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, video1, video2);
+            var batch = await RenameIntoOneBatchAsync(db, port, video1, video2);
 
             Assert.Equal(2, batch.Rows.Count);
 
@@ -65,7 +65,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "1");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, videoId);
+            var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
             // The folder's row now names another path, so the original folder exists on disk only.
             var folder = await db.Set<Folder>().SingleAsync(f => f.Id == folderId);
@@ -100,7 +100,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "two.mkv"), "2");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, video1, video2);
+            var batch = await RenameIntoOneBatchAsync(db, port, video1, video2);
 
             // Pre-occupy the old slot of "one.mkv" (video1) on disk so its reverse move must skip.
             File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "squatter");
@@ -141,7 +141,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, videoId);
+            var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
             string newFull = Path.Combine(dir.Root, "My Film.mkv");
             Assert.True(File.Exists(newFull));
@@ -179,7 +179,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "1");
             File.WriteAllText(Path.Combine(dir.Root, "two.mkv"), "2");
 
-            var batch = await RenameIntoOneBatchAsync(new CoveRenamerDataPort(db), video1, video2);
+            var batch = await RenameIntoOneBatchAsync(db, new CoveRenamerDataPort(db), video1, video2);
 
             // A row with no file on disk takes the second file's old name, so its save breaks the unique
             // index after the disk move. The newest row is undone first, so the first file comes after it.
@@ -213,7 +213,7 @@ public sealed class UndoReplayerTests
             var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
             File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, videoId);
+            var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
             Assert.Equal(1, (await new UndoReplayer(port, new CapturingEventBus()).RevertAsync(batch)).Undone);
             var again = await new UndoReplayer(port, new CapturingEventBus()).RevertAsync(batch);
@@ -275,7 +275,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, videoId);
+            var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
             string newFull = Path.Combine(dir.Root, "My Film.mkv");
             Assert.True(File.Exists(newFull));
@@ -312,7 +312,7 @@ public sealed class UndoReplayerTests
             File.WriteAllText(oldFull, "video-bytes");
 
             var port = new CoveRenamerDataPort(db);
-            var batch = await RenameIntoOneBatchAsync(port, videoId);
+            var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
             string newFull = Path.Combine(dir.Root, "My Film.mkv");
             Assert.True(VolumeClassifier.SameVolume(newFull, oldFull),
@@ -360,7 +360,7 @@ public sealed class UndoReplayerTests
                 await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
             File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "A-bytes");
 
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             await journal.BeginBatchAsync("run-test", "run-test", RenamerFileKind.Video, DateTime.UtcNow);
             await RenameAToBAsync(db, journal, videoId, fileA, folderPath);
 
@@ -402,7 +402,7 @@ public sealed class UndoReplayerTests
                 await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
             File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "A-bytes");
 
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             await journal.BeginBatchAsync("run-test", "run-test", RenamerFileKind.Video, DateTime.UtcNow);
             await RenameAToBAsync(db, journal, videoId, fileA, folderPath);
 
@@ -435,9 +435,9 @@ public sealed class UndoReplayerTests
     // the production path rather than a hand-built plan, so a row an undo acts on is a row a rename
     // wrote.
     private static async Task<RevertBatch> RenameIntoOneBatchAsync(
-        CoveRenamerDataPort port, params int[] entityIds)
+        DbContext db, CoveRenamerDataPort port, params int[] entityIds)
     {
-        var journal = new FakeRevertJournal();
+        var journal = new CoveRevertJournal(db);
         var options = new RenamerOptions { FilenameTemplate = "$title" };
 
         await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
@@ -455,7 +455,7 @@ public sealed class UndoReplayerTests
     }
 
     private static async Task RenameAToBAsync(
-        DbContext db, IRevertJournal journal, int videoId, int fileId, string folderPath)
+        DbContext db, CoveRevertJournal journal, int videoId, int fileId, string folderPath)
     {
         var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
         [

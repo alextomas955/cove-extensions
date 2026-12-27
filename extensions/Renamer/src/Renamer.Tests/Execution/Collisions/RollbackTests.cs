@@ -34,7 +34,7 @@ public sealed class RollbackTests
 
             var port = new CollisionBlindDataPort(db);
             var bus = new CapturingEventBus();
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(port, bus, journal, "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
@@ -43,7 +43,7 @@ public sealed class RollbackTests
             Assert.Equal(RenamerStatus.Failed, failedItem.Status);
             Assert.Contains("rolled back", failedItem.Reason);
             Assert.Empty(result.Renamed);
-            Assert.Empty(journal.Rows);
+            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
             Assert.Empty(bus.Published);
 
             Assert.True(File.Exists(oldA), "file must be rolled back to its old path");
@@ -88,7 +88,7 @@ public sealed class RollbackTests
             ]);
 
             var executor = new RenamerExecutor(
-                new CollisionBlindDataPort(db), new CapturingEventBus(), new FakeRevertJournal(), "run-test");
+                new CollisionBlindDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
@@ -132,7 +132,7 @@ public sealed class RollbackTests
             // does not match the on-disk destination, tripping the post-save assertion.
             var port = new MisreportingSaveDataPort(db);
             var bus = new CapturingEventBus();
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(port, bus, journal, "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
@@ -144,7 +144,7 @@ public sealed class RollbackTests
             Assert.DoesNotContain("NOT confirmed", failedItem.Reason);
             Assert.Empty(result.Renamed);
 
-            Assert.Empty(journal.Rows);
+            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
             Assert.Empty(bus.Published);
 
             Assert.True(File.Exists(oldA), "file must be rolled back to its old path");
@@ -182,10 +182,9 @@ public sealed class RollbackTests
                     RenamerStatus.Rename, "b.mkv", folderPath),
             ]);
 
-            var journal = new FakeRevertJournal
-            {
-                AppendThrow = new InvalidOperationException("journal write failed"),
-            };
+            // A disposed journal refuses the append.
+            var journal = new CoveRevertJournal(db);
+            await journal.DisposeAsync();
             var bus = new CapturingEventBus();
             var executor = new RenamerExecutor(
                 new CoveRenamerDataPort(db), bus, journal, "run-test");
@@ -197,7 +196,6 @@ public sealed class RollbackTests
             Assert.Equal(RenamerStatus.Rename, renamedItem.Status);
             Assert.NotNull(renamedItem.Reason);
             Assert.Contains("revert-log entry not written", renamedItem.Reason);
-            Assert.Contains("journal write failed", renamedItem.Reason);
 
             // The rename committed, so the host is still told to reindex it.
             Assert.Single(bus.Published);
@@ -238,7 +236,7 @@ public sealed class RollbackTests
                     RenamerStatus.Rename, "b.mkv", folderPath),
             ]);
 
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(
                 new ReoccupySlotThenMisreportDataPort(db, oldA), new CapturingEventBus(), journal,
                 "run-test");
@@ -248,7 +246,7 @@ public sealed class RollbackTests
             var failedItem = Assert.Single(result.Failed);
             Assert.Contains("did NOT return to its old path", failedItem.Reason);
             Assert.DoesNotContain("; rolled back", failedItem.Reason);
-            Assert.Empty(journal.Rows);
+            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
 
             Assert.True(File.Exists(newPath), "the rollback could not reclaim the old slot");
             var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
@@ -295,7 +293,7 @@ public sealed class RollbackTests
             // slot there makes the sidecar rollback warn while the primary's own slot stays free.
             var executor = new RenamerExecutor(
                 new ReoccupySlotThenMisreportDataPort(db, oldCaption), new CapturingEventBus(),
-                new FakeRevertJournal(), "run-test");
+                new CoveRevertJournal(db), "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
@@ -334,7 +332,7 @@ public sealed class RollbackTests
             ]);
 
             var bus = new CapturingEventBus { PublishThrow = new InvalidOperationException("bus is down") };
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(
                 new CoveRenamerDataPort(db), bus, journal, "run-test");
 
@@ -346,7 +344,7 @@ public sealed class RollbackTests
             Assert.DoesNotContain("revert-log entry not written", renamedItem.Reason);
 
             // The undo record is there, which is what the warning must not deny.
-            var row = Assert.Single(journal.Rows);
+            var row = Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
             Assert.Equal(fileA, row.FileId);
             Assert.Equal(folderPath + "/a.mkv", row.OldPath);
 

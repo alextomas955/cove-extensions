@@ -72,7 +72,7 @@ public sealed class DerivedTitleWriteTests
             };
             var port = new CoveRenamerDataPort(db);
             var planner = new RenamerPlanner(port);
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
 
             await journal.BeginBatchAsync("run-test", "run-test", RenamerFileKind.Video, DateTime.UtcNow);
             var forward = await new RenamerExecutor(

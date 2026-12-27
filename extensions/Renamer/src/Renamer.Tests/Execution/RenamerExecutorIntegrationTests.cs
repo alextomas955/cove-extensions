@@ -28,7 +28,7 @@ public sealed class RenamerExecutorIntegrationTests
 
             var port = new CoveRenamerDataPort(db);
             var bus = new CapturingEventBus();
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
 
             // The cross mover's post-copy seam fires only if its copy path runs, so it stays false while
             // an in-folder rename takes the atomic same-volume move.
@@ -59,7 +59,7 @@ public sealed class RenamerExecutorIntegrationTests
             Assert.Equal(RenamerStatus.Rename, renamedItem.Status);
             Assert.Empty(result.Failed);
             Assert.Empty(result.Skipped);
-            var revert = Assert.Single(journal.Rows);
+            var revert = Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
             Assert.Equal(fileId, revert.FileId);
             Assert.Equal(folderPath + "/raw clip.mkv", revert.OldPath);
 
@@ -96,7 +96,7 @@ public sealed class RenamerExecutorIntegrationTests
                 .PlanAsync(RenamerFileKind.Video, videoId, options, default);
 
             var executor = new RenamerExecutor(
-                new CancelOnSaveDataPort(db), new CapturingEventBus(), new FakeRevertJournal(), "run-test");
+                new CancelOnSaveDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
 
             await Assert.ThrowsAsync<OperationCanceledException>(() => executor.ExecuteAsync(plan, options));
 
@@ -127,7 +127,7 @@ public sealed class RenamerExecutorIntegrationTests
 
             var port = new CoveRenamerDataPort(db);
             var bus = new CapturingEventBus();
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(port, bus, journal, "run-test");
 
             var options = new RenamerOptions { FilenameTemplate = "$title" };
@@ -141,7 +141,7 @@ public sealed class RenamerExecutorIntegrationTests
 
             Assert.Empty(result.Renamed);
             Assert.Empty(result.Failed);
-            Assert.Empty(journal.Rows);
+            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
             Assert.Empty(bus.Published);
         }
         finally
@@ -175,7 +175,7 @@ public sealed class RenamerExecutorIntegrationTests
 
             var port = new CoveRenamerDataPort(db);
             var bus = new CapturingEventBus();
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             // Inject a real CrossVolumeMover (the production mover) so the cross branch runs end-to-end.
             var executor = new RenamerExecutor(port, bus, journal, "run-test", new CrossVolumeMover());
 
@@ -197,7 +197,7 @@ public sealed class RenamerExecutorIntegrationTests
             Assert.Equal(RenamerStatus.Move, movedItem.Status);
             Assert.Empty(result.Failed);
             Assert.Empty(result.Skipped);
-            Assert.Single(journal.Rows);
+            Assert.Single(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
 
             var (basename, path) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
             Assert.Equal("My Film.mkv", basename);
@@ -253,7 +253,7 @@ public sealed class RenamerExecutorIntegrationTests
                     RenamerStatus.Move, "taken.mkv", dstFolder),
             ]);
 
-            var journal = new FakeRevertJournal();
+            var journal = new CoveRevertJournal(db);
             var executor = new RenamerExecutor(
                 new CollisionBlindDataPort(db), new CapturingEventBus(), journal, "run-test",
                 new CrossVolumeMover());
@@ -264,7 +264,7 @@ public sealed class RenamerExecutorIntegrationTests
             Assert.Equal(RenamerStatus.Failed, failedItem.Status);
             Assert.Contains("rolled back", failedItem.Reason);
             Assert.Empty(result.Renamed);
-            Assert.Empty(journal.Rows);
+            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
 
             Assert.True(File.Exists(oldA), "cross rollback must copy the file back to its old path");
             Assert.Equal("A-bytes", File.ReadAllText(oldA));
@@ -315,7 +315,7 @@ public sealed class RenamerExecutorIntegrationTests
             // its target taken and warns, and then throws.
             var port = new ReoccupyOldSlotThenThrowDataPort(db, oldA);
             var executor = new RenamerExecutor(
-                port, new CapturingEventBus(), new FakeRevertJournal(), "run-test",
+                port, new CapturingEventBus(), new CoveRevertJournal(db), "run-test",
                 new CrossVolumeMover());
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
@@ -372,7 +372,7 @@ public sealed class RenamerExecutorIntegrationTests
             var port = new CoveRenamerDataPort(db);
             var planner = new RenamerPlanner(port);
             var executor = new RenamerExecutor(
-                port, new CapturingEventBus(), new FakeRevertJournal(), "run-test");
+                port, new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
 
             foreach (int id in new[] { titlelessId, titledId })
             {
@@ -427,7 +427,7 @@ public sealed class RenamerExecutorIntegrationTests
             ]);
 
             var executor = new RenamerExecutor(
-                new CollisionBlindDataPort(db), new CapturingEventBus(), new FakeRevertJournal(),
+                new CollisionBlindDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db),
                 "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());

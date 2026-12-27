@@ -44,7 +44,7 @@ public sealed class MoveOutcomeReportingTests
             var cross = new CrossVolumeMover(
                 (inFlight, ct) => File.WriteAllTextAsync(inFlight, "corrupted", ct));
             var executor = new RenamerExecutor(
-                new CoveRenamerDataPort(db), new CapturingEventBus(), new FakeRevertJournal(),
+                new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db),
                 "run-test", cross);
 
             var plan = new RenamerPlan(0, RenamerFileKind.Video,

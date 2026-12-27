@@ -34,7 +34,7 @@ public sealed class CaseOnlyRenameTests
 
             var port = new CoveRenamerDataPort(db);
             var bus = new CapturingEventBus();
-            var executor = new RenamerExecutor(port, bus, new FakeRevertJournal(), "run-test");
+            var executor = new RenamerExecutor(port, bus, new CoveRevertJournal(db), "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
@@ -115,7 +115,7 @@ public sealed class CaseOnlyRenameTests
             ]);
 
             var executor = new RenamerExecutor(
-                new CoveRenamerDataPort(db), new CapturingEventBus(), new FakeRevertJournal(), "run-test");
+                new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
 
             var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 

@@ -50,7 +50,7 @@ public sealed partial class Renamer
         // Read before the per-kind gate: a settled operation answers "nothing to undo" for any caller
         // holding any kind's write permission, and a 403 here would disclose which kinds it renamed.
         var batch = await journal.ReadNextBatchAsync(
-            operationId, IRevertJournal.FirstBatchTicks, IRevertJournal.FirstBatchRunId, ct);
+            operationId, CoveRevertJournal.FirstBatchTicks, CoveRevertJournal.FirstBatchRunId, ct);
         if (batch is null)
         {
             return TypedResults.Ok(new UndoRunAccumulator().ToResult());
