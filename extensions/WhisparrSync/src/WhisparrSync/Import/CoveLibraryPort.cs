@@ -75,8 +75,6 @@ internal sealed class CoveLibraryPort(
     /// <returns>Null where the host would not take the file.</returns>
     public async Task<LibraryImport?> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
         IReadOnlyList<int> heldBefore = videoId is null
             ? []
             : await db.Set<VideoFile>()
@@ -225,16 +223,12 @@ internal sealed class CoveLibraryPort(
     /// claims it, because those are different states and the caller has to act differently on each.
     /// </returns>
     public async Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        return await db.Set<VideoFile>()
+        => await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(IsAt(path))
             .Select(file => new HeldFile(file.Id, file.VideoId))
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
-    }
 
     // The instance can spell a folder in another case than the library does. Where the platform's file
     // names ignore case, both spellings are one file. The host indexes the upper-cased path.

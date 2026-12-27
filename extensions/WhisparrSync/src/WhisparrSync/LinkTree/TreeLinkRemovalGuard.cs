@@ -69,16 +69,12 @@ internal static class TreeLinkRemovalGuard
     /// read there. The caller decides only after the run read the library to the end.
     /// <paramref name="now"/> is the run's own clock reading, taken once for the folder.
     /// </remarks>
-    /// <exception cref="ArgumentException">Either path argument is blank.</exception>
     internal static TreeNameKept? Decide(
         string entityFolder,
         string namePath,
         ProbedLink? read,
         DateTimeOffset now)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(entityFolder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(namePath);
-
         if (NameDirectlyIn(entityFolder, namePath) is not { } name)
         {
             return TreeNameKept.OutsideTheEntityFolder;
@@ -115,18 +111,12 @@ internal static class TreeLinkRemovalGuard
     /// Three names are that link, this one and the library's own. With two, both paths can lead to one
     /// folder, and the name would be the link itself.
     /// </remarks>
-    /// <exception cref="ArgumentException">Either path argument is blank.</exception>
     internal static bool IsLeftBehind(
         string oldFolder, string namePath, ProbedLink? read, IReadOnlySet<FileIdentity> linkedNow)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(oldFolder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(namePath);
-
-        return NameDirectlyIn(oldFolder, namePath) is { } name
+        => NameDirectlyIn(oldFolder, namePath) is { } name
             && read is { Names: > 2 } file
             && TreePathGuard.IsComposedName(name, file.Identity)
             && linkedNow.Contains(file.Identity);
-    }
 
     // The scene's folder itself, the tree root above it, another scene's folder and anything nested
     // below this one all answer null. A name is one segment directly inside the folder and nothing

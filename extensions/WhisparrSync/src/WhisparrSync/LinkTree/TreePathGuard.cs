@@ -48,13 +48,8 @@ internal static class TreePathGuard
 
     /// <summary>Where the tree sits under <paramref name="coveRoot"/>.</summary>
     /// <remarks>Null where the composition would leave the library root.</remarks>
-    /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
     public static string? TreeRootUnder(string coveRoot)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-
-        return PathText.CandidateUnder(coveRoot, TreeFolder);
-    }
+        => PathText.CandidateUnder(coveRoot, TreeFolder);
 
     /// <summary>Where the scene <paramref name="remoteId"/> names keeps its links.</summary>
     /// <remarks>
@@ -64,28 +59,16 @@ internal static class TreePathGuard
     /// not: scenes sharing one would attach each other's files. Null where the composition would
     /// leave the tree.
     /// </remarks>
-    /// <exception cref="ArgumentException">Either argument is blank.</exception>
     public static string? EntityFolderIn(string treeRoot, string remoteId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
-        ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-
-        return PathText.CandidateUnder(treeRoot, FolderNameFor(remoteId));
-    }
+        => PathText.CandidateUnder(treeRoot, FolderNameFor(remoteId));
 
     /// <summary>What the link to <paramref name="libraryFilePath"/> is called in <paramref name="entityFolder"/>.</summary>
     /// <remarks>Null where the composition would leave the folder.</remarks>
-    /// <exception cref="ArgumentException">Either path argument is blank.</exception>
     public static string? LinkPathIn(
         string entityFolder, FileIdentity identity, string libraryFilePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(entityFolder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(libraryFilePath);
-
-        return PathText.CandidateUnder(
+        => PathText.CandidateUnder(
             entityFolder,
             Spelled(identity) + Path.GetExtension(PathText.Normalize(libraryFilePath)));
-    }
 
     /// <summary>
     /// <paramref name="name"/> with the spelling of <paramref name="identity"/> added before its
@@ -95,11 +78,8 @@ internal static class TreePathGuard
     /// The same file always gets the same name, so a second delivery of one file finds its own
     /// bytes there. The name keeps the reader's name in front, so it is never a composed name.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is blank.</exception>
     public static string NameBesideAnother(string name, FileIdentity identity)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
         var extension = Path.GetExtension(name);
         return name[..^extension.Length] + " (" + Spelled(identity) + ")" + extension;
     }
@@ -114,11 +94,8 @@ internal static class TreePathGuard
     /// restart, so a link made before it spells a volume its file no longer reports.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is blank.</exception>
     public static bool IsComposedName(string name, FileIdentity identity)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
         var extension = Path.GetExtension(name);
         var spelled = name[..^extension.Length];
         var divider = spelled.IndexOf('-', StringComparison.Ordinal);
@@ -135,19 +112,11 @@ internal static class TreePathGuard
     /// so a library folder merely named like one is not a tree, and a root nested inside another
     /// keeps a tree of its own that the outer root's is not a prefix of.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is blank.</exception>
     public static string? RootOfTreeHolding(string path, IReadOnlyList<string> coveRoots)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        return coveRoots
-            .Where(root => !string.IsNullOrWhiteSpace(root))
-            .FirstOrDefault(root => TreeRootUnder(root) is { } tree
-                && PathText.TailBelow(path, tree) is not null);
-    }
+        => coveRoots.FirstOrDefault(root => TreeRootUnder(root) is { } tree
+            && PathText.TailBelow(path, tree) is not null);
 
     /// <summary>Whether <paramref name="path"/> sits inside a tree under one of <paramref name="coveRoots"/>.</summary>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is blank.</exception>
     public static bool IsInsideATree(string path, IReadOnlyList<string> coveRoots)
         => RootOfTreeHolding(path, coveRoots) is not null;
 
@@ -165,13 +134,8 @@ internal static class TreePathGuard
 
     /// <summary>Where the file keeping the host's own scan out of <paramref name="treeRoot"/> sits.</summary>
     /// <remarks>Null where the composition would leave the tree.</remarks>
-    /// <exception cref="ArgumentException"><paramref name="treeRoot"/> is blank.</exception>
     public static string? IgnoreFileIn(string treeRoot)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
-
-        return PathText.CandidateUnder(treeRoot, IgnoreFileName);
-    }
+        => PathText.CandidateUnder(treeRoot, IgnoreFileName);
 
     // A file number means nothing without the volume it is on, so both halves are spelled.
     private static string Spelled(FileIdentity identity)

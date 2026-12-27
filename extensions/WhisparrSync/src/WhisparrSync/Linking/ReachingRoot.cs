@@ -22,8 +22,6 @@ internal static class ReachingRoot
     internal static string? From(
         string instanceFolder, IReadOnlyList<OfferedRootFolder> instanceRoots)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
-
         List<OfferedRootFolder> nearest = [];
         var shared = 1;
         foreach (var root in instanceRoots)
