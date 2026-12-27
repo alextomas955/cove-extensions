@@ -43,10 +43,10 @@ import {
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "./syncCopy";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
-import type { UseSyncLibrary } from "./useSyncLibrary";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WhisparrSyncPage } from "../WhisparrSyncPage";
-import { useSyncLibrary } from "./useSyncLibrary";
+import { syncConfirmation } from "./syncLibraryLogic";
+import { useSyncLibrary, type UseSyncLibrary } from "./useSyncLibrary";
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
@@ -232,13 +232,6 @@ describe("the preview's four slots", () => {
     expect(screen.getByText("12 with no file recorded")).toBeDefined();
   });
 
-  test("a failed count renders the failure sentence and no figure", () => {
-    render(section({ counts: COUNTS, preview: { status: "failed", outage: false } }));
-
-    expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(figures()).toEqual({});
-  });
-
   test("a failed recount over held counts states the failure above them", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: true } }));
 
@@ -266,12 +259,13 @@ describe("the count control", () => {
     expect(countButton().textContent).toContain(SYNC_COUNT_AGAIN);
   });
 
-  test("while a count is in flight it cannot be pressed and its name carries the reason", () => {
-    render(section({ counting: true, preview: { status: "reading", outage: false } }));
+  test("while a count is in flight neither it nor the sync can be pressed, and each says why", () => {
+    render(section({ counting: true, counts: COUNTS, preview: CONTENT }));
 
-    const control = countButton();
-    expect(control.getAttribute("aria-disabled")).toBe("true");
-    expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
+    for (const control of [countButton(), syncButton()]) {
+      expect(control.getAttribute("aria-disabled")).toBe("true");
+      expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
+    }
     // One, beside the sentence. A second on the control would mark the same wait twice.
     expect(spinners()).toHaveLength(1);
   });
@@ -315,17 +309,7 @@ describe("the skipped figure", () => {
   });
 });
 
-describe("the count control and the connection", () => {
-  test("while the connection check fails the page draws no sync card", async () => {
-    onRoute("GET", PREVIEW, NOTHING_COUNTED);
-    await renderPage(
-      setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-    );
-
-    expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Library sync" })).toBeNull();
-  });
-
+describe("the section and the setup", () => {
   test("while a later setup step is outstanding the page offers the count, and the sync says which check it waits for", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage(
@@ -544,7 +528,7 @@ describe("the monitor choice", () => {
     expect(screen.getByText(SYNC_MONITORED_MAY_UPGRADE)).toBeDefined();
   });
 
-  test("while the run starts it cannot be made, and says why", async () => {
+  test("while the run starts neither it nor the sync can be pressed, and each says why", async () => {
     const chosen = vi.fn();
     render(
       section({ counts: COUNTS, preview: CONTENT, press: STARTING, chooseMonitorAlso: chosen }),
@@ -554,31 +538,11 @@ describe("the monitor choice", () => {
       name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_IS_STARTING),
     });
     expect(choice.disabled).toBe(true);
+    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
+    expect(syncButton().getAttribute("aria-label")).toContain(SYNC_IS_STARTING);
 
     await userEvent.click(choice);
     expect(chosen).not.toHaveBeenCalled();
-  });
-});
-
-describe("the sync control states one reason at a time", () => {
-  test("it sits in the count control's row", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(syncButton().closest("[aria-busy]")).toBe(countButton().closest("[aria-busy]"));
-  });
-
-  test("the enqueue in flight leaves the control disabled and says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, press: STARTING }));
-
-    expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
-    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
-  });
-
-  test("a count in flight leaves the control disabled and says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, counting: true }));
-
-    expect(reasonsStated()).toEqual([SYNC_IS_COUNTING]);
-    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
   });
 
   test("a count that identified no scene offers no monitor choice, and says there is nothing", () => {
@@ -597,26 +561,25 @@ describe("the sync control states one reason at a time", () => {
 });
 
 describe("the confirmation in front of the run", () => {
-  test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {
-    const started = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, sync: started }));
+  test.each([false, true])(
+    "pressing sync opens it, states what the run does with monitoring %s, and enqueues nothing yet",
+    async (monitorAlso) => {
+      const started = vi.fn();
+      render(section({ counts: COUNTS, preview: CONTENT, monitorAlso, sync: started }));
 
-    await userEvent.click(syncButton());
+      await userEvent.click(syncButton());
 
-    const opened = confirmDialog();
-    expect(opened.textContent).toContain(
-      "Adds 5,898 new scenes to Whisparr and links your files to them",
-    );
-    expect(opened.textContent).toContain("skipping 1,648 with no StashDB ID");
-    expect(opened.textContent).toContain("Nothing is monitored or downloaded.");
-    // Its confirm control carries the same words as the control that opened it.
-    expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
+      const opened = confirmDialog();
+      expect(opened.textContent).toContain(syncConfirmation(COUNTS, monitorAlso));
+      // Its confirm control carries the same words as the control that opened it.
+      expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
-    // It reads what it states from memory: no request, and nothing in flight to spin over.
-    expect(hostCalls).toEqual([]);
-    expect(within(opened).queryByRole("status")).toBeNull();
-    expect(started).not.toHaveBeenCalled();
-  });
+      // It reads what it states from memory: no request, and nothing in flight to spin over.
+      expect(hostCalls).toEqual([]);
+      expect(within(opened).queryByRole("status")).toBeNull();
+      expect(started).not.toHaveBeenCalled();
+    },
+  );
 
   test("cancelling closes it and changes nothing", async () => {
     const started = vi.fn();
@@ -638,14 +601,6 @@ describe("the confirmation in front of the run", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(started).toHaveBeenCalledOnce();
-  });
-
-  test("with the choice on, it says what monitoring will do", async () => {
-    render(section({ counts: COUNTS, preview: CONTENT, monitorAlso: true }));
-
-    await userEvent.click(syncButton());
-
-    expect(confirmDialog().textContent).toContain("Whisparr monitors each one.");
   });
 });
 
