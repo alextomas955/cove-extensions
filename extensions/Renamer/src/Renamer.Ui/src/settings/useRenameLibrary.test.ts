@@ -9,7 +9,7 @@ import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClien
 import { useRenameLibrary } from "./useRenameLibrary";
 import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
 import { LAST_BATCH_KEY } from "./useLastBatch";
-import type { LibraryRenameSummaryView, RenamerJobStatus } from "../wire";
+import type { LibraryRenameEnqueued, LibraryRenameSummaryView, RenamerJobStatus } from "../wire";
 import { callsTo, errorAnswer, hostCalls, onRoute, truncatedAnswer } from "../common/lib/testHost";
 
 const JOB = "job-status/job-under-test";
@@ -190,6 +190,28 @@ test("a run survives leaving the page, and its ending is shown once", async () =
   const fourth = mountHook(queryClient);
   await pass(A_FEW_READS_MS);
   expect(fourth.current.runLibraryFeedback).toBeNull();
+});
+
+test("a page that returns before the start is answered follows that rename", async () => {
+  const queryClient = createTestQueryClient();
+  let answer: (enqueued: LibraryRenameEnqueued) => void = vi.fn();
+  onRoute(
+    "POST",
+    "renamer-library",
+    () => new Promise<LibraryRenameEnqueued>((resolve) => (answer = resolve)),
+  );
+  const first = mountHook(queryClient);
+  await startRename(first);
+  first.leave();
+
+  const second = mountHook(queryClient);
+  await pass(A_FEW_READS_MS);
+  expect(second.current.renamingLibrary, "the page offered a second rename").toBe(true);
+
+  answer({ jobId: "job-under-test", runId: "run-under-test" });
+  await pass(A_FEW_READS_MS);
+  expect(second.current.renamingLibrary).toBe(true);
+  expect(second.current.renameProgress?.progress).toBe(0.25);
 });
 
 test("a second rename replaces the report of the first", async () => {

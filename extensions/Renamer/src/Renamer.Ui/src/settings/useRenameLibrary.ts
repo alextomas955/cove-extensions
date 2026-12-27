@@ -1,9 +1,15 @@
 /**
  * The run goes on without the page, and Cove mounts the page again each time the user returns. So
- * the query cache holds the run until a page has shown how it ended.
+ * the query cache holds the run until the page that showed how it ended is left.
  */
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  skipToken,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { errorText, isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
 import type { LibraryRenameEnqueued, RenamerJobStatus } from "../wire";
@@ -32,21 +38,22 @@ export interface UseRenameLibrary {
 /** @param onFinished must keep its identity between renders */
 export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   const queryClient = useQueryClient();
-  const [run, setRun] = useState(
-    () => queryClient.getQueryData<LibraryRenameEnqueued>(RUN_KEY) ?? null,
-  );
+  const { data: run = null } = useQuery<LibraryRenameEnqueued | null>({
+    queryKey: RUN_KEY,
+    queryFn: skipToken,
+    // The cache would drop the run a few minutes after the user leaves the page.
+    gcTime: Infinity,
+  });
+  // Also true for a request that an earlier mount of the page sent.
+  const starting = useIsMutating({ mutationKey: RUN_KEY }) > 0;
 
   const start = useMutation({
     ...renamerRenameLibraryMutation(),
+    mutationKey: RUN_KEY,
     // The banner reports a failure, so Cove's own message would be a second one.
     meta: { suppressGlobalError: true },
-    onMutate: () => setRun(null),
-    onSuccess: (enqueued) => {
-      // Without this the cache drops the run a few minutes after the user leaves the page.
-      queryClient.setQueryDefaults(RUN_KEY, { gcTime: Infinity });
-      queryClient.setQueryData(RUN_KEY, enqueued);
-      setRun(enqueued);
-    },
+    onMutate: () => queryClient.setQueryData(RUN_KEY, null),
+    onSuccess: (enqueued) => queryClient.setQueryData(RUN_KEY, enqueued),
     onError: (err) => {
       // The route authorizes before it enqueues, so only a refusal says that no rename began.
       if (!isRefusal(err)) void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
@@ -67,11 +74,20 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
 
   useEffect(() => {
     if (!over) return;
-    queryClient.removeQueries({ queryKey: RUN_KEY, exact: true });
     // Every ending may have moved files.
     void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
     if (completed) onFinished();
   }, [over, completed, queryClient, onFinished]);
+
+  useEffect(() => {
+    if (!over) return;
+    // The next rename may have replaced it already.
+    return () => {
+      queryClient.setQueryData<LibraryRenameEnqueued | null>(RUN_KEY, (kept) =>
+        kept === run ? null : kept,
+      );
+    };
+  }, [over, run, queryClient]);
 
   function feedback(): RenameLibraryBanner | null {
     if (start.isError) {
@@ -91,7 +107,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   }
 
   return {
-    renamingLibrary: start.isPending || (run !== null && !over),
+    renamingLibrary: starting || (run !== null && !over),
     runLibraryFeedback: feedback(),
     renameProgress: over ? null : (job.data?.job ?? null),
     renameLibrary: () => start.mutate({}),
