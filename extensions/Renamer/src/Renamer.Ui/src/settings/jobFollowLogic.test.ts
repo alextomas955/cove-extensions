@@ -55,9 +55,8 @@ test("the stall clock restarts only when progress moves, in either direction", (
   }
 });
 
-test("the stall budget is longer than the silent end of a large scan", () => {
-  expect(JOB_STALL_BUDGET_MS).toBeGreaterThan(60_000);
-});
+test("the stall budget is longer than the silent end of a large scan", () =>
+  expect(JOB_STALL_BUDGET_MS).toBeGreaterThan(60_000));
 
 test("the furthest progress does not follow a figure that the host revised down", () => {
   const revised = readThrough([

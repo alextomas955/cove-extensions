@@ -61,11 +61,7 @@ export function ConnectionFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div
-          onBlur={() => {
-            setLeftAddress(draft.address);
-          }}
-        >
+        <div onBlur={() => setLeftAddress(draft.address)}>
           <Field
             label={CONNECT_ADDRESS}
             helper={isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER}
@@ -110,9 +106,7 @@ export function ConnectionFields({
               <button
                 type="button"
                 className="text-xs text-accent hover:underline"
-                onClick={() => {
-                  form.clearStoredKey(!draft.keyCleared);
-                }}
+                onClick={() => form.clearStoredKey(!draft.keyCleared)}
               >
                 {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
               </button>
@@ -135,9 +129,7 @@ export function ConnectionFields({
               )}
               invalid={webAddressError === null ? undefined : true}
               value={draft.webAddress}
-              onChange={(webAddress) => {
-                form.edit({ webAddress });
-              }}
+              onChange={(webAddress) => form.edit({ webAddress })}
             />
           )}
         </Field>

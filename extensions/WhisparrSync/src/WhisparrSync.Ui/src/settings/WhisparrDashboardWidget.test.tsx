@@ -68,9 +68,7 @@ test("the values stay pending until the setup answers, so no notice replaces the
   onRoute("GET", "setup", neverAnswers);
 
   await screen.findByRole("link", { name: "Open settings" });
-  await waitFor(() => {
-    expect(callsTo("GET", "activity")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "activity")).toHaveLength(1));
   await act(() => Promise.resolve());
 
   expect(rows()).toEqual(["Queue: …", "Last import: …"]);
@@ -141,9 +139,7 @@ test("an account that may not read the setup gets one sentence and no way to the
   await screen.findByText(
     "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
   );
-  await waitFor(() => {
-    expect(callsTo("GET", "access")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "access")).toHaveLength(1));
   await act(() => Promise.resolve());
 
   expect(rows()).toEqual([]);
@@ -241,9 +237,7 @@ test.each([
     mount({ queueCount: 0, lastImportAtUtc: null }, setup, false);
 
     await screen.findByText(shown);
-    await waitFor(() => {
-      expect(callsTo("GET", "access")).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("GET", "access")).toHaveLength(1));
     await act(() => Promise.resolve());
 
     expect(screen.queryByText("Open settings")).toBeNull();

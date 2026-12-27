@@ -10,7 +10,7 @@ import {
 } from "./missingFindFilter";
 import { readMissingView } from "./missingUrlLogic";
 
-describe("an ordering in the address and in Cove's two sort controls", () => {
+describe("an ordering in the address and in Cove's two sort controls", () =>
   it.each([
     ["", "release", "desc", null],
     ["wsmSort=release-desc", "release", "desc", null],
@@ -23,19 +23,16 @@ describe("an ordering in the address and in Cove's two sort controls", () => {
 
     expect(filter).toMatchObject({ sort, direction });
     expect(viewChangeOf(filter).sort).toBe(written);
-  });
-});
+  }));
 
-describe("a filter from Cove's toolbar", () => {
-  it("clears the search when Cove leaves it out, and names no facet", () => {
+describe("a filter from Cove's toolbar", () =>
+  it("clears the search when Cove leaves it out, and names no facet", () =>
     expect(viewChangeOf({ page: 2, perPage: 60, sort: "title", direction: "asc" })).toEqual({
       q: "",
       page: 2,
       perPage: 60,
       sort: "title-asc",
-    });
-  });
-});
+    })));
 
 describe("a facet value as a criterion of Cove's filter dialog", () => {
   it("survives the way there and back", () => {
@@ -44,11 +41,12 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
     expect(filtersOf(objectFilterOf(filters))).toEqual(filters);
   });
 
-  it("is dropped while the reader has picked no value", () => {
-    expect(filtersOf({ tag: { modifier: "EQUALS", value: "" }, performer: undefined })).toEqual({});
-  });
+  it("is dropped while the reader has picked no value", () =>
+    expect(filtersOf({ tag: { modifier: "EQUALS", value: "" }, performer: undefined })).toEqual(
+      {},
+    ));
 
-  it("takes one value, out of the ones the list has", () => {
+  it("takes one value, out of the ones the list has", () =>
     expect(criteriaFor([PERFORMER], {})).toEqual([
       {
         id: "performer",
@@ -61,8 +59,7 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
           { value: "p-2", label: "Grace Hopper" },
         ],
       },
-    ]);
-  });
+    ]));
 
   // The list stops offering Status once every scene is in one state, and the chip still has to be
   // removable.

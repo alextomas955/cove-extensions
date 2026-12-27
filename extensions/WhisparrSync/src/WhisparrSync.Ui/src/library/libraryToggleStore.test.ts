@@ -15,9 +15,8 @@ function observe(): { seen: () => number; unsubscribe: () => void } {
   return { seen: () => changes, unsubscribe };
 }
 
-test("the badges start hidden, so a card is unchanged until someone asks", () => {
-  expect(libraryStatusOn()).toBe(false);
-});
+test("the badges start hidden, so a card is unchanged until someone asks", () =>
+  expect(libraryStatusOn()).toBe(false));
 
 test("two subscribers created independently both observe one flip", () => {
   const first = observe();

@@ -7,9 +7,7 @@ import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import { REGISTERED, Status } from "../setup/testSetupStatusCard";
 
-beforeEach(() => {
-  onRoute("GET", "whisparr-health", HEALTHY);
-});
+beforeEach(() => onRoute("GET", "whisparr-health", HEALTHY));
 
 test.each([
   {

@@ -68,17 +68,13 @@ export function MissingListActions({
         name={MISSING_MONITOR_ALL}
         glyph={VERB_GLYPH.monitor}
         reason={monitorAllReason}
-        onPress={() => {
-          setConfirming("monitor");
-        }}
+        onPress={() => setConfirming("monitor")}
       />
       <ListAction
         name={MISSING_UNMONITOR_ALL}
         glyph={VERB_GLYPH.unmonitor}
         reason={monitorAllReason}
-        onPress={() => {
-          setConfirming("unmonitor");
-        }}
+        onPress={() => setConfirming("unmonitor")}
       />
 
       {confirming !== null && page !== null && (
@@ -94,9 +90,7 @@ export function MissingListActions({
             onMarkAll(confirming);
             setConfirming(null);
           }}
-          onCancel={() => {
-            setConfirming(null);
-          }}
+          onCancel={() => setConfirming(null)}
         />
       )}
     </div>

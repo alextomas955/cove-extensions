@@ -22,9 +22,7 @@ function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) =
             key={p.label}
             selected={false}
             title={p.filenameTemplate}
-            onClick={() => {
-              onApply(p.filenameTemplate);
-            }}
+            onClick={() => onApply(p.filenameTemplate)}
           >
             {p.label}
           </Chip>
@@ -59,19 +57,13 @@ export function FilenameSection({
     <div className="col-span-2">
       <SectionCard title="Filename & folder">
         <CardSection title="Filename" description="Pick a preset or write your own.">
-          <PresetRow
-            onApply={(t) => {
-              set("filenameTemplate", t);
-            }}
-          />
+          <PresetRow onApply={(t) => set("filenameTemplate", t)} />
           <Field label="Filename template">
             {(id) => (
               <TextInput
                 id={id}
                 value={options.filenameTemplate}
-                onChange={(v) => {
-                  set("filenameTemplate", v);
-                }}
+                onChange={(v) => set("filenameTemplate", v)}
                 onFocus={() => (activeTemplateRef.current = "filename")}
                 inputRef={filenameRef}
                 mono

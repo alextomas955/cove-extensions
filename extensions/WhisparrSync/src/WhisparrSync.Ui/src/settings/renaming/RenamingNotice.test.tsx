@@ -146,14 +146,10 @@ test.each([
 
     await user.click(screen.getByRole("button", { name: button }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull();
-    });
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull());
     expect(callsTo("POST", "setup/renaming").map((call) => call.body)).toEqual([{ action }]);
     expect(callsTo("GET", "setup")).toHaveLength(2);
-    await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe(says);
-    });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(says));
   },
 );
 
@@ -169,9 +165,9 @@ test.each([
 
   await user.click(screen.getByRole("button", { name: "Turn on Whisparr's renaming" }));
 
-  await waitFor(() => {
-    expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(sentence);
-  });
+  await waitFor(() =>
+    expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(sentence),
+  );
   expect(screen.getByRole("region", { name: "Renamer is off" })).not.toBeNull();
 });
 
@@ -258,7 +254,5 @@ test.each([
   onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
   await openPage(setup);
 
-  await waitFor(() => {
-    expect(buttonsIn(screen.getByRole("region", { name: title }))).toEqual([]);
-  });
+  await waitFor(() => expect(buttonsIn(screen.getByRole("region", { name: title }))).toEqual([]));
 });

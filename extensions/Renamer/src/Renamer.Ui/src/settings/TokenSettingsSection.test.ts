@@ -19,24 +19,22 @@ const pairs = (options: readonly { value: string; example: string }[]) =>
 
 afterEach(cleanup);
 
-test("every duration example is what the engine's formatter renders for 1h 23m 45s", () => {
+test("every duration example is what the engine's formatter renders for 1h 23m 45s", () =>
   assert.deepEqual(pairs(DURATION_FORMAT_OPTIONS), [
     [String.raw`hh\-mm\-ss`, "01-23-45"],
     [String.raw`hh\.mm\.ss`, "01.23.45"],
     // `mm` is the minutes part of 01:23:45, never its 83 total minutes.
     [String.raw`mm\-ss`, "23-45"],
-  ]);
-});
+  ]));
 
-test("every date example is what the engine's formatter renders for 2026-03-12", () => {
+test("every date example is what the engine's formatter renders for 2026-03-12", () =>
   assert.deepEqual(pairs(DATE_FORMAT_OPTIONS), [
     ["yyyy-MM-dd", "2026-03-12"],
     ["yyyy", "2026"],
     ["MM-dd-yyyy", "03-12-2026"],
     ["dd.MM.yyyy", "12.03.2026"],
     ["yyyy.MM.dd", "2026.03.12"],
-  ]);
-});
+  ]));
 
 test("the gender order says where a gender the user left out ends up", () => {
   render(

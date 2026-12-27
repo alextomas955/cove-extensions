@@ -59,9 +59,9 @@ describe("the rows the menu offers", () => {
     ["performer", null, false, ["monitor"]],
     ["performer", true, false, ["monitor", ...HELD_ROWS]],
     ["performer", true, true, ["unmonitor", ...HELD_ROWS]],
-  ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, ids) => {
-    expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids);
-  });
+  ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, ids) =>
+    expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids),
+  );
 
   it.each([
     [
@@ -201,7 +201,7 @@ describe("a refused read", () => {
   });
 });
 
-describe("an account that cannot change Whisparr", () => {
+describe("an account that cannot change Whisparr", () =>
   it("is offered no row and is told which permission it needs", () => {
     for (const setup of [READY, WEBHOOK_FAILS]) {
       expect(menuFor({ kind: "studio", monitored: true }, { setup, canChange: false })).toEqual({
@@ -214,8 +214,7 @@ describe("an account that cannot change Whisparr", () => {
         offersReadAgain: false,
       });
     }
-  });
-});
+  }));
 
 describe("the state beside the menu's heading", () => {
   it.each([
@@ -227,9 +226,7 @@ describe("the state beside the menu's heading", () => {
     [null, view({ kind: "studio", refusal: refusal("noIdentityInThisNamespace") })],
     [null, view({ kind: "studio", refusal: refusal("severalIdentitiesInThisNamespace") })],
     [null, view({ kind: "studio", refusal: refusal("callerMayNotReachThisEntity") })],
-  ] as const)("is %s for %o", (state, answer) => {
-    expect(menuState(answer, false)).toBe(state);
-  });
+  ] as const)("is %s for %o", (state, answer) => expect(menuState(answer, false)).toBe(state));
 
   it("is unknown after a read that got no answer, and absent before one", () => {
     expect(menuState(null, true)).toBe("statusUnknown");
@@ -237,7 +234,7 @@ describe("the state beside the menu's heading", () => {
   });
 });
 
-describe("an action already on its way", () => {
+describe("an action already on its way", () =>
   it("disables every item and says what is being waited for", () => {
     for (const kind of ["studio", "performer"] as const) {
       for (const monitored of [false, true]) {
@@ -249,8 +246,7 @@ describe("an action already on its way", () => {
         }
       }
     }
-  });
-});
+  }));
 
 describe("a setup check that fails", () => {
   const SETUP_FAILED =
@@ -273,11 +269,10 @@ describe("a setup check that fails", () => {
     }
   });
 
-  it("states a check still on its way as a wait", () => {
+  it("states a check still on its way as a wait", () =>
     expect(menuFor({ kind: "studio" }, { setup: setupStateOf(undefined, null) }).reason?.kind).toBe(
       "busy",
-    );
-  });
+    ));
 });
 
 describe("the verbs this build carries out", () => {
@@ -307,9 +302,8 @@ describe("the verbs this build carries out", () => {
     return [...verbs].sort();
   }
 
-  it("reaches every verb the server mounts and no other", () => {
-    expect(offeredVerbs()).toEqual(mountedVerbs());
-  });
+  it("reaches every verb the server mounts and no other", () =>
+    expect(offeredVerbs()).toEqual(mountedVerbs()));
 
   it.each([
     ["monitorNewReleases", true, "scope"],
@@ -321,9 +315,9 @@ describe("the verbs this build carries out", () => {
     ["addMyScenes", true, "add-my-scenes"],
     ["linkFiles", true, "link-files"],
     ["searchAllMonitored", true, "search-all-monitored"],
-  ] as const)("carries %s of an entity monitored: %s out at %s", (id, monitored, route) => {
-    expect(routeFor(id, monitored)).toBe(route);
-  });
+  ] as const)("carries %s of an entity monitored: %s out at %s", (id, monitored, route) =>
+    expect(routeFor(id, monitored)).toBe(route),
+  );
 });
 
 const ALL_SCENES_FOR_ONE =
@@ -334,7 +328,7 @@ const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";
 
-describe("the rows that are confirmed before they are sent", () => {
+describe("the rows that are confirmed before they are sent", () =>
   it.each([
     ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE, true],
     ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
@@ -353,5 +347,4 @@ describe("the rows that are confirmed before they are sent", () => {
 
     expect(action.confirmation?.(1, kind) ?? null).toBe(confirmation);
     expect(action.cannotBeUndone).toBe(cannotBeUndone);
-  });
-});
+  }));

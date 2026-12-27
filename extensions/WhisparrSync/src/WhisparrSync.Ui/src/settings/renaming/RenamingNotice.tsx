@@ -57,9 +57,7 @@ export function RenamingNotice({
       reason={acting === null ? blocked : WAITING_FOR_WHISPARR}
       busy={acting === does}
       className="min-h-10 justify-center"
-      onClick={() => {
-        act(does);
-      }}
+      onClick={() => act(does)}
     />
   );
   const offers = notice === "offer";

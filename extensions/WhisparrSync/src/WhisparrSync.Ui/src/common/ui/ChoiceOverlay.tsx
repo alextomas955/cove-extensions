@@ -178,9 +178,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   const placement = useAnchoredTo(anchor, panel);
 
   useOverlayKeys(panel, {
-    onClose: () => {
-      onChoose(null);
-    },
+    onClose: () => onChoose(null),
     nav: "menu",
     excludeRefs: anchor !== undefined && "current" in anchor ? [anchor] : [],
     restoreFocus: true,
@@ -201,9 +199,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   const radioColumn = rows.some((row) => row.checked !== undefined);
   const empty = rows.length === 0 && whisparrUrl === null;
   const offersOnlyTryAgain = empty && tryAgain !== null;
-  const leave = () => {
-    onChoose(null);
-  };
+  const leave = () => onChoose(null);
 
   // Mounted before any sentence arrives, because a screen reader announces a change to a region it
   // already knows. A sentence the panel opens with is not announced, so on a panel with no row the

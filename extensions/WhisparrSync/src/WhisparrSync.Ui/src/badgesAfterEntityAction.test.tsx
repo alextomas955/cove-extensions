@@ -51,9 +51,7 @@ test("the video badges under a studio's control are read again after an action a
   expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();
 
   await pressLinkFiles(userEvent.setup());
-  await waitFor(() => {
-    expect(callsTo("POST", STATUS)).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("POST", STATUS)).toHaveLength(2));
   expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();
 
   answerBadges("monitored");

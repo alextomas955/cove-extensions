@@ -99,9 +99,7 @@ test.each([
   ["with no cards", { totalCount: 0 }],
   ["on its way", { isLoading: true }],
 ])("a page %s gets no display-mode sentence", async (_named, page) => {
-  act(() => {
-    toggleLibraryStatus();
-  });
+  act(() => toggleLibraryStatus());
   const { rerender } = render(<WhisparrLibraryToggle {...STUDIOS_PAGE} />);
   // Found by the display-mode sentence first, so the case cannot pass before the control settled.
   const button = await screen.findByRole("button", { name: NO_PLACE_FOR_A_BADGE });

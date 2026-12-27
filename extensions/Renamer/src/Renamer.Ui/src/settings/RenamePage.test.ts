@@ -47,25 +47,18 @@ async function renderPage(queryClient = createTestQueryClient()) {
     template: () => screen.getByLabelText<HTMLInputElement>("Filename template"),
     edit: (value: string) => user.clear(template).then(() => user.type(template, value)),
     save: () => user.click(screen.getByRole("button", { name: "Save changes" })),
-    says: (text: string) =>
-      waitFor(() => {
-        expect(container.textContent).toContain(text);
-      }),
+    says: (text: string) => waitFor(() => expect(container.textContent).toContain(text)),
   };
 }
 
-beforeEach(() => {
-  serveOptions();
-});
+beforeEach(() => serveOptions());
 
 test("a failed first load shows the error and a Retry that loads again, not a spinner", async () => {
   onRoute("GET", "options", errorAnswer(503));
   const user = userEvent.setup();
   const { container } = render(withQueryClient(createElement(RenamePage)));
 
-  await waitFor(() => {
-    expect(container.textContent).toContain("503");
-  });
+  await waitFor(() => expect(container.textContent).toContain("503"));
   expect(container.textContent).not.toContain("Loading settings");
 
   serveOptions();
@@ -131,9 +124,7 @@ test("saving the recovered defaults stores them and retires the recovery notice"
   await view.save();
 
   expect(callsTo("PUT", "options"), "the recovered defaults were never written").toHaveLength(1);
-  await waitFor(() => {
-    expect(view.text()).toContain("Settings saved.");
-  });
+  await waitFor(() => expect(view.text()).toContain("Settings saved."));
   expect(view.text()).not.toContain("Recovered settings not stored yet");
   expect(view.text()).not.toContain("couldn't be read and have been reset");
 });
@@ -195,9 +186,7 @@ test("a failed save keeps the edit on screen and offers Save again", async () =>
   onRoute("PUT", "options", errorAnswer(503));
   await view.save();
 
-  await waitFor(() => {
-    expect(view.text()).toContain("Couldn't save settings");
-  });
+  await waitFor(() => expect(view.text()).toContain("Couldn't save settings"));
   expect(screen.getByLabelText<HTMLInputElement>("Filename template").value).toBe(
     "$studio - $title",
   );
@@ -221,9 +210,7 @@ test("an edit made while a save is in flight is not reported as saved", async ()
 
   await view.edit("$studio - $title");
   await view.save();
-  await waitFor(() => {
-    expect(view.text()).toContain("Settings saved.");
-  });
+  await waitFor(() => expect(view.text()).toContain("Settings saved."));
 
   await view.edit("$studio - $date");
 

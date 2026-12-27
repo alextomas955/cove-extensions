@@ -116,11 +116,11 @@ function WidgetBody({
             variant="ghost"
             reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
             busy={setupAgain.pending}
-            onClick={() => {
+            onClick={() =>
               setupAgain.readAgain(() => {
                 void activity.refetch();
-              });
-            }}
+              })
+            }
           />
         </WidgetNotice>
       ) : (

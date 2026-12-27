@@ -122,9 +122,7 @@ export function WebhookForm({
                   reason={registerRefusal({ connectionReason, registering, address })}
                   busy={registering && !connecting}
                   showReason
-                  onClick={() => {
-                    registration.tryAddress(address);
-                  }}
+                  onClick={() => registration.tryAddress(address)}
                 />
               </div>
             </div>

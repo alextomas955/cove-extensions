@@ -257,9 +257,7 @@ test.each([
   const client = createTestQueryClient();
   render(withQueryClient(<WhisparrSyncPage />, client));
   await screen.findByRole("heading", { name: cards[0] });
-  await waitFor(() => {
-    expect(client.isFetching()).toBe(0);
-  });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
 
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
@@ -346,12 +344,12 @@ test("a first run asks for the connection in the first of three steps, and Conne
     },
   ]);
   // Only a test of the stored connection records the version.
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", "connection/test").map((call) => call.body)).toEqual([
       { address: "http://whisparr:6969", apiKey: "the-key" },
       { address: null, apiKey: null },
-    ]);
-  });
+    ]),
+  );
   expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
     { callbackAddress: null },
   ]);
@@ -379,11 +377,11 @@ test("a first run where connecting can turn on Cove's sign-in says so above Conn
   ).toBeDefined();
   await connect();
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
       { callbackAddress: null },
-    ]);
-  });
+    ]),
+  );
 });
 
 test("a first run whose webhook status was not read stores the pair and registers nothing", async () => {
@@ -397,9 +395,7 @@ test("a first run whose webhook status was not read stores the pair and register
 
   await connect();
 
-  await waitFor(() => {
-    expect(callsTo("POST", "connection/test")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("POST", "connection/test")).toHaveLength(2));
   expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
   expect(callsTo("POST", "callback/register")).toEqual([]);
 });
@@ -468,9 +464,7 @@ test("a Test answer in the connection step is not stated a second time by the st
   await user.click(screen.getByRole("button", { name: "Test connection" }));
 
   // The step's reason carries the link, and the Test answer does not.
-  await waitFor(() => {
-    expect(screen.queryByRole("link", generalLink)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByRole("link", generalLink)).toBeNull());
   expect(keyRefusals()).toHaveLength(1);
 
   // A new key retires the answer. The step's reason comes back and must not interrupt the typing.
@@ -752,9 +746,7 @@ test("a refused change to a setting is not said of the Whisparr a new address le
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   await screen.findByText("Settings saved.");
-  await waitFor(() => {
-    expect(screen.queryByText(/^Whisparr refused the change/)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(/^Whisparr refused the change/)).toBeNull());
   expect(await screen.findByRole("button", { name: "Turn it off" })).toBeDefined();
 });
 
@@ -908,9 +900,7 @@ test("an edited webhook URL stays while its part and its row are closed, until a
   const moved = "http://moved:5073/callback";
   onRoute("POST", "callback/register", { ...CALLBACK, registeredAddress: moved });
   await user.click(screen.getByRole("button", { name: "Try this address" }));
-  await waitFor(() => {
-    expect(url().value).toBe(moved);
-  });
+  await waitFor(() => expect(url().value).toBe(moved));
 });
 
 test("the Import webhook row says that Whisparr reaches Cove once the address works, until another is typed", async () => {
@@ -1091,9 +1081,7 @@ test("a webhook added in Whisparr itself is not called missing once a background
   await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() }));
 
   await screen.findByRole("heading", { name: "Connected to Whisparr" });
-  await waitFor(() => {
-    expect(screen.queryByText(missing)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(missing)).toBeNull());
 });
 
 test("a save of a new address reads the webhook status once until the setup answers for it", async () => {
@@ -1297,9 +1285,7 @@ test("removing the set path of the only listed folder, no longer a library path,
 
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
   await user.click(screen.getByRole("button", { name: "Remove this path /other" }));
-  await waitFor(() => {
-    expect(screen.queryByText("/other")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText("/other")).toBeNull());
 
   const answer = screen.getByText("Path removed.");
   expect(document.activeElement).not.toBe(document.body);

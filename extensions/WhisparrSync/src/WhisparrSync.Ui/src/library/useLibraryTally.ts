@@ -26,12 +26,8 @@ export function useLibraryTally(kind: LibraryCardKind): LibraryTallyState {
   const on = useLibraryStatusOn();
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    const settle = setTimeout(() => {
-      setSettled(on);
-    });
-    return () => {
-      clearTimeout(settle);
-    };
+    const settle = setTimeout(() => setSettled(on));
+    return () => clearTimeout(settle);
   }, [on]);
 
   // Counted on each render, because a held count can be a page behind the badges.

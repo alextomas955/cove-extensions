@@ -36,9 +36,7 @@ async function linkBeforeWhisparrImports(): Promise<number> {
   await userEvent.setup().click(control("Link my file"));
 
   expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
-  await waitFor(() => {
-    expect(callsTo("GET", "scene/1")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "scene/1")).toHaveLength(2));
   expect(screen.getByText(FILE_WARNING)).toBeTruthy();
   return runEndedAt;
 }
@@ -51,9 +49,7 @@ test("a run whose result cannot be read says so, and the scene is read again", a
 
   await userEvent.setup().click(control("Link my file"));
 
-  await waitFor(() => {
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
   expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(
     "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   );
@@ -66,9 +62,7 @@ test("a file Whisparr lacks is warned of, linked, and read again until Whisparr 
   onRoute("GET", "scene/1", view());
   await act(() => vi.advanceTimersByTimeAsync(2_000));
 
-  await waitFor(() => {
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
   expect(screen.queryByRole("button", { name: "Link my file" })).toBeNull();
   expect(screen.getByText(LINK_RESULT)).toBeTruthy();
 
@@ -140,16 +134,14 @@ test("a press on one video states nothing on another, and its answer has the fir
   await user.click(await screen.findByRole("button", { name: copy.VERB_LABEL.exclude }));
 
   rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
-  await waitFor(() => {
-    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() =>
+    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull(),
+  );
 
   const changed: unknown[] = [];
   onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
   settled.resolve(sceneActionResult({ refusal: refusal("instanceRefused") }));
-  await waitFor(() => {
-    expect(changed).toEqual([[1]]);
-  });
+  await waitFor(() => expect(changed).toEqual([[1]]));
 
   const isInvalidated = (coveId: number) =>
     client.getQueryState(whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }))?.isInvalidated;
@@ -180,14 +172,10 @@ test.each([
     rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
     onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
 
-    await waitFor(() => {
-      expect(changed).toEqual([[1]]);
-    }, RUN_BUDGET);
+    await waitFor(() => expect(changed).toEqual([[1]]), RUN_BUDGET);
     onRoute("GET", "scene/1", view());
     rerender(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
-    await waitFor(() => {
-      expect(screen.queryByText(FILE_WARNING)).toBeNull();
-    });
+    await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
     expect(callsTo("GET", "scene/1")).toHaveLength(2);
     expect(screen.getByText(LINK_RESULT)).toBeTruthy();
   },

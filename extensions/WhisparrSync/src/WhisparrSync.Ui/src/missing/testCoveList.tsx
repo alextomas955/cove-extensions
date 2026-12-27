@@ -57,16 +57,14 @@ export const ListPage: typeof Host.ListPage = ({
       <input
         aria-label="Search list"
         defaultValue={filter.q}
-        onBlur={(event) => {
-          onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 });
-        }}
+        onBlur={(event) =>
+          onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 })
+        }
       />
       <select
         aria-label="Primary sort"
         value={filter.sort}
-        onChange={(event) => {
-          onFilterChange({ ...filter, sort: event.target.value, page: 1 });
-        }}
+        onChange={(event) => onFilterChange({ ...filter, sort: event.target.value, page: 1 })}
       >
         {sortOptions.map(({ value, label }) => (
           <option key={value} value={value}>
@@ -129,14 +127,8 @@ export function useMultiSelect() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   return {
     selectedIds,
-    toggle: (id: string) => {
-      setSelectedIds(new Set([...selectedIds, id]));
-    },
-    selectIds: useCallback((ids: Iterable<string>) => {
-      setSelectedIds(new Set(ids));
-    }, []),
-    selectNone: useCallback(() => {
-      setSelectedIds(new Set());
-    }, []),
+    toggle: (id: string) => setSelectedIds(new Set([...selectedIds, id])),
+    selectIds: useCallback((ids: Iterable<string>) => setSelectedIds(new Set(ids)), []),
+    selectNone: useCallback(() => setSelectedIds(new Set()), []),
   };
 }

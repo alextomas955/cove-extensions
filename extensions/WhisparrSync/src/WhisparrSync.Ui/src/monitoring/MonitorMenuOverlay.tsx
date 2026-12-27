@@ -99,9 +99,7 @@ export function MonitorMenuOverlay({
           : null
       }
       anchor={anchor}
-      onChoose={(choice) => {
-        onChoose(choice?.item ?? null);
-      }}
+      onChoose={(choice) => onChoose(choice?.item ?? null)}
     >
       {scopeOnly === null ? null : (
         <dl className="flex items-center justify-between gap-3 text-sm">

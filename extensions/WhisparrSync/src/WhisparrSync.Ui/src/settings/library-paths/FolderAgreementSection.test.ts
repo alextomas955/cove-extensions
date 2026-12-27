@@ -113,9 +113,7 @@ test("a set path of a folder that is no longer a library path can only be remove
   expect(page.buttonNamesFor("/old")).toEqual(["Remove this path /old"]);
 
   await press(page.user, page.removeFor("/old"));
-  await waitFor(() => {
-    expect(page.roots()).toEqual([]);
-  });
+  await waitFor(() => expect(page.roots()).toEqual([]));
   expect(puts()[0].body).toEqual({ coveRoot: "/old", instancePath: "" });
 });
 
@@ -187,7 +185,5 @@ test("a save that resolved removes its own prompt and leaves the other standing"
   await typeInto(page, "/media", "/data/media");
   await press(page.user, page.saveFor("/media"));
 
-  await waitFor(() => {
-    expect(page.roots()).toEqual(["/archive"]);
-  });
+  await waitFor(() => expect(page.roots()).toEqual(["/archive"]));
 });

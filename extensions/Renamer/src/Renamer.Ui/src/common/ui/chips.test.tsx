@@ -196,12 +196,7 @@ function SegmentedHost(props: Readonly<{ initial: string }>) {
   const [value, setValue] = useState(props.initial);
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => {
-          setValue("");
-        }}
-      >
+      <button type="button" onClick={() => setValue("")}>
         Reset from outside
       </button>
       <SegmentedReplace

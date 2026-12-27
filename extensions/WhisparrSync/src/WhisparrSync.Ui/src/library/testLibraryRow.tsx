@@ -33,9 +33,9 @@ export function answering(
 }
 
 export async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void> {
-  await waitFor(() => {
-    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true);
-  });
+  await waitFor(() =>
+    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true),
+  );
 }
 
 // Mounted together, as Cove mounts them, so a row that disagrees with its cards fails.

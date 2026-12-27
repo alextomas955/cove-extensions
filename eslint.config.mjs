@@ -93,6 +93,8 @@ export default defineConfig(
     rules: {
       ...reactHooks.configs["recommended-latest"].rules,
       "@typescript-eslint/no-unused-vars": noUnusedVars,
+      // Allows a handler such as `onChange={(value) => set(value)}` on one line.
+      "@typescript-eslint/no-confusing-void-expression": ["error", { ignoreArrowShorthand: true }],
       "@typescript-eslint/restrict-template-expressions": [
         "error",
         { allowNumber: true, allowBoolean: true },

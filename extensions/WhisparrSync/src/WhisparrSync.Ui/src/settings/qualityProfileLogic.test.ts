@@ -113,7 +113,6 @@ describe("a choice", () => {
     expect(profileFor("", { id: 1, name: "Any" }, VIEW)).toEqual({ id: 1, name: "Any" });
   });
 
-  it("of another carries what Whisparr calls it", () => {
-    expect(profileFor("4", null, VIEW)).toEqual(HD);
-  });
+  it("of another carries what Whisparr calls it", () =>
+    expect(profileFor("4", null, VIEW)).toEqual(HD));
 });

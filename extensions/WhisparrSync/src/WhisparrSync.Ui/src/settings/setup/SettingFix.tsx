@@ -55,9 +55,7 @@ export function SettingFix({
             variant="ghost"
             reason={checking ? SETUP_IS_BEING_CHECKED : waiting}
             busy={isThis && press.kind === "inFlight"}
-            onClick={() => {
-              fix.fix(setting);
-            }}
+            onClick={() => fix.fix(setting)}
           />
         </div>
       ) : null}

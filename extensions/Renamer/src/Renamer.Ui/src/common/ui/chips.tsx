@@ -102,9 +102,7 @@ export function SeparatorChips({
               key={o.value || "__empty__"}
               selected={selected}
               toggle
-              onClick={() => {
-                onChange(o.value);
-              }}
+              onClick={() => onChange(o.value)}
             >
               {o.label}
             </Chip>
@@ -230,9 +228,7 @@ function ListChip({
           <button
             type="button"
             aria-label={`Move ${name} up`}
-            onClick={() => {
-              onMove(-1);
-            }}
+            onClick={() => onMove(-1)}
             className="text-muted hover:text-foreground"
           >
             ↑
@@ -240,9 +236,7 @@ function ListChip({
           <button
             type="button"
             aria-label={`Move ${name} down`}
-            onClick={() => {
-              onMove(1);
-            }}
+            onClick={() => onMove(1)}
             className="text-muted hover:text-foreground"
           >
             ↓
@@ -335,16 +329,8 @@ export function TagListInput({
               key={`${v}-${i}`}
               name={v}
               mono
-              onMove={
-                ordered
-                  ? (dir) => {
-                      move(i, dir);
-                    }
-                  : undefined
-              }
-              onRemove={() => {
-                remove(i);
-              }}
+              onMove={ordered ? (dir) => move(i, dir) : undefined}
+              onRemove={() => remove(i)}
             />
           ))}
         </div>
@@ -401,9 +387,7 @@ export function TagListInput({
             role="listbox"
             className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 list-none overflow-auto rounded-xl border border-border bg-card py-1 shadow-lg"
             // Blur commits the typed text, so without this a click on an option would add both.
-            onMouseDown={(e) => {
-              e.preventDefault();
-            }}
+            onMouseDown={(e) => e.preventDefault()}
           >
             {offered.map((option, i) => (
               // The input has the combobox role and handles the keys. An option never has the
@@ -413,9 +397,7 @@ export function TagListInput({
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                onClick={() => {
-                  commit(option);
-                }}
+                onClick={() => commit(option)}
                 className={
                   i === active
                     ? "cursor-pointer px-3 py-1 font-mono text-sm text-foreground bg-card-hover"
@@ -465,14 +447,7 @@ export function ChipMultiSelect({
       {options.map((o) => {
         const selected = values.includes(o.value);
         return (
-          <Chip
-            key={o.value}
-            selected={selected}
-            toggle
-            onClick={() => {
-              toggle(o.value);
-            }}
-          >
+          <Chip key={o.value} selected={selected} toggle onClick={() => toggle(o.value)}>
             {o.label}
           </Chip>
         );
@@ -481,9 +456,7 @@ export function ChipMultiSelect({
         <button
           key={`extra:${v}`}
           type="button"
-          onClick={() => {
-            removeExtra(v);
-          }}
+          onClick={() => removeExtra(v)}
           className={`${chipClass(true)} inline-flex items-center gap-1`}
           title="Not a recognized value - click to remove"
         >
@@ -522,12 +495,8 @@ export function OrderedPickToAdd({
             <ListChip
               key={v}
               name={labelOf(v)}
-              onMove={(dir) => {
-                move(i, dir);
-              }}
-              onRemove={() => {
-                remove(i);
-              }}
+              onMove={(dir) => move(i, dir)}
+              onRemove={() => remove(i)}
             />
           ))}
         </div>

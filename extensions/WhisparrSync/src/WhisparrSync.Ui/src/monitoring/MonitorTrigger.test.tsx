@@ -83,6 +83,6 @@ test.each([
   [monitoringRefused("noIdentityInThisNamespace"), false, "Whisparr: No usable ID"],
   [monitoringRefused("severalIdentitiesInThisNamespace"), false, "Whisparr: No usable ID"],
   [monitoringRefused("didNotReachWhisparr"), false, "Whisparr: Unknown"],
-])("%o with a failed read %s is named %s", (view, readFailed, name) => {
-  expect(controlName(view, readFailed)).toBe(name);
-});
+])("%o with a failed read %s is named %s", (view, readFailed, name) =>
+  expect(controlName(view, readFailed)).toBe(name),
+);

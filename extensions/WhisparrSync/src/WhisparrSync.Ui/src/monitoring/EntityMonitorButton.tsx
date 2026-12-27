@@ -117,9 +117,7 @@ function EntityMonitorControl({
           monitored={monitored}
           waiting={menu === null}
           open={open}
-          onPress={() => {
-            setOpen(!open);
-          }}
+          onPress={() => setOpen(!open)}
         />
 
         {openMenu !== null && (

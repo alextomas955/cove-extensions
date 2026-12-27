@@ -63,15 +63,9 @@ export function MissingSelectionActions({
 
   return (
     <>
-      {verbControl("monitor", () => {
-        setConfirming("monitor");
-      })}
-      {verbControl("unmonitor", () => {
-        onSend("unmonitor");
-      })}
-      {verbControl("search", () => {
-        setConfirming("search");
-      })}
+      {verbControl("monitor", () => setConfirming("monitor"))}
+      {verbControl("unmonitor", () => onSend("unmonitor"))}
+      {verbControl("search", () => setConfirming("search"))}
       {confirming === null ? null : (
         <PortaledConfirm
           label={VERB_LABEL[confirming]}
@@ -81,9 +75,7 @@ export function MissingSelectionActions({
             setConfirming(null);
             onSend(confirming);
           }}
-          onCancel={() => {
-            setConfirming(null);
-          }}
+          onCancel={() => setConfirming(null)}
         />
       )}
     </>

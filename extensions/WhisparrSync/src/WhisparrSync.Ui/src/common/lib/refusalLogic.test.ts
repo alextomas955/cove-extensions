@@ -120,8 +120,7 @@ describe("what a refusal states", () => {
     ],
   ] as const)(
     "is stated against the %s and the source its answer named, %s, for %s",
-    (entity, source, kind, sentence) => {
-      expect(describeRefusal({ kind }, { kind: entity, source }, "read")).toBe(sentence);
-    },
+    (entity, source, kind, sentence) =>
+      expect(describeRefusal({ kind }, { kind: entity, source }, "read")).toBe(sentence),
   );
 });

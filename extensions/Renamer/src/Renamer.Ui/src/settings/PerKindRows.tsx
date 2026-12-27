@@ -23,9 +23,8 @@ interface PerKindRowsProps {
 }
 
 export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps>) {
-  const update = (kind: RenamableKind, enabled: boolean, destination: Destination | null) => {
+  const update = (kind: RenamableKind, enabled: boolean, destination: Destination | null) =>
     set("kinds", nextKinds(options.kinds, kind, enabled, destination));
-  };
 
   const { excluded, ownFolder } = kindsSummary(options.kinds);
 
@@ -54,9 +53,7 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
             state = (
               <DestinationField
                 value={destination}
-                onChange={(v) => {
-                  update(kind, enabled, v);
-                }}
+                onChange={(v) => update(kind, enabled, v)}
                 library={library}
                 label={`${KIND_LABELS[kind]} folder template`}
               />
@@ -79,19 +76,12 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
                 <Button
                   variant="ghost"
                   disabled={!enabled}
-                  onClick={() => {
-                    update(kind, true, followsDefault ? { ...NO_DESTINATION } : null);
-                  }}
+                  onClick={() => update(kind, true, followsDefault ? { ...NO_DESTINATION } : null)}
                 >
                   {followsDefault ? "Own folder" : "Use default"}
                 </Button>
                 {/* Excluding keeps the kind's folder, for when the kind is included again. */}
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    update(kind, !enabled, destination);
-                  }}
-                >
+                <Button variant="ghost" onClick={() => update(kind, !enabled, destination)}>
                   {enabled ? "Exclude" : "Include"}
                 </Button>
               </div>

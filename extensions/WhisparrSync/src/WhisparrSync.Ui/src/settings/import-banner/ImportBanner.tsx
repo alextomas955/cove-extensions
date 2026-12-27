@@ -130,9 +130,7 @@ export function ImportBanner({
               className={ROW_BUTTON_CLASS}
               reason={dismissing ? IMPORT_IS_BEING_CLEARED : null}
               busy={dismissing}
-              onClick={() => {
-                setConfirming(true);
-              }}
+              onClick={() => setConfirming(true)}
             />
           </div>
         </div>
@@ -148,9 +146,7 @@ export function ImportBanner({
             setConfirming(false);
             dismiss();
           }}
-          onCancel={() => {
-            setConfirming(false);
-          }}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </SectionCard>
@@ -190,9 +186,7 @@ function ImportFileRow({
           className={ROW_BUTTON_CLASS}
           reason={retrying === null ? null : WAITING_FOR_WHISPARR}
           busy={busy}
-          onClick={() => {
-            onRetry({ root: file.root, path: file.path });
-          }}
+          onClick={() => onRetry({ root: file.root, path: file.path })}
         />
       )}
     </li>

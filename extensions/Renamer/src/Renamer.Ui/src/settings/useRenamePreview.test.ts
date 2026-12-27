@@ -56,9 +56,7 @@ function mountHook(initial: RenamerOptions) {
     get current() {
       return hook.result.current;
     },
-    retarget: (options: RenamerOptions, loading = false) => {
-      hook.rerender({ options, loading });
-    },
+    retarget: (options: RenamerOptions, loading = false) => hook.rerender({ options, loading }),
   };
 }
 
@@ -85,15 +83,11 @@ test("an older preview response cannot repaint the pane over a newer one", async
   await runDebounceOut();
   expect(held, "the second POST was never issued").toHaveLength(2);
 
-  await settle(() => {
-    held[1].resolve(sample("second"));
-  });
+  await settle(() => held[1].resolve(sample("second")));
   expect(hook.current.preview?.[0].sampleLabel).toBe("second");
 
   // The older request answers last.
-  await settle(() => {
-    held[0].resolve(sample("first"));
-  });
+  await settle(() => held[0].resolve(sample("first")));
 
   expect(hook.current.preview?.[0].sampleLabel, "the superseded response repainted the pane").toBe(
     "second",
@@ -115,14 +109,10 @@ test("superseding a request aborts it, and its rejection is not reported as a fa
   expect(aborted(1)).toBe(false);
 
   // Cove's fetch rejects an aborted request, which is not a failure.
-  await settle(() => {
-    held[0].reject(new Error("aborted"));
-  });
+  await settle(() => held[0].reject(new Error("aborted")));
   expect(hook.current.previewError, "an abort was surfaced as a preview failure").toBe(false);
 
-  await settle(() => {
-    held[1].resolve(sample("second"));
-  });
+  await settle(() => held[1].resolve(sample("second")));
   expect(hook.current.preview?.[0].sampleLabel).toBe("second");
   expect(hook.current.previewError).toBe(false);
 });
@@ -137,9 +127,7 @@ test("an abort of the request still in force is not reported as a failure", asyn
   hook.retarget(options, true);
   expect(aborted(0), "going back to loading left the request running").toBe(true);
 
-  await settle(() => {
-    held[0].reject(new Error("aborted"));
-  });
+  await settle(() => held[0].reject(new Error("aborted")));
   expect(hook.current.previewError, "an abort was surfaced as a preview failure").toBe(false);
   expect(held, "loading issued a request").toHaveLength(1);
 });

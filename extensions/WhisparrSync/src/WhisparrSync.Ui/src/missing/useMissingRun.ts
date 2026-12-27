@@ -55,9 +55,7 @@ export function useMissingRun(
   const { mutate } = useMutation({
     mutationFn: (run: MissingRun) => start({ kind, coveId }, run),
     meta: OWN_FEEDBACK,
-    onMutate: (run) => {
-      dispatch({ type: "runPress", press: { kind: "inFlight", sent: run } });
-    },
+    onMutate: (run) => dispatch({ type: "runPress", press: { kind: "inFlight", sent: run } }),
     onSuccess: (answer, run) => {
       const press: RunPress = { kind: "answered", sent: run, answer };
       dispatch({ type: "runPress", press });

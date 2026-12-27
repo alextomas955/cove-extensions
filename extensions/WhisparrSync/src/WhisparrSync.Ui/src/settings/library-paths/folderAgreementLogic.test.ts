@@ -60,15 +60,14 @@ describe("each folder says why it needs something", () => {
     folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
   };
 
-  it.each(membersOf(STATED))("gives a sentence for %s", (refusal) => {
-    expect(reasonFor(lineFor("/media", refusal), true)).toBe(STATED[refusal]);
-  });
+  it.each(membersOf(STATED))("gives a sentence for %s", (refusal) =>
+    expect(reasonFor(lineFor("/media", refusal), true)).toBe(STATED[refusal]),
+  );
 
-  it("names the stated path that Whisparr does not have the files at", () => {
+  it("names the stated path that Whisparr does not have the files at", () =>
     expect(reasonFor(lineFor("/films", "nothingResolved", ["/movies"], "/movies"), true)).toBe(
       "Whisparr does not have this folder's files at /movies. Check the path and save again.",
-    );
-  });
+    ));
 
   it("sends the reader to Check again only while the page has one", () => {
     const line = lineFor("/media", "noFileToProbeWith");
@@ -79,12 +78,11 @@ describe("each folder says why it needs something", () => {
     expect(reasonFor(line, false)).toBe("Add one video to this folder and scan the library.");
   });
 
-  it("says nothing about a folder whose path works", () => {
-    expect(reasonFor(settledLineFor("/media", "/data/media"), true)).toBeNull();
-  });
+  it("says nothing about a folder whose path works", () =>
+    expect(reasonFor(settledLineFor("/media", "/data/media"), true)).toBeNull());
 });
 
-describe("a press opens the path field", () => {
+describe("a press opens the path field", () =>
   it("where a typed path can be checked and the field is not open already", () => {
     const states = [
       "needsPath",
@@ -105,15 +103,12 @@ describe("a press opens the path field", () => {
       "notFoundInWhisparr",
       "notRead",
     ]);
-  });
-});
+  }));
 
 describe("a path that cannot be saved", () => {
   const found = { ...settledLineFor("/media", "/data/media"), mapping: null };
 
-  it("is an empty one", () => {
-    expect(pathSaveRefusal(found, "  ")).toBe("Enter a path first.");
-  });
+  it("is an empty one", () => expect(pathSaveRefusal(found, "  ")).toBe("Enter a path first."));
 
   it("is the one Cove uses already, whether it found it or was told it", () => {
     expect(pathSaveRefusal(found, "/data/media")).toBe("The path is not changed.");
@@ -139,13 +134,12 @@ describe("the closed row", () => {
     return summary.kind === "states" ? summary.sentence : summary;
   };
 
-  it("counts what needs something first, whatever the others are", () => {
+  it("counts what needs something first, whatever the others are", () =>
     expect(says("needsPath", "found", "notRead", "needsScannedVideo", "needsPath")).toEqual({
       kind: "needs",
       paths: 2,
       videos: 1,
-    });
-  });
+    }));
 
   it("then says how many were not read, and where to try again", () => {
     expect(says("notRead", "found")).toBe(
@@ -172,9 +166,9 @@ describe("the closed row", () => {
       states: ["notFoundInWhisparr", "noScannedVideo"],
       sentence: "None found in Whisparr. Finish the setup above.",
     },
-  ] as const)("says of $states: $sentence", ({ states, sentence }) => {
-    expect(says(...states)).toBe(sentence);
-  });
+  ] as const)("says of $states: $sentence", ({ states, sentence }) =>
+    expect(says(...states)).toBe(sentence),
+  );
 
   it("does not count a folder that is no longer a library path", () => {
     expect(says("found", "noLongerALibraryPath")).toBe("Found in Whisparr");

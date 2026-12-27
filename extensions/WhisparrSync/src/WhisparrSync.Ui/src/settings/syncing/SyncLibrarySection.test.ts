@@ -54,9 +54,7 @@ const PREVIEW = "sync/preview";
 const RUN = "sync/run";
 const POLL_MS = 1500;
 
-beforeEach(() => {
-  answerSettingsPage();
-});
+beforeEach(() => answerSettingsPage());
 
 const COUNTS: SyncPreviewView = {
   notYetThere: 5898,
@@ -356,9 +354,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await user.click(countButton());
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was pressed is gone, so the line that replaced it holds the focus.
     expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
 
@@ -376,16 +372,12 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await userEvent.click(countButton());
     await screen.findByText("5,898");
-    act(() => {
-      countButton().blur();
-    });
+    act(() => countButton().blur());
 
     onRoute("GET", PREVIEW, { ...HELD_COUNTS, syncRunning: true });
     await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     expect(document.activeElement).toBe(document.body);
   });
 
@@ -461,9 +453,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await user.click(countButton());
 
     expect(await screen.findByText(SYNC_IS_COUNTING)).toBeDefined();
-    await waitFor(() => {
-      expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("GET", "job-status/job-3")).toHaveLength(1));
 
     onRoute("GET", "job-status/job-3", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
@@ -609,9 +599,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-5", jobStatus("running"));
     await confirmSync(userEvent.setup());
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
   });
 
   test.each([
@@ -674,16 +662,12 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
 
     onRoute("GET", "job-status/run-2", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(10_000);
-    await waitFor(() => {
-      expect(figures()).toEqual(HELD_FIGURES);
-    });
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
@@ -691,17 +675,13 @@ describe("the run the section enqueues", () => {
     fakeClock();
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await renderPage();
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     expect(document.activeElement).toBe(document.body);
 
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(4000);
 
-    await waitFor(() => {
-      expect(figures()).toEqual(HELD_FIGURES);
-    });
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
 
     const asked = callsTo("GET", PREVIEW).length;
@@ -718,15 +698,11 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-1", jobStatus("running"));
     await confirmSync(user);
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was confirmed is gone, so the line that replaced it holds the focus.
     expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
     expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(2);
-    });
+    await waitFor(() => expect(callsTo("GET", PREVIEW)).toHaveLength(2));
 
     onRoute(
       "GET",
@@ -739,13 +715,9 @@ describe("the run the section enqueues", () => {
     );
     await advance(10_000);
 
-    await waitFor(() => {
-      expect(reasonsStated()).toEqual([]);
-    });
+    await waitFor(() => expect(reasonsStated()).toEqual([]));
     expect(screen.getByText("12 scenes added, 3 already in Whisparr.")).toBeDefined();
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(3);
-    });
+    await waitFor(() => expect(callsTo("GET", PREVIEW)).toHaveLength(3));
   });
 
   test("a sync in which every scene failed says so over the counts it took again", async () => {
@@ -757,9 +729,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-4", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
 
     onRoute("GET", PREVIEW, {
       ...HELD_COUNTS,
@@ -779,9 +749,9 @@ describe("the run the section enqueues", () => {
     expect(
       await screen.findByText("Nothing was added. Whisparr refused all 7 scenes."),
     ).toBeDefined();
-    await waitFor(() => {
-      expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" });
-    });
+    await waitFor(() =>
+      expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" }),
+    );
   });
 });
 
@@ -813,11 +783,7 @@ test("a sync whose status cannot be read any more is no longer shown as running"
   const hook = renderHook(() => useSyncLibrary(), {
     wrapper: ({ children }) => withQueryClient(children),
   });
-  act(() => {
-    hook.result.current.sync();
-  });
-  await waitFor(() => {
-    expect(hook.result.current.run?.kind).toBe("unknown");
-  });
+  act(() => hook.result.current.sync());
+  await waitFor(() => expect(hook.result.current.run?.kind).toBe("unknown"));
   expect(hook.result.current.syncRunning).toBe(false);
 });

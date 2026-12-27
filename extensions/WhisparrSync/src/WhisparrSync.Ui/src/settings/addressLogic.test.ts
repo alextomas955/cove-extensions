@@ -31,9 +31,9 @@ test.each([
   { webAddress: "", base: "http://whisparr:6969" },
   { webAddress: "whisparr.lan", base: "http://whisparr:6969" },
   { webAddress: " https://whisparr.example ", base: "https://whisparr.example" },
-])("links open Whisparr at $base for the web address '$webAddress'", ({ webAddress, base }) => {
-  expect(whisparrBase({ ...STORED_SETTINGS, webAddress })).toBe(base);
-});
+])("links open Whisparr at $base for the web address '$webAddress'", ({ webAddress, base }) =>
+  expect(whisparrBase({ ...STORED_SETTINGS, webAddress })).toBe(base),
+);
 
 test.each([
   { address: "http://whisparr:6969", bare: true },
@@ -43,14 +43,14 @@ test.each([
   { address: "https://whisparr.example", bare: false },
   { address: "whisparr", bare: false },
   { address: "", bare: false },
-])("the address '$address' is a bare name: $bare", ({ address, bare }) => {
-  expect(isBareName(address)).toBe(bare);
-});
+])("the address '$address' is a bare name: $bare", ({ address, bare }) =>
+  expect(isBareName(address)).toBe(bare),
+);
 
 test.each([
   { webAddress: "", refused: false },
   { webAddress: "whisparr.lan:6969", refused: true },
   { webAddress: "http://whisparr.lan", refused: false },
-])("the web address '$webAddress' is refused: $refused", ({ webAddress, refused }) => {
-  expect(webAddressRefusal(webAddress) !== null).toBe(refused);
-});
+])("the web address '$webAddress' is refused: $refused", ({ webAddress, refused }) =>
+  expect(webAddressRefusal(webAddress) !== null).toBe(refused),
+);

@@ -131,11 +131,11 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
                   signInNote={view !== null && !view.registrationIsSafe}
                   // A first Connect also registers the webhook. It does not where the status was
                   // not read, because then no sign-in note was shown.
-                  onConnect={() => {
+                  onConnect={() =>
                     form.connect(() => {
                       if (view !== null) registration.connect();
-                    });
-                  }}
+                    })
+                  }
                 />
               }
             />

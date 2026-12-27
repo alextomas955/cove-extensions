@@ -312,9 +312,9 @@ test("Try again cannot be pressed twice while the read is on its way", async () 
 
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-  await waitFor(() => {
-    expect(isUnavailable(within(askAgainPanel()).getByRole("button"))).toBe(true);
-  });
+  await waitFor(() =>
+    expect(isUnavailable(within(askAgainPanel()).getByRole("button"))).toBe(true),
+  );
 });
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {

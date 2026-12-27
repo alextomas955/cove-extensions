@@ -84,9 +84,7 @@ export function ReadScene({
                 // One control that changes its name, so it keeps focus through the press.
                 key={control.verb === "unmonitor" ? "monitor" : control.verb}
                 name={control.label}
-                onClick={() => {
-                  scene.act(control.verb);
-                }}
+                onClick={() => scene.act(control.verb)}
                 variant={control.variant}
                 fill
                 reason={blocked}
@@ -117,9 +115,7 @@ export function ReadScene({
           canChange && offered.offersExclude ? (
             <DisabledControl
               name={VERB_LABEL.exclude}
-              onClick={() => {
-                scene.act("exclude");
-              }}
+              onClick={() => scene.act("exclude")}
               variant="plain"
               className={QUIET_BUTTON_CLASS}
               reason={blocked}

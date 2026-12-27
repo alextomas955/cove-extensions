@@ -67,9 +67,7 @@ async function pass(ms: number) {
 }
 
 async function startRename(hook: ReturnType<typeof mountHook>) {
-  act(() => {
-    hook.current.renameLibrary();
-  });
+  act(() => hook.current.renameLibrary());
   await pass(A_FEW_READS_MS);
 }
 

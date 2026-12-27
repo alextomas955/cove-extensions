@@ -106,9 +106,7 @@ test.each([
     expect(document.activeElement).toBe(control());
 
     // The mount read, then one more after the action: Whisparr says what the entity now is.
-    await waitFor(() => {
-      expect(reads()).toBe(2);
-    });
+    await waitFor(() => expect(reads()).toBe(2));
   },
 );
 
@@ -124,9 +122,7 @@ test("Unmonitor keeps the menu open, with its result and the rows for the new st
 
   expect(await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: UNMONITOR })).toBeNull();
-  await waitFor(() => {
-    expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
-  });
+  await waitFor(() => expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]));
 });
 
 test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
@@ -187,17 +183,13 @@ test("until the read after a change has answered, the menu states the result and
     });
 
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
+  await waitFor(() => expect(reads()).toBe(2));
 
   expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
   expect(screen.getAllByRole("menuitem").every(isUnavailable)).toBe(true);
 
   answerRead(monitoringView());
-  await waitFor(() => {
-    expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false);
-  });
+  await waitFor(() => expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false));
 });
 
 test("each verb posts its own route rather than the monitor one", async () => {
@@ -236,9 +228,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([NEEDS_CONFIGURE]);
-  });
+  await waitFor(() => expect(notices()).toEqual([NEEDS_CONFIGURE]));
   await user.click(control());
   expect(notices()).toEqual([NEEDS_CONFIGURE]);
   expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
@@ -254,9 +244,7 @@ test("a press refused for no quality profile keeps its reason after the read bac
   await confirm(SCOPE_FUTURE_SCENES, user);
 
   // The read that follows answers no refusal, because the read route composes no add.
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
+  await waitFor(() => expect(reads()).toBe(2));
   await answered();
   expect(notices()).toEqual([INSTANCE_OFFERS_NO_QUALITY_PROFILE]);
 });
@@ -281,9 +269,7 @@ test("a setup reading whose connection check failed is read again until it passe
 
   await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-  await waitFor(() => {
-    expect(isUnavailable(newReleasesRow())).toBe(false);
-  });
+  await waitFor(() => expect(isUnavailable(newReleasesRow())).toBe(false));
   expect(callsTo("GET", "setup")).toHaveLength(1);
 });
 

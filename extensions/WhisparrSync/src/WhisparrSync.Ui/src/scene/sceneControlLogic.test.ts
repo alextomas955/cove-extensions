@@ -26,12 +26,11 @@ describe("what each state offers", () => {
     expect(sceneControls(view(state)).offersExclude).toBe(offersExclude);
   });
 
-  it("gives the fill to Link my file while Whisparr lacks the file Cove has", () => {
+  it("gives the fill to Link my file while Whisparr lacks the file Cove has", () =>
     expect(drawn(view("unmonitored", { coveFileNotInWhisparr: true }))).toEqual([
       "monitor ghost",
       "search ghost",
-    ]);
-  });
+    ]));
 
   it("offers no search for a download that goes on, and one for a download that failed", () => {
     const during = (stage: "downloading" | "importBlocked" | "downloadFailed" | "importFailed") =>
@@ -50,7 +49,7 @@ describe("what each state offers", () => {
   });
 });
 
-describe("what the caption says a press can download", () => {
+describe("what the caption says a press can download", () =>
   it.each<[string, SceneDetailView, string | null]>([
     ["a scene not added", view("notAdded"), "Adding a scene downloads nothing."],
     [
@@ -84,10 +83,7 @@ describe("what the caption says a press can download", () => {
       view("unmonitored", { qualityName: "WEBDL-1080p", cutoffName: "Bluray-1080p" }),
       "Monitor and Search can download a better file, up to the quality in Upgrades until.",
     ],
-  ])("%s", (_named, answered, caption) => {
-    expect(sceneControls(answered).caption).toBe(caption);
-  });
-});
+  ])("%s", (_named, answered, caption) => expect(sceneControls(answered).caption).toBe(caption)));
 
 describe("the notice on a file Whisparr lacks", () => {
   it.each([
@@ -101,17 +97,16 @@ describe("the notice on a file Whisparr lacks", () => {
       "info",
       "Link it so that Whisparr knows you have this scene. Nothing is downloaded.",
     ],
-  ] as const)("says what a missing file means on a %s scene", (state, tone, body) => {
+  ] as const)("says what a missing file means on a %s scene", (state, tone, body) =>
     expect(fileNotice(view(state, { coveFileNotInWhisparr: true }), null)).toEqual({
       tone,
       text: { title: "Whisparr does not have your file", body },
-    });
-  });
+    }),
+  );
 
   // Whisparr can keep the entry of a scene it excludes, so the read names the missing file there.
-  it("is not drawn on an excluded scene", () => {
-    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), null)).toBeNull();
-  });
+  it("is not drawn on an excluded scene", () =>
+    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), null)).toBeNull());
 });
 
 describe("the notice on a download", () => {
@@ -120,11 +115,10 @@ describe("the notice on a download", () => {
     ["importFailed", "The reason is in Whisparr's Activity → Queue."],
     ["downloadFailed", "The reason is in Whisparr's Activity → Queue."],
     ["warning", "The reason is in Whisparr's Activity → Queue."],
-  ] as const)("sends a reader of %s to Whisparr's queue", (stage, sentence) => {
-    expect(downloadNotice({ stage, percent: null })?.body).toContain(sentence);
-  });
+  ] as const)("sends a reader of %s to Whisparr's queue", (stage, sentence) =>
+    expect(downloadNotice({ stage, percent: null })?.body).toContain(sentence),
+  );
 
-  it("is not drawn while the download goes on by itself", () => {
-    expect(downloadNotice({ stage: "downloading", percent: 45 })).toBeNull();
-  });
+  it("is not drawn while the download goes on by itself", () =>
+    expect(downloadNotice({ stage: "downloading", percent: 45 })).toBeNull());
 });

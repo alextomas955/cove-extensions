@@ -118,16 +118,10 @@ export function useSceneDetail(coveId: number): SceneDetail {
     view: query.data ?? null,
     press: pressOf(mutation),
     verbIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
-    act: (verb) => {
-      mutation.mutate(verb);
-    },
-    readAgain: () => {
-      setupAgain.readAgain(() => void query.refetch());
-    },
+    act: (verb) => mutation.mutate(verb),
+    readAgain: () => setupAgain.readAgain(() => void query.refetch()),
     linkPress,
     linkRun,
-    linkFile: () => {
-      link.mutate();
-    },
+    linkFile: () => link.mutate(),
   };
 }

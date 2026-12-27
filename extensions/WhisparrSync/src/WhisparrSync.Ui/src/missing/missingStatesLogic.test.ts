@@ -122,7 +122,7 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "nothingMissingButExcluded" },
   ],
   ["every scene owned", figures(12, 12), {}, { kind: "nothingMissing" }],
-])("%s", (_, page, over, answer) => {
+])("%s", (_, page, over, answer) =>
   expect(
     gridAnswer({
       read: { reading: false, failed: false, hasContent: true },
@@ -134,5 +134,5 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
       arrival: null,
       ...over,
     }),
-  ).toEqual(answer);
-});
+  ).toEqual(answer),
+);

@@ -34,9 +34,7 @@ export function ByHand({
   const secretShown = copyResult?.target === "secret" && !copyResult.copied;
 
   const copy = (target: CopyResult["target"], text: string) => {
-    const ended = (copied: boolean) => () => {
-      setCopyResult({ target, copied });
-    };
+    const ended = (copied: boolean) => () => setCopyResult({ target, copied });
     // The DOM types declare the clipboard as always present, but a browser leaves it out for a Cove
     // reached over plain http.
     if ("clipboard" in navigator)
@@ -70,9 +68,7 @@ export function ByHand({
               variant="ghost"
               reason={url.trim() === "" ? NOTHING_TO_COPY : null}
               showReason
-              onClick={() => {
-                copy("url", url);
-              }}
+              onClick={() => copy("url", url)}
             />
             <CopyOutcome result={copyResult} target="url" />
           </div>
@@ -88,9 +84,7 @@ export function ByHand({
             name={WEBHOOK_COPY_SECRET}
             variant="ghost"
             reason={null}
-            onClick={() => {
-              copy("secret", view.secret);
-            }}
+            onClick={() => copy("secret", view.secret)}
           />
           <CopyOutcome result={copyResult} target="secret" />
         </div>

@@ -32,9 +32,7 @@ import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./Missing
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 // The server holds Whisparr's list between page reads.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
@@ -67,9 +65,7 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
     setupFailing({ kind: "connection", reason: "unreachable" }),
   );
   answerSetupReadAgain(SETUP_READY);
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
   expect(screen.getByRole("note").textContent).toBe(
     "Cove could not reach Whisparr. Check that Whisparr is running.",
   );
@@ -77,12 +73,8 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("note")).toBeNull();
-  });
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(screen.queryByRole("note")).toBeNull());
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
   expect(
     hostCalls
       .slice(before)
@@ -205,9 +197,9 @@ test.each<[string, EntityMonitoringView, string[]]>([
   onRoute("GET", "entity/studio/7/monitoring", answered);
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("region", { name: "This list is incomplete" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "This list is incomplete" })).toBeNull(),
+  );
   expect(screen.queryAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(
     headings,
   );
@@ -241,9 +233,7 @@ test("once the count stops moving, a page turn reads the held list", async () =>
 
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
-  await waitFor(() => {
-    expect(lastRead()).toBe("page=2&perPage=40");
-  });
+  await waitFor(() => expect(lastRead()).toBe("page=2&perPage=40"));
 });
 
 test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", async () => {
@@ -258,13 +248,9 @@ test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", 
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: "Refresh" }));
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING)).toHaveLength(3);
-  });
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(3));
   await user.click(await screen.findByRole("button", { name: "Next page" }));
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING)).toHaveLength(4);
-  });
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(4));
 
   expect(callsTo("GET", MISSING).map((call) => call.query.get("fresh"))).toEqual([
     null,
@@ -286,9 +272,9 @@ test("the window getting focus reads the entity again and leaves the list as it 
     window.dispatchEvent(new Event("visibilitychange"));
   });
 
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(monitoringReads + 1);
-  });
+  await waitFor(() =>
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(monitoringReads + 1),
+  );
   expect(callsTo("GET", MISSING)).toHaveLength(1);
 });
 
@@ -298,9 +284,7 @@ test("the list is not read by itself while a run is under way", async () => {
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await monitorTheSelection(userEvent.setup());
-  await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "job-status/job-1")).toHaveLength(1));
   const reads = callsTo("GET", MISSING).length;
 
   await advance(30_000);
@@ -314,15 +298,11 @@ test("a studio first read while Whisparr was down is not taken for one just aske
   onRoute("GET", "entity/studio/7/monitoring", monitoringRefused("didNotReachWhisparr"));
   answerSetupReadAgain();
   await screen.findByText(CARD.title);
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
 
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ readsCatalogue: true }));
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
 
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
   expect(screen.queryByText(addProgress("340", "1,205"))).toBeNull();

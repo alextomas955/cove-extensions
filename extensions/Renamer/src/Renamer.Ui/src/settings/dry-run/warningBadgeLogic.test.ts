@@ -117,9 +117,8 @@ test("WarningBadges renders exactly the labels this module derives", () => {
   }
 });
 
-test("a row with nothing to warn about renders no pill at all", () => {
-  assert.equal(renderBadges(row("rename")).empty, true);
-});
+test("a row with nothing to warn about renders no pill at all", () =>
+  assert.equal(renderBadges(row("rename")).empty, true));
 
 test("the overflow badge is appended whatever the status, because the server sets it deliberately", () => {
   // The flag alone decides, whatever the status is.

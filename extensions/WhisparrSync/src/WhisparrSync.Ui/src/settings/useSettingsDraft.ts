@@ -92,9 +92,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
   useEffect(() => {
     if (!savedWhole) return;
     const timer = setTimeout(dropSaveReport, SAVED_REPORT_MS);
-    return () => {
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [savedWhole, dropSaveReport]);
 
   const testing = useMutation({
@@ -122,9 +120,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
     /** An edit of the address or the key drops it, in flight or answered. */
     testPress: pressOf(testing),
     savePress: pressOf(saving),
-    edit: (next: Partial<PlainSettings>) => {
-      change(next);
-    },
+    edit: (next: Partial<PlainSettings>) => change(next),
     editAddress: (next: string) => {
       change({ address: next });
       if (isAddressEdit(draft.address, next)) testing.reset();
@@ -144,12 +140,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
       if (!saving.isPending) saving.reset();
     },
     /** A test started while another is in flight supersedes it. */
-    test: () => {
-      testing.mutate(testsStoredConnection(settings, draft) ? THE_STORED : typedPair());
-    },
-    save: () => {
-      saving.mutate({ body: writeRequestFor(settings, draft) });
-    },
+    test: () => testing.mutate(testsStoredConnection(settings, draft) ? THE_STORED : typedPair()),
+    save: () => saving.mutate({ body: writeRequestFor(settings, draft) }),
     /**
      * Saves the pair once Whisparr answers a test of it.
      *

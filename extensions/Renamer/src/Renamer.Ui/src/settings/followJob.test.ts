@@ -44,17 +44,13 @@ beforeEach(() => {
   readsAt.length = 0;
 });
 
-afterEach(() => {
-  stop();
-});
+afterEach(() => stop());
 
 test("a read slower than the interval has no second read beside it", async () => {
   serveJob(
     () =>
       new Promise((resolve) => {
-        setTimeout(() => {
-          resolve(job());
-        }, 5000);
+        setTimeout(() => resolve(job()), 5000);
       }),
   );
   follow("j1");

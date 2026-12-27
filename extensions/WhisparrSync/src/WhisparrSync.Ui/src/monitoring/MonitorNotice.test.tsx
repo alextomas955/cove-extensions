@@ -51,20 +51,18 @@ test("an action the server answered and refused states the reason, until the nex
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
   expect(posted()).toEqual(["entity/studio/1/link-files"]);
 
   answers.job = () => STARTED;
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await pressLinkFiles(user);
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",
-    ]);
-  });
+    ]),
+  );
 });
 
 test.each([
@@ -77,9 +75,7 @@ test.each([
   render(studio(1));
 
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
+  await waitFor(() => expect(notices()).toEqual([sentence]));
 
   expect(screen.queryByRole("menu")).toBeNull();
   expect(control().parentElement?.contains(noticeRegion())).toBe(false);
@@ -110,9 +106,7 @@ test.each([
   answers.job = () => DECLINED;
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
 
   await dismiss(user);
 
@@ -126,9 +120,7 @@ test("a press on the notice keeps it, so the link in it can be followed", async 
   render(studio(1));
   await pressLinkFiles(user);
   const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
+  await waitFor(() => expect(notices()).toEqual([sentence]));
 
   await user.click(noticeRegion());
 
@@ -141,17 +133,13 @@ test("a dismissed notice stands again when a later press comes to the same sente
   answers.job = () => DECLINED;
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
   await user.click(document.body);
   expect(notices()).toEqual([]);
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
 });
 
 test("a job that stops after its running notice was dismissed still says so", async () => {
@@ -162,22 +150,17 @@ test("a job that stops after its running notice was dismissed still says so", as
   onRoute("GET", "job-status/job-1", () => jobStatus(state));
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
+  await waitFor(() =>
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",
-    ]);
-  });
+    ]),
+  );
 
   await user.click(document.body);
   expect(notices()).toEqual([]);
   state = "cancelled";
 
-  await waitFor(
-    () => {
-      expect(notices()).toEqual(["The job was cancelled."]);
-    },
-    { timeout: 5_000 },
-  );
+  await waitFor(() => expect(notices()).toEqual(["The job was cancelled."]), { timeout: 5_000 });
 });
 
 // A screen reader announces a change to a region it already knows.

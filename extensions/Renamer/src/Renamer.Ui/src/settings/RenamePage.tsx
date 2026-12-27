@@ -88,9 +88,7 @@ export function RenamePage() {
   } = useRenamerOptions();
   const { preview, previewError } = useRenamePreview(options, loading);
   const [dryRunOpen, setDryRunOpen] = useState(false);
-  const closeDryRun = useCallback(() => {
-    setDryRunOpen(false);
-  }, []);
+  const closeDryRun = useCallback(() => setDryRunOpen(false), []);
   const { renamingLibrary, runLibraryFeedback, renameProgress, renameLibrary } =
     useRenameLibrary(closeDryRun);
   const library = useLibraryPaths();
@@ -204,9 +202,7 @@ export function RenamePage() {
         dirty={dirty}
         renamingLibrary={renamingLibrary}
         runLibraryFeedback={runLibraryFeedback}
-        onDryRun={() => {
-          setDryRunOpen(true);
-        }}
+        onDryRun={() => setDryRunOpen(true)}
         onRenameAll={renameLibrary}
       />
 

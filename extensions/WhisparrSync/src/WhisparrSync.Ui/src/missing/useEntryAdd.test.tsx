@@ -35,9 +35,7 @@ import {
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("offers to add the rest of a studio's scenes, then follows the list as it grows", async () => {
   fakeClock();
@@ -99,9 +97,7 @@ test("the add control waits until the studio is read again after the add", async
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   onRoute("GET", "entity/studio/7/monitoring", () => again.promise);
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
   expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
 
   again.resolve(monitoringView({ present: false }));
@@ -266,11 +262,11 @@ test("an add sends the way the person confirmed", async () => {
     within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor new releases" }),
   );
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", `${MISSING}/track`).map((call) => call.body)).toEqual([
       { mode: "monitorNewReleases" },
-    ]);
-  });
+    ]),
+  );
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
@@ -284,9 +280,7 @@ test("an add refused for the setup waits until it is read again, then only the t
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
-  await waitFor(() => {
-    expect(callsTo("GET", "setup")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "setup")).toHaveLength(1));
   expect(screen.getByRole("button", { name: /^Adding…/ })).toBeDefined();
 
   setup.resolve(setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));

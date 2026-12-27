@@ -143,15 +143,7 @@ export async function confirmOverSelection(question: {
   readonly destructive: boolean;
 }): Promise<boolean> {
   const answer = await presentOverlay<true>((finish) => (
-    <PortaledConfirm
-      {...question}
-      onConfirm={() => {
-        finish(true);
-      }}
-      onCancel={() => {
-        finish(null);
-      }}
-    />
+    <PortaledConfirm {...question} onConfirm={() => finish(true)} onCancel={() => finish(null)} />
   ));
 
   return answer === true;

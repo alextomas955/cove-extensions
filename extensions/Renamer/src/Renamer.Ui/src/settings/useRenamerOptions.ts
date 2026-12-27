@@ -101,9 +101,7 @@ export function useRenamerOptions(): UseRenamerOptions {
   useEffect(() => {
     if (!justSaved) return;
     const timer = setTimeout(dropSaveReport, SAVED_REPORT_MS);
-    return () => {
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [justSaved, dropSaveReport]);
 
   const saved = query.data?.options ?? null;
@@ -129,22 +127,20 @@ export function useRenamerOptions(): UseRenamerOptions {
   };
 
   const set = useCallback(
-    <K extends keyof RenamerOptions>(key: K, value: RenamerOptions[K]) => {
+    <K extends keyof RenamerOptions>(key: K, value: RenamerOptions[K]) =>
       setDraft((d) => {
         const base = d ?? saved;
         return base === null ? null : { ...base, [key]: value };
-      });
-    },
+      }),
     [saved],
   );
 
   const setMulti = useCallback(
-    (group: "performers" | "tags", patch: Partial<MultiValueOptions>) => {
+    (group: "performers" | "tags", patch: Partial<MultiValueOptions>) =>
       setDraft((d) => {
         const base = d ?? saved;
         return base === null ? null : { ...base, [group]: { ...base[group], ...patch } };
-      });
-    },
+      }),
     [saved],
   );
 

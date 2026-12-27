@@ -105,9 +105,9 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         refreshButton.pressed();
         list.refresh();
       }}
-      onMarkAll={(verb) => {
-        send({ kind: "everything", verb, narrowing: { q: view.q, filters: view.filters } });
-      }}
+      onMarkAll={(verb) =>
+        send({ kind: "everything", verb, narrowing: { q: view.q, filters: view.filters } })
+      }
       list={list}
       provider={names.provider}
       setupReason={setupReason}
@@ -120,20 +120,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       <StatedReason
         kind={answer.kind}
         sentence={reasonSentence(answer, names)}
-        onClearFilters={
-          filtersActive
-            ? () => {
-                changeView({ filters: {} });
-              }
-            : null
-        }
-        onClearSearch={
-          searchActive
-            ? () => {
-                changeView({ q: "" });
-              }
-            : null
-        }
+        onClearFilters={filtersActive ? () => changeView({ filters: {} }) : null}
+        onClearSearch={searchActive ? () => changeView({ q: "" }) : null}
         add={{
           onAdd: (anchor) => {
             setChoosingAt(anchor);
@@ -183,9 +171,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 setupReason={setupReason}
                 inFlight={adding}
                 failure={addFailed}
-                onAdd={() => {
-                  entryAdd.add("trackOnly");
-                }}
+                onAdd={() => entryAdd.add("trackOnly")}
               />
             )}
             {/* Stated once for the tab. A disabled control carries it off screen. */}

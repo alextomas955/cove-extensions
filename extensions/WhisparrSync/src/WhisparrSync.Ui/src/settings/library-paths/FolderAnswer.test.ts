@@ -28,9 +28,7 @@ test("Remove this path under the open field takes the set path off and closes th
   await press(page.user, page.removeFor("/media"));
 
   const answer = await screen.findByText("Path removed.");
-  await waitFor(() => {
-    expect(page.inputFor("/media")).toBeNull();
-  });
+  await waitFor(() => expect(page.inputFor("/media")).toBeNull());
   expect(screen.getByText("/found/media")).toBeDefined();
   expect(puts()[0].body).toEqual({ coveRoot: "/media", instancePath: "" });
   // The pressed control went away with the field.
@@ -62,9 +60,7 @@ test.each([
   const change = page.changeFor("/media");
   if (change !== null) await press(page.user, change);
   await press(page.user, page.removeFor("/media"));
-  await waitFor(() => {
-    expect(page.removeFor("/media")).toBeNull();
-  });
+  await waitFor(() => expect(page.removeFor("/media")).toBeNull());
 
   // The page body contains every answer, so it is ruled out first.
   expect(document.activeElement).not.toBe(document.body);
@@ -117,9 +113,7 @@ test("a stored path reads as a success, and Change then opens the field holding 
 
   const answer = await screen.findByText(FOLDER_SAVE_STORED);
   expect(answer.style.color).toBe("var(--color-green-400)");
-  await waitFor(() => {
-    expect(page.changeFor("/media")).not.toBeNull();
-  });
+  await waitFor(() => expect(page.changeFor("/media")).not.toBeNull());
   expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 
   await press(page.user, page.changeFor("/media"));
@@ -134,9 +128,7 @@ test("the answer to a saved path goes once another path is typed", async () => {
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
   await press(page.user, page.saveFor("/media"));
-  await waitFor(() => {
-    expect(page.changeFor("/media")).not.toBeNull();
-  });
+  await waitFor(() => expect(page.changeFor("/media")).not.toBeNull());
   await press(page.user, page.changeFor("/media"));
   expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 

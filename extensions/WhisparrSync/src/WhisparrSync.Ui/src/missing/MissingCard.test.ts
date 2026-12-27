@@ -206,9 +206,8 @@ test("the other verb is unaffected while one is in the air", async () => {
   expect(sent).toEqual([["search", SCENE_ID]]);
 });
 
-test("a card states what Whisparr has of its scene", () => {
-  expect(within(mountCard({ state: "monitored" })).getByText(STATE_MONITORED)).toBeDefined();
-});
+test("a card states what Whisparr has of its scene", () =>
+  expect(within(mountCard({ state: "monitored" })).getByText(STATE_MONITORED)).toBeDefined());
 
 test("a refusal that names the settings path is drawn as an error and links to the settings page", () => {
   const container = mountCard(

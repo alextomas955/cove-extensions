@@ -18,9 +18,7 @@ import { CARD, MISSING, NEIGHBOUR, tabOver } from "./testMissingTab";
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
   const user = userEvent.setup();
@@ -100,9 +98,7 @@ test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
 
     const line = "Cove could not finish the change. Try again.";
     expect(await within(card).findByText(line)).toBeDefined();
-    await waitFor(() => {
-      expect(callsTo("GET", MISSING)).toHaveLength(2);
-    });
+    await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
     expect(within(card).getByText(line)).toBeDefined();
 
     onRoute(

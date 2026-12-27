@@ -55,9 +55,7 @@ test("a run over a searched list covers no card once the search is cleared", () 
   expect(runCovers(run, "scene-a", WHOLE_LIST)).toBe(false);
 });
 
-test("no run covers nothing", () => {
-  expect(runCovers(null, "scene-a", WHOLE_LIST)).toBe(false);
-});
+test("no run covers nothing", () => expect(runCovers(null, "scene-a", WHOLE_LIST)).toBe(false));
 
 const answered = (sent: MissingRun = TICKED): RunPress => ({
   kind: "answered",

@@ -151,9 +151,7 @@ export function TextInput({
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       aria-invalid={invalid}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
+      onChange={(e) => onChange(e.target.value)}
       onFocus={onFocus}
       className={mono ? `${INPUT_CLASS} font-mono` : INPUT_CLASS}
     />
@@ -237,9 +235,7 @@ export function Select<T extends string>({
       value={value}
       disabled={disabled}
       aria-label={ariaLabel}
-      onChange={(e) => {
-        onChange(e.target.value as T);
-      }}
+      onChange={(e) => onChange(e.target.value as T)}
       className={`${INPUT_CLASS} disabled:opacity-60`}
     >
       {options.map((o) => (
@@ -355,9 +351,7 @@ export function Toggle({
           aria-label={label ? undefined : ariaLabel}
           aria-describedby={helper ? helperId : describedBy}
           disabled={disabled}
-          onClick={() => {
-            onChange(!checked);
-          }}
+          onClick={() => onChange(!checked)}
           className={`inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
             checked ? "bg-accent" : "border border-border"
           }`}

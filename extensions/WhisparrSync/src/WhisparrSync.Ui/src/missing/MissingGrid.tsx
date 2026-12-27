@@ -37,9 +37,7 @@ export function MissingGrid({
           provider={provider}
           selected={ticks.selectedIds.has(card.providerSceneId)}
           selecting={ticks.selectedIds.size > 0}
-          onToggleSelect={(options) => {
-            ticks.toggle(card.providerSceneId, options);
-          }}
+          onToggleSelect={(options) => ticks.toggle(card.providerSceneId, options)}
           lastPress={presses.get(card.providerSceneId)}
           inARun={runCovers(running, card.providerSceneId, narrowing)}
           onPress={onPress}

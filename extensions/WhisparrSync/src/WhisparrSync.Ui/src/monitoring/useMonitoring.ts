@@ -92,9 +92,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
       (await ROUTE_REQUEST[verb]({ kind, coveId }, { scope })).data,
     meta: OWN_FEEDBACK,
     // The run ends long after the answer that started it.
-    onSuccess: (answer, sent) => {
-      runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale);
-    },
+    onSuccess: (answer, sent) =>
+      runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale),
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
     onError: (error) => {
@@ -113,15 +112,12 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     view: query.data ?? null,
     press,
     run,
-    act: (verb, scope) => {
+    act: (verb, scope) =>
       mutation.mutate({
         verb,
         scope,
         alreadyShown: showsStateAskedFor(query.data ?? null, verb, scope),
-      });
-    },
-    readAgain: () => {
-      setupAgain.readAgain(() => void query.refetch());
-    },
+      }),
+    readAgain: () => setupAgain.readAgain(() => void query.refetch()),
   };
 }

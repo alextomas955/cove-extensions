@@ -169,9 +169,7 @@ export function MissingCard({
           waiting={sent === toggle}
           inARun={inARun}
           setupReason={setupReason}
-          onPress={() => {
-            onPress(toggle, card.providerSceneId);
-          }}
+          onPress={() => onPress(toggle, card.providerSceneId)}
         />
         <CardAction
           label={VERB_LABEL.search}
@@ -180,9 +178,7 @@ export function MissingCard({
           waiting={sent === "search"}
           inARun={inARun}
           setupReason={setupReason}
-          onPress={() => {
-            onPress("search", card.providerSceneId);
-          }}
+          onPress={() => onPress("search", card.providerSceneId)}
         />
         {card.whisparrUrl === null ? null : (
           <a
@@ -361,9 +357,7 @@ function SelectionToggle({
       type="button"
       aria-pressed={selected}
       aria-label={selected ? deselectSceneName(title) : selectSceneName(title)}
-      onClick={(event) => {
-        onToggleSelect({ range: event.shiftKey });
-      }}
+      onClick={(event) => onToggleSelect({ range: event.shiftKey })}
       className={`absolute left-0.5 top-0.5 z-10 flex h-8 w-8 items-center justify-center rounded-md transition-opacity focus:opacity-100 ${FOCUS_RING} ${revealed}`}
     >
       <span

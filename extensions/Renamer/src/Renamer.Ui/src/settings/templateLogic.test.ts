@@ -17,6 +17,6 @@ test.each([
   ["an empty template uses no token", "tags", "", false],
   ["$studio in the template leaves $studioCode unused", "studioCode", "$studio", false],
   ["$studioCode in the template leaves $studio unused", "studio", "$studioCode", false],
-])("%s", (_name, token, filenameTemplate, expected) => {
-  assert.equal(templateUsesToken(token, filenameTemplate, ""), expected);
-});
+])("%s", (_name, token, filenameTemplate, expected) =>
+  assert.equal(templateUsesToken(token, filenameTemplate, ""), expected),
+);

@@ -75,11 +75,7 @@ export function useRegistration() {
     answer,
     /** Null once the field holds another address or the status no longer reads as registered. */
     reached,
-    connect: () => {
-      registering.mutate({ body: { callbackAddress: null } });
-    },
-    tryAddress: (address: string) => {
-      registering.mutate({ body: { callbackAddress: address } });
-    },
+    connect: () => registering.mutate({ body: { callbackAddress: null } }),
+    tryAddress: (address: string) => registering.mutate({ body: { callbackAddress: address } }),
   };
 }

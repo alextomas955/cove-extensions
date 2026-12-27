@@ -24,9 +24,8 @@ const WEBHOOK_FAILED =
   "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
 describe("the reason a control that changes Whisparr states", () => {
-  it("states none once every check passed", () => {
-    expect(setupStateOf(SETUP_READY, null)).toMatchObject({ kind: "ready", sentence: null });
-  });
+  it("states none once every check passed", () =>
+    expect(setupStateOf(SETUP_READY, null)).toMatchObject({ kind: "ready", sentence: null }));
 
   it.each([
     [CALLBACK_ONLY, "callback", "notRegistered", WEBHOOK_FAILED],
@@ -55,9 +54,9 @@ describe("the reason a control that changes Whisparr states", () => {
       "Whisparr Sync setup is not finished. The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
     ],
     [RENAMING_THEN_CALLBACK, "callback", "notRegistered", WEBHOOK_FAILED],
-  ])("names the check of the current setup step", (view, check, reason, sentence) => {
-    expect(setupStateOf(view, null)).toEqual({ kind: "failed", check, reason, sentence });
-  });
+  ])("names the check of the current setup step", (view, check, reason, sentence) =>
+    expect(setupStateOf(view, null)).toEqual({ kind: "failed", check, reason, sentence }),
+  );
 
   // Nothing yet says a check passed, so the server may refuse a press.
   it("waits while the setup is unread, and says so when the read failed", () => {
@@ -72,17 +71,15 @@ describe("the reason a control that changes Whisparr states", () => {
   });
 
   // The query keeps its last answer after a later read fails.
-  it("holds the controls when a read fails after a ready answer", () => {
+  it("holds the controls when a read fails after a ready answer", () =>
     expect(setupStateOf(SETUP_READY, NO_ANSWER).sentence).toBe(
       "Cove could not check the Whisparr Sync setup. Reload the page.",
-    );
-  });
+    ));
 
-  it("names the permission when Cove refused the read, also beside a ready answer", () => {
+  it("names the permission when Cove refused the read, also beside a ready answer", () =>
     expect(setupStateOf(SETUP_READY, new ApiError(403, "", "setup"))).toEqual({
       kind: "notPermitted",
       sentence:
         "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
-    });
-  });
+    }));
 });

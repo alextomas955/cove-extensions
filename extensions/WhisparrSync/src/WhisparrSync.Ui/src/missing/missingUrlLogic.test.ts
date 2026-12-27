@@ -28,7 +28,7 @@ const LIST_URL_MANAGED_KEYS = [
   "searchMode",
 ];
 
-describe("this tab's keys survive arriving on it", () => {
+describe("this tab's keys survive arriving on it", () =>
   it("writes keys that collide with none the host deletes on a tab change", () => {
     const written = writeMissingView("", NARROWED_VIEW);
     const keys = [...new URLSearchParams(written).keys()];
@@ -37,8 +37,7 @@ describe("this tab's keys survive arriving on it", () => {
     for (const key of keys) {
       expect(LIST_URL_MANAGED_KEYS, key).not.toContain(key);
     }
-  });
-});
+  }));
 
 describe("a view survives the round trip", () => {
   it("carries every field back", () => {
@@ -66,9 +65,8 @@ describe("a view survives the round trip", () => {
 });
 
 describe("a field at its default is absent rather than blank", () => {
-  it("writes none of its keys for the default view", () => {
-    expect(writeMissingView("", DEFAULT_VIEW)).toBe("");
-  });
+  it("writes none of its keys for the default view", () =>
+    expect(writeMissingView("", DEFAULT_VIEW)).toBe(""));
 
   it("drops a key whose field returns to its default", () => {
     const written = writeMissingView("", NARROWED_VIEW);
@@ -79,7 +77,7 @@ describe("a field at its default is absent rather than blank", () => {
   });
 });
 
-describe("a key this tab does not own is left alone", () => {
+describe("a key this tab does not own is left alone", () =>
   it("preserves an unrecognised key already in the address", () => {
     const written = writeMissingView("tab=whisparr-missing", {
       ...DEFAULT_VIEW,
@@ -88,8 +86,7 @@ describe("a key this tab does not own is left alone", () => {
 
     expect(new URLSearchParams(written).get("tab")).toBe("whisparr-missing");
     expect(new URLSearchParams(written).get("wsmPage")).toBe("2");
-  });
-});
+  }));
 
 describe("a hand-edited address shows the catalogue rather than an error", () => {
   it("reads a page and a page size that are not whole numbers above zero as their defaults", () => {
@@ -98,13 +95,11 @@ describe("a hand-edited address shows the catalogue rather than an error", () =>
     }
   });
 
-  it("holds a page size to the most the server puts on a page", () => {
-    expect(readMissingView("wsmPerPage=1000").perPage).toBe(100);
-  });
+  it("holds a page size to the most the server puts on a page", () =>
+    expect(readMissingView("wsmPerPage=1000").perPage).toBe(100));
 
-  it("leaves out a filter value cut short and keeps the rest", () => {
+  it("leaves out a filter value cut short and keeps the rest", () =>
     expect(readMissingView("wsmFilters=year%3A2024%2Ctag%3A50%25").filters).toEqual({
       year: "2024",
-    });
-  });
+    }));
 });

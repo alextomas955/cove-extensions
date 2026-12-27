@@ -110,9 +110,7 @@ export function SyncLibrarySection({
                 reason={syncReason}
                 busy={starting}
                 showReason={syncReason !== SYNC_IS_COUNTING}
-                onClick={() => {
-                  setConfirming(true);
-                }}
+                onClick={() => setConfirming(true)}
               />
             )}
             <DisabledControl
@@ -174,9 +172,7 @@ export function SyncLibrarySection({
             setLastPress("sync");
             sync.sync();
           }}
-          onCancel={() => {
-            setConfirming(false);
-          }}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </SectionCard>

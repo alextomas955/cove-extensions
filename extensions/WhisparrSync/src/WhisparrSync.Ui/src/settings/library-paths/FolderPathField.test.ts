@@ -43,9 +43,9 @@ test("a set path Whisparr does not have can be saved again unedited", async () =
   expect(screen.queryByRole("button", { name: /Paths Cove tried/ })).toBeNull();
 
   await press(page.user, page.saveFor("/films"));
-  await waitFor(() => {
-    expect(puts()[0]?.body).toEqual({ coveRoot: "/films", instancePath: "/movies" });
-  });
+  await waitFor(() =>
+    expect(puts()[0]?.body).toEqual({ coveRoot: "/films", instancePath: "/movies" }),
+  );
 });
 
 test("a field with no path in force shows what a path looks like and offers no removal", async () => {
@@ -75,9 +75,7 @@ test("one folder's save holds the other folder's until it has ended", async () =
 
   save.resolve({ outcome: "refused", refusal: "nothingResolved" });
 
-  await waitFor(() => {
-    expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() => expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull());
 });
 
 test("pressing that withdrawal sends no path, whatever is left typed under the folder", async () => {
@@ -92,16 +90,14 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
   await typeInto(page, "/archive", "/data/archive");
   await press(page.user, page.saveFor("/archive"));
 
-  await waitFor(() => {
-    expect(page.buttonNamesFor("/media")).toEqual([`${FOLDER_AGREEMENT_WITHDRAW} /media`]);
-  });
+  await waitFor(() =>
+    expect(page.buttonNamesFor("/media")).toEqual([`${FOLDER_AGREEMENT_WITHDRAW} /media`]),
+  );
 
   answerSaves({ "/media": { outcome: "removed", refusal: null } });
   await press(page.user, page.removeFor("/media"));
 
-  await waitFor(() => {
-    expect(puts()[1]?.body).toEqual({ coveRoot: "/media", instancePath: "" });
-  });
+  await waitFor(() => expect(puts()[1]?.body).toEqual({ coveRoot: "/media", instancePath: "" }));
 });
 
 test("a refused save sent its own folder and the typed path alone, and leaves that path in the field", async () => {
@@ -114,9 +110,7 @@ test("a refused save sent its own folder and the typed path alone, and leaves th
   await typeInto(page, "/media", "/data/media");
   await press(page.user, page.saveFor("/media"));
 
-  await waitFor(() => {
-    expect(page.client.isMutating()).toBe(0);
-  });
+  await waitFor(() => expect(page.client.isMutating()).toBe(0));
   expect(puts()).toHaveLength(1);
   expect(puts()[0].route).toBe(MAPPINGS);
   expect(puts()[0].body).toEqual({
@@ -160,7 +154,5 @@ test("the field and the control cannot act while that folder's save is in flight
 
   save.resolve({ outcome: "refused", refusal: "nothingResolved" });
 
-  await waitFor(() => {
-    expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() => expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull());
 });

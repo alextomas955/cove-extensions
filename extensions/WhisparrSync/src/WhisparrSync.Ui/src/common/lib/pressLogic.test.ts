@@ -6,9 +6,8 @@ import { ProblemError } from "./wireErrors";
 
 const sent = { body: { action: "leaveOff" } };
 
-test("a control that was not pressed is at rest", () => {
-  expect(pressOf({ status: "idle" })).toEqual({ kind: "atRest" });
-});
+test("a control that was not pressed is at rest", () =>
+  expect(pressOf({ status: "idle" })).toEqual({ kind: "atRest" }));
 
 test("a press says what it sent, while it is on its way and once it is answered", () => {
   expect(pressOf({ status: "pending", variables: sent })).toEqual({ kind: "inFlight", sent });
@@ -50,6 +49,6 @@ test.each([
     new TypeError("Failed to fetch"),
     { kind: "unanswered", sent, notTaken: false },
   ],
-])("a press that failed on %s says so", (_name, error, press) => {
-  expect(pressOf({ status: "error", variables: sent, error })).toEqual(press);
-});
+])("a press that failed on %s says so", (_name, error, press) =>
+  expect(pressOf({ status: "error", variables: sent, error })).toEqual(press),
+);

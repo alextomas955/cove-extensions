@@ -28,15 +28,13 @@ function marked(filenameTemplate: string, folderTemplate: string): string[] {
   return tinted.map((c) => c.textContent.replace("{ }", "").trim());
 }
 
-test("a token in either template is marked, and nothing else is", () => {
+test("a token in either template is marked, and nothing else is", () =>
   expect(marked("$title{ [$resolution]}", "$studio/$year")).toEqual([
     "$title",
     "$studio",
     "$year",
     "$resolution",
-  ]);
-});
+  ]));
 
-test("a template using no token leaves every chip unmarked", () => {
-  expect(marked("fixed name", "")).toEqual([]);
-});
+test("a template using no token leaves every chip unmarked", () =>
+  expect(marked("fixed name", "")).toEqual([]));

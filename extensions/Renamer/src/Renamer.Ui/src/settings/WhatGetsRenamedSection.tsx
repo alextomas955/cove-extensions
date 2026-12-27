@@ -17,16 +17,12 @@ export function WhatGetsRenamedSection({ options, set }: Readonly<WhatGetsRename
         label="Only rename organized items"
         helper="Skips anything not marked organized, unless an unorganized destination is set."
         checked={options.onlyOrganized}
-        onChange={(v) => {
-          set("onlyOrganized", v);
-        }}
+        onChange={(v) => set("onlyOrganized", v)}
       />
       <Toggle
         label="Use filename as title when none is set"
         checked={options.filenameAsTitle}
-        onChange={(v) => {
-          set("filenameAsTitle", v);
-        }}
+        onChange={(v) => set("filenameAsTitle", v)}
         helper="The filename without its extension, saved onto the item so later renames read the stored title."
       />
       <FieldGroup
@@ -38,9 +34,7 @@ export function WhatGetsRenamedSection({ options, set }: Readonly<WhatGetsRename
         <div className="space-y-2">
           <TagListInput
             values={options.requiredFields}
-            onChange={(v) => {
-              set("requiredFields", v);
-            }}
+            onChange={(v) => set("requiredFields", v)}
             suggestions={BARE_TOKENS}
             placeholder="Type to add a token"
             ariaLabel="Required fields"

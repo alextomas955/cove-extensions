@@ -15,9 +15,7 @@ import {
   UNREACHABLE,
 } from "./testSetupStatusCard";
 
-beforeEach(() => {
-  onRoute("GET", "whisparr-health", HEALTHY);
-});
+beforeEach(() => onRoute("GET", "whisparr-health", HEALTHY));
 
 async function steps(): Promise<(string | null)[]> {
   const [list] = await screen.findAllByRole("list");

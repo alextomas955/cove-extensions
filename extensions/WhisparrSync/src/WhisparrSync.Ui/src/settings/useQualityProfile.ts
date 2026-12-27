@@ -30,11 +30,10 @@ export function useQualityProfile(
       addressEdited,
       checkAgainOffered,
     }),
-    choose: (value) => {
+    choose: (value) =>
       edit({
         qualityProfile: profileFor(value, settings.qualityProfile, view),
         qualityProfileAddress: view?.address ?? null,
-      });
-    },
+      }),
   };
 }

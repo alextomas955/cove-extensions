@@ -40,9 +40,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
     ...renamerRenameLibraryMutation(),
     // The banner reports a failure, so Cove's own message would be a second one.
     meta: { suppressGlobalError: true },
-    onMutate: () => {
-      setRun(null);
-    },
+    onMutate: () => setRun(null),
     onSuccess: (enqueued) => {
       // Without this the cache drops the run a few minutes after the user leaves the page.
       queryClient.setQueryDefaults(RUN_KEY, { gcTime: Infinity });
@@ -96,8 +94,6 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
     renamingLibrary: start.isPending || (run !== null && !over),
     runLibraryFeedback: feedback(),
     renameProgress: over ? null : (job.data?.job ?? null),
-    renameLibrary: () => {
-      start.mutate({});
-    },
+    renameLibrary: () => start.mutate({}),
   };
 }

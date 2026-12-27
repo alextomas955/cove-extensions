@@ -37,9 +37,7 @@ export function KeyField({
         aria-invalid={invalid ? true : undefined}
         type="password"
         value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
+        onChange={(e) => onChange(e.target.value)}
         className={INPUT_CLASS}
         style={keyIsSet ? { paddingRight: `${KEY_FIELD_PADDING_RIGHT_PX}px` } : undefined}
         // Browsers ignore `off` on a password field and fill in the password saved for this origin,

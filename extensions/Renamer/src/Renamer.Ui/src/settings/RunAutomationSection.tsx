@@ -33,9 +33,7 @@ export function RunAutomationSection({
       <Toggle
         label="Auto-rename on update"
         checked={options.autoRenamerOnUpdate}
-        onChange={(v) => {
-          set("autoRenamerOnUpdate", v);
-        }}
+        onChange={(v) => set("autoRenamerOnUpdate", v)}
         helper="Renames an item whenever its metadata changes."
       />
       <div className="border-t border-border pt-4">
@@ -50,12 +48,7 @@ export function RunAutomationSection({
             <Button variant="ghost" onClick={onDryRun}>
               Dry run
             </Button>
-            <Button
-              onClick={() => {
-                setConfirming(true);
-              }}
-              disabled={dirty || renamingLibrary}
-            >
+            <Button onClick={() => setConfirming(true)} disabled={dirty || renamingLibrary}>
               {renamingLibrary ? <Spinner /> : null}
               Rename all files
             </Button>
@@ -113,9 +106,7 @@ export function RunAutomationSection({
           setConfirming(false);
           onRenameAll();
         }}
-        onCancel={() => {
-          setConfirming(false);
-        }}
+        onCancel={() => setConfirming(false)}
       />
     </SectionCard>
   );

@@ -55,9 +55,7 @@ async function undoAndReadFeedback(): Promise<string> {
   await user.click(await screen.findByRole("button", { name: /Undo last rename/ }));
   await user.click(await screen.findByRole("button", { name: /^Undo \d+ rename/ }));
   // The verdict spans several elements.
-  await waitFor(() => {
-    expect(container.textContent).toMatch(VERDICT);
-  });
+  await waitFor(() => expect(container.textContent).toMatch(VERDICT));
 
   return container.textContent;
 }
@@ -143,9 +141,7 @@ test("the line is re-read when the footer mounts, not served from the cache", as
 
   render(withQueryClient(createElement(UndoSection), client));
 
-  await waitFor(() => {
-    expect(screen.getByText(/9 items renamed/)).toBeTruthy();
-  });
+  await waitFor(() => expect(screen.getByText(/9 items renamed/)).toBeTruthy());
   expect(callsTo("GET", "last-batch")).toHaveLength(2);
 });
 

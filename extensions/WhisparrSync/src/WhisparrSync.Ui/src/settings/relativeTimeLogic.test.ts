@@ -12,9 +12,8 @@ function agoIso(ago: number): string {
 }
 
 describe("the day boundary", () => {
-  it("renders a time just inside a day as a relative age", () => {
-    expect(describeInstant(agoIso(A_DAY_MS - A_MINUTE_MS), NOW)).toBe("23 hours ago");
-  });
+  it("renders a time just inside a day as a relative age", () =>
+    expect(describeInstant(agoIso(A_DAY_MS - A_MINUTE_MS), NOW)).toBe("23 hours ago"));
 
   it("renders a time just outside a day as a date", () => {
     // The day comes from `Date`, so the expectation holds in any timezone.
@@ -40,9 +39,8 @@ describe("the day boundary", () => {
 });
 
 describe("the relative forms", () => {
-  it("reads under a minute as just now", () => {
-    expect(describeInstant(agoIso(59 * 1000), NOW)).toBe("just now");
-  });
+  it("reads under a minute as just now", () =>
+    expect(describeInstant(agoIso(59 * 1000), NOW)).toBe("just now"));
 
   it("counts minutes with one spelling, whatever the count", () => {
     expect(describeInstant(agoIso(A_MINUTE_MS), NOW)).toBe("1 min ago");
@@ -55,7 +53,6 @@ describe("the relative forms", () => {
   });
 
   // A clock a few seconds ahead is the ordinary cause, and a negative age is not worth reporting.
-  it("reads an instant in the future as just now", () => {
-    expect(describeInstant(agoIso(-30 * 1000), NOW)).toBe("just now");
-  });
+  it("reads an instant in the future as just now", () =>
+    expect(describeInstant(agoIso(-30 * 1000), NOW)).toBe("just now"));
 });

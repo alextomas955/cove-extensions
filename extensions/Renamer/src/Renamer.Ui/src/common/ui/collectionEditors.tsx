@@ -98,18 +98,14 @@ export function ObjectArrayEditor<T>({
           className="flex items-start gap-2 rounded-xl border border-border bg-card p-3"
         >
           <div className="min-w-0 flex-1 space-y-2">
-            {renderRow(row, i, (patch) => {
-              update(i, patch);
-            })}
+            {renderRow(row, i, (patch) => update(i, patch))}
           </div>
           {ordered ? (
             <span className="flex flex-col text-muted">
               <button
                 type="button"
                 aria-label={`Move row ${i + 1} up`}
-                onClick={() => {
-                  move(i, -1);
-                }}
+                onClick={() => move(i, -1)}
                 className="hover:text-foreground"
               >
                 <ChevronUp className="h-4 w-4" />
@@ -117,9 +113,7 @@ export function ObjectArrayEditor<T>({
               <button
                 type="button"
                 aria-label={`Move row ${i + 1} down`}
-                onClick={() => {
-                  move(i, 1);
-                }}
+                onClick={() => move(i, 1)}
                 className="hover:text-foreground"
               >
                 <ChevronDown className="h-4 w-4" />
@@ -129,9 +123,7 @@ export function ObjectArrayEditor<T>({
           <button
             type="button"
             aria-label={`Remove row ${i + 1}`}
-            onClick={() => {
-              remove(i);
-            }}
+            onClick={() => remove(i)}
             className="text-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
@@ -204,17 +196,11 @@ export function KeyValueMapEditor<TValue>({
           <span className={`min-w-0 max-w-xs flex-1 truncate ${VALUE_MONO_CLASS}`}>
             {renderKeyLabel?.(key) ?? key}
           </span>
-          <span className="flex-1">
-            {renderValue(value, (v) => {
-              setValue(key, v);
-            })}
-          </span>
+          <span className="flex-1">{renderValue(value, (v) => setValue(key, v))}</span>
           <button
             type="button"
             aria-label={`Remove ${key}`}
-            onClick={() => {
-              remove(key);
-            }}
+            onClick={() => remove(key)}
             className="text-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />

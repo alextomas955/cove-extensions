@@ -20,9 +20,7 @@ import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./Missing
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("says which videos cannot be matched and links to them on the entity's Videos tab", async () => {
   tabOver(
@@ -83,9 +81,7 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
 test("a studio with no ID from the source has a Refresh, and no list to search or count", async () => {
   tabOver(missingPage({ refusal: "noProviderIdForEntity" }));
 
-  await waitFor(() => {
-    expect(listPage()).toBeNull();
-  });
+  await waitFor(() => expect(listPage()).toBeNull());
   expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
 });
 
@@ -126,18 +122,14 @@ test.each([
   tabOver(before);
   answerSetupReadAgain(SETUP_READY);
   const hadList = before.refusal === "none";
-  await waitFor(() => {
-    expect(screen.queryByText("Loading…")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
   expect(listPage() !== null).toBe(hadList);
   onRoute("GET", MISSING, after);
 
   screen.getByRole("button", { name: "Refresh" }).focus();
   await user.keyboard("{Enter}");
 
-  await waitFor(() => {
-    expect(listPage() !== null).toBe(!hadList);
-  });
+  await waitFor(() => expect(listPage() !== null).toBe(!hadList));
   expect(document.activeElement).toBe(await screen.findByRole("button", { name: "Refresh" }));
 });
 
@@ -258,9 +250,9 @@ test("an open confirmation stays when a read of the page answers that nothing is
     }),
   );
 
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull(),
+  );
   expect(screen.getByRole("dialog")).toBe(dialog);
 });
 
@@ -290,9 +282,7 @@ test("with nothing connected the tab says so once, in place of the cards and the
     setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
 
-  await waitFor(() => {
-    expect(listPage()).toBeNull();
-  });
+  await waitFor(() => expect(listPage()).toBeNull());
   expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
     "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   ]);

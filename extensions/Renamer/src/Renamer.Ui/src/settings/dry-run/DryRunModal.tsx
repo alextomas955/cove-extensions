@@ -55,12 +55,8 @@ export function DryRunModal({
   const scan = useLibraryScan(scanOptions);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => setQuery(search), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [search]);
 
   // From the scan's summary, so a count does not move with the filter or as rows load.
@@ -97,9 +93,7 @@ export function DryRunModal({
                     <button
                       key={seg.label}
                       type="button"
-                      onClick={() => {
-                        setFilter(seg.filter);
-                      }}
+                      onClick={() => setFilter(seg.filter)}
                       aria-pressed={active}
                       className={`rounded-lg border px-3 py-1 text-xs font-medium ${
                         active
@@ -118,9 +112,7 @@ export function DryRunModal({
                 <input
                   type="text"
                   value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                  }}
+                  onChange={(e) => setSearch(e.target.value)}
                   placeholder={filterPlaceholder(rowsUnder(counts, filter))}
                   aria-label="Filter the dry-run rows"
                   className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
@@ -128,9 +120,7 @@ export function DryRunModal({
                 {search ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearch("");
-                    }}
+                    onClick={() => setSearch("")}
                     className="shrink-0 text-xs text-muted hover:text-foreground"
                   >
                     Clear

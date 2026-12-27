@@ -26,9 +26,7 @@ function subscribeToColorScheme(onChange: () => void): () => void {
     attributes: true,
     attributeFilter: ["data-color-scheme"],
   });
-  return () => {
-    observer.disconnect();
-  };
+  return () => observer.disconnect();
 }
 
 const isLightScheme = () => document.documentElement.dataset.colorScheme === "light";

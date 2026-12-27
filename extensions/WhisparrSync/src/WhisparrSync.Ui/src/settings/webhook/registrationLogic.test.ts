@@ -130,11 +130,10 @@ describe("what the last registration came to", () => {
     expect(callsForByHand(press, answer)).toBe(byHand);
   });
 
-  it("reads as a success with the address Whisparr reached", () => {
+  it("reads as a success with the address Whisparr reached", () =>
     expect(
       registrationOutcome({ kind: "answered", sent: SENT, answer: STORED }, STORED, HOST),
-    ).toEqual({ kind: "success", sentence: webhookReachedSentence(HOST) });
-  });
+    ).toEqual({ kind: "success", sentence: webhookReachedSentence(HOST) }));
 
   it("says nothing before one ends, and nothing once its address no longer stands", () => {
     expect(registrationOutcome({ kind: "atRest" }, null, null)).toBeNull();
@@ -146,29 +145,26 @@ describe("what the last registration came to", () => {
 });
 
 describe("the standing note about the less private form", () => {
-  it("is visible while deliveries carry the secret in the address", () => {
+  it("is visible while deliveries carry the secret in the address", () =>
     expect(
       shouldShowLessPrivateFormNote(
         callback({ status: "registered", lastEventSecretPosition: "address" }),
       ),
-    ).toBe(true);
-  });
+    ).toBe(true));
 
-  it("is invisible once a delivery has carried the secret out of band", () => {
+  it("is invisible once a delivery has carried the secret out of band", () =>
     expect(
       shouldShowLessPrivateFormNote(
         callback({ status: "registered", lastEventSecretPosition: "outOfBand" }),
       ),
-    ).toBe(false);
-  });
+    ).toBe(false));
 
-  it("is invisible before any delivery has arrived", () => {
+  it("is invisible before any delivery has arrived", () =>
     expect(
       shouldShowLessPrivateFormNote(
         callback({ status: "registered", lastEventSecretPosition: null }),
       ),
-    ).toBe(false);
-  });
+    ).toBe(false));
 });
 
 describe("the four-way read the status renders through", () => {
@@ -210,18 +206,16 @@ describe("whether the callback can be registered", () => {
 
   // Whether Cove turns sign-in on depends on the address, on where the call comes from and on its
   // trusted-host list. None of that is readable here, so the page warns and does not refuse.
-  it("never refuses the press over what this Cove might do to itself", () => {
-    expect(registerRefusal(AT_REST)).toBeNull();
-  });
+  it("never refuses the press over what this Cove might do to itself", () =>
+    expect(registerRefusal(AT_REST)).toBeNull());
 
   it("states a reason that does stop the press", () => {
     expect(registerRefusal({ ...AT_REST, registering: true })).toBe(REGISTRATION_IS_STILL_RUNNING);
     expect(registerRefusal({ ...AT_REST, address: "  " })).toBe(NOTHING_TO_REGISTER);
   });
 
-  it("asks for no address when Cove looks for one itself", () => {
-    expect(registerRefusal({ ...AT_REST, address: null })).toBeNull();
-  });
+  it("asks for no address when Cove looks for one itself", () =>
+    expect(registerRefusal({ ...AT_REST, address: null })).toBeNull());
 
   it("states a failed connection check over every other reason", () => {
     const connectionReason = "Whisparr Sync setup is not finished.";

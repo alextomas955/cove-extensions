@@ -116,16 +116,12 @@ test("an arrow press with the focus outside the rows enters the list at its own 
   const user = userEvent.setup();
   render(<Menu rows={[{ name: "First" }, { name: "Middle" }, { name: "Last" }]} />);
 
-  act(() => {
-    named("First").blur();
-  });
+  act(() => named("First").blur());
   expect(document.activeElement).toBe(document.body);
   await user.keyboard("{ArrowUp}");
   expect(document.activeElement).toBe(named("Last"));
 
-  act(() => {
-    named("Last").blur();
-  });
+  act(() => named("Last").blur());
   await user.keyboard("{ArrowDown}");
   expect(document.activeElement).toBe(named("First"));
 });
@@ -183,22 +179,11 @@ function MenuButton() {
   return (
     <>
       <button type="button">Before the opener</button>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
+      <button type="button" onClick={() => setOpen(true)}>
         Opener
       </button>
       <button type="button">After the opener</button>
-      {open ? (
-        <OpenMenu
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      ) : null}
+      {open ? <OpenMenu onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -291,9 +276,7 @@ function mount() {
     onClose,
     unhandledAtHostPage,
     named: (label: string) => screen.getByRole("button", { name: label }),
-    setEnabled: (enabled: boolean) => {
-      view.rerender(<Panel enabled={enabled} onClose={onClose} />);
-    },
+    setEnabled: (enabled: boolean) => view.rerender(<Panel enabled={enabled} onClose={onClose} />),
     // Read before the opener is removed.
     unmount: () => {
       view.unmount();
@@ -351,13 +334,7 @@ function PanelThatDisablesItsLastButton() {
         <input aria-label="Unavailable field" disabled />
         <button type="button">First</button>
         <button type="button">Middle</button>
-        <button
-          type="button"
-          disabled={running}
-          onClick={() => {
-            setRunning(true);
-          }}
-        >
+        <button type="button" disabled={running} onClick={() => setRunning(true)}>
           Run
         </button>
       </div>
@@ -376,9 +353,7 @@ test.each([
     render(<PanelThatDisablesItsLastButton />);
     await user.click(screen.getByRole("button", { name: "Run" }));
     // A disabled control loses the focus on the next animation frame.
-    await waitFor(() => {
-      expect(document.activeElement).toBe(document.body);
-    });
+    await waitFor(() => expect(document.activeElement).toBe(document.body));
 
     await user.tab({ shift });
 
@@ -494,13 +469,7 @@ test("focus goes back to the selection-bar button once Cove enables it again", a
   try {
     let answer: Promise<unknown> = Promise.resolve();
     await act(async () => {
-      answer = presentOverlay((finish) => (
-        <Chooser
-          onClose={() => {
-            finish(null);
-          }}
-        />
-      ));
+      answer = presentOverlay((finish) => <Chooser onClose={() => finish(null)} />);
       selectionBarButton.disabled = true;
       await Promise.resolve();
     });

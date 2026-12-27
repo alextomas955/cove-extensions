@@ -13,11 +13,10 @@ test("a list short of the source's says none rather than 0 where Whisparr has no
   );
 });
 
-test("the progress of an add states the one figure there is where the source gave no count", () => {
+test("the progress of an add states the one figure there is where the source gave no count", () =>
   expect(copy.catalogueAddProgress(1, null, STUDIO)).toBe(
     "Whisparr has 1 scene for this studio so far. This can take several minutes. The list updates by itself.",
-  );
-});
+  ));
 
 test.each([
   [
@@ -34,9 +33,7 @@ test.each([
   ],
 ])(
   "the sentence for videos that cannot be matched agrees with their number: %o",
-  (videos, sentence) => {
-    expect(copy.unmatchedVideosLine(videos, "StashDB")).toBe(sentence);
-  },
+  (videos, sentence) => expect(copy.unmatchedVideosLine(videos, "StashDB")).toBe(sentence),
 );
 
 test("the confirmation of Monitor all names how many scenes the list holds, and that each downloads", () => {

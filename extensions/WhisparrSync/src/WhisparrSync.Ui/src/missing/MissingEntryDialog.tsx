@@ -49,12 +49,8 @@ export function MissingEntryDialog({
         message={confirming.message}
         // Cove cannot take the older scenes off Whisparr's exclusion list.
         destructive={confirming.row.mode === "monitorNewReleases"}
-        onConfirm={() => {
-          onChoose(confirming.row.mode);
-        }}
-        onCancel={() => {
-          setConfirming(null);
-        }}
+        onConfirm={() => onChoose(confirming.row.mode)}
+        onCancel={() => setConfirming(null)}
       />
     );
   }

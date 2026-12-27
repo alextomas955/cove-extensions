@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 
 import { kindSettings, kindsSummary, nextKinds, type KindMap } from "./entityKindsLogic";
 
-test("a destination is stored on an enabled kind", () => {
+test("a destination is stored on an enabled kind", () =>
   assert.deepEqual(nextKinds({}, "image", true, { root: "D:/images", template: "$studio" }), {
     image: { enabled: true, destination: { root: "D:/images", template: "$studio" } },
-  });
-});
+  }));
 
 test("a destination naming neither a root nor a folder is kept, not treated as absent", () => {
   // "Rename in place, under the file's own library path" is another answer than no destination.

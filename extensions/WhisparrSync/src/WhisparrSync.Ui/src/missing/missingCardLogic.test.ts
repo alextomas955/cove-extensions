@@ -67,28 +67,23 @@ const UNANSWERED: CardPress = {
 };
 
 describe("a row the provider gave no value for is omitted", () => {
-  it("omits the date and studio row when the scene names neither", () => {
-    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull();
-  });
+  it("omits the date and studio row when the scene names neither", () =>
+    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull());
 
-  it("keeps the row when only one half is known", () => {
+  it("keeps the row when only one half is known", () =>
     expect(deriveCardRows(scene({ releaseDate: null })).meta).toEqual({
       releaseDate: null,
       studioName: "A studio",
-    });
-  });
+    }));
 
-  it("omits the description row when the scene carries none", () => {
-    expect(deriveCardRows(scene({ description: null })).description).toBeNull();
-  });
+  it("omits the description row when the scene carries none", () =>
+    expect(deriveCardRows(scene({ description: null })).description).toBeNull());
 
-  it("omits a description that is present and blank", () => {
-    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull();
-  });
+  it("omits a description that is present and blank", () =>
+    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull());
 
-  it("omits the chips row when the scene names no performer", () => {
-    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull();
-  });
+  it("omits the chips row when the scene names no performer", () =>
+    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull());
 });
 
 describe("performer chips are capped and the rest become a count", () => {
@@ -188,12 +183,10 @@ describe("what is stated beneath the action row", () => {
       answered("search"),
       { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
     ],
-  ])("states %s", (_, press, line) => {
-    expect(cardPressLine(press, "notAdded")).toEqual(line);
-  });
+  ])("states %s", (_, press, line) => expect(cardPressLine(press, "notAdded")).toEqual(line));
 });
 
-describe("the state the card draws, and which way its monitor control acts", () => {
+describe("the state the card draws, and which way its monitor control acts", () =>
   it.each<[string, WhisparrEntityState, CardPress | undefined, WhisparrEntityState, string]>([
     ["with no press, the page's", "monitored", undefined, "monitored", "unmonitor"],
     [
@@ -244,5 +237,4 @@ describe("the state the card draws, and which way its monitor control acts", () 
     const state = displayedState(onPage, press);
     expect(state).toBe(drawn);
     expect(monitorToggleVerb(state, press)).toBe(verb);
-  });
-});
+  }));

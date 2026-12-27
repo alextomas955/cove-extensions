@@ -15,9 +15,7 @@ export function PathPatternFields({
           <TextInput
             id={id}
             value={pattern}
-            onChange={(v) => {
-              onChange({ pattern: v });
-            }}
+            onChange={(v) => onChange({ pattern: v })}
             mono
             placeholder="Exact path or regex"
           />
@@ -26,9 +24,7 @@ export function PathPatternFields({
       <Toggle
         label="Match as a regex"
         checked={isRegex}
-        onChange={(v) => {
-          onChange({ isRegex: v });
-        }}
+        onChange={(v) => onChange({ isRegex: v })}
       />
       <RegexValidity pattern={pattern} isRegex={isRegex} />
     </>

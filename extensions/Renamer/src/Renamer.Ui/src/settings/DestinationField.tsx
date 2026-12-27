@@ -56,9 +56,7 @@ export function DestinationField({
             // The path as Cove spells it, so that a root stored with other slashes still selects
             // it. The stored value stays, because the user made no edit.
             value={chosen ?? value.root}
-            onChange={(root) => {
-              onChange({ ...value, root });
-            }}
+            onChange={(root) => onChange({ ...value, root })}
             options={options}
           />
           {stale ? (
@@ -80,9 +78,7 @@ export function DestinationField({
             id={id}
             describedBy={describedBy}
             value={value.template}
-            onChange={(template) => {
-              onChange({ ...value, template });
-            }}
+            onChange={(template) => onChange({ ...value, template })}
             onFocus={onTemplateFocus}
             inputRef={templateRef}
             mono

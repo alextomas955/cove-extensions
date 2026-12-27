@@ -119,9 +119,7 @@ export function TokenSettingsSection({
               <ChipMultiSelect
                 options={GENDER_OPTIONS}
                 values={options.performers.ignoreGenders}
-                onChange={(v) => {
-                  setMulti("performers", { ignoreGenders: v });
-                }}
+                onChange={(v) => setMulti("performers", { ignoreGenders: v })}
               />
             </FieldGroup>
           }
@@ -130,9 +128,7 @@ export function TokenSettingsSection({
               <OrderedPickToAdd
                 options={GENDER_OPTIONS}
                 values={options.performers.genderOrder}
-                onChange={(v) => {
-                  setMulti("performers", { genderOrder: v });
-                }}
+                onChange={(v) => setMulti("performers", { genderOrder: v })}
                 addPrompt="Add a gender…"
                 ariaLabel="Gender order"
               />
@@ -161,9 +157,7 @@ export function TokenSettingsSection({
             <FieldGroup label="Date format" helper="e.g. yyyy-MM-dd">
               <ExampleSelect
                 value={options.dateFormat}
-                onChange={(v) => {
-                  set("dateFormat", v);
-                }}
+                onChange={(v) => set("dateFormat", v)}
                 options={DATE_FORMAT_OPTIONS}
                 customPlaceholder="yyyy-MM-dd"
                 ariaLabel="Date format"
@@ -174,9 +168,7 @@ export function TokenSettingsSection({
             <FieldGroup label="Duration format">
               <ExampleSelect
                 value={options.durationFormat}
-                onChange={(v) => {
-                  set("durationFormat", v);
-                }}
+                onChange={(v) => set("durationFormat", v)}
                 options={DURATION_FORMAT_OPTIONS}
                 customPlaceholder="hh\-mm\-ss"
                 ariaLabel="Duration format"
@@ -197,14 +189,7 @@ export function TokenSettingsSection({
           </p>
           <div className="flex flex-wrap justify-center gap-1">
             {EMPTY_STATE_TOKENS.map((t) => (
-              <Chip
-                key={t.token}
-                selected={false}
-                mono
-                onClick={() => {
-                  insertToken(t.insert);
-                }}
-              >
+              <Chip key={t.token} selected={false} mono onClick={() => insertToken(t.insert)}>
                 {t.token}
               </Chip>
             ))}
@@ -258,9 +243,7 @@ function MultiValueGroup({
           describedBy={describedBy}
           id={id}
           value={options.sort}
-          onChange={(v) => {
-            setMulti(group, { sort: v });
-          }}
+          onChange={(v) => setMulti(group, { sort: v })}
           options={sortOptions}
         />
       )}
@@ -271,9 +254,7 @@ function MultiValueGroup({
       <FieldGroup label="Separator">
         <SeparatorChips
           value={options.separator}
-          onChange={(v) => {
-            setMulti(group, { separator: v });
-          }}
+          onChange={(v) => setMulti(group, { separator: v })}
           options={SEPARATOR_OPTIONS}
           customPlaceholder="Custom separator"
           ariaLabel={`${noun} separator`}
@@ -288,9 +269,7 @@ function MultiValueGroup({
               min={0}
               placeholder="No limit"
               blankWhenZero
-              onChange={(v) => {
-                setMulti(group, { maxCount: v });
-              }}
+              onChange={(v) => setMulti(group, { maxCount: v })}
             />
           )}
         </Field>
@@ -299,9 +278,7 @@ function MultiValueGroup({
             <Select
               id={id}
               value={options.onOverflow}
-              onChange={(v) => {
-                setMulti(group, { onOverflow: v });
-              }}
+              onChange={(v) => setMulti(group, { onOverflow: v })}
               options={OVERFLOW_OPTIONS}
             />
           )}
@@ -320,18 +297,14 @@ function MultiValueGroup({
         entityType={entityType}
         label="Only include"
         values={options.whitelistIds}
-        onChange={(v) => {
-          setMulti(group, { whitelistIds: v });
-        }}
+        onChange={(v) => setMulti(group, { whitelistIds: v })}
         placeholder={`Search ${group}…`}
       />
       <EntitySelectField
         entityType={entityType}
         label="Never include"
         values={options.blacklistIds}
-        onChange={(v) => {
-          setMulti(group, { blacklistIds: v });
-        }}
+        onChange={(v) => setMulti(group, { blacklistIds: v })}
         placeholder={`Search ${group}…`}
       />
     </GroupCard>

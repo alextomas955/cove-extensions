@@ -167,9 +167,7 @@ export function CollapsibleSection({
     <div className="overflow-hidden rounded-xl border border-border">
       <button
         type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-4 bg-card px-4 py-3 text-left transition-colors hover:bg-card-hover"
       >

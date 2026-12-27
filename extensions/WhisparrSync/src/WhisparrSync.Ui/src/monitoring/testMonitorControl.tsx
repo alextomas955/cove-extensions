@@ -81,9 +81,7 @@ export function glyphs(): number {
 }
 
 export async function answered(): Promise<void> {
-  await waitFor(() => {
-    expect(control().getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() => expect(control().getAttribute("aria-disabled")).toBeNull());
 }
 
 // The regions stay mounted while they have nothing to say.

@@ -96,9 +96,7 @@ export function LibraryPathsRow({
                   <RowAction
                     label={`${action} ${LIBRARY_PATHS_CARD}`}
                     expanded={open}
-                    onClick={() => {
-                      onOpen(!open);
-                    }}
+                    onClick={() => onOpen(!open)}
                   >
                     {action}
                   </RowAction>

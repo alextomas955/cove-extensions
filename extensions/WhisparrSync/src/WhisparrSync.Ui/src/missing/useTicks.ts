@@ -25,11 +25,7 @@ export function useTicks(page: MissingPageView | null, nothingToSay: boolean) {
     selectedIds,
     toggle,
     selectNone,
-    selectShown: () => {
-      selectIds(onPage);
-    },
-    invert: () => {
-      selectIds(onPage.filter((id) => !selectedIds.has(id)));
-    },
+    selectShown: () => selectIds(onPage),
+    invert: () => selectIds(onPage.filter((id) => !selectedIds.has(id))),
   };
 }

@@ -92,9 +92,7 @@ test("a tab opened while the browser is offline says that the scene was not read
 
     expect(await screen.findByText(SCENE_NOT_READ)).toBeTruthy();
   } finally {
-    act(() => {
-      onlineManager.setOnline(true);
-    });
+    act(() => onlineManager.setOnline(true));
   }
   expect(await screen.findByText(copy.STATE_MONITORED)).toBeTruthy();
 });
@@ -154,9 +152,7 @@ test("a scene whose status could not be read says so and offers only Try again",
   onRoute("GET", "scene/1", view());
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
-  await waitFor(() => {
-    expect(notices()).toEqual([]);
-  });
+  await waitFor(() => expect(notices()).toEqual([]));
   expect(callsTo("GET", "scene/1")).toHaveLength(2);
 });
 

@@ -192,9 +192,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
 
   settled.resolve(sceneActionResult());
 
-  await waitFor(() => {
-    expect(callsTo("GET", "scene/1")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "scene/1")).toHaveLength(2));
   expect(control(copy.VERB_LABEL.search).getAttribute("aria-disabled")).toBeNull();
   expect(changed).toEqual([[1]]);
 });
@@ -235,9 +233,9 @@ test("a confirmed search is stated only until the next verb starts", async () =>
   await user.click(control(copy.VERB_LABEL.search));
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
 
-  await waitFor(() => {
-    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() =>
+    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull(),
+  );
   await user.click(control(copy.VERB_LABEL.exclude));
 
   expect(screen.queryByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeNull();

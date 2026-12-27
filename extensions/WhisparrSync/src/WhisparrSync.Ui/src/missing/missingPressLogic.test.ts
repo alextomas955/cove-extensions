@@ -35,12 +35,11 @@ const after = (...events: MissingEvent[]) => events.reduce(afterEvent, NO_PRESSE
 const MONITOR_SENT = cardPress({ kind: "inFlight", sent: "monitor" });
 const SEARCH_SENT = cardPress({ kind: "inFlight", sent: "search" });
 
-test("a card's press that waits is as it was after a page lands", () => {
+test("a card's press that waits is as it was after a page lands", () =>
   expect(after(MONITOR_SENT, landed()).cards.get(SCENE)).toEqual({
     press: { kind: "inFlight", sent: "monitor" },
     readSince: false,
-  });
-});
+  }));
 
 test("a page that lands after a press was answered is known to be read since", () => {
   const press = answered("monitor");
@@ -59,15 +58,14 @@ const REFUSED = cardPress(answered("monitor", { refusal: refusal("instanceRefuse
 test.each<[string, MissingEvent[]]>([
   ["the reader is back on its page", [landed("scene-b"), landed(), REFUSED]],
   ["the reader is on another page", [landed("scene-b"), REFUSED, landed()]],
-])("a press answered while %s is still told on its card", (_, events) => {
+])("a press answered while %s is still told on its card", (_, events) =>
   expect(after(MONITOR_SENT, ...events).cards.get(SCENE)?.press).toEqual(
     answered("monitor", { refusal: refusal("instanceRefused") }),
-  );
-});
+  ),
+);
 
-test("an answered press is forgotten once its card leaves the page", () => {
-  expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0);
-});
+test("an answered press is forgotten once its card leaves the page", () =>
+  expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0));
 
 const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null };
 
@@ -92,8 +90,8 @@ test.each<[string, RunPress, boolean]>([
     true,
   ],
   ["a press on its way stays", { kind: "inFlight", sent: RUN }, true],
-])("once a page lands, %s", (_, press, kept) => {
+])("once a page lands, %s", (_, press, kept) =>
   expect(after({ type: "runPress", press }, landed()).run).toEqual(
     kept ? press : { kind: "atRest" },
-  );
-});
+  ),
+);

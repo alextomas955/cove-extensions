@@ -159,12 +159,7 @@ test("the row says it is still counting, holds the figures back and announces on
     const [more, setMore] = useState(false);
     return (
       <div>
-        <button
-          type="button"
-          onClick={() => {
-            setMore(true);
-          }}
-        >
+        <button type="button" onClick={() => setMore(true)}>
           mount more
         </button>
         <WhisparrVideoLibraryRow totalCount={2} isLoading={false} />
@@ -188,7 +183,5 @@ test("the row says it is still counting, holds the figures back and announces on
 
   release();
   await answered("video", [1, 2]);
-  await waitFor(() => {
-    expect(announced()).toBe(`On this page2 ${STATE_MONITORED}`);
-  });
+  await waitFor(() => expect(announced()).toBe(`On this page2 ${STATE_MONITORED}`));
 });

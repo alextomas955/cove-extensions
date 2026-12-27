@@ -40,9 +40,7 @@ export function WhisparrLibraryToggle({ pageKey, totalCount, isLoading, listKey 
   return (
     <button
       type="button"
-      onClick={() => {
-        toggleLibraryStatus();
-      }}
+      onClick={() => toggleLibraryStatus()}
       title={spoken}
       aria-label={spoken}
       // The size of Cove's own toolbar controls. The border colour is not among the shared classes,

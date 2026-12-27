@@ -20,9 +20,7 @@ import {
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("states both figures while Whisparr lists fewer than the source counts", async () => {
   tabOver(
@@ -113,9 +111,7 @@ test("while the next page is read, the count stays", async () => {
 
   await user.click(screen.getByRole("button", { name: "Next page" }));
 
-  await waitFor(() => {
-    expect(lastRead()).toBe("page=2&perPage=40");
-  });
+  await waitFor(() => expect(lastRead()).toBe("page=2&perPage=40"));
   expect(screen.getByText("412 in all")).toBeDefined();
 });
 
@@ -147,15 +143,11 @@ test("the search and the sort read the first page of the list they ask for", asy
   expect(lastRead()).toBe("page=3&perPage=40");
 
   await user.selectOptions(screen.getByRole("combobox", { name: "Primary sort" }), "Title");
-  await waitFor(() => {
-    expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc");
-  });
+  await waitFor(() => expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc"));
 
   await user.type(screen.getByRole("textbox", { name: "Search list" }), "sea");
   await user.tab();
-  await waitFor(() => {
-    expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc&q=sea");
-  });
+  await waitFor(() => expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc&q=sea"));
 });
 
 test("Select shown, Invert and Deselect all act on the cards on the page", async () => {

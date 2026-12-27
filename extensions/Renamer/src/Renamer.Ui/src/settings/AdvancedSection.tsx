@@ -59,9 +59,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           <FieldGroup label="Illegal characters">
             <SegmentedReplace
               value={options.illegalReplacement}
-              onChange={(v) => {
-                set("illegalReplacement", v);
-              }}
+              onChange={(v) => set("illegalReplacement", v)}
               stripLabel="Strip"
               replaceLabel="Replace with"
               stripHelper="Illegal characters are removed."
@@ -73,9 +71,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           <FieldGroup label="Space replacement">
             <SegmentedReplace
               value={options.spaceReplacement}
-              onChange={(v) => {
-                set("spaceReplacement", v);
-              }}
+              onChange={(v) => set("spaceReplacement", v)}
               stripLabel="Keep spaces"
               replaceLabel="Replace with"
               stripHelper="Spaces are left as-is."
@@ -90,9 +86,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                 id={id}
                 describedBy={describedBy}
                 value={options.removeCharacters}
-                onChange={(v) => {
-                  set("removeCharacters", v);
-                }}
+                onChange={(v) => set("removeCharacters", v)}
                 placeholder="e.g. ,#"
               />
             )}
@@ -102,9 +96,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
               <Select
                 id={id}
                 value={options.case}
-                onChange={(v) => {
-                  set("case", v);
-                }}
+                onChange={(v) => set("case", v)}
                 options={CASE_OPTIONS}
               />
             )}
@@ -113,16 +105,12 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         <Toggle
           label="Convert accents to plain ASCII"
           checked={options.asciiTransliterate}
-          onChange={(v) => {
-            set("asciiTransliterate", v);
-          }}
+          onChange={(v) => set("asciiTransliterate", v)}
         />
         <Toggle
           label="Normalize punctuation to ASCII"
           checked={options.normalizePunctuation}
-          onChange={(v) => {
-            set("normalizePunctuation", v);
-          }}
+          onChange={(v) => set("normalizePunctuation", v)}
           helper="Fold curly quotes, en/em dashes, and ellipses to plain ASCII."
         />
       </CollapsibleSection>
@@ -138,9 +126,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                 id={id}
                 value={options.filenameMax}
                 min={1}
-                onChange={(v) => {
-                  set("filenameMax", v);
-                }}
+                onChange={(v) => set("filenameMax", v)}
               />
             )}
           </Field>
@@ -150,9 +136,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                 id={id}
                 value={options.fullPathMax}
                 min={1}
-                onChange={(v) => {
-                  set("fullPathMax", v);
-                }}
+                onChange={(v) => set("fullPathMax", v)}
               />
             )}
           </Field>
@@ -165,9 +149,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           <div className="space-y-2">
             <TagListInput
               values={options.dropOrder}
-              onChange={(v) => {
-                set("dropOrder", v);
-              }}
+              onChange={(v) => set("dropOrder", v)}
               ordered
               suggestions={BARE_TOKENS}
               placeholder="Type to add a token"
@@ -182,9 +164,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         >
           <ExampleSelect
             value={options.duplicateSuffixFormat}
-            onChange={(v) => {
-              set("duplicateSuffixFormat", v);
-            }}
+            onChange={(v) => set("duplicateSuffixFormat", v)}
             options={SUFFIX_FORMAT_OPTIONS}
             customPlaceholder=" ({n})"
             ariaLabel="Duplicate suffix format"
@@ -208,9 +188,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                 value={options.crossVolumeConcurrency}
                 min={1}
                 max={16}
-                onChange={(v) => {
-                  set("crossVolumeConcurrency", v);
-                }}
+                onChange={(v) => set("crossVolumeConcurrency", v)}
               />
             )}
           </Field>
@@ -225,9 +203,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                 value={options.sameVolumeConcurrency}
                 min={1}
                 max={16}
-                onChange={(v) => {
-                  set("sameVolumeConcurrency", v);
-                }}
+                onChange={(v) => set("sameVolumeConcurrency", v)}
               />
             )}
           </Field>
@@ -244,9 +220,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           label="Exclude by tag"
           labelStyle="group"
           values={options.excludeTagIds}
-          onChange={(v) => {
-            set("excludeTagIds", v);
-          }}
+          onChange={(v) => set("excludeTagIds", v)}
           placeholder="Search tags…"
         />
 
@@ -255,18 +229,14 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           label="Exclude by studio"
           labelStyle="group"
           values={options.excludeStudioIds}
-          onChange={(v) => {
-            set("excludeStudioIds", v);
-          }}
+          onChange={(v) => set("excludeStudioIds", v)}
           placeholder="Search studios…"
         />
 
         <FieldGroup label="Exclude by source path" labelStyle="group">
           <ObjectArrayEditor<ExcludeRule>
             rows={options.excludePaths}
-            onChange={(rows) => {
-              set("excludePaths", rows);
-            }}
+            onChange={(rows) => set("excludePaths", rows)}
             makeRow={() => ({ pattern: "", isRegex: false })}
             renderRow={(row, _i, update) => (
               <PathPatternFields pattern={row.pattern} isRegex={row.isRegex} onChange={update} />
@@ -289,9 +259,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         >
           <ObjectArrayEditor<FieldReplaceRule>
             rows={options.fieldReplacers}
-            onChange={(rows) => {
-              set("fieldReplacers", rows);
-            }}
+            onChange={(rows) => set("fieldReplacers", rows)}
             makeRow={() => ({ targetToken: TOKEN_OPTIONS[0].value, find: "", replace: "" })}
             renderRow={(row, _i, update) => {
               // A stored rule can name a token outside the list. It is added as an option, so the
@@ -309,9 +277,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                       <Select
                         id={id}
                         value={row.targetToken}
-                        onChange={(v) => {
-                          update({ targetToken: v });
-                        }}
+                        onChange={(v) => update({ targetToken: v })}
                         options={tokenOptions}
                       />
                     )}
@@ -322,9 +288,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                         id={id}
                         describedBy={describedBy}
                         value={row.find}
-                        onChange={(v) => {
-                          update({ find: v });
-                        }}
+                        onChange={(v) => update({ find: v })}
                         placeholder="Text to find"
                       />
                     )}
@@ -334,9 +298,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
                       <TextInput
                         id={id}
                         value={row.replace}
-                        onChange={(v) => {
-                          update({ replace: v });
-                        }}
+                        onChange={(v) => update({ replace: v })}
                         placeholder="Replacement (blank to remove)"
                       />
                     )}
@@ -352,17 +314,13 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           <Toggle
             label="Strip a leading article from the title"
             checked={options.stripLeadingArticles}
-            onChange={(v) => {
-              set("stripLeadingArticles", v);
-            }}
+            onChange={(v) => set("stripLeadingArticles", v)}
             helper="Removed once, from the start of the title."
           />
           <div className="mt-2">
             <TagListInput
               values={options.articles}
-              onChange={(v) => {
-                set("articles", v);
-              }}
+              onChange={(v) => set("articles", v)}
               placeholder="Add article, press Enter"
               ariaLabel="Articles"
             />
@@ -372,24 +330,18 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         <Toggle
           label="Remove spaces from studio names"
           checked={options.squeezeStudioNames}
-          onChange={(v) => {
-            set("squeezeStudioNames", v);
-          }}
+          onChange={(v) => set("squeezeStudioNames", v)}
         />
         <Toggle
           label="Drop a performer already in the title"
           checked={options.preventTitlePerformer}
-          onChange={(v) => {
-            set("preventTitlePerformer", v);
-          }}
+          onChange={(v) => set("preventTitlePerformer", v)}
           helper="Only when the name appears as a whole word."
         />
         <Toggle
           label="Collapse repeated folder segments"
           checked={options.preventConsecutiveSegments}
-          onChange={(v) => {
-            set("preventConsecutiveSegments", v);
-          }}
+          onChange={(v) => set("preventConsecutiveSegments", v)}
           helper="Affects the folder path, not the filename."
         />
       </CollapsibleSection>

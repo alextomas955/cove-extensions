@@ -45,7 +45,7 @@ test.each<
     { address: WHISPARR, version: "5.14.0.9383", otherApplication: "Radarr" },
     "That address is Radarr 5.14.0.9383. Enter the Whisparr v5 address.",
   ],
-])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) => {
+])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) =>
   expect(
     testOutcome(
       {
@@ -55,22 +55,21 @@ test.each<
       },
       "",
     ),
-  ).toEqual({ kind: "error", sentence });
-});
+  ).toEqual({ kind: "error", sentence }),
+);
 
-describe("a test that runs", () => {
+describe("a test that runs", () =>
   it.each([
     ["the address it sent", "http://typed:6969", "Cove is testing http://typed:6969."],
     ["the stored address where it sent none", null, "Cove is testing http://stored:6969."],
-  ])("names %s", (_named, address, sentence) => {
+  ])("names %s", (_named, address, sentence) =>
     expect(
       testOutcome(
         { kind: "inFlight", sent: { body: { address, apiKey: null } } },
         "http://stored:6969",
       ),
-    ).toEqual({ kind: "muted", sentence });
-  });
-});
+    ).toEqual({ kind: "muted", sentence }),
+  ));
 
 describe("why Test cannot be pressed", () => {
   const READY = {
@@ -80,15 +79,13 @@ describe("why Test cannot be pressed", () => {
     testsStored: false,
   } as const;
 
-  it("offers the press where the pair is complete", () => {
-    expect(testUnavailability(READY)).toBeNull();
-  });
+  it("offers the press where the pair is complete", () =>
+    expect(testUnavailability(READY)).toBeNull());
 
-  it("names the test still running before it looks at the pair", () => {
+  it("names the test still running before it looks at the pair", () =>
     expect(testUnavailability({ ...READY, running: true, address: "" })).toBe(
       TEST_IS_STILL_RUNNING,
-    );
-  });
+    ));
 
   it("asks for an address that is blank or space alone", () => {
     for (const address of ["", "   "]) {

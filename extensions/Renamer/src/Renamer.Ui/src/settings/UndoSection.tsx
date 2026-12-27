@@ -117,9 +117,7 @@ export function UndoSection() {
           hasUndoable={hasUndoable}
           feedback={feedback}
           undoing={undoing}
-          onUndo={() => {
-            setConfirming(true);
-          }}
+          onUndo={() => setConfirming(true)}
         />
       </div>
 
@@ -131,9 +129,7 @@ export function UndoSection() {
         destructive
         isPending={undoing}
         onConfirm={onUndo}
-        onCancel={() => {
-          setConfirming(false);
-        }}
+        onCancel={() => setConfirming(false)}
       />
     </div>
   );

@@ -36,9 +36,7 @@ export function TokenLegend({
               selected={used}
               mono
               title={describe(t, used)}
-              onClick={() => {
-                onInsert(t.insert);
-              }}
+              onClick={() => onInsert(t.insert)}
             >
               {t.token}
               {t.kind === "optional" ? <span className="ml-1 text-muted">{"{ }"}</span> : null}

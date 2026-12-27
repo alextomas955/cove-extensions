@@ -241,9 +241,9 @@ test("an answer sent for before a re-read does not replace the re-read's own", a
   const coalescer = createBatchCoalescer<string>(
     (keys) =>
       new Promise((resolve) => {
-        answers.push((value) => {
-          resolve({ answers: new Map(keys.map((key) => [key, value])), moreNotAnswered: false });
-        });
+        answers.push((value) =>
+          resolve({ answers: new Map(keys.map((key) => [key, value])), moreNotAnswered: false }),
+        );
       }),
     unheard,
   );

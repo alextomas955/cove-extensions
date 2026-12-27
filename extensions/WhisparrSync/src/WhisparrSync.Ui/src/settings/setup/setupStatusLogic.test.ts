@@ -135,9 +135,9 @@ test.each([
     ],
     failed: false,
   },
-])("the current step is marked failed for $reading: $failed", ({ items, failed }) => {
-  expect(setupSteps(items).currentFailed).toBe(failed);
-});
+])("the current step is marked failed for $reading: $failed", ({ items, failed }) =>
+  expect(setupSteps(items).currentFailed).toBe(failed),
+);
 
 test.each([
   { agreement: "nothingResolved", asked: true },
@@ -146,18 +146,16 @@ test.each([
   { agreement: "probeCouldNotBeRead", asked: false },
 ] as const)(
   "a root folder refused with $agreement asks for a path: $asked",
-  ({ agreement, asked }) => {
+  ({ agreement, asked }) =>
     expect(
       needsAStatedPath([{ ...check("rootFolders", "failed", "rootNotInCoveLibrary"), agreement }]),
-    ).toBe(asked);
-  },
+    ).toBe(asked),
 );
 
-test("a connection that fails names the stored address, as the connection test does", () => {
+test("a connection that fails names the stored address, as the connection test does", () =>
   expect(
     sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969"),
-  ).toContain("http://whisparr:6969");
-});
+  ).toContain("http://whisparr:6969"));
 
 // Registering is how the webhook check comes to pass, so its own failure does not stop it.
 test.each([

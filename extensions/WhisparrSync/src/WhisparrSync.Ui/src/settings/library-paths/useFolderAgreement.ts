@@ -87,9 +87,7 @@ export function useFolderAgreement() {
     answers,
     /** Open by a press, or because it holds an edit. */
     isOpen: (root: string) => root in opened || root in drafts,
-    open: (root: string) => {
-      setOpened((held) => ({ ...held, [root]: true }));
-    },
+    open: (root: string) => setOpened((held) => ({ ...held, [root]: true })),
     close: (root: string) => {
       setOpened((held) => without(held, root));
       setDrafts((held) => without(held, root));
@@ -100,9 +98,7 @@ export function useFolderAgreement() {
       setAnswers((held) => (saveSettled(held[root]) ? without(held, root) : held));
     },
     save: put,
-    withdraw: (root: string) => {
-      put(root, "");
-    },
+    withdraw: (root: string) => put(root, ""),
     readAgain: () => {
       void query.refetch();
     },

@@ -101,9 +101,7 @@ function mountModal({ dirty = false, strict = false } = {}) {
   });
 
   return {
-    render: (props: { options: RenamerOptions; dirty: boolean }) => {
-      rerender(tree(props));
-    },
+    render: (props: { options: RenamerOptions; dirty: boolean }) => rerender(tree(props)),
     queryClient,
     text: () => container.textContent,
     renameButton: () => screen.getByRole<HTMLButtonElement>("button", { name: /^Rename / }),
@@ -151,9 +149,7 @@ test("each filter states the server's count for it and asks the server for its r
   expect(screen.queryByRole("button", { name: /^No change/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Needs attention (2)" }));
 
-  await vi.waitFor(() => {
-    expect(rowRequests()).toHaveLength(2);
-  });
+  await vi.waitFor(() => expect(rowRequests()).toHaveLength(2));
   expect(rowRequests().map((call) => call.body)).toMatchObject([
     { bucket: null, options: someOptions() },
     { bucket: "attention", options: someOptions() },
@@ -295,9 +291,7 @@ test("the dialog cannot be closed while its rename runs, and one Escape closes i
   expect(onClose).not.toHaveBeenCalled();
 
   enqueue.resolve(errorAnswer(500, "induced failure"));
-  await vi.waitFor(() => {
-    expect(close.disabled).toBe(false);
-  });
+  await vi.waitFor(() => expect(close.disabled).toBe(false));
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledTimes(1);
 });

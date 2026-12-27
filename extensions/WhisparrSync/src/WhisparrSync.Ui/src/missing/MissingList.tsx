@@ -75,9 +75,7 @@ export function MissingList({
       manageDocumentTitle={false}
       searchPlaceholder={MISSING_SEARCH}
       filter={findFilterOf(view)}
-      onFilterChange={(next) => {
-        onChangeView(viewChangeOf(next));
-      }}
+      onFilterChange={(next) => onChangeView(viewChangeOf(next))}
       totalCount={page?.catalogueSize ?? 0}
       isLoading={page === null && notRead === null}
       // The first hides the count. The second holds the page numbers, which are worked out from it.
@@ -88,9 +86,7 @@ export function MissingList({
       sortOptions={SORT_OPTIONS}
       criteriaDefinitions={criteria}
       objectFilter={objectFilter}
-      onObjectFilterChange={(next) => {
-        onChangeView({ filters: filtersOf(next), page: 1 });
-      }}
+      onObjectFilterChange={(next) => onChangeView({ filters: filtersOf(next), page: 1 })}
       maxPageSize={MAX_PER_PAGE}
       cardSizeEntityType={CARD_SIZE_ENTITY}
       displayMode="grid"
@@ -106,9 +102,7 @@ export function MissingList({
         <MissingSelectionActions
           selectedCount={selectedIds.size}
           running={running}
-          onSend={(verb) => {
-            onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] });
-          }}
+          onSend={(verb) => onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] })}
           setupReason={setupReason}
         />
       }

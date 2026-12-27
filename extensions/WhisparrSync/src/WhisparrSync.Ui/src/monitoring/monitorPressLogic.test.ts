@@ -120,7 +120,7 @@ describe("what a press that brought no answer states", () => {
   );
 });
 
-describe("what the control says about a run the last action started", () => {
+describe("what the control says about a run the last action started", () =>
   it.each([
     [
       { kind: "underWay", queued: true } as const,
@@ -149,10 +149,9 @@ describe("what the control says about a run the last action started", () => {
       { kind: "stopped", cancelled: false, line: "No files were linked." } as const,
       { mark: "problem", sentence: "No files were linked." },
     ],
-  ])("states %o as its own line", (run, expected) => {
-    expect(noticeAfter("link-files", { refusal: { kind: "none" } }, { run })).toEqual(expected);
-  });
-});
+  ])("states %o as its own line", (run, expected) =>
+    expect(noticeAfter("link-files", { refusal: { kind: "none" } }, { run })).toEqual(expected),
+  ));
 
 describe("what the control says about a change that started a run", () => {
   const changed = { refusal: { kind: "none" }, monitored: true, scope: "allScenes" } as const;
@@ -174,12 +173,12 @@ describe("what the control says about a change that started a run", () => {
       { kind: "stopped", cancelled: false, line: "Whisparr stopped answering." } as const,
       { mark: "problem", sentence: "Whisparr stopped answering." },
     ],
-  ])("over the run %o", (run, expected) => {
-    expect(noticeAfter("monitor", changed, { run })).toEqual(expected);
-  });
+  ])("over the run %o", (run, expected) =>
+    expect(noticeAfter("monitor", changed, { run })).toEqual(expected),
+  );
 });
 
-describe("what the control says about a change that started no run", () => {
+describe("what the control says about a change that started no run", () =>
   it.each([
     ["studio", "monitor", { monitored: true, scope: "futureScenes" }, "Monitored: new releases."],
     ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
@@ -191,13 +190,12 @@ describe("what the control says about a change that started no run", () => {
       "Whisparr stopped monitoring this studio.",
     ],
     ["performer", "search-all-monitored", {}, "Whisparr is searching for the monitored scenes."],
-  ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) => {
+  ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) =>
     expect(noticeAfter(verb, { refusal: { kind: "none" }, ...answer }, { kind })).toEqual({
       mark: "done",
       sentence,
-    });
-  });
-});
+    }),
+  ));
 
 it("does not say that Whisparr stopped monitoring an item it no longer has", () => {
   const answer = { refusal: { kind: "none" }, present: false, monitored: false } as const;
@@ -208,11 +206,10 @@ it("does not say that Whisparr stopped monitoring an item it no longer has", () 
   });
 });
 
-it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () => {
+it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () =>
   expect(
     noticeAfter("scope", { refusal: { kind: "none" }, monitored: false, scope: null }),
   ).toEqual({
     mark: "problem",
     sentence: "Whisparr does not monitor this studio now. Select the row again to monitor it.",
-  });
-});
+  }));

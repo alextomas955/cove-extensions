@@ -29,13 +29,7 @@ function followAddress(listener: () => void): () => void {
 export function useMissingUrlState(): [MissingView, (change: Partial<MissingView>) => void] {
   const [view, setView] = useState<MissingView>(() => readMissingView(window.location.search));
 
-  useEffect(
-    () =>
-      followAddress(() => {
-        setView(readMissingView(window.location.search));
-      }),
-    [],
-  );
+  useEffect(() => followAddress(() => setView(readMissingView(window.location.search))), []);
 
   const write = useCallback((change: Partial<MissingView>) => {
     const search = writeMissingView(window.location.search, {

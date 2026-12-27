@@ -22,9 +22,7 @@ function Host(props: Readonly<{ initial: string[] }>) {
     <div>
       <button
         type="button"
-        onClick={() => {
-          setRows([{ text: "W" }, { text: "X" }, { text: "Y" }, { text: "Z" }]);
-        }}
+        onClick={() => setRows([{ text: "W" }, { text: "X" }, { text: "Y" }, { text: "Z" }])}
       >
         Replace from outside
       </button>
@@ -36,9 +34,7 @@ function Host(props: Readonly<{ initial: string[] }>) {
           <TextInput
             value={row.text}
             ariaLabel={`Row ${String(i + 1)}`}
-            onChange={(v) => {
-              update({ text: v });
-            }}
+            onChange={(v) => update({ text: v })}
           />
         )}
         addLabel="Add row"

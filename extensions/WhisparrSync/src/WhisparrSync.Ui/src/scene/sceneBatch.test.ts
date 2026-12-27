@@ -50,9 +50,7 @@ function labels(): string[] {
 // The panel opens at once, and its rows or its reason arrive with the setup read.
 async function open(entityIds: number[]): Promise<{ running: Promise<unknown> }> {
   const pressed = await pressSelectionButton(sceneBatchSelected, "video", entityIds);
-  await waitFor(() => {
-    expect(screen.queryByText("Checking the Whisparr Sync setup")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText("Checking the Whisparr Sync setup")).toBeNull());
   return pressed;
 }
 

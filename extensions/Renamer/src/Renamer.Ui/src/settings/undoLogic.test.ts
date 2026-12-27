@@ -210,9 +210,9 @@ test.each([
     undoResult({ undone: 0, failedCount: 3, failedSample: [error("access denied")] }),
     "Couldn't undo: access denied. Nothing was changed.",
   ],
-])("%s", (_name, result, text) => {
-  assert.deepEqual(buildUndoFeedback(result), { kind: "error", text });
-});
+])("%s", (_name, result, text) =>
+  assert.deepEqual(buildUndoFeedback(result), { kind: "error", text }),
+);
 
 test("the named reason comes from the failed channel before the skipped one", () => {
   const feedback = buildUndoFeedback(

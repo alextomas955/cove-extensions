@@ -36,13 +36,7 @@ function LibraryStatusRow(props: KindProps) {
   const [helpOpen, setHelpOpen] = useState(false);
   return (
     useLibraryStatusOn() && (
-      <ShownStatusRow
-        {...props}
-        helpOpen={helpOpen}
-        onToggleHelp={() => {
-          setHelpOpen(!helpOpen);
-        }}
-      />
+      <ShownStatusRow {...props} helpOpen={helpOpen} onToggleHelp={() => setHelpOpen(!helpOpen)} />
     )
   );
 }
@@ -86,11 +80,7 @@ function ShownStatusRow({
           <DisabledControl
             name={TRY_AGAIN}
             reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
-            onClick={() => {
-              setupAgain.readAgain(() => {
-                rereadCardStatusPage(kind);
-              });
-            }}
+            onClick={() => setupAgain.readAgain(() => rereadCardStatusPage(kind))}
             variant="ghost"
             className="shrink-0 justify-center"
           />

@@ -59,8 +59,6 @@ export function useSetupCheck() {
     state,
     view: query.data ?? null,
     press: pressOf(running),
-    checkAgain: () => {
-      running.mutate({});
-    },
+    checkAgain: () => running.mutate({}),
   };
 }

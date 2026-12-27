@@ -15,21 +15,18 @@ import {
 const SAVED_DRAFT = draftFor(STORED_SETTINGS);
 
 describe("which members of a draft are unsaved", () => {
-  it("is none of them for a draft seeded from what is stored", () => {
-    expect(unsavedFields(STORED_SETTINGS, SAVED_DRAFT)).toEqual([]);
-  });
+  it("is none of them for a draft seeded from what is stored", () =>
+    expect(unsavedFields(STORED_SETTINGS, SAVED_DRAFT)).toEqual([]));
 
-  it("is not the address for a change that does not move it", () => {
+  it("is not the address for a change that does not move it", () =>
     expect(
       unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, address: "HTTP://WHISPARR:6969/" }),
-    ).toEqual([]);
-  });
+    ).toEqual([]));
 
-  it("is the address for a change that does", () => {
+  it("is the address for a change that does", () =>
     expect(
       unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, address: "http://elsewhere:6969" }),
-    ).toEqual(["address"]);
-  });
+    ).toEqual(["address"]));
 
   it("is either address for a change of letter case in its path", () => {
     const stored: WhisparrSyncSettingsView = {
@@ -81,11 +78,10 @@ describe("the quality profile", () => {
     });
   });
 
-  it("is cleared by a choice of the default", () => {
+  it("is cleared by a choice of the default", () =>
     expect(writeRequestFor(stored, { ...chosen, qualityProfile: null })).toMatchObject({
       qualityProfile: { id: 0, name: "" },
-    });
-  });
+    }));
 
   it("is left out of a save that changes the Whisparr address", () => {
     const moved = { ...chosen, address: "http://elsewhere:6969", apiKey: "typed" };
@@ -98,11 +94,9 @@ describe("the quality profile", () => {
   });
 });
 
-describe("the sentence the bar shows", () => {
-  it("says nothing at all while nothing is unsaved", () => {
-    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("");
-  });
-});
+describe("the sentence the bar shows", () =>
+  it("says nothing at all while nothing is unsaved", () =>
+    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("")));
 
 describe("the three things a save can do to the stored key", () => {
   it("keeps it for a blank field, and sends no key", () => {
@@ -182,9 +176,8 @@ describe("what one save writes", () => {
 });
 
 describe("whether Test asks about the stored connection", () => {
-  it("asks about it when the form still describes what is stored", () => {
-    expect(testsStoredConnection(STORED_SETTINGS, SAVED_DRAFT)).toBe(true);
-  });
+  it("asks about it when the form still describes what is stored", () =>
+    expect(testsStoredConnection(STORED_SETTINGS, SAVED_DRAFT)).toBe(true));
 
   it("asks about the typed pair once the connection differs", () => {
     expect(
@@ -194,11 +187,10 @@ describe("whether Test asks about the stored connection", () => {
   });
 
   // A test that asked about a typed pair here would refuse for want of a key.
-  it("is not changed by an unsaved replacement behaviour", () => {
+  it("is not changed by an unsaved replacement behaviour", () =>
     expect(
       testsStoredConnection(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
-    ).toBe(true);
-  });
+    ).toBe(true));
 });
 
 describe("whether the page is on its first run", () => {

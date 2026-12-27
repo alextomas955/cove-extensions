@@ -73,9 +73,7 @@ export function DestinationRoutingSection({
         {options.unorganizedDestination === null ? null : (
           <DestinationField
             value={options.unorganizedDestination}
-            onChange={(destination) => {
-              set("unorganizedDestination", destination);
-            }}
+            onChange={(destination) => set("unorganizedDestination", destination)}
             library={library}
           />
         )}
@@ -90,9 +88,7 @@ export function DestinationRoutingSection({
         <EntityDestinationsEditor
           entityType="studio"
           map={options.studioDestinations}
-          onChange={(m) => {
-            set("studioDestinations", m);
-          }}
+          onChange={(m) => set("studioDestinations", m)}
           library={library}
           orphaned={orphaned.studios}
         />
@@ -107,9 +103,7 @@ export function DestinationRoutingSection({
         <EntityDestinationsEditor
           entityType="tag"
           map={options.tagDestinations}
-          onChange={(m) => {
-            set("tagDestinations", m);
-          }}
+          onChange={(m) => set("tagDestinations", m)}
           library={library}
           orphaned={orphaned.tags}
         />
@@ -124,18 +118,14 @@ export function DestinationRoutingSection({
         <div>
           <ObjectArrayEditor<PathDestinationRule>
             rows={options.pathDestinations}
-            onChange={(rows) => {
-              set("pathDestinations", rows);
-            }}
+            onChange={(rows) => set("pathDestinations", rows)}
             makeRow={() => ({ pattern: "", dest: { ...NO_DESTINATION }, isRegex: false })}
             renderRow={(row, _i, update) => (
               <>
                 <PathPatternFields pattern={row.pattern} isRegex={row.isRegex} onChange={update} />
                 <DestinationField
                   value={row.dest}
-                  onChange={(destination) => {
-                    update({ dest: destination });
-                  }}
+                  onChange={(destination) => update({ dest: destination })}
                   library={library}
                 />
               </>
@@ -153,16 +143,12 @@ export function DestinationRoutingSection({
         <FieldGroup label="Also move sidecar files with these extensions">
           <TagListInput
             values={options.associatedExtensions}
-            onChange={(v) => {
-              set("associatedExtensions", v);
-            }}
+            onChange={(v) => set("associatedExtensions", v)}
             placeholder="Add an extension, press Enter"
             ariaLabel="Also move sidecar files with these extensions"
             normalize={normalizeSidecarExtension}
             onReject={(candidate) => !/^[a-z0-9]+$/.test(candidate)}
-            onLiveChange={(raw) => {
-              setSidecarLiveInput(raw);
-            }}
+            onLiveChange={(raw) => setSidecarLiveInput(raw)}
           />
           {(() => {
             const advisory = extensionShapeAdvisory(normalizeSidecarExtension(sidecarLiveInput));
@@ -175,9 +161,7 @@ export function DestinationRoutingSection({
         <Toggle
           label="Delete the source folder when a move leaves it empty"
           checked={options.removeEmptyFolder}
-          onChange={(v) => {
-            set("removeEmptyFolder", v);
-          }}
+          onChange={(v) => set("removeEmptyFolder", v)}
           helper="Never deletes a folder that still has files in it, and never a drive root. Undo won't recreate a deleted folder."
         />
       </div>

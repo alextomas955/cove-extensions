@@ -31,9 +31,9 @@ test.each([
   ["a walk that has reached its row target does not continue", { loadedRows: 35 }, false],
   ["a walk past its row target does not continue", { loadedRows: 36 }, false],
   ["a page already in flight does not continue", { loading: true }, false],
-] as const)("%s", (_name, flipped, continues) => {
-  assert.equal(shouldContinueWalk({ ...STALLED_WALK, ...flipped }), continues);
-});
+] as const)("%s", (_name, flipped, continues) =>
+  assert.equal(shouldContinueWalk({ ...STALLED_WALK, ...flipped }), continues),
+);
 
 test("assetHref maps each kind to its detail-route segment with the numeric id", () => {
   assert.equal(assetHref("video", 123), "/video/123");
@@ -123,6 +123,4 @@ test.each([
     { loaded: 2, total: 5, searching: true, complete: false, examined: 40 },
     "2 matching rows loaded, in scan order (by type, then by item). Checked 40 items so far…",
   ],
-] as const)("%s", (_name, given, text) => {
-  assert.equal(rowsFooterText(given), text);
-});
+] as const)("%s", (_name, given, text) => assert.equal(rowsFooterText(given), text));

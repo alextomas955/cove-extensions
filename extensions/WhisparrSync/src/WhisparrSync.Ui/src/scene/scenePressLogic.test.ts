@@ -35,9 +35,7 @@ describe("the line after a press", () => {
     { kind: "atRest" },
     { kind: "inFlight", sent: "exclude" },
     { kind: "refused", sent: "exclude", by: "setup" },
-  ])("says nothing for %o", (press) => {
-    expect(actionLine(press, view("unmonitored"))).toBeNull();
-  });
+  ])("says nothing for %o", (press) => expect(actionLine(press, view("unmonitored"))).toBeNull());
 
   // Whisparr can carry out a verb whose answer never arrived.
   it.each([
@@ -60,18 +58,16 @@ describe("the line after a press", () => {
     },
   );
 
-  it("confirms a search, and not as a failure", () => {
+  it("confirms a search, and not as a failure", () =>
     expect(
       actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored")),
-    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" });
-  });
+    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }));
 
-  it("does not say that nothing was changed for a search that Cove could not confirm", () => {
+  it("does not say that nothing was changed for a search that Cove could not confirm", () =>
     expect(actionLine(answered("search"), view("monitored"))).toEqual({
       sentence: "Whisparr accepted the search, but Cove could not confirm it.",
       mark: "problem",
-    });
-  });
+    }));
 
   it("states a refused verb with what the refusal names", () => {
     const over = {
@@ -90,14 +86,13 @@ describe("the line after a press", () => {
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
-  it("does not say that nothing was changed for a refused Exclude", () => {
+  it("does not say that nothing was changed for a refused Exclude", () =>
     expect(
       actionLine(answered("exclude", { refusal: refusal("instanceRefused") }), view("unmonitored")),
     ).toEqual({
       sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
       mark: "problem",
-    });
-  });
+    }));
 });
 
 describe("the line after Link my file", () => {
@@ -139,7 +134,7 @@ describe("the line after Link my file", () => {
       "problem",
       "No files were linked.",
     ],
-  ])("states %s", (_named, press, run, mark, sentence) => {
-    expect(fileLinkLine(press, run, null)).toEqual(sentence === null ? null : { mark, sentence });
-  });
+  ])("states %s", (_named, press, run, mark, sentence) =>
+    expect(fileLinkLine(press, run, null)).toEqual(sentence === null ? null : { mark, sentence }),
+  );
 });

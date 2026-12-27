@@ -16,8 +16,6 @@ test("the webhook status is read again when the first setup reading arrives afte
     wrapper: ({ children }) => withQueryClient(children),
   });
 
-  await waitFor(() => {
-    expect(callsTo("GET", "callback/status")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "callback/status")).toHaveLength(2));
   expect(hook.result.current.registration.view).not.toBeNull();
 });

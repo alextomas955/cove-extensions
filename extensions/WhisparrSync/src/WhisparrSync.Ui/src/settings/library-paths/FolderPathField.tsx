@@ -26,9 +26,7 @@ export function Withdraw({
       variant={className === undefined ? "ghost" : "plain"}
       className={className}
       reason={folders.press.kind === "inFlight" ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null}
-      onClick={() => {
-        folders.withdraw(root);
-      }}
+      onClick={() => folders.withdraw(root)}
     />
   );
 }
@@ -67,9 +65,7 @@ export function PathField({
                 }
                 value={path}
                 disabled={running !== null}
-                onChange={(e) => {
-                  folders.editPath(root, e.target.value);
-                }}
+                onChange={(e) => folders.editPath(root, e.target.value)}
                 className={`${INPUT_CLASS} font-mono`}
               />
             </div>
@@ -79,9 +75,7 @@ export function PathField({
               variant="ghost"
               reason={running ?? pathSaveRefusal(line, path)}
               busy={press.kind === "inFlight" && press.sent.body.coveRoot === root}
-              onClick={() => {
-                folders.save(root, path);
-              }}
+              onClick={() => folders.save(root, path)}
             />
           </div>
         )}

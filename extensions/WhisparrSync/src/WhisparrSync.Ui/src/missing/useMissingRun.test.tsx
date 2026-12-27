@@ -32,9 +32,7 @@ import { WhisparrStudioMissingTab } from "./MissingTab";
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-afterEach(() => {
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
@@ -111,9 +109,7 @@ test.each<[string, BulkJobStatus, string, string]>([
 
     expect((await screen.findByText(line)).style.color).toBe(color);
     // The list is read again after the run, and the bar outlasts that.
-    await waitFor(() => {
-      expect(callsTo("GET", MISSING)).toHaveLength(2);
-    });
+    await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
     await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
     expect(within(selectionBar()).getByText(line)).toBeDefined();
     expect(screen.getAllByText(line)).toHaveLength(1);
@@ -155,11 +151,11 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
   // Past the last read that the follow sends before it gives up.
   await advance(15_000);
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(selectionBar().textContent).toContain(
       "Cove could not read the job's result. Check Settings → Operations → Jobs.",
-    );
-  });
+    ),
+  );
 });
 
 test("a run over a filtered list marks no card once the filter is cleared", async () => {
@@ -193,9 +189,9 @@ test("a run that changed every ticked scene clears the ticks once it ends", asyn
 
   ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull(),
+  );
 });
 
 test("the selection sends exactly the ticked scenes and the verb that was pressed", async () => {
@@ -208,11 +204,11 @@ test("the selection sends exactly the ticked scenes and the verb that was presse
   await user.click(screen.getByRole("button", { name: `Select ${OLDER.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Unmonitor" }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", `${MISSING}/bulk-monitor`).map((call) => call.body)).toEqual([
       { providerSceneIds: [CARD.providerSceneId, OLDER.providerSceneId], verb: "unmonitor" },
-    ]);
-  });
+    ]),
+  );
 });
 
 test.each<[string, "monitor-all" | "unmonitor-all"]>([
@@ -228,11 +224,11 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
   await user.click(screen.getByRole("button", { name: control }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: control }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(
       callsTo("POST", `${MISSING}/${route}`).map(({ query, body }) => [query.toString(), body]),
-    ).toEqual([["filters=year%3A2024", undefined]]);
-  });
+    ).toEqual([["filters=year%3A2024", undefined]]),
+  );
 });
 
 // The follow of a run outlasts the tab that started it, so another test's job is still read here.
@@ -243,16 +239,12 @@ test("a run that ends after its tab closed has the list read again on the next v
   const ended = Promise.withResolvers<BulkJobStatus>();
   onRoute("GET", "job-status/job-of-a-closed-tab", () => ended.promise);
   await monitorTheSelection(user);
-  await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-of-a-closed-tab")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "job-status/job-of-a-closed-tab")).toHaveLength(1));
 
   unmount();
   ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
   onRoute("GET", MISSING, missingPage({ cards: [NEIGHBOUR], catalogueSize: 1 }));
-  await waitFor(() => {
-    expect(client.isFetching()).toBe(0);
-  });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
 
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();

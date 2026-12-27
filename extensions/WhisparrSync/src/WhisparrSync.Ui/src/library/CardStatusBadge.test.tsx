@@ -59,9 +59,7 @@ test.each([
 
     render(badge(HOST_OBJECT));
 
-    await waitFor(() => {
-      expect(callsTo("POST", `library/${kind}/status`)).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("POST", `library/${kind}/status`)).toHaveLength(1));
     expect(hostCalls).toHaveLength(1);
     expect(hostCalls[0].body).toEqual({ coveIds: [7] });
     expect(hostCalls[0].query.toString()).toBe("");
@@ -79,9 +77,7 @@ test("a badge sends nothing at all until a reader asks for the badges", async ()
     release = requestCardStatus("studio", 99);
   });
 
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
+  await waitFor(() => expect(hostCalls).toHaveLength(1));
   expect(hostCalls[0].body).toEqual({ coveIds: [99] });
   expect(container.textContent).toBe("");
   release();
@@ -135,13 +131,9 @@ test("a card on a list page keeps an empty line until its status arrives, and af
   expect(container.childElementCount).toBe(1);
   expect(container.textContent).toBe("");
 
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
+  await waitFor(() => expect(hostCalls).toHaveLength(1));
   fail(new Error("nothing answered"));
-  await waitFor(() => {
-    expect(cardStatusOf("video", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("video", 7).settled).toBe(true));
   expect(container.childElementCount).toBe(1);
   expect(container.textContent).toBe("");
   act(release);
@@ -157,9 +149,7 @@ test.each([
   const release = onAListPage ? registerStatusRow("video") : () => undefined;
 
   const { container } = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
-  await waitFor(() => {
-    expect(cardStatusOf("video", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("video", 7).settled).toBe(true));
 
   expect(container.childElementCount).toBe(0);
   act(release);
@@ -237,9 +227,7 @@ test("a new answer for one card of a page of 40 draws that card again and no oth
 
   drawn.length = 0;
   answering([{ coveId: 7, reading: { state: "monitored", inLibrary: null } }]);
-  act(() => {
-    announceCardsChanged("video", [7]);
-  });
+  act(() => announceCardsChanged("video", [7]));
   expect(await screen.findByText(STATE_MONITORED)).toBeDefined();
 
   expect([...new Set(drawn)]).toEqual(["7"]);
@@ -251,9 +239,7 @@ test("a card whose status could not be read draws Unknown, the word the row coun
   showBadges();
 
   const { container } = render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
-  await waitFor(() => {
-    expect(cardStatusOf("studio", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("studio", 7).settled).toBe(true));
 
   expect(container.textContent).toBe(STATE_STATUS_UNKNOWN);
 });

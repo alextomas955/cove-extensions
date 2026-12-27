@@ -228,9 +228,7 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.previousElementSibling?.tagName).toBe("HR");
 
-  link.addEventListener("click", (event) => {
-    event.preventDefault();
-  });
+  link.addEventListener("click", (event) => event.preventDefault());
   await user.click(link);
   expect(answers).toEqual([null]);
 });
@@ -281,9 +279,7 @@ test.each([
   { at: "the bottom", rect: new DOMRect(400, 700, 160, 32), placed: { top: "", bottom: "72px" } },
 ])("opens beside a control near $at of the window, on the side with room", ({ rect, placed }) => {
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
-  onTestFinished(() => {
-    height.mockRestore();
-  });
+  onTestFinished(() => height.mockRestore());
   draw({ anchor: controlAt(rect) });
 
   const panel = choicePanel();
@@ -292,9 +288,7 @@ test.each([
 
 test("opens below a control with room under it, even where there is more room above", () => {
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(120);
-  onTestFinished(() => {
-    height.mockRestore();
-  });
+  onTestFinished(() => height.mockRestore());
   draw({ anchor: controlAt(new DOMRect(400, 500, 160, 32)) });
 
   expect(choicePanel().style.top).toBe("536px");
@@ -303,9 +297,7 @@ test("opens below a control with room under it, even where there is more room ab
 test("the panel stays in the window when a resize moves its control below the fold", () => {
   const control = controlAt(new DOMRect(400, 700, 160, 32));
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
-  onTestFinished(() => {
-    height.mockRestore();
-  });
+  onTestFinished(() => height.mockRestore());
   draw({ anchor: control });
 
   control.getBoundingClientRect = () => new DOMRect(400, 1100, 160, 32);

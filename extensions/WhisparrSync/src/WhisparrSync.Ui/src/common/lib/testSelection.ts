@@ -58,9 +58,7 @@ export async function closeSelectionPanel(): Promise<void> {
 }
 
 export async function runToEnd(jobId: string): Promise<void> {
-  await waitFor(() => {
-    expect(callsTo("GET", `job-status/${jobId}`)).toHaveLength(1);
-  }, RUN_BUDGET);
+  await waitFor(() => expect(callsTo("GET", `job-status/${jobId}`)).toHaveLength(1), RUN_BUDGET);
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
