@@ -1,11 +1,6 @@
 import type { RenamerStatus } from "../../wire";
 
-/**
- * What a user reads for each status that leaves a file alone. Keyed on the generated wire union, so a
- * status the server grows fails this build until it has a label.
- *
- * Declaration order is the order the rename confirmation lists its reasons in.
- */
+/** The rename confirmation lists its reasons in this order. */
 export const STATUS_LABELS: Record<Exclude<RenamerStatus, "rename" | "move">, string> = {
   skipGated: "Needs a required field",
   skipNotOrganized: "Not organized",

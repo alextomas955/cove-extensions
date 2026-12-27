@@ -1,10 +1,4 @@
-/**
- * A complete options object, for a test that has to pass one and does not care what it holds.
- *
- * The values are test input, not the product's defaults. The defaults live in the C# record and reach
- * the panel from the options endpoint, so a panel-side copy of them would be a second declaration free
- * to drift. A test that depends on a particular value sets that one and leaves the rest.
- */
+/** Test input and not the defaults, which the C# record owns. */
 import { onRoute } from "../common/lib/testHost";
 import type { OptionsView, RenamerOptions } from "./options";
 
@@ -71,7 +65,6 @@ export function someOptions(): RenamerOptions {
   };
 }
 
-/** The settings endpoint's answer over {@link someOptions}, with nothing outstanding. */
 export function optionsView(overrides: Partial<OptionsView> = {}): OptionsView {
   return {
     options: someOptions(),
@@ -82,7 +75,7 @@ export function optionsView(overrides: Partial<OptionsView> = {}): OptionsView {
   };
 }
 
-/** Answers the settings routes from `view`. A save replaces the whole stored document. */
+/** A save replaces the whole stored document. */
 export function serveOptions(view: OptionsView = optionsView()): void {
   let stored = view;
   onRoute("GET", "options", () => stored);

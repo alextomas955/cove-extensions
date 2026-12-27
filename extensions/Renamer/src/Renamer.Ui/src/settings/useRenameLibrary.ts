@@ -1,9 +1,6 @@
 /**
- * The "Rename all files" flow the panel button and the Dry Run modal share: enqueue the rename-library
- * job, follow it to the end and report the counts it stored.
- *
- * The run goes on without the page, and Cove mounts the page anew each time the user returns. So the
- * query cache holds the run until a page has shown how it ended.
+ * The run goes on without the page, and Cove mounts the page again each time the user returns. So
+ * the query cache holds the run until a page has shown how it ended.
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +29,7 @@ export interface UseRenameLibrary {
   renameLibrary: () => void;
 }
 
-/** @param onFinished called once a rename has completed. Must keep its identity between renders. */
+/** @param onFinished must keep its identity between renders */
 export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   const queryClient = useQueryClient();
   const [run, setRun] = useState(
@@ -41,7 +38,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
 
   const start = useMutation({
     ...renamerRenameLibraryMutation(),
-    // The banner reports a failure, so the host's own message would be a second one.
+    // The banner reports a failure, so Cove's own message would be a second one.
     meta: { suppressGlobalError: true },
     onMutate: () => {
       setRun(null);
@@ -61,7 +58,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   const job = useQuery(followJobOptions(run?.jobId ?? null));
   const ending = jobEnding(job);
   const completed = ending?.kind === "completed";
-  // Read by the run's own id, so another run that completed later is never reported as this one.
+  // By the run's own id, so that a later run is not reported as this one.
   const counts = useQuery({
     ...renamerGetLibraryRenameResultOptions({ path: { runId: run?.runId ?? "" } }),
     enabled: completed,
@@ -73,7 +70,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   useEffect(() => {
     if (!over) return;
     queryClient.removeQueries({ queryKey: RUN_KEY, exact: true });
-    // Every ending may have moved files, so what an undo would put back has changed.
+    // Every ending may have moved files.
     void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
     if (completed) onFinished();
   }, [over, completed, queryClient, onFinished]);
@@ -86,7 +83,7 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
     if (!over) return null;
     switch (ending.kind) {
       case "completed":
-        // The rename is done, so counts that could not be read are not a failed rename.
+        // The rename is done, although its counts could not be read.
         return buildRenameLibraryResult(counts.data ?? null);
       case "stopped":
         return { kind: "error", text: buildRenameLibraryError(ending.detail, true) };

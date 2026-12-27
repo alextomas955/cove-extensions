@@ -12,9 +12,6 @@ const SUGGESTIONS = ["title", "studio", "performers", "resolution"];
 
 afterEach(cleanup);
 
-// TagListInput driven as a combobox: what the box reads, which chips exist and what the list offers
-// after each way of committing a value.
-
 function TagListHost(props: {
   onLiveChange?: (raw: string) => void;
   onReject?: (candidate: string) => boolean;
@@ -33,8 +30,6 @@ function TagListHost(props: {
 
 const box = () => screen.getByRole<HTMLInputElement>("combobox", { name: "Tokens" });
 const offered = () => screen.queryAllByRole("option").map((o) => o.textContent.trim());
-// The chips, read off the buttons that remove them, which is the only place a chip's value is
-// exposed to a screen reader as well as on screen.
 const chips = () =>
   screen
     .queryAllByRole("button", { name: /^Remove / })
@@ -107,8 +102,7 @@ test("Enter on spaces alone adds nothing and leaves what was typed on screen", a
   expect(chips()).toEqual([]);
   expect(box().value).toBe("   ");
 
-  // The same Enter on a real token, which is what says the refusal above was the component's
-  // choice rather than a key that never reached it.
+  // The same Enter on a real token, which shows that the control refused the text above.
   await user.clear(box());
   await user.type(box(), "title{Enter}");
   expect(chips()).toEqual(["title"]);
@@ -135,7 +129,7 @@ test("a token already picked is not accepted again in a different case", async (
   await user.type(box(), "studio{Enter}");
   expect(chips()).toEqual(["studio"]);
 
-  // The rename engine resolves a token case-insensitively, so this is the token already on screen.
+  // The rename engine reads a token without regard to case.
   await user.type(box(), "Studio{Enter}");
 
   expect(chips()).toEqual(["studio"]);
@@ -159,8 +153,7 @@ test("clicking a suggestion adds that option and not the half-typed query", asyn
 
   await user.click(screen.getByRole("option", { name: "studio" }));
 
-  // Exactly one chip, and the option's own spelling: "stu" alongside it would be the query
-  // committed by a blur the click caused.
+  // A second chip, "stu", would be the typed text that the click's blur committed.
   expect(chips()).toEqual(["studio"]);
   expect(box().value).toBe("");
 });
@@ -194,14 +187,10 @@ test("the Escape that hides the suggestion list does not also close the dialog a
   expect(screen.queryAllByRole("option"), "the list did not take the Escape").toEqual([]);
   expect(onClose, "one Escape both closed the list and closed the dialog").not.toHaveBeenCalled();
 
-  // With nothing left inside to handle it, the next Escape is the dialog's. Without this the
-  // assertion above would also hold for a dialog that stopped closing on Escape altogether.
+  // Without this, the assertion above would also hold for a dialog that never closes on Escape.
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledTimes(1);
 });
-
-// When SegmentedReplace has its input on screen. "Replace with" is a mode the user picks, so it
-// survives an empty field; a value emptied from outside the control puts the field away.
 
 function SegmentedHost(props: Readonly<{ initial: string }>) {
   const [value, setValue] = useState(props.initial);
@@ -227,8 +216,7 @@ function SegmentedHost(props: Readonly<{ initial: string }>) {
 }
 
 const replacement = () => screen.queryByRole<HTMLInputElement>("textbox", { name: "Replacement" });
-// `pressed` is part of the query, so a mode that is on screen but not announced as chosen is not
-// found at all: the call below is the assertion, and it throws when no such button exists.
+// Finds only a pressed button, and throws when there is none, so the call is the assertion.
 const chosen = (label: string) => screen.getByRole("button", { name: label, pressed: true });
 
 test("a stored replacement opens in replace mode with the field showing it", () => {
@@ -255,7 +243,6 @@ test("emptying the field while typing leaves it on screen", async () => {
 
   await user.clear(replacement()!);
 
-  // Collapsing here would take the caret out of a field the user is still in.
   expect(replacement()?.value).toBe("");
   chosen("Replace with");
 });

@@ -1,4 +1,3 @@
-/** The fields that say which source paths a rule matches, shared by the path rules of both kinds. */
 import { Field, TextInput, Toggle } from "@cove-extensions/ui-shared";
 
 import { RegexValidity } from "../common/ui/pathHints";

@@ -76,8 +76,7 @@ test("a folding key treats a pick in another case as the same pick", () => {
     "studioCode",
     "date",
   ]);
-  // The offer list is the original spellings, never the folded ones: the fold is an identity, not a
-  // value to hand back.
+  // The original spelling, never the folded one.
   assert.deepEqual(suggestionOptions(["Title", "Studio"], [], "", fold), ["Title", "Studio"]);
 });
 

@@ -1,14 +1,9 @@
 /**
- * The label for a committed routing-rule key: the entity's name, or a plain statement that the entity
- * is gone.
+ * Cove's `EntityReferenceValue` keeps the text "Loading" for an id that no entity has, so a rule
+ * for a deleted studio would look stuck.
  *
- * The host's `EntityReferenceValue` resolves an id to a name and falls back to "Loading <kind>…" when
- * it cannot - permanently, for an id nothing answers to, because its own "Unavailable" branch is
- * unreachable while that fallback text is non-empty. A rule whose studio was merged away therefore
- * reads as a stuck spinner rather than as a rule that no longer applies.
- *
- * Which ids are gone is decided by the server, not here: absence cannot be told apart in the browser
- * from an entity this viewer may not read, or from a request that failed.
+ * The server says which ids are gone, because a failed lookup here can also mean that the user may
+ * not read the entity, or that the request was lost.
  */
 import { EntityReferenceValue } from "@cove/runtime/components";
 
@@ -21,14 +16,13 @@ export function RuleKeyLabel({
 }: Readonly<{
   entityType: EntityReferenceType;
   id: number;
-  /** True when the server reported this id as naming no entity. */
   orphaned: boolean;
 }>) {
   if (!orphaned) {
     return <EntityReferenceValue entityType={entityType} value={id} />;
   }
 
-  // The id is the only handle the user has left for deciding whether to delete the row.
+  // The id is all the user has left to recognise the rule by.
   return (
     <span className="text-muted-foreground">
       Deleted {entityType} (was #{id}). This rule no longer applies.

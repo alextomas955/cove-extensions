@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
-// Invariants over the whole settings panel, on the real sections and primitives. A label never
-// forwards a click to a button that is one control among several: a label activates its first
-// labelable descendant, so a heading over a chip row would activate a chip. Every text input, select
-// and textarea has an accessible name. Every label names exactly one control by an id that resolves.
+// A click on a label activates its first labelable descendant, so a label over a chip row would
+// press a chip.
 import { test, expect, afterEach } from "vitest";
 import { createElement, createRef, type ReactNode } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { someOptions } from "./testOptions";
-// Reached by path, not through the barrel: a stand-in for a host module is not public surface.
+// By path, because a stand-in is not one of the package's exports.
 import { HOST_SELECTOR_MARK } from "../../../../../../shared/ui-shared/src/coveRuntimeComponentsStub";
 import type { LibraryPathsState, RenamerOptions } from "./options";
 
@@ -21,16 +19,14 @@ import { FilenameSection } from "./FilenameSection";
 import { TokenSettingsSection } from "./TokenSettingsSection";
 import { WhatGetsRenamedSection } from "./WhatGetsRenamedSection";
 
-// Options seeded so every conditional control is actually on screen. An empty list draws no chip and
-// no button, and a format matching a preset reveals no custom input, so a run against the defaults
-// would pass on a panel where half the controls it claims to cover were never rendered.
+// Shows every conditional control. With the defaults, many of them are not drawn.
 function seededOptions(): RenamerOptions {
   const base = someOptions();
   return {
     ...base,
-    // Each token group renders only for a template that uses its token.
+    // A token's group shows only while a template uses it.
     filenameTemplate: "$performers $tags $date $duration $title",
-    // A separator outside the preset list is what reveals the chip row's custom input.
+    // A separator that is not a preset shows the custom input.
     performers: {
       ...base.performers,
       separator: " ~ ",
@@ -38,8 +34,7 @@ function seededOptions(): RenamerOptions {
       genderOrder: ["Female", "Male"],
     },
     tags: { ...base.tags, separator: " ~ ", ignoreGenders: ["Male"], genderOrder: ["Female"] },
-    // A non-empty replacement is what puts the segmented control into replace mode, where it reveals
-    // its input; a format matching no listed option is what reveals the example select's.
+    // A replacement shows the segmented control's input, and an unlisted format shows the select's.
     illegalReplacement: "_",
     spaceReplacement: ".",
     durationFormat: String.raw`ss`,
@@ -59,7 +54,6 @@ function seededOptions(): RenamerOptions {
 
 const LIBRARY: LibraryPathsState = { paths: ["/media"], loading: false, failed: false };
 
-// Every section that renders a field, each in a block naming it, in one document.
 function Panel() {
   const options = seededOptions();
   const noop = () => undefined;
@@ -110,8 +104,7 @@ async function renderPanel() {
   const user = userEvent.setup();
   const { container } = render(withQueryClient(createElement(Panel)));
 
-  // Every Advanced panel is collapsed by default and renders no children until opened, so the fields
-  // inside one are not on screen to be checked.
+  // A closed panel draws none of its fields.
   const collapsed = () => screen.queryAllByRole("button", { expanded: false });
   for (const header of collapsed()) await user.click(header);
   expect(collapsed(), "a collapsible panel stayed shut").toEqual([]);
@@ -119,18 +112,16 @@ async function renderPanel() {
   return { container };
 }
 
-// The HTML labelable elements. `button` is on this list, which is the whole reason a heading over a
-// chip row activates a chip.
+// `button` is labelable, which is why a label over a chip row presses a chip.
 const LABELABLE = 'button, input:not([type="hidden"]), select, textarea, meter, output, progress';
 
-// What clicking a label activates: its `for` target when it has one, else its first labelable child.
+// Its `for` target, or else its first labelable descendant.
 function activationTarget(label: HTMLLabelElement): Element | null {
   const forId = label.getAttribute("for");
   if (forId !== null) return label.ownerDocument.getElementById(forId);
   return label.querySelector(LABELABLE);
 }
 
-// The heading a user reads for this label - the Field's own text, not the control's contents.
 function headingOf(label: Element): string {
   const first = label.firstElementChild;
   if (first?.tagName === "SPAN") {
@@ -144,8 +135,7 @@ function sectionOf(el: Element): string {
   return el.closest("[data-section]")?.getAttribute("data-section") ?? "(no section)";
 }
 
-// The nearest card heading above an element. Two fields share the label "Separator" - one per token
-// group - so a report naming only the section and the label cannot say which of them is broken.
+// Two fields are both labelled "Separator", so a report needs the card too.
 function cardOf(el: Element): string {
   for (let scope = el.parentElement; scope !== null; scope = scope.parentElement) {
     const heading = scope.querySelector("h3, h4");
@@ -181,8 +171,7 @@ function accessibleName(el: Element): string {
   return (el.closest("label")?.textContent ?? "").trim();
 }
 
-// The one shape where a label activating a button is right: the label wraps that button and nothing
-// else labelable, so it names exactly the control it operates. A switch is the case in hand.
+// A label around one button and nothing else, such as a switch, is correct.
 function namesOnlyThatControl(label: HTMLLabelElement, target: Element): boolean {
   const labelable = [...label.querySelectorAll(LABELABLE)];
   return labelable.length === 1 && labelable[0] === target;
@@ -203,8 +192,7 @@ test("no label forwards a click to a button that is one control among several", 
     violations.push(`${sectionOf(label)} / ${cardOf(label)} / "${headingOf(label)}"`);
   }
 
-  // A label naming exactly one switch is correct, so the carve-out above must still describe
-  // something real; if it matches nothing it has outlived its subject.
+  // If nothing matches the exception above, remove it.
   expect(allowed.length, "the single-control carve-out matched nothing").toBeGreaterThan(0);
 
   expect(violations, "a label forwarding a click to one of several controls").toEqual([]);
@@ -223,7 +211,6 @@ test("every text input, select and textarea is named, including the host selecto
     unnamed.push(`${sectionOf(control)} / <${control.tagName.toLowerCase()}>`);
   }
 
-  // The host draws the selector's input, so the stand-in must have drawn one for this to cover it.
   expect(selectorInputs.length, "no host selector input was rendered").toBeGreaterThan(0);
 
   expect(unnamed, "an unnamed control").toEqual([]);
@@ -243,9 +230,8 @@ test("every label names exactly one control, by an id that resolves", async () =
     if (resolved.length !== 1) {
       unpaired.push(`${sectionOf(label)} / ${cardOf(label)} / "${headingOf(label)}"`);
     }
-    // Wrapping none is correct and is what `Field` does: a control inside the label naming it has
-    // its own value read into that name by Chrome. What stays a defect is wrapping several, where a
-    // click lands on whichever is drawn first.
+    // A label around no control is correct: `Field` ties it with `for`. One around several
+    // activates whichever comes first.
     const labelable = label.querySelectorAll(LABELABLE).length;
     if (labelable > 1) {
       wrapsSeveral.push(

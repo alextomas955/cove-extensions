@@ -1,6 +1,3 @@
-// The store-or-drop rule for one per-kind entry. An entry that matches the defaults is dropped, so a
-// setting turned on and back off leaves the blob as it started. A destination naming neither a root
-// nor a folder is a real instruction and is stored.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -13,8 +10,7 @@ test("a destination is stored on an enabled kind", () => {
 });
 
 test("a destination naming neither a root nor a folder is kept, not treated as absent", () => {
-  // It is the instruction "rename in place, under the library path the file is already in", which is
-  // a different answer from having no destination of its own.
+  // "Rename in place, under the file's own library path" is another answer than no destination.
   assert.deepEqual(nextKinds({}, "audio", true, { root: "", template: "" }), {
     audio: { enabled: true, destination: { root: "", template: "" } },
   });
@@ -29,9 +25,7 @@ test("editing one kind leaves the others alone", () => {
   });
 });
 
-// The server can write a present key with no value. `{"Kinds":{"Text":null}}` survives the store's
-// repair, which does not reach inside a collection, and is served straight back - so the panel meets
-// a null here however the generated wire type reads. A backend test pins the server half.
+// The server stores a null entry and returns it, although the generated type says that it cannot.
 test("a kind entry with no value reads as unlisted, like an absent one", () => {
   const withNull = { text: null } satisfies KindMap;
 
@@ -46,8 +40,6 @@ test("an edit sends back no null entry, so a save cannot restate one", () => {
   assert.deepEqual(next, { video: { enabled: false, destination: null } });
 });
 
-// A kind this panel does not render still belongs to the stored document. Rebuilding the map from
-// RENAMABLE_KINDS instead of from its own keys would delete it on an unrelated edit.
 test("an edit keeps a kind the panel does not render", () => {
   const next = nextKinds({ text: { enabled: false, destination: null } }, "video", false, null);
 

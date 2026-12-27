@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Each Advanced control is named once, its explanation sits above it, and every line of copy
-// reads as the engine behaves.
 import { test, expect, afterEach } from "vitest";
 import { createElement } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -28,7 +26,7 @@ async function renderAdvanced() {
   const user = userEvent.setup();
   render(
     createElement(AdvancedSection, {
-      // A non-empty illegal replacement is what puts the replace helper on screen at all.
+      // The replace helper shows only for a replacement that is not empty.
       options: { ...someOptions(), illegalReplacement: "_" },
       set: () => undefined,
     }),
@@ -39,7 +37,6 @@ async function renderAdvanced() {
   expect(collapsed(), "a panel stayed shut").toEqual([]);
 }
 
-// Every sentence and how many elements read exactly that, so a run names each one that disagrees.
 function counts(sentences: readonly string[]): Record<string, number> {
   return Object.fromEntries(sentences.map((s) => [s, screen.queryAllByText(s).length]));
 }
@@ -69,8 +66,7 @@ test("the drop-order explanation precedes the control it explains", async () => 
 test("the chip controls are named by their own heading, not by a placeholder", async () => {
   await renderAdvanced();
 
-  // Queried by accessible name and matched against the control the placeholder identifies, so a name
-  // moved onto a different control fails as surely as a name that changed.
+  // By accessible name and by placeholder, so that a name on the wrong control also fails.
   expect(screen.getByRole("combobox", { name: "Drop order" })).toBe(
     screen.getByPlaceholderText(DROP_ORDER_PLACEHOLDER),
   );
@@ -90,9 +86,7 @@ test("each exclude control is named once", async () => {
 test("a field's helper describes its control rather than joining its name", async () => {
   await renderAdvanced();
 
-  // A control takes its name from the whole text of the label that names it, so a helper rendered
-  // inside that label is read out as part of the name. The exact-name query is what catches it:
-  // the loose one matches either way.
+  // A helper inside the label would be read as part of the name, and then the exact name fails.
   const control = screen.getByRole("textbox", { name: "Remove characters" });
 
   const describedBy = control.getAttribute("aria-describedby");

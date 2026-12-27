@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// How a whole-library rename ends on screen, over a scripted job-status route: the requests stop, the
-// button comes back and the banner says which ending it was. The clock is fake.
 import { test, expect, vi, beforeEach } from "vitest";
 import { createElement } from "react";
 import { renderHook, act } from "@testing-library/react";
@@ -21,7 +19,7 @@ function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
   return {
     id: "job-under-test",
     status: "running",
-    // Held constant, which starves the stall clock.
+    // Never moves, so the job counts as silent.
     progress: 0.25,
     subTask: null,
     error: null,
@@ -30,7 +28,7 @@ function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
   };
 }
 
-// Runs the clock past several reads, so a job that has ended is shown and its counts are read.
+// Several read intervals.
 const A_FEW_READS_MS = 10_000;
 
 const SUMMARY: LibraryRenameSummaryView = {
@@ -42,8 +40,8 @@ const SUMMARY: LibraryRenameSummaryView = {
   kinds: ["video"],
 };
 
-// The client stands in for the host's, which outlives the page. The cache is seeded with a fresh
-// last-batch entry, so "the undo line re-reads after a rename" shows as that entry going stale.
+// Cove's client outlives the page. The fresh entry goes stale when the undo line is told to read
+// again.
 function mountHook(queryClient = createTestQueryClient()) {
   queryClient.setQueryDefaults(LAST_BATCH_KEY, { gcTime: Infinity });
   queryClient.setQueryData(LAST_BATCH_KEY, { hasBatch: false });
@@ -90,12 +88,12 @@ test("a job that stops reporting progress ends the run instead of being read for
 
   await pass(2 * A_FEW_READS_MS);
   const readsAtSettlement = hostCalls.length;
-  // One count cannot show that the reads stopped, so let more intervals pass and require it to hold.
+  // One count cannot show that the reads stopped, so more intervals pass.
   await pass(3 * A_FEW_READS_MS);
 
   expect(hostCalls, "the job was still read after the run ended").toHaveLength(readsAtSettlement);
   expect(hook.current.renamingLibrary, "the button never came back").toBe(false);
-  // Not a failure of the job: it may already have renamed files and may still be running.
+  // The job may still be running, and may have renamed files.
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).toContain("Couldn't confirm the rename");
   expect(hook.current.runLibraryFeedback?.text).toContain("stopped reporting progress");
@@ -160,7 +158,6 @@ test("a completed job is read once more for its counts and closes the dry run", 
   });
   expect(hook.onFinished).toHaveBeenCalledTimes(1);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
-  // The rename POST, exactly one job read, then the job's own counts. No scan runs first.
   expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
     "POST renamer-library",
     "GET job-status/job-under-test",
@@ -218,14 +215,12 @@ test("a completed job whose counts cannot be read still reports the rename as fi
 
   await startRename(hook);
 
-  // A summary that could not be read is the success builder's own null case, and what it writes is
-  // renameLibraryBannerLogic's.
   expect(hook.current.runLibraryFeedback?.kind).toBe("success");
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 
 test("a refused rename is the one arm that reports the library as untouched", async () => {
-  // 403 is the route's only refusal, and it is decided before anything is enqueued.
+  // The route's only refusal, decided before it enqueues.
   onRoute("POST", "renamer-library", errorAnswer(403, "forbidden"));
   const hook = mountHook();
 
@@ -233,13 +228,10 @@ test("a refused rename is the one arm that reports the library as untouched", as
 
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).toContain("Nothing was changed");
-  // And the one arm that starts no re-read. The other arms above show the entry does go stale, so
-  // this is not an absence nothing could have produced.
   expect(hook.lastBatchStale(), "a refused rename still re-read the undo line").toBe(false);
 });
 
-// Neither of these says the job did not start. A 500 can follow an accepted job, and a 202 whose
-// body would not parse is a job that was accepted and whose id was lost.
+// A 500 can follow an accepted job, and an unreadable 202 is an accepted job whose id was lost.
 test.each([
   ["a server that failed while enqueueing", errorAnswer(500, "boom")],
   ["an acceptance that would not parse", truncatedAnswer(202)],
@@ -255,8 +247,7 @@ test.each([
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 
-// A library rename journals each file as it moves and the journal is flushed as the run unwinds, so
-// both endings leave rows an undo would act on.
+// Both endings can leave renamed files that an undo would move back.
 test.each(["failed", "cancelled"] as const)(
   "a job that ends %s after it started is reported as a rename that stopped part-way",
   async (status) => {
@@ -265,8 +256,6 @@ test.each(["failed", "cancelled"] as const)(
 
     await startRename(hook);
 
-    // The started branch of the error builder, not the refused one: which of the two ran is the
-    // hook's decision, and what each says is renameLibraryBannerLogic's.
     expect(hook.current.runLibraryFeedback?.kind).toBe("error");
     expect(hook.current.runLibraryFeedback?.text).toContain(
       "The rename stopped before it finished",

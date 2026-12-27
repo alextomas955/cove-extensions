@@ -1,15 +1,12 @@
 /**
- * Everything the undo footer says: its status line from `/last-batch` and its feedback from `/undo`.
- *
- * Every number in the feedback comes from a `…Count` field, and a `…Sample` is read only to name the
- * first reason. The response describes at most a few entries per channel, so a count taken from a
- * sample's length would under-report a large undo.
+ * Every number comes from a `…Count` field. A `…Sample` holds only a few entries, so its length
+ * would report a large undo as a small one.
  */
 
 import type { LastBatchSummary, UndoResult } from "../wire";
 
-// .NET ticks are 100 ns since 0001-01-01. The epoch offset in ticks exceeds the safe-integer range as
-// a literal, so it is built from two safe factors.
+// .NET ticks are 100 ns since 0001-01-01. The epoch offset in ticks is above the safe-integer
+// range, so it is built from two factors.
 const EPOCH_OFFSET_MS = 62135596800000;
 const TICKS_PER_MS = 10000;
 const TICKS_AT_EPOCH = EPOCH_OFFSET_MS * TICKS_PER_MS;
@@ -20,11 +17,11 @@ function ticksToEpochMs(ticks: number): number {
 
 interface UndoPanelStatus {
   line: string;
-  /** How many files the button would act on. This is the figure the confirm must quote. */
+  /** The number that the confirmation must quote. */
   remaining: number;
   /**
-   * True once `now` is past the moment the server's retention window ends. The rows may still exist until the next rename purges them,
-   * but the button is withheld, because the undo can no longer be promised.
+   * The server's retention window has ended. The rows may still be there, but an undo can no longer
+   * be promised.
    */
   expired: boolean;
 }
@@ -57,10 +54,7 @@ function relativeTime(epochMs: number, now: number): string {
   return new Date(epochMs).toLocaleDateString();
 }
 
-/**
- * Build the footer's status, or `null` when no batch exists or every file in it is settled. An expired
- * batch still returns its line, with `expired` set.
- */
+/** Null when there is no batch, or when every file in it is settled. */
 export function buildUndoStatus(
   summary: LastBatchSummary | null | undefined,
   now: number,
@@ -73,8 +67,7 @@ export function buildUndoStatus(
   const restored = original - remaining - unrestorable;
 
   const writtenAtMs = ticksToEpochMs(summary.writtenAtUtcTicks);
-  // Stated by the server, not derived here. The retention window is the purge's rule, and a copy of it
-  // in this file would print a date the sweep had stopped honouring.
+  // Stated by the server, because a copy of its retention window here would drift.
   const expiresAtMs = ticksToEpochMs(summary.expiresAtUtcTicks);
   const expired = now >= expiresAtMs;
 
@@ -96,13 +89,10 @@ export function buildUndoStatus(
 }
 
 /**
- * Compose the sentence for a completed undo. A stranded companion is appended to the outcome rather
- * than replacing it: the media file did come back, which is what undo promises, but a path the user
- * owns is still occupied and nothing else will say so.
+ * A companion file that stayed behind is added to the sentence, because nothing else tells the
+ * user.
  */
 export function buildUndoFeedback(result: UndoResult): UndoFeedback {
-  // The two problem channels are one number to a user, who cares how many files did not come back and
-  // not which internal bucket held them.
   const problemCount = result.failedCount + result.skippedCount;
 
   const stranded =
@@ -117,9 +107,8 @@ export function buildUndoFeedback(result: UndoResult): UndoFeedback {
     };
   }
 
-  // The one read of a sample: which reason to name, the failed channel first. A sample is non-empty
-  // whenever its count is, but that is the server's promise, so the empty case names itself rather
-  // than interpolating `undefined` into a sentence the user reads.
+  // The server promises a sample whenever its count is not zero. The fallback keeps `undefined` out
+  // of the sentence.
   const firstReason =
     result.failedSample.at(0)?.reason ?? result.skippedSample.at(0)?.reason ?? "unknown reason";
 
@@ -134,10 +123,8 @@ export function buildUndoFeedback(result: UndoResult): UndoFeedback {
 }
 
 /**
- * Compose the sentence for an undo whose response never arrived: the connection dropped, or the
- * reply would not parse. The server may have moved part or all of the batch back first, so the
- * sentence omits "Nothing was changed", which would tell the user there is nothing left to
- * re-check, and sends them to the batch instead.
+ * For a reply that never arrived. Files may already have moved back, so it must not say that
+ * nothing changed.
  */
 export function buildUndoUnconfirmed(detail: string): UndoFeedback {
   return {
@@ -146,7 +133,7 @@ export function buildUndoUnconfirmed(detail: string): UndoFeedback {
   };
 }
 
-/** Compose the sentence for an undo the server answered with a refusal, which moved nothing. */
+/** For a refusal, which moved nothing. */
 export function buildUndoRefused(detail: string): UndoFeedback {
   return { kind: "error", text: `Couldn't undo: ${detail}. Nothing was changed.` };
 }

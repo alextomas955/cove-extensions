@@ -21,7 +21,7 @@ function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
   };
 }
 
-// The reading after a series of reads, each given as [time in ms, progress].
+// Each read is [time in ms, progress].
 function readThrough(
   reads: readonly (readonly [number, number])[],
   over: Partial<RenamerJobStatus> = {},
@@ -47,7 +47,6 @@ test("the stall clock restarts only when progress moves, in either direction", (
 
   expect(readThrough(silent).stalled).toBe(false);
   expect(STALLED.stalled).toBe(true);
-  // The host can revise progress down, and a revised figure is news.
   for (const revised of [0.6, 0.4]) {
     const moved = readThrough([...silent, [JOB_STALL_BUDGET_MS, revised]]);
     expect(moved.stalled).toBe(false);
@@ -147,7 +146,7 @@ test.each([
   expect(jobEnding({ data: reading, isError: false })).toEqual(ending);
 });
 
-// The last two are statuses this page does not know, which must never read as a finished rename.
+// The page does not know the last two, which must never read as a finished rename.
 test.each(["pending", "running", "queued", "Completed"])(
   "a job that is %s runs until it stalls, and then nobody knows how it ended",
   (status) => {

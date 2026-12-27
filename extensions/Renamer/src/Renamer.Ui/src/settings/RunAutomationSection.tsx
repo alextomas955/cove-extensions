@@ -89,9 +89,6 @@ export function RunAutomationSection({
                         .getElementById("rename-undo-section")
                         ?.scrollIntoView({ behavior: "smooth" });
                     }}
-                    // No underline: hover:no-underline is host-absent (and hover:underline
-                    // is too), and an inline style can't express a :hover state. The accent
-                    // color alone marks it as the actionable control.
                     className="text-accent"
                   >
                     Undo

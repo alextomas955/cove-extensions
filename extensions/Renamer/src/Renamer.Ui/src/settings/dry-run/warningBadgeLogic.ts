@@ -4,7 +4,6 @@ import { inFlightOverflowLabel } from "./dryRunLogic";
 
 type Variant = "amber" | "gray" | "red";
 
-/** One rendered pill. Read-only because the badge for an unknown status is a shared constant. */
 export interface Badge {
   readonly label: string;
   readonly variant: Variant;
@@ -15,17 +14,16 @@ export type Badgeable = Pick<
   "status" | "bucket" | "suffixed" | "sanitized" | "inFlightPathOverflow"
 >;
 
-// The colour of a status badge, amber where none is named.
+// Amber where none is named.
 const VARIANTS: Partial<Record<RenamerStatus, Variant>> = {
   noOp: "gray",
   skipCancelled: "gray",
   failed: "red",
-  // The copy read back different, so the destination or the transport is suspect.
+  // The copy read back different from its source.
   skipVerifyFailed: "red",
 };
 
-// A status the running server grew after this bundle shipped still reads as attention, labelled
-// rather than left bare.
+// For a status from a server newer than this bundle.
 const UNKNOWN_STATUS: Badge = { label: "Unrecognised status", variant: "amber" };
 
 function statusBadge(status: RenamerStatus): Badge | null {
@@ -35,10 +33,7 @@ function statusBadge(status: RenamerStatus): Badge | null {
     : UNKNOWN_STATUS;
 }
 
-/**
- * One badge per warning kind. Only an acting row reads the suffixed and sanitized advisories, since a
- * skipped row ran nothing.
- */
+/** A skipped row did nothing, so its two flags mean nothing. */
 export function badgesFor(item: Badgeable): Badge[] {
   const badges: Badge[] = [];
   const badge = statusBadge(item.status);

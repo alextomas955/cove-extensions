@@ -1,4 +1,3 @@
-/** The scripted Cove host of this UI's tests, over the routes the extension's server has. */
 import { createTestHost } from "@cove-extensions/ui-shared/testHost";
 
 import type { CoveAuthorizationDenial, ExtensionProblemDetails } from "../../wire";

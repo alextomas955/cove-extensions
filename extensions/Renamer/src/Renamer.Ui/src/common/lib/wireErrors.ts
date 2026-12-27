@@ -1,9 +1,6 @@
 /**
- * Registers the shared error interceptor over this extension's generated client, so a refusal
- * reaches a `catch` as an `ApiError` carrying the status the server sent.
- *
- * Registered by importing this module for its effect, from the bundle entry, so it is in place
- * before any surface renders.
+ * Takes effect on import: a refused request then reaches a `catch` as an `ApiError` with the status
+ * the server sent.
  */
 import { hostErrorInterceptor } from "@cove-extensions/ui-shared/extensionRequest";
 

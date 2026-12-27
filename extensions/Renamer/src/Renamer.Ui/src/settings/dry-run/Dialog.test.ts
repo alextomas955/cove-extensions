@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The Dry Run shell's own cancel paths. The overlay hook's keys are covered by its own suite; what is
-// this component's is the scrim, and holding the dialog open while an operation is in flight.
 import { test, expect, vi, afterEach } from "vitest";
 import { createElement } from "react";
 import { render, cleanup } from "@testing-library/react";
@@ -26,8 +24,7 @@ function mount(pending: boolean) {
 
   return {
     onCancel,
-    // The backdrop is the one element the dialog hides from assistive technology, so it carries no
-    // role and no name to find it by.
+    // The backdrop has no role and no name to find it by.
     scrim: () => {
       const found = container.querySelector<HTMLElement>('[aria-hidden="true"]');
       if (!found) throw new Error("no scrim");

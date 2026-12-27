@@ -8,10 +8,9 @@ import { badgesFor, type Badgeable } from "./warningBadgeLogic";
 import { WarningBadges } from "./WarningBadge";
 import type { RenamerStatus } from "../../wire";
 
-// Every status the wire can carry, keyed by the server's `RenamerStatus`, with the label a user reads
-// for it, written out rather than read from the module's own map. `null` earns no badge.
+// Written out by hand, and not read from the module. `null` gets no badge.
 const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
-  rename: null, // the rename is happening; there is nothing to warn about
+  rename: null,
   move: null,
   noOp: "No change needed",
   skipGated: "Needs a required field",
@@ -84,8 +83,7 @@ test("a skipped row never claims its name was cleaned, because nothing ran", () 
 });
 
 test("a status this bundle was never built for is surfaced, not hidden and not thrown", () => {
-  // Reachable only against a newer server than the bundle: a locally rebuilt DLL meeting a stale
-  // bundle. Cast because the whole point is a value the type says cannot arrive.
+  // From a server newer than this bundle. Cast, because the type says that it cannot arrive.
   const unknown = {
     status: "skipSomethingNew",
     bucket: "attention",
@@ -97,9 +95,6 @@ test("a status this bundle was never built for is surfaced, not hidden and not t
 
 afterEach(cleanup);
 
-// What `WarningBadges` puts on screen for `item`: the text of each pill in order, and whether it
-// rendered anything at all. A pill carries no role of its own, so they are read off the probe the
-// component is mounted inside rather than queried.
 function renderBadges(item: Badgeable): { labels: string[]; empty: boolean } {
   const { container, unmount } = render(
     createElement("div", { "data-probe": "" }, createElement(WarningBadges, { item })),
@@ -127,8 +122,7 @@ test("a row with nothing to warn about renders no pill at all", () => {
 });
 
 test("the overflow badge is appended whatever the status, because the server sets it deliberately", () => {
-  // Re-testing the status here would let a flag the server did set go unrendered if the two vocabularies
-  // ever drifted, so the flag alone decides.
+  // The flag alone decides, whatever the status is.
   const eitherSide: RenamerStatus[] = ["rename", "skipExcluded"];
   for (const status of eitherSide) {
     const badges = badgesFor(row(status, { inFlightPathOverflow: true }));

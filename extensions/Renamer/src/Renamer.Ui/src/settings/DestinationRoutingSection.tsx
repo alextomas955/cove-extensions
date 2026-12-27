@@ -1,7 +1,4 @@
-/**
- * The "Destination routing" card. Card order is presentation only: the engine's rule-evaluation
- * precedence is decided server-side, so reordering these cards is safe.
- */
+/** The server decides which rule wins. The order of these cards has no effect on it. */
 import type { SetOption } from "./useRenamerOptions";
 import { useState } from "react";
 
@@ -36,7 +33,6 @@ function normalizeSidecarExtension(raw: string): string {
 interface DestinationRoutingSectionProps {
   options: RenamerOptions;
   set: SetOption;
-  /** Cove's library paths, so every destination here offers them as choices. */
   library: LibraryPathsState;
 }
 
@@ -45,10 +41,9 @@ export function DestinationRoutingSection({
   set,
   library,
 }: Readonly<DestinationRoutingSectionProps>) {
-  // The uncommitted input, so the advisory reads what is being typed, before Enter commits it.
+  // The text before Enter commits it, for the advisory.
   const [sidecarLiveInput, setSidecarLiveInput] = useState("");
-  // Which rule sets are unfolded. Presentation only: a folded set still routes, and a set holding
-  // rules opens so an existing configuration is never hidden behind a closed header.
+  // A folded set still routes, so a set that has rules starts open.
   const [showStudioRules, setShowStudioRules] = useState(
     Object.keys(options.studioDestinations).length > 0,
   );
@@ -70,8 +65,8 @@ export function DestinationRoutingSection({
           helper="When off, Only rename organized items decides whether they are skipped."
           checked={options.unorganizedDestination !== null}
           onChange={(on) => {
-            // Off is the absent destination, not one naming nothing: only the absent one falls
-            // through to the only-organized gate, which is what decides whether the item is skipped.
+            // Off is null and not an empty destination: only null falls through to the
+            // only-organized rule.
             set("unorganizedDestination", on ? { ...NO_DESTINATION } : null);
           }}
         />

@@ -1,16 +1,7 @@
 /**
- * The engine's token set, in the `Tokens` constant order from
- * `src/Renamer/Engine/TemplateEngine.cs`, which owns that class. Listing the engine's own names
- * keeps the legend and the validator agreed with what the engine resolves.
- */
-
-/**
- * A legend entry. `insert` is the exact string spliced in at the caret when the chip is clicked.
- *
- *  - A `core` token is always present, so it inserts bare.
- *  - An `optional` token inserts pre-wrapped in one `{}` group holding its leading separator and
- *    literals, so the whole span collapses when the token resolves empty and leaves no stray
- *    punctuation. The engine has no `${token}` form, so the bare `$token` spelling is the only one.
+ * `token` must be a name of the `Tokens` class in `src/Renamer/Engine/TemplateEngine.cs`. `insert`
+ * is the text that a chip inserts: an optional token comes in a `{}` group with its separator,
+ * which disappears when the token is empty.
  */
 export interface TokenEntry {
   token: string;

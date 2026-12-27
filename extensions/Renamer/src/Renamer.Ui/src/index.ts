@@ -1,14 +1,7 @@
-/**
- * Bundle entry.
- *
- * The `components` key `RenamerPage` must equal the C# manifest's componentName for the settings
- * section, and the `actionHandlers` key `renamerSelected` must equal the bulk action's HandlerName.
- * Both are read off this default export by the host loader.
- */
+/** `RenamerPage` and `renamerSelected` must equal the names in the C# manifest. */
 import type { ExtensionModule } from "@cove-extensions/ui-shared";
 
-// Imported for its effect: it registers the interceptor that turns a failed request from the
-// generated client into an ApiError carrying the status, which every error branch below reads.
+// Imported for its effect: it registers the error interceptor.
 import "./common/lib/wireErrors";
 import { RenamePage } from "./settings/RenamePage";
 import { renameSelected } from "./rename-action/renameSelected";

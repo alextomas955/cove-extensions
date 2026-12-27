@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// When the job is read: how many reads are in flight, how long the gaps are, and when they stop.
 import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -9,7 +8,6 @@ import type { RenamerJobStatus } from "../wire";
 import { followJobOptions } from "./followJob";
 import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
 
-// When each read started, on the fake clock.
 const readsAt: number[] = [];
 
 type Answer = RenamerJobStatus | ReturnType<typeof errorAnswer>;
@@ -102,7 +100,7 @@ test("failed reads are repeated with growing gaps, and an answer ends the outage
   const observer = follow("j1");
 
   await vi.advanceTimersByTimeAsync(10_500);
-  // Two seconds after the first failure, then four at most, so a host that is back is noticed soon.
+  // Two seconds after the first failure, then four at most.
   expect(readsAt).toEqual([0, 2000, 6000, 10_000]);
 
   serveJob(() => job());
