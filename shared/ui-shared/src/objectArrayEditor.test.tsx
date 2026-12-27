@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// This test of a shared component lives in the consuming package because `react` resolves only here.
 // The editor's row identity: which DOM node renders which row after a remove, after a reorder, and
 // after the parent replaces the whole list. Identity is read off the node itself - each row's input
 // is stamped before the step and looked up after it - because nothing the editor renders from `rows`
@@ -9,7 +8,8 @@ import { useState } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ObjectArrayEditor, TextInput } from "@cove-extensions/ui-shared";
+import { ObjectArrayEditor } from "./collectionEditors";
+import { TextInput } from "./fields";
 
 interface Row {
   text: string;

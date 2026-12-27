@@ -94,18 +94,6 @@ function publishEntry(entry, label) {
       return `no npm CLI could be located, so the UI bundle cannot be built; looked at: ${candidates.join(", ")}`;
     }
 
-    // `npm ci` only when the UI has no install yet, which is the fresh-checkout case. Running it
-    // every time would reinstall a tree the developer already owns and keeps current.
-    if (!fs.existsSync(path.join(uiDir, "node_modules"))) {
-      const installFailure = run(
-        process.execPath,
-        [cli, "ci"],
-        uiDir,
-        `${label}: npm ci in ${entry.uiPath}`,
-      );
-      if (installFailure) return installFailure;
-    }
-
     const buildFailure = run(
       process.execPath,
       [cli, "run", "build"],

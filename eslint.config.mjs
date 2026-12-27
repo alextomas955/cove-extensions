@@ -160,9 +160,9 @@ export default defineConfig(
       "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
       // No internal barrels: import the concrete module, not an index re-export. The pattern matches
       // only index-file names - deliberately not ".", "./", ".." (a group containing those degenerates
-      // via minimatch into match-everything, 127 false positives). The alias
-      // `@cove-extensions/ui-shared` is unaffected - that specifier does not end in `index`, and its
-      // src/index.ts is the one sanctioned barrel (the package's public entry).
+      // via minimatch into match-everything, 127 false positives). The package
+      // name `@cove-extensions/ui-shared` is unaffected - that specifier does not end in `index`, and
+      // its src/index.ts is the one sanctioned barrel (the package's public entry).
       "no-restricted-imports": [
         "error",
         {
@@ -178,9 +178,13 @@ export default defineConfig(
   },
 
   // The only files that may default-export: each extension's entry (the object the host loader reads)
-  // and each Vite config (Vite requires a default export). Everything else is named-export-only above.
+  // and each Vite or Vitest config, which must. Everything else is named-export-only above.
   {
-    files: ["extensions/*/src/**/index.ts", "extensions/*/src/**/vite.config.ts"],
+    files: [
+      "extensions/*/src/**/index.ts",
+      "extensions/*/src/**/vite.config.ts",
+      "shared/ui-shared/vitest.config.ts",
+    ],
     rules: { "no-restricted-exports": "off" },
   },
 
@@ -262,9 +266,9 @@ export default defineConfig(
   // sibling slices are off-limits (route through common/ or the entry), and common/ is importable by
   // any slice. The src-root index.ts (each extension's bundle entry, the one legitimate
   // barrel) is intentionally left unclassified - the rule does not constrain an unknown source, which
-  // is exactly the entry's role: it may import any slice. The TS resolver classifies the
-  // `@cove-extensions/ui-shared` alias (via each extension's tsconfig paths) so shared imports land as
-  // the `shared` element, not an unclassified external. Authored against the v7 `policies`/object-
+  // is exactly the entry's role: it may import any slice. The TS resolver follows
+  // `@cove-extensions/ui-shared` to its source, so shared imports land as the `shared` element, not an
+  // unclassified external. Authored against the v7 `policies`/object-
   // selector syntax (not the deprecated `element-types`/`rules` shape). A cross-slice import is an
   // error, not a warning.
   {

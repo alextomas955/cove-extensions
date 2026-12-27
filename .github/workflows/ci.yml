@@ -133,24 +133,11 @@ jobs:
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
-      # No package here needs a lifecycle script on Linux: the only one in the UI lockfile is the
-      # macOS-only fsevents, and the root ones are git hooks or native speed-ups with a JS fallback.
+      # No package here needs a lifecycle script on Linux: they are the macOS-only fsevents, git hooks,
+      # and native speed-ups with a JS fallback.
       - name: Install frontend deps
         if: matrix.extension.uiPath != ''
-        working-directory: ${{ matrix.extension.uiPath }}
         run: npm ci --ignore-scripts
-
-      - name: Stamp source package.json version
-        if: matrix.extension.uiPath != ''
-        working-directory: ${{ matrix.extension.uiPath }}
-        run: npm version "$EXTENSION_VERSION" --no-git-tag-version --allow-same-version
-        env:
-          EXTENSION_VERSION: ${{ steps.check.outputs.version }}
-
-      # The wire generator's dependency closure declares no install hooks, so --ignore-scripts is safe.
-      - name: Install root tooling (wire-type generator)
-        if: matrix.extension.uiPath != ''
-        run: npm ci --no-workspaces --ignore-scripts
 
       # No frontend verify here. Its typecheck resolves `@cove/runtime/*` through declarations emitted
       # from a Cove checkout, which this job deliberately does without. ui-verify owns that run.
@@ -545,7 +532,7 @@ jobs:
         run: npm ci && npm run typecheck && npm run build
 
   # Prettier, ESLint, syncpack, knip and jscpd from the repo root. ESLint is type-aware, so it needs
-  # each UI's dependencies, the generated wire types and the host declarations under `.host-types/` to
+  # the UI dependencies, the generated wire types and the host declarations under `.host-types/` to
   # build the TypeScript program. Without those declarations `@cove/runtime/*` resolves to `error`:
   # some rules then report, and the rules that need a real type, such as no-floating-promises, stop
   # evaluating and leave the job green on checks it did not run. So this job checks this repository
@@ -570,24 +557,13 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm run generate:extension-runtime
 
-      - name: Install root lint tooling
+      - name: Install the workspaces
         working-directory: extensions
-        run: npm ci --no-workspaces --ignore-scripts
+        run: npm ci --ignore-scripts
 
       - name: Prettier (whole monorepo)
         working-directory: extensions
         run: npm run format:check
-
-      - name: Install each extension's UI deps
-        working-directory: extensions
-        run: |
-          list=$(node scripts/ci-catalog.mjs list uiPath)
-          mapfile -t uiPaths <<< "$list"
-          for ui in "${uiPaths[@]}"; do
-            echo "::group::npm ci $ui"
-            (cd "$ui" && npm ci --ignore-scripts)
-            echo "::endgroup::"
-          done
 
       - name: Generate wire types
         working-directory: extensions
@@ -607,11 +583,6 @@ jobs:
         working-directory: extensions
         run: npm run syncpack
 
-      # knip reads tests/e2e/playwright.config.mjs, which imports @playwright/test from a workspace.
-      - name: Install workspaces
-        working-directory: extensions
-        run: npm ci --ignore-scripts
-
       # The harness's own tests. They need no browser and no container, so
       # they belong here rather than in `e2e`: that job starts a Cove per leg and skips entirely for
       # an extension declaring no suite, which would leave these running nowhere.
@@ -627,11 +598,11 @@ jobs:
         working-directory: extensions
         run: npm run jscpd
 
-  # Each UI bundle's own suite: typecheck, Prettier, class discipline, lucide names and vitest. It sits
-  # apart from `build` because the typecheck resolves `@cove/runtime/*` through declarations emitted
-  # from a Cove checkout, and `build` proves the opposite property - that the shipped artifact needs no
-  # Cove source. Without the checkout the typecheck fails rather than checking a smaller set, which is
-  # how the C# suite already treats a missing Cove.
+  # The suite of each UI bundle and of the shared UI package: typecheck, class discipline, host imports
+  # and vitest. It sits apart from `build` because the typecheck resolves `@cove/runtime/*` through
+  # declarations emitted from a Cove checkout, and `build` proves the opposite property - that the
+  # shipped artifact needs no Cove source. Without the checkout the typecheck fails rather than
+  # checking a smaller set, which is how the C# suite already treats a missing Cove.
   ui-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -653,22 +624,9 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm run generate:extension-runtime
 
-      # With the workspaces, because the Whisparr Sync typecheck reads browser specs, whose types come
-      # from the e2e harness and from Playwright.
-      - name: Install root tooling and workspaces
+      - name: Install the workspaces
         working-directory: extensions
         run: npm ci --ignore-scripts
-
-      - name: Install each extension's UI deps
-        working-directory: extensions
-        run: |
-          list=$(node scripts/ci-catalog.mjs list uiPath)
-          mapfile -t uiPaths <<< "$list"
-          for ui in "${uiPaths[@]}"; do
-            echo "::group::npm ci $ui"
-            (cd "$ui" && npm ci --ignore-scripts)
-            echo "::endgroup::"
-          done
 
       # One list for the whole repo, so this runs once rather than per bundle.
       - name: Check the host import-map externals
@@ -677,14 +635,14 @@ jobs:
           COVE_REPO: ${{ github.workspace }}/cove
         run: node scripts/check-host-externals.mjs
 
-      - name: Verify each UI bundle
+      - name: Verify each UI bundle and the shared package
         working-directory: extensions
         env:
           COVE_REPO: ${{ github.workspace }}/cove
         run: |
           list=$(node scripts/ci-catalog.mjs list uiPath)
           mapfile -t uiPaths <<< "$list"
-          for ui in "${uiPaths[@]}"; do
+          for ui in "${uiPaths[@]}" shared/ui-shared; do
             echo "::group::verify $ui"
             (cd "$ui" && npm run verify)
             echo "::endgroup::"

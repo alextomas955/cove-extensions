@@ -56,24 +56,23 @@ extension's `.csproj` and a name in the catalog entry's `artifacts`.
 
 ## Shared code
 
-| Folder                                        | What it holds                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                       |
-| `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, never installed. |
-| `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                   |
-| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source. It has no project file.                     |
-| `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                  |
+| Folder                                        | What it holds                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                          |
+| `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, with no build step. |
+| `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                      |
+| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source. It has no project file.                        |
+| `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                     |
 
 [Extension authoring patterns](./authoring-patterns#shared-code) says what belongs in `shared/`.
 
 Rules for `shared/ui-shared`:
 
-- It has no `node_modules`. Anything it imports must be a host module or come from the UI that uses it.
-  That is why the Vite config takes the React plugin as a parameter.
+- Each UI bundles its source. A package it imports ships in every bundle, unless Cove's import map
+  serves it.
 - `vite/host-externals.json` must name every spelling that Cove's import map serves, such as both
   `react` and `@cove/runtime/react`. A missing spelling is bundled, which ships a second React and
   breaks hooks at runtime with no build error. `scripts/check-host-externals.mjs` checks the list.
-- In the Vite aliases, list a subpath before the bare package name. Vite matches by prefix.
 
 Test projects compile the files in `Cove.Extensions.Shared.Testing.Cove/` directly. Do not turn the
 folder into a project, because that project would then need a Cove checkout too.

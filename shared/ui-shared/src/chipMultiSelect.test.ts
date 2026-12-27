@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-// This test of a shared component lives in the consuming package because `react` resolves only here.
 import { test, expect, afterEach } from "vitest";
 import { createElement } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 
-import { ChipMultiSelect } from "@cove-extensions/ui-shared";
+import { ChipMultiSelect } from "./chips";
 
 afterEach(cleanup);
 

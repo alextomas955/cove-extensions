@@ -92,7 +92,8 @@ jobs:
         run: |
           node scripts/ci-catalog.mjs list uiPath > "$RUNNER_TEMP/ui-paths.txt"
           node scripts/ci-catalog.mjs list testProjectPath > "$RUNNER_TEMP/test-projects.txt"
-          # The shared library's own tests belong to no catalog entry.
+          # The shared packages' own tests belong to no catalog entry.
+          echo "shared/ui-shared" >> "$RUNNER_TEMP/ui-paths.txt"
           echo "shared/Cove.Extensions.Shared.Tests/Cove.Extensions.Shared.Tests.csproj" >> "$RUNNER_TEMP/test-projects.txt"
           lcov=$(sed 's|$|/coverage/lcov.info|' "$RUNNER_TEMP/ui-paths.txt" | paste -sd, -)
           cs=$(awk '{ print "TestResults/coverage-" NR-1 ".xml" }' "$RUNNER_TEMP/test-projects.txt" | paste -sd, -)
@@ -101,14 +102,13 @@ jobs:
           echo "frontends: $lcov"
           echo "test reports: $cs"
 
-      - name: Install root tooling
-        working-directory: extensions
-        run: npm ci --no-workspaces --ignore-scripts
-
-      # --ignore-scripts: this job only needs each bundle's test run, which the platform binaries in
+      # --ignore-scripts: this job only needs each package's test run, which the platform binaries in
       # the lockfile serve without a lifecycle hook. Nothing here builds or publishes a bundle, so no
       # install hook has output this job reads.
-      #
+      - name: Install the workspaces
+        working-directory: extensions
+        run: npm ci --ignore-scripts
+
       # Generated before the scanner starts, because `begin` records the report paths and each file
       # has to exist by the time `end` reads it.
       - name: Collect frontend coverage
@@ -117,7 +117,7 @@ jobs:
         run: |
           while IFS= read -r ui; do
             echo "::group::$ui"
-            (cd "$ui" && npm ci --ignore-scripts && npm run test:coverage)
+            (cd "$ui" && npm run test:coverage)
             echo "::endgroup::"
           done < "$RUNNER_TEMP/ui-paths.txt"
 

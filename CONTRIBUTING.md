@@ -54,7 +54,8 @@ says why, and each extension's `README.md` has its own test commands.
 9. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
 10. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
     `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
-11. Run `node scripts/validate-extension-repo.mjs`.
+11. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
+    `node scripts/validate-extension-repo.mjs`.
 
 CI builds and releases every catalog entry, so no workflow needs an edit.
 

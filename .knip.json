@@ -29,18 +29,7 @@
         "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,
-      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"],
-      "ignoreDependencies": [
-        "react",
-        "react-dom",
-        "jsdom",
-        "@cove/runtime",
-        "lucide-react",
-        "vite",
-        "vitest",
-        "@testing-library/react",
-        "@testing-library/user-event"
-      ]
+      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"]
     },
     "tests/e2e": {
       "entry": ["**/*.spec.mjs", "lib/**/*.mjs"],

@@ -6,8 +6,7 @@
     1. Publishes src/Renamer/Renamer.csproj in Release from local Cove source, so the extension is
        ABI-identical to the dev host. Publish, not build, because Cove.Sdk.targets strips the
        host-provided assemblies from the publish set.
-    2. Builds the UI bundle to src/Renamer.Ui/dist/index.mjs, running `npm ci` first when
-       node_modules is absent.
+    2. Builds the UI bundle to src/Renamer.Ui/dist/index.mjs. Run `npm ci` at the repo root first.
     3. Assembles the file set extensions/catalog.json declares into artifacts/package with the shared
        scripts/assemble-package.mjs, the same step CI runs.
     4. Replaces the contents of <COVE_HOME>/extensions/com.alextomas955.renamer with that package.
@@ -65,10 +64,6 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXIT
 Write-Host "==> Building the UI bundle" -ForegroundColor Cyan
 Push-Location $UiDir
 try {
-    if (-not (Test-Path 'node_modules')) {
-        npm ci
-        if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
-    }
     npm run build
     if ($LASTEXITCODE -ne 0) { throw "npm run build failed with exit code $LASTEXITCODE." }
 } finally {

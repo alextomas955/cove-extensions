@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PluginOption, UserConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import type { ViteUserConfig } from "vitest/config";
 
 export interface ExtensionViteOptions {
   /** `__dirname` of the consuming `vite.config.ts` (anchors the lib entry). */
@@ -9,11 +10,6 @@ export interface ExtensionViteOptions {
   entry?: string;
   /** Appended to the host-import-map externals below. */
   extraExternals?: string[];
-  /**
-   * `react()` from `@vitejs/plugin-react`, supplied by the caller: this package is consumed as raw
-   * source through a Vite alias and has no node_modules, so an import here resolves nowhere.
-   */
-  reactPlugin: PluginOption;
 }
 
 // The host import-map provides these; a second React bundled here would break hook identity.
@@ -26,21 +22,46 @@ export interface ExtensionViteOptions {
 // It sits in JSON so `scripts/check-host-externals.mjs` reads the same bytes this config does.
 import HOST_EXTERNALS from "./host-externals.json";
 
+const factoryDir = path.dirname(fileURLToPath(import.meta.url));
+
+/** The Vitest options every UI package shares, this one included. */
+export const uiTestOptions: ViteUserConfig["test"] = {
+  include: ["src/**/*.test.{ts,tsx}"],
+  environment: "node",
+  // Cove's import map serves these two and a bundle externalizes them, so a test resolves them to
+  // stand-ins. Declared here rather than in `resolve.alias`, which the build reads too and where an
+  // alias would bundle a stand-in into the shipped file.
+  alias: {
+    "@cove/runtime/api": path.resolve(factoryDir, "../src/coveRuntimeApiStub.ts"),
+    "@cove/runtime/components": path.resolve(factoryDir, "../src/coveRuntimeComponentsStub.tsx"),
+  },
+  coverage: {
+    provider: "v8",
+    // lcovonly writes the report alone; the lcov reporter also emits an HTML tree, which a scanner
+    // pointed at this directory then indexes as source. The scanner resolves each recorded path
+    // against the repository root.
+    reporter: ["text-summary", ["lcovonly", { projectRoot: path.resolve(factoryDir, "../../..") }]],
+    include: ["src/**/*.{ts,tsx}"],
+    exclude: [
+      "**/src/wire/**",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      // The helpers of the tests.
+      "**/src/**/test[A-Z]*.{ts,tsx}",
+    ],
+  },
+};
+
 /**
- * The Vite library-mode config every extension UI bundle shares: React plugin, the shared-UI-module
- * source alias, the host import-map externals, and the `index.mjs` output the manifest's `jsBundle`
- * points at.
+ * The Vite library-mode config every extension UI bundle shares: React plugin, the host import-map
+ * externals, the `index.mjs` output the manifest's `jsBundle` points at, and the test options.
  */
-export function createExtensionViteConfig(options: ExtensionViteOptions): UserConfig {
-  const { packageDir, entry = "src/index.ts", extraExternals = [], reactPlugin } = options;
-  // Anchored on the factory's own location so no consumer restates the relative climb to shared/.
-  const factoryDir = path.dirname(fileURLToPath(import.meta.url));
-  const sharedSrcIndex = path.resolve(factoryDir, "../src/index.ts");
-  const sharedSrcExtensionRequest = path.resolve(factoryDir, "../src/extensionRequest.ts");
+export function createExtensionViteConfig(options: ExtensionViteOptions): ViteUserConfig {
+  const { packageDir, entry = "src/index.ts", extraExternals = [] } = options;
 
   return {
     plugins: [
-      reactPlugin,
+      react(),
       {
         name: "extension-production-env",
         // Build only. Applied in every mode it also reaches the test run, where it hands vitest
@@ -53,16 +74,6 @@ export function createExtensionViteConfig(options: ExtensionViteOptions): UserCo
         }),
       },
     ],
-    // Raw TS source, not a node_modules install, so Vite runs it through the same transform pipeline
-    // as this bundle's own src/.
-    resolve: {
-      // Vite string-alias matching is prefix-based, so every subpath must be listed before the bare
-      // barrel entry or the barrel would match it first.
-      alias: {
-        "@cove-extensions/ui-shared/extensionRequest": sharedSrcExtensionRequest,
-        "@cove-extensions/ui-shared": sharedSrcIndex,
-      },
-    },
     build: {
       lib: {
         entry: path.resolve(packageDir, entry),
@@ -75,5 +86,6 @@ export function createExtensionViteConfig(options: ExtensionViteOptions): UserCo
       // The panel styles via the host's already-emitted Tailwind utilities; it ships no stylesheet.
       cssCodeSplit: false,
     },
+    test: uiTestOptions,
   };
 }

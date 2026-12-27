@@ -42,7 +42,9 @@
   },
   "workspaces": [
     "tests/e2e",
-    "extensions/*/e2e"
+    "extensions/*/e2e",
+    "extensions/*/src/*.Ui",
+    "shared/ui-shared"
   ],
   "engines": {
     "node": ">=22.18"

@@ -61,14 +61,9 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 7
 
-  # The JS workspaces root (the shared e2e harness and every extension's e2e workspace, one lockfile)
-  # and every extension's UI package (each with its own lockfile). One block, so a package both
-  # declare arrives in one pull request: syncpack requires them to match, and one pull request per
-  # directory fails that check on each side.
+  # Every npm workspace: the root tooling, the UI packages and the e2e packages, under one lockfile.
   - package-ecosystem: "npm"
-    directories:
-      - "/"
-      - "/extensions/*/src/*.Ui"
+    directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 50
@@ -77,9 +72,7 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
-    # A group spans every directory listed, so a package both the root and a UI declare moves in one
-    # pull request. Group order follows the rule in the NuGet block: families first, minor-and-patch
-    # next, the per-dependency catch-all last.
+    # Group order follows the rule in the NuGet block.
     groups:
       react:
         patterns:
@@ -97,10 +90,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      # Every other major update: one pull request per dependency across every directory that declares
-      # it. Version updates only; a security update still opens one pull request per directory.
-      same-dependency:
-        group-by: dependency-name
 
   # Docs site (Docusaurus), with its own lockfile. The co-versioned @docusaurus/* and @mdx-js/*
   # packages arrive as one pull request per release.

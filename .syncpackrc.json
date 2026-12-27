@@ -9,9 +9,9 @@
   ],
   "versionGroups": [
     {
-      "label": "The e2e projects depend on the shared @cove-extensions/e2e workspace package by wildcard: npm resolves it to the local copy, and pinning a fixed range would break workspace resolution the moment that local version bumps.",
-      "dependencies": ["@cove-extensions/e2e"],
-      "packages": ["@cove-extensions/*-e2e"],
+      "label": "A dependency on a shared workspace package is a wildcard: npm resolves it to the local copy, and pinning a fixed range would break workspace resolution the moment that local version bumps.",
+      "dependencies": ["@cove-extensions/e2e", "@cove-extensions/ui-shared"],
+      "packages": ["@cove-extensions/*-e2e", "@cove-extensions/*-ui"],
       "isIgnored": true
     },
     {

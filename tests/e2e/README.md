@@ -42,8 +42,8 @@ worker provisioning and tearing down its own isolated Cove instance.
 `npm test` also builds what it installs: a `pretest` hook runs
 [`scripts/publish-extensions.mjs`](../../scripts/publish-extensions.mjs), which publishes every
 extension that has an `e2e` folder. Do not add a manual publish step back - the one
-non-obvious cost of not having one is that a first run is slow, because it also installs and builds
-each extension's UI bundle.
+non-obvious cost of not having one is that a first run is slow, because it also builds each
+extension's UI bundle.
 
 ## One Playwright install, many extensions
 

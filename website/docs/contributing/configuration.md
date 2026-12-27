@@ -111,12 +111,12 @@ raise them.
 - `tests/e2e/`: the end-to-end harness
 - `extensions/*/e2e/`: each extension's suite
 - each extension's UI project, such as `extensions/Renamer/src/Renamer.Ui/`
-- `shared/ui-shared/`: no scripts and no dependencies
+- `shared/ui-shared/`: the shared UI code
 
 `npm run <script>` uses the nearest `package.json`, so **the same script name does different things in
 different directories**:
 
-| Script          | At the repo root                 | In a UI project                                      | Elsewhere                                                               |
+| Script          | At the repo root                 | In a UI project or `shared/ui-shared/`               | Elsewhere                                                               |
 | --------------- | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------- |
 | `test`          | Tests the scripts in `scripts/`. | Generates the wire types, then runs Vitest.          | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. |
 | `generate:wire` | Generates for every extension.   | Generates for that extension.                        | -                                                                       |
@@ -124,12 +124,10 @@ different directories**:
 
 ### Installs
 
-Only `tests/e2e/` and `extensions/*/e2e/` are npm workspaces. The UI projects and `website/` each have
-their own lockfile, so run `npm ci` in each one. Use `cd <dir> && npm ci`, not
-`npm ci --prefix <dir>`.
+Every directory in the list is an npm workspace except `website/`. Run `npm ci` once at the repo root.
+It installs all the workspaces from one lockfile, into the root `node_modules/`.
 
-At the root, use plain `npm ci`. `npm ci --no-workspaces` is smaller and is enough for ESLint and the
-wire types, but `knip` and the Whisparr Sync typecheck fail without the workspaces.
+`website/` has its own lockfile, so run `npm ci` there too before you work on the site.
 
 ### The root `package.json`
 
@@ -170,13 +168,12 @@ Before you edit one of them:
   Tests compare the exact text of the last two.
 - **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
   types and `website/`.
-- **`.knip.json`** has an `ignoreDependencies` list for packages that Cove provides or only a config
-  file uses. An entry added to hide a finding also hides later findings of that kind.
+- **`.knip.json`** names the entry files of each workspace. An ignore entry that hides one finding also
+  hides later findings of that kind.
 - **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
   C# `using` lines, but it counts every test.
-- **`.syncpackrc.json`** lists its files in `source`, because npm's workspace list misses the UI
-  projects. It leaves out `website/`, which shares no code with the extensions. Each ignored group has
-  its reason in `label`.
+- **`.syncpackrc.json`** lists its files in `source`, and leaves out `website/`, which shares no code
+  with the extensions. Each ignored group has its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
   does not replace it.
 

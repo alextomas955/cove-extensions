@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
-// This test of a shared component lives in the consuming package because `react` resolves only here.
-// The shared TagListInput driven as a combobox: what the box reads, which chips exist and what the
+// TagListInput driven as a combobox: what the box reads, which chips exist and what the
 // list offers after each way of committing a value.
 import { test, expect, vi, afterEach } from "vitest";
 import { createElement, useState } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TagListInput } from "@cove-extensions/ui-shared";
+import { TagListInput } from "./chips";
 
 const SUGGESTIONS = ["title", "studio", "performers", "resolution"];
 

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// This test of a shared component lives in the consuming package because `react` resolves only here.
 // When the replacement input is on screen. "Replace with" is a mode the user picks, so it survives an
 // empty field; a value emptied from outside the control is a different thing and puts it away.
 import { test, expect, afterEach } from "vitest";
@@ -7,7 +6,7 @@ import { useState } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SegmentedReplace } from "@cove-extensions/ui-shared";
+import { SegmentedReplace } from "./chips";
 
 afterEach(cleanup);
 

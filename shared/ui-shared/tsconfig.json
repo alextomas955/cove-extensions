@@ -1,3 +1,4 @@
+// Each extension UI extends this file and sets its own `include`.
 {
   "compilerOptions": {
     "target": "ESNext",
@@ -10,10 +11,20 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node", "react", "react-dom"],
+    "paths": {
+      "@cove/runtime/components": ["../../.host-types/components/extension-shared.d.ts"],
+      "@cove/runtime/api": ["../../.host-types/extensions/extension-api.d.ts"],
+      // Every other declaration the emit produced, by its path in the Cove tree, so a host contract
+      // is read from Cove rather than transcribed. Types only: unlike the two above, the host
+      // serves no module behind these, so a value import resolves to nothing at build time.
+      "@cove/host/*": ["../../.host-types/*"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "vite", "vitest.config.ts"]
 }

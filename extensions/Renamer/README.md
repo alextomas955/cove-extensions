@@ -79,7 +79,6 @@ npm run generate:wire
 Then, from `src/Renamer.Ui/`:
 
 ```sh
-npm ci            # first time only
 npm run verify    # typecheck + check-classes + check-host-imports + tests
 npm run build     # rebuild dist/index.mjs
 ```

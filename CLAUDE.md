@@ -45,8 +45,8 @@ node scripts/validate-extension-repo.mjs           # project paths, solution mem
 npm test                                           # tests for scripts/
 ```
 
-- Per UI bundle, from `extensions/<Name>/src/<Name>.Ui/`: `npm ci` (each UI has its own lockfile),
-  then `npm run verify`. Use `cd <dir> && npm ci`, never `npm ci --prefix`.
+- UI packages: `npm run verify`, from `extensions/<Name>/src/<Name>.Ui/` or `shared/ui-shared/`. They
+  are npm workspaces, so the root `npm ci` installs them. Never run `npm ci` inside one.
 - C# tests: `dotnet test --project <path to .Tests.csproj>`. Do not pass `--nologo`. The testing
   platform rejects it and reports zero tests.
 - Deploy into the running dev Cove: `pwsh extensions/Renamer/scripts/deploy-dev.ps1`.

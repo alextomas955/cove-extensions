@@ -128,21 +128,18 @@ npm run test
 That generates the wire types first, then does one Vitest run. It is also one of the checks inside
 `npm run verify`, which is what the pull-request build runs for a UI bundle.
 
-Renamer's configuration runs its own tests and the shared UI suite rooted at `shared/ui-shared` as
-separate Vitest projects. Whisparr's configuration runs its own suite. Read the project names from
-the relevant `vite.config.ts`. Shared UI currently resolves through source aliases and uses Renamer's
-test runner; run that suite when changing shared UI code.
+`shared/ui-shared/` has its own suite, with the same commands. After a change there, run its suite and
+the suite of each UI.
 
-Both projects run on the `node` environment, so a test that renders a component opens with
-`// @vitest-environment jsdom`. Neither declares Vitest globals, so React Testing Library's automatic
+Every suite runs on the `node` environment, so a test that renders a component opens with
+`// @vitest-environment jsdom`. None declares Vitest globals, so React Testing Library's automatic
 cleanup never registers and each such suite calls `afterEach(cleanup)` itself.
 
 ## Measure coverage
 
-Both suites can report coverage. The Sonar workflow collects it this way, and either command works
-on its own.
+The Sonar workflow collects coverage this way, and either command works on its own.
 
-From the extension's UI directory:
+From the extension's UI directory, or from `shared/ui-shared/`:
 
 ```sh
 npm run test:coverage
@@ -200,11 +197,10 @@ built from a filename matches that class. When a filter matches nothing the summ
 `failed: 0`, which looks green; the run reports `Zero tests ran` and exits non-zero. Read the
 `total` line, never the `failed` line.
 
-**UI.** Pass a path, or name a Vitest project. These examples run from Renamer's UI directory:
+**UI.** Pass a path. This example runs from Renamer's UI directory:
 
 ```sh
 npm run test -- src/settings/options.test.ts
-npm run test -- --project ui-shared
 ```
 
 **Repo tooling.** Name the one file:
