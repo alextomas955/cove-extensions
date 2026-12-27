@@ -3,13 +3,15 @@ import { resolve } from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
-import catalog from "../extensions/catalog.json";
+import { readCatalog } from "../scripts/repo-files.mjs";
+
+const repoRoot = resolve(__dirname, "..");
 
 // One docs section per catalog entry. The address is the release tag prefix without its slash, and the
 // label is the name Cove shows.
-const extensions = catalog.extensions.map((entry) => {
+const extensions = readCatalog(repoRoot).map((entry) => {
   const id = entry.tagPrefix.replace("/", "");
-  const manifest = readFileSync(resolve(__dirname, "..", entry.manifestPath), "utf8");
+  const manifest = readFileSync(resolve(repoRoot, entry.manifestPath), "utf8");
   return {
     id,
     label: (JSON.parse(manifest) as { name: string }).name,

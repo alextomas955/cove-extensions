@@ -29,6 +29,8 @@ export function parseMsBuildProperties(content) {
  * Reads `extensions/catalog.json` under `root` and adds the paths that follow from each entry's name
  * and id. `uiPath` is set when the manifest declares a `jsBundle`, and `e2ePath` when the `e2e` folder
  * exists.
+ *
+ * @returns {Record<string, any>[]}
  */
 export function readCatalog(root) {
   const { extensions } = readJson(path.join(root, "extensions", "catalog.json"));
