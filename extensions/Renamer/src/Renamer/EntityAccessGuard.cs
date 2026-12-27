@@ -25,7 +25,4 @@ internal static class EntityAccessGuard
         IReadOnlyList<int> ids, CancellationToken ct)
         => EntityAuthorization.AllowedOnlyAsync(
             authz, caller, EntityKindOf(kind), permission, ids, ct);
-
-    internal static CovePrincipal? Snapshot(CovePrincipal? principal)
-        => EntityAuthorization.Snapshot(principal);
 }

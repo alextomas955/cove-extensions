@@ -184,14 +184,18 @@ public sealed class OptionsEndpointTests
         Assert.Equal(legacy, await store.GetAsync(OptionsStore.Key));
     }
 
-    [Fact]
-    public async Task Get_WithABlobThatCannotBeParsed_AnswersDefaultsAndSaysSo()
+    [Theory]
+    [InlineData("{not json", true)]
+    [InlineData("null", true)]
+    [InlineData(" ", false)]
+    public async Task Get_WithABlobThatHoldsNoOptions_AnswersDefaults_AndSaysWhenItWasUnreadable(
+        string stored, bool unreadable)
     {
-        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding("{not json"));
+        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding(stored));
 
         var view = await host.Client.GetFromJsonAsync<OptionsView>(Route, Web);
         Assert.NotNull(view);
-        Assert.True(view.Unreadable);
+        Assert.Equal(unreadable, view.Unreadable);
         Assert.Equal(OptionsJson.Canonical(new RenamerOptions()), OptionsJson.Canonical(view.Options));
     }
 

@@ -309,13 +309,13 @@ public sealed partial class Renamer
         }
 
         var stored = await Store.GetAsync(OptionsStore.Key, ct);
-        var options = await StoredOptions.LoadAsync(ct);
+        var (options, bound) = await StoredOptions.LoadReportedAsync(ct);
 
         return TypedResults.Ok(new OptionsView(
             options,
             PendingNameMigration: OptionsMigration.Scan(stored).Any,
             PendingDestinationMigration: OptionsMigration.HasLegacyDestinations(stored),
-            Unreadable: !string.IsNullOrWhiteSpace(stored) && TryParseOptionsOverride(stored) is null));
+            Unreadable: !bound));
     }
 
     // Persists the settings, in the spelling the store owns rather than the wire's.
@@ -673,7 +673,7 @@ public sealed partial class Renamer
         var overrideOptions = TryParseOptionsOverride(body?.Options);
 
         var readableKinds = HeldKinds(principal, write: false);
-        var caller = EntityAccessGuard.Snapshot(principal.Current);
+        var caller = EntityAuthorization.Snapshot(principal.Current);
         var run = new ScanRun(Guid.NewGuid().ToString("N"), OwnerKeyOf(principal));
 
         var jobId = jobs.Enqueue(
@@ -842,7 +842,7 @@ public sealed partial class Renamer
         }
 
         var writableKinds = HeldKinds(principal, write: true);
-        var caller = EntityAccessGuard.Snapshot(principal.Current);
+        var caller = EntityAuthorization.Snapshot(principal.Current);
         var runId = Guid.NewGuid().ToString("N");
         var ownerKey = OwnerKeyOf(principal);
 

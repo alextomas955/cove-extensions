@@ -55,29 +55,10 @@ public class ExtensionOptionsStore<TOptions>(
     /// <c>Bound</c> is false only where a blob is stored and the model could not bind it, so the
     /// options are the defaults this load manufactured. A store nothing has written to is bound: its
     /// defaults are the answer. A writer that cannot tell the two apart folds onto the defaults and
-    /// saves them over the stored configuration. Every load reaches here, so
-    /// <see cref="OnLoaded"/> observes all of them.
+    /// saves them over the stored configuration.
     /// </remarks>
     public async Task<(TOptions Options, bool Bound)> LoadReportedAsync(
         CancellationToken ct = default)
-    {
-        var read = await ReadAsync(ct);
-        OnLoaded(read.Options, read.Bound);
-        return read;
-    }
-
-    /// <summary>
-    /// Observes what a load answered. Does nothing unless a derived store overrides it.
-    /// </summary>
-    /// <remarks>
-    /// For a value a synchronous caller cannot load for itself. An override runs on the loading
-    /// thread and must not block or throw.
-    /// </remarks>
-    protected virtual void OnLoaded(TOptions options, bool bound)
-    {
-    }
-
-    private async Task<(TOptions Options, bool Bound)> ReadAsync(CancellationToken ct)
     {
         var json = await store.GetAsync(Key, ct);
         if (string.IsNullOrWhiteSpace(json))
