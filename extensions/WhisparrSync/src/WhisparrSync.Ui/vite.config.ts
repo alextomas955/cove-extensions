@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { createExtensionViteConfig } from "../../../../shared/ui-shared/vite/createExtensionViteConfig";
 
-const sharedUiRoot = path.resolve(__dirname, "../../../../shared/ui-shared");
+const repoRoot = path.resolve(__dirname, "../../../..");
+const sharedUiRoot = path.resolve(repoRoot, "shared/ui-shared");
 
 export default defineConfig({
   ...createExtensionViteConfig({ packageDir: __dirname, reactPlugin: react() }),
@@ -14,8 +15,9 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       // lcovonly writes the report alone; the lcov reporter also emits an HTML tree, which a scanner
-      // pointed at this directory then indexes as source.
-      reporter: ["text-summary", "lcovonly"],
+      // pointed at this directory then indexes as source. The scanner resolves each recorded path
+      // against the repository root.
+      reporter: ["text-summary", ["lcovonly", { projectRoot: repoRoot }]],
       // Only this package. The shared UI package is measured by Renamer's suite, which runs it as a
       // second project; a second set of records for those files reaches the scanner as duplicates.
       include: ["src/**/*.{ts,tsx}"],

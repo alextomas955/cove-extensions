@@ -148,9 +148,7 @@ From the extension's UI directory:
 npm run test:coverage
 ```
 
-That writes `coverage/lcov.info`. The records name each file relative to the directory the Vitest
-config sits in, so anything reading the report from the repository root runs
-`node scripts/normalize-lcov-paths.mjs` first.
+That writes `coverage/lcov.info`. The records name each file relative to the repository root.
 
 For the C# suite, from the repo root:
 

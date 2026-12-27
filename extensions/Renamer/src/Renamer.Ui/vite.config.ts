@@ -33,8 +33,9 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       // lcovonly writes the report alone; the lcov reporter also emits an HTML tree, which a scanner
-      // pointed at this directory then indexes as source.
-      reporter: ["text-summary", "lcovonly"],
+      // pointed at this directory then indexes as source. The scanner resolves each recorded path
+      // against the repository root.
+      reporter: ["text-summary", ["lcovonly", { projectRoot: repoRoot }]],
       // The shared package is a second project rooted outside this one. v8 records a file outside
       // the project root only with allowExternal, and matches it only against an absolute glob;
       // without both its files carry no record and a scanner reads that as nought per cent.

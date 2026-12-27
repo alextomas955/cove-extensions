@@ -121,14 +121,6 @@ jobs:
             echo "::endgroup::"
           done < "$RUNNER_TEMP/ui-paths.txt"
 
-      # Vitest records each path relative to the directory its config sits in, and the scanner
-      # resolves an lcov path against the repository root. Without this the shared package's records
-      # name no file and report nought per cent, which reads as a coverage gap rather than a wiring
-      # fault. The script refuses an empty or missing report rather than passing one through.
-      - name: Make the coverage paths repository-relative
-        working-directory: extensions
-        run: node scripts/normalize-lcov-paths.mjs
-
       # scanAll is on because this repository is not only C#: left at the .NET scanner's default the
       # analysis covers the MSBuild graph alone and no TypeScript is examined at all, which reads as a
       # clean frontend rather than an unanalysed one.
