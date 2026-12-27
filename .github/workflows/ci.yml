@@ -552,6 +552,11 @@ jobs:
         working-directory: extensions
         run: npm run lint
 
+      # Here and not in `validate`, which installs no packages.
+      - name: Test the ESLint configuration
+        working-directory: extensions
+        run: node --test eslint.config.test.mjs
+
       - name: syncpack (dependency-version drift)
         working-directory: extensions
         run: npm run syncpack

@@ -60,14 +60,15 @@ From the repo root:
 npm test
 ```
 
-That runs Node's own test runner over every `scripts/*.test.mjs`. The subjects are the scripts CI
-calls: the catalog validator, the catalog queries the workflow runs (`ci-catalog.mjs`), the package
-assembler, the wire-type generator, the Cove version resolver, the two host-import checks, and
-the shared file readers in `repo-files.mjs`. They are fixture-driven, so this
-tier needs nothing but Node and a root install.
+That runs Node's own test runner over every `scripts/*.test.mjs` and `eslint.config.test.mjs`. The
+subjects are the ESLint class rules and the scripts CI calls: the catalog validator, the catalog queries
+the workflow runs (`ci-catalog.mjs`), the package assembler, the wire-type generator, the Cove version
+resolver, the two host-import checks, and the shared file readers in `repo-files.mjs`. They are
+fixture-driven, so this tier needs nothing but Node and a root install.
 
-CI globs the same pattern rather than naming files, so a new test file under `scripts/` is covered as
-soon as it exists.
+CI globs `scripts/*.test.mjs` rather than naming files, so a new test file there is covered as soon as
+it exists. Its job installs no packages, so a test there can import only Node's own modules and the
+repo's scripts. `eslint.config.test.mjs` needs ESLint, so the lint job runs it.
 
 ## Run the C# suite
 
