@@ -51,6 +51,9 @@ If you exclude a studio, its sub-studios are excluded too.
 5. Run a dry run. The files say **An exclude rule matched**. Then select **Close** and **Save
    changes**.
 
+If an item has several files, Renamer checks only the folder of its first file and skips or renames them
+all. A second file in `/data/private` can still be renamed when the first file is somewhere else.
+
 ## Good to know
 
 - **Excludes come before every other rule.** A routing rule cannot bring an excluded item back.

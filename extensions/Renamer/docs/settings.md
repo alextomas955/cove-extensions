@@ -215,11 +215,11 @@ If you undo a rename after its source folder was deleted, the files stay in thei
 
 An excluded item is never renamed or moved, whatever other rules match it.
 
-| Setting                    | What it does                                                                                                                          | Default   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **Exclude by tag**         | Skips items with any of these tags.                                                                                                   | _(empty)_ |
-| **Exclude by studio**      | Skips items of these studios and of their sub-studios.                                                                                | _(empty)_ |
-| **Exclude by source path** | Skips items by folder. It works as in [Source-path destinations](#source-path-destinations): an exact path does not cover subfolders. | _(empty)_ |
+| Setting                    | What it does                                                                                                                                                  | Default   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Exclude by tag**         | Skips items with any of these tags.                                                                                                                           | _(empty)_ |
+| **Exclude by studio**      | Skips items of these studios and of their sub-studios.                                                                                                        | _(empty)_ |
+| **Exclude by source path** | Skips an item by the folder of its first file. It works as in [Source-path destinations](#source-path-destinations): an exact path does not cover subfolders. | _(empty)_ |
 
 [Choose which files get renamed](./how-to/choose-what-gets-renamed#skip-a-folder) has the steps.
 
