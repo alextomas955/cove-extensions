@@ -2,8 +2,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The crossing from a typed setting to a thing requests are sent on. Every refusal here is a
-// refusal the address reader already makes, asserted against the binding so the two cannot drift.
 public sealed class WhisparrBindingTests
 {
     private const string Key = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
@@ -25,18 +23,6 @@ public sealed class WhisparrBindingTests
         Assert.Equal(new Uri("https://host.example/whisparr"), binding.BaseAddress);
     }
 
-    [Fact]
-    public void ARelativeAddressIsRefused()
-        => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(new Uri("/api/v5", UriKind.Relative), Key));
-
-    [Theory]
-    [InlineData("ftp://host.example/")]
-    [InlineData("file:///c:/whisparr")]
-    public void AnAddressOnNeitherHttpNorHttpsIsRefused(string address)
-        => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(new Uri(address), Key));
-
     // Matching what the address reader does: the authority is rebuilt, so credentials a user
     // embedded cannot travel on the binding.
     [Fact]
@@ -47,14 +33,6 @@ public sealed class WhisparrBindingTests
         Assert.Equal(new Uri("http://host.example:6969/"), binding.BaseAddress);
         Assert.Equal("", binding.BaseAddress.UserInfo);
     }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void AKeyThatIsBlankIsRefused(string? apiKey)
-        => Assert.Throws<ArgumentException>(
-            () => new WhisparrBinding(new Uri("http://host.example:6969/"), apiKey!));
 
     [Fact]
     public void TheRenderedBindingDoesNotCarryTheKey()

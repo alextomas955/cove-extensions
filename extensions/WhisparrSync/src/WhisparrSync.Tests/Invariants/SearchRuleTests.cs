@@ -17,7 +17,6 @@ public sealed class SearchRuleTests
     private static readonly string[] SearchFlags = ["searchOnAdd", "searchForMovie"];
 
     [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
     public async Task OnlyTheSearchRoutesSendASearchAndNoAddAsksForOne()
     {
         var sent = new ConcurrentBag<(RouteCase Case, SentRequest Write)>();
@@ -63,7 +62,6 @@ public sealed class SearchRuleTests
     // What Cove or Whisparr starts, with nobody at the screen: a finished download, a library scan,
     // and the background worker.
     [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
     public async Task WhatRunsWithoutAReaderSendsNoSearch()
     {
         await using var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));

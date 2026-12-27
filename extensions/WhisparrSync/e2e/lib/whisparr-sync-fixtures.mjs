@@ -53,7 +53,6 @@ export async function connectWhisparr(api, whisparr) {
       `connectWhisparr: PUT ${extensionRoute("settings")} answered ${saved.status}: ${saved.text?.slice(0, 300)}`,
     );
   }
-  return saved.json;
 }
 
 /**

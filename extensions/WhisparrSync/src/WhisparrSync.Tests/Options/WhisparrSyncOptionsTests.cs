@@ -39,6 +39,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Contains("\"replace\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"notFoundUnderAnyRoot\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"ambiguousCandidates\"", blob, StringComparison.Ordinal);
+        Assert.Contains("\"nothingResolved\"", blob, StringComparison.Ordinal);
     }
 
     // A key belongs to a table this record knows nothing about, so a save that rotates one leaves

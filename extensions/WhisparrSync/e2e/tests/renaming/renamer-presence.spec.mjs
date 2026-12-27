@@ -11,8 +11,7 @@ import {
   namingSettings,
 } from "../../lib/whisparr-instance.mjs";
 
-// Two wakes of the shipped worker, with room for the write itself.
-const TWO_WAKES_MS = 70_000;
+const RENAMING_BUDGET_MS = 30_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -32,7 +31,11 @@ const renamingTurnedOff = (instance) =>
   pollUntil(
     () => namingSettings(instance),
     (naming) => !naming.renameMovies && !naming.renameScenes,
-    { timeoutMs: TWO_WAKES_MS, intervalMs: 1_000, label: "Whisparr's renaming to be turned off" },
+    {
+      timeoutMs: RENAMING_BUDGET_MS,
+      intervalMs: 1_000,
+      label: "Whisparr's renaming to be turned off",
+    },
   );
 
 /** Whether a fresh setup check is ready with Whisparr's Automatically Rename Folders as given. */
@@ -64,7 +67,11 @@ test.describe("a Renamer that is off", () => {
     await pollUntil(
       () => mediaManagement(instance),
       (settings) => !settings.autoRenameFolders,
-      { timeoutMs: TWO_WAKES_MS, intervalMs: 1_000, label: "folder renaming to be turned off" },
+      {
+        timeoutMs: RENAMING_BUDGET_MS,
+        intervalMs: 1_000,
+        label: "folder renaming to be turned off",
+      },
     );
     expect(await mediaManagement(instance)).toEqual({ ...moving, autoRenameFolders: false });
 

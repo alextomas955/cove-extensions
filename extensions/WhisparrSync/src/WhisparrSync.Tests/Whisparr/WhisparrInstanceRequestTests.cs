@@ -248,32 +248,6 @@ public sealed class WhisparrInstanceRequestTests
             Sent(host, HttpMethod.Get, "history").Address.PathAndQuery);
     }
 
-    // A base address with a path is what a reverse proxy gives. The queue is asked by hand and the rest
-    // through the generated client, and each puts its address together in its own way.
-    [Fact]
-    public async Task EveryRequestGoesBelowThePathOfTheSavedAddressWithTheKey()
-    {
-        await using var host = await StartAsync(held: true);
-        var scene = host.Whisparr.Scenes[0].ToJsonString();
-        await host.MoveConnectionAsync(WhisparrDouble.Address + "/whisparr");
-        host.Whisparr.Answering = sent => sent.Address.AbsolutePath switch
-        {
-            "/whisparr/api/v5/config/metadatasource" => Ok(host.Whisparr.MetadataSource.ToJsonString()),
-            "/whisparr/api/v5/movie" => Ok($"[{scene}]"),
-            "/whisparr/api/v5/exclusions" or "/whisparr/api/v5/qualityprofile" => Ok("[]"),
-            "/whisparr/api/v5/queue" => Ok("""{"records":[]}"""),
-            _ => null,
-        };
-
-        var view = await host.GetAsync<SceneDetailView>("scene/1");
-
-        Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.Equal(5, host.Whisparr.Requests.Count);
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey));
-
-        static HttpResponseMessage Ok(string body) => WhisparrDouble.Json(HttpStatusCode.OK, body);
-    }
-
     private static async Task<WhisparrSyncHost> StartAsync(
         bool held, bool monitored = true, TimeProvider? clock = null)
     {

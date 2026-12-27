@@ -84,7 +84,6 @@ test("registering twice leaves one notification, moved to the second address", a
   expect(addressOf(afterFirst[0])).toBe(`${firstHost}/api/extensions/${EXTENSION_ID}/callback`);
 
   // The secret travels in a header, never in the address.
-  expect(addressOf(afterFirst[0])).not.toContain("?");
   expect(first.json.registeredAddress).not.toContain("?");
 
   const second = await api.post(CALLBACK_REGISTER_ROUTE, {

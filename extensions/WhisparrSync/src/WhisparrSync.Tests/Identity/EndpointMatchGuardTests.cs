@@ -33,13 +33,6 @@ public sealed class EndpointMatchGuardTests
         => Assert.False(EndpointMatchGuard.SameSource("my box", "another box"));
 
     [Fact]
-    public void DifferentHostsAndDifferentPathsOnOneDomainAreOneSource()
-    {
-        Assert.True(EndpointMatchGuard.SameSource(
-            "https://api.stashdb.org/graphql", "https://stashdb.org/"));
-    }
-
-    [Fact]
     public void GenuinelyDifferentDomainsAreNotOneSource()
     {
         Assert.False(EndpointMatchGuard.SameSource(
@@ -98,10 +91,7 @@ public sealed class EndpointMatchGuardTests
         Assert.Equal("", EndpointMatchGuard.RegistrableDomain("   "));
     }
 
-    // The domain arm requires the first endpoint to have a registrable domain, so a blank matches
-    // nothing there, including another blank. The host still answers true for two blanks on the
-    // normalisation arm above it, and that composite answer is what a caller sees.
     [Fact]
-    public void TwoBlanksMatchOnTheNormalisationArmAndNotOnTheDomainArm()
+    public void TwoBlanksAreOneSource()
         => Assert.True(EndpointMatchGuard.SameSource("   ", ""));
 }

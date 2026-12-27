@@ -4,9 +4,9 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
-// The options the settings page has no control for. Each expected default is written out by hand,
-// because a value read back off the record under test would agree with it after someone changes it.
-public sealed class AdvancedOptionDefaultsTests
+// Each expected default is written out by hand, because a value read back off the record under test
+// would agree with it after someone changes it.
+public sealed class OptionDefaultsTests
 {
     [Fact]
     public void TheCallbackHostIsBlankByDefault()
@@ -36,11 +36,11 @@ public sealed class AdvancedOptionDefaultsTests
         Assert.Equal("http://localhost" + host.Route("callback"), callback.RegisteredAddress);
     }
 
-    // The page submits no value for any of them. A save that rebuilt the record from the request
-    // would return an operator's settings to their defaults and discard the import state with them.
+    // A save that rebuilt the record from the request would return a person's other settings to their
+    // defaults and discard the import state with them.
     [Theory]
-    [MemberData(nameof(SavesThePageCanSubmit))]
-    public async Task ASettingsSaveLeavesEveryOptionThePageHasNoControlForAlone(
+    [MemberData(nameof(ConnectionSaves))]
+    public async Task ASaveChangesOnlyTheSettingsItNames(
         WhisparrSyncSettingsSaveRequest save)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
@@ -74,14 +74,13 @@ public sealed class AdvancedOptionDefaultsTests
 
         await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
 
-        // The connection is what the page does submit.
         var after = await host.StoredOptionsAsync();
         Assert.Equal(
             WhisparrSyncOptions.Persisted(configured with { Connection = null }),
             WhisparrSyncOptions.Persisted(after with { Connection = null }));
     }
 
-    public static TheoryData<WhisparrSyncSettingsSaveRequest> SavesThePageCanSubmit()
+    public static TheoryData<WhisparrSyncSettingsSaveRequest> ConnectionSaves()
         => new(
             new WhisparrSyncSettingsSaveRequest(null),
             new WhisparrSyncSettingsSaveRequest(

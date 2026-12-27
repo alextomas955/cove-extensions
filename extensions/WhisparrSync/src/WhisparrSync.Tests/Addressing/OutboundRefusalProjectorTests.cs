@@ -7,7 +7,7 @@ namespace WhisparrSync.Tests.Addressing;
 // library of any size leaves these the same length.
 public sealed class OutboundRefusalProjectorTests
 {
-    private const string CoveRoot = "G:/Downloads/P";
+    private const string CoveRoot = "D:/Media";
 
     [Fact]
     public void ARunThatCouldNotAddressARootStoresTheReasonAndThePathsTried()

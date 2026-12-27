@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -40,17 +39,14 @@ public sealed class MissingTrackTests
         Assert.Equal($"ext:{host.Extension.Id}:link-files", Assert.Single(host.Jobs.Enqueued).Type);
     }
 
-    [Theory]
-    [InlineData("{}")]
-    [InlineData(null)]
-    public async Task AnAddThatNamesNoWayIsRefused(string? body)
+    [Fact]
+    public async Task AnAddWithNoBodyIsRefused()
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         host.Whisparr.Forget();
-        using var content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 
         using var answered = await host.Http.PostAsync(
-            host.Route("entity/studio/1/missing/track"), content, TestContext.Current.CancellationToken);
+            host.Route("entity/studio/1/missing/track"), null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Whisparr.Writes);

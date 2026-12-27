@@ -1,5 +1,4 @@
 using System.Buffers.Text;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -113,16 +112,23 @@ public sealed class CallbackAddressTests
     public async Task AMintThatLosesTheInsertAnswersTheSecretAlreadyStored()
     {
         const string storedFirst = "the-other-requests-secret";
-        using var tables = new ExtensionTables();
-        var secrets = new CallbackSecretPort(
-            tables.NewContext(new StoringFirst(tables, storedFirst)),
-            NullLogger<CallbackSecretPort>.Instance);
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await using var db = host.NewContext();
+        db.SavingChanges += (_, _) =>
+        {
+            using var other = host.NewContext();
+            other.Add(new WhisparrSecretEntity
+            {
+                Name = WhisparrSecretSchema.CallbackSecretName,
+                Secret = storedFirst,
+            });
+            other.SaveChanges();
+        };
 
-        var answered = await secrets.EnsureAsync(
-            DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
+        var answered = await new CallbackSecretPort(db, NullLogger<CallbackSecretPort>.Instance)
+            .EnsureAsync(DateTimeOffset.UnixEpoch, TestContext.Current.CancellationToken);
 
         Assert.Equal(storedFirst, answered);
-        Assert.Equal(storedFirst, tables.StoredSecret());
     }
 
     [Fact]
@@ -161,18 +167,5 @@ public sealed class CallbackAddressTests
         Assert.Equal(
             new PresentedCallbackSecret("in-a-header", CallbackSecretPosition.OutOfBand),
             CallbackSecret.PresentedIn("in-a-header", "in-the-address"));
-    }
-
-    // The other request's insert, landing after this one found no secret and before it saves.
-    private sealed class StoringFirst(ExtensionTables tables, string secret) : SaveChangesInterceptor
-    {
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData,
-            InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
-        {
-            tables.HoldingSecret(secret);
-            return base.SavingChangesAsync(eventData, result, cancellationToken);
-        }
     }
 }

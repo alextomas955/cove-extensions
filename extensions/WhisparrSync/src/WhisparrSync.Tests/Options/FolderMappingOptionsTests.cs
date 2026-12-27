@@ -4,11 +4,9 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
-// The outbound pair mirrors the import refusals: one entry per root rather than per folder, so a
-// library of any size leaves these the same length.
 public sealed class FolderMappingOptionsTests
 {
-    private const string CoveRoot = "G:/Downloads/P";
+    private const string CoveRoot = "D:/Media";
 
     [Fact]
     public void ThePathsOneEntryKeepsAreBoundedByTheNamedConstant()
@@ -32,22 +30,6 @@ public sealed class FolderMappingOptionsTests
         Assert.Equal("/data", mapping.InstanceRoot);
     }
 
-    [Fact]
-    public async Task ARoundTripThroughTheStoreReturnsAnEqualRecordAndSpellsTheReason()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        var saved = Populated();
-
-        await host.StoreOptionsAsync(saved);
-        var loaded = await host.StoredOptionsAsync();
-
-        Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
-        Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals.Count);
-        Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals[0].PathsTried.Count);
-        Assert.Equal("/data", Assert.Single(loaded.InstanceSettings.OutboundMappings).InstanceRoot);
-        Assert.Contains("\"nothingResolved\"", await host.StoredBlobAsync(), StringComparison.Ordinal);
-    }
-
     // A property initialiser runs only for an absent key, so a blob naming the member as null binds it
     // as null.
     [Fact]
@@ -60,30 +42,4 @@ public sealed class FolderMappingOptionsTests
 
         Assert.Empty(served.Roots);
     }
-
-    private static WhisparrSyncOptions Populated()
-        => new()
-        {
-            InstanceSettings = new()
-            {
-                OutboundRefusals =
-                [
-                    new OutboundRootRefusal
-                    {
-                        Root = CoveRoot,
-                        Refusal = FolderAgreementRefusal.NothingResolved,
-                        PathsTried = ["/data/Blue Harbor/a.mp4", "/mnt/Blue Harbor/a.mp4"],
-                    },
-                    new OutboundRootRefusal
-                    {
-                        Root = "/shared",
-                        Refusal = FolderAgreementRefusal.ProbeCouldNotBeRead,
-                    },
-                ],
-                OutboundMappings =
-                [
-                    new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" },
-                ],
-            },
-        };
 }

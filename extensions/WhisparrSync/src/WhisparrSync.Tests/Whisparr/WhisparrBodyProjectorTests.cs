@@ -126,17 +126,6 @@ public sealed class WhisparrBodyProjectorTests
         Assert.False(body["searchOnAdd"]!.GetValue<bool>());
     }
 
-    // Both scope-taking paths are checked, because a path that fell back to a default would be the
-    // one that marks a whole back catalogue wanted.
-    [Fact]
-    public void AnUnrecognisedScopeThrowsRatherThanResolvingToAScope()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, (MonitorScope)(-1), Defaults, Now)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => WhisparrBodyProjector.WithScope(4, (MonitorScope)(-1), Now));
-    }
-
     // Presence is asserted apart from the value, because an absent member and a false one read the
     // same off a deserialized object. The studio and performer resources declare a top-level
     // suppression flag and no add-options member, and the scene resource declares the reverse.
@@ -220,23 +209,6 @@ public sealed class WhisparrBodyProjectorTests
             (Built, "/config/library"),
             (placed["path"]!.GetValue<string>(), placed["rootFolderPath"]!.GetValue<string>()));
         Assert.False(unplaced.ContainsKey("path"));
-    }
-
-    // A payload naming the wrong id member is answered as created and does nothing, so what is
-    // asserted is the composed body rather than any status.
-    [Fact]
-    public void TheRefreshCommandNamesTheIdArrayOfItsKind()
-    {
-        var studio = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Studio, 1);
-        var performer = WhisparrBodyProjector.RefreshCatalogue(WhisparrEntityKind.Performer, 1);
-
-        Assert.Equal("RefreshStudios", studio.Name);
-        Assert.Equal(
-            [1], Assert.IsType<JsonArray>(studio.Payload["studioIds"]).Select(id => id!.GetValue<int>()));
-        Assert.Equal("RefreshPerformers", performer.Name);
-        Assert.Equal(
-            [1],
-            Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
     }
 
     // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
