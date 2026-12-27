@@ -138,7 +138,8 @@ requests.
   match the C# manifest.
 - `settings/` is the Renamer page: the settings cards, the live preview, **Rename all files** and undo. A
   rule for a studio, performer or tag stores the item's ID, never its name. The page stops waiting for a
-  job that makes no progress or whose ID stops answering.
+  job that makes no progress or whose ID stops answering. A running job stays on screen when the user
+  leaves the page and returns.
 - `settings/dry-run/` is the **Dry run** dialog. A new status without a badge there fails the build.
 - `rename-action/` is **Rename selected**: it previews, asks, then starts the job.
 - `common/lib/` has the extension's ID and the setup of the generated API client.

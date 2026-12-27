@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-// The whole-library rename hook stops on the poll decision's verdict. It drives the real `pollJob`
-// loop over a scripted job-status route, with the two tuning constants shrunk so a bound is reached
-// on the second poll, and asserts what a user notices: the requests stop and the button comes back
-// with a banner. The clock is fake, so the test that asserts nothing happens meanwhile costs nothing.
+// How a whole-library rename ends on screen, over a scripted job-status route: the requests stop, the
+// button comes back and the banner says which ending it was. The clock is fake.
 // Registers the interceptor that turns a failed request into an ApiError carrying its status.
 import "../common/lib/wireErrors";
 
@@ -14,6 +12,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
 
 import { useRenameLibrary } from "./useRenameLibrary";
+import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
 import { LAST_BATCH_KEY } from "./useLastBatch";
 import type { LibraryRenameEnqueued, LibraryRenameSummaryView, RenamerJobStatus } from "../wire";
 import { jsonResponse, unparseableResponse } from "../common/lib/testResponses";
@@ -22,10 +21,14 @@ import { jsonResponse, unparseableResponse } from "../common/lib/testResponses";
 interface EndpointScript {
   // Every path the hook requested, in order.
   reads: string[];
+  // The job the next rename starts.
+  jobId: string;
   // The status every job-status read answers with.
   status: RenamerJobStatus["status"];
   // The progress every job-status read answers with. Held constant to starve the stall clock.
   progress: number;
+  // How many of the next job-status reads fail before the route answers again.
+  failedReads: number;
   // What /last-library-rename answers with, or null to fail that read.
   summary: LibraryRenameSummaryView | null;
   // What POST /renamer-library answers with, or null to accept the job the other cases poll.
@@ -34,8 +37,10 @@ interface EndpointScript {
 
 const host = vi.hoisted((): EndpointScript => ({
   reads: [],
+  jobId: "job-under-test",
   status: "running",
   progress: 0.25,
+  failedReads: 0,
   summary: null,
   enqueue: null,
 }));
@@ -49,8 +54,12 @@ vi.mock("@cove/runtime/api", () => ({
       return host.summary === null ? unparseableResponse("boom", 500) : jsonResponse(host.summary);
     }
     if (path.includes("/job-status/")) {
+      if (host.failedReads > 0) {
+        host.failedReads -= 1;
+        return jsonResponse("unavailable", 503);
+      }
       return jsonResponse({
-        id: "job-under-test",
+        id: host.jobId,
         status: host.status,
         progress: host.progress,
         subTask: null,
@@ -60,53 +69,56 @@ vi.mock("@cove/runtime/api", () => ({
     }
     return host.enqueue === null
       ? jsonResponse({
-          jobId: "job-under-test",
+          jobId: host.jobId,
           runId: "run-under-test",
         } satisfies LibraryRenameEnqueued)
       : unparseableResponse(host.enqueue.body, host.enqueue.status);
   },
 }));
 
-// A one-millisecond stall budget and a one-read failure allowance, so the bound the shipped constants
-// put ten minutes out is reached on the second poll instead. Everything else is the real module.
-vi.mock("./jobPollLogic", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./jobPollLogic")>()),
-  JOB_STALL_BUDGET_MS: 1,
-  JOB_FAILURE_ALLOWANCE: 1,
-}));
+// Runs the clock past several reads, so a job that has ended is shown and its counts are read.
+const A_FEW_READS_MS = 10_000;
 
-// Long enough for every bound this file drives: the first read lands one interval in and the second
-// one ends the run, and the shrunk constants put no bound further out than that.
-const POLL_WINDOW_MS = 10_000;
+const SUMMARY: LibraryRenameSummaryView = {
+  renamed: 3,
+  skipped: 1,
+  failed: 0,
+  stoppedForSpace: [],
+  completedAtUtcTicks: 0,
+  kinds: ["video"],
+};
 
-// Mount the hook under a client of its own, standing in for the host's. The cache is seeded with a
-// fresh last-batch entry, so "the undo line re-reads after a rename" is observable as that entry
-// going stale - which is what the hook asks the client for.
-function mountHook() {
-  const queryClient = createTestQueryClient();
+// The client stands in for the host's, which outlives the page. The cache is seeded with a fresh
+// last-batch entry, so "the undo line re-reads after a rename" shows as that entry going stale.
+function mountHook(queryClient = createTestQueryClient()) {
+  queryClient.setQueryDefaults(LAST_BATCH_KEY, { gcTime: Infinity });
   queryClient.setQueryData(LAST_BATCH_KEY, { hasBatch: false });
+  const onFinished = vi.fn();
 
-  const hook = renderHook(() => useRenameLibrary(), {
+  const hook = renderHook(() => useRenameLibrary(onFinished), {
     wrapper: ({ children }) =>
       createElement(QueryClientProvider, { client: queryClient }, children),
   });
 
   return {
+    onFinished,
     get current() {
       return hook.result.current;
     },
-    // Whether the last-batch entry has been marked for re-reading.
+    leave: hook.unmount,
     lastBatchStale: () => queryClient.getQueryState(LAST_BATCH_KEY)?.isInvalidated === true,
   };
 }
 
-// Starts one rename and runs its poll loop to the end on the fake clock.
-async function renameToSettlement(hook: ReturnType<typeof mountHook>) {
-  await act(async () => {
-    const run = hook.current.renameLibrary();
-    await vi.advanceTimersByTimeAsync(POLL_WINDOW_MS);
-    await run;
+async function pass(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+async function startRename(hook: ReturnType<typeof mountHook>) {
+  act(() => {
+    hook.current.renameLibrary();
   });
+  await pass(A_FEW_READS_MS);
 }
 
 afterEach(() => {
@@ -117,62 +129,91 @@ afterEach(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   host.reads.length = 0;
+  host.jobId = "job-under-test";
   host.status = "running";
   host.progress = 0.25;
+  host.failedReads = 0;
   host.summary = null;
   host.enqueue = null;
 });
 
-test("a job that stops reporting progress ends the run instead of polling forever", async () => {
+test("a job that stops reporting progress ends the run instead of being read forever", async () => {
   const hook = mountHook();
 
-  await renameToSettlement(hook);
+  await startRename(hook);
+  await pass(JOB_STALL_BUDGET_MS - 2 * A_FEW_READS_MS);
+  expect(hook.current.renamingLibrary, "the page gave up before the budget was spent").toBe(true);
 
+  await pass(2 * A_FEW_READS_MS);
   const readsAtSettlement = host.reads.length;
+  // One count cannot show that the reads stopped, so let more intervals pass and require it to hold.
+  await pass(3 * A_FEW_READS_MS);
 
-  // The claim is that the poll stopped, which a single count cannot show - a still-running interval
-  // and a stopped one look identical at one instant. So let several more poll periods pass and
-  // require the count not to move. A duration, not a condition: the assertion is that nothing
-  // happens while it elapses.
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(3 * POLL_WINDOW_MS);
-  });
-
-  expect(host.reads.length, "the poll kept reading job status after the run ended").toBe(
-    readsAtSettlement,
-  );
+  expect(host.reads.length, "the job was still read after the run ended").toBe(readsAtSettlement);
   expect(hook.current.renamingLibrary, "the button never came back").toBe(false);
-  // An expiry, not a rejection: the run may already have renamed files, so the banner the unconfirmed
-  // builder writes is the one that must come back. Its wording is renameLibraryBannerLogic's.
+  // Not a failure of the job: it may already have renamed files and may still be running.
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).toContain("Couldn't confirm the rename");
-  expect(hook.current.dryRunOpen).toBe(false);
-  // A job nobody can read the end of may have journalled rows, and the footer is the only place
-  // that would say so.
+  expect(hook.current.runLibraryFeedback?.text).toContain("stopped reporting progress");
+  expect(hook.onFinished).not.toHaveBeenCalled();
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 
-test("a completed job still resolves through the same poll", async () => {
-  // The bound above must not be reachable by giving up on healthy jobs, so the same wiring is driven
-  // to the other verdict: one read answering "completed" ends the run as a success.
-  host.status = "completed";
-  host.summary = {
-    renamed: 3,
-    skipped: 1,
-    failed: 0,
-    stoppedForSpace: [],
-    completedAtUtcTicks: 0,
-    kinds: ["video"],
-  };
+test("a job that keeps moving is followed past the stall budget", async () => {
   const hook = mountHook();
 
-  await renameToSettlement(hook);
+  await startRename(hook);
+  await pass(JOB_STALL_BUDGET_MS - 2 * A_FEW_READS_MS);
+  host.progress = 0.5;
+  await pass(JOB_STALL_BUDGET_MS - 2 * A_FEW_READS_MS);
+
+  expect(hook.current.renamingLibrary).toBe(true);
+  expect(hook.current.renameProgress?.progress).toBe(0.5);
+});
+
+test("a short host outage does not end the run", async () => {
+  host.failedReads = 10;
+  host.summary = SUMMARY;
+  const hook = mountHook();
+
+  await startRename(hook);
+  expect(hook.current.renamingLibrary, "the outage ended the run").toBe(true);
+  expect(hook.current.runLibraryFeedback).toBeNull();
+
+  host.status = "completed";
+  await pass(60_000);
+
+  expect(hook.current.runLibraryFeedback?.text).toBe(
+    "Rename finished. 3 files renamed, 1 skipped.",
+  );
+});
+
+test("a host that never answers again leaves the rename unconfirmed", async () => {
+  host.failedReads = Number.POSITIVE_INFINITY;
+  const hook = mountHook();
+
+  await startRename(hook);
+  await pass(3 * 60_000);
+
+  expect(hook.current.renamingLibrary).toBe(false);
+  expect(hook.current.runLibraryFeedback?.text).toContain("Couldn't confirm the rename");
+  expect(hook.current.runLibraryFeedback?.text).toContain("Cove stopped answering");
+  expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
+});
+
+test("a completed job is read once more for its counts and closes the dry run", async () => {
+  host.status = "completed";
+  host.summary = SUMMARY;
+  const hook = mountHook();
+
+  await startRename(hook);
 
   expect(hook.current.renamingLibrary).toBe(false);
   expect(hook.current.runLibraryFeedback).toEqual({
     kind: "success",
     text: "Rename finished. 3 files renamed, 1 skipped.",
   });
+  expect(hook.onFinished).toHaveBeenCalledTimes(1);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
   // The rename POST, exactly one job read, then the job's own counts. No scan runs first. The paths
   // are written out rather than built from the route helper the code under test uses.
@@ -183,11 +224,54 @@ test("a completed job still resolves through the same poll", async () => {
   ]);
 });
 
+test("a run survives leaving the page, and its ending is shown once", async () => {
+  const queryClient = createTestQueryClient();
+  host.summary = SUMMARY;
+  const first = mountHook(queryClient);
+  await startRename(first);
+  first.leave();
+  await pass(60 * 60_000);
+
+  const second = mountHook(queryClient);
+  await pass(A_FEW_READS_MS);
+  expect(second.current.renamingLibrary, "the page forgot its running rename").toBe(true);
+  expect(second.current.renameProgress?.progress).toBe(0.25);
+  second.leave();
+  host.status = "completed";
+
+  const third = mountHook(queryClient);
+  await pass(A_FEW_READS_MS);
+  expect(third.current.renamingLibrary).toBe(false);
+  expect(third.current.runLibraryFeedback?.text).toBe(
+    "Rename finished. 3 files renamed, 1 skipped.",
+  );
+  expect(third.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
+  third.leave();
+
+  const fourth = mountHook(queryClient);
+  await pass(A_FEW_READS_MS);
+  expect(fourth.current.runLibraryFeedback).toBeNull();
+});
+
+test("a second rename replaces the report of the first", async () => {
+  host.status = "failed";
+  const hook = mountHook();
+  await startRename(hook);
+  expect(hook.current.runLibraryFeedback?.kind).toBe("error");
+
+  host.jobId = "the-next-job";
+  host.status = "running";
+  await startRename(hook);
+
+  expect(hook.current.runLibraryFeedback).toBeNull();
+  expect(hook.current.renamingLibrary).toBe(true);
+});
+
 test("a completed job whose counts cannot be read still reports the rename as finished", async () => {
   host.status = "completed";
   const hook = mountHook();
 
-  await renameToSettlement(hook);
+  await startRename(hook);
 
   // A summary that could not be read is the success builder's own null case, and what it writes is
   // renameLibraryBannerLogic's.
@@ -200,7 +284,7 @@ test("a refused rename is the one arm that reports the library as untouched", as
   host.enqueue = { status: 403, body: "forbidden" };
   const hook = mountHook();
 
-  await renameToSettlement(hook);
+  await startRename(hook);
 
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).toContain("Nothing was changed");
@@ -218,7 +302,7 @@ test.each([
   host.enqueue = enqueue;
   const hook = mountHook();
 
-  await renameToSettlement(hook);
+  await startRename(hook);
 
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).not.toContain("Nothing was changed");
@@ -234,7 +318,7 @@ test.each(["failed", "cancelled"] as const)(
     host.status = status;
     const hook = mountHook();
 
-    await renameToSettlement(hook);
+    await startRename(hook);
 
     // The started branch of the error builder, not the refused one: which of the two ran is the
     // hook's decision, and what each says is renameLibraryBannerLogic's.

@@ -18,7 +18,7 @@ import { createTestQueryClient, withQueryClient } from "../../common/lib/testQue
 import { DryRunModal } from "./DryRunModal";
 import { type RenamerOptions } from "../options";
 import { someOptions } from "../testOptions";
-import type { ScanRow, ScanRowsPage, ScanSummaryView } from "../../wire";
+import type { RenamerJobStatus, ScanRow, ScanRowsPage, ScanSummaryView } from "../../wire";
 import { jsonResponse } from "../../common/lib/testResponses";
 import { useRenameLibrary } from "../useRenameLibrary";
 
@@ -32,6 +32,10 @@ const host = vi.hoisted(() => ({
   rowRequests: [] as unknown[],
   // Past this the endpoint never answers, so a runaway walk fails a count instead of hanging.
   readCap: 40,
+  // How many scans were started.
+  scans: 0,
+  // What the scan's job answers. It has finished already unless a test says otherwise.
+  job: {},
   // The run the enqueue hands back. A test sets it to a run the store no longer holds.
   scanRunId: "run-under-test",
   // What the rename's own enqueue answers.
@@ -43,8 +47,11 @@ const host = vi.hoisted(() => ({
 // interceptor imported above is what turns it into the ApiError the modal branches on.
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string, init: RequestInit) => {
-    if (path.endsWith("/scan-library"))
+    if (path.endsWith("/scan-library")) {
+      host.scans += 1;
       return jsonResponse({ jobId: "scan-under-test", runId: host.scanRunId });
+    }
+    if (path.includes("/job-status/")) return jsonResponse(jobStatus(host.job));
     // Only one scan's figures are kept, and only for the caller that ran it. Any other run id is
     // the 404 the server answers once a later scan has replaced them.
     if (path.includes("/last-scan/")) {
@@ -65,15 +72,6 @@ vi.mock("@cove/runtime/api", () => ({
     if (path.endsWith("/renamer-library") && host.rename) return host.rename;
     return Promise.reject(new Error(`unscripted path ${path}`));
   },
-}));
-
-// The scan job's completion is not what is under test, so the poll resolves at once with the verdict
-// the modal reads before it requests the summary.
-vi.mock("../jobStatusStore", () => ({
-  pollJob: () => ({
-    done: Promise.resolve({ job: { status: "completed", progress: 1 }, failure: null }),
-    cancel: () => undefined,
-  }),
 }));
 
 // The footer a finished walk leaves: no running count, and no "loaded" clause.
@@ -110,11 +108,23 @@ function finalPage(rows: ScanRow[]): ScanRowsPage {
   return { rows, next: null, entitiesExamined: 500, budgetExhausted: false };
 }
 
+function jobStatus(over: Partial<RenamerJobStatus>): RenamerJobStatus {
+  return {
+    id: "scan-under-test",
+    status: "completed",
+    progress: 1,
+    subTask: null,
+    error: null,
+    etaSeconds: null,
+    ...over,
+  };
+}
+
 function summary(): ScanSummaryView {
   return { totalFiles: 7, willChange: 5, attention: 2, noChange: 0 };
 }
 
-function mountModal({ dirty = false }: { dirty?: boolean } = {}) {
+function mountModal({ dirty = false, strict = false } = {}) {
   // One client for the whole mount: a fresh one per render would give each re-render an empty cache
   // and restart a walk the test has already loaded.
   const queryClient = createTestQueryClient();
@@ -129,12 +139,15 @@ function mountModal({ dirty = false }: { dirty?: boolean } = {}) {
       queryClient,
     );
 
-  const { container, rerender } = render(tree({ options: someOptions(), dirty }));
+  const { container, rerender } = render(tree({ options: someOptions(), dirty }), {
+    reactStrictMode: strict,
+  });
 
   return {
     render: (props: { options: RenamerOptions; dirty: boolean }) => {
       rerender(tree(props));
     },
+    queryClient,
     text: () => container.textContent,
     renameButton: () => screen.getByRole<HTMLButtonElement>("button", { name: /^Rename / }),
   };
@@ -151,6 +164,8 @@ beforeEach(() => {
   host.rowReads = 0;
   host.rowRequests.length = 0;
   host.scanRunId = RUN_ID;
+  host.scans = 0;
+  host.job = {};
   host.rename = undefined;
 });
 
@@ -276,14 +291,53 @@ test("a scan whose figures a later scan replaced says so instead of showing anot
   expect(modal.text()).toContain("Run the dry run again.");
 });
 
+test("the running scan shows its progress, which never goes back", async () => {
+  host.job = { status: "running", progress: 0.42, subTask: "Reading videos", etaSeconds: 40 };
+  const modal = mountModal();
+  const bar = () => screen.getByRole("progressbar").getAttribute("aria-valuenow");
+  await vi.waitFor(() => screen.getByText("Reading videos"));
+  expect(bar()).toBe("42");
+  expect(modal.text()).toContain("~40s left");
+
+  host.job = { status: "running", progress: 0.3, subTask: null };
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(bar()).toBe("42");
+
+  host.job = { status: "running", progress: 0.99 };
+  await vi.waitFor(() => screen.getByText("Finalizing…"));
+});
+
+test("a scan that failed says why and shows no counts", async () => {
+  host.job = { status: "failed", error: "disk full" };
+
+  const modal = mountModal();
+
+  await vi.waitFor(() => screen.getByText(/Couldn.t scan your library: disk full/));
+  expect(modal.renameButton().disabled).toBe(true);
+});
+
+test("one open dialog starts one scan, also when Cove refreshes its data", async () => {
+  host.pages.push(finalPage([row(1), row(2)]));
+  const modal = mountModal({ strict: true });
+  await vi.waitFor(() => screen.getByText(WALK_FINISHED));
+
+  // What Cove does each time a job finishes, and this scan is a job.
+  await act(async () => {
+    await modal.queryClient.invalidateQueries();
+    await vi.advanceTimersByTimeAsync(1_000);
+  });
+
+  expect(host.scans).toBe(1);
+});
+
 // The modal over the hook that the panel takes its rename from.
 function ModalOverItsRename({ onClose }: Readonly<{ onClose: () => void }>) {
-  const { renamingLibrary, renameProgress, renameLibrary } = useRenameLibrary();
+  const { renamingLibrary, renameProgress, renameLibrary } = useRenameLibrary(onClose);
   return createElement(DryRunModal, {
     options: someOptions(),
     dirty: false,
     onClose,
-    onRenameAll: () => void renameLibrary(),
+    onRenameAll: renameLibrary,
     renaming: renamingLibrary,
     renameProgress,
   });

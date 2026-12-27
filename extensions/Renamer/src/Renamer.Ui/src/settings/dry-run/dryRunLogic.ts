@@ -104,52 +104,6 @@ export function formatEta(seconds: number | undefined | null): string | null {
   return `~${Math.max(1, Math.round(seconds / 3600))}h left`;
 }
 
-/** One observed progress reading: wall-clock ms and the fraction done at that instant. */
-export interface ProgressSample {
-  timeMs: number;
-  progress: number;
-}
-
-// The newest rate's weight in the ETA's moving average.
-const ETA_SMOOTHING = 0.3;
-
-// Rates folded into the average before an ETA is shown; the first only seeds it, unsmoothed.
-const ETA_MIN_RATES = 2;
-
-/**
- * The ETA when the host sends none: `(1 − progress) / rate`, with the rate a moving average of per-poll
- * rates so a slow first poll decays instead of skewing every later estimate. Null until enough rates
- * exist, at either end of the bar, or when progress has not moved forward.
- */
-export function etaFromSamples(samples: readonly ProgressSample[]): number | null {
-  if (samples.length < 2) return null;
-
-  const latest = samples.at(-1);
-  if (!latest || !Number.isFinite(latest.timeMs) || !Number.isFinite(latest.progress)) return null;
-  const p = latest.progress;
-  if (p <= 0 || p >= 1) return null;
-
-  let smoothedRate: number | null = null;
-  let rateCount = 0;
-  for (let i = 1; i < samples.length; i++) {
-    const prev = samples[i - 1];
-    const cur = samples[i];
-    if (!Number.isFinite(prev.timeMs) || !Number.isFinite(cur.timeMs)) continue;
-    const dt = (cur.timeMs - prev.timeMs) / 1000;
-    const dp = cur.progress - prev.progress;
-    if (dt <= 0 || dp <= 0) continue; // skip a stalled/backwards step, don't poison the average
-    const instant = dp / dt; // progress-per-second
-    smoothedRate =
-      smoothedRate === null
-        ? instant
-        : ETA_SMOOTHING * instant + (1 - ETA_SMOOTHING) * smoothedRate;
-    rateCount++;
-  }
-
-  if (smoothedRate === null || smoothedRate <= 0 || rateCount < ETA_MIN_RATES) return null;
-  return (1 - p) / smoothedRate;
-}
-
 /**
  * The identity of one walk over the dry run's rows. A different query or bucket is a different walk,
  * because the server re-plans from the start of the library for it, so the rows loaded under the old
