@@ -22,6 +22,11 @@ internal enum RelocationAct
 
 internal sealed record TreeRelocation(RelocationAct Act, WhisparrAnswer<RegisteredScene>? Answer)
 {
+    // An answer past the read limit does not say whether the scene moved.
+    internal bool Refused
+        => Act is RelocationAct.Declined
+            && Answer?.Outcome is not (WhisparrOutcome.NoAnswer or WhisparrOutcome.TooLarge);
+
     internal static TreeRelocation NothingToCompare { get; } = new(RelocationAct.NothingToCompare, null);
 
     internal static TreeRelocation AlreadyThere { get; } = new(RelocationAct.AlreadyThere, null);

@@ -559,6 +559,24 @@ test("a connection that fails after a test that connected says why", async () =>
   ).toBeDefined();
 });
 
+test("a connection that now fails for another reason than the last test says the new one", async () => {
+  onRoute("POST", "connection/test", { ...CONNECTED, kind: "unreachable", version: null });
+  const user = await openPage();
+  await user.click(screen.getByRole("button", { name: "Test connection" }));
+  await screen.findByText(/^Whisparr did not answer at/);
+  onRoute(
+    "POST",
+    "setup/check",
+    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+
+  expect(
+    await screen.findByRole("link", { name: /Whisparr's Settings → General/ }),
+  ).toBeDefined();
+});
+
 test("clearing the stored key returns to a first run that claims no connection", async () => {
   onRoute("POST", "connection/test", CONNECTED);
   const user = await openPage();

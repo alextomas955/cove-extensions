@@ -101,6 +101,7 @@ function section({
       preview: { status: "empty", outage: false },
       counting: false,
       count: () => undefined,
+      countMetASync: false,
       recountFailed: false,
       syncRunning: false,
       run: null,
@@ -397,6 +398,27 @@ describe("every way a count can fail leaves the same failed state", () => {
     await advance(4000);
 
     expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
+  });
+
+  test("a sync that a later read finds takes no focus after a count that finished", async () => {
+    onRoute("GET", PREVIEW, NOTHING_COUNTED);
+    const client = await renderPage();
+    onRoute("POST", PREVIEW, { jobId: "count-1", refusal: null });
+    onRoute("GET", "job-status/count-1", jobStatus("completed"));
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await userEvent.click(countButton());
+    await screen.findByText("5,898");
+    act(() => {
+      countButton().blur();
+    });
+
+    onRoute("GET", PREVIEW, { ...HELD_COUNTS, syncRunning: true });
+    await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
+
+    await waitFor(() => {
+      expect(isRunning()).toBe(true);
+    });
+    expect(document.activeElement).toBe(document.body);
   });
 
   // The counts are read again whenever the window regains focus, and on a save or a test of the

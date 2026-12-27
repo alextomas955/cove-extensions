@@ -221,7 +221,7 @@ public sealed class HandOverTests
     // A scene left where it was would have its file copied rather than linked, so nothing follows a
     // refused move.
     [Theory]
-    [InlineData("PUT", 0, "1 folder created, 1 file linked, 0 imported by Whisparr, 1 scene not confirmed by Whisparr.")]
+    [InlineData("PUT", 0, "1 folder created, 1 file linked, 0 imported by Whisparr, 1 scene refused by Whisparr.")]
     [InlineData("POST", 1, "1 folder created, 1 file linked, 0 imported by Whisparr, 1 not imported.")]
     public async Task AWriteWhisparrRefusesIsReportedAsWorkLeftUndone(string refused, int imports, string said)
     {

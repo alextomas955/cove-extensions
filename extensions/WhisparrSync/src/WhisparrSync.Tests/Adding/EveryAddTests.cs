@@ -142,9 +142,16 @@ public sealed class EveryAddTests
         Assert.Equal("noAgreedRootForThisEntity", await MakeAsync(host, adder));
 
         Assert.Empty(Adds(host));
-        var listed = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
-        Assert.Equal(
-            LibraryPathState.NeedsPath, Assert.Single(listed.Roots, root => root.Root == "/unseen").State);
+        Assert.Equal(LibraryPathState.NeedsPath, await StateAsync());
+
+        // The setup is ready without this folder, and the add still needs it.
+        await host.PostAsync<SetupCheckView>("setup/check");
+        Assert.Equal(LibraryPathState.NeedsPath, await StateAsync());
+
+        async Task<LibraryPathState> StateAsync()
+            => Assert.Single(
+                (await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots,
+                root => root.Root == "/unseen").State;
     }
 
     [Theory]

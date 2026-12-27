@@ -61,7 +61,8 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
         if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
         {
-            pass.Tally.Add(new LinkRun { ScenesNotConfirmed = 1 });
+            pass.Tally.Add(
+                relocated.Refused ? new LinkRun { ScenesRefused = 1 } : new LinkRun { ScenesNotConfirmed = 1 });
             return relocated.Answer is { NotAnswered: true } ? remoteId : null;
         }
 

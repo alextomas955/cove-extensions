@@ -14,8 +14,9 @@ internal static class OutboundRefusalProjector
     // A root's entry is replaced, never added to: the reason and the paths are what the last run
     // established, and an accumulated entry would report a reason that no longer holds.
     internal static List<OutboundRootRefusal> Fold(
-        IReadOnlyList<OutboundRootRefusal> current, IReadOnlyList<FolderAddressRefusal> refused)
+        IReadOnlyList<OutboundRootRefusal> current, IReadOnlyList<FolderAddressRefusal> refused, bool byARun)
     {
+        var neededByARun = current.Where(entry => entry.NeededByARun).Select(entry => entry.Root).ToHashSet();
         var replacing = refused
             .Select(refusal => new OutboundRootRefusal
             {
@@ -23,16 +24,31 @@ internal static class OutboundRefusalProjector
                 Refusal = refusal.Refusal,
                 PathsTried = [.. refusal.Tried],
             })
+            .Select(entry => entry with { NeededByARun = byARun || neededByARun.Contains(entry.Root) })
             .ToList();
 
         return [.. current.ExceptBy(replacing.Select(entry => entry.Root), entry => entry.Root), .. replacing];
     }
 
-    // refused is every library path that a root folder of the instance needs. One recorded before and
-    // not among them is needed by nothing now. A run that still needs it records it again.
+    // refused is every library path that a root folder of the instance needs, and agreed every one whose
+    // place on the instance is known. One that an add or a job needed stays until it is among those.
     internal static Task ReplaceAsync(
-        OptionsWriter options, IReadOnlyList<FolderAddressRefusal> refused, CancellationToken ct)
-        => options.MutateAsync(stored => WithRefusals(stored, Fold([], refused)), ct);
+        OptionsWriter options,
+        IReadOnlyList<FolderAddressRefusal> refused,
+        IReadOnlyList<string> agreed,
+        CancellationToken ct)
+    {
+        var known = agreed.Select(PathText.NormaliseRoot).ToHashSet();
+        return options.MutateAsync(
+            stored => WithRefusals(
+                stored,
+                Fold(
+                    [.. stored.InstanceSettings.OutboundRefusals
+                        .Where(entry => entry.NeededByARun && !known.Contains(entry.Root))],
+                    refused,
+                    byARun: false)),
+            ct);
+    }
 
     internal static WhisparrSyncOptions WithRefusals(
         WhisparrSyncOptions stored, List<OutboundRootRefusal> refusals)
@@ -52,7 +68,7 @@ internal static class OutboundRefusalProjector
         using var scope = scopes.CreateScope();
 
         await scope.ServiceProvider.GetRequiredService<OptionsWriter>().MutateAsync(
-            stored => WithRefusals(stored, Fold(stored.InstanceSettings.OutboundRefusals, refused)),
+            stored => WithRefusals(stored, Fold(stored.InstanceSettings.OutboundRefusals, refused, byARun: true)),
             CancellationToken.None).ConfigureAwait(false);
     }
 

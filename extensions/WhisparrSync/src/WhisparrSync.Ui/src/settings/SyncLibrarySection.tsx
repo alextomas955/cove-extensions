@@ -70,7 +70,7 @@ export function SyncLibrarySection({
   // result and a run replaces the count's.
   const [lastPress, setLastPress] = useState<"count" | "sync" | null>(null);
   // A run found by a read replaced no button that was pressed here, so it takes no focus.
-  const pressed = syncRunning && lastPress !== null;
+  const pressed = syncRunning && (lastPress === "sync" || sync.countMetASync);
   const running = useKeptFocus(pressed, pressed);
 
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;

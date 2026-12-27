@@ -13,6 +13,7 @@ public sealed class LinkRunTests
         var part = new LinkRun
         {
             ScenesNotConfirmed = 2,
+            ScenesRefused = 3,
             EntriesLeftUnderAnotherRoot = 4,
             FilesAttached = 5,
             ScenesWithoutAnEntry = 6,
@@ -32,7 +33,7 @@ public sealed class LinkRunTests
         };
 
         Assert.Equal(
-            "20 folders created, 46 files linked, 10 imported by Whisparr, 4 scenes not confirmed by Whisparr, "
+            "20 folders created, 46 files linked, 10 imported by Whisparr, 6 scenes refused by Whisparr, 4 scenes not confirmed by Whisparr, "
                 + "30 not imported, "
                 + "16 links removed, 18 waiting for a later job, 34 performers listed in Whisparr. "
                 + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { onlineManager } from "@tanstack/react-query";
 
 import {
   callsTo,
@@ -100,6 +101,21 @@ test("a failed first read keeps the heading, says so with the unknown chip, and 
   expect(await screen.findByText(copy.STATE_MONITORED)).toBeTruthy();
   expect(screen.queryByText(SCENE_NOT_READ)).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Monitored" }));
+});
+
+test("a tab opened while the browser is offline says that the scene was not read", async () => {
+  onRoute("GET", "scene/1", view());
+  onlineManager.setOnline(false);
+  try {
+    render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
+
+    expect(await screen.findByText(SCENE_NOT_READ)).toBeTruthy();
+  } finally {
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+  }
+  expect(await screen.findByText(copy.STATE_MONITORED)).toBeTruthy();
 });
 
 // Reading again needs the same permission the refused read needed, so it would be refused too.

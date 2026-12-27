@@ -9,8 +9,11 @@ internal sealed record LinkRun
 {
     internal RunEnding Ending { get; init; }
 
-    // Scenes whose entry Whisparr did not name or did not move, or gave no answer about.
+    // Scenes whose entry Whisparr did not name, or gave no answer about.
     internal int ScenesNotConfirmed { get; init; }
+
+    // Scenes whose entry Whisparr refused to move to the folder that holds the links.
+    internal int ScenesRefused { get; init; }
 
     // One line for each library path whose folders have no known path in Whisparr.
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals { get; init; } = [];
@@ -74,6 +77,7 @@ internal sealed record LinkRun
     internal bool LeftFilesUnlinked
         => RootsCouldNotBeRead
             || ScenesNotConfirmed > 0
+            || ScenesRefused > 0
             || AddressRefusals.Count > 0
             || RootsWithNoTree.Count > 0
             || LibraryPathsWithNoRootFolder.Count > 0
@@ -92,6 +96,7 @@ internal sealed record LinkRun
         {
             Ending = other.Ending is RunEnding.Reached ? Ending : other.Ending,
             ScenesNotConfirmed = ScenesNotConfirmed + other.ScenesNotConfirmed,
+            ScenesRefused = ScenesRefused + other.ScenesRefused,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             EntriesLeftUnderAnotherRoot = EntriesLeftUnderAnotherRoot + other.EntriesLeftUnderAnotherRoot,

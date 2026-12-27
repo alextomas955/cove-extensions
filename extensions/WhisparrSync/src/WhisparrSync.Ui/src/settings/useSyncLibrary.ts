@@ -45,6 +45,7 @@ export function useSyncLibrary() {
     meta: OWN_FEEDBACK,
   });
   const countJob = startCount.data?.jobId ?? null;
+  const [countMetASync, setCountMetASync] = useState(false);
 
   const jobQuery = useQuery({
     ...followRunOptions(countJob, () => POLL_MS),
@@ -151,6 +152,7 @@ export function useSyncLibrary() {
     counting,
     count: () => {
       if (counting) return;
+      setCountMetASync(false);
       startCount.mutate(
         {},
         {
@@ -158,12 +160,15 @@ export function useSyncLibrary() {
           // and keeps no count of its own.
           onSuccess: ({ refusal }) => {
             if (refusal !== "alreadyRunning") return;
+            setCountMetASync(true);
             startCount.reset();
             void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
           },
         },
       );
     },
+    /** Whether the last count was refused because a sync runs. */
+    countMetASync,
     /** Whether the count the last sync took when it ended did not finish, and no count started since. */
     recountFailed,
     /** Whether a library sync is in flight, as the last read answered or as this page started it. */
@@ -177,6 +182,7 @@ export function useSyncLibrary() {
     press: pressOf(startRun),
     sync: () => {
       if (startRun.isPending) return;
+      setCountMetASync(false);
       // The run forgets the counts and takes them again when it ends, so a failed count before it no
       // longer describes anything.
       startCount.reset();
