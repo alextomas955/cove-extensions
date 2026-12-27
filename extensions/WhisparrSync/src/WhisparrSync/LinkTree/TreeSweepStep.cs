@@ -73,7 +73,8 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         {
             if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
                 || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } oldFolder
-                || string.Equals(oldFolder, entityFolder, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(oldFolder, entityFolder, StringComparison.OrdinalIgnoreCase)
+                || !AreTwoFolders(oldFolder, entityFolder))
             {
                 continue;
             }
@@ -92,6 +93,12 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
         return removed;
     }
+
+    // Cove can have one folder under two library paths. The links in it are then the ones in use.
+    private static bool AreTwoFolders(string oldFolder, string entityFolder)
+        => TreeLinkPort.IdentifyFolder(oldFolder) is { } old
+            && TreeLinkPort.IdentifyFolder(entityFolder) is { } current
+            && old != current;
 
     private static HashSet<FileIdentity> LinkedIn(string entityFolder)
         => [.. TreeLinkPort.NamesIn(entityFolder)

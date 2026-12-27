@@ -107,11 +107,20 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Single(LinksIn(host, 1));
     }
 
-    // The folder of the scene under the second spelling is the one its links are in.
-    [Fact]
-    public async Task ALibraryFolderCoveHasTwiceKeepsItsLinks()
+    // The folder of the scene under the second spelling is the one its links are in. A download client can
+    // keep one more link to the file, so the number of links does not show that.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALibraryFolderCoveHasTwiceKeepsItsLinks(bool linkedElsewhereToo)
     {
         await using var host = await SyncedAsync();
+        if (linkedElsewhereToo)
+        {
+            WhisparrSyncHost.LinkAgain(
+                host.LibraryFolder + "/owned/scene.mp4", host.LibraryFolder + "/owned/seeding.mp4");
+        }
+
         host.NameTwice(host.LibraryFolder);
 
         await host.SyncLibraryAsync();
