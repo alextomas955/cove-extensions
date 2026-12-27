@@ -69,7 +69,7 @@ npm test                                           # tests for scripts/
   project. An extension `.csproj` adds no Cove reference and no `Directory.Build.props` of its own.
 - Cove source precedence: `-p:CoveSourceMode=source|none` (or `COVE_SOURCE_MODE`), then
   `-p:CoveRepoRoot` (or `COVE_REPO`), then the `../cove` sibling, then NuGet at `CoveSdkVersion`.
-  Read the result from `UseLocalCoveSource` and `CoveRepoRootResolved`, not from the switch you set.
+  Read the result from `CoveSourceMode` and `CoveRepoRootResolved`, not from the switch you set.
   A build that fell back to NuGet compiles fewer tests and still reports success.
 - Every package version lives in `Directory.Packages.props`. `Cove.Sdk` is the exception. Its
   version is `CoveSdkVersion`, read from the `minCoveVersion` in the `extension.json` beside the

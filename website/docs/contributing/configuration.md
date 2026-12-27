@@ -25,17 +25,16 @@ An extension builds against a local Cove checkout or against the published NuGet
 `Directory.Build.props` chooses, and `Directory.Build.targets` stops the build when it cannot do what
 was chosen.
 
-| Setting              | How to set it                               | What it does                                                                                                                                               |
-| -------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CoveSourceMode`     | `-p:CoveSourceMode=…` or `COVE_SOURCE_MODE` | Forces the choice: `source` or `none`. Any other value is a build error.                                                                                   |
-| `CoveRepoRoot`       | `-p:CoveRepoRoot=…` or `COVE_REPO`          | The root of a Cove checkout, which holds `src/Cove.Data/Cove.Data.csproj`. Setting it selects `source`. A relative path starts from the root of this repo. |
-| `UseLocalCoveSource` | `-p:UseLocalCoveSource=true` or `false`     | An older way to set `CoveSourceMode`. It also reports the result.                                                                                          |
+| Setting          | How to set it                               | What it does                                                                                                                                               |
+| ---------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CoveSourceMode` | `-p:CoveSourceMode=…` or `COVE_SOURCE_MODE` | Forces the choice: `source` or `none`. Any other value is a build error.                                                                                   |
+| `CoveRepoRoot`   | `-p:CoveRepoRoot=…` or `COVE_REPO`          | The root of a Cove checkout, which holds `src/Cove.Data/Cove.Data.csproj`. Setting it selects `source`. A relative path starts from the root of this repo. |
 
 ### Precedence
 
 Highest first:
 
-1. `CoveSourceMode`, then `UseLocalCoveSource`.
+1. `CoveSourceMode`.
 2. `CoveRepoRoot`, which selects `source`.
 3. A checkout at `../cove`, which selects `source`.
 4. Otherwise `none`, the NuGet packages.
@@ -52,12 +51,12 @@ To check without a build:
 
 ```sh
 dotnet msbuild extensions/Renamer/src/Renamer/Renamer.csproj \
-  -getProperty:UseLocalCoveSource \
+  -getProperty:CoveSourceMode \
   -getProperty:CoveRepoRootResolved
 ```
 
-Read `UseLocalCoveSource`, not the setting you changed. It is `true` when the build uses the checkout.
-Name a `.csproj`. The same query on `CoveExtensions.slnx` fails with `MSB1063`.
+`CoveSourceMode` is `source` when the build uses the checkout. Name a `.csproj`. The
+same query on `CoveExtensions.slnx` fails with `MSB1063`.
 
 ### The minimum Cove version
 

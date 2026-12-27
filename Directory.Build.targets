@@ -87,9 +87,8 @@
 
     Absence stays a legitimate state: none is the clean-clone default, and it builds and publishes the
     extension, which is the mode a release uses. A test project that needs Cove's own source says so
-    for itself and refuses this mode by name. What is refused here is a mode that cannot deliver what
-    it names - a mode pinned to source with no checkout behind it, or a location supplied explicitly
-    that resolved to none.
+    for itself and refuses this mode by name. What is refused here is `source` with no checkout behind
+    it.
   -->
   <Target Name="AssertCoveLocation" BeforeTargets="PrepareForBuild">
     <!-- Named separately per mode, because a resolved repo root survives in the property even when the
@@ -105,13 +104,6 @@
 
     <Error Condition="'$(CoveSourceMode)' == 'source' AND !Exists('$(CoveDataProjectPath)')"
            Text="Cove source mode was selected but Cove.Data.csproj is not at '$(CoveDataProjectPath)' (resolved CoveRepoRoot='$(CoveRepoRootResolved)'). Point COVE_REPO or -p:CoveRepoRoot at a Cove checkout, or select mode none. Refusing to fall back, because the fallback would not build the projects this mode was chosen for." />
-
-    <!-- The belt on the precedence in Directory.Build.props: no arm there can reach `none` while a
-         location was supplied explicitly, so this cannot fire today. It is here so that a future edit
-         reintroducing the fall-through is a build error rather than a quietly smaller run. A caller who
-         pinned the mode (or the older UseLocalCoveSource spelling) said `none` on purpose. -->
-    <Error Condition="'$(CoveSourceMode)' == 'none' AND '$(_CoveLocationWasExplicit)' == 'true' AND '$(_CoveModeWasPinned)' != 'true'"
-           Text="A Cove location was supplied explicitly (resolved CoveRepoRoot='$(CoveRepoRootResolved)') but the resolved mode is 'none'. Refusing to fall back to the cove-absent branch, because a location was supplied on purpose and the fallback would not use it." />
 
     <!-- An empty version resolves the newest Cove.Sdk on the feed, so the clean-clone build compiles
          against a host nobody declared and reports success. Nothing else reports it. -->
