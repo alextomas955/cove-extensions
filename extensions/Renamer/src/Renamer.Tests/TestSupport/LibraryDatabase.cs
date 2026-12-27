@@ -12,7 +12,7 @@ namespace Renamer.Tests.TestSupport;
 // A throwaway SQLite-backed Cove database and the services an extension loads against it. Its
 // contexts are scoped, not a shared singleton, because the paths under test open scopes of their
 // own; the connection is what keeps the one in-memory database alive across them. The journal
-// tables come from EnsureCreatedAsync under the run-wide data-extension registration, which is the
+// tables come from Cove's own model under the run-wide data-extension registration, which is the
 // host's own behaviour rather than a fixture-only shortcut. Under SQLite the row-level consequence
 // of getting elevation wrong cannot be reproduced - CoveContext installs its authorization filters
 // only under Npgsql - so the proof available at this tier is the principal at the command, which is
@@ -42,10 +42,8 @@ internal sealed class LibraryDatabase : IAsyncDisposable
     {
         var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync();
-        var library = new LibraryDatabase(conn);
-        await using var seed = library.NewContext();
-        await seed.Database.EnsureCreatedAsync();
-        return library;
+        CoveContextFactory.CreateTables(conn);
+        return new LibraryDatabase(conn);
     }
 
     public DbContext NewContext() =>

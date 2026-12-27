@@ -7,7 +7,7 @@ public sealed class ExtensionManifestFileTests
     [Fact]
     public void Manifest_DeserializesAgainstHostContract_WithCoreIdentity()
     {
-        var manifest = RenamerFixture.Manifest;
+        var manifest = ShippedExtension.Manifest;
 
         Assert.Equal("com.alextomas955.renamer", manifest.Id);
         Assert.Equal("Renamer", manifest.Name);
@@ -21,7 +21,7 @@ public sealed class ExtensionManifestFileTests
     [Fact]
     public void Manifest_DeclaresNoNetworkScraperOrDownloaderPermissions()
     {
-        var manifest = RenamerFixture.Manifest;
+        var manifest = ShippedExtension.Manifest;
 
         // The extension touches files on disk and the DB only - it makes no network calls and runs no
         // scraper/downloader code, so all three runtime-permission buckets the host models are empty.
@@ -34,7 +34,7 @@ public sealed class ExtensionManifestFileTests
     [Fact]
     public void Extension_AnswersItsMetadataFromTheShippedManifest()
     {
-        var manifest = RenamerFixture.Manifest;
+        var manifest = ShippedExtension.Manifest;
         var extension = RenamerFixture.Create();
 
         Assert.Equal(manifest.Id, extension.Id);

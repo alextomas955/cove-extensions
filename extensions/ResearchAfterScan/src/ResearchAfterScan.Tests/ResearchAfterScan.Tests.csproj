@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\ResearchAfterScan\ResearchAfterScan.csproj" />
+    <ProjectReference Include="..\..\..\..\shared\Cove.Extensions.Shared.Testing\Cove.Extensions.Shared.Testing.csproj" />
     <ProjectReference Include="..\..\..\..\shared\Cove.Extensions.Shared.Testing.Cove\Cove.Extensions.Shared.Testing.Cove.csproj" />
   </ItemGroup>
 </Project>

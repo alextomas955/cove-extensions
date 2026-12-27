@@ -50,11 +50,7 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
 
         var keepAlive = CoveContextFactory.CreateConnection(cs);
         await keepAlive.OpenAsync();
-
-        await using (var seed = CoveContextFactory.NewContext(keepAlive))
-        {
-            await seed.Database.EnsureCreatedAsync();
-        }
+        CoveContextFactory.CreateTables(keepAlive);
 
         return new SharedCacheSqlite(keepAlive, cs);
     }

@@ -22,6 +22,9 @@ namespace Cove.Extensions.Shared.Testing;
 /// </summary>
 public static class CoveContextFactory
 {
+    // Building the tables takes far longer than copying them, so they are built once.
+    private static readonly Lazy<SqliteConnection> BuiltTables = new(BuildTables);
+
     /// <summary>
     /// A context over its own in-memory SQLite database, with the relational schema in place - including
     /// the <c>(ParentFolderId, Basename)</c> unique index and real transaction support. The context owns
@@ -29,9 +32,10 @@ public static class CoveContextFactory
     /// </summary>
     public static async Task<DbContext> CreateSqliteContextAsync(IInterceptor? interceptor = null)
     {
-        var db = CreateSqliteContextWithoutSchema(interceptor);
-        await db.Database.EnsureCreatedAsync();
-        return db;
+        var connection = CreateConnection();
+        await connection.OpenAsync();
+        CreateTables(connection);
+        return NewContext(connection, interceptor: interceptor, contextOwnsConnection: true);
     }
 
     /// <summary>
@@ -39,11 +43,11 @@ public static class CoveContextFactory
     /// whose subject is a schema-creating statement: a context that already carries every table cannot
     /// tell a statement that creates one from a statement that does nothing.
     /// </summary>
-    public static DbContext CreateSqliteContextWithoutSchema(IInterceptor? interceptor = null)
+    public static DbContext CreateSqliteContextWithoutSchema()
     {
         var connection = CreateConnection();
         connection.Open();
-        return NewContext(connection, interceptor: interceptor, contextOwnsConnection: true);
+        return NewContext(connection, contextOwnsConnection: true);
     }
 
     /// <summary>
@@ -63,7 +67,20 @@ public static class CoveContextFactory
         IInterceptor? interceptor = null,
         bool contextOwnsConnection = false)
     {
-        var options = new DbContextOptionsBuilder<CoveContext>()
+        var options = new DbContextOptionsBuilder<CoveContext>();
+        options.UseCoveSqlite(connection, contextOwnsConnection);
+        if (interceptor is not null)
+        {
+            options.AddInterceptors(interceptor);
+        }
+
+        return new CoveContext(options.Options, principalAccessor);
+    }
+
+    /// <summary>The options that every context over SQLite needs, however a test builds its own.</summary>
+    public static DbContextOptionsBuilder UseCoveSqlite(
+        this DbContextOptionsBuilder options, DbConnection connection, bool contextOwnsConnection = false)
+        => options
             .UseSqlite(connection, contextOwnsConnection)
             // Production's own cache-key factory, from Cove.Data's AddCoveData. EF's default key ignores
             // CoveContext.ModelGeneration, so whichever context is built first in the process pins the
@@ -71,12 +88,20 @@ public static class CoveContextFactory
             // types missing from a model that is never rebuilt. The failure is a "cannot create a DbSet
             // for X" that depends on test order. Keyed on the generation, a registration rebuilds.
             .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
-        if (interceptor is not null)
-        {
-            options.AddInterceptors(interceptor);
-        }
 
-        return new CoveContext(options.Options, principalAccessor);
+    /// <summary>
+    /// Puts Cove's tables in the database of <paramref name="connection"/>, which is open and empty.
+    /// </summary>
+    /// <remarks>
+    /// Every database of a run gets the same tables, so a data extension is registered with
+    /// <c>CoveContext</c> before the first of them.
+    /// </remarks>
+    public static void CreateTables(SqliteConnection connection)
+    {
+        lock (BuiltTables)
+        {
+            BuiltTables.Value.BackupDatabase(connection);
+        }
     }
 
     /// <summary>
@@ -91,6 +116,15 @@ public static class CoveContextFactory
             "num_nonnulls",
             (object?[] args) => args.Count(arg => arg is not null and not DBNull),
             isDeterministic: true);
+        return connection;
+    }
+
+    private static SqliteConnection BuildTables()
+    {
+        var connection = CreateConnection();
+        connection.Open();
+        using var db = NewContext(connection);
+        db.Database.EnsureCreated();
         return connection;
     }
 }

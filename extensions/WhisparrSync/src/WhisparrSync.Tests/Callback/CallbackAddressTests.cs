@@ -14,7 +14,7 @@ public sealed class CallbackAddressTests
     // no route this extension mounts.
     [Fact]
     public void TheIdTheseTestsUseIsTheOneTheExtensionShips()
-        => Assert.Equal(ExtensionId, WhisparrSyncFixture.Manifest.Id);
+        => Assert.Equal(ExtensionId, ShippedExtension.Manifest.Id);
 
     [Theory]
     [InlineData("http://cove:5073", "http://cove:5073")]

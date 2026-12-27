@@ -93,7 +93,7 @@ public sealed class OptionsEndpointTests
 
         using var document = JsonDocument.Parse(
             await File.ReadAllTextAsync(
-                ExtensionOpenApiDocumentTests.CommittedDocumentPath(RenamerFixture.Manifest.Id)));
+                ExtensionOpenApiDocumentTests.CommittedDocumentPath(ShippedExtension.Manifest.Id)));
         var declared = document.RootElement
             .GetProperty("components").GetProperty("schemas").GetProperty(nameof(RenamerOptions))
             .GetProperty("properties")
