@@ -3,9 +3,8 @@ using Cove.Core.Auth;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// A settable <see cref="ICurrentPrincipalAccessor"/> fake, so a test can hand a handler a principal
-/// that has or lacks a permission key without a request pipeline. Cove's own check of what a route
-/// declares does not run here, so such a test drives only what the handler checks itself.
+/// Cove's own check of a route's declared permission does not run in a test that uses this. Only the checks
+/// in the handler do.
 /// </summary>
 public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
 {
@@ -13,10 +12,6 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
 
     public void Set(CovePrincipal? principal) => Current = principal;
 
-    /// <summary>
-    /// An accessor whose <see cref="Current"/> is a User principal granted exactly the given permission
-    /// keys and no roles.
-    /// </summary>
     public static FakePrincipalAccessor WithPermissions(params string[] permissions)
     {
         var accessor = new FakePrincipalAccessor();
@@ -31,7 +26,7 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
         return accessor;
     }
 
-    /// <summary>An accessor whose <see cref="Current"/> is the anonymous principal (no permissions) - the deny path.</summary>
+    /// <summary>The anonymous principal, which holds no permission.</summary>
     public static FakePrincipalAccessor None()
     {
         var accessor = new FakePrincipalAccessor();
@@ -39,9 +34,6 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
         return accessor;
     }
 
-    /// <summary>
-    /// An accessor whose <see cref="Current"/> is null - the no-principal arm of the permission gate,
-    /// distinct from <see cref="None"/>'s non-null anonymous principal.
-    /// </summary>
+    /// <summary>No principal at all.</summary>
     public static FakePrincipalAccessor NullPrincipal() => new();
 }

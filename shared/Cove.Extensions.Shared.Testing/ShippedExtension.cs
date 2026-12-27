@@ -4,17 +4,13 @@ using Cove.Plugins;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// Builds an extension the way Cove does: the instance first, then the shipped <c>extension.json</c>.
+/// Builds an extension as Cove does: the object first, then its <c>extension.json</c>. Without the manifest
+/// its id is null and its routes get the wrong prefix.
 /// </summary>
-/// <remarks>
-/// An extension declares no metadata in code. An instance without its manifest has a null id and mounts
-/// its routes under the wrong prefix.
-/// </remarks>
 public static class ShippedExtension
 {
     private const string ManifestFileName = "extension.json";
 
-    // As Cove binds it: camelCase in the file, PascalCase on the properties.
     private static readonly JsonSerializerOptions ManifestJsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -22,7 +18,6 @@ public static class ShippedExtension
 
     private static readonly Lazy<ExtensionManifestFile> SharedManifest = new(LoadManifest);
 
-    /// <summary>The manifest beside the test assembly, which is the one the extension ships.</summary>
     public static ExtensionManifestFile Manifest => SharedManifest.Value;
 
     public static TExtension Create<TExtension>()

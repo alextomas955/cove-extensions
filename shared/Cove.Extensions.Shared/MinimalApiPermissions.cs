@@ -2,23 +2,15 @@ using Cove.Core.Auth;
 
 namespace Cove.Extensions.Shared;
 
-/// <summary>The check a handler makes for a permission its route cannot declare.</summary>
+/// <summary>The check for a permission a route cannot declare.</summary>
 /// <remarks>
-/// A route declares its requirement with the SDK's <c>RequireCovePermission</c>, and Cove refuses the
-/// request before the handler runs, so a handler does not repeat it. The declaration is fixed at
-/// registration. It cannot name a permission chosen from the request body or from stored data, such as
-/// the read permission for the kind a caller posted, and only that is checked here.
-/// <para>
-/// The <see cref="ForbiddenProblem"/> return arm also publishes the schema of this refusal in the emitted
-/// wire document. Cove's own denial body is a different shape.
-/// </para>
+/// Cove enforces what a route declares with <c>RequireCovePermission</c> before the handler runs, so a
+/// handler does not repeat it. Check here only a permission that depends on the request body or on stored
+/// data.
 /// </remarks>
 public static class MinimalApiPermissions
 {
-    /// <summary>
-    /// Returns a <c>403 FORBIDDEN</c> result when the principal is null or lacks
-    /// <paramref name="permission"/>, otherwise <c>null</c> (proceed).
-    /// </summary>
+    /// <summary>The refusal, or null when the caller has <paramref name="permission"/>.</summary>
     public static ForbiddenProblem? Forbidden(ICurrentPrincipalAccessor principal, string permission)
         => principal.Current is null || !principal.Current.Has(permission)
             ? new ForbiddenProblem()

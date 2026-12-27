@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <!-- Pinned above the version the package above resolves. Directory.Packages.props says why. -->
     <PackageReference Include="Microsoft.OpenApi" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <!-- xUnit v3 without its runner. The xunit.v3 package refuses to build anything but an executable. -->

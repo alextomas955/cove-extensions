@@ -8,8 +8,7 @@ public sealed class ExtensionOptionsStoreTests
 {
     private static readonly JsonSerializerOptions Json = new();
 
-    // A factory value that differs from the model's own initializers, so a result that came from the
-    // factory is distinguishable from one a deserializer built.
+    // Differs from the model's own initial values, so a result shows where it came from.
     private static ToyOptions FromFactory() => new() { Name = "from-factory" };
 
     private static ExtensionOptionsStore<ToyOptions> Store(
@@ -77,7 +76,6 @@ public sealed class ExtensionOptionsStoreTests
 
         Assert.Equal(Canonical(FromFactory()), Canonical(loaded));
 
-        // The warning is the only sign that stored settings were discarded rather than never written.
         var entry = Assert.Single(log.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.IsType<JsonException>(entry.Error, exactMatch: false);
@@ -86,8 +84,6 @@ public sealed class ExtensionOptionsStoreTests
     [Fact]
     public async Task LoadAsync_NonNullableMembersStoredAsNull_TakeTheFactoryDefault_AndTheRestStaysAsStored()
     {
-        // A property initializer runs only for an absent key, so an explicit null binds to null and the
-        // member contradicts its own non-nullable declaration.
         var fake = await Holding("""{"Name":null,"Items":null,"Nested":null,"Count":5}""");
 
         var loaded = await Store(fake).LoadAsync();
@@ -112,8 +108,6 @@ public sealed class ExtensionOptionsStoreTests
     [Fact]
     public async Task LoadAsync_NullableMemberStoredAsNull_StaysNull()
     {
-        // The restore is keyed on the declared nullability rather than on whether a default exists, so
-        // a member whose null is a real state keeps it rather than gaining a value the user cleared.
         var fake = await Holding("""{"Note":null}""");
 
         var loaded = await Store(fake).LoadAsync();
@@ -124,8 +118,7 @@ public sealed class ExtensionOptionsStoreTests
     [Fact]
     public async Task LoadAsync_Normalize_SeesTheRestoredMembers()
     {
-        // A normalizer that dereferences a member would throw on the raw bind, so it has to run after
-        // the restore.
+        // Throws on a null list, so it must run after the restore.
         var fake = await Holding("""{"Items":null}""");
 
         var loaded = await Store(fake, normalize: o => o with { Count = o.Items.Count }).LoadAsync();
@@ -143,9 +136,6 @@ public sealed class ExtensionOptionsStoreTests
         return fake;
     }
 
-    // An element has no counterpart in the defaults, so it is dropped rather than replaced. Left in, it
-    // reaches a consumer as a NullReferenceException, which LoadAsync does not catch - the failure then
-    // surfaces wherever the collection is read rather than where the blob was loaded.
     [Fact]
     public async Task LoadAsync_ANullInsideACollectionTheModelDeclaresNonNull_IsDropped()
     {
@@ -159,7 +149,6 @@ public sealed class ExtensionOptionsStoreTests
         Assert.Equal(["kept"], loaded.Map.Keys);
     }
 
-    // The same criterion the members use: a null the model allows is a state, not damage.
     [Fact]
     public async Task LoadAsync_ANullInsideACollectionTheModelAllows_IsKept()
     {
@@ -171,9 +160,7 @@ public sealed class ExtensionOptionsStoreTests
         Assert.Null(loaded.OptionalRules[0]);
     }
 
-    // What the repair buys over letting the serializer refuse the blob: one unusable member costs that
-    // member, not the whole configuration. RespectNullableAnnotations would raise a JsonException here,
-    // which LoadAsync answers with defaults - every other setting the user chose would go with it.
+    // RespectNullableAnnotations would refuse the whole value here, and every setting would be lost.
     [Fact]
     public async Task LoadAsync_OneUnusableMember_CostsThatMemberAndNotTheRest()
     {

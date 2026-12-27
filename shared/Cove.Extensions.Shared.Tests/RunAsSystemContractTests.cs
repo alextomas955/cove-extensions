@@ -63,17 +63,12 @@ public sealed class RunAsSystemContractTests
         Assert.Equal("the body failed", thrown.Message);
         Assert.Equal(PrincipalKind.System, seenInside);
 
-        // The restore is the finally's contract and not a courtesy of the happy path: without it a caller
-        // whose body failed keeps an elevated principal for the remainder of its own scope.
         Assert.Same(caller, accessor.Current);
     }
 
     [Fact]
     public async Task APriorPrincipalThatWasAbsent_ComesBackAbsent_AndNotAsADefault()
     {
-        // The queued condition at this tier: nothing was set, so nothing is what has to come back.
-        // Restoring Anonymous, or leaving System in place, would each be a different bug wearing the
-        // same green - which is why the assertion names null rather than any principal at all.
         var accessor = new FakePrincipalAccessor();
 
         PrincipalKind? seenInside = null;
@@ -94,8 +89,6 @@ public sealed class RunAsSystemContractTests
     {
         bool ran = false;
 
-        // Nothing to observe from inside, because there is no accessor to observe - so what this case
-        // records instead is that the body ran at all, which a silently swallowed body would break.
         int returned = await RunAsSystem.RunAsSystemAsync(
             new ServiceCollection().BuildServiceProvider(),
             () =>
@@ -108,11 +101,8 @@ public sealed class RunAsSystemContractTests
         Assert.Equal(11, returned);
     }
 
-    // A present caller principal: a user holding no permissions. Present rather than absent so the
-    // restore assertions have an instance to name - the absent prior value is its own case above.
     private static FakePrincipalAccessor Caller() => FakePrincipalAccessor.WithPermissions();
 
-    // A provider whose only registration is accessor.
     private static ServiceProvider ProviderWith(ICurrentPrincipalAccessor accessor) =>
         new ServiceCollection().AddSingleton(accessor).BuildServiceProvider();
 }

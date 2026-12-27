@@ -3650,14 +3650,14 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A stable SCREAMING_SNAKE token: `UNAUTHORIZED` or `FORBIDDEN`."
+            "description": "`UNAUTHORIZED` or `FORBIDDEN`."
           },
           "message": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Written with `UNAUTHORIZED`. Absent from a permission refusal."
+            "description": "Written with `UNAUTHORIZED`."
           },
           "missing": {
             "type": [
@@ -3670,7 +3670,7 @@
             "description": "The permissions the caller holds none of. Written with `FORBIDDEN`."
           }
         },
-        "description": "The body Cove's own extension-endpoint authorization middleware writes when it refuses a request\nbefore the extension's handler runs."
+        "description": "The body Cove writes when it refuses a request before the extension's handler runs."
       },
       "EntityMonitoringView": {
         "required": [

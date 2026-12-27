@@ -21,8 +21,6 @@ public sealed class EntityAuthorizationTests
                       (Permission, Kind, 2), (Permission, Kind, 1)], authz.Asked);
     }
 
-    // The wildcard grant is read literally. A helper that expanded it would answer true for a caller
-    // whose grant is narrower than the whole library, which drops the per-entity decision.
     [Fact]
     public async Task APrincipalHoldingTheWildcardGetsTheWholeInputWithNoAuthorizationCall()
     {

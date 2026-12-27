@@ -35,8 +35,6 @@ public sealed class MinimalApiPermissionsTests
         Assert.NotNull(MinimalApiPermissions.Forbidden(accessor, Required));
     }
 
-    // The refusal is the extension's own 403 body rather than a bare status, because the route's
-    // emitted document declares that shape and a generated client parses against it.
     [Fact]
     public void TheRefusal_IsTheExtensionsOwnForbiddenProblem()
     {

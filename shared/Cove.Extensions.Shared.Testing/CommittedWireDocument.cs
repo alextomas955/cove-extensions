@@ -4,10 +4,7 @@ using System.Text.Json;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>What an extension's committed wire document says each route answers.</summary>
-/// <remarks>
-/// The committed file and not a fresh emit. A fresh emit agrees with the registrations by construction,
-/// and the TypeScript types are generated from the file.
-/// </remarks>
+/// <remarks>Reads the committed file, because the TypeScript types are generated from it.</remarks>
 public sealed class CommittedWireDocument
 {
     private readonly JsonElement _paths;
@@ -21,10 +18,7 @@ public sealed class CommittedWireDocument
         return new CommittedWireDocument(document.RootElement.GetProperty("paths").Clone());
     }
 
-    /// <summary>
-    /// Null where the document declares the status and the media type of <paramref name="answer"/> for
-    /// the route, else what it is missing.
-    /// </summary>
+    /// <summary>What the document lacks for <paramref name="answer"/>, or null when it describes it.</summary>
     public async Task<string?> ExplainAsync(string method, string pattern, HttpResponseMessage answer)
     {
         if (!_paths.TryGetProperty(pattern, out var path)
