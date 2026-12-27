@@ -14,12 +14,12 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Missing;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Missing;
+namespace WhisparrSync.Monitoring;
 
 /// <summary>The route that adds one studio or performer from its Missing tab.</summary>
 internal sealed class MissingTrackEndpoints(

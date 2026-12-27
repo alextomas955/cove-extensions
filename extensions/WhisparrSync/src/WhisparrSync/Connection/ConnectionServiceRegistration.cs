@@ -16,6 +16,7 @@ internal static class ConnectionServiceRegistration
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<WhisparrTargets>();
+        services.AddScoped<HeldEntityReader>();
 
         // Held per scope, a locked metadata source would be asked for again on every request.
         services.AddSingleton<MetadataSourcePort>();

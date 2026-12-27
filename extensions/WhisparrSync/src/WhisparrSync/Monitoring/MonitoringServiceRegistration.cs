@@ -7,9 +7,9 @@ internal static class MonitoringServiceRegistration
 {
     internal static IServiceCollection AddMonitoring(this IServiceCollection services)
     {
-        services.AddScoped<HeldEntityReader>();
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<MonitoringEndpoints>();
+        services.AddScoped<MissingTrackEndpoints>();
         services.AddScoped<BulkVerbs>();
         services.AddScoped<BulkLinking>();
         services.AddScoped<MonitoringBulkJob>();

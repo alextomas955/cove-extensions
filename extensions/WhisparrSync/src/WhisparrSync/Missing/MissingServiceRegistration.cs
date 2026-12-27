@@ -15,7 +15,6 @@ internal static class MissingServiceRegistration
         services.AddScoped<MissingSetReader>();
         services.AddScoped<MissingPagePlanner>();
         services.AddScoped<MissingEndpoints>();
-        services.AddScoped<MissingTrackEndpoints>();
         services.AddScoped<MissingBulkEndpoints>();
         services.AddScoped<MissingCardEndpoints>();
         services.AddScoped<HeldSceneRows>();

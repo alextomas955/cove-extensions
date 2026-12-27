@@ -1,10 +1,9 @@
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Monitoring;
+namespace WhisparrSync.Connection;
 
 /// <summary>A studio or performer the instance holds, and the id the instance gives it.</summary>
 internal sealed record HeldEntity(int EntityId, EntityOnInstance State);

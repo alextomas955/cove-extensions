@@ -3,7 +3,6 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 

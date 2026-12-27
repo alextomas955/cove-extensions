@@ -1,9 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Tests.Missing;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Missing;
+namespace WhisparrSync.Tests.Monitoring;
 
 // Adding a studio or performer from its Missing tab, so that Whisparr lists its scenes. The three ways
 // are told apart by what Whisparr then has.
