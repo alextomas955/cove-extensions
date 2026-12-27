@@ -1,20 +1,17 @@
-// A module of its own because fixtures.mjs imports harness.mjs, and both need the client.
-
 /**
- * A `{get,post,put,delete}` JSON client over one Cove instance.
- *
- * It never throws on an HTTP status. Only a transport failure or an abort through `signal` rejects.
+ * A JSON client over one Cove instance. It never throws on an HTTP status, only on a transport
+ * failure or an abort through `signal`.
  *
  * `baseUrl` and `token` accept a value or a getter. A restart replaces the token and can change the
- * port, so a client that outlives one takes `() => harness.baseUrl` and `() => harness.token`.
+ * port, so a client that outlives one takes getters.
  *
- * Every body is JSON-encoded, also one that is already a JSON string. The extension data store expects
- * that second encoding.
+ * Every body is JSON-encoded, also one that is already a JSON string, because the extension data
+ * store expects that second encoding.
  *
  * `headers` go on every request and win over the client's own.
  *
- * The answer carries `contentType` because a status alone does not show that a route exists: an app
- * with a single-page frontend answers an unknown path with its index and a 200.
+ * The answer carries `contentType` because an app with a single-page frontend answers an unknown
+ * path with its index and a 200.
  *
  * @param {string|(() => string)} baseUrl
  * @param {string|undefined|(() => string|undefined)} [token]
@@ -56,7 +53,6 @@ export function createApiClient(baseUrl, token, { headers } = {}) {
   }
 
   return {
-    /** Re-resolved on every read, so it follows a port a restart republished. */
     get baseUrl() {
       return resolveBase();
     },

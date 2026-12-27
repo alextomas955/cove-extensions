@@ -1,4 +1,3 @@
-// This extension's jobs: starting one, and following one to its end.
 import { expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
@@ -9,8 +8,8 @@ const LIBRARY_RUN_BUDGET_MS = 240_000;
 const SETTLED_JOB_STATES = ["completed", "failed", "cancelled"];
 
 /**
- * Follows one enqueued run through the extension's own status route until it settles, and insists
- * it ended as `ends` names: "completed", "failed" or "cancelled".
+ * Follows one run through the extension's own status route until it ends. Fails unless it ended as
+ * `ends` names: "completed", "failed" or "cancelled".
  */
 export async function followJob(
   api,
@@ -34,7 +33,6 @@ export async function followJob(
   return value;
 }
 
-/** Starts Link my files on one studio and follows it to a completed state. */
 export async function linkMyFiles(api, studio, label) {
   const started = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/link-files`));
   expect(
@@ -44,7 +42,6 @@ export async function linkMyFiles(api, studio, label) {
   return await followJob(api, started.json.jobId, label);
 }
 
-/** Starts the library run over the whole library and follows it to a completed state. */
 export async function runLibrary(api, label) {
   const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
   expect(

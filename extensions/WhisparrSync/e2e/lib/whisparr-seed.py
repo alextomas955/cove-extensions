@@ -13,7 +13,6 @@ import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 
-# Where the image keeps its catalogue.
 DATABASE = "/config/whisparr5.db"
 
 # Below, the columns each table declares NOT NULL with no default. A column added by a later build
@@ -46,8 +45,8 @@ SCENE_METADATA_REQUIRED = {
     "ItemType": 1,
 }
 
-# The integers written into History.EventType, which are sparse. What each one renders as is read back
-# through the app's API, because the order of its published enum does not give it.
+# The integers written into History.EventType. The order of the app's published enum does not give
+# their names, so those are read back through its API.
 EVENT_TYPES = [1, 3]
 
 # The stored shape, where `quality` is a quality definition's id. The API answers with an object there,
@@ -146,7 +145,7 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
     metadata = {
         **SCENE_METADATA_REQUIRED,
         "ForeignId": foreign_id,
-        # The per-scene route the extension reads by narrows on this column.
+        # Answered as the scene's `stashId`. A read by `stashId` matches ForeignId.
         "StashId": foreign_id,
         "Title": scene["title"],
         "CleanTitle": clean(scene["title"]),
@@ -163,8 +162,7 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
         metadata["PerformerNames"] = json.dumps([p["name"] for p in performers])
     if release_date := scene.get("releaseDate"):
         metadata["ReleaseDate"] = release_date
-        # With this one null the instance fails to build its import notification, and completes the
-        # import without sending it.
+        # The instance's release search fails when this one is null.
         metadata["ReleaseDateUtc"] = f"{release_date} 00:00:00"
         metadata["Year"] = int(release_date[:4])
 

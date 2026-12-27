@@ -1,4 +1,4 @@
-// The server the provider stub runs inside its container, with the captured page beside it.
+// The server that provider-stub.mjs runs in its container, with the captured page beside it.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 

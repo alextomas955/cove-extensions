@@ -1,10 +1,5 @@
-// The state a Whisparr instance must hold before anything can be asked of it, written into its own
-// database: import history, which no route creates, and catalogue entities, whose add route calls the
-// vendor's metadata service.
-//
-// The seeder is a committed file copied in. A script assembled in a shell heredoc carries CRLF into
-// every path it handles. The copy creates /opt/harness root-owned, so no other user in the container
-// can put a file where it is about to be run from.
+// Writes state into a Whisparr's own database: import history, which no route creates, and
+// catalogue entries, whose add route calls the vendor's metadata service.
 import { join } from "node:path";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
@@ -12,8 +7,7 @@ import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed.py");
 const SEEDER_TARGET = "/opt/harness/whisparr-seed.py";
 
-// How each seeded kind is read back, addressed the way the extension itself addresses it. A scene's
-// answer is a list of zero rows or one.
+// The routes the extension reads. A scene's answer is a list of zero rows or one.
 const ENTITY_READ_BACK = {
   studio: (foreignId) => `/api/v5/studio/${encodeURIComponent(foreignId)}`,
   performer: (foreignId) => `/api/v5/performer/${encodeURIComponent(foreignId)}`,
@@ -22,33 +16,26 @@ const ENTITY_READ_BACK = {
 
 const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
 
-// Enough rows to span every event type the seeder writes.
+// At least one row for each event type the seeder writes.
 const DEFAULT_HISTORY_ROWS = 3;
 
-// A write made from outside the app is not read-your-writes through its API: the reader answers an
-// empty page for a short while after the rows are committed and visible to SQL.
+// The API answers an empty page for a short while after a write from outside the app.
 const READ_BACK_TIMEOUT_MS = 30_000;
 
 /**
- * Writes `count` rows of import history into the instance's own database and reads them back through
- * its history API. Returns the integer-to-name rendering of every event type written.
+ * Writes `count` rows of import history and waits until the history API reports them. Returns the
+ * name the instance gives each event type number. The API drops a history row whose library row is
+ * missing, with no error.
  *
- * The read-back is needed because the history reader inner-joins to the parent library row and drops
- * a history row whose parent is missing, with no error.
+ * `data` holds one payload per row from the newest down, written to the row's `Data` column, where
+ * a reported path lives.
  *
- * `data` gives the rows a payload: one entry per row from the newest down, each an object of string
- * values written into that row's `Data` column, which is where a reported path lives. Without it
- * every row carries an empty object.
+ * `eventTypes` are the stored numbers to cycle over the rows. The rows are dated a minute apart, so
+ * a caller that needs one kind to be the newest names that kind alone.
  *
- * `eventTypes` names the stored EventType integers to cycle over the rows, and defaults to the pair
- * the seeder declares. The rows descend a minute apart, so a caller that needs a row of one kind to
- * be the newest names that kind alone.
+ * `minutesAgo` dates the newest row that many minutes before now.
  *
- * `minutesAgo` dates the newest row that many minutes before now, for a row older than something
- * the test did first. Without it the newest row is dated now.
- *
- * `expectedTotal` is what the read-back waits for the instance to report, and defaults to `count`. A
- * second seed against an instance that already has a past must pass the running total.
+ * `expectedTotal` is the total to wait for. A second seed must pass the running total.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          count?: number, data?: (Record<string,string>|null)[], eventTypes?: number[],
@@ -92,11 +79,7 @@ export async function seedHistory({
 }
 
 /**
- * Writes one studio, performer or scene into the instance's own database, and answers with it as
- * the instance's API then projects it.
- *
- * A row the app will not project is indistinguishable from one that was never written, so the row is
- * read back and its absence throws.
+ * Writes one studio, performer or scene. Throws when the instance's API does not report it.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
@@ -126,9 +109,8 @@ export async function seedEntity({ container, api, kind, rootFolderPath, ...enti
 }
 
 /**
- * Writes several scenes into the instance's database in a single run, without reading them back.
- * One {@link seedEntity} per scene pays a file copy and a process start for each, which is too slow
- * for a catalogue worth paging through.
+ * Writes several scenes in one run, without reading them back. One {@link seedEntity} per scene is
+ * too slow for a catalogue worth paging through.
  *
  * @param {{container: object, api: {get: Function},
  *          scenes: {foreignId: string, title: string,
@@ -153,7 +135,7 @@ async function seedCatalogue(container, api, rootFolderPath, rows) {
   await runSeeder(container, { qualityProfileId, rootFolderPath, ...rows });
 }
 
-/** Runs the seeder over one document and answers with the history rows it wrote. */
+/** Answers with the history rows the seeder wrote. */
 async function runSeeder(container, document) {
   await container.copyFilesToContainer([
     { source: SEEDER_SOURCE, target: SEEDER_TARGET, mode: 0o644 },
@@ -170,10 +152,7 @@ async function runSeeder(container, document) {
   return JSON.parse(result.output);
 }
 
-/**
- * The first quality profile the instance offers, polled because a freshly started instance answers
- * this route before it has finished writing its own defaults.
- */
+/** Polled, because a new instance answers this route before it has written its default profiles. */
 async function firstQualityProfileId(api) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
@@ -193,8 +172,8 @@ async function firstQualityProfileId(api) {
 }
 
 /**
- * The integer-to-name rendering the instance itself produced, correlated by source title. The stored
- * integers are sparse, so a map read off the published enum would be wrong.
+ * The names come from the instance, because the stored numbers are sparse and do not follow the
+ * order of its published enum.
  */
 function renderedEventTypes(written, records) {
   const byTitle = new Map(records.map((record) => [record.sourceTitle, record.eventType]));

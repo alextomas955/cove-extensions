@@ -1,4 +1,3 @@
-// Finds an extension's id, route and build output through extensions/catalog.json.
 import { join } from "node:path";
 import { PUBLISH_SEGMENTS } from "../../../scripts/publish-extensions.mjs";
 import { readCatalog } from "../../../scripts/repo-files.mjs";

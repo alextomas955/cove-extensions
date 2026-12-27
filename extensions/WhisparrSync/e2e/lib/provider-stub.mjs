@@ -1,18 +1,17 @@
 // A stand-in for the metadata service, which no runner holds a key for. It answers the size of a
-// studio's catalogue and one scene lookup, both from a page a real instance of the service answered.
-// It also answers the scene that Whisparr looks up when it adds one.
+// studio's catalogue and one scene lookup from a captured page, and the scene that Whisparr looks
+// up when it adds one.
 //
 // The extension reads whichever of Cove's metadata servers shares a registrable domain with the
-// identity an entity carries, so a container answering to the service's own name is that server.
+// identity an entity carries, so the container answers to the service's own name.
 import { join } from "node:path";
 
 import { startNodeStub } from "@cove-extensions/e2e/stub-container";
 
-/** The name the service answers to, which this container also takes on the network. */
 const STASHDB_HOST = "stashdb.org";
 const PORT = 80;
 
-// A name of its own, because a harness Whisparr cannot reach the service's name.
+// A name of its own, because whisparr-fixture.mjs makes the service's name unreachable in Whisparr.
 const WHISPARR_METADATA_HOST = "whisparr-metadata";
 
 const SERVER_SOURCE = join(import.meta.dirname, "provider-stub-server.mjs");
@@ -34,7 +33,6 @@ export const STASHDB_STUB_SERVER = {
 /** The address a Whisparr on the stub's network reads its scenes from. */
 export const WHISPARR_METADATA_URL = `http://${WHISPARR_METADATA_HOST}/whisparr/{route}`;
 
-/** Starts the stub on `networkName`, under the service's own name and the one Whisparr reads. */
 export async function startProviderStub({ networkName }) {
   return await startNodeStub({
     network: networkName,

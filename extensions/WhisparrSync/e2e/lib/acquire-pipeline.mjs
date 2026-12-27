@@ -1,5 +1,5 @@
-// Wires an indexer and a download client into a running Whisparr, relaxes the gates that would refuse
-// a hermetic fixture, seeds the catalogue entry a grab lands on, and grabs a release for it.
+// Connects an indexer and a download client to a running Whisparr, and downloads a scene through
+// them.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { WHISPARR_ROOT } from "./contract.mjs";
@@ -8,7 +8,7 @@ import { startQBittorrent } from "./qbittorrent-container.mjs";
 import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-instance.mjs";
 
-/** Posts a configuration built from the instance's own schema, filling the named fields. */
+/** Adds a configuration built from the instance's own schema, with the named fields filled. */
 async function addFromSchema(whisparrApi, resource, implementation, overrides, fieldValues) {
   const schemas = await whisparrApi.get(`/api/v5/${resource}/schema`);
   const schema = (schemas.json ?? []).find((one) => one.implementation === implementation);
@@ -35,14 +35,13 @@ async function addFromSchema(whisparrApi, resource, implementation, overrides, f
 const QUALITY_DEFINITION_ROUTE = "/api/v5/qualitydefinition";
 
 /**
- * Relaxes the gates that refuse a tiny fixture.
+ * Lets Whisparr accept a small fixture file.
  *
- * The size gate reads an unknown runtime as a feature-length one and expects gigabytes, so every
- * quality's floor goes to zero and its ceiling is lifted. Sample detection reads a near-zero runtime
- * as a sample and holds the import; storing no media info leaves it no runtime to judge.
+ * The size check reads an unknown runtime as that of a feature film, so each quality's minimum goes
+ * to zero and its maximum is removed.
  *
- * Linux refuses a hard link to a file the linking user neither owns nor may write, so the instance
- * is told to leave what it imports writable.
+ * Linux refuses a hard link to a file that the linking user neither owns nor may write, so Whisparr
+ * leaves what it imports writable.
  */
 async function relaxQualityGates(whisparrApi) {
   await changeMediaManagement(whisparrApi, {
@@ -73,11 +72,9 @@ async function relaxQualityGates(whisparrApi) {
   }
 }
 
-/** Adds the Torznab indexer and the qBittorrent download client, and relaxes the quality gates. */
 async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
-  // The schema's default for enableInteractiveSearch is false, and an interactive search then reports
-  // no active indexers. The categories match the caps mapping the stub publishes, or the release is
-  // dropped.
+  // The schema turns interactive search off by default. The categories match the ones the stub
+  // declares, or Whisparr drops the release.
   await addFromSchema(
     whisparrApi,
     "indexer",
@@ -118,11 +115,11 @@ async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
 const SITE_FOREIGN_ID = SCENE_SITE.toLowerCase().replaceAll(" ", "");
 
 /**
- * Seeds the studio the indexer stub answers for.
+ * Seeds the studio the indexer stub answers for. The instance searches for a scene by its studio
+ * and date, and asks no indexer when it holds no studio under that title.
  *
- * The instance searches for a scene by its site and its date. With either one missing, or with no
- * studio held under the site's title, it asks no indexer and the search answers an empty list. The
- * studio goes before any scene of it, because the instance caches its studio titles once read.
+ * Call it before any scene of the studio is seeded, because the instance caches its studio titles
+ * once read.
  */
 async function seedSite(whisparr) {
   await whisparr.seedEntity({ kind: "studio", foreignId: SITE_FOREIGN_ID, title: SCENE_SITE });
@@ -140,8 +137,10 @@ export async function seedSiteScene(whisparr, scene) {
 }
 
 /**
- * Gives an instance that mounts the library's volume at `dataMount` an indexer and a download client,
- * and the studio the indexer answers for. Answers with the indexer. `cleanup` takes each container's
+ * Connects an indexer and a download client to `whisparr`, and seeds the studio the indexer answers
+ * for. Answers with the indexer.
+ *
+ * `dataMount` is where the instance mounts the library's volume. `cleanup` takes each container's
  * stop.
  */
 export async function startDownloads({
@@ -151,7 +150,8 @@ export async function startDownloads({
   dataMount = WHISPARR_ROOT,
 }) {
   const networkName = isolatedCove.container.getNetworkNames()[0];
-  // Hidden from Cove's scan, because the library's volume is the only one the two products share.
+  // A hidden folder, which Cove's scan skips. The library's volume is the only one both products
+  // mount.
   const downloadDir = `${dataMount}/.downloads`;
   await whisparr.container.exec(["mkdir", "-p", downloadDir], { user: "root" });
   await whisparr.container.exec(["chown", WHISPARR_APP_USER, downloadDir], { user: "root" });

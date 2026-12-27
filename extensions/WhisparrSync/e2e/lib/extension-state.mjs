@@ -10,15 +10,15 @@ import {
 } from "./contract.mjs";
 
 /**
- * The extension's stored options blob, parsed, or null while the route is not answering: re-enabling
- * the extension republishes its endpoints a moment after the request that asked for it returns.
+ * The stored options, or null while the route does not answer. An enabled extension's routes return
+ * a moment after the request that enabled it.
  */
 export async function readOptions(api) {
   const data = await api.get(DATA_ROUTE);
   return data.status === 200 ? JSON.parse(data.json?.[OPTIONS_KEY] ?? "{}") : null;
 }
 
-/** The stored options blob, insisting the route answers. */
+/** The stored options. Fails when the route does not answer. */
 export async function storedOptions(api) {
   const options = await readOptions(api);
   expect(
@@ -33,22 +33,23 @@ const REFUSALS = "ImportRefusals";
 const INSTANCE_SETTINGS = "InstanceSettings";
 const CONNECTION = "Connection";
 
-/** The stored instance settings, which every saved blob carries. */
 export function instanceSettings(options) {
   return options?.[INSTANCE_SETTINGS];
 }
 
-/** The stored connection, which carries the backstop mark, or undefined before one is saved. */
+/** Undefined before a connection is saved. */
 export function storedConnection(options) {
   return options?.[CONNECTION];
 }
 
-/** The refusal aggregate the extension has stored, read through Cove's own bulk data route. */
 export async function importRefusals(api) {
   return instanceSettings(await storedOptions(api))[REFUSALS] ?? [];
 }
 
-/** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */
+/**
+ * A null connection leaves the stored one as it is. Answers with the behaviour the server then
+ * reports.
+ */
 export async function chooseUpgradeBehavior(api, behavior) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: behavior });
   expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
@@ -58,8 +59,8 @@ export async function chooseUpgradeBehavior(api, behavior) {
 }
 
 /**
- * Stops and starts the extension. The first wake of a started worker always reads Whisparr's history,
- * and the next one that does comes a quarter of an hour later.
+ * Stops and starts the extension. A started worker reads Whisparr's history on its first wake, and
+ * after that only once per `PassInterval`.
  */
 export async function restartWorker(api) {
   const disabled = await api.post(DISABLE_ROUTE);

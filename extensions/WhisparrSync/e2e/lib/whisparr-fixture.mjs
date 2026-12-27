@@ -1,5 +1,4 @@
-// Brings a Whisparr container up beside an already-running harness Cove, on that instance's own
-// network.
+// Starts a Whisparr container on the network of a running harness Cove.
 import { randomUUID } from "node:crypto";
 
 import { createApiClient } from "@cove-extensions/e2e";
@@ -10,8 +9,7 @@ import { seedEntity, seedHistory, seedScenes } from "./whisparr-seed.mjs";
 
 const WHISPARR_PORT = 6969;
 
-// The instance still answers the older `/api/v3` prefix as well. Every read here names `/api/v5`,
-// so a harness read can never be answered by a surface the extension does not call.
+// The instance answers `/api/v3` too, which the extension does not call.
 const STATUS_PATH = "/api/v5/system/status";
 const ROOT_FOLDER_PATH = "/api/v5/rootfolder";
 const METADATA_SOURCE_PATH = "/api/v5/config/metadatasource";
@@ -44,29 +42,23 @@ const STARTUP_LOG_LINES = 60;
 const FIXTURE_API_KEY = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
 /**
- * Where a `dataVolume` is mounted inside the Whisparr container, unless the caller names another
- * path. It differs from the Cove container's path for the same volume, so a path the instance reports
- * resolves only if the extension maps it onto a Cove library root.
+ * The default mount of `dataVolume`. It is not Cove's path for that volume, so a path the instance
+ * reports resolves only when the extension maps it onto a Cove library root.
  */
 export const WHISPARR_DATA_MOUNT = "/data";
 
-// One name per instance. The alias is scoped to the network, but every harness in a slot shares that
-// network, so a fixed name would answer for every instance on it.
+// Every harness in a slot shares one network, so a fixed name would answer for each Whisparr on it.
 const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
 
 /**
- * Starts one Whisparr container on `network`, pre-seeded with the fixture key, and returns a handle
- * addressing it.
+ * Starts one Whisparr container and returns a handle to it. `network` is the started Cove's own,
+ * from `harness.container.getNetworkNames()[0]`.
  *
- * `network` is one of the started Cove container's own networks, read off it with
- * `harness.container.getNetworkNames()[0]`.
+ * `rootFolder` is the library root the instance reports. The extension accepts a path under it only
+ * when the file is present at a matching path in a Cove library root.
  *
- * `rootFolder` declares the library root the instance reports. A path under it is accepted only when
- * the file is really present at a matching path inside a Cove library root, so a caller also places
- * one with `seed-media.mjs`'s `placeVideoUnregistered`.
- *
- * `metadataUrl` is the address Whisparr reads scenes from in place of its own service, with `{route}`
- * where the route goes. Without it the instance refuses every add.
+ * `metadataUrl` is the address Whisparr reads scenes from, with `{route}` where the route goes.
+ * Without it the instance refuses every add.
  *
  * @param {{network: string, metadataUrl?: string, rootFolder?: string, dataVolume?: string,
  *          dataMount?: string}} options
@@ -98,41 +90,36 @@ export async function startWhisparr({
       return `http://${container.getHost()}:${container.getMappedPort(WHISPARR_PORT)}`;
     },
     /**
-     * The address this instance answers on from inside the shared network. `baseUrl` is a
-     * host-published ephemeral port that a Cove container has no route to, so anything a test asks
-     * Cove to call has to use this one.
+     * The address for Cove to call. The published port in `baseUrl` is not reachable from inside
+     * the network.
      */
     get internalBaseUrl() {
       return `http://${alias}:${WHISPARR_PORT}`;
     },
-    /** The raw Testcontainers container, for helpers needing exec or copy directly. */
     container,
     apiKey: FIXTURE_API_KEY,
     api,
-    /** What `seedHistory` last observed on this instance; undefined until something seeds it. */
+    /** What `seedHistory` last observed; undefined until it runs. */
     history: undefined,
-    /** The library root this instance reports, in its own words; undefined until one is declared. */
+    /** The library root as the instance spells it; undefined when none was declared. */
     rootFolder: undefined,
 
-    /**
-     * Gives the instance an import past, and records what it rendered for each event type it now
-     * holds, reachable afterwards as `handle.history`.
-     */
+    /** Stores what the instance rendered for each event type in `history`. */
     async seedHistory(options = {}) {
       handle.history = await seedHistory({ container, api, ...options });
     },
 
-    /** {@link seedEntity} on this instance, under the root folder this start registered. */
     async seedEntity(options = {}) {
       return seedEntity({ container, api, rootFolderPath: handle.rootFolder, ...options });
     },
 
-    /** {@link seedScenes} on this instance, under the root folder this start registered. */
     async seedScenes(options = {}) {
       return seedScenes({ container, api, rootFolderPath: handle.rootFolder, ...options });
     },
 
-    /** Before the harness's own `stop()`, which removes the volume this container can mount. */
+    /**
+     * Call it before the harness's own `stop()`, which removes the volume this container can mount.
+     */
     async stop() {
       await container.stop();
     },
@@ -153,8 +140,8 @@ export async function startWhisparr({
 }
 
 /**
- * Writes the instance's scene source and reads it back locked. A source the instance did not lock is
- * one a later add could still change under a running spec.
+ * Throws unless the instance reports the source as locked, because an unlocked one can still change
+ * under a running spec.
  */
 async function lockSceneSource(api) {
   const written = await api.put(METADATA_SOURCE_PATH, {
@@ -175,11 +162,8 @@ async function lockSceneSource(api) {
 }
 
 /**
- * Creates the directory, hands it to the app's user and registers it, returning the path the
- * instance itself reports back. Throws when the instance cannot reach it.
- *
- * Registration refuses a directory the app cannot write, and the refusal names the user rather than
- * the permission.
+ * Registers a directory that the app's user owns, because the instance refuses one the app cannot
+ * write. Returns the path as the instance reports it.
  *
  * `accessible` is read from the listing, because the creation response can leave it false for a
  * successful creation.

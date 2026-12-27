@@ -1,47 +1,34 @@
-// Playwright fixture wiring the harness lifecycle into `test`. One harness instance per worker, not
-// per test, so each test must name its own seed data uniquely or collide with its neighbours.
+// One harness instance per worker, so each test must name its own seed data uniquely.
 import { test as base, expect } from "@playwright/test";
 import { startHarness } from "./harness.mjs";
 import { createApiClient } from "./apiClient.mjs";
 
 export { createApiClient };
 
-// Playwright's own types go out from here too, because an extension's suite declares no Playwright
-// dependency.
+// Exported from here because an extension's suite declares no Playwright dependency.
 /** @typedef {import("@playwright/test").Locator} Locator */
 /** @typedef {import("@playwright/test").Page} Page */
 /** @typedef {ReturnType<typeof createApiClient>} ApiClient */
 /** @import { PlaywrightTestArgs, PlaywrightWorkerArgs, TestType } from "@playwright/test" */
 
 /**
- * One per-test fixture giving a test its own Cove instance with `extension` already installed, torn
- * down after the test. The caller names it, so a spec that already has an `isolatedHarness` can
- * mount this under a name of its own.
+ * A per-test Cove instance with `extension` installed, for a test that uninstalls the extension or
+ * leaves a global setting changed. It costs a container boot per test.
  *
- * Use it for a test that uninstalls the extension or leaves a global setting changed. The
- * worker-scoped `harness` is shared, so such a change leaks into every later test in that worker and
- * silently alters its behaviour. This costs a container boot per test.
- *
- * `env` reaches the compose invocation, so it can set any variable docker-compose.yml substitutes -
- * including one an extension reads for itself. An extension passes its own through a wrapper of its
- * own, so the value is decided once rather than at each fixture that names it.
+ * `env` sets variables that docker-compose.yml substitutes.
  */
 export function isolatedHarnessFixture(extension, env) {
   return [
     async ({}, use, testInfo) => {
-      // The container pair exists from startHarness() onward, so every later step belongs inside the
-      // try: a bootstrap or install failure would unwind past stop() and strand a Cove instance, a
-      // Postgres instance and their compose network until Ryuk reaps them. Enough of those in one run
-      // exhausts Docker's address pool, and the tests that then fail name neither this fixture nor
-      // the one that actually broke.
+      // The steps after the start are inside the `try`, so a failed one still stops the containers.
       const isolatedHarness = await startHarness({ env });
       try {
         await isolatedHarness.bootstrapOwner();
         await isolatedHarness.installExtension(extension);
         await use(isolatedHarness);
       } finally {
-        // Repeated here for a test that drives this instance without a `page`, which is the fixture
-        // that otherwise reports an unreachable host.
+        // For a test that uses this instance without a `page`, the fixture that otherwise reports
+        // it.
         await noteHostIfUnreachable(isolatedHarness.baseUrl, testInfo, "isolated host");
         await isolatedHarness.stop();
       }
@@ -51,11 +38,8 @@ export function isolatedHarnessFixture(extension, env) {
 }
 
 /**
- * The set a spec usually wants: `isolatedHarness`, with `baseUrl` and `api` pointed at that instance.
- *
- * `baseUrl` is overridden so the `page` fixture opens and diagnoses this instance. Left on the worker
- * default, either one would boot the worker's own instance, and the test would drive or report a host
- * it did not mean.
+ * `isolatedHarness`, with `baseUrl` and `api` pointed at that instance. The `page` fixture opens
+ * `baseUrl`, so without the override it would start and open the worker's own Cove.
  */
 export function isolatedHarnessFixtures(extension, env) {
   return {
@@ -71,17 +55,16 @@ export function isolatedHarnessFixtures(extension, env) {
 
 /** @type {TestType<PlaywrightTestArgs & { baseUrl: string, api: ApiClient }, PlaywrightWorkerArgs>} */
 export const test = base.extend({
-  // Worker-scoped, because a test-scoped option cannot be read from the worker-scoped `harness`
-  // fixture that installs it. The scope also keeps Playwright from putting two extensions' files in
-  // one worker, since it reuses a worker only across files whose worker fixtures match.
+  // Worker-scoped, because the worker-scoped `harness` fixture cannot read a test-scoped option. It
+  // also keeps two extensions' files out of one worker, because Playwright reuses a worker only
+  // across files whose worker fixtures match.
   extension: [undefined, { scope: "worker", option: true }],
 
   // Variables docker-compose.yml substitutes, such as `COVE_E2E_AUTH_ENABLED`, for the Cove this file's
   // tests share. A file that sets it gets a worker, and so a Cove, of its own.
   coveEnv: [undefined, { scope: "worker", option: true }],
 
-  // Records the start of the budget a visit has to finish inside. Dependency-free so the
-  // runner sets it up before the fixtures that boot containers.
+  // Takes no other fixture, so it runs before the ones that boot containers.
   testClock: [
     async ({}, use) => {
       testStartedAt.set(test.info(), Date.now());
@@ -95,8 +78,6 @@ export const test = base.extend({
       const harness = await startHarness({ env: coveEnv });
       try {
         await harness.bootstrapOwner();
-        // A spec that adds or removes an install takes `isolatedHarnessFixtures` and a container of its
-        // own instead.
         if (extension) {
           await harness.installExtension(extension);
         }
@@ -108,26 +89,18 @@ export const test = base.extend({
     { scope: "worker" },
   ],
 
-  // Read per test, never held across tests: `restart()` can republish the container on a new host
-  // port, so a value captured once at worker startup addresses nothing after a restart moves it.
+  // Read per test, because `restart()` can republish the container on a new host port.
   baseUrl: async ({ harness }, use) => {
     await use(harness.baseUrl);
   },
 
   page: async ({ page, baseUrl }, use, testInfo) => {
-    // Two independent gates hide the real app behind Cove's first-run wizard. `bootstrapOwner()`
-    // closes the missing-owner one. The other the host may raise for its own reasons on a container
-    // whose library is empty, and it is suppressed only by `sessionStorage` key
-    // `cove-setup-dismissed`, which an init script lands before the app's first render.
+    // Cove opens its setup wizard over the app when its configuration names no library path, unless
+    // this key is set before the app's first render.
     await page.addInitScript(() => {
       sessionStorage.setItem("cove-setup-dismissed", "true");
     });
-    // A page that renders nothing looks identical from a locator, so these three listeners say
-    // whether a script threw, a bundle 404'd, or the app simply had not painted yet.
-    //
-    // Counted by text rather than collected, because the noisiest problems repeat: a host whose
-    // SignalR hub is not answering yet emits the same negotiation failure while it retries, and a
-    // list would spend its whole cap on those.
+    // Counted by text, because a host that is still starting repeats one problem many times.
     const browserProblems = new Map();
     const noteProblem = (text) => {
       const seen = browserProblems.get(text);
@@ -149,8 +122,8 @@ export const test = base.extend({
     });
     page.on("requestfailed", (request) => {
       const failure = request.failure()?.errorText ?? "unknown";
-      // A navigation cancels the requests the previous document had in flight, and a visit
-      // re-navigates on purpose, so this one is routine rather than a finding.
+      // A navigation cancels the previous document's requests, and a visit navigates again on
+      // purpose.
       if (failure === "net::ERR_ABORTED") return;
       noteProblem(`${request.method()} ${request.url()} failed: ${failure}`);
     });
@@ -158,12 +131,10 @@ export const test = base.extend({
     await page.goto(baseUrl);
     await use(page);
 
-    // A host that died mid-run serves nothing, so every spec still to come fails as a panel that
-    // never opened. That reads as a UI defect and sends the reader to the extension, which is the
-    // wrong place.
+    // A host that died mid-run makes every later spec look like a UI defect.
     if (testInfo.status !== testInfo.expectedStatus) {
-      // The host the page is on, not the one it opened: a spec that restarts its instance may have
-      // been republished on another port, and `baseUrl` was read before that.
+      // The page's own address, because a spec that restarts its instance can have moved it to
+      // another port.
       const pageOrigin = URL.canParse(page.url()) ? new URL(page.url()).origin : "null";
       await noteHostIfUnreachable(pageOrigin === "null" ? baseUrl : pageOrigin, testInfo, "host");
       if (browserProblems.size > 0) {
@@ -186,18 +157,13 @@ export const test = base.extend({
 
 const testStartedAt = new WeakMap();
 
-// Left for a visit to build and throw its own error once its wait gives up. Without it the
-// wait can end exactly as the test's budget does, and the runner reports its generic timeout in
-// place of the message that names the cause.
+// Time for a visit to throw its own error, which names the cause, before the runner's generic
+// timeout.
 const DIAGNOSTIC_RESERVE_MS = 15_000;
 
 /**
- * `budgetMs`, reduced to what the test has left. A fixed budget larger than the remainder does not
- * extend the test; it guarantees the runner stops the test first, and a generic timeout names none
- * of the causes the visit would have.
- *
- * Falls back to `budgetMs` when there is no clock to read (a visit made outside these
- * fixtures) or the runner has timeouts disabled.
+ * `budgetMs`, reduced to what the test has left, so that a visit fails with its own message before
+ * the runner stops the test. Unchanged outside these fixtures, or when the test has no timeout.
  */
 export function remainingVisitBudgetMs(budgetMs) {
   let info;
@@ -209,17 +175,13 @@ export function remainingVisitBudgetMs(budgetMs) {
   const startedAt = testStartedAt.get(info);
   if (startedAt === undefined || !info.timeout) return budgetMs;
   const left = info.timeout - (Date.now() - startedAt) - DIAGNOSTIC_RESERVE_MS;
-  // Never zero: Playwright reads a non-positive timeout as "no timeout", so an exhausted budget
-  // handed over as 0 would wait forever, which is the opposite of what it means.
+  // Playwright reads a timeout of zero as no timeout.
   return Math.max(1, Math.min(budgetMs, left));
 }
 
-// Long enough to cross a loaded runner, short enough that a dead host does not add a further wait to
-// a spec that has already failed.
 const HOST_LIVENESS_TIMEOUT_MS = 5_000;
 
-// A page that fails in a loop can emit thousands of console errors. The cap counts distinct
-// problems, so a repeat never costs a slot.
+// Distinct problems, so a repeat does not use a place.
 const BROWSER_PROBLEM_CAP = 20;
 
 // A render crash reaches the console, not `pageerror`. Cove's error boundary around an extension's
@@ -227,7 +189,7 @@ const BROWSER_PROBLEM_CAP = 20;
 // known by a stack frame in an extension's bundle.
 const EXTENSION_CRASH = /^\[Extension|\n\s+at .*\/api\/extensions\/assets\//;
 
-/** Records the host's liveness on a failing test, and says nothing on a passing one. */
+/** Does nothing on a passing test. */
 async function noteHostIfUnreachable(baseUrl, testInfo, label) {
   if (testInfo.status === testInfo.expectedStatus) return;
   const note = await describeHostIfUnreachable(baseUrl);
@@ -236,11 +198,7 @@ async function noteHostIfUnreachable(baseUrl, testInfo, label) {
   console.error(`[infrastructure] ${testInfo.title}: ${label}: ${note}`);
 }
 
-/**
- * Returns a sentence naming the host as unreachable, or null when it answers. Probed over HTTP
- * rather than through Docker: the answer is the same whether the container was killed, the port
- * went away, or the process inside stopped listening.
- */
+/** A sentence that says why the host is unreachable, or null when it answers. */
 async function describeHostIfUnreachable(baseUrl) {
   try {
     const response = await fetch(`${baseUrl}/health`, {
@@ -254,12 +212,11 @@ async function describeHostIfUnreachable(baseUrl) {
 }
 
 /**
- * Signs in through Cove's own login form, so the host frontend populates its auth store and every
- * later request the app makes carries a real credential.
+ * Signs in through Cove's own login form, so that every later request of the page carries a real
+ * credential.
  *
- * There is nothing to navigate to: the auth gate renders the login form in place of the app, as a
- * render branch rather than a route, so the page only has to be on the base URL already. Defaults
- * match `bootstrapOwner`'s.
+ * Cove draws the form in place of the app and not at an address, so the page must already be on the
+ * base URL. The defaults match `bootstrapOwner`'s.
  */
 export async function loginThroughUi(
   page,
@@ -281,7 +238,7 @@ export async function loginThroughUi(
     `POST /api/auth/login answered ${response.status()} - the browser is not authenticated, so anything asserted after this would be measuring the wrong thing`,
   ).toBe(200);
 
-  // The form's unmount is what confirms the app rendered in its place.
+  // Cove removes the form when the app renders in its place.
   await expect(usernameField).toHaveCount(0);
 
   return response.status();

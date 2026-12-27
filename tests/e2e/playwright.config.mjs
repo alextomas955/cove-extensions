@@ -6,49 +6,41 @@ import { readCatalog } from "../../scripts/repo-files.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..", "..");
 
-// A suite is registered in the catalog, not here. There is exactly one shared @playwright/test
-// install for the whole monorepo: a second install breaks Playwright's module singleton the moment
-// a test file imports a fixture module across the two, so an extension gets a project here rather
-// than an install of its own.
+// Playwright refuses to run with two copies of @playwright/test, so an extension gets a project
+// here and no install of its own.
 const e2eProjects = readCatalog(repoRoot)
   .filter((entry) => entry.e2ePath)
   .map((entry) => ({ name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") }));
 
-// A runner configured with no projects collects nothing and still exits 0.
 if (e2eProjects.length === 0) {
   throw new Error("No extension in extensions/catalog.json has an e2e folder.");
 }
 
 export default defineConfig({
-  // Safe because every test's data is isolated: a test on the worker-shared harness seeds its own
-  // uniquely-named data and puts back what it changed, and a test that uninstalls the extension
-  // takes an instance of its own through `isolatedHarnessFixtures`.
+  // The tests of a worker share one Cove, so each names its own data and puts back what it changes.
+  // A test that uninstalls the extension takes an instance of its own through
+  // `isolatedHarnessFixtures`.
   fullyParallel: true,
-  // A committed `.only` silently shrinks the suite to the focused test and still exits 0, which reads
-  // as a green run over work nothing checked. Keyed on CI so a local focused run stays possible.
+  // A committed `.only` runs the focused test alone and still exits 0.
   forbidOnly: !!process.env.CI,
-  // A worker holds a Cove container and a database of its own, and a spec taking an isolated
-  // harness starts a second pair alongside its worker's, so the peak is twice the worker count. The
-  // database keeps its data directory on tmpfs, so that peak is paid in RAM rather than on disk.
+  // A worker holds a Cove and a database, and a spec on an isolated harness starts a second pair
+  // beside them. The database is on tmpfs, so that peak uses RAM.
   //
-  // A shared runner has to hold the build as well, and when it runs short the kernel kills a
-  // container rather than failing a test. That arrives as a spec timing out against a host serving
-  // nothing, which reads as a UI defect.
+  // When a runner is short of memory, the kernel kills a container. A spec then times out against a
+  // host that serves nothing, which reads as a UI defect.
   workers: process.env.CI ? 2 : 6,
   retries: process.env.CI ? 2 : 0,
 
-  // Retries exist so an infrastructure hiccup does not fail a run, not so a flaky test can hide
-  // behind one. The retry still runs, so the report distinguishes flaky from broken.
+  // A test that passes only on a retry still fails the run. The retry shows whether the failure is
+  // constant.
   failOnFlakyTests: true,
   timeout: 180_000,
-  // Kept below the e2e job's timeout-minutes in ci.yml, with room for the job's other steps. Playwright
-  // then stops a hung run itself and writes the report, which a cancelled job would lose.
+  // Below the e2e job's `timeout-minutes` in ci.yml, so that Playwright stops a hung run itself and
+  // writes the report.
   globalTimeout: process.env.CI ? 38 * 60_000 : 0,
 
-  // Playwright's own default here is 5s, which is shorter than a cold container takes to fetch and
-  // render one of the host's lazily-imported route chunks: an assertion following a navigation to a
-  // route this run has not visited loses on the first attempt and wins on the retry. The per-test
-  // budget stays the ceiling.
+  // A cold container can take longer than Playwright's default to serve and render one of Cove's
+  // lazily loaded route chunks.
   expect: { timeout: 20_000 },
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : [["list"]],
   use: {

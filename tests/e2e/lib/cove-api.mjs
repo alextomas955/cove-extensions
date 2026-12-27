@@ -1,5 +1,4 @@
-// The steps on Cove's own API that name nothing of an extension: its jobs, its videos and its
-// metadata servers.
+// Steps on Cove's own API that concern no extension.
 import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { pollUntil } from "./poll.mjs";
@@ -13,10 +12,9 @@ async function read(api, route) {
 }
 
 /**
- * Every job Cove's own drawer holds, running or finished, each once.
+ * Every job Cove lists, running or finished, each once.
  *
- * The running list is read before the history, so a job finishing between the two reads is on one
- * of them at least. It can then be on both, and the later read's entry is the one kept.
+ * The running list is read first, so a job that finishes between the two reads is on at least one.
  */
 export async function hostJobs(api) {
   const running = await read(api, "/api/jobs");
@@ -33,36 +31,32 @@ export function hostJobEnd(api, jobId, { timeoutMs = 90_000 } = {}) {
   );
 }
 
-/** Every video Cove holds. A unique query keeps Cove from answering with a cached list. */
+/** Cove's videos, as one page. The unique query keeps Cove from answering with a cached list. */
 export async function videosIn(api) {
   return (await read(api, `/api/videos?perPage=200&_=${randomUUID()}`)).items;
 }
 
-/** The file path of every video Cove holds. */
 export async function videoPathsIn(api) {
   const videos = await videosIn(api);
   return videos.flatMap((video) => (video.files ?? []).map((file) => file.path).filter(Boolean));
 }
 
-/**
- * One video as Cove holds it, with its files and its identity rows. A unique query keeps Cove from
- * answering with a cached copy.
- */
+/** The unique query keeps Cove from answering with a cached copy. */
 export function videoDetail(api, id) {
   return read(api, `/api/videos/${id}?_=${randomUUID()}`);
 }
 
-/** Where Cove holds the one file of a video, read off the host rather than assumed. */
+/** The first file of a video. Fails when it has none. */
 export async function fileOf(api, videoId) {
   const file = ((await videoDetail(api, videoId)).files ?? [])[0];
   expect(file?.id, `Cove holds no file for video ${videoId}`).toBeTruthy();
   return file;
 }
 
-/** The file paths of one video as Cove answers it, in one order. */
+/** Sorted, so that two answers compare equal. */
 export const pathsOf = (video) => video.files.map((file) => file.path).toSorted();
 
-/** Points Cove at `servers`, replacing whatever metadata servers it declares. */
+/** Replaces every metadata server Cove declares. */
 export async function setMetadataServers(api, servers) {
   const config = await read(api, CONFIG_ROUTE);
   config.scraping.metadataServers = servers;

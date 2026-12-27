@@ -1,6 +1,4 @@
-// Whisparr Sync's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension`
-// fixture option with this extension's catalog entry, connects a Whisparr, and seeds what a spec
-// needs in Cove and in that Whisparr.
+// Connects a Whisparr, and seeds what a spec needs in Cove and in that Whisparr.
 import { randomUUID } from "node:crypto";
 
 import { isolatedHarnessFixture, test as baseTest } from "@cove-extensions/e2e";
@@ -17,10 +15,7 @@ import {
 
 const WHISPARR_SYNC_EXTENSION = extensionFromCatalog("WhisparrSync");
 
-/**
- * An isolated Cove with this extension installed and its worker waking often. A spec taking the
- * shared `isolatedHarnessFixture` instead waits out the shipped period for each thing the worker does.
- */
+/** An isolated Cove with this extension installed and its worker waking often. */
 export function isolatedCoveFixture() {
   return isolatedHarnessFixture(WHISPARR_SYNC_EXTENSION, {
     [WORKER_PERIOD_VARIABLE]: String(WORKER_PERIOD_SECONDS),
@@ -31,10 +26,7 @@ export const test = baseTest.extend({
   extension: [WHISPARR_SYNC_EXTENSION, { scope: "worker", option: true }],
 });
 
-/**
- * Points this extension at one started Whisparr instance, by its in-network address: the request
- * leaves Cove's own process, which has no route to the host-published port.
- */
+/** Uses the in-network address, because Cove's own process sends the request. */
 export async function connectWhisparr(api, whisparr) {
   const saved = await api.put(extensionRoute("settings"), {
     connection: {
@@ -51,7 +43,7 @@ export async function connectWhisparr(api, whisparr) {
 }
 
 /**
- * Creates one Cove studio, optionally carrying the identity rows the connected instance reads.
+ * `remoteIds` are the identity rows the extension reads.
  *
  * @param {ApiClient} api
  * @param {{name: string, remoteIds?: {endpoint: string, remoteId: string}[], parentId?: number}} studio
@@ -65,9 +57,9 @@ export async function seedCoveStudio(api, { name, remoteIds = [], parentId }) {
 }
 
 /**
- * Creates one Cove studio carrying `remoteId`, and puts that studio and `sceneCount` scenes under it
- * on the connected instance. The Missing tab draws the same blank region for a studio the instance
- * does not hold and for one it holds with no scenes.
+ * Creates one Cove studio carrying `remoteId`, and puts that studio and `sceneCount` scenes of it
+ * on the instance. With no scene, the Missing tab draws the same blank region as for a studio the
+ * instance does not hold.
  *
  * @returns {Promise<{studio: object, catalogue: {foreignId: string, title: string}[]}>}
  */
@@ -95,8 +87,7 @@ export async function seedCovePerformer(api, { name, remoteIds = [] }) {
 }
 
 /**
- * Creates one Cove video, optionally carrying the identity rows the connected instance reads. It
- * holds no file: a card is drawn for a video without one.
+ * Creates one Cove video without a file. Cove draws a card for it all the same.
  *
  * @param {ApiClient} api
  * @param {{title: string, remoteIds?: {endpoint: string, remoteId: string}[], studioId?: number}} video
@@ -113,12 +104,10 @@ export async function seedCoveVideo(api, { title, remoteIds = [], studioId }) {
 }
 
 /**
- * Creates one Cove video with a StashDB identifier of its own, and answers with its id, its title and
- * that identifier. The title is `label` with the start of the identifier.
+ * Creates one Cove video with a StashDB identifier of its own.
  *
- * Given `whisparr`, that instance holds the scene too, with `entry` on its row. The row is written into
- * the instance's own datastore, because an add through its API resolves the identifier against the
- * vendor's metadata service.
+ * Given `whisparr`, that instance holds the scene too, with `entry` on its row. The row goes into
+ * its database, because an add through its API asks the vendor's metadata service.
  */
 export async function seedScene(api, label, { whisparr, ...entry } = {}) {
   const remoteId = randomUUID();
