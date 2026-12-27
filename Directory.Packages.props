@@ -6,7 +6,6 @@
   <ItemGroup>
     <!-- Set by Directory.Build.props. Dependabot cannot update a version that comes from a property. -->
     <PackageVersion Include="Cove.Sdk" Version="$(CoveSdkVersion)" />
-    <PackageVersion Include="Cove.Plugins" Version="$(CoveSdkVersion)" />
 
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
 
@@ -23,9 +22,8 @@
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <!-- Microsoft.AspNetCore.OpenApi resolves a version with a high-severity advisory
-         (GHSA-v5pm-xwqc-g5wc), patched from 2.7.5. Stay on 2.x, which it is compiled against. Remove the
-         pin when it resolves a patched version. -->
+    <!-- The wire document test uses this library's types directly. Stay on 2.x, which ASP.NET Core is compiled
+         against. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Whisparr5.Net" Version="0.2.0" />
