@@ -21,14 +21,12 @@ updates:
     # Cove.Sdk, Cove.Plugins and Cove.Core are the host SDK, versioned by $(CoveSdkVersion) from each
     # extension's minCoveVersion; Dependabot ignores that indirection and rewrote the property instead
     # (#62, #82, #83). EF Core is Private=false, so the host's copy is what loads and an API compiled
-    # against a newer version is missing at run time. Npgsql is pinned in the test project to the
-    # version the host runs, for the same reason.
+    # against a newer version is missing at run time.
     ignore:
       - dependency-name: "Cove.Sdk"
       - dependency-name: "Cove.Plugins"
       - dependency-name: "Cove.Core"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
-      - dependency-name: "Npgsql"
     # An update joins the first group it matches. In every block, the groups of packages that must
     # move together come first and take every update to their members, of any type. Placed after
     # minor-and-patch, a family splits whenever its members' updates differ in type, and each half

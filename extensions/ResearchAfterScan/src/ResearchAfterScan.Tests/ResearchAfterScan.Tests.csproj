@@ -1,45 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <!-- xUnit v3 refuses to build a test project that is not an executable. -->
-    <OutputType>Exe</OutputType>
-    <EnableDynamicLoading>false</EnableDynamicLoading>
-    <!-- A test project runs outside Cove, so it keeps the assemblies that Cove supplies to an extension. -->
-    <CoveStripHostProvidedAssemblies>false</CoveStripHostProvidedAssemblies>
-    <!-- CA1716: the linked CoveContextFactory declares a namespace with the VB keyword "Shared" in it. -->
-    <NoWarn>$(NoWarn);CA1716</NoWarn>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="xunit.v3" />
-    <!-- Without this the coverage switch of the Sonar job reports "Zero tests ran". -->
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
-    <!-- The extension uses EF Core without its runtime assets, because Cove supplies them. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
-    <!-- A version pin on a package Cove.Data brings in. Directory.Packages.props says why. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\..\..\shared\Cove.Extensions.Shared.Testing.Cove\CoveContextFactory.cs"
-             LinkBase="TestSupport\Shared" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="Xunit" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\ResearchAfterScan\ResearchAfterScan.csproj" />
-    <!-- The real context, on no package feed. Cove.Core is named beside it so both come from the checkout. -->
-    <ProjectReference Include="$(CoveDataProjectPath)" />
-    <ProjectReference Include="$(CoveCoreProjectPath)" />
+    <ProjectReference Include="..\..\..\..\shared\Cove.Extensions.Shared.Testing.Cove\Cove.Extensions.Shared.Testing.Cove.csproj" />
   </ItemGroup>
-
-  <!-- Without a checkout MSBuild drops the two references above, and the first sign is a wall of CS0234. -->
-  <Target Name="RequireCoveSource" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(CoveSourceMode)' != 'source'"
-           Text="$(MSBuildProjectName) requires a Cove source checkout (CoveSourceMode is '$(CoveSourceMode)'). Point COVE_REPO or -p:CoveRepoRoot at one. The extension itself builds and publishes without a checkout; its tests do not." />
-  </Target>
 </Project>

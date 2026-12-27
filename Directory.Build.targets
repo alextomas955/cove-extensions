@@ -21,8 +21,7 @@
     alone is sufficient - extension projects should NOT add a direct Cove.Plugins reference.
 
     Cove.Data is intentionally NOT wired here: it sits outside the Cove.Sdk/Cove.Plugins/Cove.Core
-    chain and is consumed test-only (Cove.Extensions.Shared.Testing.Cove's CoveContextFactory). A
-    project that needs it names $(CoveDataProjectPath) itself.
+    chain, and only the test support project Cove.Extensions.Shared.Testing.Cove references it.
 
     Scoped to non-test projects only (MSBuildProjectName not ending in ".Tests"): a *.Tests project
     already receives Cove.Sdk/Cove.Plugins/Cove.Core transitively through its ProjectReference to the

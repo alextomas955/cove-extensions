@@ -109,6 +109,10 @@ dotnet_diagnostic.IDE0060.severity = error
 # flowing and satisfies the rule.
 dotnet_diagnostic.CA1031.severity = warning
 
+# CA1716: the "Shared" namespace segment is a Visual Basic keyword, and nothing here is used from
+# Visual Basic.
+dotnet_diagnostic.CA1716.severity = none
+
 # Sonar's C# rules run as a build-time analyzer (see Directory.Build.targets). Each rule set to none
 # below was measured against this tree and buys nothing here. The rest are on, and their findings were
 # fixed rather than silenced.

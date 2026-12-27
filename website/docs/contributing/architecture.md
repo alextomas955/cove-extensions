@@ -61,7 +61,7 @@ extension's `.csproj` and a name in the catalog entry's `artifacts`.
 | `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                          |
 | `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, with no build step. |
 | `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                      |
-| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source. It has no project file.                        |
+| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source, such as a real `CoveContext`.                  |
 | `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                     |
 
 [Extension authoring patterns](./authoring-patterns#shared-code) says what belongs in `shared/`.
@@ -74,8 +74,9 @@ Rules for `shared/ui-shared`:
   `react` and `@cove/runtime/react`. A missing spelling is bundled, which ships a second React and
   breaks hooks at runtime with no build error. `scripts/check-host-externals.mjs` checks the list.
 
-Test projects compile the files in `Cove.Extensions.Shared.Testing.Cove/` directly. Do not turn the
-folder into a project, because that project would then need a Cove checkout too.
+An extension's test project references `Cove.Extensions.Shared.Testing.Cove`, which refuses to build
+without a Cove checkout. Keep that reference out of `Cove.Extensions.Shared.Tests`, because CI runs that
+suite without a checkout.
 
 ## The wire contract
 

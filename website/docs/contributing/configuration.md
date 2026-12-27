@@ -91,6 +91,9 @@ These are in `Directory.Build.props` and apply to every project.
 | `NoWarn`                    | Turns off `CS1591`, which asks for a doc comment on every public member.                               |
 | `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
 
+The same file has the settings and packages of every test project. It applies them to a project whose
+name ends in `.Tests`, so a new one needs only its project references.
+
 `Directory.Build.targets` adds the Sonar C# analyzer to every project. The pre-commit hook checks only
 the files you staged, so a clean commit does not mean a clean solution.
 

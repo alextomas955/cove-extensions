@@ -18,7 +18,7 @@ namespace Cove.Extensions.Shared.Testing;
 /// index and treats transactions as a silent no-op, so a test asserting collision-on-save or rollback
 /// would false-green on it.
 /// </summary>
-internal static class CoveContextFactory
+public static class CoveContextFactory
 {
     /// <summary>
     /// Opens an in-memory SQLite connection and builds a <see cref="CoveContext"/> over it, then calls

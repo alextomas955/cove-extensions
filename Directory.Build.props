@@ -82,7 +82,6 @@
          Directory.Build.targets name an empty location rather than a plausible-looking wrong one. -->
     <CoveRepoRootResolved>$(_CoveRepoRootFull)</CoveRepoRootResolved>
     <CoveDataProjectPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Data', 'Cove.Data.csproj'))</CoveDataProjectPath>
-    <CoveCoreProjectPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Core', 'Cove.Core.csproj'))</CoveCoreProjectPath>
     <CoveSdkProjectPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Sdk', 'Cove.Sdk.csproj'))</CoveSdkProjectPath>
     <CoveSdkTargetsPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Sdk', 'buildTransitive', 'Cove.Sdk.targets'))</CoveSdkTargetsPath>
   </PropertyGroup>
@@ -102,4 +101,21 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
+
+  <!-- A test project is a program that runs outside Cove, not a plugin. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <IsPackable>false</IsPackable>
+    <!-- xUnit v3 refuses to build a test project that is not an executable. -->
+    <OutputType>Exe</OutputType>
+    <EnableDynamicLoading>false</EnableDynamicLoading>
+    <!-- Without the assemblies Cove supplies to an extension, xUnit cannot load the test assembly. -->
+    <CoveStripHostProvidedAssemblies>false</CoveStripHostProvidedAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <PackageReference Include="xunit.v3" />
+    <!-- Without this the coverage switch of the Sonar job reports "Zero tests ran". -->
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <Using Include="Xunit" />
+  </ItemGroup>
 </Project>
