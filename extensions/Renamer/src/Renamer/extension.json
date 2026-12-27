@@ -22,7 +22,7 @@
     {
       "id": "com.alextomas955.renamer.docs",
       "title": "Renamer",
-      "description": "Build each file's name from the metadata Cove already holds, preview every change before anything touches disk, then rename - and undo the last run.",
+      "description": "Build each file's name from the metadata Cove already holds, preview every change before anything touches disk, then rename - and undo a rename for 7 days.",
       "order": 100,
       "slides": [
         {
