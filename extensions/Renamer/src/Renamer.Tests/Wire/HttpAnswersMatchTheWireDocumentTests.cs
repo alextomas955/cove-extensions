@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using Cove.Core.Auth;
 using Renamer.Tests.TestSupport;
 
@@ -30,7 +28,7 @@ public sealed class HttpAnswersMatchTheWireDocumentTests
     [Fact]
     public async Task EveryAnswerIsDeclaredForItsRoute()
     {
-        var document = await WireDocument.ReadAsync();
+        var document = CommittedWireDocument.Read(ShippedExtension.Manifest.Id);
         var undeclared = new List<string>();
 
         foreach (var principal in new[]
@@ -54,12 +52,8 @@ public sealed class HttpAnswersMatchTheWireDocumentTests
                             : new StringContent(probe.Body, Encoding.UTF8, probe.ContentType!),
                     };
 
-                    var response = await host.Client.SendAsync(request);
-                    var empty = (await response.Content.ReadAsByteArrayAsync()).Length == 0;
-                    var mediaType = empty ? null : response.Content.Headers.ContentType?.MediaType;
-
-                    var complaint = document.Explain(
-                        method, pattern, (int)response.StatusCode, mediaType);
+                    using var response = await host.Client.SendAsync(request);
+                    var complaint = await document.ExplainAsync(method, pattern, response);
                     if (complaint is not null)
                     {
                         undeclared.Add($"{method} {pattern} sent {probe.Name}: {complaint}");
@@ -97,54 +91,4 @@ public sealed class HttpAnswersMatchTheWireDocumentTests
     // anything, so one literal serves them all.
     private static string FillRouteValues(string pattern)
         => string.Join('/', pattern.Split('/').Select(segment => segment.StartsWith('{') ? "1" : segment));
-
-    // The committed document, read as the generator reads it rather than re-emitted: a comparison
-    // against a fresh emit would agree with the emitter by construction and say nothing about the
-    // file the TypeScript types are built from.
-    private sealed class WireDocument
-    {
-        private readonly JsonElement _paths;
-
-        private WireDocument(JsonElement paths) => _paths = paths;
-
-        public static async Task<WireDocument> ReadAsync()
-        {
-            var path = ExtensionOpenApiDocumentTests.CommittedDocumentPath(RenamerFixture.Create().Id);
-            var json = JsonDocument.Parse(await File.ReadAllTextAsync(path));
-            return new WireDocument(json.RootElement.GetProperty("paths"));
-        }
-
-        /// Returns null when the document declares this answer, else what it is missing.
-        public string? Explain(string method, string pattern, int status, string? mediaType)
-        {
-            if (!_paths.TryGetProperty(pattern, out var item)
-                || !item.TryGetProperty(method.ToLowerInvariant(), out var operation))
-            {
-                return "the document describes no such operation";
-            }
-
-            var key = status.ToString(CultureInfo.InvariantCulture);
-            if (!operation.GetProperty("responses").TryGetProperty(key, out var response))
-            {
-                return $"the server answered {key}, which the document does not declare";
-            }
-
-            if (mediaType is null)
-            {
-                return null;
-            }
-
-            var declared = response.TryGetProperty("content", out var content)
-                ? content.EnumerateObject().Select(entry => entry.Name).ToArray()
-                : [];
-
-            if (declared.Contains(mediaType, StringComparer.Ordinal))
-            {
-                return null;
-            }
-
-            var alternatives = declared.Length == 0 ? "no body there" : string.Join(", ", declared);
-            return $"the server answered {key} as {mediaType}, and the document declares {alternatives}";
-        }
-    }
 }

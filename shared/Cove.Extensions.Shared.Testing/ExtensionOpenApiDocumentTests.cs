@@ -202,6 +202,120 @@ public abstract class ExtensionOpenApiDocumentTests
         Assert.Equal((await File.ReadAllTextAsync(path)).ReplaceLineEndings("\n"), json);
     }
 
+    // The facts below read the committed document. The one above fails when that copy differs from what
+    // the registrations produce, so a hand edit cannot satisfy them.
+    [Fact]
+    public void EveryResponsePropertyIsCamelCase()
+    {
+        using var document = CommittedDocument();
+        var offenders = new List<string>();
+        var names = 0;
+
+        foreach (var schema in Schemas(document))
+        {
+            if (!schema.Value.TryGetProperty("properties", out var properties))
+            {
+                continue;
+            }
+
+            foreach (var property in properties.EnumerateObject())
+            {
+                names++;
+                if (!IsCamelCase(property.Name))
+                {
+                    offenders.Add($"{schema.Name}.{property.Name}");
+                }
+            }
+        }
+
+        // A document that described no property at all would otherwise satisfy the comparison below
+        // by having nothing to disagree about.
+        Assert.NotEqual(0, names);
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void EveryEnumValueIsCamelCase()
+    {
+        using var document = CommittedDocument();
+        var offenders = new List<string>();
+        var values = 0;
+
+        foreach (var schema in Schemas(document))
+        {
+            if (!schema.Value.TryGetProperty("enum", out var members))
+            {
+                continue;
+            }
+
+            foreach (var member in members.EnumerateArray())
+            {
+                // A nullable enum carries a null beside its names, which has no spelling to check.
+                if (member.ValueKind == JsonValueKind.Null)
+                {
+                    continue;
+                }
+
+                values++;
+                var name = member.GetString()!;
+                if (!IsCamelCase(name))
+                {
+                    offenders.Add($"{schema.Name}.{name}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, values);
+        Assert.Empty(offenders);
+    }
+
+    // The tag is the name of the entry class. An operation that states none gets one from the entry
+    // assembly, which during an emit is the test runner.
+    [Fact]
+    public void EveryOperationStatesTheWireTag()
+    {
+        var wireTag = CreateExtension().GetType().Name;
+        using var document = CommittedDocument();
+        var untagged = new List<string>();
+        var operations = 0;
+
+        foreach (var path in document.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            foreach (var method in path.Value.EnumerateObject())
+            {
+                operations++;
+                var stated = method.Value.TryGetProperty("tags", out var tags)
+                    && tags.EnumerateArray().Any(tag => tag.GetString() == wireTag);
+
+                if (!stated)
+                {
+                    untagged.Add($"{method.Name} {path.Name}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, operations);
+        Assert.Empty(untagged);
+    }
+
+    // Takes the document rather than opening its own: a JsonElement is a view over the document that
+    // produced it and reads as disposed once that document is.
+    private static List<JsonProperty> Schemas(JsonDocument document)
+        => document.RootElement
+            .GetProperty("components")
+            .GetProperty("schemas")
+            .EnumerateObject()
+            .ToList();
+
+    private JsonDocument CommittedDocument()
+        => JsonDocument.Parse(File.ReadAllText(CommittedDocumentPath(CreateExtension().Id)));
+
+    // The wire spelling: a leading lower-case letter and nothing but letters and digits after it.
+    // Tested directly rather than by round-tripping through a naming policy, because a name the
+    // policy would mangle the same way would agree with itself and pass.
+    private static bool IsCamelCase(string name)
+        => name.Length > 0 && char.IsLower(name[0]) && name.All(char.IsLetterOrDigit);
+
     // A StringWriter takes its line breaks from Environment.NewLine, which would otherwise leave the
     // Windows and Linux runs each rewriting what the other committed. The non-empty precondition comes
     // first because a rewrite that read no input produces a clean-looking result.

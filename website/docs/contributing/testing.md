@@ -114,7 +114,9 @@ Three things about this tier are worth knowing before you read its result:
   published packages too.
 - The wire-document drift check lives in this tier. It emits the committed OpenAPI document from the
   extension's own endpoint registrations and fails when the two differ. [Development](./development#regenerate-the-wire-types-after-a-handler-change) has the
-  rewrite-and-regenerate loop for an intended change.
+  rewrite-and-regenerate loop for an intended change. The same base class checks the spelling of every
+  name and enum value in the document. A second test in each extension sends real HTTP requests and
+  fails when an answer is not declared in the document.
 
 `extensions/Renamer/src/Renamer.Tests/README.md` describes that project: its folder conventions and
 the platform gates some of its tests carry.
