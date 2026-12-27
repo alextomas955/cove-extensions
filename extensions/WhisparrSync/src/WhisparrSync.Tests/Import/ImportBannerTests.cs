@@ -270,7 +270,7 @@ public sealed class ImportBannerTests
         var stored = await host.StoredOptionsAsync();
         await host.StoreOptionsAsync(stored with
         {
-            ImportHealth = new ImportHealthAggregate { RecordsContained = recordsContained },
+            RecordsContained = recordsContained,
             InstanceSettings = stored.InstanceSettings with { ImportRefusals = [.. refusals] },
         });
     }

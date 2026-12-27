@@ -96,7 +96,7 @@ public sealed class EntityFolderMoveTests
     [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", "D:/MediaB/.tree/4628", @"D:\MediaB\.tree\4628", @"D:\MediaB")]
     public void TheNewFolderIsSpelledAsWhisparrSpellsTheOldOne(
         string held, string root, string? built, string path, string rootSent)
-        => Assert.Equal((path, rootSent), MovedEntityFolder.Composed(held, root, built));
+        => Assert.Equal((path, rootSent), MovedSceneFolder.Composed(held, root, built));
 
     private static async Task<WhisparrSyncHost> StartAsync(bool hasFile)
     {

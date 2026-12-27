@@ -25,7 +25,7 @@ internal static class HeldSceneMover
         }
 
         var moved = target.Counted(
-            await target.Instance.MoveEntityFolderAsync(sceneId, intended.RootFolderPath, intended.OnInstance, ct)
+            await target.Instance.MoveSceneFolderAsync(sceneId, intended.RootFolderPath, intended.OnInstance, ct)
                 .ConfigureAwait(false));
 
         return new TreeRelocation(moved.Taken ? RelocationAct.Moved : RelocationAct.Declined, moved);

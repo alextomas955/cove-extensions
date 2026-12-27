@@ -155,17 +155,10 @@ public sealed record ImportBannerView(
     IReadOnlyList<ImportBannerRootLine> Roots,
     int RecordsContained)
 {
-    /// <summary>What the stored refusals and import health read as.</summary>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="refusals"/> or <paramref name="health"/> is null.
-    /// </exception>
+    /// <summary>What the stored refusals and the stored count read as.</summary>
     internal static ImportBannerView From(
-        IReadOnlyList<ImportRootRefusals> refusals, ImportHealthAggregate health)
-    {
-        ArgumentNullException.ThrowIfNull(refusals);
-        ArgumentNullException.ThrowIfNull(health);
-
-        return new ImportBannerView(
+        IReadOnlyList<ImportRootRefusals> refusals, int recordsContained)
+        => new(
             [
                 .. refusals.Select(entry => new ImportBannerRootLine(
                     entry.Root,
@@ -176,6 +169,5 @@ public sealed record ImportBannerView(
                         CanRetry: path.Delivery is not null,
                         HasSceneId: !string.IsNullOrWhiteSpace(path.Delivery?.RemoteId)))])),
             ],
-            health.RecordsContained);
-    }
+            recordsContained);
 }

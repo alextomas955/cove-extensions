@@ -102,7 +102,12 @@ internal sealed record WhisparrSyncOptions
     /// </remarks>
     public string WhisparrWebAddress { get; init; } = "";
 
-    public ImportHealthAggregate ImportHealth { get; init; } = new();
+    /// <summary>How many history records a backstop pass could not take, over every pass.</summary>
+    /// <remarks>
+    /// A running total rather than a streak: the mark moves past a contained record, so this channel
+    /// never offers it again and no later success clears the total. Only the reader's dismiss does.
+    /// </remarks>
+    public int RecordsContained { get; init; }
 
     /// <summary>Files Cove adds after this mark are linked to Whisparr after each library scan.</summary>
     /// <remarks>

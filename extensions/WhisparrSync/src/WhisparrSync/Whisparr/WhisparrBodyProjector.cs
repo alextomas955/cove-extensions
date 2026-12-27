@@ -56,7 +56,7 @@ internal static class WhisparrBodyProjector
             monitored: true,
             searchOnAdd: NoAcquisition,
 
-            // A studio-only flag for movie-type items, needing a metadata link this product never
+            // A flag for movie-type items, needing a metadata link this product never
             // adds. Scenes are governed by the monitored flag alone.
             moviesMonitored: false,
             afterDate: AfterDateFor(scope, now) is { } afterDate

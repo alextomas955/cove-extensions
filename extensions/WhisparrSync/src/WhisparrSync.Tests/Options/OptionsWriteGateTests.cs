@@ -104,9 +104,10 @@ public sealed class OptionsWriteGateTests
         var held = SaveAsync(host, new { webAddress = "https://whisparr.example.net" });
         await parked.Begun;
 
+        using var scope = host.CreateScope();
         using var cancelling = new CancellationTokenSource();
         var abandoned = gate.MutateAsync(
-            host.Extension.NewOptionsStore(),
+            scope.ServiceProvider.GetRequiredService<OptionsStore>(),
             stored => stored with { UpgradeBehavior = UpgradeBehavior.Replace },
             cancelling.Token);
         await cancelling.CancelAsync();

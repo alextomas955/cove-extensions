@@ -49,7 +49,7 @@ public sealed class AdvancedOptionDefaultsTests
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
-            ImportHealth = new ImportHealthAggregate { RecordsContained = 2 },
+            RecordsContained = 2,
             InstanceSettings = new()
             {
                 ImportRefusals =

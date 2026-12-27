@@ -310,10 +310,6 @@ public sealed record EntityMonitoringView(
     [property: JsonRequired] string? GoneQualityProfile = null,
     [property: JsonRequired] string? LibraryPath = null)
 {
-    /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
-    public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
-        => new(kind, null, false, MonitorRefusalKind.NotConfigured, null, null);
-
     /// <summary>A refusal naming <paramref name="refusal"/>, with the entity left unmonitored.</summary>
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, MonitorRefusalKind refusal)
         => new(kind, null, false, refusal, null, null);

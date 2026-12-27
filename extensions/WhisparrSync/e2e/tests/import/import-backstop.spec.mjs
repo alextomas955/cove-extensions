@@ -92,7 +92,7 @@ test("history from before the connection is never imported, and a pass imports b
     throw new Error(
       `${cause.message}\nExpected ${expected.join(" and ")}.\n` +
         `The extension recorded: mark ${storedConnection(recorded)?.BackstopWatermarkUtc}, ` +
-        `health ${JSON.stringify(recorded?.ImportHealth)}, ` +
+        `contained ${recorded?.RecordsContained}, ` +
         `refusals ${JSON.stringify(instanceSettings(recorded)?.ImportRefusals)}.\n` +
         `The page the walk reads holds:\n${JSON.stringify(walked, null, 2)}\n` +
         `The host's log tail:\n${await tailContainerLog(isolatedCove.container, { lines: 40 })}`,

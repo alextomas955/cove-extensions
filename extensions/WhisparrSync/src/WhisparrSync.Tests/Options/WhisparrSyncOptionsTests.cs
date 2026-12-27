@@ -323,7 +323,7 @@ public sealed class WhisparrSyncOptionsTests
         UpgradeBehavior = UpgradeBehavior.Replace,
         PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
         WhisparrWebAddress = "https://whisparr.example.net",
-        ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
+        RecordsContained = 3,
         LinkAfterScan = new()
         {
             AddedAtUtc = ReachableAt.AddMinutes(3),

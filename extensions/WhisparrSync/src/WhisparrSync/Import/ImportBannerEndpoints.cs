@@ -58,7 +58,7 @@ internal static class ImportBannerEndpoints
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
-        return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
+        return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.RecordsContained));
     }
 
     // Forgets what the page showed. A refusal recorded after the page read the banner stays listed,
@@ -84,16 +84,11 @@ internal static class ImportBannerEndpoints
                     ImportRefusals = ImportRefusalProjector.Dismiss(
                         stored.InstanceSettings.ImportRefusals, shown.Roots),
                 },
-                ImportHealth = stored.ImportHealth.RecordsContained > shown.RecordsContained
-                    ? stored.ImportHealth with
-                    {
-                        RecordsContained = stored.ImportHealth.RecordsContained - shown.RecordsContained,
-                    }
-                    : new ImportHealthAggregate(),
+                RecordsContained = Math.Max(0, stored.RecordsContained - shown.RecordsContained),
             },
             ct).ConfigureAwait(false);
         return TypedResults.Ok(
-            ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.ImportHealth));
+            ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.RecordsContained));
     }
 
     // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
@@ -150,6 +145,6 @@ internal static class ImportBannerEndpoints
         static ImportRetryResult Answering(ImportRetryOutcome outcome, WhisparrSyncOptions after)
             => new(
                 outcome,
-                ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.ImportHealth));
+                ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.RecordsContained));
     }
 }

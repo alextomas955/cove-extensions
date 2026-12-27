@@ -91,7 +91,7 @@ internal sealed class MonitoringEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.NotConfigured));
         }
 
         var reading = await monitoring.ReadAsync(entityKind, coveId, target, ct)
@@ -130,7 +130,7 @@ internal sealed class MonitoringEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.NotConfigured));
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
@@ -181,7 +181,7 @@ internal sealed class MonitoringEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.NotConfigured));
         }
 
         var unmonitored = await monitoring.UnmonitorAsync(entityKind, coveId, target, ct)
@@ -213,7 +213,7 @@ internal sealed class MonitoringEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.NotConfigured));
         }
 
         // The outbound identifier is resolved server-side from the stored rows, and nothing a caller
@@ -273,7 +273,7 @@ internal sealed class MonitoringEndpoints(
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.NotConfigured));
         }
 
         var view = await monitoring.ChangeHeldAsync(entityKind, coveId, target, Scoping, ct)

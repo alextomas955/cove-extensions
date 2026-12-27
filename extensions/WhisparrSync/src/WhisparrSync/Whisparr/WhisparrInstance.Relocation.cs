@@ -31,10 +31,10 @@ internal sealed partial class WhisparrInstance
     // scene's file record to the old file name under the new folder, which is a path nothing holds,
     // and only the re-read replaces it with what is there.
     //
-    // Composed here rather than by the generated client, for the reason the scope change is: the
-    // replacement is the answer itself with two members changed, and the generated resource's fixed
-    // member set would drop everything it does not declare.
-    public async Task<WhisparrAnswer<RegisteredScene>> MoveEntityFolderAsync(
+    // Composed here rather than by the generated client: the replacement is the answer itself with two
+    // members changed, and the generated resource's fixed member set would drop everything it does not
+    // declare.
+    public async Task<WhisparrAnswer<RegisteredScene>> MoveSceneFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -51,7 +51,7 @@ internal sealed partial class WhisparrInstance
         }
 
         if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } scene
-            || MovedEntityFolder.SceneAt(scene, rootFolderPath, entityFolderPath) is not { } body)
+            || MovedSceneFolder.SceneAt(scene, rootFolderPath, entityFolderPath) is not { } body)
         {
             // Handed back as it is, this answer would report a move that happened while the scene is
             // still registered where none of its files sit.

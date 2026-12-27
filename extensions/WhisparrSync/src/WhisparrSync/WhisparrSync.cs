@@ -2,7 +2,6 @@ using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -33,10 +32,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
     private AddedFilesLinkQueue? _addedFiles;
 
-    // Defaults to a no-op logger so the generated [LoggerMessage] methods never dereference null.
-    // The generator binds to this field by its ILogger type.
-    private ILogger _log = NullLogger.Instance;
-
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -44,7 +39,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_ => Identity);
-        services.AddScoped(_ => NewOptionsStore());
+
+        // The host hands an extension its store through SetStore and registers it in no container.
+        services.AddScoped(services => new OptionsStore(
+            Store, services.GetRequiredService<ILogger<OptionsStore>>()));
 
         services.AddAdding();
         services.AddAddressing();
@@ -68,12 +66,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
     public override async Task InitializeAsync(
         IServiceProvider services, CancellationToken ct = default)
     {
-        _log = services.GetRequiredService<ILogger<WhisparrSync>>();
         _addedFiles = services.GetRequiredService<AddedFilesLinkQueue>();
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
-
-    // A factory over this instance: the host hands an extension its store through
-    // IStatefulExtension.SetStore and registers it in no container.
-    internal OptionsStore NewOptionsStore() => new(Store, _log);
 }

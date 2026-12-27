@@ -11,9 +11,9 @@ internal sealed partial class WhisparrInstance
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
 
-    /// <summary>Reads the instance's whole media management resource.</summary>
+    /// <summary>Reads whether the instance hard-links the files it imports and renames folders.</summary>
     /// <remarks>
-    /// The setup check takes two settings from it. Attaching an owned file transfers no file data
+    /// Attaching an owned file transfers no file data
     /// while the hard-link setting is on, and with it off every import mode duplicates the data. With
     /// the automatic folder rename on, the instance moves the attached files itself. Nothing is
     /// attached while either is wrong.
@@ -72,9 +72,9 @@ internal sealed partial class WhisparrInstance
             ct).ConfigureAwait(false);
     }
 
-    // The replacement is the answer itself with the named members changed, for the reason
-    // MoveEntityFolderAsync composes its own: these routes replace what they are sent, so a member
-    // the generated resource does not declare, or a format left out, would be reset.
+    // The replacement is the answer itself with the named members changed. These routes replace what
+    // they are sent, so a member the generated resource does not declare, or a format left out, would
+    // be reset.
     private async Task<WhisparrAnswer> ReplaceSettingsAsync(
         string path,
         WhisparrAnswer<string> held,

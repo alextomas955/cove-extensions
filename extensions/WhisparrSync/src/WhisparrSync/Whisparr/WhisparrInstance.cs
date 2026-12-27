@@ -19,10 +19,6 @@ namespace WhisparrSync.Whisparr;
 /// composes its own acquisition-suppressing flags. The two search members are sent once and never
 /// re-issued, because a second search is a second download.
 /// </para>
-/// <para>
-/// The status read is not here: a connection test runs it before any binding exists, so it lives on
-/// the transport.
-/// </para>
 /// </remarks>
 // Presence here is a scene add, and a studio or performer the scene names arrives as a side effect
 // of one. Requests go through the generated Whisparr client, except the verbs hand-composed onto the
@@ -95,12 +91,8 @@ internal sealed partial class WhisparrInstance(
                 .ConfigureAwait(false))
             .Read(WhisparrSettingsProjector.SourceIn);
 
-    /// <summary>Reads the instance's whole general settings resource.</summary>
-    /// <remarks>
-    /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route
-    /// replaces what it is sent. Nothing writes this one back.
-    /// </remarks>
-    public async Task<WhisparrAnswer<bool?>> ReadHostSettingsAsync(CancellationToken ct)
+    /// <summary>Reads whether the instance monitors the new scenes it finds.</summary>
+    public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
                 .ConfigureAwait(false))

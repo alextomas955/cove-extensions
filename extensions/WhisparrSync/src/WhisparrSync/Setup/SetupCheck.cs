@@ -121,7 +121,7 @@ internal sealed class SetupCheck(
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
             FlagReason(
-                (await instance.ReadHostSettingsAsync(ct).ConfigureAwait(false)).Value,
+                (await instance.ReadMonitorsNewItemsAsync(ct).ConfigureAwait(false)).Value,
                 wanted: true,
                 SetupFailureReason.MonitorNewItemsOff,
                 SetupFailureReason.MonitorNewItemsUnreadable)));
