@@ -79,7 +79,7 @@ test("type-only imports are not checked, and an aliased import is checked by its
   try {
     const result = run(f, f.cove);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /OK \(1 imports across 1 UI bundles/);
+    assert.match(result.stdout, /OK \(1 imports across 1 source roots/);
   } finally {
     fs.rmSync(f.parent, { recursive: true, force: true });
   }
@@ -97,6 +97,19 @@ test("a react-query name the host's version does not export fails too", () => {
       /"useFutureThing" is absent from the host's @tanstack\/react-query/,
     );
     assert.doesNotMatch(result.stderr, /"useQuery"/);
+  } finally {
+    fs.rmSync(f.parent, { recursive: true, force: true });
+  }
+});
+
+test("the shared UI package, which every bundle compiles in, is checked too", () => {
+  const f = fixture({ source: 'import { Check } from "lucide-react";\n' });
+  write(f.repo, "shared/ui-shared/src/chips.tsx", 'import { Sparkles } from "lucide-react";\n');
+  try {
+    const result = run(f, f.cove);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /shared[/\\]ui-shared[/\\]src[/\\]chips\.tsx/);
+    assert.match(result.stderr, /"Sparkles" is absent from the host's lucide-react/);
   } finally {
     fs.rmSync(f.parent, { recursive: true, force: true });
   }

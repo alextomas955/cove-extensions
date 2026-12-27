@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Asserts every named import of a host-served package, in every extension UI, exists in the module the
-// host actually serves.
+// Asserts every named import of a host-served package, in every extension UI and in the shared package
+// each bundle compiles in, exists in the module the host actually serves.
 //
 // These packages are host import-map externals (shared/ui-shared/vite/host-externals.json), so the
 // bundle never carries them: at runtime the name resolves against the host's generated re-export shim,
@@ -56,7 +56,7 @@ function* sources(dir) {
   }
 }
 
-const uiRoots = readdirSync(path.join(repoRoot, "extensions"), {
+const sourceRoots = readdirSync(path.join(repoRoot, "extensions"), {
   withFileTypes: true,
 })
   .filter((e) => e.isDirectory())
@@ -67,11 +67,12 @@ const uiRoots = readdirSync(path.join(repoRoot, "extensions"), {
       .filter((u) => u.isDirectory() && u.name.endsWith(".Ui"))
       .map((u) => path.join(repoRoot, "extensions", e.name, "src", u.name, "src")),
   )
+  .concat(path.join(repoRoot, "shared/ui-shared/src"))
   .filter(existsSync);
 
 let checked = 0;
 const missing = [];
-for (const root of uiRoots) {
+for (const root of sourceRoots) {
   for (const file of sources(root)) {
     const text = readFileSync(file, "utf8");
     for (const [specifierName, names] of hostExports) {
@@ -115,5 +116,5 @@ if (missing.length > 0) {
 
 const summary = [...hostExports].map(([name, names]) => `${name} ${String(names.size)}`).join(", ");
 console.log(
-  `check-host-imports: OK (${checked} imports across ${uiRoots.length} UI bundles; host exports: ${summary})`,
+  `check-host-imports: OK (${checked} imports across ${sourceRoots.length} source roots; host exports: ${summary})`,
 );
