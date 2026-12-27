@@ -3,20 +3,18 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One webhook as Whisparr's connection routes spell it.</summary>
-/// <remarks>
-/// A webhook whose address ends in this extension's own callback route is this extension's, whatever
-/// it is named.
-/// </remarks>
+/// <summary>
+/// One webhook as Whisparr's connection routes spell it. It is this extension's where its address
+/// ends in the callback route, whatever its name.
+/// </summary>
 internal sealed class WebhookBody
 {
-    // The custom header the registration asks the instance to send the secret under, which is what
-    // this product's own callbacks are recognised by.
+    // The header Whisparr is asked to send the secret under.
     internal const string SecretHeaderName = "X-Cove-Whisparr-Sync-Secret";
 
-    // The registration is found again by this name first, so changing it leaves the old registration
-    // in place and delivering, and creates a second. The instance does not refuse a second entry
-    // under this name when the address matches, so its callers register one at a time.
+    // Changing it leaves the old registration in place and delivering, and creates a second.
+    // Whisparr does not refuse a second entry under this name when the address matches, so callers
+    // register one at a time.
     private const string RegistrationName = "Cove Whisparr Sync";
 
     private const string FieldsMember = "fields";
@@ -27,8 +25,7 @@ internal sealed class WebhookBody
 
     private const string MethodField = "method";
 
-    // The Webhook connection's list-of-headers field, which carries the secret as a custom request
-    // header.
+    // The webhook connection's list of custom request headers.
     private const string HeadersField = "headers";
 
     // The schema's select value for POST.
@@ -36,8 +33,8 @@ internal sealed class WebhookBody
 
     private const string WebhookImplementation = "Webhook";
 
-    // A trigger the instance raises on its own schedule says nothing about its library, so those are
-    // left off. Everything else the instance's own schema declares is subscribed.
+    // A trigger Whisparr raises on its own schedule says nothing about its library, so those are
+    // left off. Everything else Whisparr's schema declares is subscribed.
     private static bool IsSelfRaised(string flag)
         => flag.Contains("health", StringComparison.OrdinalIgnoreCase)
             || flag.Contains("applicationupdate", StringComparison.OrdinalIgnoreCase);
@@ -50,7 +47,7 @@ internal sealed class WebhookBody
 
     internal JsonObject Json { get; }
 
-    // The address Whisparr calls, or null where the entry has none.
+    // Null where the entry has no address.
     internal string? Address => FieldValue(Json, UrlField)?.ToString();
 
     internal int Id
@@ -64,8 +61,7 @@ internal sealed class WebhookBody
     internal static WebhookBody? OfferedIn(IEnumerable<JsonObject> kinds)
         => kinds.FirstOrDefault(IsWebhook) is { } schema ? new WebhookBody(schema) : null;
 
-    // A webhook added by hand carries whatever name the person gave it, so an entry is also this
-    // extension's when it is a Webhook calling this extension's route.
+    // A webhook the user added by hand can have any name, so it is found by its address.
     internal static WebhookBody? RegistrationIn(IEnumerable<JsonObject> list, string callbackRoute)
         => (list.FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName)
             ?? list.FirstOrDefault(entry => Calls(entry, callbackRoute))) is { } listed
@@ -79,8 +75,8 @@ internal sealed class WebhookBody
             && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
             && parsed.AbsolutePath.TrimEnd('/').EndsWith(callbackRoute, StringComparison.OrdinalIgnoreCase);
 
-    // The implementation identifiers and the trigger flags are echoed from the schema entry the
-    // instance returned, never written as literals.
+    // The implementation identifiers and the trigger flags are copied from the schema entry
+    // Whisparr returned.
     internal WebhookBody Created(string callbackAddress, string secret)
     {
         var body = new JsonObject
@@ -101,9 +97,9 @@ internal sealed class WebhookBody
         return new WebhookBody(body);
     }
 
-    // Built from what the instance returned rather than from a fresh object, so fields that build
-    // carries and this one does not survive the write. The import triggers are turned on, because an
-    // entry without them delivers no import. Every other trigger stays as the person set it.
+    // Built from what Whisparr returned, so fields this extension does not know survive the write.
+    // The import triggers are turned on, because an entry without them delivers no import. Every
+    // other trigger stays as the user set it.
     internal WebhookBody Updated(string callbackAddress, string secret)
     {
         var body = (JsonObject)Json.DeepClone();
@@ -162,7 +158,7 @@ internal sealed class WebhookBody
     private static JsonObject Field(string name, JsonNode value)
         => new() { ["name"] = name, [ValueMember] = value };
 
-    // Every boolean the schema entry declares that is a trigger rather than a supports-* report.
+    // Every boolean of the schema entry that is a trigger and not a supports-* report.
     private static IEnumerable<string> TriggerFlagsOf(JsonObject schema)
         => schema
             .Where(member =>

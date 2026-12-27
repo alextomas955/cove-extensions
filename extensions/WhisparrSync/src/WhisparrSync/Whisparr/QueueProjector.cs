@@ -11,11 +11,10 @@ internal static class QueueProjector
             ? count
             : null;
 
-    // A scene with several queue rows takes the first row the answer lists for it, which is the
-    // order the queue answered in. A row naming a scene not asked about is dropped, so the result
-    // is bounded by the scenes asked about.
+    // A scene with several queue rows takes the first one. A row naming a scene not asked about is
+    // dropped.
     //
-    // Null where the answer is not a page of rows at all.
+    // Null where the answer is not a page of rows.
     internal static IReadOnlyDictionary<int, SceneDownload>? ByScene(
         string? body, IReadOnlyCollection<int> asked)
     {
@@ -40,9 +39,9 @@ internal static class QueueProjector
         return downloads;
     }
 
-    // The precedence the instance's own queue status reads: an error on the tracked download
-    // outranks every status, and a finished release reads its import step. A status this product
-    // has no stage for answers null, so the scene states nothing rather than a guess.
+    // The precedence of Whisparr's own queue view: an error on the tracked download outranks every
+    // status, and a finished release reads its import step. A status with no stage here answers
+    // null.
     private static SceneDownload? DownloadOf(JsonObject row)
     {
         var status = Text(row, "status");

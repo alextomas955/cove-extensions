@@ -3,18 +3,16 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One quality profile an instance offers.</summary>
-/// <remarks>
-/// CutoffName is null where the profile allows no upgrade: the instance keeps a cutoff on it and does
-/// not use it there.
-/// </remarks>
+/// <summary>
+/// <c>CutoffName</c> is null where the profile allows no upgrade: Whisparr keeps a cutoff on it and
+/// does not use it.
+/// </summary>
 internal sealed record OfferedQualityProfile(int Id, string Name, string? CutoffName);
 
-/// <summary>The quality profiles an instance offers, in its own order.</summary>
-/// <remarks>
-/// First is what an add names where nothing is chosen: the first row, and null where that row names no
-/// profile. A sort would make the choice depend on this code rather than on the instance.
-/// </remarks>
+/// <summary>
+/// In Whisparr's own order, because an add takes the first where nothing is chosen. <c>First</c> is
+/// null where the first row names no profile.
+/// </summary>
 internal sealed record OfferedQualityProfiles(
     IReadOnlyList<OfferedQualityProfile> Offered, OfferedQualityProfile? First);
 
@@ -32,8 +30,7 @@ internal static class QualityProfileProjector
         return new OfferedQualityProfiles([.. read.OfType<OfferedQualityProfile>()], read.FirstOrDefault());
     }
 
-    // The instance accepts an id below one and echoes it back. An entity stored with it can never
-    // acquire anything, so such a row is no choice.
+    // Whisparr accepts an id below one, and an entity stored with it can never download anything.
     private static OfferedQualityProfile? ProfileIn(JsonObject row)
         => PositiveId(row) is { } id
             ? new OfferedQualityProfile(
@@ -42,9 +39,9 @@ internal static class QualityProfileProjector
                 CutoffNameOf(row))
             : null;
 
-    // The cutoff is an id on the profile and not a name, so it is resolved against the profile's own
-    // items. Only a group carries an id of its own, so a group is matched on the item's id and a single
-    // quality on its quality's. The instance takes no quality inside a group as a cutoff.
+    // The cutoff is an id, so it is looked up in the profile's own items. A group is matched on the
+    // item's id and a single quality on its quality's. Whisparr takes no quality inside a group as
+    // a cutoff.
     private static string? CutoffNameOf(JsonObject profile)
         => Flag(profile, "upgradeAllowed") is true && WholeNumber(profile, "cutoff") is { } cutoff
             ? (profile["items"] as JsonArray)?.OfType<JsonObject>()

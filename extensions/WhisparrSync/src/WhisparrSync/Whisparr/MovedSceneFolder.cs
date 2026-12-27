@@ -3,16 +3,13 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-// Where a scene's registration is moved to, as the instance spells it.
+// Where a scene's registration is moved to, as Whisparr spells it.
 //
-// The instance derives the root from the path, so the path is what relocates a scene and a root
-// folder changed on its own is accepted and relocates nothing. The root is sent beside it to state
-// the intent.
+// Whisparr derives the root from the path, so the path is what moves a scene. A root folder changed
+// on its own is accepted and moves nothing.
 //
-// A folder this product built is sent as it is rather than recomposed: its last segment names the
-// scene, and the scene's own held path names wherever the instance put it, so carrying that
-// segment across would move the scene to a folder no scene owns. With no folder built, the held
-// path's last segment is carried under the new root.
+// A folder this extension built is sent as it is, because its last segment names the scene. With no
+// folder built, the last segment of the path Whisparr holds is carried under the new root.
 internal static class MovedSceneFolder
 {
     internal static (string Path, string Root) Composed(
@@ -26,12 +23,11 @@ internal static class MovedSceneFolder
             root);
     }
 
-    // The resource the instance answered, changed in place. Rebuilding through the generated model
-    // would name a fixed member set and drop the tags, the flags and whatever a later instance build
-    // adds. Nothing here instructs a transfer: whether files move is a parameter of the request, not of
-    // this body.
+    // The resource Whisparr answered, changed in place. The generated model has a fixed member set
+    // and would drop the tags, the flags and whatever a later Whisparr adds. Whether files move is
+    // a parameter of the request, not of this body.
     //
-    // Null where the answer names no path as text, which leaves the caller sending nothing.
+    // Null where the answer names no path as text, and the caller then sends nothing.
     internal static JsonObject? SceneAt(JsonObject held, string instanceRoot, string? entityFolderPath)
     {
         if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
@@ -56,9 +52,8 @@ internal static class MovedSceneFolder
             : string.Create(CultureInfo.InvariantCulture, $"{root}{separator}{lastSegment}");
     }
 
-    // The separator comes off the scene's own held path rather than off the root, because that path
-    // is in the instance's own spelling. Joining a Windows path with a forward slash yields one that
-    // instance will not resolve.
+    // Taken from the path Whisparr holds. A Windows path joined with a forward slash is one
+    // Whisparr cannot resolve.
     private static char SeparatorOf(string path)
     {
         var trimmed = path.TrimEnd('/', '\\');

@@ -3,11 +3,10 @@ using System.Net;
 namespace WhisparrSync.Whisparr;
 
 // The framework's own redirect sends every header but Authorization on to whatever host an answer
-// names, so it would hand the API key to that host. It also re-sends a POST as a GET after a 301 or
-// a 302, and a write that was lost that way answers as a success.
+// names, so it would hand the API key to that host. It also sends a POST again as a GET after a 301
+// or a 302, and a write lost that way answers as a success.
 //
-// A redirect that would do either is returned as the answer. The status is not a success, so the
-// request reads as refused.
+// A redirect that would do either is returned as the answer, and reads as refused.
 internal sealed class SameInstanceRedirectHandler(int maxRedirects, HttpMessageHandler inner)
     : DelegatingHandler(inner)
 {
@@ -47,7 +46,7 @@ internal sealed class SameInstanceRedirectHandler(int maxRedirects, HttpMessageH
     }
 
     // A move to https on the same host is a proxy asking for the encrypted address of the same
-    // instance. Any other port is another program.
+    // Whisparr. Any other port is another program.
     private static bool IsSameInstance(Uri sent, Uri next)
         => string.Equals(sent.Host, next.Host, StringComparison.OrdinalIgnoreCase)
             && ((sent.Scheme == next.Scheme && sent.Port == next.Port)

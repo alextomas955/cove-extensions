@@ -2,15 +2,14 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
 
-// Addresses of pages in the instance's own web interface, on the routes that interface links to
-// itself: a scene under /movie, a studio and a performer under their own routes, each by its foreign
-// id. A scene page resolves a numeric id as a foreign id before a row id, so a row id can open
-// another scene. Whisparr serves the interface under the same URL base as its API, so the path of the
-// address is kept.
+// Pages in Whisparr's own web interface: a scene under /movie, a studio and a performer under their
+// own routes, each by its foreign id. A scene page resolves a numeric id as a foreign id before a
+// row id, so a row id can open another scene. The interface is under the same URL base as the API,
+// so the path of the address is kept.
 internal static class WhisparrWebPage
 {
-    // The web address a person stated, where it is one a browser can be sent to, and otherwise the
-    // address Cove reaches the instance on.
+    // The web address the user entered, where a browser can open it, and otherwise the address Cove
+    // reaches Whisparr on.
     internal static Uri AddressFor(string webAddress, WhisparrBinding binding)
         => WhisparrBinding.TryReadAddress(webAddress, out var web) ? web : binding.BaseAddress;
 

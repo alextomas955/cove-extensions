@@ -4,24 +4,24 @@ using System.Threading.RateLimiting;
 
 namespace WhisparrSync.Providers;
 
-// One object shared by every request, so it must outlive a request scope. Pacing held per scope
-// would let concurrent requests each spend a full allowance.
+// Register it as a singleton. Pacing held per scope would let concurrent requests each spend a full
+// allowance.
 internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
 {
-    // A queue rather than a refusal: a paced call waits its turn. The depth bounds how many callers
-    // may wait at once, past which a caller is told immediately instead of queueing without limit.
+    // How many callers may wait for their turn at once. Past it, a caller is refused immediately.
     private const int MaxQueuedRequests = 256;
 
     private const int SegmentsPerWindow = 11;
 
-    // A reader waits for the answer. A longer pause fails the request at once instead.
+    // The user waits for the answer. A longer pause fails the request at once instead.
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
-    // The longest window ThePornDB counts in, so no answer can stop the requests for longer than that.
+    // The longest window ThePornDB counts in, so no answer can stop the requests for longer than
+    // that.
     private static readonly TimeSpan LongestPause = TimeSpan.FromMinutes(1);
 
-    // The published limits are nine tenths of what ThePornDB states, as Cove's own requests keep to. It
-    // shuts out an install that goes past them, so they hold whatever number Cove is configured with.
+    // Nine tenths of the limits ThePornDB states, as Cove's own requests keep to. It shuts out an
+    // install that goes past them, so they hold whatever number is configured in Cove.
     private readonly PartitionedRateLimiter<(string Provider, int PerMinute)>[] _limits =
     [
         Configured(),
@@ -32,7 +32,7 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
     private readonly ConcurrentDictionary<string, DateTimeOffset> _pausedUntil = new(StringComparer.Ordinal);
 
     // False where the request is not to be sent: too many wait already, or the provider asked for a
-    // longer pause than a reader waits.
+    // longer pause than the user waits.
     internal async Task<bool> WaitForTurnAsync(string provider, int maxRequestsPerMinute, CancellationToken ct)
     {
         while (true)
@@ -67,8 +67,10 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
         }
     }
 
-    /// <summary>Holds back every request to <paramref name="provider"/> for as long as it asked.</summary>
-    /// <remarks>An answer that states no wait holds nothing back.</remarks>
+    /// <summary>
+    /// Holds back every request to <paramref name="provider"/> for as long as it asked. An answer
+    /// that states no wait holds nothing back.
+    /// </summary>
     internal void PauseFor(string provider, RetryConditionHeaderValue? asked)
     {
         var now = clock.GetUtcNow();
@@ -92,9 +94,9 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
     private TimeSpan PauseLeft(string provider)
         => _pausedUntil.TryGetValue(provider, out var until) ? until - clock.GetUtcNow() : TimeSpan.Zero;
 
-    // The whole allowance replenishes once a minute rather than trickling, so a page's reads proceed
-    // together. The rate is in the key because the configured number is read per request, and a limiter
-    // built for one rate would pace a changed one to the old number.
+    // The whole allowance comes back once a minute, so a page's reads run together. The rate is in
+    // the key, because the configured number can change and a limiter keeps the rate it was built
+    // for.
     private static PartitionedRateLimiter<(string Provider, int PerMinute)> Configured()
         => PartitionedRateLimiter.Create<(string Provider, int PerMinute), (string, int)>(asked =>
             asked.PerMinute <= 0
@@ -109,8 +111,8 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     }));
 
-    // The limiter gives a turn back up to one segment early, so its window is one segment longer than
-    // the one it has to keep to.
+    // The limiter gives a turn back up to one segment early, so its window is one segment longer
+    // than the one it has to keep to.
     private static PartitionedRateLimiter<(string Provider, int PerMinute)> PublishedByThePornDb(
         int requests, TimeSpan window)
         => PartitionedRateLimiter.Create<(string Provider, int PerMinute), string>(asked =>

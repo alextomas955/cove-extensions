@@ -6,11 +6,11 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>The rows of the list that a JSON object holds under one member, as the answer arrives.</summary>
-/// <remarks>
-/// Each row is dropped before the next, so a list of any length costs one row. A row that is not a
-/// JSON object is passed over.
-/// </remarks>
+/// <summary>
+/// The rows of the list that a JSON object holds under one member, as the answer arrives. Each is
+/// dropped before the next, so a list of any length costs one row. A row that is not a JSON object
+/// is passed over.
+/// </summary>
 internal sealed class ListedRows
 {
     // The depth of a member of the answer, and of a row in the list that a member holds.
@@ -25,10 +25,8 @@ internal sealed class ListedRows
 
     private ListedRows(string member) => _member = member;
 
-    /// <summary>The rows of <paramref name="member"/> in <paramref name="answer"/>.</summary>
-    /// <exception cref="JsonException">
-    /// The answer holds no such list, or it does not reach its end.
-    /// </exception>
+    /// <exception cref="JsonException">The answer holds no such list, or does not reach its
+    /// end.</exception>
     internal static async IAsyncEnumerable<JsonObject> In(
         Stream answer, string member, [EnumeratorCancellation] CancellationToken ct)
     {

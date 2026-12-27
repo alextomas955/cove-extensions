@@ -17,14 +17,12 @@ internal sealed class NotificationAnswer
 
     private NotificationAnswer(JsonNode? body) => _body = body;
 
-    // Read off the shape rather than the status: a list route and a validation refusal both answer
-    // an array.
+    // Read off the body, because a list route and a validation refusal both answer an array.
     internal bool IsList => _body is JsonArray;
 
-    // The webhook entry of the schema, or null where this Whisparr offers none.
+    // Null where this Whisparr offers no webhook.
     internal WebhookBody? WebhookOffered => WebhookBody.OfferedIn(Entries);
 
-    // Keyed on the named property and the error code and on nothing else.
     internal bool SaysTheNameIsInUse
         => Entries.FirstOrDefault() is { } first
             && WhisparrPayloadReader.Text(first, "propertyName") == DuplicateNameProperty
@@ -32,8 +30,8 @@ internal sealed class NotificationAnswer
 
     private IEnumerable<JsonObject> Entries => (_body as JsonArray ?? []).OfType<JsonObject>();
 
-    // Each answer is parsed once, so one that is not JSON is logged once. An empty body is no answer
-    // rather than an unreadable one.
+    // Each answer is parsed once, so one that is not JSON is logged once. An empty body is no
+    // answer rather than an unreadable one.
     internal static NotificationAnswer Parse(WhisparrAnswer<string> answered, ILogger log)
     {
         if (string.IsNullOrWhiteSpace(answered.Value))
@@ -52,13 +50,13 @@ internal sealed class NotificationAnswer
         }
     }
 
-    // This extension's own entry in the list, or null where it holds none.
+    // Null where the list holds no entry of this extension.
     internal WebhookBody? RegistrationFor(string callbackRoute)
         => WebhookBody.RegistrationIn(Entries, callbackRoute);
 
-    // Whisparr's own text in an error answer, with the secret taken out, or null where it gave none.
-    // v5 tests a webhook before it saves it, and an address it cannot reach fails that test as an
-    // error whose message names the failure.
+    // Whisparr's own text in an error answer, with the secret taken out, or null where it gave
+    // none. Whisparr tests a webhook before it saves it, and an address it cannot reach fails that
+    // test with a message that names the failure.
     internal string? SaidWithout(string secret)
     {
         var said = _body is JsonObject error

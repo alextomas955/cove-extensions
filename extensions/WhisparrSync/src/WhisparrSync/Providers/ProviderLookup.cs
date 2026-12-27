@@ -2,13 +2,10 @@ using System.Text.Json;
 
 namespace WhisparrSync.Providers;
 
-// What both catalogues read an answer with: the walk over the names a lookup tries, the exact match
-// among the rows found, and a row's text and number members.
 internal static class ProviderLookup
 {
     // Asks under each candidate until one decides. A candidate that did not reach the provider ends
-    // the walk: asking under the next alias would send again into the same failure and could answer
-    // an absence for it.
+    // the walk, because the next alias would meet the same failure.
     internal static async Task<ProviderIdentityLookup> FirstDecidedAsync(
         string name, IReadOnlyList<string> aliases, Func<string, Task<ProviderIdentityLookup>> ask)
     {
@@ -41,8 +38,7 @@ internal static class ProviderLookup
         }
     }
 
-    // Null where no row has the name, so a caller can read the next page. Two rows with the name are
-    // ambiguous rather than a pick: the provider names both.
+    // Null where no row has the name, so a caller can read the next page.
     internal static ProviderIdentityLookup? ExactMatch(
         JsonElement rows, string name, Func<JsonElement, string?> idOf)
     {
