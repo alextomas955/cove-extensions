@@ -66,12 +66,7 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
     missingPage(),
     "allScenes",
     "/studios/7",
-    setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "unreachable",
-      agreement: null,
-    }),
+    setupFailing({ kind: "connection", reason: "unreachable" }),
   );
   answerSetupReadAgain(SETUP_READY);
   await waitFor(() => {

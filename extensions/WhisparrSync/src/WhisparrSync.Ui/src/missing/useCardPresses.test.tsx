@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import {
+  missingActionResult,
   missingPage,
   permissionDenial,
   setupFailing,
@@ -38,13 +39,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour)).toBeNull();
 
-  answer.resolve({
-    state: "notAdded",
-    refusal: "instanceRefused",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
+  answer.resolve(missingActionResult({ state: "notAdded", refusal: "instanceRefused" }));
 
   expect(
     await within(pressed).findByText(
@@ -58,13 +53,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
 test("a card draws what its press answered until the page is read again, then what that read says", async () => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   const again = Promise.withResolvers<MissingPageView>();
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
-    state: "monitored",
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, missingActionResult());
   const card = await screen.findByRole("article");
   onRoute("GET", MISSING, () => again.promise);
 
@@ -78,13 +67,11 @@ test("a card draws what its press answered until the page is read again, then wh
 // Cove's server drops the list it holds, so the read shows the list as Whisparr has it now.
 test("a search that found no entry says to monitor the scene first, and reads the page again", async () => {
   tabOver(missingPage({ cards: [{ ...CARD, state: "monitored" }], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/search`, {
-    state: "notAdded",
-    refusal: "whisparrHasNoEntryForScene",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/search`,
+    missingActionResult({ state: "notAdded", refusal: "whisparrHasNoEntryForScene" }),
+  );
   const card = await screen.findByRole("article");
 
   await userEvent.setup().click(within(card).getByRole("button", { name: /^Search / }));
@@ -98,13 +85,7 @@ test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
   ["whose answer was lost", errorAnswer(500)],
   [
     "that did not get through to Whisparr",
-    {
-      state: "notAdded",
-      refusal: "didNotReachWhisparr",
-      searchIsWithWhisparr: false,
-      goneQualityProfile: null,
-      libraryPath: null,
-    },
+    missingActionResult({ state: "notAdded", refusal: "didNotReachWhisparr" }),
   ],
 ])(
   "a press %s says it did not finish, until a read shows the change was made",
@@ -136,12 +117,7 @@ test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
   },
 );
 
-const RENAMING_FAILS = setupFailing({
-  kind: "renaming",
-  subject: null,
-  reason: "renameFoldersOn",
-  agreement: null,
-});
+const RENAMING_FAILS = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
 test("a card press refused for the setup reads it again, and the tab names the failed check", async () => {

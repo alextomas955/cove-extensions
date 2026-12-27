@@ -9,7 +9,7 @@ import type {
 } from "../wire";
 import type { Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
-import { sceneDetail } from "../common/lib/testAnswers";
+import { sceneActionResult, sceneDetail } from "../common/lib/testAnswers";
 import { NO_INSTANCE_CONNECTED, SCENE_SEARCH_IS_WITH_WHISPARR } from "../common/ui/copy";
 import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePressLogic";
 
@@ -25,13 +25,7 @@ function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): 
   return {
     kind: "answered",
     sent: verb,
-    answer: {
-      refusal: "none",
-      searchIsWithWhisparr: false,
-      goneQualityProfile: null,
-      libraryPath: null,
-      ...over,
-    },
+    answer: sceneActionResult(over),
   };
 }
 

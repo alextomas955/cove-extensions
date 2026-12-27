@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { jobStatus } from "../common/lib/testAnswers";
+import { jobStatus, sceneActionResult } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { whisparrSyncGetSceneDetailQueryKey, type SceneActionResult } from "../wire";
@@ -17,7 +17,6 @@ import {
   LINK_RESULT,
   FILE_WARNING,
   RUN_BUDGET,
-  answer,
   control,
   mount,
   NOT_REACHED,
@@ -148,7 +147,7 @@ test("a press on one video states nothing on another, and its answer has the fir
 
   const changed: unknown[] = [];
   onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
-  settled.resolve(answer({ refusal: "instanceRefused" }));
+  settled.resolve(sceneActionResult({ refusal: "instanceRefused" }));
   await waitFor(() => {
     expect(changed).toEqual([[1]]);
   });

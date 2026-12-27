@@ -312,9 +312,7 @@ describe("the skipped figure", () => {
 describe("the section and the setup", () => {
   test("while a later setup step is outstanding the page offers the count, and the sync says which check it waits for", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderPage(
-      setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-    );
+    await renderPage(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
     expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
@@ -660,11 +658,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
     onRoute("POST", RUN, errorAnswer(409, setupIncomplete("File renaming")));
-    onRoute(
-      "GET",
-      "setup",
-      setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-    );
+    onRoute("GET", "setup", setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
 
     await confirmSync(userEvent.setup());
 

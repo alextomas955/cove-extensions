@@ -272,12 +272,7 @@ test("a setup reading whose connection check failed is read again until it passe
     });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const unreached = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "unreachable",
-    agreement: null,
-  });
+  const unreached = setupFailing({ kind: "connection", reason: "unreachable" });
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
@@ -299,12 +294,7 @@ test("a setup reading whose connection check failed is read again until it passe
 test("a setup reading whose key was turned down is not read again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const rejected = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "keyRejected",
-    agreement: null,
-  });
+  const rejected = setupFailing({ kind: "connection", reason: "keyRejected" });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(rejected)),
   );

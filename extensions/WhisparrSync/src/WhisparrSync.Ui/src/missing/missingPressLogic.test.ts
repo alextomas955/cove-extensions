@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { missingCard, missingPage } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, missingPage } from "../common/lib/testAnswers";
 import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from "../wire";
 import type { CardPress } from "./missingCardLogic";
 import { afterEvent, NO_PRESSES, type MissingEvent } from "./missingPressLogic";
@@ -26,14 +26,7 @@ function answered(
   return {
     kind: "answered",
     sent,
-    answer: {
-      state: "monitored",
-      refusal: "none",
-      searchIsWithWhisparr: true,
-      goneQualityProfile: null,
-      libraryPath: null,
-      ...over,
-    },
+    answer: missingActionResult({ searchIsWithWhisparr: true, ...over }),
   };
 }
 

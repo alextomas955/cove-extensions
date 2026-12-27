@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard } from "../common/lib/testAnswers";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -33,15 +33,7 @@ function inFlight(sent: MissingBulkVerb): CardPress {
 }
 
 function answered(sent: MissingBulkVerb, over: Partial<MissingSceneActionResult>): CardPress {
-  const answer: MissingSceneActionResult = {
-    state: "monitored",
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...over,
-  };
-  return { press: { kind: "answered", sent, answer }, readSince: false };
+  return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince: false };
 }
 
 vi.mock("@cove/runtime/components", async (importOriginal) => {

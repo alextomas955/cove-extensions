@@ -25,7 +25,7 @@ import {
 const READY = setupStateOf(SETUP_READY, null);
 
 const WEBHOOK_FAILS = setupStateOf(
-  setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  setupFailing({ kind: "callback", reason: "notRegistered" }),
   null,
 );
 
@@ -181,10 +181,7 @@ describe("a refused read", () => {
     const menu = monitorMenu(
       refused,
       false,
-      setupStateOf(
-        setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-        null,
-      ),
+      setupStateOf(setupFailing({ kind: "connection", reason: "keyRejected" }), null),
       true,
     );
     expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });

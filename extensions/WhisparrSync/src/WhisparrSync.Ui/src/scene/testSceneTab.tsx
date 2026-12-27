@@ -6,21 +6,11 @@ import { withQueryClient } from "../common/lib/testQueryClient";
 import { sceneDetail } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
-import { type SceneActionResult, type SceneDetailView } from "../wire";
+import type { SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
 
 export function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
   return sceneDetail({ state: "monitored", ...overrides });
-}
-
-export function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return {
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...overrides,
-  };
 }
 
 export async function mount(

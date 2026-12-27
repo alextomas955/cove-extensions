@@ -161,12 +161,7 @@ test("the menu states what Whisparr has beside its heading", async () => {
 
 test("a failed setup check disables every row and states the reason above them", async () => {
   const user = userEvent.setup();
-  const failing = setupFailing({
-    kind: "hardLinks",
-    subject: null,
-    reason: "hardLinksOff",
-    agreement: null,
-  });
+  const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
   answers.read = () => monitoringView({ monitored: true });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
@@ -204,12 +199,7 @@ test.each([
   "the menu links the settings path in a setup reason only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
     const user = userEvent.setup();
-    const failing = setupFailing({
-      kind: "hardLinks",
-      subject: null,
-      reason: "hardLinksOff",
-      agreement: null,
-    });
+    const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
     answers.read = () => monitoringView({ monitored: true });
     render(
       withQueryClient(
@@ -274,14 +264,7 @@ test("with nothing connected the control opens only the sentence that links to t
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
-      createSetupQueryClient(
-        setupFailing({
-          kind: "connection",
-          subject: null,
-          reason: "notConfigured",
-          agreement: null,
-        }),
-      ),
+      createSetupQueryClient(setupFailing({ kind: "connection", reason: "notConfigured" })),
     ),
   );
   await answered();

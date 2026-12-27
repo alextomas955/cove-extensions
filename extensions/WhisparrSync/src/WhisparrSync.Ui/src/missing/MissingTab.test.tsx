@@ -290,7 +290,7 @@ test("with nothing connected the tab says so once, in place of the cards and the
     missingPage({ refusal: "noInstanceConnected" }),
     "allScenes",
     "/studios/7",
-    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
+    setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
 
   // The toolbar draws until the page answers that nothing is connected.

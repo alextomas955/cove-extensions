@@ -313,11 +313,7 @@ test.each([
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
 test("a run refused for the setup reads it again, and the tab names the failed check", async () => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute(
-    "GET",
-    "setup",
-    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-  );
+  onRoute("GET", "setup", setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
   onRoute("POST", `${MISSING}/bulk-monitor`, errorAnswer(409, setupIncomplete("File renaming")));
 
   await monitorTheSelection(userEvent.setup());

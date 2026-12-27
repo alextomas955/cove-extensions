@@ -259,9 +259,7 @@ test.each([
 );
 
 test("a failed setup check is stated over the selection, offers no row and posts nothing", async () => {
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await open([1, 2]);
 
@@ -285,9 +283,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
 test("a failed setup check is stated only once it is known whether the account can open the settings", async () => {
   const access = Promise.withResolvers<AccessView>();
   onRoute("GET", "access", () => access.promise);
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await pressSelectionButton(sceneBatchSelected, "video", [1, 2]);
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -346,9 +342,7 @@ test.each([
   const linksInTheBox = () =>
     within(screen.getByRole("status")).queryAllByRole("link", { name: /^Settings → / }).length;
 
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
   const held = await open([1, 2]);
   expect(linksInTheBox()).toBe(links);
   await chooseRow(BULK_CLOSE);
@@ -385,9 +379,7 @@ test.each([
 
 test("a sentence over the selection links nowhere when the access read fails", async () => {
   onRoute("GET", "access", errorAnswer(500));
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await open([1, 2]);
 

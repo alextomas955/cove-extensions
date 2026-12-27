@@ -82,6 +82,14 @@ export function studioNotAsked(): { asked: boolean } {
   return whisparr;
 }
 
+/** Adds the studio Whisparr does not have, by the choice that monitors nothing. */
+export async function addWithoutMonitoring(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+}
+
 export async function monitorTheSelection(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(screen.getByRole("button", { name: "Monitor" }));

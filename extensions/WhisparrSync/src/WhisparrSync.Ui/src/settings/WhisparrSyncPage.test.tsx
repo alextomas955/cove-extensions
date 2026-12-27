@@ -151,9 +151,7 @@ test("Change opens the connection form at its first field, and Close keeps the s
 });
 
 test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "connection", reason: "keyRejected" }));
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await screen.findByLabelText("API key");
@@ -239,23 +237,13 @@ test.each([
   },
   {
     state: "a failing connection",
-    setup: setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "keyRejected",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "connection", reason: "keyRejected" }),
     cards: ["Whisparr Sync has stopped", "Settings"],
     rows: null,
   },
   {
     state: "a missing webhook",
-    setup: setupFailing({
-      kind: "callback",
-      subject: null,
-      reason: "notRegistered",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
     cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
     rows: ["Change Whisparr address and API key", "Show Library paths"],
   },
@@ -296,14 +284,7 @@ test("the files that did not arrive stand above the status", async () => {
 });
 
 test("a Cove settings page that a sentence names is a link", async () => {
-  answerSetup(
-    setupFailing({
-      kind: "metadataServer",
-      subject: null,
-      reason: "noMetadataServer",
-      agreement: null,
-    }),
-  );
+  answerSetup(setupFailing({ kind: "metadataServer", reason: "noMetadataServer" }));
   render(withQueryClient(<WhisparrSyncPage />));
 
   const link = await screen.findByRole("link", {
@@ -479,9 +460,7 @@ test("a first run states beside Connect why it cannot be pressed yet", async () 
 });
 
 test("a Test answer in the connection step is not stated a second time by the step", async () => {
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "connection", reason: "keyRejected" }));
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
@@ -508,11 +487,7 @@ test("a connection that fails after a test that connected says why", async () =>
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(`Connected to Whisparr ${WHISPARR_VERSION}.`);
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -526,11 +501,7 @@ test("a connection that now fails for another reason than the last test says the
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(/^Whisparr did not answer at/);
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "keyRejected" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -574,9 +545,7 @@ test("settings that could not be read draw no form over them, and Try again read
 
 test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "connection", reason: "unreachable" }));
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: "Connect to Whisparr" });
 
@@ -621,20 +590,10 @@ test("a setup read Cove refused for want of a permission names it, and offers no
   expect(screen.getByRole("button", { name: `Count what would sync. ${sentence}` })).toBeDefined();
 });
 
-const WEBHOOK_MISSING = setupFailing({
-  kind: "callback",
-  subject: null,
-  reason: "notRegistered",
-  agreement: null,
-});
+const WEBHOOK_MISSING = setupFailing({ kind: "callback", reason: "notRegistered" });
 
 // A reading taken once the webhook is in place, with one Whisparr setting still to change.
-const RENAMING_ON = setupFailing({
-  kind: "renaming",
-  subject: null,
-  reason: "renameFoldersOn",
-  agreement: null,
-});
+const RENAMING_ON = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
 
 const BY_HAND = "Add the webhook in Whisparr yourself";
 
@@ -977,11 +936,7 @@ test("a row that comes back holding an edit opens without taking the focus, and 
   await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
   const name = "Address Whisparr can reach Cove at";
   await user.type(screen.getByRole("textbox", { name }), "0");
-  onRoute(
-    "POST",
-    "setup/check",
-    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
-  );
+  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
   await user.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("heading", { name: "Whisparr Sync has stopped" });
   onRoute("POST", "connection/test", CONNECTED);
@@ -1088,12 +1043,7 @@ test("a save of a new address takes the profiles of the Whisparr before it off t
 });
 
 test("Check again reads the webhook status, the library paths and the profiles again, and a background setup reading only when a check changes", async () => {
-  const unreachable = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "unreachable",
-    agreement: null,
-  });
+  const unreachable = setupFailing({ kind: "connection", reason: "unreachable" });
   const client = createTestQueryClient();
   render(withQueryClient(<WhisparrSyncPage />, client));
   await screen.findByRole("heading", { name: "Connected to Whisparr" });
@@ -1370,9 +1320,7 @@ test("a sentence names Check again only while the page has that control", async 
   ).toBeDefined();
 
   cleanup();
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
   render(withQueryClient(<WhisparrSyncPage />));
   expect(await screen.findByText("Cove could not read this path.")).toBeDefined();
 });

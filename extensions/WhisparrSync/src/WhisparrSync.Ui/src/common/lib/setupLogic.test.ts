@@ -6,7 +6,7 @@ import { setupStateOf } from "./setupLogic";
 import { SETUP_READY, setupFailing } from "./testAnswers";
 
 const failing = (kind: SetupCheckKind, reason: SetupFailureReason) =>
-  setupFailing({ kind, subject: null, reason, agreement: null });
+  setupFailing({ kind, reason });
 
 const CALLBACK_ONLY = failing("callback", "notRegistered");
 const RENAMING_THEN_CALLBACK = {

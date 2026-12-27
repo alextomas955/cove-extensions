@@ -32,26 +32,11 @@ beforeEach(() => {
 // within eleven hours of it reads the same date.
 const LAST_IMPORT = "2026-03-14T12:00:00Z";
 
-const NOT_CONNECTED = setupFailing({
-  kind: "connection",
-  subject: null,
-  reason: "notConfigured",
-  agreement: null,
-});
+const NOT_CONNECTED = setupFailing({ kind: "connection", reason: "notConfigured" });
 
-const UNREACHABLE = setupFailing({
-  kind: "connection",
-  subject: null,
-  reason: "unreachable",
-  agreement: null,
-});
+const UNREACHABLE = setupFailing({ kind: "connection", reason: "unreachable" });
 
-const WEBHOOK_FAILS = setupFailing({
-  kind: "callback",
-  subject: null,
-  reason: "notRegistered",
-  agreement: null,
-});
+const WEBHOOK_FAILS = setupFailing({ kind: "callback", reason: "notRegistered" });
 
 function mount(
   activity: RouteAnswer<"GET", "activity">,
@@ -126,7 +111,7 @@ test.each([
   [
     "Whisparr Sync setup is not finished",
     "The Whisparr connection check failed.",
-    setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+    setupFailing({ kind: "connection", reason: "keyRejected" }),
   ],
 ])("only the notice stands in the widget: %s %s", async (title, body, setup) => {
   const user = userEvent.setup();

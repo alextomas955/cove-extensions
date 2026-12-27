@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   CHANGE_DID_NOT_FINISH,
@@ -50,15 +50,7 @@ function answered(
   over: Partial<MissingSceneActionResult> = {},
   readSince = false,
 ): CardPress {
-  const answer: MissingSceneActionResult = {
-    state: "monitored",
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...over,
-  };
-  return { press: { kind: "answered", sent, answer }, readSince };
+  return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince };
 }
 
 const inFlight = (sent: MissingBulkVerb): CardPress => ({

@@ -6,7 +6,7 @@ import { onlineManager } from "@tanstack/react-query";
 
 import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { permissionDenial, setupFailing } from "../common/lib/testAnswers";
+import { permissionDenial, sceneActionResult, setupFailing } from "../common/lib/testAnswers";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { whisparrSyncGetSceneDetailQueryKey, type SceneActionResult } from "../wire";
@@ -16,7 +16,6 @@ import {
   control,
   view,
   mount,
-  answer,
   values,
   notices,
   NOT_REACHED,
@@ -127,7 +126,7 @@ test("a setup read refused for want of the Videos view permission says so and is
 
 test("a read back refused for want of the Videos view permission keeps the facts and offers no Try again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", answer());
+  onRoute("POST", "scene/1/search", sceneActionResult());
   await mount(view({ qualityName: "WEBDL-1080p" }));
 
   onRoute("GET", "scene/1", errorAnswer(403, permissionDenial("videos.read")));
@@ -183,12 +182,7 @@ test("a read that did not reach Whisparr offers Try again, which reads the setup
 });
 
 test("a read Whisparr refused for its API key says so and offers no Try again", async () => {
-  const keyRejected = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "keyRejected",
-    agreement: null,
-  });
+  const keyRejected = setupFailing({ kind: "connection", reason: "keyRejected" });
   onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient(keyRejected)));
 
@@ -204,7 +198,7 @@ test("a read Whisparr refused for its API key says so and offers no Try again", 
 
 test("a failed read back keeps the facts it had and says the read did not complete", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", answer());
+  onRoute("POST", "scene/1/search", sceneActionResult());
   await mount(view({ qualityName: "WEBDL-1080p" }));
 
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
@@ -255,7 +249,7 @@ test("focus moves to the heading when the next video shows the same button at on
 
 test("focus moves to the scene's new state when the pressed button goes away", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/add", answer());
+  onRoute("POST", "scene/1/add", sceneActionResult());
   await mount(view({ state: "notAdded" }));
   expect(document.activeElement).toBe(document.body);
 
@@ -275,7 +269,7 @@ test("focus is left alone when the reader moved away before the button went", as
   await user.click(document.body);
 
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
-  settled.resolve(answer());
+  settled.resolve(sceneActionResult());
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.monitor })).toBeTruthy();
   expect(document.activeElement).toBe(document.body);
@@ -283,7 +277,7 @@ test("focus is left alone when the reader moved away before the button went", as
 
 test("focus stays on the monitoring button when its press changes its name", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/monitor", answer());
+  onRoute("POST", "scene/1/monitor", sceneActionResult());
   await mount(view({ state: "unmonitored" }));
 
   onRoute("GET", "scene/1", view({ state: "monitored" }));

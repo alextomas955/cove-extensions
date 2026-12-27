@@ -21,8 +21,11 @@ import type {
   MissingCard,
   MissingFacetMenu,
   MissingPageView,
+  MissingSceneActionResult,
+  MissingTrackResult,
   MonitorRefusalKind,
   QualityProfilesView,
+  SceneActionResult,
   SceneDetailView,
   SetupCheckItem,
   SetupCheckKind,
@@ -71,14 +74,17 @@ export const SETUP_READY: SetupCheckView = {
 /**
  * A reading in which only `failing` fails, and every check after the connection still ran.
  *
- * @param failing the one failed item, carrying its kind and reason
+ * @param failing the one failed item, which names no subject and no folders unless it says so
  */
-export function setupFailing(failing: Omit<SetupCheckItem, "state">): SetupCheckView {
+export function setupFailing(
+  failing: Pick<SetupCheckItem, "kind" | "reason"> &
+    Partial<Pick<SetupCheckItem, "subject" | "agreement">>,
+): SetupCheckView {
   return {
     ...SETUP_READY,
     ready: false,
     items: KINDS.map((kind) =>
-      kind === failing.kind ? { ...failing, state: "failed" } : passed(kind),
+      kind === failing.kind ? { ...passed(kind), ...failing, state: "failed" } : passed(kind),
     ),
   };
 }
@@ -239,6 +245,17 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
   };
 }
 
+/** What a verb on a video's scene answers once Whisparr carried it out, other than a search. */
+export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
+  return {
+    refusal: "none",
+    searchIsWithWhisparr: false,
+    goneQualityProfile: null,
+    libraryPath: null,
+    ...overrides,
+  };
+}
+
 /** Where a job stands, for a job that counted nothing. */
 export function jobStatus(
   status: BulkJobState,
@@ -281,6 +298,31 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
     state: "notAdded",
     download: null,
     whisparrUrl: null,
+    ...overrides,
+  };
+}
+
+/** What a verb on a card of the Missing tab answers once it left the scene monitored. */
+export function missingActionResult(
+  overrides: Partial<MissingSceneActionResult> = {},
+): MissingSceneActionResult {
+  return {
+    state: "monitored",
+    refusal: "none",
+    searchIsWithWhisparr: false,
+    goneQualityProfile: null,
+    libraryPath: null,
+    ...overrides,
+  };
+}
+
+/** What an add from the Missing tab answers once Whisparr has the studio or performer. */
+export function trackResult(overrides: Partial<MissingTrackResult> = {}): MissingTrackResult {
+  return {
+    outcome: "added",
+    refusal: "none",
+    goneQualityProfile: null,
+    libraryPath: null,
     ...overrides,
   };
 }

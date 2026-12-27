@@ -6,7 +6,12 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
-import { jobStatus, setupFailing, setupIncomplete } from "../common/lib/testAnswers";
+import {
+  jobStatus,
+  sceneActionResult,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { type SceneActionResult } from "../wire";
@@ -15,7 +20,6 @@ import {
   control,
   view,
   mount,
-  answer,
   notices,
   LINK_RESULT,
   RUN_BUDGET,
@@ -130,7 +134,7 @@ test("a link job that failed says why", async () => {
 test("a press that works takes away the failure of the press before it", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/link-file", () => Promise.reject(new Error("nothing answered")));
-  onRoute("POST", "scene/1/monitor", answer());
+  onRoute("POST", "scene/1/monitor", sceneActionResult());
   await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
 
   await user.click(control("Link my file"));
@@ -145,7 +149,7 @@ test("a press that works takes away the failure of the press before it", async (
 
 test("the result of a link job takes the place of what an earlier search said", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   await mount(view({ coveFileNotInWhisparr: true }));
@@ -185,7 +189,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
       .filter((line) => line.closest("button") === null),
   ).toHaveLength(1);
 
-  settled.resolve(answer());
+  settled.resolve(sceneActionResult());
 
   await waitFor(() => {
     expect(callsTo("GET", "scene/1")).toHaveLength(2);
@@ -196,7 +200,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
 
 test("a refused verb is stated beneath the controls, which can be pressed again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", answer({ refusal: "instanceRefused" }));
+  onRoute("POST", "scene/1/exclude", sceneActionResult({ refusal: "instanceRefused" }));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));
@@ -223,7 +227,7 @@ test("Monitor with no answer states no failure once the scene is in the state it
 
 test("a confirmed search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
   onRoute("POST", "scene/1/exclude", neverAnswers);
   await mount(view({ state: "unmonitored" }));
 
@@ -259,12 +263,7 @@ test("a setup still being checked holds the controls and is not drawn as a probl
 
 test("a failed setup check makes every control unavailable and states its reason once", async () => {
   const user = userEvent.setup();
-  const failing = setupFailing({
-    kind: "renaming",
-    subject: null,
-    reason: "renameFoldersOn",
-    agreement: null,
-  });
+  const failing = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
   await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
 
   const reason =
@@ -289,12 +288,7 @@ test.each([
 ])(
   "a failed setup check links the settings path only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
-    const failing = setupFailing({
-      kind: "renaming",
-      subject: null,
-      reason: "renameFoldersOn",
-      agreement: null,
-    });
+    const failing = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
     await mount(
       view({ state: "notAdded" }),
       createSetupQueryClient(failing, { canChangeWhisparr: true, canOpenSettings }),
@@ -310,12 +304,7 @@ test.each([
 // The setup was ready when the tab read it and a check failed before the press reached the server.
 test("a press refused for the setup reads it again and states the failed check, not a retry", async () => {
   const user = userEvent.setup();
-  const failing = setupFailing({
-    kind: "renaming",
-    subject: null,
-    reason: "renameFoldersOn",
-    agreement: null,
-  });
+  const failing = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
   onRoute("GET", "setup", failing);
   onRoute("POST", "scene/1/exclude", errorAnswer(409, setupIncomplete("File renaming")));
   await mount(view({ state: "unmonitored" }));
@@ -349,7 +338,7 @@ test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
 
 test("Exclude on a monitored scene says that it unmonitors it, and moves focus to the new state", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", answer());
+  onRoute("POST", "scene/1/exclude", sceneActionResult());
   await mount(view({ coveFileNotInWhisparr: true }));
   expect(
     screen.getByText("Search can download this scene again. Exclude also unmonitors it."),
@@ -377,7 +366,7 @@ test("the download caption stays under a search that failed", async () => {
 
 test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
   await mount(view());
   expect(
     screen.getByText("Search can download this scene. Exclude also unmonitors it."),

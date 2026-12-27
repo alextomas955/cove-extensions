@@ -232,12 +232,7 @@ test.each([
 test("while Whisparr is not reached, turning its renaming on is unavailable and leaving it off is not", async () => {
   await openPage(
     {
-      ...setupFailing({
-        kind: "connection",
-        subject: null,
-        reason: "unreachable",
-        agreement: null,
-      }),
+      ...setupFailing({ kind: "connection", reason: "unreachable" }),
       renaming: RENAMER_OFF.renaming,
     },
     "Set up Whisparr Sync",
