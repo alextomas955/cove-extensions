@@ -10,7 +10,7 @@ export function basename(path) {
 }
 
 /** POSIX dirname - container paths are always '/'-separated. */
-export function dirname(path) {
+function dirname(path) {
   const idx = path.lastIndexOf("/");
   return idx <= 0 ? "/" : path.slice(0, idx);
 }
@@ -49,38 +49,20 @@ export async function assertLandedAt({ api, container, route, id, expectedPath, 
 }
 
 /**
- * Asserts a video renamed to exactly `expectedBasename`: the DB record's file basename matches, the
- * file exists on disk at that new path, and `originalPath` is gone from disk. Returns the new path.
+ * Asserts a video was renamed in its own folder to exactly `expectedBasename`, as
+ * {@link assertLandedAt} does. Returns the new path.
  */
 export async function assertRenamedTo({ api, container, videoId, expectedBasename, originalPath }) {
-  // Polled on the basename having changed, so the assertion below is what decides whether it changed
-  // to the right thing, and a wrong name is reported as a comparison rather than as a timeout.
-  const record = await pollUntil(
-    () => api.get(`/api/videos/${videoId}`).then((r) => r.json),
-    (v) => basename(v.files[0].path) !== basename(originalPath),
-    { label: `video ${videoId} to be renamed off "${basename(originalPath)}"` },
-  );
-  const newPath = record.files[0].path;
-
-  expect(
-    basename(newPath),
-    `DB record for video ${videoId} should point at exactly "${expectedBasename}", got "${basename(newPath)}"`,
-  ).toBe(expectedBasename);
-
-  const newOnDisk = await container.exec(["test", "-f", newPath]);
-  expect(
-    newOnDisk.exitCode,
-    `Renamed file "${newPath}" is missing from disk in the Cove container`,
-  ).toBe(0);
-
-  // The old path being gone is proven on disk, never inferred from the DB path.
-  const oldOnDisk = await container.exec(["test", "-f", originalPath]);
-  expect(
-    oldOnDisk.exitCode,
-    `Original path "${originalPath}" still exists on disk after the rename`,
-  ).not.toBe(0);
-
-  return newPath;
+  const expectedPath = `${dirname(originalPath)}/${expectedBasename}`;
+  await assertLandedAt({
+    api,
+    container,
+    route: "videos",
+    id: videoId,
+    expectedPath,
+    originalPath,
+  });
+  return expectedPath;
 }
 
 /**
@@ -101,8 +83,10 @@ export async function assertRestoredTo({ api, container, videoId, originalPath, 
     `DB record for video ${videoId} should be restored to exactly "${originalPath}", got "${record.files[0].path}"`,
   ).toBe(originalPath);
 
-  const onDisk = await container.exec(["test", "-f", originalPath]);
-  expect(onDisk.exitCode, `Original file "${originalPath}" is not back on disk after undo`).toBe(0);
+  expect(
+    await fileExists(container, originalPath),
+    `Original file "${originalPath}" is not back on disk after undo`,
+  ).toBe(true);
   expect(
     await fileExists(container, renamedPath),
     `Renamed file "${renamedPath}" is still on disk after undo`,

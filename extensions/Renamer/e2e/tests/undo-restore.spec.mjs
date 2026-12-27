@@ -23,9 +23,9 @@ import {
   EXTENSION_ID,
   ROUTE,
 } from "../lib/renamer-fixtures.mjs";
+import { renameVideos } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { assertRenamedTo, assertRestoredTo, fileExists } from "../lib/rename-assertions.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
 const MIGRATION_NAME = "001_create_revert_journal";
 const MEDIA_DIR = "/data";
@@ -132,14 +132,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const setTitle = await api.put(`/api/videos/${primary.id}`, { Title: primaryTitle });
   expect(setTitle.ok).toBe(true);
 
-  const rename = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: [primary.id],
-  });
-  expect(rename.status).toBe(202);
-  expect((await pollRenamerJob(api, ROUTE, rename.json.jobId)).status.toLowerCase()).toBe(
-    "completed",
-  );
+  await renameVideos(api, [primary.id]);
 
   const primaryRenamedPath = await assertRenamedTo({
     api,
@@ -237,13 +230,9 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     ).toBe(true);
   }
 
-  const renamePair = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: pair.map((item) => item.id),
-  });
-  expect(renamePair.status).toBe(202);
-  expect((await pollRenamerJob(api, ROUTE, renamePair.json.jobId)).status.toLowerCase()).toBe(
-    "completed",
+  await renameVideos(
+    api,
+    pair.map((item) => item.id),
   );
 
   for (const item of pair) {
@@ -382,14 +371,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const revenantTitle = `Undo Restore Reinstall ${stamp}`;
   expect((await api.put(`/api/videos/${revenant.id}`, { Title: revenantTitle })).ok).toBe(true);
 
-  const renameAfterReinstall = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: [revenant.id],
-  });
-  expect(renameAfterReinstall.status).toBe(202);
-  expect(
-    (await pollRenamerJob(api, ROUTE, renameAfterReinstall.json.jobId)).status.toLowerCase(),
-  ).toBe("completed");
+  await renameVideos(api, [revenant.id]);
 
   await assertRenamedTo({
     api,

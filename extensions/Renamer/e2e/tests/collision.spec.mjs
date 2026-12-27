@@ -7,9 +7,9 @@
 //
 // It saves a global "$title" filename template, so it takes `restoredOptions`.
 // `@smoke` - part of the selection core-paths.spec.mjs explains.
-import { test, expect, pollUntil, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
-import { assertRenamedTo, basename } from "../lib/rename-assertions.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
+import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
+import { renameVideos } from "../lib/job-steps.mjs";
+import { assertRenamedTo, fileExists } from "../lib/rename-assertions.mjs";
 
 test(
   "renaming two items to the same computed target name auto-suffixes rather than clobbering",
@@ -40,13 +40,7 @@ test(
       expect(update.ok).toBe(true);
     }
 
-    const renameFirst = await api.post(`${ROUTE}/renamer`, {
-      EntityType: "video",
-      EntityIds: [first.id],
-    });
-    expect(renameFirst.status).toBe(202);
-    const firstJob = await pollRenamerJob(api, ROUTE, renameFirst.json.jobId);
-    expect(firstJob.status.toLowerCase()).toBe("completed");
+    await renameVideos(api, [first.id]);
 
     const firstNewPath = await assertRenamedTo({
       api,
@@ -68,39 +62,20 @@ test(
     const afterPreview = await api.get(`/api/videos/${second.id}`);
     expect(afterPreview.json.files[0].path).toBe(second.files[0].path); // preview touched nothing
 
-    const renameSecond = await api.post(`${ROUTE}/renamer`, {
-      EntityType: "video",
-      EntityIds: [second.id],
+    await renameVideos(api, [second.id]);
+    await assertRenamedTo({
+      api,
+      container,
+      videoId: second.id,
+      expectedBasename: `${sharedTitle} (1).mp4`,
+      originalPath: second.files[0].path,
     });
-    expect(renameSecond.status).toBe(202);
-    const secondJob = await pollRenamerJob(api, ROUTE, renameSecond.json.jobId);
-    expect(secondJob.status.toLowerCase()).toBe("completed");
-
-    // A GET immediately after the job reports "completed" can still return the pre-rename path.
-    const afterSecond = await pollUntil(
-      () => api.get(`/api/videos/${second.id}`).then((r) => r.json),
-      (v) => v.files[0].path !== second.files[0].path,
-      { label: "second video to be renamed" },
-    );
-    const secondNewPath = afterSecond.files[0].path;
-
-    expect(basename(secondNewPath)).toBe(`${sharedTitle} (1).mp4`);
-
-    // The second item's own source path must be gone - moved, not copied.
-    const secondSourceGone = await container.exec(["test", "-f", second.files[0].path]);
-    expect(
-      secondSourceGone.exitCode,
-      `Second item's source ${second.files[0].path} still exists - not moved`,
-    ).not.toBe(0);
 
     // Both renamed files on disk is what says the second never overwrote the first.
-    const firstStillThere = await container.exec(["test", "-f", firstNewPath]);
     expect(
-      firstStillThere.exitCode,
+      await fileExists(container, firstNewPath),
       `First item's renamed file ${firstNewPath} is missing - clobbered`,
-    ).toBe(0);
-    const secondExists = await container.exec(["test", "-f", secondNewPath]);
-    expect(secondExists.exitCode, `Second item's renamed file ${secondNewPath} is missing`).toBe(0);
+    ).toBe(true);
   },
 );
 
@@ -127,16 +102,13 @@ test("items with one title in one request are all renamed, each to its own numbe
     expect((await api.put(`/api/videos/${video.id}`, { Title: title })).ok).toBe(true);
     videos.push(video);
   }
-  const request = { EntityType: "video", EntityIds: videos.map((v) => v.id) };
+  const ids = videos.map((v) => v.id);
 
   // The confirmation is worded from this answer, so it has to name what the rename then does.
-  const preview = await api.post(`${ROUTE}/preview`, request);
+  const preview = await api.post(`${ROUTE}/preview`, { EntityType: "video", EntityIds: ids });
   expect(preview.json.items.map((item) => item.newBasename)).toEqual(names);
 
-  const rename = await api.post(`${ROUTE}/renamer`, request);
-  expect(rename.status).toBe(202);
-  const job = await pollRenamerJob(api, ROUTE, rename.json.jobId);
-  expect(job.status.toLowerCase()).toBe("completed");
+  await renameVideos(api, ids);
 
   for (const [index, video] of videos.entries()) {
     await assertRenamedTo({

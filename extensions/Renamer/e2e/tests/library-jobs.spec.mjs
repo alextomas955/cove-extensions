@@ -1,7 +1,7 @@
 // The whole-library Dry Run job, driven through the job-polling API.
 import { test, expect, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
+import { followJob } from "../lib/job-steps.mjs";
 
 test("scan-library aggregates and pages every seeded item without mutating any of them", async ({
   harness,
@@ -20,8 +20,7 @@ test("scan-library aggregates and pages every seeded item without mutating any o
   const { jobId, runId } = enqueue.json;
   expect(typeof runId, `the enqueue carried no runId: ${enqueue.text}`).toBe("string");
 
-  const job = await pollRenamerJob(api, ROUTE, jobId);
-  expect(job.status.toLowerCase()).toBe("completed");
+  await followJob(api, jobId);
 
   // The scan persists an aggregate, read back by the run the enqueue minted; the rows come from the
   // page query, planned on demand.

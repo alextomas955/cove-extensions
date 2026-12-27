@@ -19,8 +19,8 @@ import {
   EXTENSION_ID,
   ROUTE,
 } from "../lib/renamer-fixtures.mjs";
+import { renameVideos } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
 // Its own Cove instance, because the conversion runs only while the schema stamp is unset, and a
 // host start over options another test stored sets it. The fixture installs the extension with no
@@ -342,15 +342,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     "the untagged video would not be renamed either, so the exclusion above decides nothing",
   ).toBe("rename");
 
-  const enqueue = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: subjectIds,
-  });
-  expect(enqueue.status, `the rename answered ${enqueue.status}: ${enqueue.text}`).toBe(202);
-  const job = await pollRenamerJob(api, ROUTE, enqueue.json.jobId);
-  expect(job.status.toLowerCase(), `the rename job ended ${job.status}: ${job.error}`).toBe(
-    "completed",
-  );
+  await renameVideos(api, subjectIds);
   await pollUntil(
     () => api.get(`/api/videos/${renameSubjects.control.id}`).then((r) => r.json),
     (v) => v.files[0].path !== renameSubjects.control.originalPath,

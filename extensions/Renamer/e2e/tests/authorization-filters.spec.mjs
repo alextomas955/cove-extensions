@@ -12,8 +12,8 @@
 // the principal it drives is not the bypass one.
 import { createApiClient, loginThroughUi } from "@cove-extensions/e2e";
 import { test as base, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
+import { followJob } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -199,11 +199,7 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
   const runId = asOwner.json?.runId;
   expect(typeof jobId, `the enqueue carried no jobId: ${asOwner.text}`).toBe("string");
   expect(typeof runId, `the enqueue carried no runId: ${asOwner.text}`).toBe("string");
-  const job = await pollRenamerJob(api, ROUTE, jobId, { timeoutMs: 120_000 });
-  expect(
-    job?.status?.toLowerCase(),
-    `the scan job did not complete (status ${job?.status}, error ${job?.error})`,
-  ).toBe("completed");
+  await followJob(api, jobId, { timeoutMs: 120_000 });
 
   const summary = await api.get(`${ROUTE}/last-scan/${runId}`);
   expect(

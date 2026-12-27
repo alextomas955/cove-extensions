@@ -3,9 +3,9 @@
 // new code loads. A fresh install has nothing to migrate, so it passes either way. And because the
 // migration deletes its own source, "it ran twice" is not an error anyone would see - it is a
 // duplicate batch that silently outranks the real one.
-import { test, expect, seedVideo, pollUntil, queryDb, ROUTE } from "../lib/renamer-fixtures.mjs";
-import { basename } from "../lib/rename-assertions.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
+import { test, expect, seedVideo, queryDb, ROUTE } from "../lib/renamer-fixtures.mjs";
+import { renameVideos } from "../lib/job-steps.mjs";
+import { assertRenamedTo, assertRestoredTo } from "../lib/rename-assertions.mjs";
 
 const EMPTY_JOURNAL = "DELETE FROM renamer_revert_rows; DELETE FROM renamer_revert_batches;";
 
@@ -28,28 +28,20 @@ test("a stored journal carried by an upgrading install is migrated into the tabl
 
   // Without a title the "$title" template renders empty and the rename is a no-op, which would
   // leave nothing journalled to migrate.
-  expect((await api.put(`/api/videos/${video.id}`, { Title: "Journal Migration Test" })).ok).toBe(
-    true,
-  );
+  const title = "Journal Migration Test";
+  expect((await api.put(`/api/videos/${video.id}`, { Title: title })).ok).toBe(true);
   expect(
     (await api.put(`${ROUTE}/data/options`, JSON.stringify({ FilenameTemplate: "$title" }))).ok,
   ).toBe(true);
 
-  const enqueue = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: [video.id],
+  await renameVideos(api, [video.id]);
+  const renamedPath = await assertRenamedTo({
+    api,
+    container: harness.container,
+    videoId: video.id,
+    expectedBasename: `${title}.mp4`,
+    originalPath,
   });
-  expect(enqueue.status).toBe(202);
-  expect((await pollRenamerJob(api, ROUTE, enqueue.json.jobId)).status.toLowerCase()).toBe(
-    "completed",
-  );
-
-  const renamed = await pollUntil(
-    () => api.get(`/api/videos/${video.id}`).then((r) => r.json),
-    (v) => v.files[0].path !== originalPath,
-    { label: `video ${video.id} to have moved off ${originalPath}` },
-  );
-  const renamedPath = renamed.files[0].path;
 
   // The row the rename actually journalled, read back so the blob below carries the same entity id,
   // file id and old path the table did.
@@ -92,14 +84,13 @@ test("a stored journal carried by an upgrading install is migrated into the tabl
   expect(undo.ok).toBe(true);
   expect(undo.json.undone, `undo reported ${JSON.stringify(undo.json)}`).toBe(1);
 
-  const restored = await pollUntil(
-    () => api.get(`/api/videos/${video.id}`).then((r) => r.json),
-    (v) => v.files[0].path === originalPath,
-    { label: `video ${video.id} to be restored to ${originalPath}` },
-  );
-  expect(basename(restored.files[0].path)).toBe(basename(originalPath));
-  expect((await harness.container.exec(["test", "-f", originalPath])).exitCode).toBe(0);
-  expect((await harness.container.exec(["test", "-f", renamedPath])).exitCode).not.toBe(0);
+  await assertRestoredTo({
+    api,
+    container: harness.container,
+    videoId: video.id,
+    originalPath,
+    renamedPath,
+  });
 
   // A second load must not migrate again. Asserted on the table rather than inferred from the keys
   // being gone, because a duplicate batch outranks the real one silently.
