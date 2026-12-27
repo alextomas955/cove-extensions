@@ -13,12 +13,9 @@
     <CoveMinVersion Condition="'$(CoveMinVersion)' == ''">1.9.0</CoveMinVersion>
   </PropertyGroup>
 
-  <!--
-    An extension compiles against the floor its own extension.json declares, so a host member added
-    after the repo floor resolves on the clean-clone path. A project with no manifest beside it, or a
-    manifest naming no floor, takes the repo floor. The optional group is what makes a missing key
-    answer empty: Regex.Replace returns its whole input when nothing matches.
-  -->
+  <!-- An extension compiles against the version its own extension.json declares, and every other project
+       against CoveMinVersion. The regex group is optional so that a missing key gives an empty string.
+       Regex.Replace returns its whole input when nothing matches. -->
   <PropertyGroup>
     <ExtensionManifestPath>$(MSBuildProjectDirectory)\extension.json</ExtensionManifestPath>
     <ExtensionDeclaredFloor Condition="Exists('$(ExtensionManifestPath)')">$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText($(ExtensionManifestPath))), '(?s)^(?:.*&quot;minCoveVersion&quot;\s*:\s*&quot;([^&quot;]+)&quot;)?.*$', '$1'))</ExtensionDeclaredFloor>
@@ -27,48 +24,31 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Where a released Cove image comes from. The version tested against is never set here: CI and
-         the e2e harness resolve each tag from the minCoveVersion an extension declares. -->
+    <!-- The tag is never set here. CI and the e2e harness take it from an extension's minCoveVersion. -->
     <CoveTestImageRepository Condition="'$(CoveTestImageRepository)' == ''">ghcr.io/yourcove/cove-app</CoveTestImageRepository>
   </PropertyGroup>
 
   <!--
-    Where Cove is. ONE seam, read by this file, Directory.Build.targets and each test project, so a
-    Cove location is stated in a single place instead of three files agreeing by luck.
+    Where Cove is.
 
       $(CoveRepoRoot)   env COVE_REPO         root of a Cove source checkout (holds src/Cove.Data/Cove.Data.csproj)
       $(CoveSourceMode) env COVE_SOURCE_MODE  source | none
 
     Precedence, highest first:
-      1. An explicit -p:CoveSourceMode (or COVE_SOURCE_MODE) wins outright.
-      2. An explicitly-supplied CoveRepoRoot selects `source`.
-      3. The conventional ..\cove sibling checkout selects `source`, the zero-config default.
-      4. Otherwise `none`: published NuGet packages, the clean-clone path.
-
-    A supplied CoveRepoRoot selects `source` whether or not the path exists: absence is a legitimate
-    state for auto-detection and an error for explicit configuration. The failure arms live in
-    Directory.Build.targets, where a target can report and stop the build; a PropertyGroup can only
-    compute.
-
-    Paths are joined with Path.Combine and absolutised here, never string-concatenated with a
-    separator. Combine emits the right separator on both platforms, and the absolute form is what the
-    error messages print, which is what makes Git Bash's MSYS rewriting of a POSIX COVE_REPO into a
-    drive-lettered path visible at all.
+      1. An explicit -p:CoveSourceMode (or COVE_SOURCE_MODE).
+      2. A supplied CoveRepoRoot selects `source`, even when the path does not exist. The build then
+         stops in Directory.Build.targets.
+      3. A ..\cove sibling checkout selects `source`.
+      4. Otherwise `none`: the published NuGet packages.
   -->
   <PropertyGroup>
     <_CoveRepoRootInput Condition="'$(_CoveRepoRootInput)' == ''">$(CoveRepoRoot)</_CoveRepoRootInput>
     <_CoveRepoRootInput Condition="'$(_CoveRepoRootInput)' == ''">$(COVE_REPO)</_CoveRepoRootInput>
     <CoveSourceMode Condition="'$(CoveSourceMode)' == ''">$(COVE_SOURCE_MODE)</CoveSourceMode>
 
-    <!-- Resolution lands in a PRIVATE property rather than back onto CoveRepoRoot, because a value
-         that arrived by -p: is an MSBuild GLOBAL property and a PropertyGroup assignment to one is
-         silently discarded. Writing the absolute form back onto the public name would look correct,
-         change nothing, and leave every consumer reading the raw relative value. Consumers read the
-         derived *Path properties below, which are always absolute.
-
-         Combine against the monorepo root, so a relative value means the same thing however deep the
-         project being built sits and whatever directory msbuild was launched from. Combine returns an
-         already-rooted second argument unchanged, so an absolute value passes through. -->
+    <!-- A value passed with -p: is a global property, and MSBuild discards an assignment to one with no
+         message. So the absolute path goes into a private property, and consumers read the ones
+         derived from it below. A relative value starts from the repo root. -->
     <_CoveRepoRootFull Condition="'$(_CoveRepoRootInput)' != ''">$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildThisFileDirectory)', '$(_CoveRepoRootInput)'))))</_CoveRepoRootFull>
     <_CoveSiblingRoot>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildThisFileDirectory)', '..', 'cove'))))</_CoveSiblingRoot>
     <_CoveSiblingDataProject>$([System.IO.Path]::Combine('$(_CoveSiblingRoot)', 'src', 'Cove.Data', 'Cove.Data.csproj'))</_CoveSiblingDataProject>
@@ -77,12 +57,10 @@
     <CoveSourceMode Condition="'$(CoveSourceMode)' == '' and Exists('$(_CoveSiblingDataProject)')">source</CoveSourceMode>
     <CoveSourceMode Condition="'$(CoveSourceMode)' == ''">none</CoveSourceMode>
 
-    <!-- Last, so `source` mode still gets a root when the caller pinned the mode and named no path. -->
+    <!-- For a caller that pinned the mode and named no path. -->
     <_CoveRepoRootFull Condition="'$(_CoveRepoRootFull)' == '' and Exists('$(_CoveSiblingDataProject)')">$(_CoveSiblingRoot)</_CoveRepoRootFull>
 
-    <!-- The resolved, ABSOLUTE locations every consumer reads, so the path math is written once. They
-         stay empty when no root was found, which is what lets the failure arms in
-         Directory.Build.targets name an empty location rather than a plausible-looking wrong one. -->
+    <!-- Absolute, and empty when there is no checkout. -->
     <CoveRepoRootResolved>$(_CoveRepoRootFull)</CoveRepoRootResolved>
     <CoveDataProjectPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Data', 'Cove.Data.csproj'))</CoveDataProjectPath>
     <CoveSdkProjectPath Condition="'$(_CoveRepoRootFull)' != ''">$([System.IO.Path]::Combine('$(_CoveRepoRootFull)', 'src', 'Cove.Sdk', 'Cove.Sdk.csproj'))</CoveSdkProjectPath>
@@ -90,17 +68,14 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Code analysis: analyzers ship in the SDK; do NOT also add the NetAnalyzers NuGet package. -->
+    <!-- The analyzers are part of the SDK. Do not add the NetAnalyzers package. -->
     <AnalysisLevel>latest-Recommended</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-
-    <!-- Zero-warning policy: any analyzer/compiler warning fails the build (locally + CI). -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
-    <!-- Needed so IDE0005 (dead usings) is reported on build. CS1591 (missing XML doc) is silenced:
-         we want dead-using detection, not a doc-comment mandate. Docs are earned by judgment, not
-         forced - see the "Comments and doc tags" policy in CLAUDE.md. -->
+    <!-- IDE0005, an unused using, is reported only when this is on. CS1591 would then ask for a doc
+         comment on every public member. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>

@@ -56,11 +56,8 @@ dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
 dotnet_naming_style.ipascal_style.capitalization = pascal_case
 dotnet_naming_style.ipascal_style.required_prefix = I
 
-# const and static-readonly fields are PascalCase by C# convention (NOT _camelCase). These rules are
-# listed FIRST so they win over the underscore rule below for those modifiers; without them, `dotnet
-# format` flags idiomatic `private const string RouteBase` / `static readonly JsonSerializerOptions`
-# as IDE1006 even though the build analyzers (EnforceCodeStyleInBuild) correctly exempt them.
-# (required_modifiers is AND, so const and static-readonly need separate symbol sets.)
+# const and static readonly fields are PascalCase. These rules come before the underscore rule below
+# so that they win over it. required_modifiers means all of them, so each needs its own symbols.
 dotnet_naming_rule.const_fields_pascal.symbols = const_field_symbols
 dotnet_naming_rule.const_fields_pascal.style = cpascal_style
 dotnet_naming_rule.const_fields_pascal.severity = warning
@@ -85,101 +82,52 @@ dotnet_naming_style.underscore_camel_style.capitalization = camel_case
 dotnet_naming_style.underscore_camel_style.required_prefix = _
 
 # ---------- Analyzer category tuning ----------
-# Only list rules latest-Recommended actually enables - the SDK's analysislevel_<n>_recommended
-# .globalconfig is that list. An entry for a rule that mode leaves off suppresses nothing while
-# reading as though it holds something back.
+# Turn off a CA rule only when latest-Recommended turns it on. For another one the entry has no effect.
 [*.cs]
-# Dead code must block a merge, not whisper. IDE0051 (unused private member), IDE0052 (unread private
-# member) and IDE0060 (unused parameter) DO run in a command-line build via EnforceCodeStyleInBuild,
-# but ship at SUGGESTION severity, which TreatWarningsAsErrors never sees - so dead code was
-# invisible to CI while looking covered.
-#
-# These MUST sit under a [*.cs] section. At the end of this file they would land in the last, narrower
-# section and apply to almost nothing.
+# Unused private members and parameters. They are suggestions by default, which TreatWarningsAsErrors
+# does not see.
 dotnet_diagnostic.IDE0051.severity = error
 dotnet_diagnostic.IDE0052.severity = error
 dotnet_diagnostic.IDE0060.severity = error
 
-# CA1031 (do not catch general Exception) is enforced repo-wide with no per-file relaxations. The rule
-# guards against swallowing a DEFECT, not against best-effort recovery: a boundary that must not
-# rethrow still only expects IOException / UnauthorizedAccessException from the disk, so catching
-# Exception there converts a NullReferenceException in its own code into a warning string. Catch the
-# set you can actually handle. Where the operation is genuinely open-ended, an exception filter
-# (`catch (Exception ex) when (ex is not OperationCanceledException)`) both keeps cancellation
-# flowing and satisfies the rule.
+# CA1031: catch the exceptions you can handle. Where any exception is possible, use a filter such as
+# `catch (Exception ex) when (ex is not OperationCanceledException)`, which satisfies the rule.
 dotnet_diagnostic.CA1031.severity = warning
 
 # CA1716: the "Shared" namespace segment is a Visual Basic keyword, and nothing here is used from
 # Visual Basic.
 dotnet_diagnostic.CA1716.severity = none
 
-# Sonar's C# rules run as a build-time analyzer (see Directory.Build.targets). Each rule set to none
-# below was measured against this tree and buys nothing here. The rest are on, and their findings were
-# fixed rather than silenced.
-#
-# S125 (remove commented-out code) fired 4 times, all FALSE: every hit is explanatory prose that
-# happens to contain code-like tokens (`i++`, `->`, `$$title`). Rewriting those sentences to satisfy a
-# heuristic would delete exactly the comments the comment policy says are earned.
+# Sonar's C# rules. Directory.Build.targets adds the analyzer.
+# S125: matches prose that contains code tokens.
 dotnet_diagnostic.S125.severity = none
-#
-# S127 (do not update the loop's stop condition) fired 5 times, all DELIBERATE: every hit is a
-# hand-written tokenizer or template parser where advancing the index inside the loop IS the algorithm
-# (consuming a two-character escape, skipping past a closed group). Converting them to while loops is
-# churn on covered code and reads worse.
+# S127: a hand-written parser advances its index inside the loop.
 dotnet_diagnostic.S127.severity = none
-#
-# S2325 (make member static) duplicates CA1822, which is enabled and which every site S2325 flags
-# already suppresses WITH a written justification (the movers and the endpoint handlers are
-# constructor-injected or instance-invoked collaborators). One rule with one recorded answer beats two
-# rules needing two.
+# S2325: duplicates CA1822, which is on.
 dotnet_diagnostic.S2325.severity = none
-#
-# S3267 (simplify the loop with Where) fired 3 times, each on an early-returning lookup - foreach, if,
-# return. A Where/FirstOrDefault rewrite loses the early return and adds an enumerator chain for no
-# gain.
+# S3267: a lookup that returns from inside the loop is clearer than Where and FirstOrDefault.
 dotnet_diagnostic.S3267.severity = none
-#
-# S3871 (make exceptions public) is for a library whose callers catch them. No other assembly calls an
-# extension: Cove makes the entry class and nothing else, so its exceptions are internal types.
+# S3871: no other assembly catches an extension's exceptions, so they stay internal.
 dotnet_diagnostic.S3871.severity = none
-#
-# S3776 (cognitive complexity), S107 (too many parameters) and S9129 (combine Include chains) take
-# parameters, so the analyzer leaves them off by default while SonarCloud runs them. They are on here
-# so a local build reports what the SonarCloud gate reports.
+# S3776, S107 and S9129 are off by default in the analyzer, and SonarCloud runs them.
 dotnet_diagnostic.S3776.severity = warning
 dotnet_diagnostic.S107.severity = warning
 dotnet_diagnostic.S9129.severity = warning
 
-# Tests: xUnit's Method_Scenario_Expectation naming is deliberate, and CA1707 governs public API
-# naming for cross-language consumers - which a test method is not. Keyed on the *.Tests shape, not
-# one extension's path, so a second extension needs no edit.
 [**/*.Tests/**.cs]
+# CA1707: a test name is written Method_Scenario_Expectation.
 dotnet_diagnostic.CA1707.severity = none
-# CA1861 (hoist constant array args to static readonly fields) is a micro-perf rule that fights
-# inline literal arrays in test arrange/assert (e.g. Assert.Equal(new[] { 3, 2, 1 }, ...)); test
-# readability wins over a non-measurable allocation in a unit test.
+# CA1861: an inline array is easier to read in an assertion, and its allocation does not matter in a test.
 dotnet_diagnostic.CA1861.severity = none
-# S107: SonarCloud does not run it on test code, and a test fixture builder names every field it seeds.
+# S107: SonarCloud does not run it on test code, and a fixture builder names every field it seeds.
 dotnet_diagnostic.S107.severity = none
-
-# S6966 (prefer the async file/stream overload) fires ~200 times in test ARRANGE code, which writes a
-# fixture file and waits. The rule guards against occupying a thread-pool thread on a hot path; a test
-# has no such path, and File.WriteAllText is the clearer way to state a fixture. Left ON for production
-# code, where the concern is real.
+# S6966: a test that writes a fixture file has no thread pool to protect.
 dotnet_diagnostic.S6966.severity = none
-# S8969 (redundant null-forgiving operator) fires ~50 times on assertions that index into a fixture the
-# test itself just built. The `!` states the author's knowledge at the assertion, and the compiler's
-# agreement with it today is not a reason to delete it - a later edit that reintroduces the null makes
-# the operator load-bearing again. Left ON for production code.
+# S8969: `!` on a fixture the test built states what the author knows.
 dotnet_diagnostic.S8969.severity = none
-# xUnit1051 asks every call accepting a CancellationToken to be handed
-# TestContext.Current.CancellationToken. In xUnit v3 a timeout does not stop a test, it only signals
-# that token, so the rule buys cancellation and nothing else - and no test here declares a Timeout.
-# That is ~570 call sites for a hang path with no timeout to trigger it. xUnit1069 stays ON and is
-# the part that matters: it fails the build the moment a test DOES declare a Timeout without
-# consuming the token, so a timeout can never be silently inert. Turn this back on if per-test
-# timeouts become common. Covers the shared *.Testing support library as well as the *.Tests
-# projects, since the [Fact] base classes live there.
+# xUnit1051: passing the test's cancellation token matters only to a test with a Timeout. xUnit1069 stays
+# on and fails the build when a test declares a Timeout without using the token. The *.Testing library
+# is here because it holds [Fact] base classes.
 [**/*.{Tests,Testing}/**.cs]
 dotnet_diagnostic.xUnit1051.severity = none
 
