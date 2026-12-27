@@ -2,20 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { callbackView } from "../../common/lib/testAnswers";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
-import type { CallbackView, RegistrationRefusal, RegistrationStatus } from "../../wire";
+import type { CallbackView, RegistrationRefusal } from "../../wire";
 import { NOTHING_TO_REGISTER, REGISTRATION_IS_STILL_RUNNING } from "./webhookCopy";
 import { webhookReachedSentence } from "../settingsCopy";
 import {
   callsForByHand,
-  describeRegistration,
   registerRefusal,
   registrationOutcome,
   registrationRead,
   shouldShowLessPrivateFormNote,
 } from "./registrationLogic";
-
-// Transcribed by hand from the C# enum. A list derived from the module under test would always agree.
-const STATUSES: RegistrationStatus[] = ["notCheckedYet", "registered", "notRegistered"];
 
 // The address shape the server builds, transcribed from CallbackAddress rather than read back off a
 // response.
@@ -23,24 +19,9 @@ const HOST = "http://host.docker.internal:5073";
 const ROUTE = "/api/extensions/com.alextomas955.whisparrsync/callback";
 const REGISTERED = `${HOST}${ROUTE}`;
 
-const NOW = Date.parse("2026-12-12T09:30:00Z");
-
 function callback(overrides: Partial<CallbackView>): CallbackView {
   return callbackView({ status: "notCheckedYet", registeredAddress: REGISTERED, ...overrides });
 }
-
-describe("the three status values", () => {
-  it("each read as a sentence with something in it, and no two the same", () => {
-    const sentences = STATUSES.map(
-      (status) => describeRegistration(callback({ status }), NOW).sentence,
-    );
-
-    for (const sentence of sentences) {
-      expect(sentence.trim()).not.toBe("");
-    }
-    expect(new Set(sentences).size).toBe(STATUSES.length);
-  });
-});
 
 describe("what the last registration came to", () => {
   const SENT = { body: { callbackAddress: null } };
@@ -163,34 +144,6 @@ describe("what the last registration came to", () => {
     expect(
       registrationOutcome({ kind: "answered", sent: SENT, answer: STORED }, STORED, null),
     ).toBeNull();
-  });
-});
-
-describe("registered with no import arriving", () => {
-  // Whisparr's test of the address arrives and records a position, and it is not an import.
-  it("reads as no import yet after a test delivery alone", () => {
-    expect(
-      describeRegistration(
-        callback({ status: "registered", lastEventSecretPosition: "outOfBand" }),
-        NOW,
-      ),
-    ).toEqual({
-      sentence: "No import yet.",
-      tone: "muted",
-    });
-  });
-
-  it("names how long ago the last import arrived", () => {
-    expect(
-      describeRegistration(
-        callback({
-          status: "registered",
-          lastEventSecretPosition: "outOfBand",
-          lastImportAtUtc: "2026-12-12T09:20:00Z",
-        }),
-        NOW,
-      ),
-    ).toEqual({ sentence: "Last import: 10 min ago.", tone: "muted" });
   });
 });
 

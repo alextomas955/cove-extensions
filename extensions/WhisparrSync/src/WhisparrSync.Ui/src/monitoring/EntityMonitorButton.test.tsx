@@ -86,24 +86,33 @@ test("a press opens the menu and posts nothing, because monitoring lives in the 
   expect(posted()).toEqual([]);
 });
 
-test("choosing a scope posts it, with no identifier of any kind, and reads the state back", async () => {
-  const user = userEvent.setup();
-  render(studio(42));
-  await openMenu(user);
+test.each([
+  [SCOPE_FUTURE_SCENES, "futureScenes"],
+  [SCOPE_ALL_SCENES, "allScenes"],
+])(
+  "standing by %s posts that scope, with no identifier of any kind, reads the state back and returns to the control",
+  async (row, scope) => {
+    const user = userEvent.setup();
+    render(studio(42));
+    await openMenu(user);
 
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
-  await confirm(SCOPE_FUTURE_SCENES, user);
+    await user.click(screen.getByRole("menuitem", { name: row }));
+    await confirm(row, user);
 
-  const [sent] = callsTo("POST", "entity/studio/42/monitor");
-  expect(posted()).toEqual(["entity/studio/42/monitor"]);
-  expect(sent.body).toEqual({ scope: "futureScenes" });
+    const [sent] = callsTo("POST", "entity/studio/42/monitor");
+    expect(posted()).toEqual(["entity/studio/42/monitor"]);
+    expect(sent.body).toEqual({ scope });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(control());
 
-  // The mount read, then one more after the action settled: what the entity now is comes from the
-  // instance, never from what the browser asked for.
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
-});
+    // The mount read, then one more after the action settled: what the entity now is comes from the
+    // instance, never from what the browser asked for.
+    await waitFor(() => {
+      expect(reads()).toBe(2);
+    });
+  },
+);
 
 test("Unmonitor keeps the menu open, with its result and the rows for the new state", async () => {
   const user = userEvent.setup();
@@ -361,23 +370,5 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);
-  expect(document.activeElement).toBe(control());
-});
-
-test("standing by All Scenes posts the scope the row carries and returns to the control", async () => {
-  const user = userEvent.setup();
-  render(studio(42));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
-  );
-
-  expect(callsTo("POST", "entity/studio/42/monitor").map((call) => call.body)).toEqual([
-    { scope: "allScenes" },
-  ]);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByRole("menu")).toBeNull();
   expect(document.activeElement).toBe(control());
 });

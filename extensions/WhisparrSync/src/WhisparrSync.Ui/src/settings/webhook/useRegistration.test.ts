@@ -1,51 +1,21 @@
 // @vitest-environment jsdom
 import { expect, test } from "vitest";
-import type { QueryClient } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 
 import { callsTo, onRoute } from "../../common/lib/testHost";
 import { callbackView, SETUP_READY } from "../../common/lib/testAnswers";
 import { withQueryClient } from "../../common/lib/testQueryClient";
-import { createSetupQueryClient } from "../../common/lib/testSetup";
 import { useRegistration } from "./useRegistration";
 import { useSetupCheck } from "../setup/useSetupCheck";
-
-// The webhook beside the setup reading, as the page mounts them.
-function mount(client?: QueryClient) {
-  return renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
-    wrapper: ({ children }) => withQueryClient(children, client),
-  });
-}
-
-// A setup reading records the webhook status it found, so the status is read again when a new
-// reading arrives. The reading already held when the hook mounted asks for nothing more.
-test("the webhook status is read again when Check again takes a new setup reading", async () => {
-  onRoute("GET", "callback/status", callbackView());
-  onRoute("GET", "setup", SETUP_READY);
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  const client = createSetupQueryClient(SETUP_READY);
-  const hook = mount(client);
-  await waitFor(() => {
-    expect(hook.result.current.registration.view).not.toBeNull();
-    expect(hook.result.current.setup.view).not.toBeNull();
-  });
-  expect(callsTo("GET", "callback/status")).toHaveLength(1);
-
-  act(() => {
-    hook.result.current.setup.checkAgain();
-  });
-
-  await waitFor(() => {
-    expect(callsTo("GET", "callback/status")).toHaveLength(2);
-  });
-});
 
 // Opening the page reads both at once, and the setup reading may record its finding after the
 // status was read.
 test("the webhook status is read again when the first setup reading arrives after it", async () => {
   onRoute("GET", "callback/status", callbackView());
   onRoute("GET", "setup", SETUP_READY);
-  const hook = mount();
+  const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
 
   await waitFor(() => {
     expect(callsTo("GET", "callback/status")).toHaveLength(2);

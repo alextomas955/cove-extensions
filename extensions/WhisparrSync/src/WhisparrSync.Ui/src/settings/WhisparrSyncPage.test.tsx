@@ -1136,7 +1136,7 @@ test("a save of a new address takes the profiles of the Whisparr before it off t
   expect(screen.queryByRole("option", { name: "HD-1080p" })).toBeNull();
 });
 
-test("a background setup reading reads the webhook status, the library paths and the profiles again only when a check changes", async () => {
+test("Check again reads the webhook status, the library paths and the profiles again, and a background setup reading only when a check changes", async () => {
   const unreachable = setupFailing({
     kind: "connection",
     subject: null,
@@ -1158,9 +1158,11 @@ test("a background setup reading reads the webhook status, the library paths and
   };
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   const before = reads();
+  const messagesBefore = callsTo("GET", "whisparr-health").length;
   await userEvent.click(screen.getByRole("button", { name: "Check again" }));
   await waitFor(() => {
     expect(reads()).toEqual(before.map((count) => count + 1));
+    expect(callsTo("GET", "whisparr-health")).toHaveLength(messagesBefore + 1);
   });
   const answering = reads();
 
@@ -1209,25 +1211,6 @@ test("a save of a new address reads the webhook status once until the setup answ
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(callsTo("GET", "callback/status")).toHaveLength(before + 1);
-});
-
-test("Check again reads the webhook status, the library paths, the profiles and Whisparr's messages again", async () => {
-  const user = await openPage();
-  const reads = () =>
-    [
-      "callback/status",
-      "addressing/folder-mappings",
-      "adding/quality-profiles",
-      "whisparr-health",
-    ].map((route) => callsTo("GET", route).length);
-  const before = reads();
-
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  await user.click(screen.getByRole("button", { name: "Check again" }));
-
-  await waitFor(() => {
-    expect(reads()).toEqual(before.map((count) => count + 1));
-  });
 });
 
 test("while the Whisparr address is changed the profile cannot be chosen", async () => {

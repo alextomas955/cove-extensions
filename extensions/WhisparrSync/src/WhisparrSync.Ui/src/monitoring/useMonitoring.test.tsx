@@ -110,21 +110,6 @@ test("a second press on All Scenes that got no answer states the failure", async
   expect(notices()).toEqual([NOT_FINISHED]);
 });
 
-test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored studio", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-  render(studio(1));
-  await openMenu(user);
-  answers.change = () => monitoringRefused("didNotReachWhisparr");
-  answers.read = () => monitoringView();
-
-  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
-
-  await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
-  await answered();
-  expect(notices()).toEqual([]);
-});
-
 test("a run whose status cannot be read any more says so and has the entity read again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });

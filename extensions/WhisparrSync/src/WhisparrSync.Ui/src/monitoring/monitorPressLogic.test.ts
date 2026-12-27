@@ -74,6 +74,7 @@ describe("what a press that brought no answer states", () => {
 
   it("is that the change did not finish, unless the read shows it made in full", () => {
     const press = { kind: "unanswered", sent, notTaken: false } as const;
+    const lost = { kind: "answered", sent, answer: { refusal: "didNotReachWhisparr" } } as const;
     const unfinished = {
       mark: "problem",
       sentence: "Cove could not finish the change. Try again.",
@@ -81,6 +82,7 @@ describe("what a press that brought no answer states", () => {
     const shown = view({ kind: "studio", present: true });
 
     expect(noticeOf(press, { view: shown })).toBeNull();
+    expect(noticeOf(lost, { view: shown })).toBeNull();
     expect(noticeOf(press, { view: view({ kind: "studio", monitored: true }) })).toEqual(
       unfinished,
     );
