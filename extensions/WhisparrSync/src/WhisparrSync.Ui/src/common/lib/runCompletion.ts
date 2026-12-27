@@ -91,20 +91,20 @@ export function whenFollowedRunEnds(
 }
 
 /**
- * Settles once the run has stopped, or once several polls in a row have failed.
+ * Settles once the run has stopped, or once Cove no longer answers for it.
  *
  * A run that failed or was cancelled settles too, because it may have acted on part of the
  * selection before it stopped. There is no limit on how long a run may take: one that still reads as
  * running is still changing what is on screen.
  *
+ * For a caller outside React, which has no QueryClient to follow the run through.
+ *
  * @param jobId the run to wait for.
  * @returns the status it stopped with, or null where Cove no longer answers for it.
  */
 export async function whenRunEnds(jobId: string): Promise<BulkJobStatus | null> {
-  let asked = 0;
   let failedInARow = 0;
-  while (failedInARow < FAILED_POLLS_BEFORE_GIVING_UP) {
-    asked++;
+  for (let asked = 1; ; asked++) {
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
 
     try {
@@ -114,9 +114,9 @@ export async function whenRunEnds(jobId: string): Promise<BulkJobStatus | null> 
       });
       if (runHasStopped(status.status)) return status;
       failedInARow = 0;
-    } catch {
+    } catch (error) {
       failedInARow++;
+      if (!retryStatusRead(failedInARow, error)) return null;
     }
   }
-  return null;
 }

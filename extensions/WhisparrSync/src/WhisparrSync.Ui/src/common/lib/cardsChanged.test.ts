@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
 import { jobStatus } from "./testAnswers";
-import { callsTo, onRoute, resetHost } from "./testHost";
+import { callsTo, errorAnswer, onRoute, resetHost } from "./testHost";
 
 vi.mock("@cove/runtime/api", () => import("./testHost"));
 
@@ -104,6 +104,19 @@ test("polls that keep failing still announce the end, with no status", async () 
   await vi.advanceTimersByTimeAsync(12_000);
 
   await expect(waiting).resolves.toBeNull();
+  expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
+  stop();
+});
+
+test("a run Cove holds no longer is announced as over after one poll", async () => {
+  onRoute("GET", "job-status/job-4", errorAnswer(404));
+  const { heard, stop } = listen();
+
+  const waiting = announceWhenRunEnds("studio", [1], "job-4");
+  await vi.advanceTimersByTimeAsync(12_000);
+
+  await expect(waiting).resolves.toBeNull();
+  expect(callsTo("GET", "job-status/job-4")).toHaveLength(1);
   expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
   stop();
 });
