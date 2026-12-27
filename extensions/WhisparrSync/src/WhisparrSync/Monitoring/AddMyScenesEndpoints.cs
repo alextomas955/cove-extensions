@@ -13,7 +13,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>The route that adds every scene the library has of one studio or performer.</summary>
 internal static class AddMyScenesEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -24,9 +23,7 @@ internal static class AddMyScenesEndpoints
             .RequiresSetup();
     }
 
-    // Takes no body: the entity comes from the route and every outbound value is read from the
-    // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
-    // caller holds a request thread for the length of an entity's catalogue.
+    // Enqueued, because the work takes as long as the entity's scenes are many.
     private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest>>
         EnqueueAsync(
             [AsParameters] EntityRoute route,

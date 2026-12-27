@@ -9,19 +9,16 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
-// Counts only. A member listing the identifiers would grow with the entity.
 internal sealed record AddMyScenesRun(RunEnding Ending, RegistrationTally Scenes)
 {
-    // The library holds no scene to offer.
     internal bool NothingToRegister => Ending is RunEnding.Reached && Scenes.Offered == 0;
 
     internal bool EverySceneFailed => Ending is RunEnding.Reached && Scenes.EveryOneFailed;
 }
 
-/// <summary>Adds every scene the library has of one studio or performer, and links their files.</summary>
-// The scenes are added unmonitored, so the run links their files in the same job: an owned
-// scene Whisparr holds with no file reads as missing. The scenes have no unit of their own, so one
-// failed unit stands for all the work left undone.
+// The run links the files in the same job: an owned scene Whisparr holds with no file reads as
+// missing. The scenes have no unit of their own, so one failed unit stands for all the work left
+// undone.
 internal sealed class AddMyScenesJob(
     SetupRecheck setup,
     WhisparrTargets targets,
@@ -41,9 +38,8 @@ internal sealed class AddMyScenesJob(
             throw RunReport.NothingAdded(RefusalKind.NotConfigured, progress);
         }
 
-        // The request that queued the run read the same values, so a refusal here is something that
-        // changed since or a read that did not arrive. Failed rather than read as a library with no
-        // scene to add.
+        // The request that queued the run read the same values, so a refusal here is a change since
+        // or a read that did not arrive.
         var read = await aims.ForRunAsync(entity, target, ct).ConfigureAwait(false);
         var aim = read.Value ?? throw RunReport.NothingAdded(read.Refusal, progress);
 
@@ -77,14 +73,9 @@ internal sealed class AddMyScenesJob(
         report.End(progress, ct);
     }
 
-    // One bounded request for each scene. Each identifier is offered, counted and dropped, so nothing
-    // grows with the entity. Whether a scene is already held is the instance's own answer per row,
-    // never computed from a listing, so a second offer costs one request and changes nothing. The
-    // catalogue refresh follows the loop because a registration becomes visible only once one has run;
-    // it is issued even where every scene was held, and never on the cancelled path.
-    //
-    // A cancellation classifies the run as cancelled, never failed, and what was registered before it
-    // stays registered.
+    // Each identifier is offered, counted and dropped, so nothing grows with the entity. The
+    // catalogue refresh follows the loop, because an added scene becomes visible only once one has
+    // run. It is sent even where every scene was held.
     private async Task<AddMyScenesRun> AddAsync(
         MonitoredEntity entity, WhisparrTarget target, AddMyScenesAim aim, CancellationToken ct)
     {
@@ -140,7 +131,6 @@ internal sealed class AddMyScenesJob(
         };
     }
 
-    // Counts, never a list of scenes: the sentence must not grow with the entity.
     private static string SummaryOf(AddMyScenesRun run)
         => run.NothingToRegister
             ? "Nothing was added. No video has an ID from the metadata source Whisparr uses."

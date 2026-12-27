@@ -18,12 +18,12 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>The one catalogue scene a route names, under the entity whose tab listed it.</summary>
-/// <remarks>Every member binds by name from the route. The identifier is the provider's, not the
-/// instance's.</remarks>
+/// <summary>
+/// The one catalogue scene a route names, under the entity whose tab listed it. The identifier is
+/// the provider's, not Whisparr's own.
+/// </summary>
 internal sealed record MissingSceneRoute(string Kind, int CoveId, string ProviderSceneId);
 
-/// <summary>The routes of one card of the Missing tab.</summary>
 internal sealed class MissingCardEndpoints(
     IAuthorizationService authz,
     WhisparrTargets targets,
@@ -82,8 +82,6 @@ internal sealed class MissingCardEndpoints(
             : CardRefused(RefusalKind.DidNotReachWhisparr));
     }
 
-    // Marks one catalogue scene as wanted without acquiring it: the scene add, with the
-    // acquisition-suppressing flag from the constant every non-grabbing body reads.
     private async Task<MissingSceneActionResult> MonitorAsync(
         SceneVerbTarget scene, MonitoredEntity owning, CancellationToken ct)
     {
@@ -98,10 +96,8 @@ internal sealed class MissingCardEndpoints(
             return CardRefused(excluded);
         }
 
-        // The instance lists this tab's catalogue from its own rows, so a scene a reader can press
-        // is normally one the instance already holds a row for, and marking it is a flip of that
-        // row. Composing an add for it would ask the instance to create what it has, which it turns
-        // down.
+        // Whisparr normally holds a row for a scene this tab lists, so marking it changes that
+        // row's flag. It turns down an add for a scene it already has.
         if (await MarkHeldRowAsync(scene, monitored: true, ct).ConfigureAwait(false) is { } marked)
         {
             return marked;
@@ -118,15 +114,15 @@ internal sealed class MissingCardEndpoints(
         var added = await new SceneRegistrar(scene.Target)
             .AddAsync(scene.RemoteId, monitored: true, composeWith, folder: null, ct).ConfigureAwait(false);
 
-        // An add can give the instance a row the held copy does not list, and one whose answer did
-        // not arrive may still have landed, so the next read reaches the instance.
+        // An add whose answer did not arrive may still have been made, so the next read goes to
+        // Whisparr.
         cache.Forget();
 
         return MarkedAs(WhisparrEntityState.Monitored, added);
     }
 
-    // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
-    // unmonitored, so a scene it holds no row for is answered as not added and nothing is sent.
+    // Only a row Whisparr holds can be unmonitored, so a scene with none is answered as not added
+    // and nothing is sent.
     private async Task<MissingSceneActionResult> UnmonitorAsync(
         SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
     {
@@ -140,12 +136,11 @@ internal sealed class MissingCardEndpoints(
                 WhisparrEntityState.NotAdded, RefusalKind.None, SearchIsWithWhisparr: false);
     }
 
-    // The mark writes, so the row is read from the instance as it stands now and not from the copy the
-    // tab was drawn from. That copy can predate a row the instance gained since, and an add for that
-    // scene is turned down.
+    // The row is read from Whisparr as it stands now. The copy the tab was drawn from can predate a
+    // row Whisparr gained since, and an add for that scene is turned down.
     //
-    // Null answers one thing only: the instance names no row with a usable id for this scene. A read
-    // that did not arrive is a result, so a caller cannot read a failure as an absent row.
+    // Null answers one thing only: Whisparr names no row with a usable id for this scene. A read
+    // that did not arrive is a result, so a caller cannot take a failure for an absent row.
     private async Task<MissingSceneActionResult?> MarkHeldRowAsync(
         SceneVerbTarget scene, bool monitored, CancellationToken ct)
     {
@@ -162,8 +157,7 @@ internal sealed class MissingCardEndpoints(
         var marked = scene.Target.Counted(
             await scene.Target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false));
 
-        // The flip is a write, and one whose answer did not arrive may still have landed, so what the
-        // instance now holds is its own to state on the next read.
+        // A write whose answer did not arrive may still have been made.
         cache.Forget();
 
         return MarkedAs(
@@ -176,9 +170,8 @@ internal sealed class MissingCardEndpoints(
             ? new MissingSceneActionResult(asked, RefusalKind.None, SearchIsWithWhisparr: false)
             : CardRefused(Refusal.OfWrite(answered));
 
-    // The one verb on this surface that can make an instance download. The command names the
-    // instance's own scene identifier and the browser holds only the provider's, so the scene is
-    // read first.
+    // The one action here that can make Whisparr download. The command names Whisparr's own scene
+    // id and the browser holds only the provider's, so the scene is read first.
     private async Task<MissingSceneActionResult> SearchAsync(
         SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
     {
@@ -197,13 +190,11 @@ internal sealed class MissingCardEndpoints(
         var outcome = await SceneSearch.SearchRowAsync(row, scene.Target, ct).ConfigureAwait(false);
         if (outcome == SceneSearchOutcome.NoEntry)
         {
-            // The held copy names a scene Whisparr no longer holds, so the next read reaches the
-            // instance.
+            // The held copy names a scene Whisparr no longer holds.
             cache.Forget();
         }
 
-        // The state read off the scene's own row. A search changes what the instance is looking for
-        // and not what it holds.
+        // The state read before the search, because a search does not change it.
         return outcome switch
         {
             SceneSearchOutcome.Confirmed or SceneSearchOutcome.Unconfirmed

@@ -11,7 +11,6 @@ using WhisparrSync.Providers;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>The routes the Missing tab reads its page and its count from.</summary>
 internal sealed class MissingEndpoints(
     WhisparrTargets targets,
     ProviderEndpointPort endpoints,
@@ -71,7 +70,7 @@ internal sealed class MissingEndpoints(
         return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
     }
 
-    // A figure that cannot be answered is null, so the host draws no badge.
+    // A figure that cannot be answered is null, so Cove draws no badge.
     private async Task<Results<Ok<MissingCountView>, BadRequest>>
         ReadCountAsync(EntityRoute route, CancellationToken ct)
     {
@@ -101,7 +100,6 @@ internal sealed class MissingEndpoints(
         return TypedResults.Ok(await sets.CountAsync(request, context, ct).ConfigureAwait(false));
     }
 
-    // No measurement, which draws no badge rather than a zero.
     private static MissingCountView NoCount => new(null);
 
     private static MissingPageView RefusedPage(MissingRefusalKind refusal)
@@ -116,8 +114,8 @@ internal sealed class MissingEndpoints(
             Facets: [],
             ProviderName: null);
 
-    // A page size above the bound is refused, not clamped. Clamping would answer a different page
-    // from the one asked for, under a range the caller would read as the range it named.
+    // A page size above the bound is refused. Clamping would answer a different page from the one
+    // asked for.
     private static bool TryReadPaging(int? page, int? perPage, out int readPage, out int readPerPage)
     {
         readPage = page ?? 1;

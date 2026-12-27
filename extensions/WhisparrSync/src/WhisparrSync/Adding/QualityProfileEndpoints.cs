@@ -18,7 +18,7 @@ internal static class QualityProfileEndpoints
             .WithName("WhisparrSyncGetQualityProfiles")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-    // An instance the held setup reading calls unreachable is not asked.
+    // A Whisparr that the held setup reading calls unreachable is not asked.
     private static async Task<Ok<QualityProfilesView>> ReadAsync(
         WhisparrTargets targets, SetupReadingHold setup, CancellationToken ct)
     {

@@ -19,7 +19,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>The route that adds one studio or performer from its Missing tab.</summary>
 internal sealed class MissingTrackEndpoints(
     WhisparrTargets targets,
     EntityIdentityPort identities,
@@ -39,9 +38,8 @@ internal sealed class MissingTrackEndpoints(
             .RequiresSetup();
     }
 
-    // What a reader is missing is composed from the instance's own list, and an instance lists
-    // nothing for an entity it has never been told about. The mode decides what the entity arrives
-    // wanting.
+    // Whisparr lists nothing for an entity it has never been told about, so the tab stays empty
+    // until this adds it. The mode decides what the entity wants from the start.
     private async Task<Results<Ok<MissingTrackResult>, BadRequest>>
         AddEntityAsync(EntityRoute route, MissingEntryRequest request, CancellationToken ct)
     {
@@ -58,7 +56,6 @@ internal sealed class MissingTrackEndpoints(
             return TypedResults.Ok(TrackAnswer(RefusalKind.NotConfigured));
         }
 
-        // No source read means no identifier can be chosen, so nothing was sent.
         if (target.Source is not { } source)
         {
             return TypedResults.Ok(TrackAnswer(target.SourceRefusal));
@@ -73,8 +70,8 @@ internal sealed class MissingTrackEndpoints(
                     .ConfigureAwait(false));
     }
 
-    // The same operation the entity monitor button is carried out by, followed by the same
-    // linking job, so the two cannot come to behave differently for one gesture.
+    // The operation and the linking job of the entity's monitor button, so the two cannot behave
+    // differently.
     private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,
@@ -135,10 +132,9 @@ internal sealed class MissingTrackEndpoints(
             : MissingTrackOutcome.NotAdded;
     }
 
-    // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
-    // the root that holds most of its files, as every other add is. An entity the instance already
-    // holds is turned into a tracked one where it stands. Either way the files the library already
-    // holds are then linked, so the instance does not list the scenes the person owns as missing.
+    // Adds the entity so Whisparr tracks its catalogue and wants none of it. An entity Whisparr
+    // already holds is turned into a tracked one. The files in the library are then linked, so
+    // Whisparr does not list the scenes the user has as missing.
     private async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
@@ -193,16 +189,15 @@ internal sealed class MissingTrackEndpoints(
 
         await EntityMonitoring.RequestCatalogueReadAfterAddAsync(entityKind, answered.Value, target, ct).ConfigureAwait(false);
 
-        // What was held predates the entity, so the next read reaches the instance rather than
-        // answering that it still holds nothing.
+        // What is held predates the entity, and would answer that Whisparr still has nothing.
         cache.Forget();
         await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
             .ConfigureAwait(false);
         return TrackAnswer(RefusalKind.None);
     }
 
-    // The instance reads a held entity's catalogue unprompted only on its daily refresh, so it is
-    // asked to read it now.
+    // Whisparr reads a held entity's catalogue by itself only on its daily refresh, so it is asked
+    // to read it now.
     private static async Task<RefusalKind> TrackHeldEntityAsync(
         WhisparrEntityKind kind,
         EntityOnInstance held,
@@ -224,7 +219,6 @@ internal sealed class MissingTrackEndpoints(
         var refusal = Refusal.OfWrite(answered);
         if (refusal is RefusalKind.None)
         {
-            // Its answer is not read: the instance's daily refresh reads the catalogue anyway.
             target.Counted(
                 await target.Instance.RefreshCatalogueAsync(kind, entityId, ct).ConfigureAwait(false));
         }

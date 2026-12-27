@@ -14,7 +14,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>The routes that start a job over the scenes of the Missing tab.</summary>
 internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJobs jobs)
 {
     internal static void MapSelection(IEndpointRouteBuilder endpoints)
@@ -32,7 +31,7 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
         MapList(endpoints, "unmonitor-all", "WhisparrSyncUnmonitorAllMissing", MissingBulkVerb.Unmonitor);
     }
 
-    // The verb comes from the route the reader pressed, never from a value the request carries.
+    // The verb comes from the route, never from a value the request carries.
     private static void MapList(
         IEndpointRouteBuilder endpoints, string action, string name, MissingBulkVerb verb)
         => endpoints.MapPost("/entity/{kind}/{coveId}/missing/" + action,
@@ -43,11 +42,8 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-    // Bounded to one page of scenes: a longer body is one no page of this surface can produce, and the
-    // run's cost grows with what it carries.
-    //
-    // One job for the whole selection: a job per scene would put a page of rows in the host's job list
-    // for one gesture.
+    // Bounded to one page of scenes. One job for the whole selection, because a job per scene would
+    // fill Cove's job list.
     private Task<Results<Ok<JobEnqueued>, BadRequest, ForbiddenProblem>> StartSelectionAsync(
         EntityRoute route,
         MissingBulkRequest request,
@@ -120,8 +116,6 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             (job, progress, runCt) => job.RunAsync(batch, progress, runCt),
             ct);
 
-    // Answers the run id immediately: each scene is a request to a third party, so waiting for the run
-    // would hold the browser open for its whole length.
     private async Task<Results<Ok<JobEnqueued>, BadRequest, ForbiddenProblem>> StartAsync(
         EntityRoute route,
         ICurrentPrincipalAccessor principal,

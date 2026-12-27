@@ -16,7 +16,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>The routes that read and change whether Whisparr monitors one studio or performer.</summary>
 internal sealed class MonitoringEndpoints(
     WhisparrTargets targets,
     EntityMonitoring monitoring,
@@ -63,8 +62,7 @@ internal sealed class MonitoringEndpoints(
             .RequiresSetup();
     }
 
-    // Live on every read, holding nothing: no cache and no stored per-entity row, which would be a
-    // table growing with the library.
+    // Read from Whisparr every time. A stored row per entity would grow with the library.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         ReadAsync(EntityRoute route, CancellationToken ct)
     {
@@ -86,13 +84,9 @@ internal sealed class MonitoringEndpoints(
         return TypedResults.Ok(reading);
     }
 
-    // The body carries a scope and nothing else: the entity comes from the stored identity row, so
-    // an identifier in the body reaches nothing.
-    //
-    // Order: identity, so a refusal costs no request; then the entity, because one the instance
-    // holds keeps its own add defaults and reading them would invite sending them over a user's
-    // values; then the defaults. An accepted monitor enqueues the linking job rather than
-    // awaiting it, which would make the click as long as the entity.
+    // The identity comes first, so a refusal costs no request. The entity comes before the add
+    // defaults, because one Whisparr holds keeps its own. The linking job is enqueued, because
+    // awaiting it would make the click as long as the entity.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         MonitorAsync(EntityRoute route, MonitorEntityRequest request, CancellationToken ct)
     {
@@ -118,8 +112,8 @@ internal sealed class MonitoringEndpoints(
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
-        // Enqueued here and not in the resolved member the bulk path also reaches: a selection of a
-        // thousand entities must not become a thousand background runs.
+        // Enqueued here and not in EntityMonitoring, which a selection reaches too: a selection of
+        // a thousand entities must not become a thousand jobs.
         if (view is { Refusal.Kind: RefusalKind.None, Monitored: true })
         {
             view = view with
@@ -132,12 +126,8 @@ internal sealed class MonitoringEndpoints(
         return TypedResults.Ok(view);
     }
 
-    // No body: which entity is named by the route, and the identifier the instance is given comes
-    // from the stored identity row, so a refusal happens before any outbound request.
-    //
-    // Setting the flag false governs what a later catalogue addition does and retracts nothing
-    // already wanted. An entity the instance does not hold is already not monitored, so that answers
-    // the current state rather than a refusal and nothing is sent.
+    // Setting the flag false changes nothing already wanted. An entity Whisparr does not hold is
+    // already not monitored, so that answers the state and sends nothing.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         UnmonitorAsync(EntityRoute route, CancellationToken ct)
     {
@@ -158,10 +148,9 @@ internal sealed class MonitoringEndpoints(
         return TypedResults.Ok(unmonitored.View);
     }
 
-    // Spends the reader's bandwidth and disk. It takes no body, so no field can bind to a permissive
-    // default; the entity comes from the route segment and the instance's id from the stored
-    // identity row. The entity is read first, so one the instance does not hold refuses instead of
-    // sending.
+    // Uses the user's bandwidth and disk. It takes no body, so no field can bind to a permissive
+    // default. The entity is read first, so one Whisparr does not hold is refused and nothing is
+    // sent.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         SearchAllMonitoredAsync(EntityRoute route, CancellationToken ct)
     {
@@ -177,8 +166,6 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.NotConfigured));
         }
 
-        // The outbound identifier is resolved server-side from the stored rows, and nothing a caller
-        // supplied reaches it.
         var reading = await entities.ReadAsync(entityKind, coveId, target, ct)
             .ConfigureAwait(false);
 
@@ -187,9 +174,7 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoring.NotHeldBecause(entityKind, reading.Refusal, target));
         }
 
-        // Read before the search and answered after it: a search changes what the instance goes
-        // looking for and never the flag, so reporting the flag the search itself set would report
-        // something that did not happen.
+        // Read before the search, because a search never changes the flag.
         var state = held.State;
         var searched = target.Counted(
             await target.Instance.SearchMonitoredAsync(entityKind, [held.EntityId], ct).ConfigureAwait(false));
@@ -199,16 +184,12 @@ internal sealed class MonitoringEndpoints(
             : EntityMonitoringView.Refused(entityKind, Refusal.OfWrite(searched)));
     }
 
-    // A kind expressing no scope answers a bad request rather than a refusal: the field a scope is
-    // carried in exists on one resource only, so a scope named for any other kind is a request the
-    // contract cannot express.
+    // A performer has no scope, so a scope named for one is a bad request.
     //
-    // The flag is left as the instance reports it. Widening a scope is not the same gesture as
-    // monitoring, so reporting a monitored state the caller did not ask for would report something
-    // that did not happen.
+    // The flag stays as Whisparr reports it, because widening a scope does not monitor the entity.
     //
-    // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
-    // starts, because the instance leaves the scenes it already lists unmonitored either way.
+    // A monitored studio set to its whole back catalogue starts the same job as a monitor at that
+    // scope, because Whisparr leaves the scenes it already lists unmonitored either way.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         SetScopeAsync(EntityRoute route, MonitorEntityRequest request, CancellationToken ct)
     {
@@ -250,8 +231,8 @@ internal sealed class MonitoringEndpoints(
             var applied = target.Counted(
                 await target.Instance.SetStudioScopeAsync(entityId, scope, changeCt).ConfigureAwait(false));
 
-            // The scope just applied, not one read back. An entity nothing monitors has no scope in
-            // force whatever was written, so that answers none.
+            // The scope just applied, not one read back. An entity that is not monitored has no
+            // scope in force.
             MonitorScope? inForce = monitored ? scope : null;
 
             return applied.Taken

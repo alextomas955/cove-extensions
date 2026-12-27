@@ -11,8 +11,10 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>Carries out one verb on each studio or performer of one selection.</summary>
-/// <remarks>It keeps what the line of the run says, so each run has its own.</remarks>
+/// <summary>
+/// Carries out one verb on each studio or performer of one selection. It keeps what the line of the
+/// run says, so each run has its own.
+/// </summary>
 internal sealed class BulkVerbs(
     WhisparrTargets targets,
     HeldEntityReader entities,
@@ -20,7 +22,7 @@ internal sealed class BulkVerbs(
     AddDefaultsResolver adds,
     BulkLinking linking)
 {
-    // The instance's own ids of the selected entities it holds, for the one search command.
+    // Whisparr's own ids of the selected entities it holds, for the one search command.
     private readonly List<int> _named = [];
 
     // Resolved on the first entity, and kept for the rest.
@@ -35,8 +37,7 @@ internal sealed class BulkVerbs(
 
     internal int RefusedByWhisparr { get; private set; }
 
-    // The search command on the instance takes an id array, so the whole selection is one call.
-    // Every other verb is one call per entity.
+    // The search command takes an id array, so the whole selection is one call.
     internal Selection<RefusalKind> SelectionOf(MonitorBulkBatch batch, string? checkedAddress)
         => new()
         {
@@ -71,8 +72,8 @@ internal sealed class BulkVerbs(
         return RefusedUnit.OutcomeOf(refusal);
     }
 
-    // An entity the instance does not hold is reported and not sent: the command fails outright on
-    // the first id the instance does not hold, so it would cost every other entity its search.
+    // An entity Whisparr does not hold is not sent: the command fails on the first id Whisparr does
+    // not hold, and every other entity would lose its search.
     private async Task<RefusalKind?> NameOneAsync(
         WhisparrEntityKind kind, int coveId, WhisparrTarget resolved, CancellationToken entityCt)
     {
@@ -86,7 +87,7 @@ internal sealed class BulkVerbs(
         return null;
     }
 
-    // The instance answers the command, not the ids inside it, so its one answer is every named
+    // Whisparr answers the command, not the ids inside it, so its one answer is every named
     // entity's outcome.
     private async Task<RefusalKind> SearchNamedAsync(
         WhisparrEntityKind kind, WhisparrTarget resolved, CancellationToken runCt)
@@ -111,7 +112,7 @@ internal sealed class BulkVerbs(
         var (view, listedScenesUnmarked, alreadyInThatState) =
             await SendAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false);
 
-        // The single-entity route answers this as the entity's state. In a selection it is an
+        // The route for one entity answers this as the entity's state. In a selection it is an
         // entity the run could not act on.
         if (view is { Refusal.Kind: RefusalKind.None, Present: false })
         {
@@ -134,8 +135,7 @@ internal sealed class BulkVerbs(
         return view.Refusal.Kind;
     }
 
-    // The same path the single-entity route takes, so a selection cannot behave differently from
-    // a click. A refusal is answered per entity there rather than failing the batch.
+    // A refusal is answered per entity and does not fail the batch.
     private async Task<MonitorResolution> SendAsync(
         MonitorBulkBatch batch, int coveId, WhisparrTarget resolved, CancellationToken entityCt)
     {

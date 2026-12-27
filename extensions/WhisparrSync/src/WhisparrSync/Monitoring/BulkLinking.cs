@@ -11,14 +11,11 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
 
-// The linking half of a bulk run, run in the same job rather than enqueued per entity, so one
-// gesture stays one run. It starts once every entity in the selection is monitored: each entity
-// waits for the instance's catalogue read of it, as a click does, and linking an entity before
-// monitoring the next would hold every later entity off the instance until that read ended.
+// The linking half of a bulk run. It starts once every entity in the selection is monitored:
+// linking an entity waits for Whisparr's catalogue read of it, and would hold back the monitor of
+// every later one.
 //
-// The refusals are keyed by library root, not per entity: a per-entity list would grow with the
-// selection, and every entity under one root reaches the same reason. The monitored ids are
-// bounded by the selection.
+// The refusals are keyed by library root, because a list per entity would grow with the selection.
 internal sealed class BulkLinking(
     SetupRecheck setup, LinkAiming aiming, EntityLinking linking, SceneMarker marker)
 {
@@ -30,18 +27,14 @@ internal sealed class BulkLinking(
 
     private bool _aimed;
 
-    // Null where no instance was reached to aim at, which the summary states as an absence
-    // rather than as a run that linked nothing.
+    // Null where no Whisparr was reached.
     internal LinkRun? Summary => _aimed ? _tally.Total : null;
 
-    // Why the linking step ended before its first file: the setup is incomplete, or the job was
-    // cancelled.
     internal string? NotLinkedBecause { get; private set; }
 
     // Why the listed scenes were not all marked, where the files are linked already.
     internal string? MarkingRefusal { get; private set; }
 
-    // The step is skipped where no entity was monitored, and where it was cancelled part way.
     internal JobUnitOutcome Outcome
     {
         get
@@ -57,8 +50,6 @@ internal sealed class BulkLinking(
         }
     }
 
-    // The setup stopped the step, Whisparr stopped answering, a file could not be linked, or a listed
-    // scene stayed unmarked.
     private bool LeftWorkUndone
         => NotLinkedBecause is not null
             || MarkingRefusal is not null
@@ -67,7 +58,7 @@ internal sealed class BulkLinking(
             || ListsNotRead
             || Marking is { Scenes.Failed: > 0 };
 
-    // Some entity was monitored with the scenes the instance already listed left unmonitored.
+    // Some entity was monitored while the scenes Whisparr already listed for it stayed unmonitored.
     internal bool MarksListed => _unmarked.Count > 0;
 
     internal bool StoppedAnswering
@@ -139,8 +130,8 @@ internal sealed class BulkLinking(
         }
     }
 
-    // The instance's settings are read again here, once for the batch: monitoring every entity can
-    // take long enough for one of them to change.
+    // Read again here, because monitoring every entity can take long enough for a setting to
+    // change.
     private async Task<string?> SetupRefusalAsync(WhisparrTarget resolved, CancellationToken ct)
     {
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
@@ -163,7 +154,6 @@ internal sealed class BulkLinking(
             _ => before.Refusal == run.Refusal ? run.Refusal : default,
         };
 
-    // After every entity is linked, for the reason linking waits for every monitor.
     private async Task MarkUnmarkedAsync(
         WhisparrEntityKind kind, string checkedAddress, CancellationToken ct)
     {

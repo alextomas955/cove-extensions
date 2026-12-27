@@ -7,30 +7,28 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
 
-/// <summary>How a run that a summary line reports came to its end.</summary>
 internal enum RunEnding
 {
     Reached,
 
-    // A stop part way. What was done before it stands.
     Cancelled,
 
     // Whisparr stopped answering part way, so what came after was not sent.
     StoppedAnswering,
 }
 
-/// <summary>What a run says at its end, and which status Cove's job list gives it.</summary>
 internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Reached)
 {
     // Work was left undone that no unit of the run carries.
     internal bool Unfinished { get; init; }
 
-    // Everything the run tried failed, so it is not a job that completed.
+    // Everything the run tried failed.
     internal bool NothingWorked { get; init; }
 
-    // Cove clears a summary when a unit starts, so the summary comes after the last unit. A stopped
-    // run stays a stopped one, so the cancellation comes before any failure. A failed job shows the
-    // message of what was thrown, and the pages read its summary, so both carry the reason.
+    // Cove clears a summary when a unit starts, so the summary comes after the last unit. The
+    // cancellation comes before any failure, so a stopped run stays a stopped one. A failed job
+    // shows the message of what was thrown and the pages read its summary, so both carry the
+    // reason.
     internal void End(IJobProgress progress, CancellationToken ct)
     {
         if (Unfinished)
@@ -52,8 +50,7 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         }
     }
 
-    /// <summary>Does <paramref name="work"/>, and answers how it came to its end.</summary>
-    /// <remarks>What was done before a stop stands, so the caller keeps its counts outside the work.</remarks>
+    // Whatever was done before a stop stands, so the caller keeps its counts outside the work.
     internal static async Task<RunEnding> EndingOfAsync(Func<Task> work, CancellationToken ct)
     {
         try
@@ -78,14 +75,12 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         unit.Complete(outcome);
     }
 
-    /// <summary>What a run throws that was kept from all of its work.</summary>
     internal static InvalidOperationException NothingDone(string reason, IJobProgress progress)
     {
         progress.SetSummary(reason);
         return new InvalidOperationException(reason);
     }
 
-    /// <summary>The same for a run that adds scenes.</summary>
     internal static InvalidOperationException NothingAdded(Refusal refusal, IJobProgress progress)
         => NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
 }

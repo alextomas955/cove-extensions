@@ -13,27 +13,25 @@ namespace WhisparrSync.Jobs;
 
 internal static class JobStatusEndpoints
 {
-    // Every run this extension enqueues, whichever route started it.
     internal static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("/job-status/{jobId}", BulkJobStatusOf)
             .WithName("WhisparrSyncGetJobStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-    // Cove's own job route is in no wire document here, so a poller would have no generated type or
-    // client for it, and it also answers for jobs this extension did not start.
+    // Cove's own job route is in no wire document here, so the UI would have no generated type for
+    // it, and it also answers for jobs this extension did not start.
     private static Results<Ok<BulkJobStatus>, NotFound> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
-        // A job the caller may not read is answered not found, not forbidden: forbidden would confirm
-        // the id names a real job, which is what the host's own route withholds.
+        // Not found and not forbidden, because forbidden would confirm that the id names a real
+        // job.
         return ReadableJob(jobId, principal, jobs, extension) is { } job
             ? TypedResults.Ok(BulkJobStatus.From(job))
             : TypedResults.NotFound();
     }
 
-    // A run is readable by the person who started it. The library sync is readable by every caller of
-    // this route: a press while one runs is answered with its id, whoever started it, and it reports
-    // counts of the whole library.
+    // A run is readable by the user who started it. The library sync is readable by every caller of
+    // this route: a press while one runs is answered with its id, whoever started it.
     private static JobInfo? ReadableJob(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
