@@ -6,8 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// Link my file on the scene's own tab: a link to the file in a folder of the scene's own, which
-// Whisparr's entry then points at.
 public sealed class SceneLinkRouteTests
 {
     [Fact]
@@ -142,7 +140,7 @@ public sealed class SceneLinkRouteTests
         Assert.Empty(host.Whisparr.SceneFiles);
     }
 
-    // The link stands, so the reader is told of it.
+    // The link stands, so the user is told of it.
     [Fact]
     public async Task AJobThatIsCancelledAfterTheLinkSaysWhatItMade()
     {

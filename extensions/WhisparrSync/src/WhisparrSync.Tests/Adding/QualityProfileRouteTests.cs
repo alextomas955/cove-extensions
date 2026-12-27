@@ -5,11 +5,10 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Adding;
 
-// The quality profiles the settings page offers for an add.
 public sealed class QualityProfileRouteTests
 {
-    // Whisparr describes each profile at length, and the page needs its id and name. A profile stored with
-    // an id below one can never download anything, so such a row is no choice.
+    // A profile stored with an id below one can never download anything, so such a row is no
+    // choice.
     [Fact]
     public async Task TheProfilesAreOfferedInWhisparrsOrderWithTheOneAnAddTakesWhereNothingIsChosen()
     {
@@ -43,7 +42,7 @@ public sealed class QualityProfileRouteTests
         Assert.Null(offered.DefaultQualityProfileId);
     }
 
-    // Not the same answer as an instance that has none.
+    // Not the same answer as a Whisparr that has none.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

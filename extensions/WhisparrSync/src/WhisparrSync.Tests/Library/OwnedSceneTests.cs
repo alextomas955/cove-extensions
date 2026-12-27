@@ -3,7 +3,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
-// Which scenes of a list Cove already holds, read by the identifier Whisparr's own provider gave them.
 public sealed class OwnedSceneTests
 {
     private const string ThePornDb = "https://theporndb.net/graphql";

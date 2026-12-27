@@ -9,10 +9,9 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
-// The work is counted in SQLite virtual machine instructions rather than timed, so the answer is
-// the same on every machine. A placement that scans the identity table once per identifier does
-// four times the work for twice the library, which the host's command timeout turns into a failed
-// run on a large one.
+// The work is counted in SQLite virtual machine instructions and not timed, so the answer is the
+// same on every machine. A read that scans the identity table once per identifier does four times
+// the work for twice the library, and passes Cove's command timeout on a large one.
 public sealed class LibrarySceneIdentityPortScaleTests
 {
     private const int Scenes = 100;

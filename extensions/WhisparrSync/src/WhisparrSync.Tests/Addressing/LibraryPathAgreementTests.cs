@@ -7,8 +7,7 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// Where Whisparr reaches a library path of Cove's. Cove asks it for one file of that path and compares
-// the length, over real files. The settings page shows the answer, and a link job uses it.
+// Cove asks Whisparr for one file of the library path and compares the length, over real files.
 public sealed class LibraryPathAgreementTests
 {
     // A file of the same name is not the same file, and a folder can have the name of a file.
@@ -229,7 +228,6 @@ public sealed class LibraryPathAgreementTests
         Assert.StartsWith("/data/owned/.wsync/", ImportedPath(host), StringComparison.Ordinal);
     }
 
-    // The folder of such a file is the library path itself.
     [Fact]
     public async Task AFileDirectlyInTheLibraryFolderIsLinkedToo()
     {
@@ -267,8 +265,8 @@ public sealed class LibraryPathAgreementTests
         }
     }
 
-    // What a run asks grows with the library paths a reader set up, never with the folders in them. The
-    // two requests are the path under Whisparr's root folder and the path as Cove writes it.
+    // What a run asks grows with the library paths the user set up, never with the folders in them.
+    // The two requests are the path under Whisparr's root folder and the path as Cove writes it.
     [Fact]
     public async Task ManyFoldersInOneLibraryPathAreAskedAboutOnce()
     {

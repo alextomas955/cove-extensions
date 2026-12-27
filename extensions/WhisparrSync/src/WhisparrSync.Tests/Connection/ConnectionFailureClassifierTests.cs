@@ -15,8 +15,8 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureKind.Unreachable,
             ConnectionFailureClassifier.Classify(new WhisparrAnswer<StatusReading>(WhisparrOutcome.NoAnswer, null, null)));
 
-    // Whisparr answers a rejected key with 401 and an empty content-type, so a
-    // table that tested content type before status would read this input as not the API.
+    // Whisparr answers a rejected key with 401 and an empty content-type, so the status has to be
+    // read before the content type.
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -54,7 +54,7 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(
                 Answered(status, contentType, document: null)));
 
-    // An empty content-type on a non-401 is the measured shape of a 404 under /api/v5.
+    // Whisparr answers a 404 under /api/v5 with an empty content-type.
     [Fact]
     public void ANotFoundWithNoContentTypeIsNotWhisparr()
         => Assert.Equal(
@@ -83,8 +83,7 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(
                 Answered(200, JsonContentType, WhisparrStatusDocument.Parse(body))));
 
-    // A problem document is valid JSON, so it passes the media type and parse steps and is refused
-    // only for the version it does not carry.
+    // A problem document is valid JSON, so only the missing version refuses it.
     [Fact]
     public void AProblemDocumentIsNotWhisparr()
     {
@@ -108,7 +107,6 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureKind.VersionNotManaged,
             ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.1", appName))));
 
-    // Case-insensitive, so the comparison does not turn on a spelling this code never measured.
     [Theory]
     [InlineData("Whisparr")]
     [InlineData("whisparr")]
@@ -139,9 +137,8 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(Answered(WhisparrStatusDocument.Parse(
                 ProbeFixtures.Read("whisparr-v5-5.0.0.320-system-status.json"))!)));
 
-    // The measured content types, including the form with no space after the semicolon, which a
-    // comparison against the raw header string would miss. A wrong address, and an unknown path at
-    // the site root, both answer 200 text/html, so a status test cannot refuse them.
+    // A form with no space after the semicolon is one that a comparison with the raw header would
+    // miss. A wrong address answers 200 text/html, so a status test cannot refuse it.
     [Theory]
     [InlineData("application/json", ConnectionFailureKind.Connected)]
     [InlineData("application/json; charset=utf-8", ConnectionFailureKind.Connected)]

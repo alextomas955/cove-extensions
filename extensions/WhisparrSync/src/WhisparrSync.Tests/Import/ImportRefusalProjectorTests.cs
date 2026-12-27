@@ -10,8 +10,7 @@ public sealed class ImportRefusalProjectorTests
     private const string Root = "/whisparr-media";
     private const string Other = "/whisparr-other";
 
-    // The entry's size is what the aggregate promises: whatever a library throws at it, one root's line
-    // is a count and three paths. Four is the boundary at which the first path is dropped.
+    // Three paths are kept, so four refusals are where the first path is dropped.
     [Theory]
     [InlineData(4, new[] { "/whisparr-media/4.mp4", "/whisparr-media/3.mp4", "/whisparr-media/2.mp4" })]
     [InlineData(100, new[] { "/whisparr-media/100.mp4", "/whisparr-media/99.mp4", "/whisparr-media/98.mp4" })]
@@ -24,9 +23,8 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(newest, entry.NewestPaths.Select(path => path.Path));
     }
 
-    // An over-long path is stored shortened, so a fold comparing the reported path against the stored
-    // one never matches it against itself: one root reporting one path twice would take two of the
-    // three slots its line keeps.
+    // An over-long path is stored shortened, so the reported path has to be shortened before it is
+    // compared.
     [Fact]
     public void ARepeatedOverLongPathNeitherLengthensTheListNorCountsTwice()
     {
@@ -41,12 +39,12 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(1, entry.CountSinceLastSuccess);
         Assert.Single(entry.NewestPaths);
 
-        // The whole aggregate is unchanged, which is the reading the caller skips a write on.
+        // The caller skips a write where the whole aggregate is unchanged.
         Assert.Equal(once, twice);
     }
 
-    // Still one entry and still one count: the delivery said something new about a path the root
-    // already lists, not that the root failed again.
+    // The delivery said something new about a path the root already lists, not that the root failed
+    // again.
     [Fact]
     public void ARepeatedPathWithANewCauseCarriesTheNewCause()
     {
@@ -142,8 +140,7 @@ public sealed class ImportRefusalProjectorTests
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
     }
 
-    // Its control is a count one below the bound, which does move: without it a fold that never counted
-    // at all would satisfy the assertion.
+    // The case one below the bound does move, so a fold that never counted would show.
     [Fact]
     public void TheCountAtItsBoundDoesNotBecomeNegative()
     {
@@ -162,9 +159,8 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(int.MaxValue, Assert.Single(belowBound).CountSinceLastSuccess);
     }
 
-    // The spelling the stored blob carries, transcribed rather than computed from the model so that it
-    // can disagree with it. A spec that reads the blob out of Cove's own bulk data route has nothing
-    // else to check its field names and its enum spelling against.
+    // The spelling is written out, so that it can disagree with the model. Nothing else checks the
+    // names that the stored blob carries.
     [Fact]
     public void TheStoredAggregateCarriesTheSpellingTheBannerIsReadBy()
     {

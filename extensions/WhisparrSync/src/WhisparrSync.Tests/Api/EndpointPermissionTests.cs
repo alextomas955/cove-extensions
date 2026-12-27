@@ -54,7 +54,7 @@ public sealed class EndpointPermissionTests
                 && held.Contains(one.Kind == "studio" ? Permissions.StudiosRead : Permissions.PerformersRead))
             .ToList();
 
-        // The refused ones first, because the others change what is stored.
+        // Refused first, because the others change what is stored.
         foreach (var (route, kind) in asked.Except(admitted))
         {
             await HoldAReadingWhereOneIsRequiredAsync(host, route);

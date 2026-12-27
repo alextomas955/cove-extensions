@@ -3,8 +3,7 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Linking;
 
-// How the files of a folder are handed over. A path of Windows does not come from the library on this
-// disk, so it is given here.
+// A path of Windows does not come from the library on this disk, so it is given here.
 public sealed class ImportBatchesTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

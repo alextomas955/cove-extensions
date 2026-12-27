@@ -2,9 +2,7 @@ using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.LinkTree;
 
-// The one check standing between a reader's media and a removal. Every case here is arranged as
-// the state it describes on disk, and the one that matters most is the file this extension did not
-// compose: a removal would empty its folder if the check read it wrong.
+// A wrong answer here would delete the user's media.
 public sealed class TreeLinkRemovalGuardTests
 {
     private const string CoveRoot = "/data";
@@ -16,8 +14,7 @@ public sealed class TreeLinkRemovalGuardTests
     private static readonly DateTimeOffset Now =
         new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
-    // Well past any window a constant could name, so a case about the name is never also a case
-    // about the clock.
+    // Long enough ago that a case about the name is never also a case about the time.
     private static readonly DateTimeOffset LongSettled =
         Now - TimeSpan.FromDays(30);
 
@@ -29,10 +26,8 @@ public sealed class TreeLinkRemovalGuardTests
         Assert.Null(verdict);
     }
 
-    // The file the instance downloaded into the folder and the one a reader dropped there. Neither
-    // carries its own identity as its name, neither has a library row for the tree is invisible to
-    // the host's scan, and no amount of waiting makes either safe: this name is the only one its
-    // bytes have.
+    // A file Whisparr downloaded into the folder, and one the user put there. The name in the
+    // folder is the only one the file has.
     [Fact]
     public void AFileThisExtensionDidNotComposeIsKeptHoweverLongItHasSatThere()
     {
@@ -45,9 +40,7 @@ public sealed class TreeLinkRemovalGuardTests
         Assert.Equal(TreeNameKept.NotComposedHere, verdict);
     }
 
-    // A rename by the reader, by the Renamer or by the instance, and a move within one drive, all
-    // leave the file with its library name and its link. Two names is what says the library's own
-    // name is still there.
+    // Two names say that the library's own name is still there, whoever renamed the file.
     [Fact]
     public void ANameWhoseFileStillCarriesAnotherNameIsKept()
     {
@@ -68,8 +61,7 @@ public sealed class TreeLinkRemovalGuardTests
         Assert.Equal(TreeNameKept.OutsideTheEntityFolder, verdict);
     }
 
-    // Removable by every other reading, and in the folder of the entity beside this one. A pass
-    // that composed the wrong folder would otherwise empty its neighbour.
+    // A pass that composed the wrong folder would otherwise empty the folder beside it.
     [Fact]
     public void AnOtherwiseRemovableNameInAnotherEntitysFolderIsKept()
     {

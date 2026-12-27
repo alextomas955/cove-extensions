@@ -2,7 +2,6 @@ using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.LinkTree;
 
-// Pure throughout, so every branch is reachable here and none of it needs a disk.
 public sealed class TreePathGuardTests
 {
     private const string CoveRoot = "/data";
@@ -32,7 +31,7 @@ public sealed class TreePathGuardTests
         Assert.DoesNotContain(':', name);
     }
 
-    // Two entities sharing a folder would attach each other's files to each other.
+    // Two entities sharing a folder would attach each other's files.
     [Theory]
     [InlineData("studio/one", "studio:one")]
     [InlineData("a.b", "a b")]
@@ -51,8 +50,8 @@ public sealed class TreePathGuardTests
             TreePathGuard.EntityFolderIn("/data/.wsync", shared + "two"));
     }
 
-    // A folder name the platform reads as the folder above or as the folder itself would put an
-    // entity's links loose in the tree root, where nothing identifies whose they are.
+    // A name the platform reads as the folder above, or as the folder itself, would put an entity's
+    // links loose in the tree root.
     [Theory]
     [InlineData(".")]
     [InlineData("..")]
@@ -85,14 +84,14 @@ public sealed class TreePathGuardTests
     public void ANameSpellingTheIdentityOfTheFileAtItIsOneThisExtensionComposed()
         => Assert.True(TreePathGuard.IsComposedName("72-85087.mp4", Scene));
 
-    // A filesystem that reports a new volume number after a restart leaves every earlier link
-    // spelling the old one. Such a link is still removed once it is the file's only name.
+    // A filesystem can report a new volume number after a restart, and every earlier link then
+    // spells the old one.
     [Fact]
     public void ANameSpellingAnEarlierVolumeNumberIsStillOneThisExtensionComposed()
         => Assert.True(TreePathGuard.IsComposedName("3d-85087.mp4", Scene));
 
-    // The spelling cannot be forged, because it is checked against the identity of the file the
-    // name actually holds. This is what decides whether a name may be removed.
+    // The name is checked against the identity of the file it holds. This decides whether a name
+    // may be removed.
     [Theory]
     [InlineData("72-85088.mp4")]
     [InlineData("Scene Title (2019).mp4")]
@@ -106,7 +105,7 @@ public sealed class TreePathGuardTests
     public void APathBelowATreeIsInsideATree(string path)
         => Assert.True(TreePathGuard.IsInsideATree(path, ["/data", "/data2"]));
 
-    // A tree is at the top of a Cove root and nowhere else, so a reader's own folder of that name
+    // A tree is at the top of a Cove root and nowhere else, so the user's own folder of that name
     // is a library folder like any other.
     [Theory]
     [InlineData("/data/studio/.wsync/scene.mp4")]

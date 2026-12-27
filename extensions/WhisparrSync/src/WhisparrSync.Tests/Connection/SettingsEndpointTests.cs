@@ -5,7 +5,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-// What a save of the settings page keeps and what it clears.
 public sealed class SettingsEndpointTests
 {
     private const string OtherAddress = "http://whisparr-somewhere-else:6969";
@@ -183,7 +182,7 @@ public sealed class SettingsEndpointTests
         Assert.Null((await SaveAsync(host, moving)).Settings.QualityProfile);
     }
 
-    // The log tells the person to save the settings again, so that save has to be written whether or
+    // The log tells the user to save the settings again, so that save has to be written whether or
     // not it changes a default.
     [Theory]
     [InlineData(true)]

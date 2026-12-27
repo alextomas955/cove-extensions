@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// The link job of one studio or performer, over a library folder on this disk. What it leaves is read
-// off the disk and out of what Whisparr was asked to import.
+// Over a library folder on this disk. What the job leaves is read off the disk and out of what
+// Whisparr was asked to import.
 public sealed class EntityLinkTests
 {
     private const string NotLinked =

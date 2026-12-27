@@ -6,10 +6,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Adding;
 
-// Which profile and root folder are read out of the two lists Whisparr answers, and why none is.
 public sealed class AddDefaultsResolverTests
 {
-    // In id order, so it answers the same id whether the code takes the first offered or the lowest.
     private const string SortedProfiles = """[{"id":1,"name":"HD-1080p"},{"id":4,"name":"Any"}]""";
 
     private const string ZeroFirstProfile = """[{"id":0,"name":"Any"},{"id":4,"name":"HD-1080p"}]""";
@@ -20,8 +18,7 @@ public sealed class AddDefaultsResolverTests
 
     private const string EmptyList = "[]";
 
-    // The order between the two stops is a decision: the user reads one sentence, and it names the
-    // value the composition needs first.
+    // The user reads one sentence, so it names the value the add needs first.
     [Fact]
     public void BothListsEmptyAnswersTheProfileStopBecauseAProfileIsTheEarlierOne()
     {
@@ -31,8 +28,8 @@ public sealed class AddDefaultsResolverTests
         Assert.Null(resolved.Value);
     }
 
-    // The fixture is ordered so the candidate answers differ: first as received is 4, lowest id is
-    // 1, first by name is 1. A sort anywhere on the path changes the answer.
+    // The first as received is 4, the lowest id is 1, and the first by name is 1. So a sort
+    // anywhere shows.
     [Fact]
     public void TheProfileTakenIsTheFirstOfferedAndNotTheLowestIdAndNotTheFirstByName()
     {
@@ -41,15 +38,14 @@ public sealed class AddDefaultsResolverTests
         Assert.Equal(RefusalKind.None, asReceived.Refusal.Kind);
         Assert.Equal(4, asReceived.Value?.QualityProfileId);
 
-        // The same two profiles offered the other way round answer the other id, which makes the
-        // assertion above about the order rather than about the pair.
+        // The other way round answers the other id, so the assertion above is about the order.
         var reversed = Offered(SortedProfiles, OneRootFolder);
 
         Assert.Equal(1, reversed.Value?.QualityProfileId);
     }
 
-    // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
-    // never acquire anything, so no answer from the instance reveals the mistake.
+    // Whisparr accepts a zero profile id and echoes it back. An entity stored with it can never
+    // download anything, so no answer from Whisparr shows the mistake.
     [Theory]
     [InlineData(EmptyList)]
     [InlineData(ZeroFirstProfile)]
@@ -109,7 +105,7 @@ public sealed class AddDefaultsResolverTests
             expected, Offered(UnsortedProfiles, offered).Value?.RootFolderPath);
     }
 
-    // An instance that offers nothing is a different fact from one that dropped the chosen profile.
+    // A Whisparr that offers nothing is not one that dropped the chosen profile.
     [Fact]
     public void AnEmptyListIsTheSameStopWhateverWasChosen()
     {

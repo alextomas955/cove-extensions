@@ -18,8 +18,7 @@ public sealed class PathCandidateGuardTests
             reading.Candidates);
     }
 
-    // Nested roots are a real configuration. Deciding between them in arithmetic would be a guess the
-    // caller could not see; leaving both means what is on disk settles it.
+    // Both are kept, because only the disk can settle which one holds the file.
     [Fact]
     public void NestedReportingRootsEachYieldTheirOwnTail()
     {
@@ -37,14 +36,13 @@ public sealed class PathCandidateGuardTests
             PathCandidateRefusal.PathOutsideEveryReportedRoot,
             PathCandidateGuard.Read("/media22/scene.mp4", ["/media"], HostRoots).Refusal);
 
-        // The same rule on the host side: a tail placed under /data must not be taken to sit under
-        // /data2 or the other way about.
+        // A path below /data is not one below /data2.
         var reading = PathCandidateGuard.Read("/media/scene.mp4", ["/media"], ["/data"]);
         Assert.Equal(["/data/scene.mp4"], reading.Candidates);
     }
 
-    // The collapse happens after the join, so the containment check has to happen after the collapse. A
-    // check made before it would see a string that still begins with the root.
+    // The parent segments collapse after the join, so a check made before that would see a path
+    // that still begins with the root.
     [Theory]
     [InlineData("/media/../../etc/shadow")]
     [InlineData("/media/scenes/../../../etc/shadow")]
@@ -62,8 +60,7 @@ public sealed class PathCandidateGuardTests
         Assert.Empty(reading.Candidates);
     }
 
-    // The control for the case above: without it, refusing every path carrying a parent segment would
-    // pass it too, and the rule would be "no dots" rather than "no escape".
+    // Without this case, refusing every path with a parent segment would pass the one above.
     [Fact]
     public void AParentSegmentThatStaysInsideItsRootIsKept()
     {
@@ -97,8 +94,7 @@ public sealed class PathCandidateGuardTests
             PathCandidateGuard.Read("/media/scene.mp4", ["/media"], ["  "]).Refusal);
     }
 
-    // The two systems need not run on the same platform, and this arithmetic exists because they need
-    // not spell one file the same way.
+    // The two systems need not run on the same platform.
     [Fact]
     public void ABackslashSpelledReportResolvesAgainstAForwardSlashRoot()
     {
@@ -118,8 +114,8 @@ public sealed class PathCandidateGuardTests
         Assert.Equal(["//nas/media/scene.mp4"], reading.Candidates);
     }
 
-    // The line a refusal is counted under is blank here, which is the case the banner most needs to
-    // show: the delivery named a path its own instance cannot place.
+    // The delivery names a path its own Whisparr cannot place, and the page shows it on a line with
+    // no root.
     [Fact]
     public void APathUnderNoReportingRootIsCountedUnderNoRoot()
     {
@@ -138,8 +134,7 @@ public sealed class PathCandidateGuardTests
         Assert.Equal("/media", reading.RefusalRoot);
     }
 
-    // Both contain the path and both yield a tail. The choice groups a count and settles nothing about
-    // which file to import.
+    // The choice groups a count, and settles nothing about which file to import.
     [Fact]
     public void NestedReportingRootsCountUnderTheFirstTheInstanceListed()
     {
@@ -156,8 +151,7 @@ public sealed class PathCandidateGuardTests
             ["/data/scene.mp4"],
             PathCandidateGuard.Verified([Found("/data/scene.mp4", 10), Absent("/data2/scene.mp4")], 10));
 
-    // Both are kept: a longest-root or first-root rule would import one of the two and leave the user no
-    // signal that the other exists.
+    // To import one of the two would give the user no sign that the other exists.
     [Fact]
     public void TwoFilesUnderNestedCoveRootsAreBothVerified()
     {
@@ -175,7 +169,6 @@ public sealed class PathCandidateGuardTests
             ["/data2/scene.mp4"],
             PathCandidateGuard.Verified([Found("/data/scene.mp4", 11), Found("/data2/scene.mp4", 10)], 10));
 
-    // Absence of a size is not a mismatch.
     [Fact]
     public void APayloadCarryingNoSizeVerifiesOnPresenceAlone()
         => Assert.Equal(

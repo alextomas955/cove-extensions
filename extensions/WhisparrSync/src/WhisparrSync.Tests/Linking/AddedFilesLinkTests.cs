@@ -11,8 +11,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// "Link after a scan": the job a library scan of Cove's starts for the files it added, and the one that
-// saving a video starts when the video has got an id since. Both read on from a stored position.
+// Both jobs read on from a stored position.
 public sealed class AddedFilesLinkTests
 {
     private const string One = "00000000-0000-4000-8000-000000000001";
@@ -675,7 +674,6 @@ public sealed class AddedFilesLinkTests
         return (first, second);
     }
 
-    // What Cove raises after the identify job or the Tagger saves a video.
     private static Task SaveAsync(WhisparrSyncHost host, int scene)
         => host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", scene), Ct);
 

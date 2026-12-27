@@ -6,8 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// "Link my files" for one studio or performer: the press, which scenes its job reads, what it waits for
-// and why it links nothing. HandOverTests says what it does with a scene Whisparr holds.
 public sealed class LinkEntityFilesTests
 {
     private const string NotReady =

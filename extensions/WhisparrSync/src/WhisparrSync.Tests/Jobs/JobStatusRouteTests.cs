@@ -39,7 +39,7 @@ public sealed class JobStatusRouteTests
             BulkJobState.Completed, (await host.GetAsync<BulkJobStatus>("job-status/" + queued.JobId)).Status);
     }
 
-    // What a job says names what its reader is doing with the library.
+    // What a job says names what its user is doing with the library.
     [Fact]
     public async Task AJobSomebodyElseStartedIsAnsweredAsOneThatIsNotThere()
     {

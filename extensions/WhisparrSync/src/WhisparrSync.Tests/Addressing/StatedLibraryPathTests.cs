@@ -3,16 +3,16 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// The path a reader states for a library path, where Cove does not find it by itself. Whisparr's own
-// root folder and two more folders show the same files, so an answer says which of them was asked about.
+// Whisparr's own root folder and two more folders show the same files, so an answer says which of
+// them was asked about.
 public sealed class StatedLibraryPathTests
 {
     private const string Stated = "/mnt/media";
 
     private const string AnotherStated = "/srv/media";
 
-    // A reader who states it has settled it, so Whisparr's own root folders have no part in it. The path
-    // is kept as Whisparr writes it, and what the save found out is not asked for again.
+    // Whisparr's own root folders have no part in a stated path. It is kept as Whisparr writes it,
+    // and what the save found out is not asked for again.
     [Fact]
     public async Task AStatedPathIsAskedAboutAloneAndThenUsed()
     {
@@ -45,8 +45,8 @@ public sealed class StatedLibraryPathTests
         Assert.Equal(WhisparrDouble.RootFolder, line.InstancePath);
     }
 
-    // The files can move in Whisparr after the path was saved. Whisparr's own root folder still has them,
-    // and is not taken in its place: the reader said where they are.
+    // The files can move in Whisparr after the path was saved. Whisparr's own root folder still has
+    // them, and is not taken in its place: the user said where they are.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

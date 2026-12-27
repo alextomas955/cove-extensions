@@ -5,8 +5,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Whisparr reports a file in the folder Cove keeps links in, where Cove's own scan does not look. What
-// the delivery leaves is read off the disk and out of what Cove was asked to import.
+// Cove's own scan does not look in the folder it keeps links in.
 public sealed class ArrivalPlacementTests
 {
     private const string Name = "Scene.2026.mp4";
@@ -160,8 +159,8 @@ public sealed class ArrivalPlacementTests
             Assert.Single(await host.RefusedAsync()).Cause);
     }
 
-    // Whisparr imports the link it was given and reports it like a download. Cove holds that file under
-    // the reader's own name.
+    // Whisparr imports the link it was given and reports it like a download. Cove holds that file
+    // under the user's own name.
     [Fact]
     public async Task ALinkCoveMadeIsNeitherImportedNorNamedAgainNorRefused()
     {
@@ -190,7 +189,7 @@ public sealed class ArrivalPlacementTests
         Assert.Equal(library + "/" + name, Assert.Single(host.Scans.Imported).Path);
     }
 
-    // A file the reader named that way, and any file Whisparr puts straight into the library.
+    // Also any file Whisparr puts straight into the library.
     [Fact]
     public async Task AFileOutsideTheFolderForLinksIsImportedWhereItIsWhateverItsName()
     {

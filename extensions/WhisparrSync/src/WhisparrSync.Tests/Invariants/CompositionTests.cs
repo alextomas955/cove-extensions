@@ -69,8 +69,8 @@ public sealed class CompositionTests
         Assert.Equal(1, (await host.GetAsync<SyncPreviewRead>("sync/preview")).View?.AlreadyThere);
     }
 
-    // Read from the shipped registrations alone, because the host puts its own network below them. A
-    // client without this handler sends the key wherever a redirect points.
+    // Read from the shipped registrations alone, because the test host puts its own network below
+    // them. A client without this handler sends the key wherever a redirect points.
     [Theory]
     [InlineData(WhisparrTransport.BoundedClient)]
     [InlineData(WhisparrTransport.StreamingClient)]

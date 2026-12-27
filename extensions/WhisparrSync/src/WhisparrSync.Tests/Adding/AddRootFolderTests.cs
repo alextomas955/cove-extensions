@@ -8,8 +8,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Adding;
 
-// Which root folder an add names where the files decide it. Whisparr refuses a folder that is not exactly
-// one of its own, and a library folder need not be one: a root folder can be inside it, or hold it.
+// Whisparr refuses a folder that is not exactly one of its own, and a library folder need not be
+// one: a root folder can be inside it, or hold it.
 public sealed class AddRootFolderTests
 {
     // The library folder is /mnt/data in Whisparr. Whisparr lists another root folder first, so an add

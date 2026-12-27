@@ -25,8 +25,8 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equivalent(saved, loaded, strict: true);
     }
 
-    // Storing a spelling rather than an ordinal is what keeps a stored blob readable after a member
-    // is inserted into any of these enums.
+    // Stored as an ordinal, a blob would mean something else once a member is inserted into one of
+    // these enums.
     [Fact]
     public async Task TheEnumsRoundTripAsStrings()
     {
@@ -41,9 +41,8 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Contains("\"nothingResolved\"", blob, StringComparison.Ordinal);
     }
 
-    // A key belongs to a table this record knows nothing about, so a save that rotates one leaves
-    // the connection where it was. An address that moves is a different instance, and a mark that
-    // survived it would name a position in someone else's past.
+    // An address that moves is a different Whisparr, and a kept mark would name a position in the
+    // history of the old one.
     [Theory]
     [InlineData(true, WhisparrDouble.Address, false)]
     [InlineData(true, "http://somewhere-else:6969", true)]
@@ -99,10 +98,9 @@ public sealed class WhisparrSyncOptionsTests
             WhisparrSyncOptions.Persisted(await host.StoredOptionsAsync()));
     }
 
-    // A value the model cannot bind makes the whole load answer with the defaults object, so a
-    // renamed member would discard the user's connection and watermarks with nothing observable
-    // happening. The spellings are transcribed by hand from the server's enum, because a list
-    // computed from the enum would agree with it whatever it says.
+    // One value the model cannot bind makes the whole load answer with the defaults, so a renamed
+    // member would discard the user's connection and marks with no error. The spellings are written
+    // out by hand, because a list computed from the enum would agree with it.
     [Fact]
     public async Task ABlobCarryingEachStoredRefusalCauseBindsRatherThanLoadingTheDefaults()
     {
@@ -152,8 +150,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal(@"C:\whisparr\media", backslash.Root);
     }
 
-    // The root of a filesystem stays addressable rather than folding into the blank key a delivery
-    // with no root uses.
+    // A blank key is what a delivery with no root uses.
     [Fact]
     public void ARootOfNothingButSeparatorsKeepsOne()
     {
@@ -163,8 +160,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal("", PathText.NormaliseRoot(null));
     }
 
-    // A path is shortened where it is stored, so one delivery naming an arbitrarily long path
-    // cannot make the whole blob the host serves in one piece too large to serve.
+    // Cove serves the whole blob in one piece, so one long path could make it too large to serve.
     [Fact]
     public void AReportedPathIsShortenedWhereItIsStored()
     {
@@ -183,10 +179,8 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal("/whisparr/media/scene-a/file.mp4", underIt.Path);
     }
 
-    // The ceiling is applied on the read, so a value that never passed through a save is still
-    // shortened. Cove's bulk data route writes this blob whole, so an over-long value can arrive
-    // without this product having written it. Written as a literal, because the model cannot hold
-    // the value the load path is asked to bind.
+    // The limit is applied on the read too, because Cove's bulk data route can store a blob this
+    // extension did not write. Written as a literal, because the model cannot hold the value.
     [Fact]
     public async Task AnOverLongStoredPathLoadsShortened()
     {
@@ -216,8 +210,8 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal(ImportRefusalCause.Unreadable, entry.Cause);
     }
 
-    // The host's bulk extension-data route writes the whole blob, so the list one entry binds is
-    // held to the named size on the way in rather than only where the extension composes an entry.
+    // Cove's bulk data route writes the whole blob, so the list one entry binds is bounded on the
+    // way in too.
     [Fact]
     public void TheNewestPathsOneEntryKeepsAreBoundedByTheNamedConstant()
     {
@@ -239,9 +233,8 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal("/whisparr/media/0.mp4", entry.NewestPaths[0].Path);
     }
 
-    // A version is shortened where it is stored, so an instance at the configured address cannot
-    // make the whole blob the host serves in one piece too large to serve. The ordinary reading is
-    // the control: a bound that blanked every value would satisfy the length assertions alone.
+    // Whatever answers at the configured address chooses the version, and it could make the blob
+    // too large to serve. The ordinary version shows that the bound does not blank every value.
     [Fact]
     public void AReportedVersionIsShortenedWhereItIsStored()
     {
@@ -254,8 +247,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal("5.0.0.320", ordinary.RecordedVersion);
     }
 
-    // The ceiling is applied on the read, as the earlier case records. Written as a literal,
-    // because the model cannot hold the value the load path is asked to bind.
+    // Written as a literal, because the model cannot hold the value.
     [Fact]
     public async Task AnOverLongStoredVersionLoadsShortened()
     {
@@ -278,8 +270,7 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal(64, connection.RecordedVersion?.Length);
     }
 
-    // The API key has no home in this record. It is in a table this extension owns, so the host's
-    // bulk extension-data route has nothing of it to return.
+    // Cove's bulk data route returns this record to any account that may configure an extension.
     [Fact]
     public async Task TheStoredBlobCarriesNothingNamedLikeAKey()
     {
@@ -303,7 +294,7 @@ public sealed class WhisparrSyncOptionsTests
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);
 
-    // Every member that is stored, and none of them at its default.
+    // None of them is at its default.
     private static WhisparrSyncOptions Populated() => new()
     {
         Connection = new WhisparrSyncConnection

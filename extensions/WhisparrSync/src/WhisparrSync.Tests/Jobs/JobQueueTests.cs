@@ -16,8 +16,8 @@ public sealed class JobQueueTests
 
     private static readonly JobStatus[] WaitingOrRunning = [JobStatus.Pending, JobStatus.Running];
 
-    // Cove leaves out the rows that the person behind a request may not see, and says nothing about it. A
-    // job works on the whole library, so it takes no person along.
+    // Cove leaves out the rows that the account behind a request may not see, and says nothing
+    // about it.
     [Fact]
     public async Task AJobRunsAsSystemAndNotAsThePersonWhoStartedIt()
     {
@@ -64,7 +64,8 @@ public sealed class JobQueueTests
         Assert.Equal(3, host.Jobs.Enqueued.Count);
     }
 
-    // The address is a stored setting that a person can change while a job waits behind another one.
+    // The address is a stored setting that the user can change while a job waits behind another
+    // one.
     [Fact]
     public async Task AJobActsOnTheWhisparrThatIsStoredWhenItStarts()
     {
@@ -81,7 +82,7 @@ public sealed class JobQueueTests
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Port == new Uri(WhisparrDouble.Address).Port);
     }
 
-    // A route for each job that a person starts and that changes something in Whisparr.
+    // A route for each job that the user starts and that changes something in Whisparr.
     public static TheoryData<string, string?> EveryJob => new()
     {
         { "entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""" },

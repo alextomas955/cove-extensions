@@ -14,7 +14,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The worker reads Whisparr's history for what no webhook brought. Each pass here is one the worker ran.
+// Each pass here is one the worker ran.
 public sealed class BackstopPassTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -25,9 +25,10 @@ public sealed class BackstopPassTests
 
     private static readonly DateTimeOffset BeforeAll = Noon.AddMinutes(-5);
 
-    // The address is stored apart from what Cove knows about the instance, so the one can be there
-    // without the other. What Whisparr imported before that pass is not Cove's to import, and what it
-    // imports afterwards is, also where the pass itself got no answer and where Whisparr's clock is behind.
+    // The address is stored apart from what Cove knows about Whisparr, so the one can be there
+    // without the other. What Whisparr imported before that pass is not Cove's to import, and what
+    // it imports afterwards is, also where the pass itself got no answer and where Whisparr's clock
+    // is behind.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -583,7 +584,6 @@ public sealed class BackstopPassTests
         return host;
     }
 
-    // One file for each minute before noon, the first at noon.
     private static void Download(WhisparrSyncHost host, int until, int from = 0)
     {
         for (var n = from; n < until; n++)
@@ -628,7 +628,6 @@ public sealed class BackstopPassTests
     private static Task<WhisparrSyncSettingsSaveResult> SaveAsync(WhisparrSyncHost host, object save)
         => host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
 
-    // What the button that dismisses everything sends.
     private static async Task DismissAsync(WhisparrSyncHost host)
         => await host.PostAsync<ImportBannerView>(
             "import/banner/dismiss", await host.GetAsync<ImportBannerView>("import/banner"));
