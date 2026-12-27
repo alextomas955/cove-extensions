@@ -80,7 +80,7 @@ export function createExtensionViteConfig(options: ExtensionViteOptions): ViteUs
         formats: ["es"],
         fileName: () => "index.mjs",
       },
-      rollupOptions: {
+      rolldownOptions: {
         external: [...HOST_EXTERNALS, ...extraExternals],
       },
       // The panel styles via the host's already-emitted Tailwind utilities; it ships no stylesheet.

@@ -77,15 +77,15 @@ export default defineConfig(
     rules: scriptRules,
   },
 
-  // --- Every extension's React/TS UI bundle (type-aware) ---
+  // --- Every extension's React/TS UI bundle and the shared UI package (type-aware) ---
   {
-    files: ["extensions/*/src/**/*.{ts,tsx}"],
+    files: ["extensions/*/src/**/*.{ts,tsx}", "shared/ui-shared/**/*.{ts,tsx}"],
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       ecmaVersion: 2024,
       globals: { ...globals.browser },
       parserOptions: {
-        projectService: true, // type-aware; finds each extension's tsconfig automatically
+        projectService: true, // type-aware; finds each package's tsconfig automatically
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -104,36 +104,8 @@ export default defineConfig(
     },
   },
   {
-    files: ["extensions/*/src/**/*.test.{ts,tsx}"],
+    files: ["extensions/*/src/**/*.test.{ts,tsx}", "shared/ui-shared/**/*.test.{ts,tsx}"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
-  },
-
-  // --- The shared UI package (aliased-raw as @cove-extensions/ui-shared, not a workspace) ---
-  // Without this block its TS matched no config and was silently un-linted ("File ignored"). This is
-  // non-type-aware on purpose: the package is deliberately dependency-less (its React/Vite/Node types
-  // resolve only inside each consuming extension's bundle, never here), so `projectService`
-  // type-aware linting produces only spurious no-unsafe-* noise from unresolved types, not real
-  // findings. Syntactic linting (recommended + dead-code + the import rules) is the correct
-  // scope for code that is type-checked downstream where its types actually resolve.
-  {
-    files: ["shared/ui-shared/**/*.{ts,tsx}"],
-    extends: [tseslint.configs.recommended],
-    languageOptions: {
-      ecmaVersion: 2024,
-      sourceType: "module",
-      globals: { ...globals.browser, ...globals.node },
-    },
-    plugins: {
-      "react-hooks": reactHooks,
-    },
-    rules: {
-      ...reactHooks.configs["recommended-latest"].rules,
-      "@typescript-eslint/no-unused-vars": noUnusedVars,
-      // overlay.ts uses the intentional "latest ref" pattern (writing optsRef.current during render
-      // to keep the newest options without forcing a re-render); react-hooks/refs flags it. Whether
-      // to rework it is a product-code call, not a lint-config one, so it is advisory here.
-      "react-hooks/refs": "warn",
-    },
   },
 
   // --- Import enforcement (both UI surfaces: extensions + the shared package) ---
@@ -249,16 +221,6 @@ export default defineConfig(
         },
       ],
     },
-  },
-
-  // The shared barrel carries a triple-slash reference to the ambient host-runtime declarations, and
-  // the rule's suggested `import` is not a substitute: that file only declares modules and emits
-  // nothing, so importing it would add a runtime import of a module that does not exist. TypeScript
-  // honors a reference directive only above the first statement, which leaves no room for an inline
-  // disable comment either.
-  {
-    files: ["shared/ui-shared/src/index.ts"],
-    rules: { "@typescript-eslint/triple-slash-reference": "off" },
   },
 
   // --- Architectural boundaries (eslint-plugin-boundaries v7, `boundaries/dependencies`) ---

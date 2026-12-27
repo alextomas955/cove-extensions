@@ -55,7 +55,7 @@ export interface OverlayKeysOptions {
   /** default true → a capture-phase document pointerdown outside the ref closes the overlay. */
   closeOnOutsideClick?: boolean;
   /** Containers that do NOT count as "outside" (e.g. a menu's own trigger button). */
-  excludeRefs?: ReadonlyArray<RefObject<HTMLElement | null>>;
+  excludeRefs?: readonly RefObject<HTMLElement | null>[];
   /** false suspends Escape/outside-click without unwiring the trap (the dialog's `pending`). default true. */
   enabled?: boolean;
   /** dialog mode: restore focus to the opener on unmount. default `nav === "dialog"`. */
