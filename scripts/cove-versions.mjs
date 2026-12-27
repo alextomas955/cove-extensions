@@ -217,9 +217,9 @@ export function readCoveImageReference(propsPath = DEFAULT_PROPS_PATH) {
   return splitImageReference(repository);
 }
 
-/** GitHub's Ubuntu runners have skopeo. */
+/** Where GitHub's Ubuntu runners have skopeo. */
 function skopeo(args) {
-  return execFileSync("skopeo", args, {
+  return execFileSync("/usr/bin/skopeo", args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });

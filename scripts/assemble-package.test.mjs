@@ -33,14 +33,19 @@ function fixture({ artifacts = DECLARED } = {}) {
     [`${EXTENSION}/src/Fixture.Ui/dist/bundle.mjs`]: "from the UI build",
     [`${EXTENSION}/README.md`]: "# Fixture",
     LICENSE: "from the repo root",
-    "publish/Fixture.dll": "MZ",
-    "publish/Fixture.deps.json": "{}",
-    "publish/Fixture.pdb": "symbols",
-    "publish/bundle.mjs": "stale",
-    "publish/extension.json": "stale",
+    "artifacts/publish/Fixture/Fixture.dll": "MZ",
+    "artifacts/publish/Fixture/Fixture.deps.json": "{}",
+    "artifacts/publish/Fixture/Fixture.pdb": "symbols",
+    "artifacts/publish/Fixture/bundle.mjs": "stale",
+    "artifacts/publish/Fixture/extension.json": "stale",
   };
   for (const [name, content] of Object.entries(files)) write(path.join(root, name), content);
-  return { root, publishDir: path.join(root, "publish"), packageDir: path.join(root, "package") };
+  const built = path.join(root, "artifacts");
+  return {
+    root,
+    publishDir: path.join(built, "publish", "Fixture"),
+    packageDir: path.join(built, "Fixture"),
+  };
 }
 
 function write(file, content) {
@@ -122,8 +127,7 @@ test("the command line assembles a package, and fails without its arguments", ()
   assert.equal(usage.status, 1);
   assert.match(usage.stderr, /Usage:/);
 
-  const args = ["--publish-dir", "publish", "--package-dir", "package", "--version", "4.5.6"];
-  const result = run([...args, "--extension", ID]);
+  const result = run(["--extension", ID, "--version", "4.5.6"]);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(fs.readdirSync(dirs.packageDir).sort(), [...DECLARED].sort());
 });

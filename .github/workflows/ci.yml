@@ -131,7 +131,7 @@ jobs:
         run: npm run build
 
       - name: Assemble package
-        run: node scripts/assemble-package.mjs --publish-dir "artifacts/publish/$EXTENSION_NAME" --package-dir "artifacts/$EXTENSION_NAME" --extension "$EXTENSION_ID" --version "$EXTENSION_VERSION"
+        run: node scripts/assemble-package.mjs --extension "$EXTENSION_ID" --version "$EXTENSION_VERSION"
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
@@ -448,7 +448,7 @@ jobs:
           node-version-file: package.json
       - name: Typecheck and build
         working-directory: website
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci --ignore-scripts && npm run typecheck && npm run build
 
   # ESLint needs the types that a Cove checkout gives. Without them rules such as no-floating-promises stop
   # checking and report nothing.

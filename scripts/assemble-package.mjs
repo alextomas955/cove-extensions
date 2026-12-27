@@ -47,9 +47,10 @@ export function assemblePackage({ root, publishDir, packageDir, id, version }) {
   }));
   const missing = files.filter((file) => !file.source);
   if (missing.length > 0) {
-    throw new Error(
-      `declared files not found: ${missing.map(({ name }) => `${name} (looked at ${candidates(name).join(", ")})`).join("; ")}`,
+    const lookedAt = missing.map(
+      ({ name }) => `${name} (looked at ${candidates(name).join(", ")})`,
     );
+    throw new Error(`declared files not found: ${lookedAt.join("; ")}`);
   }
 
   fs.mkdirSync(packageDir, { recursive: true });
@@ -64,19 +65,27 @@ export function assemblePackage({ root, publishDir, packageDir, id, version }) {
   return files;
 }
 
+/** The workflow publishes each extension to `artifacts/publish/<name>`, and zips `artifacts/<name>`. */
 function main() {
   const text = { type: "string" };
-  const { values } = parseArgs({
-    options: { "publish-dir": text, "package-dir": text, extension: text, version: text },
-  });
-  const { "publish-dir": publishDir, "package-dir": packageDir, extension: id, version } = values;
-  if (!publishDir || !packageDir || !id || !version) {
+  const { values } = parseArgs({ options: { extension: text, version: text } });
+  const entry = readCatalog(repoRoot).find((candidate) => candidate.id === values.extension);
+  if (!entry || !values.version) {
     throw new Error(
-      "Usage: node scripts/assemble-package.mjs --publish-dir <dir> --package-dir <dir> --extension <id> --version <version>",
+      "Usage: node scripts/assemble-package.mjs --extension <catalog id> --version <version>",
     );
   }
-  const files = assemblePackage({ root: repoRoot, publishDir, packageDir, id, version });
-  console.log(`Assembled ${id} ${version} into ${packageDir} - ${files.length} file(s):`);
+  const packageDir = path.join(repoRoot, "artifacts", entry.name);
+  const files = assemblePackage({
+    root: repoRoot,
+    publishDir: path.join(repoRoot, "artifacts", "publish", entry.name),
+    packageDir,
+    id: entry.id,
+    version: values.version,
+  });
+  console.log(
+    `Assembled ${entry.id} ${values.version} into ${packageDir} - ${files.length} file(s):`,
+  );
   for (const { name, source } of files) {
     console.log(`  ${name}  <- ${path.relative(repoRoot, source)}`);
   }
