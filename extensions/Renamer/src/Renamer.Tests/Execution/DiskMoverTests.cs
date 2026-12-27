@@ -73,6 +73,28 @@ public sealed class DiskMoverTests
         Assert.Equal("new", File.ReadAllText(old));
     }
 
+    [Fact]
+    public void ACaseOnlyMove_TakesTheSidecarAlong_AndRollbackPutsBothSpellingsBack()
+    {
+        using var dir = new TempDir();
+        var old = dir.Touch("movie.mkv", "video");
+        var dest = Path.Combine(dir.Root, "Movie.mkv");
+        var sidecar = new SidecarMove(dir.Touch("movie.srt", "text"), Path.Combine(dir.Root, "Movie.srt"));
+
+        var result = DiskMover.Move(old, dest, [sidecar]);
+
+        Assert.True(result.Moved);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(["Movie.mkv", "Movie.srt"], NamesIn(dir));
+
+        Assert.Empty(DiskMover.Rollback(old, dest, result.MovedSidecars));
+        Assert.Equal(["movie.mkv", "movie.srt"], NamesIn(dir));
+    }
+
+    // Listed, because File.Exists answers true for both spellings where case does not matter.
+    private static IEnumerable<string?> NamesIn(TempDir dir) =>
+        Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal);
+
     // Only a Unix rename replaces an existing file, so only there can this fail.
     [Fact]
     public void MovesToOneNameAtOnce_OneWins_TheOthersKeepTheirFile()

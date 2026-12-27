@@ -1,3 +1,5 @@
+using static Renamer.Planner.PathOps;
+
 namespace Renamer.Execution;
 
 // Moves within one volume. Never throws for an IO or permission error and never overwrites a file.
@@ -35,7 +37,7 @@ public static class DiskMover
 
     private static void MoveSidecar(SidecarMove sc, List<SidecarMove> moved, List<string> warnings)
     {
-        if (File.Exists(sc.To))
+        if (IsTakenByAnotherFile(sc.From, sc.To))
         {
             warnings.Add($"sidecar target exists, skipped: {sc.To}");
             return;
@@ -81,7 +83,7 @@ public static class DiskMover
                 warnings.Add($"rollback source missing, cannot restore: {from}");
                 return;
             }
-            if (File.Exists(to))
+            if (IsTakenByAnotherFile(from, to))
             {
                 warnings.Add($"rollback target re-occupied, leaving as-is: {to}");
                 return;
@@ -94,4 +96,7 @@ public static class DiskMover
             warnings.Add($"rollback move failed {from} -> {to}: {ex.Message}");
         }
     }
+
+    // Where case does not matter, a move that changes only case finds its own file at the target.
+    private static bool IsTakenByAnotherFile(string from, string to) => File.Exists(to) && !PathsEqual(from, to);
 }

@@ -369,7 +369,7 @@ public sealed class RenamerExecutor
             string target = JoinPath(targetFolder, newStem + "." + diskExt);
 
             // An in-place rename would otherwise report its own target as taken.
-            if (PathsEqual(source, target))
+            if (string.Equals(source, target, StringComparison.Ordinal))
             {
                 continue;
             }
