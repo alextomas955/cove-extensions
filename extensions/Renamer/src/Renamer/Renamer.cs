@@ -1,4 +1,3 @@
-using Cove.Core.Events;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Cove.Sdk;
@@ -24,7 +23,7 @@ public sealed partial class Renamer : FullExtensionBase
     // Assigned in InitializeAsync, not the constructor, hence nullable. The guarded accessors below
     // throw rather than hand out a null seam.
     private IExtensionServiceScopeFactory? _scopeFactory;
-    private IEventBus? _eventBus;
+    private AutoRenamer? _autoRenamer;
     private CoveConfiguration? _coveConfig;
 
     // Defaults to a no-op logger and is replaced in InitializeAsync when the host supplies one, so
@@ -46,6 +45,7 @@ public sealed partial class Renamer : FullExtensionBase
         services.AddSingleton<RenameRunner>();
         services.AddSingleton<LibraryRenameJob>();
         services.AddSingleton<LibraryScanJob>();
+        services.AddSingleton<AutoRenamer>();
 
         services.AddScoped<IRenamerDataPort, CoveRenamerDataPort>();
         services.AddScoped<RenamerPlanner>();
@@ -59,10 +59,6 @@ public sealed partial class Renamer : FullExtensionBase
         _scopeFactory ?? throw new InvalidOperationException(
             "Renamer extension used before InitializeAsync ran (IExtensionServiceScopeFactory not captured).");
 
-    private IEventBus EventBus =>
-        _eventBus ?? throw new InvalidOperationException(
-            "Renamer extension used before InitializeAsync ran (IEventBus not captured).");
-
     // Cove's configured library paths, the list every destination root is chosen from.
     private IReadOnlyList<string> LibraryRoots => CoveRenamerDataPort.ReadLibraryRoots(_coveConfig);
 
@@ -71,7 +67,7 @@ public sealed partial class Renamer : FullExtensionBase
         // GetRequiredService so a missing host registration fails at load, not as a
         // NullReferenceException at first use.
         _scopeFactory = services.GetRequiredService<IExtensionServiceScopeFactory>();
-        _eventBus = services.GetRequiredService<IEventBus>();
+        _autoRenamer = services.GetRequiredService<AutoRenamer>();
         // Logging is optional; a rename must still run without it.
         _log = services.GetService<ILogger<Renamer>>() ?? _log;
         // Also optional. With no library paths an item carrying a folder template plans as

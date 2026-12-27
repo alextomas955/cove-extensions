@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Renamer.Planner;
 
 namespace Renamer;
 
@@ -68,28 +67,6 @@ public sealed partial class Renamer
         EventId = 1063, Level = LogLevel.Error,
         Message = "[Renamer] the undo journal table '{Table}' cannot be read; refusing to load rather than rename unjournalled")]
     private partial void LogJournalUnreachable(Exception ex, string table);
-
-    [LoggerMessage(
-        EventId = 1020, Level = LogLevel.Information,
-        Message = "[Renamer] auto-renamer: {Kind} id={EntityId} {Status} '{Old}' -> '{New}'")]
-    private partial void LogAutoRenamed(
-        RenamerFileKind kind, int entityId, RenamerStatus status, string old, string @new);
-
-    [LoggerMessage(
-        EventId = 1023, Level = LogLevel.Warning,
-        Message = "[Renamer] auto-renamer: {Kind} id={EntityId} renamed WITH a warning: {Reason}")]
-    private partial void LogAutoRenamedWithWarning(RenamerFileKind kind, int entityId, string reason);
-
-    [LoggerMessage(
-        EventId = 1021, Level = LogLevel.Warning,
-        Message = "[Renamer] auto-renamer: {Kind} id={EntityId} FAILED '{Old}' -> '{New}': {Reason}")]
-    private partial void LogAutoRenamerFailed(
-        RenamerFileKind kind, int entityId, string old, string @new, string reason);
-
-    [LoggerMessage(
-        EventId = 1022, Level = LogLevel.Error,
-        Message = "[Renamer] auto-renamer failed for {Kind} id={EntityId}")]
-    private partial void LogAutoRenamerError(Exception ex, RenamerFileKind kind, int entityId);
 
     [LoggerMessage(
         EventId = 1076, Level = LogLevel.Information,
