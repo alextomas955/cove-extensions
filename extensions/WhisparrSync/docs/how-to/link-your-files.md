@@ -23,7 +23,7 @@ check](../settings#setup-check) fails.
    ![On a studio page, the round icon left of Edit opens the Whisparr menu. Add my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
 
 4. Read the result under the icon. It worked when **files linked** and **imported by Whisparr** are the
-   same number.
+   same number, and no sentence after the figures says that something was not linked.
 
 _Nothing was added_ is normal when Whisparr already has the scenes. Cove still links your files.
 

@@ -10,8 +10,9 @@
   font-family: inherit;
 }
 
-/* The page arrives with the animation in it, before a script can stop it. */
-@media (prefers-reduced-motion: reduce) {
+/* The page arrives with the animation in it, before the script can stop it. Without a script nothing
+   replaces the picture, so it stays visible. */
+@media (prefers-reduced-motion: reduce) and (scripting: enabled) {
   .unchecked {
     opacity: 0;
   }
