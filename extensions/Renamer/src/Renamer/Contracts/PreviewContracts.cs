@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using Cove.Extensions.Shared;
 using Renamer.Options;
 using Renamer.Planner;
 
@@ -62,18 +64,34 @@ public sealed record PreviewResponse(
 /// </remarks>
 public sealed record PreviewSampleRequest(RenamerOptions? Options);
 
+/// <summary>What a live-preview sample has to say about the name rendered for it.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum PreviewSampleWarning
+{
+    /// <summary>The template renders no name.</summary>
+    Empty,
+
+    /// <summary>Characters the filesystem refuses were stripped or replaced.</summary>
+    Sanitized,
+
+    /// <summary>The name was shortened to fit a length limit.</summary>
+    LengthReduced,
+
+    /// <summary>A required field is missing, so an item like this one would be skipped.</summary>
+    GatingSkip,
+}
+
 /// <summary>One built-in sample's live-preview result, rendered by the real engine.</summary>
 /// <remarks>
 /// <c>NewName</c> includes the extension and <c>Folder</c> is relative, empty meaning no folder move.
-/// <c>Flags</c> carries the stable codes <c>empty</c>, <c>sanitized</c>, <c>length-reduced</c> and
-/// <c>gating-skip</c>, in no significant order. <c>DroppedFields</c> lists the
+/// <c>Flags</c> is in no significant order. <c>DroppedFields</c> lists the
 /// <see cref="Options.RenamerOptions.DropOrder"/> fields the engine dropped when <c>Flags</c> holds
-/// <c>length-reduced</c>, and is empty otherwise.
+/// <see cref="PreviewSampleWarning.LengthReduced"/>, and is empty otherwise.
 /// </remarks>
 public sealed record PreviewSampleResult(
     string SampleLabel,
     string OldName,
     string NewName,
     string Folder,
-    string[] Flags,
+    PreviewSampleWarning[] Flags,
     string[] DroppedFields);

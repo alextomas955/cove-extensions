@@ -6,7 +6,6 @@ import { render, cleanup } from "@testing-library/react";
 
 import { badgesFor, type Badgeable } from "./warningBadgeLogic";
 import { WarningBadges } from "./WarningBadge";
-import { classifyItem } from "./dryRunLogic";
 import type { RenamerStatus } from "../../wire";
 
 // Every status the wire can carry, keyed by the server's `RenamerStatus`, with the label a user reads
@@ -37,7 +36,14 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
 };
 
 function row(status: RenamerStatus, flags: Partial<Badgeable> = {}): Badgeable {
-  return { status, suffixed: false, sanitized: false, inFlightPathOverflow: false, ...flags };
+  return {
+    status,
+    bucket: status === "rename" || status === "move" ? "willChange" : "attention",
+    suffixed: false,
+    sanitized: false,
+    inFlightPathOverflow: false,
+    ...flags,
+  };
 }
 
 function labels(item: Badgeable): string[] {
@@ -84,6 +90,7 @@ test("a status this bundle was never built for is surfaced, not hidden and not t
   // bundle. Cast because the whole point is a value the type says cannot arrive.
   const unknown = {
     status: "skipSomethingNew",
+    bucket: "attention",
     suffixed: false,
     sanitized: false,
   } as unknown as Badgeable;
@@ -167,7 +174,7 @@ const SCAN_ROW_CARRIES: Record<RenamerStatus, boolean> = {
 test("every attention status a scanned row can carry earns a badge", () => {
   const silent = (Object.keys(SCAN_ROW_CARRIES) as RenamerStatus[])
     .filter((status) => SCAN_ROW_CARRIES[status])
-    .filter((status) => classifyItem({ status }) === "attention")
+    .filter((status) => row(status).bucket === "attention")
     .filter((status) => badgesFor(row(status)).length === 0);
 
   assert.deepEqual(silent, []);

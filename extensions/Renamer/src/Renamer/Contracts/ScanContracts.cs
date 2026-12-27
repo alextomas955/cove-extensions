@@ -1,3 +1,4 @@
+using Renamer.Options;
 using Renamer.Planner;
 
 namespace Renamer.Contracts;
@@ -18,11 +19,10 @@ public sealed record ScanKindSummary(RenamerFileKind Kind, IReadOnlyList<ScanSta
 /// current and possibly unsaved options.
 /// </summary>
 /// <remarks>
-/// The options travel as a JSON string in the stored blob's spelling, parsed and repaired the way a
-/// saved load is, so a dry run on unsaved edits reads them exactly as a rename would. Null or blank
-/// means scan with the saved options.
+/// The options are repaired the way a saved load is, so a dry run on unsaved edits reads them exactly
+/// as a rename would. Null means scan with the saved options.
 /// </remarks>
-public sealed record ScanLibraryRequest(string? Options);
+public sealed record ScanLibraryRequest(RenamerOptions? Options);
 
 /// <summary>What <c>POST /scan-library</c> returns: the job to poll and the run to read back.</summary>
 /// <remarks>
@@ -61,10 +61,9 @@ public sealed record ScanSummary(
 
 /// <summary>
 /// What <c>/last-scan/{runId}</c> returns: the stored <see cref="ScanSummary"/> summed over the kinds
-/// the calling principal may read.
+/// the calling principal may read, with one count per <see cref="ScanBucketKind"/>.
 /// </summary>
-/// <remarks><c>StatusCounts</c> is in <see cref="RenamerStatus"/> declaration order.</remarks>
-public sealed record ScanSummaryView(int TotalFiles, IReadOnlyList<ScanStatusCount> StatusCounts)
+public sealed record ScanSummaryView(int TotalFiles, int WillChange, int Attention, int NoChange)
 {
     /// <summary>Sums <paramref name="summary"/> over <paramref name="readableKinds"/>.</summary>
     public static ScanSummaryView From(ScanSummary summary, IReadOnlyList<RenamerFileKind> readableKinds)
@@ -72,15 +71,16 @@ public sealed record ScanSummaryView(int TotalFiles, IReadOnlyList<ScanStatusCou
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentNullException.ThrowIfNull(readableKinds);
 
-        var byStatus = summary.Kinds
+        var byBucket = summary.Kinds
             .Where(k => readableKinds.Contains(k.Kind))
             .SelectMany(k => k.StatusCounts)
-            .ToLookup(c => c.Status, c => c.Count);
+            .ToLookup(c => ScanBucket.Of(c.Status), c => c.Count);
 
         return new ScanSummaryView(
-            TotalFiles: byStatus.Sum(counts => counts.Sum()),
-            StatusCounts: [.. Enum.GetValues<RenamerStatus>()
-                .Select(status => new ScanStatusCount(status, byStatus[status].Sum()))]);
+            TotalFiles: byBucket.Sum(counts => counts.Sum()),
+            WillChange: byBucket[ScanBucketKind.WillChange].Sum(),
+            Attention: byBucket[ScanBucketKind.Attention].Sum(),
+            NoChange: byBucket[ScanBucketKind.NoChange].Sum());
     }
 }
 
@@ -100,6 +100,7 @@ public sealed record ScanRow(
     string OldFullPath,
     string NewFullPath,
     RenamerStatus Status,
+    ScanBucketKind Bucket,
     string? Reason,
     bool Suffixed,
     bool Sanitized,
@@ -121,6 +122,7 @@ public sealed record ScanRow(
             item.OldFullPath,
             item.NewFullPath,
             item.Status,
+            ScanBucket.Of(item.Status),
             item.Reason,
             item.Suffixed,
             item.Sanitized,
@@ -154,17 +156,15 @@ public sealed record ScanRowsPage(
 /// The <c>/scan-rows</c> request body: where to resume, how much to take, and how to filter.
 /// </summary>
 /// <remarks>
-/// <c>Options</c> travels as a JSON string, as it does on <c>/scan-library</c>, and null plans with
-/// the saved options. <c>Kind</c> null starts at the first readable kind,
+/// <c>Options</c> null plans with the saved options, <c>Kind</c> null starts at the first readable kind,
 /// <c>AfterEntityId</c> null starts at the beginning of the kind, a non-positive <c>Take</c>
 /// falls back to the pager default and is otherwise clamped to its maximum, <c>Query</c> is a
-/// case-insensitive path substring, and <c>Bucket</c> takes a <see cref="ScanBucketKind"/> name or
-/// <c>all</c>.
+/// case-insensitive path substring, and <c>Bucket</c> null keeps every row.
 /// </remarks>
 public sealed record ScanRowsRequest(
-    string? Options,
-    string? Kind,
+    RenamerOptions? Options,
+    RenamerFileKind? Kind,
     int? AfterEntityId,
     int? Take,
     string? Query,
-    string? Bucket);
+    ScanBucketKind? Bucket);

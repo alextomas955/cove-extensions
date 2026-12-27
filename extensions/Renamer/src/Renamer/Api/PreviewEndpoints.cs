@@ -169,28 +169,28 @@ internal static class PreviewEndpoints
         var (result, dropped) = TemplateEngine.RenderWithDropped(
             sample.Tokens, sample.MultiValues, options);
 
-        var flags = new List<string>();
+        var flags = new List<PreviewSampleWarning>();
 
         if (result.Filename.Length == 0)
         {
-            flags.Add("empty");
+            flags.Add(PreviewSampleWarning.Empty);
         }
 
         if (TemplateEngine.WouldSanitizeFilename(sample.Tokens, sample.MultiValues, options))
         {
-            flags.Add("sanitized");
+            flags.Add(PreviewSampleWarning.Sanitized);
         }
 
         if (dropped.Count > 0)
         {
-            flags.Add("length-reduced");
+            flags.Add(PreviewSampleWarning.LengthReduced);
         }
 
         bool gated = options.RequiredFields.Any(field =>
             TemplateEngine.ResolveField(sample.Tokens, sample.MultiValues, options, field).Length == 0);
         if (gated)
         {
-            flags.Add("gating-skip");
+            flags.Add(PreviewSampleWarning.GatingSkip);
         }
 
         string newName = result.Filename + result.Ext;

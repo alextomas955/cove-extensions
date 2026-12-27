@@ -1,11 +1,12 @@
 /**
  * Runs one library scan per mount and reports where it is. The rows are a separate read (see
- * useScanRows), keyed off the same options blob, so a summary and its rows always describe the same
+ * useScanRows), planned with the same options, so a summary and its rows always describe the same
  * dry run.
  */
 import { useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
+import type { RenamerOptions } from "../options";
 import type { RenamerJobStatus, ScanSummaryView } from "../../wire";
 import { renamerGetScanResult, renamerScanLibrary } from "../../wire";
 import { JobUnresponsiveError } from "../jobPollLogic";
@@ -77,12 +78,12 @@ function usePollJob(
 }
 
 /**
- * Enqueues the scan for `optionsBlob` on mount and tracks it to a summary or an error.
+ * Enqueues the scan for `options` on mount and tracks it to a summary or an error.
  *
- * `optionsBlob` is read once, at mount: the panel behind the modal stays live, and a running scan
+ * `options` is read once, at mount: the panel behind the modal stays live, and a running scan
  * cannot be re-aimed at settings that changed after it started.
  */
-export function useLibraryScan(optionsBlob: string): LibraryScan {
+export function useLibraryScan(options: RenamerOptions): LibraryScan {
   const [jobId, setJobId] = useState<string | null>(null);
   // The run the POST minted. A ref, not state, because the poll handler's first-render closure
   // reads it (see usePollJob).
@@ -110,7 +111,7 @@ export function useLibraryScan(optionsBlob: string): LibraryScan {
     // from the gap between the two scans, so the buffer and the ceiling start empty.
     samples.current = [];
     maxPercent.current = 0;
-    renamerScanLibrary({ body: { options: optionsBlob }, throwOnError: true })
+    renamerScanLibrary({ body: { options }, throwOnError: true })
       .then(({ data }) => {
         runId.current = data.runId;
         setJobId(data.jobId);

@@ -113,7 +113,7 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
         => ScanEndpoints.ScanLibraryResultAsync(
             runId, principal, services.GetRequiredService<RunSummaryStore>(), ct);
 
-    public async Task<Results<Ok<ScanRowsPage>, BadRequestProblem, ForbiddenProblem>> ScanRowsAsync(
+    public async Task<Results<Ok<ScanRowsPage>, ForbiddenProblem>> ScanRowsAsync(
         ScanRowsRequest? body, ICurrentPrincipalAccessor principal, CancellationToken ct)
     {
         await using var request = services.CreateAsyncScope();

@@ -1,5 +1,5 @@
-import type { RenamerStatus } from "../../wire";
-import { classifyItem, inFlightOverflowLabel } from "./dryRunLogic";
+import type { RenamerStatus, ScanRow } from "../../wire";
+import { inFlightOverflowLabel } from "./dryRunLogic";
 
 type Variant = "amber" | "gray" | "red";
 
@@ -9,13 +9,10 @@ export interface Badge {
   readonly variant: Variant;
 }
 
-/** Structural, so a `/scan-rows` row fits it as well as a preview item. */
-export interface Badgeable {
-  status: RenamerStatus;
-  suffixed: boolean;
-  sanitized: boolean;
-  inFlightPathOverflow: boolean;
-}
+export type Badgeable = Pick<
+  ScanRow,
+  "status" | "bucket" | "suffixed" | "sanitized" | "inFlightPathOverflow"
+>;
 
 /**
  * The badge each status earns, or null for one that earns none. Keyed on the generated wire union, so a
@@ -64,7 +61,7 @@ export function badgesFor(item: Badgeable): Badge[] {
   const badges: Badge[] = [];
   const badge = statusBadge(item.status);
   if (badge !== null) badges.push(badge);
-  if (classifyItem(item) === "will-change") {
+  if (item.bucket === "willChange") {
     if (item.suffixed) badges.push({ label: "Numbered to avoid a clash", variant: "amber" });
     if (item.sanitized) badges.push({ label: "Cleaned for the filesystem", variant: "amber" });
   }

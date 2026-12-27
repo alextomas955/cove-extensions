@@ -75,8 +75,7 @@ internal static class ScanEndpoints
             return new ForbiddenProblem();
         }
 
-        // Parsed here, because the detached job cannot read the request.
-        var overrideOptions = options.ParseUnsaved(body?.Options);
+        var overrideOptions = body?.Options is { } unsaved ? options.Repair(unsaved) : null;
 
         var readableKinds = RoutePermissions.HeldKinds(principal, write: false);
         var caller = EntityAuthorization.Snapshot(principal.Current);
@@ -110,9 +109,9 @@ internal static class ScanEndpoints
     // may read. A null body means the first page, unfiltered.
     //
     // A live preview, not a snapshot read: the page is planned with the options in the request,
-    // falling back to the saved ones, so a caller sending the blob it sent to /scan-library sees rows
+    // falling back to the saved ones, so a caller sending the options it sent to /scan-library sees rows
     // consistent with that scan without the scan storing them.
-    internal static async Task<Results<Ok<ScanRowsPage>, BadRequestProblem, ForbiddenProblem>> ScanRowsAsync(
+    internal static async Task<Results<Ok<ScanRowsPage>, ForbiddenProblem>> ScanRowsAsync(
         ScanRowsRequest? body, ICurrentPrincipalAccessor principal, ScanRowPager pager, OptionsStore options,
         ILogger<RouteLookups> log, CancellationToken ct)
     {
@@ -121,23 +120,11 @@ internal static class ScanEndpoints
             return new ForbiddenProblem();
         }
 
-        if (!ScanBucket.TryParse(body?.Bucket, out var bucket))
-        {
-            return new BadRequestProblem("UNSUPPORTED_BUCKET", "That is not one of the result buckets.");
-        }
+        var cursor = body?.Kind is { } cursorKind
+            ? new ScanCursor(cursorKind, Math.Max(body.AfterEntityId ?? 0, 0))
+            : null;
 
-        ScanCursor? cursor = null;
-        if (!string.IsNullOrWhiteSpace(body?.Kind))
-        {
-            if (!RouteInput.TryParseKind(body.Kind, out var cursorKind))
-            {
-                return RouteInput.UnsupportedEntityType();
-            }
-
-            cursor = new ScanCursor(cursorKind, Math.Max(body.AfterEntityId ?? 0, 0));
-        }
-
-        var scanOptions = options.ParseUnsaved(body?.Options) ?? await options.LoadAsync(ct);
+        var scanOptions = body?.Options is { } unsaved ? options.Repair(unsaved) : await options.LoadAsync(ct);
         var lookups = RouteLookups.From(scanOptions, log);
         // A kind turned off is dropped before the walk, exactly as the scan drops it. Left in,
         // it would fill the table with library-many rows saying the kind is off while the counts beside
@@ -147,7 +134,7 @@ internal static class ScanEndpoints
             .ToArray();
 
         var page = await pager.PageAsync(
-            kinds, cursor, body?.Take ?? 0, new ScanRowFilter(body?.Query, bucket), scanOptions, lookups, ct);
+            kinds, cursor, body?.Take ?? 0, new ScanRowFilter(body?.Query, body?.Bucket), scanOptions, lookups, ct);
 
         return TypedResults.Ok(page);
     }

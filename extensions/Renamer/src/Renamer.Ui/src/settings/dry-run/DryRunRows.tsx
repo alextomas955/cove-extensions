@@ -11,16 +11,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Button, Spinner } from "@cove-extensions/ui-shared";
 import { ErrorBox } from "./Dialog";
-import type { ScanRow } from "../../wire";
+import type { RenamerOptions } from "../options";
+import type { ScanBucketKind, ScanRow } from "../../wire";
 import { WarningBadges } from "./WarningBadge";
 import { useScanRows } from "./useScanRows";
-import {
-  assetHref,
-  classifyItem,
-  rowsFooterText,
-  shouldContinueWalk,
-  type DryRunFilter,
-} from "./dryRunLogic";
+import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from "./dryRunLogic";
 
 // The header and every virtualized row share one grid template so the columns align. It is inline
 // because `grid-template-columns` with these tracks is host-absent (Cove's prebuilt Tailwind emits
@@ -48,9 +43,9 @@ function dirname(p: string): string {
 }
 
 // An attention row's cell is left empty; its badge is the row's only statement of the reason.
-function newNameLabel(bucket: string, nameChanged: boolean, newName: string): string {
-  if (bucket === "no-change") return "(unchanged)";
-  if (bucket !== "will-change") return "";
+function newNameLabel(bucket: ScanBucketKind, nameChanged: boolean, newName: string): string {
+  if (bucket === "noChange") return "(unchanged)";
+  if (bucket !== "willChange") return "";
   return nameChanged ? newName : "(name unchanged)";
 }
 
@@ -69,8 +64,7 @@ function DryRunRow({
   height,
   offset,
 }: Readonly<{ item: ScanRow; height: number; offset: number }>) {
-  const bucket = classifyItem(item);
-  const willChange = bucket === "will-change";
+  const willChange = item.bucket === "willChange";
   const oldName = basename(item.oldFullPath);
   // The new basename and the target folder are not on the wire - they are this split of
   // newFullPath, which is also how the server's search reads them.
@@ -113,7 +107,7 @@ function DryRunRow({
         className={`truncate px-3 py-2 font-mono text-sm ${willChange ? "text-foreground" : "text-muted"}`}
         title={willChange ? item.newFullPath : undefined}
       >
-        {newNameLabel(bucket, nameChanged, newName)}
+        {newNameLabel(item.bucket, nameChanged, newName)}
       </span>
       <span className="truncate px-3 py-2 font-mono text-xs text-muted" title={targetFolder}>
         {folderMoved ? <span className="text-foreground">→ {targetFolder}</span> : targetFolder}
@@ -126,14 +120,14 @@ function DryRunRow({
 }
 
 export function DryRunRows({
-  optionsBlob,
+  options,
   enabled,
   query,
   filter,
   bucketTotal,
 }: Readonly<{
-  /** The blob the scan was enqueued with; the rows are planned against the same one. */
-  optionsBlob: string;
+  /** The options the scan was enqueued with; the rows are planned against the same ones. */
+  options: RenamerOptions;
   /** False until the summary has landed, so the walk starts behind the scan rather than beside it. */
   enabled: boolean;
   /** The debounced search, answered by the server. */
@@ -143,7 +137,7 @@ export function DryRunRows({
   bucketTotal: number;
 }>) {
   const { rows, loadMore, loading, complete, examined, pagesLoaded, error } = useScanRows(
-    optionsBlob,
+    options,
     enabled,
     query,
     filter,

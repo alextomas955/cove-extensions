@@ -126,7 +126,7 @@ public sealed class PreviewSampleEndpointTests
         });
 
         var video = Sample(all, "Video");
-        Assert.Contains("length-reduced", video.Flags);
+        Assert.Contains(PreviewSampleWarning.LengthReduced, video.Flags);
         Assert.NotEmpty(video.DroppedFields);
         // videoCodec/audioCodec/resolution are early in the default DropOrder and present in the
         // template - they must be among the named dropped fields.
@@ -140,9 +140,9 @@ public sealed class PreviewSampleEndpointTests
         // Only the Video sample carries a videoCodec, so only it survives the gate.
         var all = Preview(new RenamerOptions { RequiredFields = ["videoCodec"] });
 
-        Assert.Contains("gating-skip", Sample(all, "Image").Flags);
-        Assert.Contains("gating-skip", Sample(all, "Audio").Flags);
-        Assert.DoesNotContain("gating-skip", Sample(all, "Video").Flags);
+        Assert.Contains(PreviewSampleWarning.GatingSkip, Sample(all, "Image").Flags);
+        Assert.Contains(PreviewSampleWarning.GatingSkip, Sample(all, "Audio").Flags);
+        Assert.DoesNotContain(PreviewSampleWarning.GatingSkip, Sample(all, "Video").Flags);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class PreviewSampleEndpointTests
         var all = Preview(new RenamerOptions { FilenameTemplate = "$title: x" });
 
         var video = Sample(all, "Video");
-        Assert.Contains("sanitized", video.Flags);
+        Assert.Contains(PreviewSampleWarning.Sanitized, video.Flags);
         Assert.DoesNotContain(":", video.NewName);
     }
 

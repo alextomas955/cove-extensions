@@ -90,7 +90,7 @@ public sealed class TransportSmokeTests
     }
 
     [Fact]
-    public async Task LastScan_WritesCamelCaseProperties_AndCamelCaseStringEnums()
+    public async Task LastScan_WritesTheCountsInCamelCase()
     {
         var principals = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var store = new FakeStore();
@@ -105,17 +105,23 @@ public sealed class TransportSmokeTests
         var resp = await host.Client.GetAsync(Base + "/last-scan/" + SmokeRunId);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
-        var body = await resp.Content.ReadAsStringAsync();
+        Assert.Equal(
+            """{"totalFiles":1,"willChange":0,"attention":0,"noChange":1}""",
+            await resp.Content.ReadAsStringAsync());
+    }
 
-        Assert.Contains("\"totalFiles\":", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"TotalFiles\":", body, StringComparison.Ordinal);
+    // A numeric enum is the defect the converter on the type prevents: the panel looks each value up by
+    // its name.
+    [Fact]
+    public async Task PreviewSample_WritesItsFlagsAsCamelCaseStrings()
+    {
+        await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // RenamerStatus as the camelCase string the UI matches.
-        // A numeric enum here is the defect the converter exists to prevent: the panel compares against
-        // "rename"/"noOp", so a 0 reads as a non-rename and the rename silently never fires.
-        Assert.Contains("\"status\":\"noOp\"", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"status\":0", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"Status\":", body, StringComparison.Ordinal);
+        var resp = await host.Client.PostAsJsonAsync(
+            Base + "/preview-sample", new { options = new { requiredFields = new[] { "videoCodec" } } });
+
+        Assert.Contains(
+            "\"flags\":[\"gatingSkip\"]", await resp.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     private const string SmokeRunId = "smoke-run";

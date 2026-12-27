@@ -2,10 +2,6 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import {
-  classifyItem,
-  bucketWireValue,
-  summaryCounts,
-  bucketTotal,
   assetHref,
   clampProgress,
   progressPercent,
@@ -16,60 +12,7 @@ import {
   inFlightOverflowLabel,
   shouldContinueWalk,
   rowsFooterText,
-  type DryRunBucket,
 } from "./dryRunLogic";
-import type { RenamerStatus } from "../../wire";
-
-// Every RenamerStatus wire value with the bucket the server assigns it. Each bucket is transcribed
-// by hand from `ScanBucket.Of`, never derived from `classifyItem`, because an expectation computed
-// from the code under test passes however far the two sides drift. Keyed by the generated wire
-// union, so a status added on the server is a compile error here rather than a table that quietly
-// stops covering it.
-const SERVER_BUCKETS: Record<RenamerStatus, DryRunBucket> = {
-  rename: "will-change",
-  move: "will-change",
-  noOp: "no-change",
-  skipCollision: "attention",
-  skipGated: "attention",
-  skipNotOrganized: "attention",
-  skipKindOff: "attention",
-  skipExcluded: "attention",
-  skipRuleTimedOut: "attention",
-  skipLocked: "attention",
-  skipMissingSource: "attention",
-  // `ScanBucket.Of` classifies this like any other, and nothing a scan counts ever carries it: the
-  // batch runner assigns it at move time, past the plan every scan row and status count is built from.
-  skipNoSpace: "attention",
-  failed: "attention",
-  skipUnanchored: "attention",
-  skipRootMissing: "attention",
-  skipNotAllowed: "attention",
-  skipTooLong: "attention",
-  skipPermissionDenied: "attention",
-  skipVerifyFailed: "attention",
-  skipCancelled: "attention",
-};
-
-test("classifyItem agrees with ScanBucket.Of on every status the server can emit", () => {
-  // Exhaustiveness is the type's job, so there is no count to keep in step here.
-  for (const [status, bucket] of Object.entries(SERVER_BUCKETS)) {
-    assert.equal(classifyItem({ status }), bucket, `status ${status}`);
-  }
-  // Every arm of classifyItem was reached, read off its answers rather than off the table above.
-  const reached = new Set(Object.keys(SERVER_BUCKETS).map((status) => classifyItem({ status })));
-  assert.deepEqual([...reached].sort(), ["attention", "no-change", "will-change"]);
-});
-
-test("classifyItem surfaces an unknown/future status as attention rather than hiding it", () => {
-  assert.equal(classifyItem({ status: "someFutureStatus" }), "attention");
-});
-
-test("bucketWireValue emits the camelCase ScanBucketKind names the server parses", () => {
-  assert.equal(bucketWireValue("will-change"), "willChange");
-  assert.equal(bucketWireValue("no-change"), "noChange");
-  assert.equal(bucketWireValue("attention"), "attention");
-  assert.equal(bucketWireValue("all"), "all");
-});
 
 // A walk stopped part-way: some rows accumulated, a cursor still live, and the last page having added
 // nothing at all. `targetRows` is what the viewport and its prefetch window ask for at an unscrolled
@@ -95,66 +38,6 @@ test.each([
   ["a page already in flight does not continue", { loading: true }, false],
 ] as const)("%s", (_name, flipped, continues) => {
   assert.equal(shouldContinueWalk({ ...STALLED_WALK, ...flipped }), continues);
-});
-
-test("summaryCounts partitions the aggregate's status counts into three buckets summing to the total", () => {
-  const counts = summaryCounts({
-    statusCounts: [
-      { status: "rename", count: 3 },
-      { status: "move", count: 4 },
-      { status: "noOp", count: 5 },
-      { status: "skipGated", count: 2 },
-      // A status a scan can actually count. The aggregate is summed over plan items, so a free-space
-      // skip cannot reach it.
-      { status: "skipTooLong", count: 1 },
-      { status: "skipExcluded", count: 6 },
-      { status: "failed", count: 7 },
-    ],
-  });
-  assert.deepEqual(counts, { willChange: 7, attention: 16, noChange: 5, scanned: 28 });
-  assert.equal(counts.willChange + counts.attention + counts.noChange, counts.scanned);
-});
-
-test("bucketTotal answers each segment from the aggregate, and zero without one", () => {
-  const counts = { willChange: 7, attention: 16, noChange: 5, scanned: 28 };
-  assert.equal(bucketTotal(counts, "all"), 28);
-  assert.equal(bucketTotal(counts, "will-change"), 7);
-  assert.equal(bucketTotal(counts, "attention"), 16);
-  assert.equal(bucketTotal(counts, "no-change"), 5);
-  assert.equal(bucketTotal(null, "will-change"), 0);
-});
-
-test("summaryCounts over an empty status list returns all zeros", () => {
-  assert.deepEqual(summaryCounts({ statusCounts: [] }), {
-    willChange: 0,
-    attention: 0,
-    noChange: 0,
-    scanned: 0,
-  });
-});
-
-test("summaryCounts counts an unknown status as attention and still sums correctly", () => {
-  const counts = summaryCounts({
-    statusCounts: [
-      { status: "rename", count: 2 },
-      { status: "skipInvented", count: 3 },
-    ],
-  });
-  assert.deepEqual(counts, { willChange: 2, attention: 3, noChange: 0, scanned: 5 });
-});
-
-test("summaryCounts ignores a zero-count status without changing the total", () => {
-  // The aggregate reports every status in declaration order, most of them zero.
-  const statusCounts = Object.keys(SERVER_BUCKETS).map((status) => ({
-    status,
-    count: status === "move" ? 9 : 0,
-  }));
-  assert.deepEqual(summaryCounts({ statusCounts }), {
-    willChange: 9,
-    attention: 0,
-    noChange: 0,
-    scanned: 9,
-  });
 });
 
 test("assetHref maps each kind to its detail-route segment with the numeric id", () => {

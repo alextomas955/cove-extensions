@@ -589,16 +589,6 @@
               }
             }
           },
-          "400": {
-            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              }
-            }
-          },
           "403": {
             "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
             "content": {
@@ -626,6 +616,9 @@
           },
           "415": {
             "description": "The request declared a content type the route does not accept. Written with no body."
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           }
         }
       }
@@ -1399,7 +1392,7 @@
           "flags": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PreviewSampleWarning"
             }
           },
           "droppedFields": {
@@ -1409,6 +1402,14 @@
             }
           }
         }
+      },
+      "PreviewSampleWarning": {
+        "enum": [
+          "empty",
+          "sanitized",
+          "lengthReduced",
+          "gatingSkip"
+        ]
       },
       "PreviewSummary": {
         "required": [
@@ -1710,6 +1711,13 @@
           "skipCancelled"
         ]
       },
+      "ScanBucketKind": {
+        "enum": [
+          "willChange",
+          "attention",
+          "noChange"
+        ]
+      },
       "ScanCursor": {
         "required": [
           "kind",
@@ -1748,9 +1756,13 @@
         "type": "object",
         "properties": {
           "options": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenamerOptions"
+              }
             ]
           }
         }
@@ -1763,6 +1775,7 @@
           "oldFullPath",
           "newFullPath",
           "status",
+          "bucket",
           "reason",
           "suffixed",
           "sanitized",
@@ -1789,6 +1802,9 @@
           },
           "status": {
             "$ref": "#/components/schemas/RenamerStatus"
+          },
+          "bucket": {
+            "$ref": "#/components/schemas/ScanBucketKind"
           },
           "reason": {
             "type": [
@@ -1853,15 +1869,23 @@
         "type": "object",
         "properties": {
           "options": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenamerOptions"
+              }
             ]
           },
           "kind": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RenamerFileKind"
+              }
             ]
           },
           "afterEntityId": {
@@ -1885,33 +1909,23 @@
             ]
           },
           "bucket": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScanBucketKind"
+              }
             ]
-          }
-        }
-      },
-      "ScanStatusCount": {
-        "required": [
-          "status",
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "status": {
-            "$ref": "#/components/schemas/RenamerStatus"
-          },
-          "count": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
       "ScanSummaryView": {
         "required": [
           "totalFiles",
-          "statusCounts"
+          "willChange",
+          "attention",
+          "noChange"
         ],
         "type": "object",
         "properties": {
@@ -1919,11 +1933,17 @@
             "type": "integer",
             "format": "int32"
           },
-          "statusCounts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ScanStatusCount"
-            }
+          "willChange": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attention": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noChange": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

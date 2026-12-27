@@ -64,3 +64,14 @@ test("a healthy preview shows its rows and nothing else", () => {
   expect(pane.waiting).toBe(false);
   expect(pane.text).not.toMatch(/preview unavailable/i);
 });
+
+test("a sample shows what the server had to change about its name", () => {
+  const [sample] = SAMPLE;
+  const pane = renderPane(
+    [{ ...sample, flags: ["lengthReduced", "gatingSkip"], droppedFields: ["studio", "date"] }],
+    false,
+  );
+
+  expect(pane.text).toContain("Dropped: studio, date.");
+  expect(pane.text).toContain("Would be skipped: a required field is missing");
+});

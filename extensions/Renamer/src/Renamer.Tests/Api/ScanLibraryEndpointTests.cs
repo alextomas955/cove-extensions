@@ -1,8 +1,9 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -156,15 +157,14 @@ public sealed class ScanLibraryEndpointTests
 
         // The saved "$title" renames raw.mkv to One.mkv. The posted template renders the name the
         // file already has, so only a job that received the body counts it as unchanged.
-        var body = new ScanLibraryRequest(
-            JsonSerializer.Serialize(new RenamerOptions { FilenameTemplate = "raw" }, RenamerOptions.JsonOptions));
+        var body = new ScanLibraryRequest(new RenamerOptions { FilenameTemplate = "raw" });
         var accepted = ext.ScanLibraryEnqueue(body, principal, jobs);
         Assert.Equal(202, StatusOf(accepted));
         await jobs.RunTheOnlyJobAsync();
 
         var summary = await ReadSummaryAsync(ext, principal, EnqueuedRunId(accepted));
         Assert.Equal(1, summary.TotalFiles);
-        Assert.Equal(1, CountOf(summary, RenamerStatus.NoOp));
+        Assert.Equal(1, summary.NoChange);
     }
 
     [Fact]
@@ -191,12 +191,12 @@ public sealed class ScanLibraryEndpointTests
 
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var summary = await ReadSummaryAsync(ext, principal);
-        Assert.Equal(1, CountOf(summary, RenamerStatus.Rename));
+        Assert.Equal(1, summary.WillChange);
 
         // The page plans with the options the caller sends, so passing the same override reproduces
         // the scanned name: the literal prefix proves the unsaved options were previewed, not "$title".
         var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
-            Options: JsonSerializer.Serialize(overrideOptions, RenamerOptions.JsonOptions),
+            Options: overrideOptions,
             Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
         var row = Assert.Single(page.Rows);
         Assert.Equal(videoFileId, row.FileId);
@@ -220,7 +220,7 @@ public sealed class ScanLibraryEndpointTests
         var principal = FakePrincipalAccessor.WithPermissions(
             Permissions.VideosRead, Permissions.ImagesRead);
         var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
-            Options: JsonSerializer.Serialize(options, RenamerOptions.JsonOptions),
+            Options: options,
             Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
 
         // The summary counts a kind that is off as unscanned, so a table that still lists its items
@@ -247,9 +247,6 @@ public sealed class ScanLibraryEndpointTests
         var result = await ext.ScanLibraryResultAsync(runId, principal, default);
         return Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!;
     }
-
-    private static int CountOf(ScanSummaryView view, RenamerStatus status) =>
-        Assert.Single(view.StatusCounts, c => c.Status == status).Count;
 
     // The run id the enqueue minted, which is the only handle its caller has on the figures.
     private static string EnqueuedRunId(IResult accepted) =>
@@ -295,8 +292,8 @@ public sealed class ScanLibraryEndpointTests
         var view = await ReadSummaryAsync(ext, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
         Assert.Equal(3, view.TotalFiles);
-        Assert.Equal(3, CountOf(view, RenamerStatus.Rename));
-        Assert.Equal(0, CountOf(view, RenamerStatus.NoOp));
+        Assert.Equal(3, view.WillChange);
+        Assert.Equal(0, view.NoChange);
     }
 
     [Fact]
@@ -312,9 +309,8 @@ public sealed class ScanLibraryEndpointTests
             Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead));
 
         Assert.Equal(15, view.TotalFiles);
-        Assert.Equal(10, CountOf(view, RenamerStatus.Rename));
-        Assert.Equal(5, CountOf(view, RenamerStatus.SkipGated));
-        Assert.Equal(Enum.GetValues<RenamerStatus>(), view.StatusCounts.Select(c => c.Status));
+        Assert.Equal(10, view.WillChange);
+        Assert.Equal(5, view.Attention);
     }
 
     [Fact]
@@ -395,36 +391,36 @@ public sealed class ScanLibraryEndpointTests
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
     }
 
-    // These two cases assert the code and not only the 400. The route answers two different 400s and
-    // the panel reads the code to decide what it says, so a status alone would survive either branch
-    // collapsing into the other.
-    [Fact]
-    public async Task ScanRowsAsync_UnknownKind_RefusesAsUnsupportedEntityType()
+    // A dry run of settings the server could not read must not fall back to the saved ones: its rows
+    // would describe a rename the user did not ask about.
+    [Theory]
+    [InlineData("scan-library", """{ "options": "{not json" }""")]
+    [InlineData("scan-rows", """{ "options": "{not json" }""")]
+    [InlineData("scan-rows", """{ "options": { "case": "nonsense" } }""")]
+    [InlineData("scan-rows", """{ "kind": "gallery" }""")]
+    [InlineData("scan-rows", """{ "bucket": "nonsense" }""")]
+    public async Task ABodyThatNamesNoKnownValue_IsRefused_AndStartsNothing(string route, string body)
     {
-        var (ext, _) = await NewExtensionAsync();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var host = await TransportHost.BootAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // A null bucket parses as "no filter", so this request reaches the kind check.
-        var result = await ext.ScanRowsAsync(
-            new ScanRowsRequest(null, "gallery", null, null, null, null),
-            principal, default);
-
-        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(host, route, body)).StatusCode);
+        Assert.Equal(0, host.EnqueuedJobs);
     }
 
-    [Fact]
-    public async Task ScanRowsAsync_UnknownBucket_RefusesAsUnsupportedBucket()
+    // The panel sends the wire spelling, and the stored settings hold the member names.
+    [Theory]
+    [InlineData("""{ "options": { "case": "lower", "kinds": { "video": { "enabled": true } } }, "kind": "video", "bucket": "willChange" }""")]
+    [InlineData("""{ "Options": { "Case": "Lower", "Kinds": { "Video": { "Enabled": true } } }, "Kind": "Video", "Bucket": "WillChange" }""")]
+    public async Task ScanRows_BindsTheSettingsInEitherSpelling(string body)
     {
-        var (ext, _) = await NewExtensionAsync();
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var host = await TransportHost.BootAsync(
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // The bucket is read before the kind, so a request naming no kind still stops here.
-        var result = await ext.ScanRowsAsync(
-            new ScanRowsRequest(null, null, null, null, null, "nonsense"),
-            principal, default);
-
-        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-        Assert.Equal("UNSUPPORTED_BUCKET", bad.Problem.Code);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(host, "scan-rows", body)).StatusCode);
     }
+
+    private static Task<HttpResponseMessage> PostAsync(TransportHost host, string route, string body)
+        => host.Client.PostAsync(
+            $"{TransportHost.BaseRoute}/{route}", new StringContent(body, Encoding.UTF8, "application/json"));
 }

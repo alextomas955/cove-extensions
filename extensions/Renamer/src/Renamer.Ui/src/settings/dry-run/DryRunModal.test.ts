@@ -28,6 +28,8 @@ const RUN_ID = "run-under-test";
 const host = vi.hoisted(() => ({
   pages: [] as unknown[],
   rowReads: 0,
+  // The body of every row request, in order.
+  rowRequests: [] as unknown[],
   // Past this the endpoint never answers, so a runaway walk fails a count instead of hanging.
   readCap: 40,
   // The run the enqueue hands back. A test sets it to a run the store no longer holds.
@@ -40,7 +42,7 @@ const host = vi.hoisted(() => ({
 // common/lib/wireClient. A refusal is scripted as the status the server answers with, and the
 // interceptor imported above is what turns it into the ApiError the modal branches on.
 vi.mock("@cove/runtime/api", () => ({
-  extensionFetch: (path: string) => {
+  extensionFetch: (path: string, init: RequestInit) => {
     if (path.endsWith("/scan-library"))
       return jsonResponse({ jobId: "scan-under-test", runId: host.scanRunId });
     // Only one scan's figures are kept, and only for the caller that ran it. Any other run id is
@@ -51,6 +53,7 @@ vi.mock("@cove/runtime/api", () => ({
         : jsonResponse("Not Found", 404);
     }
     if (path.endsWith("/scan-rows")) {
+      host.rowRequests.push(JSON.parse(init.body as string));
       const page =
         host.rowReads < host.pages.length
           ? host.pages[host.rowReads]
@@ -84,6 +87,7 @@ function row(fileId: number): ScanRow {
     oldFullPath: `/media/raw-${fileId}.mkv`,
     newFullPath: `/media/Sorted/Clip ${fileId}.mkv`,
     status: "rename",
+    bucket: "willChange",
     reason: null,
     suffixed: false,
     sanitized: false,
@@ -107,7 +111,7 @@ function finalPage(rows: ScanRow[]): ScanRowsPage {
 }
 
 function summary(): ScanSummaryView {
-  return { totalFiles: 5, statusCounts: [{ status: "rename", count: 5 }] };
+  return { totalFiles: 7, willChange: 5, attention: 2, noChange: 0 };
 }
 
 function mountModal({ dirty = false }: { dirty?: boolean } = {}) {
@@ -145,6 +149,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   host.pages.length = 0;
   host.rowReads = 0;
+  host.rowRequests.length = 0;
   host.scanRunId = RUN_ID;
   host.rename = undefined;
 });
@@ -175,6 +180,27 @@ test("the walk follows a page that carried no rows and reaches the end of the li
   // The unfinished form and the count it carried are what a walk that stopped early would leave.
   expect(modal.text()).not.toContain("rows loaded");
   expect(modal.text()).not.toContain("items so far");
+});
+
+test("each filter states the server's count for it and asks the server for its rows", async () => {
+  vi.useRealTimers();
+  const user = userEvent.setup();
+  host.pages.push(finalPage([row(1)]));
+
+  mountModal();
+
+  expect(await screen.findByRole("button", { name: "All (7)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Will change (5)" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^No change/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Needs attention (2)" }));
+
+  await vi.waitFor(() => {
+    expect(host.rowRequests).toHaveLength(2);
+  });
+  expect(host.rowRequests).toMatchObject([
+    { bucket: null, options: someOptions() },
+    { bucket: "attention", options: someOptions() },
+  ]);
 });
 
 test("a failed page stops the walk instead of reissuing the same request without end", async () => {

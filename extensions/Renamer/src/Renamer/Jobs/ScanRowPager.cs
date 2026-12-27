@@ -159,7 +159,7 @@ public sealed class ScanRowPager(
             BatchPreview.InFlightPathOverflows(item, options.FullPathMax, mountPoints));
 
     private static bool Passes(ScanRow row, ScanBucketKind? bucket, string? needle)
-        => (bucket is not { } wanted || ScanBucket.Of(row.Status) == wanted) && Matches(row, needle);
+        => (bucket is not { } wanted || row.Bucket == wanted) && Matches(row, needle);
 
     // Trims and lower-cases a search query; a blank query becomes null, meaning no filter.
     internal static string? NormalizeQuery(string? query)

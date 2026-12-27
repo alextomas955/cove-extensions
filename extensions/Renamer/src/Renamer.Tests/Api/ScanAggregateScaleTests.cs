@@ -113,14 +113,14 @@ public sealed class ScanAggregateScaleTests
     }
 
     [Fact]
-    public async Task Readback_CountsEveryFileOfATenThousandFileScan_UnderItsStatus()
+    public async Task Readback_CountsEveryFileOfATenThousandFileScan_UnderItsBucket()
     {
         var (_, summary, _) = await ScanAsync(SeedLibrary(LargeFixture));
 
         var view = ScanSummaryView.From(summary, RenamableKinds.All);
 
         // Every seeded entity renames in place.
-        Assert.Equal(new ScanStatusCount(RenamerStatus.Rename, LargeFixture), Assert.Single(view.StatusCounts, c => c.Count > 0));
-        Assert.Equal(LargeFixture, view.TotalFiles);
+        Assert.Equal(
+            new ScanSummaryView(LargeFixture, WillChange: LargeFixture, Attention: 0, NoChange: 0), view);
     }
 }
