@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Jobs;
+using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync.Linking;
@@ -55,9 +56,9 @@ internal sealed class AddedFilesLinkQueue(
                 return;
             }
 
-            if (mark.IdentifiedAfterRow < readsThrough)
+            if (mark.Identified?.RowId < readsThrough)
             {
-                mark = mark with { IdentifiedAfterRow = readsThrough };
+                mark = mark with { Identified = new IdentifierCursor { RowId = readsThrough } };
             }
 
             if (!IsWaiting()

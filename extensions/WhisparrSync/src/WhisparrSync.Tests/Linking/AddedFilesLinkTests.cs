@@ -424,7 +424,7 @@ public sealed class AddedFilesLinkTests
             {
                 await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
                 {
-                    LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = Day(9) },
+                    LinkAfterScan = LinkAfterScanMark.TurnedOnAt(Day(9)),
                 });
             }
         };
@@ -625,7 +625,7 @@ public sealed class AddedFilesLinkTests
         {
             await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
             {
-                LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = TurnedOn },
+                LinkAfterScan = LinkAfterScanMark.TurnedOnAt(TurnedOn),
             });
         }
 
@@ -708,8 +708,8 @@ public sealed class AddedFilesLinkTests
 
     private static async Task<(DateTime AddedAt, int FailedRuns)> PositionAsync(WhisparrSyncHost host)
     {
-        var mark = (await host.StoredOptionsAsync()).LinkAfterScan!;
-        return (mark.AddedAtUtc.UtcDateTime, mark.FailedRuns);
+        var files = (await host.StoredOptionsAsync()).LinkAfterScan!.Files;
+        return (files.AddedAtUtc.UtcDateTime, files.FailedAt?.Runs ?? 0);
     }
 
     // Ends every wait at once, after what a case says happens during it.

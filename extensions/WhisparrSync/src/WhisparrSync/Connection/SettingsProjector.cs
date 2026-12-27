@@ -79,7 +79,7 @@ internal static class SettingsProjector
                 : stored.WhisparrWebAddress,
             LinkAfterScan = request.LinkAfterScan switch
             {
-                true => stored.LinkAfterScan ?? new LinkAfterScanMark { AddedAtUtc = now, FileId = int.MaxValue },
+                true => stored.LinkAfterScan ?? LinkAfterScanMark.TurnedOnAt(now),
                 false => null,
                 null => stored.LinkAfterScan,
             },

@@ -210,10 +210,14 @@ public sealed class SettingsEndpointTests
 
         Assert.True((await SaveAsync(host, new(null, LinkAfterScan: true))).Settings.LinkAfterScan);
         Assert.Equal(
-            new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
+            new LinkAfterScanMark
+            {
+                SinceUtc = Now,
+                Files = new AddedFileCursor { AddedAtUtc = Now, FileId = int.MaxValue },
+            },
             (await host.StoredOptionsAsync()).LinkAfterScan);
 
-        var reached = new LinkAfterScanMark { AddedAtUtc = Reached, FileId = 7 };
+        var reached = LinkAfterScanMark.TurnedOnAt(Reached);
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { LinkAfterScan = reached });
         await SaveAsync(host, new(null, LinkAfterScan: true));
         Assert.Equal(reached, (await host.StoredOptionsAsync()).LinkAfterScan);

@@ -47,7 +47,7 @@ internal sealed class AddedFilesLinking(
         {
             var lastRow = await added.LastIdentifierRowAsync(ct).ConfigureAwait(false);
             state.ReadsThrough = lastRow;
-            if (after.IdentifiedAfterRow is null)
+            if (after.Identified is null)
             {
                 await position.StartIdentifiedAtAsync(lastRow, ct).ConfigureAwait(false);
             }
@@ -77,113 +77,91 @@ internal sealed class AddedFilesLinking(
     private async Task<AddedFilesLeft?> LinkEachAsync(
         AddedFilesRun run, LinkAfterScanMark after, int lastRow, CancellationToken ct)
     {
-        if (after.IdentifiedAfterRow is not { } readRow || readRow < lastRow)
+        if (after.Identified is not { RowId: var readRow } || readRow < lastRow)
         {
             await Task.Delay(IdentifierSaveAllowance, clock, ct).ConfigureAwait(false);
         }
 
-        var left = await LinkFilesAsync(run, after, ct).ConfigureAwait(false);
-        return left is AddedFilesLeft.UnreadAnswer
-            ? left
-            : await LinkIdentifiedAsync(run, after, lastRow, ct).ConfigureAwait(false) ?? left;
+        var left = await LinkPagesAsync(
+                run,
+                after.Files,
+                after.Files.FailedAt,
+                end: null,
+                (from, take) => added.FilesAfterAsync(from, take, ct),
+                (at, failed) => position.MoveFilesAsync(at with { FailedAt = failed }, ct),
+                ct)
+            .ConfigureAwait(false);
+        if (left is AddedFilesLeft.UnreadAnswer || after.Identified is not { } identified)
+        {
+            return left;
+        }
+
+        return await LinkPagesAsync(
+                run,
+                identified,
+                identified.FailedAt,
+                end: new IdentifierCursor { RowId = lastRow },
+                (from, take) => added.IdentifierRowsAfterAsync(from, after.SinceUtc, lastRow, take, ct),
+                (at, failed) => position.MoveIdentifiedAsync(at with { FailedAt = failed }, ct),
+                ct)
+            .ConfigureAwait(false) ?? left;
     }
 
-    private async Task<AddedFilesLeft?> LinkFilesAsync(
-        AddedFilesRun run, LinkAfterScanMark after, CancellationToken ct)
+    // One pass, a page at a time. end is the position after the last page, null for that of its last entry.
+    private async Task<AddedFilesLeft?> LinkPagesAsync<TCursor>(
+        AddedFilesRun run,
+        TCursor after,
+        FailedAt? failed,
+        TCursor? end,
+        Func<TCursor, int, Task<IReadOnlyList<AddedEntry<TCursor>>>> readAfter,
+        Func<TCursor, FailedAt?, Task> moveTo,
+        CancellationToken ct)
+        where TCursor : class
     {
         for (var page = 0; page < PagesInOneRun; page++)
         {
-            var files = await added.FilesAfterAsync(after, sizes.AddedFilesInOnePage, ct).ConfigureAwait(false);
-            if (files.Count == 0)
-            {
-                return null;
-            }
-
-            if (await scenes.HandOverPageAsync(run, [.. files.Select(file => file.VideoId)], ct)
+            var entries = await readAfter(after, sizes.AddedFilesInOnePage).ConfigureAwait(false);
+            var isLastPage = entries.Count < sizes.AddedFilesInOnePage;
+            if (await scenes.HandOverPageAsync(run, [.. entries.Select(entry => entry.VideoId)], ct)
                 .ConfigureAwait(false) is { } failing)
             {
-                var before = failing.Index == 0 ? after : MarkOf(files[failing.Index - 1]);
-                var failedRuns = run.FailedRunsAt(failing, after.FailedRemoteId, after.FailedRuns);
-                if (!scenes.StepsPast(run, failing, failedRuns))
+                var stopped = run.StoppedAt(failing.Unread, failed);
+                if (!scenes.StepsPast(run, failing, stopped.Runs))
                 {
-                    await position.MoveFilesAsync(
-                            before with { FailedRuns = failedRuns, FailedRemoteId = failing.Unread }, ct)
+                    await moveTo(failing.Index == 0 ? after : entries[failing.Index - 1].At, stopped)
                         .ConfigureAwait(false);
                     return AddedFilesLeft.UnreadAnswer;
                 }
 
-                after = MarkOf(files[failing.Index]);
-                await position.MoveFilesAsync(after, ct).ConfigureAwait(false);
-                continue;
+                after = entries[failing.Index].At;
+                isLastPage = false;
+            }
+            else
+            {
+                after = EndOf(entries, isLastPage, end) ?? after;
             }
 
-            after = MarkOf(files[^1]);
-            await position.MoveFilesAsync(after, ct).ConfigureAwait(false);
-
-            if (files.Count < sizes.AddedFilesInOnePage)
+            failed = null;
+            await moveTo(after, null).ConfigureAwait(false);
+            if (isLastPage)
             {
                 return null;
             }
         }
 
-        return (await added.FilesAfterAsync(after, 1, ct).ConfigureAwait(false)).Count > 0
-            ? AddedFilesLeft.MoreFiles
-            : null;
+        return (await readAfter(after, 1).ConfigureAwait(false)).Count > 0 ? AddedFilesLeft.MoreFiles : null;
     }
 
-    private async Task<AddedFilesLeft?> LinkIdentifiedAsync(
-        AddedFilesRun run, LinkAfterScanMark after, int lastRow, CancellationToken ct)
+    // Null for an empty page that leaves the position where it is.
+    private static TCursor? EndOf<TCursor>(
+        IReadOnlyList<AddedEntry<TCursor>> entries, bool isLastPage, TCursor? end)
+        where TCursor : class
     {
-        for (var page = 0; page < PagesInOneRun; page++)
+        if (isLastPage && end is not null)
         {
-            var rows = await added.IdentifierRowsAfterAsync(after, lastRow, sizes.AddedFilesInOnePage, ct)
-                .ConfigureAwait(false);
-            if (await scenes.HandOverPageAsync(run, [.. rows.Select(row => (int?)row.VideoId)], ct)
-                .ConfigureAwait(false) is { } failing)
-            {
-                var before = failing.Index == 0 ? after : ReadThrough(after, rows[failing.Index - 1].RowId);
-                var failedRuns = run.FailedRunsAt(
-                    failing, after.IdentifiedFailedRemoteId, after.IdentifiedFailedRuns);
-                if (!scenes.StepsPast(run, failing, failedRuns))
-                {
-                    await position.MoveIdentifiedAsync(
-                            before with
-                            {
-                                IdentifiedFailedRuns = failedRuns,
-                                IdentifiedFailedRemoteId = failing.Unread,
-                            },
-                            ct)
-                        .ConfigureAwait(false);
-                    return AddedFilesLeft.UnreadAnswer;
-                }
-
-                after = ReadThrough(after, rows[failing.Index].RowId);
-                await position.MoveIdentifiedAsync(after, ct).ConfigureAwait(false);
-                continue;
-            }
-
-            after = ReadThrough(after, rows.Count < sizes.AddedFilesInOnePage ? lastRow : rows[^1].RowId);
-            await position.MoveIdentifiedAsync(after, ct).ConfigureAwait(false);
-
-            if (rows.Count < sizes.AddedFilesInOnePage)
-            {
-                return null;
-            }
+            return end;
         }
 
-        return (await added.IdentifierRowsAfterAsync(after, lastRow, 1, ct).ConfigureAwait(false)).Count > 0
-            ? AddedFilesLeft.MoreFiles
-            : null;
+        return entries.Count > 0 ? entries[^1].At : null;
     }
-
-    private static LinkAfterScanMark MarkOf(AddedVideoFile file)
-        => new() { AddedAtUtc = file.AddedAtUtc, FileId = file.FileId };
-
-    private static LinkAfterScanMark ReadThrough(LinkAfterScanMark mark, int row)
-        => mark with
-        {
-            IdentifiedAfterRow = row,
-            IdentifiedFailedRuns = 0,
-            IdentifiedFailedRemoteId = null,
-        };
 }
