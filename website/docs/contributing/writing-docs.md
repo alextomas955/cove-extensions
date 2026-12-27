@@ -14,6 +14,8 @@ reader who has never opened the extension's settings and wants one thing done.
 - Screenshots and animations go in `extensions/<Name>/docs/img/`.
 - Contributor pages, like this one, live in `website/docs/contributing/`.
 - The home page is `website/src/pages/index.tsx`.
+- An extension's `README.md` is a short entry point: what it is, how to install it, links to the site, and
+  one line for contributors. It ships in the package, so keep build steps out of it.
 
 ## Page types
 
@@ -31,9 +33,22 @@ Each page does one job. Renamer's docs show the layout.
 A page for contributors, such as how an extension works inside, goes under a **For contributors**
 category at the end of the extension's sidebar.
 
+## What goes on a page
+
+- Change only the pages whose claims or instructions changed. A refactor or a test change needs no user
+  docs.
+- Before you add a paragraph to a how-to, ask whether most readers need it. If not, put it on the
+  troubleshooting or reference page and link to it.
+- Explain a thing in full once, and link to it from everywhere else.
+- Give a setting one table row: the label as shown, one sentence, the default and the valid values.
+- Leave out text about the page itself: what it covers, what it skips, or a summary at the end.
+
 ## Write steps people can follow
 
 - Start the page with what the reader gets, in one or two sentences.
+- Speak to the reader as "you", in the active voice and the present tense.
+- Write headings in sentence case. Start a task heading with the plain verb: "Add a studio rule", not
+  "Adding a studio rule".
 - One action per numbered step. Say where before what: "Under **Run & automation**, select **Dry
   run**."
 - Write UI labels in bold, spelled exactly as the UI shows them. Bold is for a control, field, badge or
@@ -45,13 +60,16 @@ category at the end of the extension's sidebar.
 - Use full forms: "cannot", "does not". Keep a contraction only inside a quoted UI message.
 - Keep implementation details out of user pages. The reader needs what happens, not how the job
   scheduler or the database does it.
-- Show a template or command next to what it produces.
-- Check every claim against the code or the running app before you write it.
+- Show a template or command next to what it produces. For anything that moves files, show the folders
+  before and after.
+- Check every claim against the code or the running app before you write it. If the code ignores a
+  setting, describe what the code does and report the defect.
 
 ## Write warnings and messages
 
 - Put a `:::warning[Title]` before the steps when they have an effect the reader cannot undo. Use at most
   one per page. Nothing else is a warning.
+- Use at most one admonition of any kind per section, and never two in a row.
 - Give every message table the columns **Message** and **What to do**. Add **What it means** only when the
   message does not explain itself. Set the message in bold.
 - Leave a message out of troubleshooting when it already tells the reader what to do.

@@ -88,7 +88,7 @@ These are in `Directory.Build.props` and apply to every project.
 | `AnalysisLevel`             | The .NET analyzer rule set. The analyzers are part of the SDK, so do not add the NetAnalyzers package. |
 | `EnforceCodeStyleInBuild`   | Runs the `IDE` style rules in a command-line build.                                                    |
 | `GenerateDocumentationFile` | On, so that `IDE0005` reports an unused `using`.                                                       |
-| `NoWarn`                    | Turns off `CS1591`, which asks for a doc comment on every public member.                               |
+| `NoWarn`                    | Turns off `CS1591` and `CS1573`, which ask for a doc comment on every public member and parameter.     |
 | `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
 
 The same file has the settings and packages of every test project. It applies them to a project whose
@@ -194,6 +194,7 @@ Before you edit one of them:
 | `COVE_HOME`               | The Cove data directory to deploy into. Required on macOS and Linux.                                                                     | `scripts/deploy-dev.mjs`                                                                                                                                   |
 | `COVE_E2E_IMAGE`          | The full image name for the end-to-end Cove. Wins over the repository and the tag.                                                       | `tests/e2e/lib/harness.mjs`                                                                                                                                |
 | `COVE_E2E_TAG`            | The tag of the end-to-end Cove image.                                                                                                    | `tests/e2e/lib/harness.mjs`                                                                                                                                |
+| `COVE_E2E_NETWORK`        | The base name of the Docker networks that the end-to-end suite creates.                                                                  | `tests/e2e/lib/global-setup.mjs`                                                                                                                           |
 | `COVE_WIRE_DOC_UPDATE`    | Set to `1` to make the wire-document test write the document instead of comparing it.                                                    | `shared/Cove.Extensions.Shared.Testing/ExtensionOpenApiDocumentTests.cs`                                                                                   |
 | `COVE_TEST_SECOND_VOLUME` | A folder on another filesystem, for the tests that move a file across drives. They fail when the folder is missing or on the same drive. | `extensions/Renamer/src/Renamer.Tests/TestSupport/SecondVolume.cs`                                                                                         |
 | `CI`                      | In the end-to-end suite: a longer startup limit, fewer workers, retries, and no `test.only`.                                             | `tests/e2e/playwright.config.mjs`, `tests/e2e/lib/harness.mjs`                                                                                             |

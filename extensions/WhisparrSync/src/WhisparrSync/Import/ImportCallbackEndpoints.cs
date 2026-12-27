@@ -24,8 +24,7 @@ internal static class ImportCallbackEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
         // The one route of this extension that answers a caller holding no Cove permission, declared
-        // with the SDK's own convention. An endpoint declaring no convention also admits an anonymous
-        // caller, but silently and with a host warning.
+        // with the SDK's own convention. Without a convention the host answers an anonymous caller 401.
         => endpoints.MapPost(CallbackAddress.Route,
             (HttpContext http, IExtensionServiceScopeFactory scopes, ILogger<ImportCore> log,
              CancellationToken ct)

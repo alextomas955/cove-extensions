@@ -31,11 +31,8 @@ Renamer has two halves:
 
 ### Options
 
-`src/Renamer/Options/` holds the saved settings.
-
-- `RenamerOptions.cs`: the settings and their defaults.
-- `OptionsStore.cs`: loads and saves them as one value in Cove's extension store.
-- `OptionsMigration.cs`: converts settings that an older version saved, once.
+`src/Renamer/Options/` holds the settings and their defaults, and saves them as one value in Cove's
+extension store. It also converts settings that an older version saved, once.
 
 The UI reads and writes settings only through `GET` and `PUT /options`. The stored value uses the
 PascalCase names of the C# record, and the endpoint answers in camelCase. `PUT` replaces the whole value.
@@ -44,31 +41,21 @@ only copy of the old rules with blanks.
 
 ### Engine
 
-`src/Renamer/Engine/` renders a name from tokens and options. It never touches a disk or a database.
-
-- `Tokenizer.cs`: parses the template into text, tokens and `{ }` groups.
-- `MultiValue.cs`: joins `$performers` and `$tags`.
-- `ResolutionLabel.cs`: works out the `$resolution` label.
-- `FieldRewriter.cs`: applies the replacement rules to token values.
-- `Sanitizer.cs`: removes characters that a filename cannot have.
-- `LengthReducer.cs`: drops fields until the name fits the length limits.
-- `TemplateEngine.cs`: runs these steps and has the token names.
+`src/Renamer/Engine/` renders a name from tokens and options. It never touches a disk or a database. It
+applies the replacement rules to the token values, fills the template, removes characters that a filename
+cannot have, then drops fields until the name fits the length limits.
 
 ### Planner
 
-`src/Renamer/Planner/` turns a rendered name into a plan per file. It changes nothing.
+`src/Renamer/Planner/` turns a rendered name into a plan per file. It chooses the destination, refuses a
+target outside the allowed root, and gives each file a status. It changes nothing, and it reads Cove's data
+only through an interface, so it sees no Cove type.
 
-- `RenamerPlanner.cs`: loads the item, renders each file, and gives it a status. Start here.
-- `DestinationResolver.cs` and `RouteLookups.cs`: choose the destination rule.
-- `PathConfinement.cs`: refuses a target outside the allowed root.
-- `MetadataProjector.cs`: turns a Cove item into tokens. It also makes a title from the filename when an
-  item has none. The executor saves that title with the rename. Otherwise the next run would make a title
-  from the new name and add the template's text again.
-- `IRenamerDataPort.cs`: the interface to Cove's data. The planner sees no Cove type.
-- `VolumeClassifier.cs`: decides whether two paths are on the same drive or mount.
-- `BatchPreview.cs`: the totals that the confirmation shows.
-- `ScanAggregator.cs`: counts a dry run of the whole library. It stores totals and no rows.
-- `ScanRowPager.cs`: plans one page of dry-run rows when the UI asks for it.
+When an item has no title, the planner makes one from the filename. The executor saves that title with the
+rename. Otherwise the next run would make a title from the new name and add the template's text again.
+
+A dry run of the whole library stores totals and no rows. The UI asks for the rows one page at a time, and
+the planner plans that page then.
 
 A page of rows matches the full scan, because a dry run plans each item on its own. The table has no
 column sort for the same reason: a sort would have to plan the whole library to answer one page.
@@ -78,21 +65,12 @@ share the names already given out, so two items that would get one name get diff
 
 ### Execution
 
-`src/Renamer/Execution/` is the only layer that changes files or Cove's records.
+`src/Renamer/Execution/` is the only layer that changes files or Cove's records. For each file, the
+executor checks the target again, moves the file and its sidecar files, saves the record, then writes the
+journal row. If the save fails, it moves the file back. Undo runs here too, one page of files at a time.
 
-- `RenamerExecutor.cs`: runs a plan. For each file it checks the target again, moves the file, saves the
-  record, then writes the journal row. If the save fails, it moves the file back.
-- `DiskMover.cs`: a move on one drive, with the sidecar files.
-- `CrossVolumeMover.cs`: a move between drives.
-- `FreeSpaceGuard.cs`: stops a batch that would fill the target drive.
-- `EmptySourceFolderCleaner.cs`: deletes a folder that a move left empty, if the setting is on.
-- `CoveRenamerDataPort.cs`: the real `IRenamerDataPort`, on Cove's `DbContext`.
-- `KindEvents.cs`: tells the rest of Cove which kind of item changed.
-- `UndoReplayer.cs` and `UndoStopReason.cs`: put one page of files back, and say why a file stayed.
-- `IRevertJournal.cs` and `CoveRevertJournal.cs`: write and read the journal.
-- `RevertJournalStorage.cs`: the journal's tables and the migration that creates them.
-- `JournalBlobMigration.cs`: moves the journal that 0.3.0 and earlier kept in the extension store into the
-  tables, once.
+A move on one drive and a move between drives are separate code. A batch that would fill the target drive
+is stopped.
 
 #### The journal
 
@@ -106,6 +84,8 @@ file, its old path and what moved with it. The current path is not there, becaus
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,
   and undo cannot put those files back. Their names and records are still correct.
 - Renamer refuses to load when it cannot read the tables, so it never renames without a journal.
+- Versions 0.3.0 and earlier kept the journal in the extension store. A migration moves it into the tables,
+  once.
 
 ### API and jobs
 
@@ -151,27 +131,14 @@ The text action names both `text` and `texts`, because Cove sends the plural fro
 Paths are under `src/Renamer.Ui/src/`. A `*Logic.ts` file has pure logic, with no React and no
 requests.
 
-- `index.ts`: registers the settings page and the **Rename selected** handler with Cove. Both names must
+- `index.ts` registers the settings page and the **Rename selected** handler with Cove. Both names must
   match the C# manifest.
-- `settings/`: the Renamer page.
-  - `RenamePage.tsx`: the page. Each card is a `*Section.tsx` file.
-  - `useRenamerOptions.ts`: loads and saves the settings.
-  - `useRenamePreview.ts` and `LivePreviewPane.tsx`: the live preview, from `/preview-sample`.
-  - `useRenameLibrary.ts`: **Rename all files**, from the start of the job to its result.
-  - `jobStatusStore.ts` and `jobPollLogic.ts`: follow a job. They stop waiting when the job makes no
-    progress or its ID stops answering.
-  - `EntitySelectField.tsx`, `EntityDestinationsEditor.tsx` and `DestinationField.tsx`: the rule editors.
-    A rule stores the item's ID, never its name.
-  - `UndoSection.tsx`, `useLastBatch.ts` and `undoLogic.ts`: the undo line and its messages.
-- `settings/dry-run/`: the **Dry run** dialog.
-  - `DryRunModal.tsx` and `Dialog.tsx`: the dialog.
-  - `useLibraryScan.ts`: runs the scan and reads its totals.
-  - `useScanRows.ts` and `DryRunRows.tsx`: load and show the rows, a page at a time.
-  - `WarningBadge.tsx` and `warningBadgeLogic.ts`: the badges. A new status without a badge fails the
-    build.
-- `rename-action/`: `renameSelected.ts` previews, asks and starts the job. `confirmSummaryLogic.ts` writes
-  the question.
-- `common/lib/`: the extension's ID, and the setup of the generated API client.
+- `settings/` is the Renamer page: the settings cards, the live preview, **Rename all files** and undo. A
+  rule for a studio, performer or tag stores the item's ID, never its name. The page stops waiting for a
+  job that makes no progress or whose ID stops answering.
+- `settings/dry-run/` is the **Dry run** dialog. A new status without a badge there fails the build.
+- `rename-action/` is **Rename selected**: it previews, asks, then starts the job.
+- `common/lib/` has the extension's ID and the setup of the generated API client.
 
 ## Safety invariants
 

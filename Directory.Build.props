@@ -74,10 +74,10 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
-    <!-- IDE0005, an unused using, is reported only when this is on. CS1591 would then ask for a doc
-         comment on every public member. -->
+    <!-- IDE0005, an unused using, is reported only when this is on. CS1591 and CS1573 would then ask
+         for a doc comment on every public member and parameter. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <!-- A test project is a program that runs outside Cove, not a plugin. -->

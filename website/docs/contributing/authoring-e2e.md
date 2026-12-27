@@ -4,31 +4,29 @@ sidebar_position: 5
 
 # Add an end-to-end suite
 
-The shared end-to-end harness lives at [`tests/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/tests/e2e) and is published as the
-npm-workspace package `@cove-extensions/e2e`. Every extension's suite imports it **by name**, never by
-a relative path. Adding a suite is two steps.
+An end-to-end suite installs the packaged extension in a real Cove and drives it over HTTP and in a
+browser. The shared harness in
+[`tests/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/tests/e2e) does the setup. It is
+the npm workspace package `@cove-extensions/e2e`.
 
-For a small real suite, read
-[`extensions/ResearchAfterScan/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/extensions/ResearchAfterScan/e2e).
-For a full one, read
-[`extensions/Renamer/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/extensions/Renamer/e2e).
+Copy the shape of
+[Research After Scan's suite](https://github.com/alextomas955/cove-extensions/tree/main/extensions/ResearchAfterScan/e2e),
+which is small.
+[Renamer's suite](https://github.com/alextomas955/cove-extensions/tree/main/extensions/Renamer/e2e) shows
+browser tests.
 
-## Prerequisites
+## Before you start
 
-- Your extension builds to a publish output (`artifacts/publish/` with the built DLL +
-  `extension.json`) and, if it has a frontend, a UI bundle at `src/<UiProject>/dist/index.mjs`. This
-  is produced for you by the `pretest` hook described under **Run it**.
-- Your `catalog.json` entry declares an `artifacts` array. The harness installs the package that
-  array declares - not the publish directory - so a file missing from it fails the run by name.
-- Docker running (the harness boots a real Cove + Postgres instance per worker).
+- The extension's `catalog.json` entry must have an `artifacts` list. The harness installs exactly those
+  files, and a missing one fails the run by name.
+- Docker must be running.
 
-## Step 1 - Create the extension's `e2e/` folder
+## Step 1 - Create the `e2e/` folder
 
-Under your extension, create `extensions/<YourExt>/e2e/` with:
+Create `extensions/<YourExt>/e2e/` with these files.
 
-**`package.json`** - depends on the harness by name; **never** its own `@playwright/test` (a second
-Playwright install breaks Playwright's module singleton - the single hoisted install is enforced by
-this dependency shape):
+**`package.json`**. Depend on the harness by name, and never on `@playwright/test`. A second Playwright
+install in one process breaks the run with `Requiring @playwright/test second time`.
 
 ```json
 {
@@ -45,14 +43,12 @@ this dependency shape):
 }
 ```
 
-**`lib/<yourext>-fixtures.mjs`** - the thin wiring that pre-fills the `extension` fixture option so
-individual specs don't repeat build paths. `resolveExtensionPaths` derives the paths from this
-file's own location, so nothing hardcodes a distance to the repo root:
+**`lib/<yourext>-fixtures.mjs`**. This sets the `extension` option once for all your specs.
+`resolveExtensionPaths` finds the build output from the location of this file.
 
 ```js
 import { test as baseTest, expect } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
-// import any other helpers you need: '@cove-extensions/e2e/seed-media', '@cove-extensions/e2e/cove-api'
 
 export const YOUREXT_EXTENSION = resolveExtensionPaths(import.meta.url, {
   srcProject: "YourProject", // → src/YourProject/extension.json
@@ -65,64 +61,58 @@ export const test = baseTest.extend({
 export { expect };
 ```
 
-**`tests/<name>.spec.mjs`** - your tests. Import `test` from your own fixtures module, so your extension
-is installed before the first test runs:
+**`tests/*.spec.mjs`**. Import `test` and `expect` from your fixtures file:
 
 ```js
 import { visit } from "@cove-extensions/e2e/visit";
 import { test, expect } from "../lib/<yourext>-fixtures.mjs";
 
 test("the settings page opens", { tag: "@smoke" }, async ({ api, page, baseUrl }) => {
-  // `api` calls the running Cove directly, with no browser.
   const { json } = await api.get("/api/extensions");
   expect(json.find((e) => e.id === "com.example.yourext")?.enabled).toBe(true);
 
-  // `page` is already past Cove's first-run setup.
   const heading = page.getByRole("heading", { name: "Your Extension" });
   await visit(page, `${baseUrl}/settings/your-extension`, heading, "the settings page");
 });
 ```
 
-**`lib/images.mjs`** - only if the suite starts containers of its own. Its default export is the list of
-their images, which CI pulls before the suite runs. Start a stand-in for an outside service with
+**`lib/images.mjs`**, only if the suite starts containers of its own. Its default export is the list of
+their images, which CI pulls before the run. Start a stand-in for an outside service with
 `startNodeStub` from `@cove-extensions/e2e/stub-container`.
 
-## Step 2 - Link the suite into the workspace
+## Step 2 - Link the suite
 
-An extension in
-[`extensions/catalog.json`](https://github.com/alextomas955/cove-extensions/blob/main/extensions/catalog.json)
-needs no registration.
-[`tests/e2e/playwright.config.mjs`](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/playwright.config.mjs)
-makes one Playwright project for each extension that has an `e2e` folder. The project's name is the
-entry's `tagPrefix` without the slash, and it runs the specs in `e2e/tests`. CI uses the same name.
+Run `npm install` at the repo root. It links the harness so that its name resolves.
 
-Run `npm install` **at the repo root** once. The root `package.json`'s `extensions/*/e2e`
-workspace glob picks up the new `e2e` folder automatically - no root-config edit is needed, and the
-harness is symlinked into `node_modules` so `@cove-extensions/e2e` resolves by name.
+Nothing registers the suite. An extension in `catalog.json` that has an `e2e` folder gets a Playwright
+project and a CI job. The project's name is the entry's `tagPrefix` without the slash. To run the suite, see
+[Run the end-to-end suite](./testing#run-the-end-to-end-suite).
 
-## Run it
+## What a test gets
 
-```sh
-cd tests/e2e
-npm test -- --project=<yourext>
-```
+| Fixture   | What it gives you                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `baseUrl` | The address of the running Cove. The port is different on every run.                                        |
+| `api`     | `get`, `post`, `put` and `delete` for Cove's REST API, with no browser.                                     |
+| `page`    | A Playwright `Page`, already open on Cove's home page and past the first-run wizard.                        |
+| `harness` | The running instance: `container` for commands and file copies, `restart()`, and the rest of its functions. |
 
-`npm test` builds what it installs: a `pretest` hook runs
-[`scripts/publish-extensions.mjs`](https://github.com/alextomas955/cove-extensions/blob/main/scripts/publish-extensions.mjs),
-which publishes every extension that has an `e2e` folder. Running `npx playwright
-test` directly skips that hook, so the suite installs whatever publish output is already on disk.
+- **The extension is installed once per worker.** Cove loads it without a restart. To test what the
+  extension does when Cove starts, call `harness.restart()` first.
+- **Open a page with `visit()`.** It waits for an element that only the loaded page draws. It loads the
+  page again only when Cove or the network failed, so a page that stays blank still fails the test.
+- **Authentication is off.** For a permission test, see
+  [the harness README](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/README.md#an-instance-with-authentication-on).
 
-CI's `e2e` job in `.github/workflows/ci.yml` runs the same harness for every extension that has an
-`e2e` folder. It installs the output of the build job, so it runs Playwright directly.
+## Keep tests apart
 
-- A pull request and a push to `main` run the whole suite against the `minCoveVersion` that the
-  extension declares.
-- The daily run and a release tag also test newer Cove releases, if there are any. On the newest stable
-  release they run only the tests tagged `@smoke`. On the newest pre-release they run the whole suite,
-  and a failure there does not block.
+All tests of a worker share one Cove, and tests run in parallel.
 
-Tag one test per core behavior `@smoke`. A suite with no `@smoke` test fails on the newest stable
-release, because Playwright finds no test to run.
+- Give the data that a test creates a unique name. Do not expect an empty library.
+- Put back what a test changes, such as a setting. Renamer's `restoredOptions` fixture does this.
+- If a test uninstalls the extension or cannot put something back, give it its own Cove with
+  `isolatedHarnessFixtures`. Renamer's `undo-restore.spec.mjs` is the example. Each such test starts
+  another container, so use it only when you must.
 
-See [`tests/e2e/README.md`](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/README.md) for the full harness reference (fixtures,
-parallel execution, cleanup, implementation notes).
+Tag one test per core behavior `@smoke`. On the newest stable Cove, CI runs only those, and a suite with
+none fails there. See [What CI runs](./testing#what-ci-runs).

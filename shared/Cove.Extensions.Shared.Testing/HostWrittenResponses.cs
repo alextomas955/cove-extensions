@@ -35,8 +35,8 @@ internal static class HostWrittenResponses
     /// name.
     /// </summary>
     /// <remarks>
-    /// Unconditional: the host mounts an extension route with no Cove authorization convention as
-    /// anonymous and warns at boot, so a document with no operation referencing this describes a
+    /// Unconditional: the host lets any signed-in account call a route with no Cove authorization
+    /// convention and warns at boot, so a document with no operation referencing this describes a
     /// surface that should not ship. Nothing promotes a type reached only from a transformer, so
     /// leaving it to <c>GetOrCreateSchemaAsync</c> inlines one copy per operation instead.
     /// </remarks>

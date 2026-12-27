@@ -21,7 +21,7 @@ public sealed class TransportSmokeTests
     // its own. A list written beside the registration would be a copy of it, and the only thing keeping
     // such a copy current is a test comparing the two.
     //
-    // The host serves an extension route that declares no Cove authorization convention anonymously.
+    // The host lets any signed-in account call a route that declares no Cove authorization convention.
     [Fact]
     public async Task EveryMountedRoute_DeclaresACovePermission()
     {

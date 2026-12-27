@@ -21,8 +21,8 @@ internal static class JobStatusEndpoints
             .WithName("WhisparrSyncGetJobStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-    // This route exists because Cove gates its own job route on unrestricted read, so a scoped
-    // account is refused there even for a run it started itself.
+    // Cove's own job route is in no wire document here, so a poller would have no generated type or
+    // client for it, and it also answers for jobs this extension did not start.
     private static Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
@@ -32,7 +32,7 @@ internal static class JobStatusEndpoints
         }
 
         // A job outside this extension's prefix is answered not found, not forbidden: forbidden
-        // would confirm the id names a real job, which is what the host's gate withholds.
+        // would confirm the id names a real job, which is what the host's own route withholds.
         var job = jobs.GetJob(jobId);
         return job is null || !job.Type.StartsWith(extension.JobTypePrefix, StringComparison.Ordinal)
             ? TypedResults.NotFound()

@@ -19,26 +19,15 @@ person chooses it in Whisparr, and Whisparr locks it after the first add. The ex
 source from the instance and follows it for identity, import matching and the Missing tab. It never
 chooses a source itself. An id from the other source matches nothing on that instance.
 
-## Identity and routing
+## Routing
 
-- `extension.json` is the only source of identity (id, name, version, description, host floor,
-  file names). The base class's identity properties are virtual, and a C# override replaces the
-  manifest value with no warning. Override none of them.
 - The API route prefix is `/api/extensions/` plus `Id`, computed on instance members at runtime,
   never a literal.
-- Every endpoint declares its permission gate on the route, and its handler checks the principal
-  again. Both read one shared array.
-- The host's middleware enforces the route declaration before the handler runs. The test host does
-  not run that middleware, so a route test reaches only the handler's check.
 
 ## C# structure
 
-- The entry class holds only what Cove calls. Each folder registers its services in its own
-  `*ServiceRegistration` and maps its routes in `*Endpoints` classes. `WhisparrSync.cs` and
-  `WhisparrSync.Api.cs` call them.
-- A service that opens a scope injects Cove's `IExtensionServiceScopeFactory`, never
-  `IServiceScopeFactory`. Cove does not track a scope of the second one, and can dispose the container
-  while a job still runs.
+- Each folder registers its services in its own `*ServiceRegistration` and maps its routes in
+  `*Endpoints` classes. The entry class calls them.
 - `JobQueue` starts every job, in a tracked scope and as System. A job is a scoped class.
 - A job that a person pressed and that the setup stops throws, so Cove shows it as failed. A job that
   nobody pressed waits for the setup and reports its linking as failed with `RunReport.ReportLinking`.
@@ -70,21 +59,12 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - It is declared with the SDK's anonymous convention.
 - It is authenticated by a secret this extension generates and stores server-side. The secret is
   accepted in a header or in the address.
-- A route that declares no gate is admitted anonymously, with only a host warning. Declare a gate on
-  every other route.
 
 ## The library card surfaces
 
 - The host mounts its card slot in the grid display mode only, and the toolbar slot in every mode. So
   a control that gates card badges can be pressed where no badge can mount, and the disclosure of
   that is on the control.
-
-## Settings component name
-
-The name the C# UI manifest advertises and the key in the `components` map of the bundle entry's
-default export must match byte for byte. On a mismatch the host renders the tab and heading and an empty component,
-with no error. Verify agreement between the actual manifest and bundle registrations. Follow the
-root testing policy when choosing how to exercise that contract.
 
 ## Generated or hand-composed request to Whisparr
 
@@ -111,14 +91,11 @@ Use the generated client package `Whisparr5.Net`.
 
 ## Where an e2e spec lives
 
-`e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are:
-`monitoring`, `missing`, `scene`, `library`, `syncing`, `linking`, `import`, `renaming`, `settings`.
+`e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are.
 `host` is the exception: it holds the specs about the host contract. Playwright collects the
 directory recursively, so a new one needs no configuration.
 
-`e2e/lib/` holds one file per subject, such as `page-steps.mjs`, `job-steps.mjs` and
-`whisparr-instance.mjs`. A spec follows a job of this extension with `followJob`, which checks how the
-job ended.
+A spec follows a job of this extension with `followJob`, which checks how the job ended.
 
 A `*.ui.spec.mjs` spec drives the browser against answers it supplies itself. It starts no
 instance. It opens with `// @ts-check` and answers through `answerRoute`, so the UI's `typecheck`

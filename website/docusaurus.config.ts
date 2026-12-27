@@ -1,6 +1,22 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
+import catalog from "../extensions/catalog.json";
+
+// One docs section per catalog entry. The address is the release tag prefix without its slash, and the
+// label is the name Cove shows.
+const extensions = catalog.extensions.map((entry) => {
+  const id = entry.tagPrefix.replace("/", "");
+  const manifest = readFileSync(resolve(__dirname, "..", entry.manifestPath), "utf8");
+  return {
+    id,
+    label: (JSON.parse(manifest) as { name: string }).name,
+    path: `../${entry.path}/docs`,
+    route: `/extensions/${id}`,
+  };
+});
 
 const config: Config = {
   title: "Cove Extensions",
@@ -40,7 +56,6 @@ const config: Config = {
       {
         docs: {
           routeBasePath: "/", // the docs plugin owns the site root
-          sidebarPath: "./sidebars.ts",
         },
         blog: false,
         theme: {
@@ -55,60 +70,15 @@ const config: Config = {
   // the default instance at routeBasePath '/' with no custom id: giving every docs instance a custom
   // id trips docusaurus#211. routeBasePath prefixes stay distinct across instances.
   plugins: [
-    [
+    ...extensions.map(({ id, path, route }) => [
       "@docusaurus/plugin-content-docs",
-      {
-        id: "renamer",
-        path: "../extensions/Renamer/docs",
-        routeBasePath: "/extensions/renamer",
-        sidebarPath: "./sidebars-renamer.ts",
-      },
-    ],
-    [
-      "@docusaurus/plugin-content-docs",
-      {
-        id: "whisparr-sync",
-        path: "../extensions/WhisparrSync/docs",
-        routeBasePath: "/extensions/whisparr-sync",
-        sidebarPath: "./sidebars-whisparrsync.ts",
-      },
-    ],
-    [
-      "@docusaurus/plugin-content-docs",
-      {
-        id: "research-after-scan",
-        path: "../extensions/ResearchAfterScan/docs",
-        routeBasePath: "/extensions/research-after-scan",
-        sidebarPath: "./sidebars-researchafterscan.ts",
-      },
-    ],
+      { id, path, routeBasePath: route },
+    ]),
     [
       "@docusaurus/plugin-client-redirects",
       {
         // Pages that were renamed or split, so a link someone saved still lands somewhere useful.
-        redirects: [
-          { from: "/extensions/renamer/guide", to: "/extensions/renamer/quick-start" },
-          {
-            from: "/extensions/whisparr-sync/missing",
-            to: "/extensions/whisparr-sync/how-to/get-missing-scenes",
-          },
-          {
-            from: "/extensions/whisparr-sync/monitoring",
-            to: "/extensions/whisparr-sync/how-to/monitor-studio-or-performer",
-          },
-          {
-            from: "/extensions/whisparr-sync/scenes",
-            to: "/extensions/whisparr-sync/how-to/control-scenes",
-          },
-          {
-            from: "/extensions/whisparr-sync/linking",
-            to: "/extensions/whisparr-sync/how-to/link-your-files",
-          },
-          {
-            from: "/extensions/whisparr-sync/library-status",
-            to: "/extensions/whisparr-sync/how-to/show-status-on-cards",
-          },
-        ],
+        redirects: [{ from: "/extensions/renamer/guide", to: "/extensions/renamer/quick-start" }],
       },
     ],
   ],
@@ -123,24 +93,8 @@ const config: Config = {
         indexDocs: true,
         // The blog plugin is disabled above, so indexing it would only warn about a missing blog/ dir.
         indexBlog: false,
-        // One entry per docs instance, in both arrays. The two are not paired by index: the search
-        // plugin reads docsRouteBasePath to decide which built routes count as docs, and walks
-        // docsDir only to hash the source markdown into the index's cache-busting query. An
-        // instance's pages reach the index because its content-docs plugin instance is registered
-        // above, so an omission here surfaces as a reader holding a stale index after a docs edit
-        // rather than as a build failure.
-        docsRouteBasePath: [
-          "/",
-          "/extensions/renamer",
-          "/extensions/whisparr-sync",
-          "/extensions/research-after-scan",
-        ],
-        docsDir: [
-          "docs",
-          "../extensions/Renamer/docs",
-          "../extensions/WhisparrSync/docs",
-          "../extensions/ResearchAfterScan/docs",
-        ],
+        docsRouteBasePath: ["/", ...extensions.map(({ route }) => route)],
+        docsDir: ["docs", ...extensions.map(({ path }) => path)],
       },
     ],
   ],
@@ -157,30 +111,16 @@ const config: Config = {
           type: "dropdown",
           label: "Extensions",
           position: "left",
-          items: [
-            {
-              type: "docSidebar",
-              docsPluginId: "renamer",
-              sidebarId: "renamerSidebar",
-              label: "Renamer",
-            },
-            {
-              type: "docSidebar",
-              docsPluginId: "whisparr-sync",
-              sidebarId: "whisparrSyncSidebar",
-              label: "Whisparr Sync",
-            },
-            {
-              type: "docSidebar",
-              docsPluginId: "research-after-scan",
-              sidebarId: "researchAfterScanSidebar",
-              label: "Research After Scan",
-            },
-          ],
+          items: extensions.map(({ id, label }) => ({
+            type: "docSidebar",
+            docsPluginId: id,
+            sidebarId: "defaultSidebar",
+            label,
+          })),
         },
         {
           type: "docSidebar",
-          sidebarId: "docsSidebar",
+          sidebarId: "defaultSidebar",
           label: "Contributing",
           position: "left",
         },
@@ -198,9 +138,7 @@ const config: Config = {
           title: "Extensions",
           items: [
             { label: "All extensions", to: "/#extensions" },
-            { label: "Renamer", to: "/extensions/renamer" },
-            { label: "Whisparr Sync", to: "/extensions/whisparr-sync" },
-            { label: "Research After Scan", to: "/extensions/research-after-scan" },
+            ...extensions.map(({ label, route }) => ({ label, to: route })),
           ],
         },
         {

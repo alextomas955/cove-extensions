@@ -20,6 +20,9 @@ library.
   scenes Whisparr has and you do not.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with
   its details.
+- **You can watch the queue from Cove's home page.** A
+  [dashboard widget](./whisparr-sync/how-to/show-status-on-cards#show-the-queue-on-your-dashboard) shows
+  Whisparr's download queue and the last import.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or
   renamed.
 

@@ -33,7 +33,8 @@ npm run format:cs
 ```
 
 [Format and lint](https://alextomas955.github.io/cove-extensions/contributing/development#format-and-lint)
-says why, and each extension's `README.md` has its own test commands.
+says why. [Testing](https://alextomas955.github.io/cove-extensions/contributing/testing) has the test
+commands.
 
 ## Add an extension
 
@@ -50,8 +51,9 @@ says why, and each extension's `README.md` has its own test commands.
 6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
 7. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
-8. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
-   `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
+8. `website/src/pages/index.tsx`: add a card. Put the card's logo in `website/static/img/`, and add a
+   row to the table in the root `README.md`. The site builds the docs section, the menu, the footer
+   and the search from the catalog entry.
 9. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
    `node scripts/validate-extension-repo.mjs`.
 
@@ -73,8 +75,9 @@ has the rest of the rules.
 ## Update the docs in the same pull request
 
 A change to settings, options, the public API or what the user sees updates
-`extensions/<Name>/docs/`, its `README.md` and its `CHANGELOG.md`. No CI job checks this. If a change
-needs no docs update, say so in the pull request and tick the box.
+`extensions/<Name>/docs/` and its `README.md`. No CI job checks this. If a change needs no docs update,
+say so in the pull request and tick the box. Do not edit `CHANGELOG.md`. The maintainer writes the entry
+when a release is prepared.
 
 ## Release
 

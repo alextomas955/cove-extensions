@@ -9,7 +9,7 @@ const repoRoot = join(__dirname, "..", "..");
 // A suite is registered in the catalog, not here. There is exactly one shared @playwright/test
 // install for the whole monorepo: a second install breaks Playwright's module singleton the moment
 // a test file imports a fixture module across the two, so an extension gets a project here rather
-// than an install of its own (see tests/e2e/README.md).
+// than an install of its own.
 const e2eProjects = readCatalog(repoRoot)
   .filter((entry) => entry.e2ePath)
   .map((entry) => ({ name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") }));

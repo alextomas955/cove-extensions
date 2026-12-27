@@ -24,8 +24,7 @@ need.
   `@tanstack/react-query` from that list for loading, errors and polling. A library that is not on the
   list ships inside your bundle, so it needs a clear benefit.
 
-If a host feature exists and does not fit, say why in a comment where you replace it. For example,
-Renamer polls its own `job-status` route, because Cove's job route needs unrestricted read access.
+If a host feature exists and does not fit, say why in a comment where you replace it.
 
 ## Keep code simple
 
@@ -52,8 +51,10 @@ Renamer polls its own `job-status` route, because Cove's job route needs unrestr
 | **UI primitive**   | Presentation that knows nothing about the extension.              |
 | **Tooling**        | Runs at commit, build or CI time, never in the extension.         |
 
-A module depends on models and on shared code. It never depends on a sibling feature. ESLint enforces
-this for UI code in every bundle the catalog lists.
+- **UI:** a feature folder imports `common/`, `wire/` and `shared/`, never another feature. ESLint
+  enforces this in every bundle the catalog lists.
+- **C#:** a capability may call another capability. A foundation folder, such as contracts, options,
+  identity or diagnostics, never imports a capability. Neither does the client for another service.
 
 ### Folders
 
@@ -63,26 +64,30 @@ this for UI code in every bundle the catalog lists.
 - **UI:** put a folder per feature directly under `src/`, next to `index.ts`, `wire/` and `common/`. Do
   not add a `features/` folder. A feature that only one other feature opens goes inside it, such as
   `settings/dry-run/`.
-- Name a folder for what the code does, never for an entity. A folder named for an entity collects
-  everything that touches the entity.
+- Name a folder for the capability or the screen it serves, such as `Scene/` for the scene tab. Do not
+  make a folder that collects everything touching one entity.
 - When a capability has a C# part and a UI part, give both folders the same name.
 
 ### File names
 
 The suffix says what kind of module a file is.
 
-| Suffix                       | Kind           |
-| ---------------------------- | -------------- |
-| `*Logic.ts`                  | Domain         |
-| `*Store.ts`                  | Infrastructure |
-| `use*.ts`                    | Data hook      |
-| `*.tsx`                      | View           |
-| `*Guard.cs`, `*Projector.cs` | Domain         |
-| `*Port.cs`                   | Infrastructure |
-| `*Contracts.cs`              | Wire shapes    |
+| Suffix                       | Kind                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `*Logic.ts`                  | Domain. It imports only relative paths, which ESLint enforces.                                              |
+| `*Store.ts`                  | Infrastructure: browser state that several mounted surfaces share                                           |
+| `*Copy.ts`                   | Sentences the user reads                                                                                    |
+| `use*.ts`                    | Hook: data access, or a browser effect that a view should not hold                                          |
+| `*.tsx`                      | View                                                                                                        |
+| `*Guard.cs`, `*Projector.cs` | Domain                                                                                                      |
+| `*Port.cs`                   | Infrastructure: the class that does the database, disk or host I/O. An interface for it has the `I` prefix. |
+| `*Reader.cs`                 | A read that a capability offers                                                                             |
+| `*Endpoints.cs`              | Route classes                                                                                               |
+| `*Job.cs`                    | A queued job                                                                                                |
+| `*Contracts.cs`              | Wire shapes                                                                                                 |
 
-Use an existing suffix before you add one. Do not add `ui/`, `lib/` or `model/` folders inside a
-feature, and do not create a file only because a suffix exists.
+A module of another kind takes a plain noun name, such as `tokens.ts`. Do not add `ui/`, `lib/` or
+`model/` folders inside a feature, and do not create a file only because a suffix exists.
 
 ## Shared code
 
@@ -101,9 +106,9 @@ inside it, so a click on the heading would delete a chip.
 
 - Every response is camelCase, both property names and enum values. It is a projection type in a
   `Contracts/` unit, never an EF entity.
-- Do not assume that a request uses the same casing. Requests bind without regard to case, and an
-  extension's saved settings use the PascalCase names of the C# record. Read the casing from the server
-  for each direction.
+- Requests bind without regard to case, so a request with the wrong casing still works.
+- An extension's settings are stored under the PascalCase names of the C# record. Only code that reads
+  the extension store directly, such as an e2e helper, sees them.
 - Set an enum's wire spelling with
   `[JsonConverter(typeof(CamelCaseStringEnumConverter))]` on the enum type. A converter in the
   serializer options overrides the attribute with no warning.
@@ -135,11 +140,15 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
 ## Frontend rules
 
 - Use named exports, and no barrel files. The one default export is the bundle entry in `index.ts`.
-- Put data access in a `use*` hook, not in a view. Add a `*Store.ts` only for state that outlives a
-  component or is shared by several. Do not create a `hooks/` folder.
+- Put data access in a `use*` hook, not in a view. Keep state that lives and dies with one component in
+  that component. Do not create a `hooks/` folder.
+- State from the server lives in the TanStack Query cache, also when several components share it or it
+  outlives one. Write a `*Store.ts` only for browser state that several mounted surfaces share, such as
+  a toggle, or where the cache cannot do the job. Say why at the top of the file.
 - For a confirmation or a short edit form, use the host's `ConfirmDialog` or `EditModal`. For a menu, or
-  a modal with its own layout, use `useOverlayKeys` from `shared/ui-shared`. Do not use the native
-  `<dialog>` element. It makes the rest of the page inert and covers Cove's toasts.
+  a modal with its own layout, use `useOverlayKeys` from `shared/ui-shared`. Add no overlay library, and
+  do not use the native `<dialog>` element. It makes the rest of the page inert and covers Cove's
+  toasts.
 - Style only with the Tailwind token classes that Cove emits. Any other class has no effect.
 - Never use `dangerouslySetInnerHTML`.
 - Handle an optional wire field where you read it. Do not silence it with `as` or `!`.
@@ -153,7 +162,8 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
 - Run a background database read as System, through `RunAsSystem` in
   `shared/Cove.Extensions.Shared`. With too few permissions, Cove returns zero rows and no error.
 - A job that serves a user's request still runs as System, and checks each entity against that user.
-- A swallowed exception writes exactly one log line. An expected cancellation writes no error.
+- A caught failure ends in one place: a typed answer the caller reports, or exactly one log line. An
+  expected cancellation writes no error.
 - Work stopped by a shutdown is `Cancelled`, never `Failed`.
 - If a backend cannot do something, it does not implement that role interface. Add no `Supports*`
   check, and do not throw for a version mismatch.

@@ -2,7 +2,7 @@
 id: show-status-on-cards
 title: Show Whisparr status on cards
 sidebar_position: 6
-description: See on every video, studio and performer card what Whisparr has for it.
+description: See what Whisparr has on every video, studio and performer card, and its download queue on your dashboard.
 ---
 
 See on every video, studio and performer card what Whisparr has for it.
@@ -33,6 +33,18 @@ off, select the round icon again.
 | **Unknown**      | Whisparr did not say whether it has it. To ask again, turn the badges off and on.                                                                                                                                                                                                                  |
 | **No usable ID** | Cove has no ID, or more than one, from StashDB or ThePornDB, the source that Whisparr uses. See [how to correct it](../troubleshooting#a-studio-performer-or-video-has-no-id-or-the-wrong-one).                                                                                                    |
 | **Working**      | A job you started from the selection bar in this browser tab is not finished.                                                                                                                                                                                                                      |
+
+## Show the queue on your dashboard
+
+The **Whisparr Sync** widget shows Whisparr's download queue and the last import on Cove's home page. To
+add it:
+
+1. On Cove's home page, select **Customize** at the top right.
+2. Select **Add Widget**.
+3. In the search box, enter `Whisparr`, then select **Whisparr Sync**.
+4. Select **Done**. The widget is at the bottom of the home page.
+
+   ![On Cove's home page, Customize, Add Widget, a search for Whisparr, then Done. The widget shows the queue and the last import.](../img/add-widget.webp)
 
 ## Good to know
 

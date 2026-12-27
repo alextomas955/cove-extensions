@@ -33,10 +33,10 @@ public enum BulkJobState
 
 /// <summary>One read of a bulk run's progress, served by this extension rather than by the host.</summary>
 /// <remarks>
-/// Cove gates its own job route on unrestricted read, so a scoped account cannot watch a run through
-/// it even when the run is one it started. This carries only what a poller reads, and never the
-/// host's <c>Type</c> or <c>Description</c>: those name the owning extension, and a caller that
-/// cannot be told a foreign job exists must not be handed its identity either.
+/// This extension serves it so that a poller reads it through a generated type and client, and so that
+/// a job of another extension is not found. It carries only what a poller reads, and never the host's
+/// <c>Type</c> or <c>Description</c>: those name the owning extension, and a caller that cannot be told
+/// a foreign job exists must not be handed its identity either.
 /// <para>
 /// The three entity counts are applied, refused by the instance, and passed over for a reason of this
 /// product's own. A run that links files or monitors scenes after its own work counts that step as one

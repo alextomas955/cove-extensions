@@ -130,9 +130,9 @@ public sealed partial class Renamer
             .WithJsBundle("index.mjs")
             .Build();
 
-    // Each endpoint declares the coarse gate its own handler re-checks. An endpoint carrying none of
-    // the SDK's authorization conventions is treated as anonymous, and the host warns at boot naming
-    // every such route. The declaration and the handler read the same AnyReadPermissions and
+    // Each endpoint declares the coarse gate its own handler re-checks. The host lets any signed-in
+    // account call an endpoint carrying none of the SDK's authorization conventions, and warns at boot
+    // naming every such route. The declaration and the handler read the same AnyReadPermissions and
     // AnyWritePermissions arrays, so they cannot drift.
     //
     // Coarse is the most the host can express here. A per-kind check has no endpoint-level
@@ -379,12 +379,12 @@ public sealed partial class Renamer
 
     private string OwnJobType(string name) => OwnJobTypePrefix + name;
 
-    // Where one of this extension's own runs has got to. Cove gates its job route on unrestricted
-    // read, so a scoped account is refused there even for a run it started, and this serves the same
-    // few fields under the extension's own check.
+    // Where one of this extension's own runs has got to. Cove's job route answers the same caller, but
+    // it is in no wire document here, so the panel would have no generated type or client for it. It
+    // also answers for jobs this extension did not start.
     //
     // A job whose type does not carry OwnJobTypePrefix is reported as not found. Answering forbidden
-    // would confirm that id names a real job, which is the fact the host's gate withholds.
+    // would confirm that id names a real job, which is the fact the host's own route withholds.
     internal Results<Ok<RenamerJobStatus>, NotFound, ForbiddenProblem> JobStatus(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs)
     {

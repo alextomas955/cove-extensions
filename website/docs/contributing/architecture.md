@@ -97,8 +97,9 @@ for the commands, and [The wire contract](./authoring-patterns#the-wire-contract
 The docs site is a Docusaurus package in `website/`. Repo-wide pages are in `website/docs/`. Each
 extension's pages are in `extensions/<Name>/docs/`, and the site reads them from there.
 
-A new page needs no sidebar edit. A new extension needs a docs plugin instance, a
-`sidebars-<name>.ts` and an entry in both search arrays, all in or beside
-`website/docusaurus.config.ts`.
+`website/docusaurus.config.ts` builds each extension's docs section, menu item, footer link and search
+entry from `extensions/catalog.json`. The address is the entry's `tagPrefix` without the slash, and the
+label is the `name` in `extension.json`. A new page needs no edit there. A new extension needs only a
+card on the home page, `website/src/pages/index.tsx`.
 
 [Writing docs](./writing-docs) has the link and Markdown rules.
