@@ -55,7 +55,8 @@ says why, and each extension's `README.md` has its own test commands.
 9. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
    `node scripts/validate-extension-repo.mjs`.
 
-CI builds and releases every catalog entry, so no workflow needs an edit.
+CI builds, tests and releases every catalog entry. A workflow needs an edit only when an extension's
+end-to-end suite installs a second extension, as the `e2e` job in `ci.yml` does for Whisparr Sync.
 
 ## Follow the extension contract
 

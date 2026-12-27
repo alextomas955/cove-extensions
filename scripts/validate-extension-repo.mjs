@@ -91,6 +91,8 @@ export function validate(root) {
     for (const required of [entry.projectPath, entry.testProjectPath, entry.uiPath]) {
       if (required && !exists(required)) errors.push(`${entry.id}: ${required} does not exist`);
     }
+    // Without a suite the extension's e2e job in ci.yml has no tests to run, and fails.
+    if (!entry.e2ePath) errors.push(`${entry.id}: ${entry.path}/e2e does not exist`);
     if (exists(entry.registryManifestPath)) {
       const registry = readJson(path.join(root, entry.registryManifestPath));
       errors.push(...checkRegistry(entry, manifest, registry));

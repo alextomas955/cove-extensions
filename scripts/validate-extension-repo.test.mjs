@@ -96,7 +96,7 @@ test("a project missing from the solution is refused, whichever separator the so
   assert.equal(checkSolution([entry], SOLUTION.replaceAll("Path=", "Include=")).length, 2);
 });
 
-test("a whole repo passes, and fails once a project or the UI folder is missing", () => {
+test("a whole repo passes, and fails once a project, the UI or the browser suite is missing", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "validate-"));
   const write = (relative, content) => {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
@@ -114,6 +114,8 @@ test("a whole repo passes, and fails once a project or the UI folder is missing"
   write(entry.projectPath, "<Project />");
   write(entry.testProjectPath, "<Project />");
   write(`${uiPath}/package.json`, "{}");
+  const suitePath = "extensions/Foo/e2e";
+  write(`${suitePath}/package.json`, "{}");
   write(entry.registryManifestPath, JSON.stringify({ versions: [] }));
   assert.deepEqual(validate(root), []);
 
@@ -121,12 +123,13 @@ test("a whole repo passes, and fails once a project or the UI folder is missing"
     entry.registryManifestPath,
     JSON.stringify({ versions: [{ version: "0.3.0", minCoveVersion: "1.0.0" }] }),
   );
-  for (const missing of [entry.projectPath, entry.testProjectPath, uiPath]) {
+  const paths = [entry.projectPath, entry.testProjectPath, uiPath, suitePath];
+  for (const missing of paths) {
     fs.rmSync(path.join(root, missing), { recursive: true });
   }
   const errors = validate(root);
-  assert.equal(errors.length, 4, errors.join("; "));
-  for (const missing of [entry.projectPath, entry.testProjectPath, uiPath]) {
+  assert.equal(errors.length, 5, errors.join("; "));
+  for (const missing of paths) {
     assert.ok(errors.includes(`${id}: ${missing} does not exist`), errors.join("; "));
   }
 });

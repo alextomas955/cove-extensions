@@ -190,8 +190,7 @@ jobs:
           path: ${{ matrix.extension.id }}-${{ steps.check.outputs.version }}.zip
 
   # Installs the build job's package into a containerized Cove through tests/e2e's harness and runs the
-  # extension's Playwright suite, or one shard of it when the entry declares e2eShards. An
-  # extension without an e2e folder skips every step.
+  # extension's Playwright suite, or one shard of it when the entry declares e2eShards.
   e2e:
     name: e2e (${{ matrix.extension.name }}, ${{ matrix.cove.tag }}, ${{ matrix.shard.index }}/${{ matrix.shard.total }})
     needs: [validate, build]
@@ -206,23 +205,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check for an e2e suite
-        id: check
-        run: |
-          if [[ -n "$E2E_PATH" ]]; then
-            echo "has_suite=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_suite=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$EXTENSION_NAME has no e2e suite, so this leg runs nothing."
-          fi
-        env:
-          EXTENSION_NAME: ${{ matrix.extension.name }}
-          E2E_PATH: ${{ matrix.extension.e2ePath }}
-
       # Docker Hub limits anonymous pulls per address, and hosted runners share addresses, so a refused
       # pull fails every spec. The daemon falls back to Docker Hub for an image the mirror lacks.
       - name: Pull Docker Hub images through a mirror
-        if: steps.check.outputs.has_suite == 'true'
         run: |
           config=$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')
           jq '."registry-mirrors" = ["https://mirror.gcr.io"]' <<< "$config" | sudo tee /etc/docker/daemon.json
@@ -234,7 +219,6 @@ jobs:
       # no IPv6 address. The harness creates its networks before any browser starts for the IPv4 side
       # (tests/e2e/lib/global-setup.mjs). The values are printed so a refused write is visible.
       - name: Keep new container interfaces from disturbing the browser's network
-        if: steps.check.outputs.has_suite == 'true'
         run: |
           echo "before: $(sysctl -n net.ipv6.conf.default.disable_ipv6 2>&1)"
           sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
@@ -242,14 +226,12 @@ jobs:
 
       # Lands where the harness looks: <extension>/artifacts/publish and <uiPath>/dist.
       - name: Download the build output
-        if: steps.check.outputs.has_suite == 'true'
         uses: actions/download-artifact@v8
         with:
           name: build-${{ matrix.extension.id }}
           path: ${{ runner.temp }}/build
 
       - name: Place the build output for the harness
-        if: steps.check.outputs.has_suite == 'true'
         run: |
           mkdir -p "$EXTENSION_PATH/artifacts"
           mv "$RUNNER_TEMP/build/artifacts/publish/$EXTENSION_NAME" "$EXTENSION_PATH/artifacts/publish"
@@ -262,13 +244,11 @@ jobs:
           UI_PATH: ${{ matrix.extension.uiPath }}
 
       - uses: actions/setup-node@v7
-        if: steps.check.outputs.has_suite == 'true'
         with:
           node-version-file: package.json
 
       # At the repo root, so the workspace links and the single hoisted @playwright/test exist.
       - name: Install harness dependencies
-        if: steps.check.outputs.has_suite == 'true'
         run: npm ci --ignore-scripts
 
       # Testcontainers does not report a failed pull. It fails later with "No such image", which names
@@ -278,15 +258,11 @@ jobs:
       # Testcontainers for its cleanup container, and the suite's own modules for the rest. The stub
       # servers' modules export no name, so theirs is read from the source text. Compose refuses its
       # file while a required variable is empty, and the "unused" values reach no container.
-      #
-      # No "if:" here: the wait step below takes none, so this one always has to run.
       - name: Pull the container images
         id: images
         background: true
         working-directory: tests/e2e
         run: |
-          if [[ "$HAS_SUITE" != "true" ]]; then exit 0; fi
-
           COVE_E2E_IMAGE=$(node -e 'import("./lib/harness.mjs").then((m) => console.log(m.resolveCoveImage()))')
           export COVE_E2E_IMAGE COVE_E2E_NETWORK=unused COVE_E2E_STACK=unused COVE_E2E_SHARED_VOLUME=unused
           images=$(docker compose -f docker/docker-compose.yml config --images)
@@ -316,7 +292,6 @@ jobs:
           done
           exit "$failed"
         env:
-          HAS_SUITE: ${{ steps.check.outputs.has_suite }}
           E2E_PATH: ${{ matrix.extension.e2ePath }}
           E2E_PROJECT: ${{ matrix.extension.e2eProject }}
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
@@ -324,7 +299,6 @@ jobs:
       # Through the harness's own script: "npx playwright" silently fetches an unpinned copy when the
       # local one is missing. The suite runs headless, so it needs only the headless shell.
       - name: Install the browser
-        if: steps.check.outputs.has_suite == 'true'
         run: npm run install:browsers --workspace @cove-extensions/e2e -- --only-shell
 
       # Some Whisparr Sync specs run the Renamer in the same Cove.
@@ -362,7 +336,6 @@ jobs:
       # spec. A merged `floor+newest-ga` role fails the match and runs everything, so a misread role name
       # only ever adds coverage. Playwright exits non-zero when --grep matches nothing.
       - name: Run E2E suite
-        if: steps.check.outputs.has_suite == 'true'
         working-directory: tests/e2e
         run: |
           if [[ "$COVE_ROLE" == "newest-ga" ]]; then
@@ -379,7 +352,7 @@ jobs:
       # always(): the step also runs after a failed suite. Playwright writes one error-context.md per
       # failed attempt.
       - name: Dump E2E failure context
-        if: always() && steps.check.outputs.has_suite == 'true'
+        if: always()
         working-directory: tests/e2e
         run: |
           contexts=$(find test-results -name "error-context.md" 2>/dev/null | sort)
@@ -395,7 +368,7 @@ jobs:
           done <<< "$contexts"
 
       - name: Upload Playwright report
-        if: always() && steps.check.outputs.has_suite == 'true' && hashFiles('tests/e2e/test-results/**/error-context.md') != ''
+        if: always() && hashFiles('tests/e2e/test-results/**/error-context.md') != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.extension.id }}-e2e-report-${{ matrix.cove.tag }}-shard-${{ matrix.shard.index }}
@@ -583,9 +556,8 @@ jobs:
         working-directory: extensions
         run: npm run syncpack
 
-      # The harness's own tests. They need no browser and no container, so
-      # they belong here rather than in `e2e`: that job starts a Cove per leg and skips entirely for
-      # an extension declaring no suite, which would leave these running nowhere.
+      # The harness's own tests. They need no browser and no container, so they run here once and not in
+      # each leg of `e2e`.
       - name: Test the e2e harness
         working-directory: extensions/tests/e2e
         run: npm run test:unit

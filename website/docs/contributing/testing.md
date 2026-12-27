@@ -254,13 +254,11 @@ npm test -- --project=<e2eProject> --shard=2/5
 ```
 
 `ci.yml` aggregates every job into one `required-checks` job that asserts each result, and that
-aggregate is what branch protection is meant to require. Two qualifications:
+aggregate is what branch protection is meant to require. The catalog validator refuses an extension
+without an `e2e/` folder, so a green aggregate means that every extension's suite ran.
 
-- A green aggregate proves the containerized install ran only for a catalog entry that declares an
-  end-to-end suite. For an entry declaring none, that job skips every step and still reports success.
-  [Monorepo architecture](./architecture) has the mechanism.
-- Which status checks branch protection actually requires is a repository setting, not a file. Read
-  it on the settings for `main` rather than inferring it from this page.
+Which status checks branch protection actually requires is a repository setting, not a file. Read it on
+the settings for `main` rather than inferring it from this page.
 
 ## Prerequisites and failure symptoms
 

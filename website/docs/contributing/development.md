@@ -170,7 +170,6 @@ Only a check that a CI workflow runs can block a merge. Every check in the table
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.
-- A green result does not prove that an end-to-end suite ran. The job skips an extension that has none.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
 `.github/workflows/docs.yml` publishes the docs site after a merge. See
