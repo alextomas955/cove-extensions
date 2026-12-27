@@ -67,7 +67,9 @@ share the names already given out, so two items that would get one name get diff
 
 `src/Renamer/Execution/` is the only layer that changes files or Cove's records. For each file, the
 executor checks the target again, moves the file and its sidecar files, saves the record, then writes the
-journal row. If the save fails, it moves the file back. Undo runs here too, one page of files at a time.
+journal row. Undo runs here too, one page of files at a time.
+
+Both save the record through `MovedFileSaver.cs`. If the save fails, it moves the file back.
 
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
 is stopped.
