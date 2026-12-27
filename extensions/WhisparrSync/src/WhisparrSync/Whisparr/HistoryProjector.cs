@@ -3,16 +3,9 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One page of an instance's history, in the order the instance answered it.</summary>
-/// <remarks>
-/// Ids are what a walk compares one page against another by. Null where a record carries none, which
-/// places that page by its instants instead.
-/// </remarks>
-internal sealed record HistoryPage(IReadOnlyList<HistoryRecord> Records, IReadOnlyList<long>? Ids);
-
 /// <summary>One record of an instance's history.</summary>
 /// <remarks>Import is null for a record of anything but an import of a scene.</remarks>
-internal sealed record HistoryRecord(DateTimeOffset At, long? Id, HistoryImport? Import);
+internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
 /// <summary>What a record says about the file the instance imported.</summary>
 /// <remarks>
@@ -29,9 +22,9 @@ internal static class HistoryProjector
     internal const string ImportedEventType = "downloadFolderImported";
 
     // Null where the body is no page of records, which is not an empty page: an empty page ends a
-    // walk. A page with an undated record is refused whole: a walk that stops at a stored instant
-    // cannot place it, and guessing its position makes the walk stop early or replay.
-    internal static HistoryPage? PageIn(string body)
+    // walk. A page with a record that has no date or no id is refused whole: a walk stops at a stored
+    // instant and places one page against another by the ids, so a guess makes it stop early or replay.
+    internal static IReadOnlyList<HistoryRecord>? PageIn(string body)
     {
         if (ObjectIn(body)?["records"] is not JsonArray rows)
         {
@@ -41,16 +34,17 @@ internal static class HistoryProjector
         var records = new List<HistoryRecord>(rows.Count);
         foreach (var row in rows)
         {
-            if (row is not JsonObject record || Instant(record, "date") is not { } at)
+            if (row is not JsonObject record
+                || Instant(record, "date") is not { } at
+                || WholeNumber(record, "id") is not { } id)
             {
                 return null;
             }
 
-            records.Add(new HistoryRecord(at, WholeNumber(record, "id"), ImportIn(record)));
+            records.Add(new HistoryRecord(at, id, ImportIn(record)));
         }
 
-        List<long> ids = [.. records.Select(record => record.Id).OfType<long>()];
-        return new HistoryPage(records, ids.Count == records.Count ? ids : null);
+        return records;
     }
 
     private static HistoryImport? ImportIn(JsonObject record)

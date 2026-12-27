@@ -136,7 +136,7 @@ internal sealed partial class WhisparrInstance(
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="page"/> or <paramref name="pageSize"/> is below one.
     /// </exception>
-    public async Task<WhisparrAnswer<HistoryPage>> ReadHistoryAsync(
+    public async Task<WhisparrAnswer<IReadOnlyList<HistoryRecord>>> ReadHistoryAsync(
         int page, int pageSize, LogLevel lost, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);

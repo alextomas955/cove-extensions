@@ -1,4 +1,5 @@
 using WhisparrSync.Import;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Import;
 
@@ -68,13 +69,35 @@ public sealed class WatermarkGuardTests
         Assert.False(reading.Continue);
     }
 
-    // The pages are not descending through the history, which is what a route answering every page with
-    // the same one looks like from here.
+    // Records arriving at the head of an offset-paged history push the window back, so the next
+    // page begins inside the one already read. By the instants alone that is the shape of a route
+    // not paging at all; the shared ids tell the two apart and say where the walk has not read yet.
     [Fact]
-    public void APageThatDoesNotFollowTheOneBeforeItIsRefused()
+    public void APageTheRouteShiftedIsReadOnFromTheFirstUnseenRecord()
     {
         var reading = Read(
-            Descending(3), Noon.AddMinutes(-30), Noon, previous: new WalkedPage([Noon.AddMinutes(-10)], null));
+            [Noon.AddMinutes(-1), Noon.AddMinutes(-2), Noon.AddMinutes(-3), Noon.AddMinutes(-4)],
+            Noon.AddMinutes(-30),
+            Noon,
+            previous: Page([Noon, Noon, Noon.AddMinutes(-1), Noon.AddMinutes(-2)], 31),
+            firstId: 29);
+
+        Assert.False(reading.Refused);
+        Assert.Equal(2, reading.Skip);
+        Assert.Equal(2, reading.Take);
+        Assert.True(reading.Continue);
+    }
+
+    // The control for the shift above: a rule that let every page through the across-page order
+    // check would walk a route answering out of order.
+    [Fact]
+    public void APageOfUnseenRecordsThatDoesNotFollowTheOneBeforeItIsRefused()
+    {
+        var reading = Read(
+            Descending(3),
+            Noon.AddMinutes(-30),
+            Noon,
+            previous: Page([Noon.AddMinutes(-5), Noon.AddMinutes(-10)], 30));
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -89,98 +112,10 @@ public sealed class WatermarkGuardTests
             [Noon.AddMinutes(-10), Noon.AddMinutes(-11)],
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon.AddMinutes(-10)], null));
+            previous: Page([Noon.AddMinutes(-10)], 30));
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Take);
-    }
-
-    // The shape a route ignoring its page parameter produces once every record shares one instant,
-    // and the only repeated shape the across-page order check admits. Refusing leaves the mark
-    // alone, so the history is read again rather than stepped over. The page carries no id, so this
-    // is the rule reading the instants alone.
-    [Fact]
-    public void APageRepeatingThePreviousPagesWholeRangeIsRefused()
-    {
-        var atOneInstant = new[] { Noon, Noon, Noon };
-
-        var reading = Read(
-            atOneInstant,
-            Noon.AddMinutes(-30),
-            Noon,
-            previous: new WalkedPage([Noon, Noon], null));
-
-        Assert.True(reading.Refused);
-        Assert.Equal(0, reading.Take);
-        Assert.False(reading.Continue);
-    }
-
-    // The control for the refusal above: a rule keyed on the repeated range alone would swallow the
-    // records this page is the walk's only chance to read.
-    [Fact]
-    public void APageRepeatingTheRangeButReachingPastTheMarkIsWalked()
-    {
-        var reading = Read(
-            [Noon, Noon, Noon.AddMinutes(-30)],
-            Noon.AddMinutes(-10),
-            Noon,
-            previous: new WalkedPage([Noon, Noon], null));
-
-        Assert.False(reading.Refused);
-        Assert.Equal(2, reading.Take);
-        Assert.False(reading.Continue);
-    }
-
-    // Reading the instants alone, the range is what says a page has been seen before, not either end of
-    // it alone. A tie run spanning a boundary reaches this rule in this shape; a run filling the whole
-    // page repeats the range too, and is told apart by its ids instead.
-    [Fact]
-    public void APageSharingOnlyTheBoundaryInstantIsWalked()
-    {
-        var reading = Read(
-            [Noon.AddMinutes(-10), Noon.AddMinutes(-10)],
-            Noon.AddMinutes(-30),
-            Noon,
-            previous: new WalkedPage([Noon, Noon.AddMinutes(-10)], null));
-
-        Assert.False(reading.Refused);
-        Assert.Equal(2, reading.Take);
-        Assert.True(reading.Continue);
-    }
-
-    // Records arriving at the head of an offset-paged history push the window back, so the next
-    // page begins inside the one already read. By the instants alone that is the shape of a route
-    // not paging at all; the shared ids tell the two apart and say where the walk has not read yet.
-    [Fact]
-    public void APageTheRouteShiftedIsReadOnFromTheFirstUnseenRecord()
-    {
-        var reading = Read(
-            [Noon.AddMinutes(-1), Noon.AddMinutes(-2), Noon.AddMinutes(-3), Noon.AddMinutes(-4)],
-            Noon.AddMinutes(-30),
-            Noon,
-            previous: new WalkedPage([Noon, Noon.AddMinutes(-2)], [31, 30, 29, 28]),
-            ids: [29, 28, 27, 26]);
-
-        Assert.False(reading.Refused);
-        Assert.Equal(2, reading.Skip);
-        Assert.Equal(2, reading.Take);
-        Assert.True(reading.Continue);
-    }
-
-    // The control for the shift above: a rule that let any page carrying ids through the across-page
-    // order check would walk a route answering out of order.
-    [Fact]
-    public void APageOfUnseenRecordsThatDoesNotFollowTheOneBeforeItIsRefused()
-    {
-        var reading = Read(
-            Descending(3),
-            Noon.AddMinutes(-30),
-            Noon,
-            previous: new WalkedPage([Noon.AddMinutes(-5), Noon.AddMinutes(-10)], [31, 30, 29]),
-            ids: [28, 27, 26]);
-
-        Assert.True(reading.Refused);
-        Assert.Equal(0, reading.Take);
     }
 
     // The shape a route ignoring its page parameter produces. Its instants descend within the page and
@@ -188,14 +123,12 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageCarryingEveryRecordOfTheOneBeforeItIsRefused()
     {
-        long[] sameRecords = [31, 30, 29];
-
         var reading = Read(
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon, Noon], sameRecords),
-            ids: sameRecords);
+            previous: Page([Noon, Noon, Noon], 31),
+            firstId: 31);
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -212,8 +145,7 @@ public sealed class WatermarkGuardTests
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon, Noon], [31, 30, 29]),
-            ids: [28, 27, 26]);
+            previous: Page([Noon, Noon, Noon], 31));
 
         Assert.False(reading.Refused);
         Assert.Equal(0, reading.Skip);
@@ -225,19 +157,22 @@ public sealed class WatermarkGuardTests
     public void TheNewestInstantIsCarriedRatherThanRecomputed()
     {
         var reading = Read(
-            [Noon.AddMinutes(-10)], Noon.AddMinutes(-30), Noon, previous: new WalkedPage([Noon.AddMinutes(-5)], null));
+            [Noon.AddMinutes(-10)], Noon.AddMinutes(-30), Noon, previous: Page([Noon.AddMinutes(-5)], 30));
 
         Assert.Equal(Noon, reading.Newest);
     }
 
-    // A page with no predecessor and no ids leaves the arguments that describe them unset.
     private static WatermarkReading Read(
         IReadOnlyList<DateTimeOffset> instants,
         DateTimeOffset mark,
         DateTimeOffset? newest = null,
-        WalkedPage? previous = null,
-        IReadOnlyList<long>? ids = null)
-        => WatermarkGuard.Read(new WalkedPage(instants, ids), mark, newest, previous);
+        IReadOnlyList<HistoryRecord>? previous = null,
+        long firstId = 28)
+        => WatermarkGuard.Read(Page(instants, firstId), mark, newest, previous);
+
+    // The ids of a history fall by one from each record to the next older one.
+    private static HistoryRecord[] Page(IReadOnlyList<DateTimeOffset> instants, long firstId)
+        => [.. instants.Select((at, index) => new HistoryRecord(at, firstId - index, null))];
 
     private static DateTimeOffset[] Descending(int count)
         => [.. Enumerable.Range(0, count).Select(index => Noon.AddMinutes(-index))];
