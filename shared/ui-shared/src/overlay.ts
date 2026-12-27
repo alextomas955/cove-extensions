@@ -1,31 +1,19 @@
 /**
- * The hand-rolled overlay foundation shared by the extensions' popovers and dialogs: a focus +
- * keyboard + outside-click hook, and an imperative mounter for overlays opened from a bulk-action
- * handler that owns no React tree.
- *
- * Not a native `<dialog>`. `showModal()` makes the rest of the host page inert and draws the dialog
- * above the host's own portalled overlays, such as its toasts. It also turns Escape into a browser
- * close request, which a page cannot always block, so `enabled: false` would not reliably hold a
- * dialog open.
+ * Not a native `<dialog>`: `showModal()` makes the rest of Cove's page inert and draws over Cove's
+ * toasts, and the browser can close it on Escape although `enabled` is false.
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactElement, RefObject } from "react";
 import { createRoot } from "react-dom/client";
 
-// The tab-order set for the dialog focus trap.
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const DEFAULT_MENU_ITEM_SELECTOR = '[role^="menuitem"]';
 
 /**
- * The rows under `root` matching `selector` that can take focus.
- *
- * The exclusion belongs to the focus logic rather than to the selector, so a caller supplying its
- * own `itemSelector` gets it too. A disabled button matches a role selector and ignores `focus()`,
- * so `document.activeElement` never changes, `indexOf` reads the same index back on the next press,
- * and the roving focus is pinned on that row with no error. An `aria-disabled` row stays in, as the
- * WAI-ARIA menu pattern asks, so a reader reaches it and hears why it is unavailable.
+ * A disabled button ignores `focus()`, which would hold the arrow keys on that row. An
+ * `aria-disabled` row stays in, so that a screen reader reaches it and reads why it is unavailable.
  */
 function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLElement[] {
   return Array.from(root?.querySelectorAll<HTMLElement>(selector) ?? []).filter(
@@ -36,39 +24,29 @@ function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLEle
 export interface OverlayKeysOptions {
   onClose: () => void;
   /**
-   * "menu": ArrowUp/Down roving focus over `itemSelector`, capture-phase Escape that stops
-   * propagation, so no other handler on the page sees the key, and Tab closes the menu. The rows are
-   * one Tab stop, and a control in the ref that is not a row, such as a link in a notice, is
-   * another. Tab moves between them first.
-   * "dialog": Tab focus-trap over the focusable set, bubble-phase Escape marked with
-   * `preventDefault`. The mark does not contain the key: it still reaches every other document and
-   * window handler, and only one that reads `defaultPrevented` leaves it alone. Cove's bulk-edit
-   * dialog reads it; its entity edit modal and its video queue do not, so a dialog opened over
-   * either of those closes both on one Escape.
+   * `menu`: the arrow keys move between the rows that match `itemSelector`. The rows are one Tab
+   * stop, and any other control in the ref is another. Tab past the last stop closes the menu.
+   * Escape is taken in the capture phase and stopped, so nothing else on the page sees it.
+   *
+   * `dialog`: Tab stays inside. Escape is taken in the bubble phase and marked with
+   * `preventDefault`, which only a handler that reads the mark respects. Cove's entity edit modal
+   * and video queue do not read it, so one Escape closes them together with a dialog over them.
    */
   nav: "menu" | "dialog";
   /**
-   * menu mode; default `[role^="menuitem"]` - the prefix form also catches menuitemcheckbox/radio.
-   * A matching row that is disabled is skipped by the roving focus.
+   * For a menu. The default is a prefix, so it also matches `menuitemcheckbox` and `menuitemradio`.
    */
   itemSelector?: string;
-  /** default true → a capture-phase document pointerdown outside the ref closes the overlay. */
+  /** Defaults to true. */
   closeOnOutsideClick?: boolean;
-  /** Containers that do NOT count as "outside" (e.g. a menu's own trigger button). */
+  /** Do not count as outside, such as the menu's own trigger. */
   excludeRefs?: readonly RefObject<HTMLElement | null>[];
-  /** false suspends Escape/outside-click without unwiring the trap (the dialog's `pending`). default true. */
+  /** False stops Escape and an outside click, and keeps the Tab trap. */
   enabled?: boolean;
-  /** dialog mode: restore focus to the opener on unmount. default `nav === "dialog"`. */
+  /** Defaults to true for a dialog. */
   restoreFocus?: boolean;
 }
 
-/**
- * Focus-first-on-open + Escape + (arrow roving | Tab trap) + outside-click for a mounted overlay.
- *
- * @remarks
- * `enabled` gates only the cancels, Escape and outside-click. The Tab trap keeps running while
- * suspended, and toggling it re-runs neither focus-first nor the opener captured for restore.
- */
 export function useOverlayKeys(
   ref: RefObject<HTMLElement | null>,
   options: OverlayKeysOptions,
@@ -80,20 +58,15 @@ export function useOverlayKeys(
     restoreFocus = nav === "dialog",
   } = options;
 
-  // Every per-render option is read through this ref, so the listener effect never re-attaches on
-  // their identity and focus-first stays a mount-once run.
-  //
-  // The write must be a layout effect. A passive effect runs after the browser may already have
-  // painted and delivered input, so a key event arriving in that gap would read the previous
-  // render's values - for `enabled`, a cancel suppressed by an operation that has already finished.
-  // `enabled` is read from the ref and kept out of the deps below for the same reason:
-  // re-subscribing the listener to pick up a new value reintroduces the gap.
+  // Read through a ref, so the listeners below never re-attach. The write is a layout effect,
+  // because a passive one can run after the next key press, which would then read the old
+  // `enabled`.
   const optsRef = useRef(options);
   useLayoutEffect(() => {
     optsRef.current = options;
   });
 
-  // Runs once per open: re-running on an option change would steal focus back mid-interaction.
+  // Once per open: a second run would take the focus back while the user works.
   useLayoutEffect(() => {
     const opener = restoreFocus ? (document.activeElement as HTMLElement | null) : null;
     if (nav === "menu") {
@@ -118,10 +91,8 @@ export function useOverlayKeys(
       if (optsRef.current.enabled === false) return;
       if (nav === "menu") e.stopPropagation();
       else {
-        // A control inside the dialog may have taken this Escape already, as a combobox does to put
-        // its suggestion list away. The same mark this sets for the host page is read from below,
-        // so one Escape is one action. Menu mode listens in the capture phase, where nothing inside
-        // has run yet and the mark is always clear.
+        // A control inside may have used this Escape already, as a combobox does to close its list.
+        // Menu mode runs in the capture phase, before any of them.
         if (e.defaultPrevented) return;
         e.preventDefault();
       }
@@ -132,15 +103,12 @@ export function useOverlayKeys(
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const list = menuItems();
-      // Empty is every row disabled, which is what an action in flight leaves. Returning leaves
-      // the focus where it is, because there is nothing to move it to.
+      // Every row is disabled while an action runs.
       if (list.length === 0) return;
       const down = e.key === "ArrowDown";
       const current = list.indexOf(document.activeElement as HTMLElement);
-      // -1 is focus on nothing in the list, which is the state a settled press leaves: the
-      // pressed row is disabled while its action runs, the browser moves focus off it, and the
-      // rows re-enable. An arrow press from there enters the list at the end it points at, in
-      // both directions; a wrap from inside the list is the modulus.
+      // -1 is the state after an action: its row was disabled while it ran, which moved the focus
+      // off the list. Down then enters at the first row and Up at the last.
       const entering = down ? 0 : list.length - 1;
       const step = down ? 1 : list.length - 1;
       const next = current < 0 ? entering : (current + step) % list.length;
@@ -155,8 +123,8 @@ export function useOverlayKeys(
       const lastEl = items.at(-1);
       if (!firstEl || !lastEl) return;
       const active = document.activeElement;
-      // A control disabled while it holds focus loses it to the page body, and the browser's own Tab
-      // from there can leave the dialog.
+      // A control that is disabled while it has the focus loses it to the page body, and the
+      // browser's own Tab from there can leave the dialog.
       const outside = !panel.contains(active);
       if (e.shiftKey && (outside || active === firstEl)) {
         e.preventDefault();
@@ -167,8 +135,7 @@ export function useOverlayKeys(
       }
     }
 
-    // Where Tab goes from the focused control while the overlay still has a stop on that side: a
-    // control outside the rows, or the rows, entered at the first one.
+    // Undefined when the menu has no stop left on that side.
     function nextTabStop(back: boolean): HTMLElement | undefined {
       const rows = menuItems();
       const active = document.activeElement as HTMLElement;
@@ -181,9 +148,8 @@ export function useOverlayKeys(
       return stops[back ? at - 1 : at + 1];
     }
 
-    // Tab leaves a menu, as in the WAI-ARIA menu button pattern. The browser moves the focus after
-    // this listener's microtasks have run, so where the close hands focus back to the opener the
-    // Tab lands on the control after the opener rather than past the end of the page.
+    // The browser moves the focus after this listener. So when the close returns it to the opener,
+    // Tab lands on the control after the opener.
     function leaveMenuOnTab(e: KeyboardEvent) {
       if (optsRef.current.enabled === false) return;
       const next = nextTabStop(e.shiftKey);
@@ -223,9 +189,8 @@ export function useOverlayKeys(
   }, [ref, nav, itemSelector, closeOnOutsideClick]);
 }
 
-// Cove disables the selection-bar control that ran a bulk-action handler until the handler
-// settles, and a disabled control ignores focus(), so the hand-back to it waits until the host
-// enables it again. Focus the reader has moved elsewhere in the meantime stays where it is.
+// Cove disables the selection-bar button until its bulk-action handler settles, and a disabled
+// button ignores `focus()`. Focus that the user has moved elsewhere stays there.
 function returnFocusOnceEnabled(opener: Element | null): void {
   if (!(opener instanceof HTMLElement) || !opener.matches(":disabled")) return;
   const observer = new MutationObserver(() => {
@@ -239,10 +204,7 @@ function returnFocusOnceEnabled(opener: Element | null): void {
 }
 
 /**
- * Imperatively mount an overlay outside any React tree, for a bulk-action handler that owns no tree
- * of its own. `finish` is single-shot: it unmounts the root, removes the container and resolves the
- * promise. `null` is the cancel value. Where the control that held focus when the overlay opened is
- * disabled at the close, focus goes back to it once it is enabled again.
+ * For a bulk-action handler, which has no React tree of its own. Resolves null on cancel.
  *
  * @public
  */

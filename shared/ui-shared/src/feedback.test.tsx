@@ -9,7 +9,7 @@ afterEach(() => {
   delete document.documentElement.dataset.colorScheme;
 });
 
-// The MutationObserver that reports the switch delivers in a microtask.
+// The MutationObserver reports in a microtask.
 async function switchToLight() {
   await act(async () => {
     document.documentElement.dataset.colorScheme = "light";
@@ -29,7 +29,6 @@ test("a warning darkens toward the theme's foreground when Cove switches to a li
   );
 });
 
-// Cove's dark red fill reads as a dark field on a light surface, under text that is now dark too.
 test("a red pill under a light theme takes a light tint behind its darkened text", () => {
   document.documentElement.dataset.colorScheme = "light";
   render(<StatusPill variant="red">Failed</StatusPill>);

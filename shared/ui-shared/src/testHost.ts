@@ -1,12 +1,9 @@
 /**
- * A stand-in for the host's `extensionFetch`, for a test that drives the real generated client.
- *
- * Each UI makes one in `src/common/lib/testHost.ts`, and its tests resolve `@cove/runtime/api` to
- * that module. A test scripts an answer per route it expects. A request nobody scripted is refused,
- * so a test cannot pass on a call it did not mean to make.
+ * A stand-in for Cove's `extensionFetch`. Each UI makes one in `src/common/lib/testHost.ts`, and
+ * its tests resolve `@cove/runtime/api` to that module. A request that no test scripted is refused.
  */
 
-/** One route of an extension, as the wire generator writes it to `routes.gen.ts`. */
+/** As the wire generator writes it to `routes.gen.ts`. */
 interface AnyRoute {
   readonly method: string;
   readonly path: string;
@@ -15,7 +12,7 @@ interface AnyRoute {
 
 type Segment<PathSegment extends string> = PathSegment extends `{${string}}` ? string : PathSegment;
 
-// Compared one segment at a time, because `${string}` in a template also takes a "/".
+// One segment at a time, because `${string}` in a template also takes a "/".
 type Fits<Given extends string, Path extends string> = Given extends `${infer Head}/${infer Tail}`
   ? Path extends `${infer PathHead}/${infer PathTail}`
     ? Head extends Segment<PathHead>
@@ -39,10 +36,8 @@ type AnswerOn<One, M, Given extends string> = One extends {
   : never;
 
 /**
- * What the server answers a `M` request to the path `Given` with. `never` where it has no such route.
- *
- * For a union of paths, the answer every one of them can give. A conditional type infers that
- * intersection from a parameter position.
+ * `never` where the server has no such route. For a union of paths, the answer that every one of
+ * them can give: a conditional type infers that intersection from a parameter position.
  */
 export type AnswerOf<Route extends AnyRoute, M extends Route["method"], Given extends string> = (
   Given extends unknown ? (answer: AnswerOn<Route, M, Given>) => void : never
@@ -50,17 +45,15 @@ export type AnswerOf<Route extends AnyRoute, M extends Route["method"], Given ex
   ? Every
   : never;
 
-/** One request the code under test sent, with the route relative to the extension's prefix. */
+/** The route is relative to the extension's prefix. */
 export interface HostCall {
   readonly method: string;
   readonly route: string;
   readonly query: URLSearchParams;
   readonly body: unknown;
-  /** Aborted once the code under test gave up on the request. */
   readonly signal: AbortSignal | null | undefined;
 }
 
-/** An answer that is not the route's own success body. */
 class RawAnswer {
   readonly #status: number;
   readonly #body: string | null;
@@ -80,34 +73,25 @@ class RawAnswer {
   }
 }
 
-/** What one route can answer: its own success body, or a failure. */
 export type RouteAnswer<Route extends AnyRoute, M extends Route["method"], Given extends string> =
   AnswerOf<Route, M, Given> | RawAnswer;
 
 type Reply<Answer> = Answer | ((call: HostCall) => Answer | Promise<Answer>);
 
-// `never` for a route the server does not have. A function that never answers gives no value to
-// check, so the route itself has to refuse it.
+// `never` for a route the server does not have, because a reply that never answers has no value to
+// check.
 type RouteReply<Route extends AnyRoute, M extends Route["method"], Given extends string> = [
   AnswerOf<Route, M, Given>,
 ] extends [never]
   ? never
   : Reply<RouteAnswer<Route, M, Given>>;
 
-/** A success whose body the connection cut short. */
 export function truncatedAnswer(status: 200 | 202 = 200): RawAnswer {
   return new RawAnswer(status, "{", "application/json");
 }
 
-/** A request the server never answers. */
 export const neverAnswers = (): Promise<never> => new Promise(() => undefined);
 
-/**
- * Makes the stand-in for one extension.
- *
- * @typeParam Wire every route of the extension, generated as `WireRoute`, and the bodies that a
- *   refusal of its server carries
- */
 export function createTestHost<Wire extends { route: AnyRoute; refusal: object }>(
   extensionId: string,
 ) {
@@ -117,15 +101,9 @@ export function createTestHost<Wire extends { route: AnyRoute; refusal: object }
   const prefix = `/api/extensions/${extensionId}/`;
   const scripted = new Map<string, (call: HostCall) => AnyAnswer | Promise<AnyAnswer>>();
 
-  /** Every request sent since the last `resetHost`, in the order it was sent. */
   const hostCalls: HostCall[] = [];
 
-  /**
-   * Answers every `method` request to `route` with `reply`.
-   *
-   * @param route the path after the extension's own prefix, with no query, such as `settings`
-   * @param reply the route's answer, or a function of the call that gives one
-   */
+  /** @param route the path after the extension's own prefix, with no query */
   function onRoute<M extends Route["method"], Given extends string>(
     method: M,
     route: Given,
@@ -140,23 +118,17 @@ export function createTestHost<Wire extends { route: AnyRoute; refusal: object }
     );
   }
 
-  /**
-   * A failed request's answer.
-   *
-   * @param body a problem or a denial, or the page a proxy answers with. A failure Cove itself does
-   *   not describe carries none.
-   */
+  /** @param body a problem or a denial, or the page a proxy answers with */
   function errorAnswer(
     status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
     body?: Wire["refusal"] | string,
   ): RawAnswer {
     if (typeof body !== "object") return new RawAnswer(status, body ?? null, "text/html");
-    // Cove writes its own denial as plain JSON, and a denial has no `type`.
+    // A denial that Cove writes is plain JSON, and has no `type`.
     const mediaType = "type" in body ? "application/problem+json" : "application/json";
     return new RawAnswer(status, JSON.stringify(body), mediaType);
   }
 
-  /** The calls sent to one route, in order. */
   function callsTo(method: string, route: string): HostCall[] {
     return hostCalls.filter((call) => call.method === method && call.route === route);
   }

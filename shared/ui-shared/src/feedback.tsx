@@ -1,16 +1,13 @@
 /**
- * What a panel says back to the user: the badges and status pills, the status lines, the spinner and
- * the progress track.
+ * Cove's Tailwind build does not read this bundle, so a class that Cove's own source never uses has
+ * no style and gives no error. A tint without a class is an inline style over Cove's custom
+ * properties.
  *
- * A colour here is never the only carrier of meaning - every pill takes an icon, and every status
- * line is words. Where the host's prebuilt stylesheet emits no utility for a tint, the tint is an
- * inline style over the host's own custom properties rather than an arbitrary Tailwind value, which
- * would resolve to nothing: the host's JIT never scans this bundle.
+ * Colour is never the only sign of a state.
  */
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
-/** A small accent-tinted pill. Host-compiled classes only. */
 export function Badge({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
   const base = "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold";
   const color = "border border-accent/40 bg-accent/15 text-accent";
@@ -37,8 +34,8 @@ function subscribeToColorScheme(onChange: () => void): () => void {
 const isLightScheme = () => document.documentElement.dataset.colorScheme === "light";
 
 /**
- * Whether the page is drawn in a light colour scheme. Cove's light themes replace only its named
- * tokens and mark the page with `data-color-scheme`, so a colour off the hue scale has to ask.
+ * Cove's light themes replace only the named tokens and mark the page with `data-color-scheme`, so
+ * a colour off the hue scale has to ask.
  *
  * @public
  */
@@ -47,12 +44,10 @@ export function useLightScheme(): boolean {
 }
 
 /**
- * The text colour of `hue` under the colour scheme `light` names.
+ * The -400 shades are drawn for a dark surface. On a light one, mixing a third of the shade into
+ * the theme's foreground keeps every hue above 4.5:1 on the surfaces of the Light theme.
  *
- * The hue scale keeps the shades drawn for a dark surface, where a -400 shade on a light surface is
- * close to invisible. There a third of the shade is mixed into the theme's own foreground, which
- * holds every hue above 4.5:1 on each of the Light theme's surfaces. Only the -400 shades are read:
- * the host defines a scale step as a custom property only where its own source uses it.
+ * Cove's stylesheet declares a shade's custom property only where Cove's own source uses the shade.
  *
  * @public
  */
@@ -61,23 +56,18 @@ export function hueColor(hue: StatusHue, light: boolean): string {
   return light ? `color-mix(in oklab, ${shade} 35%, var(--color-foreground))` : shade;
 }
 
-/** Text, or an icon drawn in `currentColor`, in `hue`. Its size is the surrounding text's. */
 export function HueText({ hue, children }: { hue: StatusHue; children: ReactNode }) {
   return <span style={{ color: hueColor(hue, useLightScheme()) }}>{children}</span>;
 }
 
 export type StatusPillVariant = StatusHue | "accent" | "gray";
 
-/** A theme color at partial alpha, in the same form the host's own stylesheet emits. */
 const tint = (variable: string, percent: number) =>
   `color-mix(in oklab, var(${variable}) ${percent}%, transparent)`;
 
-// A utility the host's prebuilt stylesheet never emits contributes no declaration and no error,
-// because the host Tailwind JIT does not scan this bundle: a missing fill leaves the pill
-// transparent and a missing border color falls back to currentColor. So a hued pill is drawn from
-// the host's custom properties instead. Red's fill is Cove's own dark red, which a light scheme
-// turns into a dark field under dark text, so there it takes the tint the other hues use.
-/** The border and fill of a box or pill in `hue`. @public */
+// On a light surface Cove's dark red fill is a dark field under dark text, so red takes the tint of
+// the other hues there.
+/** @public */
 export function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
   if (hue === "red" && !light) {
     return {
@@ -89,14 +79,13 @@ export function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
   return { borderColor: tint(shade, 40), backgroundColor: tint(shade, 10) };
 }
 
-// Gray takes the secondary token: Cove's muted token on its card fill reads below 4.5:1 in both its
-// default and its Light theme.
+// Gray takes the secondary token: Cove's muted token on its card fill is below 4.5:1 in both the
+// default and the Light theme.
 const NEUTRAL_PILL_CLASS: Record<"accent" | "gray", string> = {
   accent: "border-accent/40 bg-accent/10 text-accent",
   gray: "border-border bg-card text-secondary",
 };
 
-/** A status-tinted pill. `icon` is a leading glyph, so status never rides on color alone. */
 export function StatusPill({
   variant,
   icon,
@@ -134,7 +123,7 @@ const STATUS_HUE: Readonly<Record<Exclude<StatusKind, "muted">, StatusHue>> = {
   warning: "amber",
 };
 
-/** `size="sm"` is for a view-level failure or a section's main state; the default sits beside a control. */
+/** `sm` is for the failure of a whole view or for a section's main state. */
 export function StatusText({
   kind,
   size = "xs",
@@ -155,21 +144,16 @@ export function StatusText({
   );
 }
 
-/** The one busy mark. `className` sizes it where a chip or a button row needs it smaller. */
 export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
   return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
 }
 
-/**
- * A thin progress track. The caller supplies an already-clamped whole `percent` in 0..100, or omits
- * it for the indeterminate state. The fill width is an element-scoped inline style, because an
- * arbitrary `w-[NN%]` class renders nothing: the host's Tailwind JIT never scans this bundle.
- */
+/** `percent` is a whole number in 0..100, already clamped. Omit it for the indeterminate state. */
 export function ProgressBar({ percent, label }: { percent?: number; label?: string }) {
   const determinate = percent !== undefined;
   return (
-    // A native <progress> draws its fill through vendor pseudo-elements, which host utility classes
-    // cannot reach.
+    // A native <progress> draws its fill through vendor pseudo-elements, which a class cannot
+    // reach.
     <div // NOSONAR
       role="progressbar"
       aria-label={label}
