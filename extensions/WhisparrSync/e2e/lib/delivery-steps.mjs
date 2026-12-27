@@ -88,8 +88,7 @@ export async function sizeOnDisk(cove, path) {
  */
 export async function placeForDelivery(cove) {
   const tail = `whisparr/${randomUUID()}.mp4`;
-  const covePath = await placeVideoUnregistered({
-    container: cove.container,
+  const covePath = await placeVideoUnregistered(cove, {
     destPath: `${COVE_ROOT}/${tail}`,
   });
   return {

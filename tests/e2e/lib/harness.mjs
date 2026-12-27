@@ -24,7 +24,7 @@ const COMPOSE_FILE = "docker-compose.yml";
 const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
-const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
 const COVE_PORT = 5073;
 
@@ -39,11 +39,9 @@ const STARTED_LOG_LINE = "Cove starting on port";
  * the extension, so its routes 404 and every browser spec fails against a Settings page that never
  * gains the extension's tab.
  *
- * @param {string} [image] - an explicit complete reference, which wins over both environment forms.
  * @returns {string} a complete image reference.
  */
-export function resolveCoveImage(image) {
-  if (image) return image;
+export function resolveCoveImage() {
   if (process.env.COVE_E2E_IMAGE) return process.env.COVE_E2E_IMAGE;
   // registry and repository, never the `repository` field alone: that one is the host-less path, and a
   // reference missing its registry host resolves to Docker Hub - a real image, from a registry nobody
@@ -91,17 +89,15 @@ async function takeDown(projectName, environment) {
  *
  * `env` reaches any `${VAR:-default}` substitution in docker-compose.yml - e.g.
  * `{ COVE_E2E_AUTH_ENABLED: 'true' }` for an instance that must enforce real authentication.
- *
- * `image` is a complete reference and overrides every other source.
  */
-export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIMEOUT_MS } = {}) {
+export async function startHarness({ env } = {}) {
   // Before compose, which declares the volume external and refuses to come up without it.
   const sharedVolume = await createSharedVolume();
   const projectName = `testcontainers-${randomUUID()}`;
 
   let environment = new DockerComposeEnvironment(COMPOSE_DIR, COMPOSE_FILE)
     .withProjectName(projectName)
-    .withStartupTimeout(timeoutMs)
+    .withStartupTimeout(STARTUP_TIMEOUT_MS)
     // Keyed on container names (`<service>-<index>`, the same names getContainer takes below), never
     // service names: Testcontainers drops a key matching no container with only a log warning, and
     // leaves whatever it inferred from the image in force. restart() reuses the strategy named here.
@@ -112,7 +108,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     .withWaitStrategy("db-1", Wait.forHealthCheck());
 
   const composeEnv = {
-    COVE_E2E_IMAGE: resolveCoveImage(image),
+    COVE_E2E_IMAGE: resolveCoveImage(),
     // Names this stack's containers on a network another stack can be on.
     COVE_E2E_STACK: randomUUID().slice(0, 8),
     COVE_E2E_NETWORK: networkForSlot(),
@@ -151,6 +147,9 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     /** The bootstrapped owner's bearer token. Undefined until `bootstrapOwner()` runs. */
     token: undefined,
 
+    /** A client for this instance as its owner. It follows a restart to the new address and token. */
+    api,
+
     get baseUrl() {
       return `http://${coveContainer.getHost()}:${hostPort}`;
     },
@@ -163,9 +162,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
      */
     get internalBaseUrl() {
       return `http://cove-${composeEnv.COVE_E2E_STACK}:${COVE_PORT}`;
-    },
-    get containerId() {
-      return coveContainer.getId();
     },
     /** The raw Testcontainers container, for helpers that need copyFilesToContainer or exec. */
     get container() {
@@ -180,7 +176,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         repoRoot,
         publishDir,
         manifestPath,
-        timeoutMs,
+        timeoutMs: STARTUP_TIMEOUT_MS,
       });
     },
 
@@ -202,7 +198,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         hostPort = NetworkSettings.Ports[`${COVE_PORT}/tcp`]?.[0]?.HostPort ?? hostPort;
         return handle.baseUrl;
       };
-      await waitForHostReady(readBaseUrl, { timeoutMs });
+      await waitForHostReady(readBaseUrl, { timeoutMs: STARTUP_TIMEOUT_MS });
       // An access token does not survive the restart.
       if (handle.token) {
         await handle.login();
@@ -225,7 +221,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     },
 
     /**
-     * Creates the first (owner) account and returns its access token. Required before any
+     * Creates the first (owner) account and signs it in. Required before any
      * browser-driven test: Cove's frontend hard-gates the whole app behind a first-run setup wizard
      * whenever no owner account exists, and its "Skip setup for now" button does nothing then.
      *
@@ -238,14 +234,14 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         anonymous,
         "/api/auth/bootstrap-owner",
         { username, password },
-        { timeoutMs },
+        { timeoutMs: STARTUP_TIMEOUT_MS },
       );
 
       // The host refuses a second bootstrap with a conflict, so a 409 means an earlier attempt
       // completed on the server after its client-side bound expired.
       if (response?.status === 409) {
-        credentials = { username, password };
-        return await handle.login({ username, password });
+        await handle.login({ username, password });
+        return;
       }
 
       if (!response?.ok) {
@@ -253,7 +249,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         // failure says nothing about its own cause without the server's log.
         throw new Error(
           [
-            `bootstrapOwner: POST /api/auth/bootstrap-owner did not succeed within ${timeoutMs}ms (last: ${describeAttempt(response, lastError)})`,
+            `bootstrapOwner: POST /api/auth/bootstrap-owner did not succeed within ${STARTUP_TIMEOUT_MS}ms (last: ${describeAttempt(response, lastError)})`,
             "--- cove container log (tail) ---",
             await tailContainerLog(coveContainer),
           ].join("\n"),
@@ -262,7 +258,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
 
       credentials = { username, password };
       handle.token = readToken(response.json, "bootstrapOwner");
-      return response.json;
     },
 
     /** Signs the stored owner credentials in again and replaces `token`. */
@@ -274,16 +269,15 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         anonymous,
         "/api/auth/login",
         { username, password },
-        { timeoutMs },
+        { timeoutMs: STARTUP_TIMEOUT_MS },
       );
       if (!response?.ok) {
         throw new Error(
-          `login: POST /api/auth/login did not succeed within ${timeoutMs}ms (last: ${describeAttempt(response, lastError)})`,
+          `login: POST /api/auth/login did not succeed within ${STARTUP_TIMEOUT_MS}ms (last: ${describeAttempt(response, lastError)})`,
         );
       }
       credentials = { username, password };
       handle.token = readToken(response.json, "login");
-      return response.json;
     },
 
     /**

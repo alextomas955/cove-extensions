@@ -21,11 +21,11 @@
       "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts"]
     },
     "tests/e2e": {
-      "entry": ["tests/*.spec.mjs"],
+      "entry": ["lib/**/*.mjs"],
       "project": ["**/*.mjs"]
     },
     "extensions/*/e2e": {
-      "entry": ["lib/*-server.mjs"],
+      "entry": ["lib/*-server.mjs", "lib/images.mjs"],
       "project": ["**/*.mjs"]
     }
   }

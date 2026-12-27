@@ -3,7 +3,7 @@
 // The grid is opened on a search for this run's own titles, because Cove also holds the videos of the
 // tests before it and the selection takes the first cards.
 // `@smoke` - part of the selection core-paths.spec.mjs explains.
-import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 import { test, expect, seedVideo, EXTENSION_ID } from "../lib/renamer-fixtures.mjs";
 import { assertRenamedTo } from "../lib/rename-assertions.mjs";
 
@@ -29,9 +29,7 @@ test(
     const videos = [];
     for (let i = 0; i < SELECTED; i++) {
       videos.push(
-        await seedVideo({
-          container,
-          baseUrl,
+        await seedVideo(harness, {
           destName: `multi-${stamp}-${i}.mp4`,
         }),
       );

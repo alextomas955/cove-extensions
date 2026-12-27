@@ -3,11 +3,11 @@
 //
 // Only Cove mounts the other drive, so Whisparr agrees no root there and no tree is built on it.
 import { expect } from "@cove-extensions/e2e";
+import { fileOf } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
-import { fileOf } from "../../lib/cove-videos.mjs";
 import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,

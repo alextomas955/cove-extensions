@@ -2,18 +2,15 @@
 // database: import history, which no route creates, and catalogue entities, whose add route calls the
 // vendor's metadata service.
 //
-// Each seeder is a committed file copied in. A script assembled in a shell heredoc carries CRLF into
+// The seeder is a committed file copied in. A script assembled in a shell heredoc carries CRLF into
 // every path it handles. The copy creates /opt/harness root-owned, so no other user in the container
-// can put a file where one of these is about to be run from.
+// can put a file where it is about to be run from.
 import { join } from "node:path";
-import { attemptUntil } from "./poll.mjs";
-import { APP_USER } from "./whisparr-images.mjs";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
+import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 
-const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed-history.py");
-const SEEDER_TARGET = "/opt/harness/whisparr-seed-history.py";
-
-const ENTITY_SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed-entities.py");
-const ENTITY_SEEDER_TARGET = "/opt/harness/whisparr-seed-entities.py";
+const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed.py");
+const SEEDER_TARGET = "/opt/harness/whisparr-seed.py";
 
 // How each seeded kind is read back, addressed the way the extension itself addresses it. A scene's
 // answer is a list of zero rows or one.
@@ -34,8 +31,7 @@ const READ_BACK_TIMEOUT_MS = 30_000;
 
 /**
  * Writes `count` rows of import history into the instance's own database and reads them back through
- * its history API. Returns the written row count, the integer-to-name rendering of every event type
- * written, and the records themselves.
+ * its history API. Returns the integer-to-name rendering of every event type written.
  *
  * The read-back is needed because the history reader inner-joins to the parent library row and drops
  * a history row whose parent is missing, with no error.
@@ -67,9 +63,9 @@ export async function seedHistory({
   minutesAgo,
   expectedTotal = count,
 }) {
-  await container.copyFilesToContainer([{ source: SEEDER_SOURCE, target: SEEDER_TARGET }]);
-  await container.exec(["chown", APP_USER, SEEDER_TARGET], { user: "root" });
-  const written = await runSeeder(container, count, data, eventTypes, minutesAgo);
+  const written = await runSeeder(container, {
+    history: { count, data, eventTypes, minutesAgo },
+  });
 
   const {
     settled,
@@ -92,12 +88,7 @@ export async function seedHistory({
     );
   }
 
-  return {
-    count,
-    totalRecords: expectedTotal,
-    eventTypeNames: renderedEventTypes(written, readBack.json.records),
-    readBack,
-  };
+  return { eventTypeNames: renderedEventTypes(written, readBack.json.records) };
 }
 
 /**
@@ -109,27 +100,20 @@ export async function seedHistory({
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
- *          rootFolderPath: string, qualityProfileId?: number, monitored?: boolean,
+ *          rootFolderPath: string, monitored?: boolean,
  *          studioForeignId?: string, studioTitle?: string, releaseDate?: string,
- *          visibility?: "hidden"|"visible"}} options
+ *          visibility?: "hidden"|"visible", afterDate?: string}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
  */
-export async function seedEntity({ container, api, kind, foreignId, title, ...shared }) {
+export async function seedEntity({ container, api, kind, rootFolderPath, ...entity }) {
   if (!Object.hasOwn(ENTITY_READ_BACK, kind)) {
     throw new Error(
       `seedEntity: no resource is declared for kind "${kind}"; declared kinds are ${Object.keys(ENTITY_READ_BACK).join(", ")}.`,
     );
   }
-  await runEntitySeeder(container, api, shared, [
-    "--kind",
-    kind,
-    "--foreign-id",
-    foreignId,
-    "--title",
-    title,
-  ]);
+  await seedCatalogue(container, api, rootFolderPath, { [`${kind}s`]: [entity] });
 
-  const address = ENTITY_READ_BACK[kind](foreignId);
+  const address = ENTITY_READ_BACK[kind](entity.foreignId);
   const projected = await api.get(address);
   const answered = Array.isArray(projected.json) ? projected.json[0] : projected.json;
   if (projected.status !== 200 || answered === undefined) {
@@ -150,69 +134,40 @@ export async function seedEntity({ container, api, kind, foreignId, title, ...sh
  *          scenes: {foreignId: string, title: string,
  *                   performers?: {foreignId: string, name: string}[]}[],
  *          rootFolderPath: string,
- *          qualityProfileId?: number, monitored?: boolean, studioForeignId?: string,
- *          studioTitle?: string, releaseDate?: string}} options
+ *          monitored?: boolean, studioForeignId?: string, studioTitle?: string,
+ *          releaseDate?: string}} options
  */
-export async function seedScenes({ container, api, scenes, ...shared }) {
-  await runEntitySeeder(container, api, shared, [
-    "--kind",
-    "scene",
-    "--scenes",
-    JSON.stringify(scenes),
-  ]);
+export async function seedScenes({ container, api, scenes, rootFolderPath, ...shared }) {
+  await seedCatalogue(container, api, rootFolderPath, {
+    scenes: scenes.map((scene) => ({ ...shared, ...scene })),
+  });
 }
 
-async function runEntitySeeder(
-  container,
-  api,
-  {
-    rootFolderPath,
-    qualityProfileId,
-    monitored = false,
-    studioForeignId,
-    studioTitle,
-    releaseDate,
-    visibility,
-  },
-  subject,
-) {
+async function seedCatalogue(container, api, rootFolderPath, rows) {
   if (!rootFolderPath) {
     throw new Error(
       "whisparr-seed: no rootFolderPath given; the column is NOT NULL and a registered root is the only value the instance accepts.",
     );
   }
-  const profileId = qualityProfileId ?? (await firstQualityProfileId(api));
+  const qualityProfileId = await firstQualityProfileId(api);
+  await runSeeder(container, { qualityProfileId, rootFolderPath, ...rows });
+}
 
+/** Runs the seeder over one document and answers with the history rows it wrote. */
+async function runSeeder(container, document) {
   await container.copyFilesToContainer([
-    { source: ENTITY_SEEDER_SOURCE, target: ENTITY_SEEDER_TARGET },
+    { source: SEEDER_SOURCE, target: SEEDER_TARGET, mode: 0o644 },
   ]);
-  await container.exec(["chown", APP_USER, ENTITY_SEEDER_TARGET], { user: "root" });
 
   // As the app's own user, so the write-ahead and shared-memory files the seeder touches keep
   // belonging to the process that goes on using them.
-  const written = await container.exec(
-    [
-      "python3",
-      ENTITY_SEEDER_TARGET,
-      ...subject,
-      "--quality-profile-id",
-      String(profileId),
-      "--root-folder-path",
-      rootFolderPath,
-      "--monitored",
-      monitored ? "true" : "false",
-      ...(studioForeignId ? ["--studio-foreign-id", studioForeignId] : []),
-      ...(studioTitle ? ["--studio-title", studioTitle] : []),
-      ...(releaseDate ? ["--release-date", releaseDate] : []),
-      ...(visibility ? ["--visibility", visibility] : []),
-    ],
-    { user: APP_USER },
-  );
-  if (written.exitCode !== 0) {
-    throw new Error(
-      `whisparr-seed: the seeder exited ${written.exitCode} for ${subject.join(" ").slice(0, 300)}: ${written.output}`,
-    );
+  const result = await container.exec(["python3", SEEDER_TARGET, JSON.stringify(document)], {
+    user: WHISPARR_APP_USER,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(`whisparr-seed: the seeder exited ${result.exitCode}: ${result.output}`);
   }
+  return JSON.parse(result.output);
 }
 
 /**
@@ -235,25 +190,6 @@ async function firstQualityProfileId(api) {
     );
   }
   return value;
-}
-
-async function runSeeder(container, count, data, eventTypes, minutesAgo) {
-  const result = await container.exec(
-    [
-      "python3",
-      SEEDER_TARGET,
-      "--count",
-      String(count),
-      ...(data ? ["--data", JSON.stringify(data)] : []),
-      ...(eventTypes ? ["--event-types", JSON.stringify(eventTypes)] : []),
-      ...(minutesAgo ? ["--minutes-ago", String(minutesAgo)] : []),
-    ],
-    { user: APP_USER },
-  );
-  if (result.exitCode !== 0) {
-    throw new Error(`seedHistory: the seeder exited ${result.exitCode}: ${result.output}`);
-  }
-  return JSON.parse(result.output).rows;
 }
 
 /**

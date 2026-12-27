@@ -6,13 +6,7 @@
 // The proof is exact on-disk and DB state for every kind, never the panel's own banner.
 import { isolatedHarnessFixtures } from "@cove-extensions/e2e";
 import { seedImage, seedText } from "@cove-extensions/e2e/seed-media";
-import {
-  test as base,
-  expect,
-  seedVideo,
-  clientFor,
-  RENAMER_EXTENSION,
-} from "../lib/renamer-fixtures.mjs";
+import { test as base, expect, seedVideo, RENAMER_EXTENSION } from "../lib/renamer-fixtures.mjs";
 import { assertLandedAt, fileExists } from "../lib/rename-assertions.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 
@@ -36,15 +30,15 @@ async function assertUntouched({ api, container, route, id, path }) {
 test("one run honors a kind's own folder, an excluded kind and a kind on the default, and the buttons swap them for the next run", async ({
   page,
   isolatedHarness,
+  baseUrl,
+  api,
 }) => {
-  const baseUrl = isolatedHarness.baseUrl;
   const container = isolatedHarness.container;
-  const api = clientFor(isolatedHarness);
 
   const [video, image, text] = await Promise.all([
-    seedVideo({ container, baseUrl, destName: `kinds-a-${Date.now()}.mp4` }),
-    seedImage({ container, baseUrl, destName: `kinds-b-${Date.now()}.png` }),
-    seedText({ container, baseUrl, destName: `kinds-c-${Date.now()}.txt` }),
+    seedVideo(isolatedHarness, { destName: `kinds-a-${Date.now()}.mp4` }),
+    seedImage(isolatedHarness, { destName: `kinds-b-${Date.now()}.png` }),
+    seedText(isolatedHarness, { destName: `kinds-c-${Date.now()}.txt` }),
   ]);
   const original = {
     video: video.files[0].path,

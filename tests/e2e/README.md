@@ -97,7 +97,7 @@ each against its own isolated Cove instance. This is safe because:
   stored settings.
 - A test that uninstalls the extension, or that needs a state no test can put back, provisions a
   fresh, isolated instance **per test** through `isolatedHarnessFixtures` in `lib/fixtures.mjs`. That
-  also points `baseUrl` at the instance, so the `page` fixture opens it.
+  also points `baseUrl` and `api` at the instance, so the `page` fixture opens it.
 
 **Worker count is capped, not left at Playwright's CPU-based default, and CI gets fewer workers
 than local.** Each worker brings up its own Docker Compose stack and a real browser. Every stack a
@@ -124,9 +124,10 @@ next run from the same checkout joins them.
 ## Writing your first test
 
 [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e) is
-the add-a-suite guide, and the only one - it carries the folder to create. Start from [`tests/template.spec.mjs`](tests/template.spec.mjs);
-`extensions/Renamer/e2e/` is the reference implementation. What follows here is harness reference:
-what the fixtures give a test once the suite exists.
+the add-a-suite guide. It has the folder to create, a fixtures module with a first test, and the two
+catalog fields that register the suite. `extensions/ResearchAfterScan/e2e/` is a small real suite, and
+`extensions/Renamer/e2e/` a full one. What follows here is harness reference: what the fixtures give a
+test once the suite exists.
 
 The `extension` fixture option is filled by `resolveExtensionPaths(import.meta.url, …)`, which
 derives `repoRoot`/`publishDir`/`manifestPath` from the fixture file's own location - no
@@ -134,37 +135,14 @@ hand-rolled repo-root paths. The harness then assembles the package your extensi
 entry declares in its `artifacts` array and installs that, so a test runs against the same file set a
 release ships.
 
-```js
-// from e.g. extensions/<YourExtension>/e2e/tests/your-test.spec.mjs
-import { test, expect } from "@cove-extensions/e2e";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
-import { visit } from "@cove-extensions/e2e/visit";
-
-test.use({
-  extension: resolveExtensionPaths(import.meta.url, {
-    srcProject: "YourProject", // → src/YourProject/extension.json
-  }),
-});
-
-test("your extension does the thing", async ({ api, page, baseUrl }) => {
-  // api.get/post/put/delete talk straight to the running instance's REST API - no browser needed.
-  const { json } = await api.get("/api/extensions");
-
-  // page is a real Playwright page already navigated to the running instance's home page, past the
-  // first-run wizard (see "Signing in" below) - use it for anything needing the real UI.
-  const heading = page.getByRole("heading", { name: "Your Extension" });
-  await visit(page, `${baseUrl}/settings/your-extension`, heading, "the settings page");
-});
-```
-
 Open a page of the app with `visit()` from [`lib/visit.mjs`](lib/visit.mjs). It waits for an element that
 only the loaded page draws. It loads the page again only when Cove itself failed to load it or the
 machine's network changed during the load, so a page that stays blank fails the test.
 
 ### What the `extension` fixture option does
 
-Setting `test.use({ extension: {...} })` at the top of a test file makes every test in that file
-run against an instance with your extension already installed - see
+An extension's own fixtures module sets this option, which makes every test that imports it run against
+an instance with the extension already installed - see
 [`lib/install-extension.mjs`](lib/install-extension.mjs), which uploads the package to the running
 Cove through Cove's own install-from-ZIP route. Cove loads it without a restart, so a test of what
 the extension does when the host starts calls `harness.restart()` first. If a test file has no
@@ -273,7 +251,7 @@ Each file under `lib/` states its own contract. These are the facts that span mo
 
 - **The stack.** [`docker/docker-compose.yml`](docker/docker-compose.yml) starts the official
   `ghcr.io/yourcove/cove-app` image and a `pgvector/pgvector` Postgres container with ephemeral state,
-  on a free host port that Docker assigns (`COVE_E2E_PORT` overrides it). `startHarness()` in
+  on a free host port that Docker assigns. `startHarness()` in
   [`lib/harness.mjs`](lib/harness.mjs) drives it through
   [Testcontainers](https://node.testcontainers.org/) and returns the handle the fixtures use.
 - **The package.** [`lib/stage-extension.mjs`](lib/stage-extension.mjs) runs the same packer a release
@@ -281,13 +259,8 @@ Each file under `lib/` states its own contract. These are the facts that span mo
 - **Media.** Cove has no endpoint that creates a library item without a file, so
   [`lib/seed-media.mjs`](lib/seed-media.mjs) copies a small real file into the container and registers
   it through Cove's own API.
-- **Whisparr.** [`lib/whisparr-fixture.mjs`](lib/whisparr-fixture.mjs) starts a Whisparr v5 container
-  on the network of a running harness Cove. Call the handle's `stop()` before `harness.stop()`. The
-  image is declared in [`lib/whisparr-images.mjs`](lib/whisparr-images.mjs), pinned by digest because
-  v5 publishes no release channel. Catalogue rows and import history are written straight into the
-  app's own database by [`lib/whisparr-seed.mjs`](lib/whisparr-seed.mjs).
-  The container cannot reach Whisparr's public services. Pass `metadataUrl` to give it a local
-  metadata server, which an accepted add needs.
+- **Cove's jobs, videos and metadata servers.** [`lib/cove-api.mjs`](lib/cove-api.mjs) reads and sets
+  them through Cove's own API. A step that names nothing of an extension belongs there.
 - **Waiting.** A read can lag behind the write that answered `200`. Poll it with `pollUntil()` from
   [`lib/poll.mjs`](lib/poll.mjs) rather than adding a fixed `sleep()`.
 
@@ -298,17 +271,17 @@ only tier that exercises a shipped extension against a running host, so it cover
 can see. For how it sits against the C# tiers, see
 [`Renamer.Tests/README.md`](../../extensions/Renamer/src/Renamer.Tests/README.md).
 
-**Authentication is off by default, and a spec that needs it on provisions its own instance.** The
-worker-shared instances run `COVE__Auth__Enabled=false`, where every request resolves to a bypass
+**Authentication is off by default, and a spec file that needs it on says so.** The worker-shared
+instances run `COVE__Auth__Enabled=false`, where every request resolves to a bypass
 principal carrying wildcard permissions - so nothing about credentials or row-level authorization is
-falsifiable there. The flag is instance-global, hence a separate
-`startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })` in a worker-scoped fixture of the spec's own;
-`createRestrictedUser()` then mints the non-owner principal Cove's row-level filters actually apply
-to, which the owner's own token bypasses - pass its token to `createApiClient` to drive a spec as
-that user while the harness handle keeps the owner's. Renamer's `authorization-filters.spec.mjs` is the
-worked example of the instance setup, including the assertion that keeps such a spec from passing for
-the trivial reason that authentication was never on: the restricted principal must not hold the
-wildcard permission the bypass principal carries.
+falsifiable there. `test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } })` at the top of a spec file
+gives that file a worker and a Cove of its own with authentication on, and `harness`, `api`, `baseUrl`
+and `page` all address it. `harness.createRestrictedUser()` then mints the non-owner principal Cove's
+row-level filters actually apply to, which the owner's own token bypasses - pass its token to
+`createApiClient` to drive a spec as that user while `api` stays the owner's. Renamer's
+`authorization-filters.spec.mjs` is the worked example, including the assertion that keeps such a spec
+from passing for the trivial reason that authentication was never on: the restricted principal must
+not hold the wildcard permission the bypass principal carries.
 
 It does not (yet):
 

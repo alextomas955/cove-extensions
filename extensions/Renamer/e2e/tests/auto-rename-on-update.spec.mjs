@@ -5,7 +5,7 @@
 import { test, expect, seedVideo } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { VideoDetailPage } from "../lib/pages/video-detail-page.mjs";
-import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 import { assertRenamedTo } from "../lib/rename-assertions.mjs";
 
 test("enabling Auto-rename on update and editing a title through the UI renames the file automatically", async ({
@@ -23,7 +23,7 @@ test("enabling Auto-rename on update and editing a title through the UI renames 
   await settingsPage.setFilenameTemplate("$title");
   await settingsPage.save();
 
-  const video = await seedVideo({ container: harness.container, baseUrl });
+  const video = await seedVideo(harness);
   const originalPath = video.files[0].path;
 
   const title = "Auto Rename Test Title";

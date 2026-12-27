@@ -1,5 +1,6 @@
+import { hostJobEnd } from "@cove-extensions/e2e/cove-api";
+
 import {
-  endOf,
   expect,
   METADATA_SERVER,
   placeNewFile,
@@ -25,7 +26,7 @@ test(
 
     const runs = await scan(api);
     expect(runs).toHaveLength(1);
-    expect(await endOf(api, runs[0].id)).toMatchObject({
+    expect(await hostJobEnd(api, runs[0].id)).toMatchObject({
       status: "completed",
       summary: ONE_MATCHED,
     });
@@ -53,7 +54,10 @@ test("an older video is researched, and a title the user typed stays", async ({ 
 
   await useMetadataServers(api, [METADATA_SERVER]);
   const [run] = await scan(api);
-  expect(await endOf(api, run.id)).toMatchObject({ status: "completed", summary: ONE_MATCHED });
+  expect(await hostJobEnd(api, run.id)).toMatchObject({
+    status: "completed",
+    summary: ONE_MATCHED,
+  });
 
   expect(await videoAt(api, path)).toMatchObject({
     title: "My own title",
@@ -72,10 +76,13 @@ test("cancelling the run cancels Cove's Research job, and the next scan takes th
 
   const cancelled = await api.delete(`/api/jobs/${run.id}`);
   expect(cancelled.ok, cancelled.text).toBe(true);
-  expect((await endOf(api, run.id)).status).toBe("cancelled");
-  expect((await endOf(api, research.id)).status).toBe("cancelled");
+  expect((await hostJobEnd(api, run.id)).status).toBe("cancelled");
+  expect((await hostJobEnd(api, research.id)).status).toBe("cancelled");
 
   await useMetadataServers(api, [METADATA_SERVER]);
   const [next] = await scan(api);
-  expect(await endOf(api, next.id)).toMatchObject({ status: "completed", summary: ONE_MATCHED });
+  expect(await hostJobEnd(api, next.id)).toMatchObject({
+    status: "completed",
+    summary: ONE_MATCHED,
+  });
 });

@@ -4,11 +4,10 @@
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { expect } from "@cove-extensions/e2e";
-import { pollUntil } from "@cove-extensions/e2e/poll";
+import { hostJobEnd, videosIn } from "@cove-extensions/e2e/cove-api";
 
 import { ownFile, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
@@ -17,7 +16,7 @@ import {
   whisparrCaller,
 } from "../../lib/delivery-steps.mjs";
 import { importRefusals } from "../../lib/extension-state.mjs";
-import { hostJobs, runLibrary } from "../../lib/job-steps.mjs";
+import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   distinctMediaUnder,
   IGNORE_FILE,
@@ -122,12 +121,8 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   );
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text.slice(0, 300)}`).toBeLessThan(400);
-  const scanned = await pollUntil(
-    async () => (await hostJobs(api)).find((job) => job.id === scan.json.jobId)?.status,
-    (status) => ["completed", "failed", "cancelled"].includes(status),
-    { timeoutMs: SCAN_BUDGET_MS, intervalMs: 2_000, label: "Cove's own library scan to finish" },
-  );
-  expect(scanned).toBe("completed");
+  const scanned = await hostJobEnd(api, scan.json.jobId, { timeoutMs: SCAN_BUDGET_MS });
+  expect(scanned.status, JSON.stringify(scanned)).toBe("completed");
   expect(await videoIdsIn(api), "the scan found the names in the tree").toEqual(videoIds);
 
   // Whisparr reports back a file the run handed it, whose bytes the library already holds.

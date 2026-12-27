@@ -6,7 +6,7 @@
 // cheapest file that carries it. `ci.yml` selects them with `--grep @smoke` on its newest-GA leg.
 // It is a selection, never a tier: every one of these runs in the full suite too.
 import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
-import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { assertRenamedTo, assertRestoredTo, basename } from "../lib/rename-assertions.mjs";
 
@@ -36,7 +36,7 @@ test("every preset starts the name with the title when the item has no studio, d
   api,
 }) => {
   const destName = `preset-${Date.now()}.mp4`;
-  const video = await seedVideo({ container: harness.container, baseUrl, destName });
+  const video = await seedVideo(harness, { destName });
   expect((await api.put(`/api/videos/${video.id}`, { Title: "Only A Title" })).ok).toBe(true);
 
   const settingsPage = new RenamerSettingsPage(page, baseUrl);
@@ -102,7 +102,7 @@ test(
   "selecting a video and clicking Rename selected renames it on disk and in the DB; Undo restores it",
   { tag: "@smoke" },
   async ({ page, harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
-    const video = await seedVideo({ container: harness.container, baseUrl });
+    const video = await seedVideo(harness);
     const originalFilename = video.files[0].path.split("/").pop();
     const originalPath = video.files[0].path;
 

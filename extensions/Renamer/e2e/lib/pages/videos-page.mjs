@@ -1,5 +1,4 @@
-// Shared Page Object for Cove's /videos grid. The core is extension-agnostic; "Rename selected" is
-// Renamer's own affordance and lives here so a second extension can add its own beside it.
+// Page Object for Cove's /videos grid and the "Rename selected" control Renamer adds to it.
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 

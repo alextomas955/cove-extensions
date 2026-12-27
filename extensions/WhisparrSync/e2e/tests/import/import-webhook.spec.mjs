@@ -4,10 +4,10 @@
 // Whisparr runs here because a delivery names no root folder, and the extension reads the roots
 // from the instance that reported it.
 import { expect } from "@cove-extensions/e2e";
+import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE } from "../../lib/contract.mjs";
-import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,

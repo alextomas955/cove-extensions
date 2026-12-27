@@ -10,10 +10,6 @@ const repoRoot = join(__dirname, "..", "..");
 // install for the whole monorepo: a second install breaks Playwright's module singleton the moment
 // a test file imports a fixture module across the two, so an extension gets a project here rather
 // than an install of its own (see tests/e2e/README.md).
-//
-// This harness's own `tests/` directory is deliberately not a catalog entry. `template.spec.mjs`
-// there resolves extension paths self-relatively, so it addresses a real extension only once it has
-// been copied into one.
 const e2eProjects = readCatalog(repoRoot)
   .filter((entry) => entry.e2ePath)
   .map((entry) => ({ name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") }));

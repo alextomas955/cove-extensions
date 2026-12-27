@@ -18,7 +18,7 @@ import {
 
 /** @import { ApiClient } from "@cove-extensions/e2e" */
 
-export const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
+const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
   srcProject: "WhisparrSync",
 });
 

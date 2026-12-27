@@ -8,7 +8,9 @@ The shared end-to-end harness lives at [`tests/e2e/`](https://github.com/alextom
 npm-workspace package `@cove-extensions/e2e`. Every extension's suite imports it **by name**, never by
 a relative path. Adding a suite is two steps.
 
-Renamer is the reference implementation - copy its shape from
+For a small real suite, read
+[`extensions/ResearchAfterScan/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/extensions/ResearchAfterScan/e2e).
+For a full one, read
 [`extensions/Renamer/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/extensions/Renamer/e2e).
 
 ## Prerequisites
@@ -50,7 +52,7 @@ file's own location, so nothing hardcodes a distance to the repo root:
 ```js
 import { test as baseTest, expect } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
-// import any other helpers you need: '@cove-extensions/e2e/seed-media', '@cove-extensions/e2e/poll'
+// import any other helpers you need: '@cove-extensions/e2e/seed-media', '@cove-extensions/e2e/cove-api'
 
 export const YOUREXT_EXTENSION = resolveExtensionPaths(import.meta.url, {
   srcProject: "YourProject", // → src/YourProject/extension.json
@@ -63,10 +65,27 @@ export const test = baseTest.extend({
 export { expect };
 ```
 
-**`tests/*.spec.mjs`** - your actual tests. Start from
-[`tests/e2e/tests/template.spec.mjs`](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/tests/template.spec.mjs) (change its imports from
-`../lib/...` to `@cove-extensions/e2e` when you copy it out of the harness), or import your own
-`../lib/<yourext>-fixtures.mjs` for the pre-wired `test`.
+**`tests/<name>.spec.mjs`** - your tests. Import `test` from your own fixtures module, so your extension
+is installed before the first test runs:
+
+```js
+import { visit } from "@cove-extensions/e2e/visit";
+import { test, expect } from "../lib/<yourext>-fixtures.mjs";
+
+test("the settings page opens", { tag: "@smoke" }, async ({ api, page, baseUrl }) => {
+  // `api` calls the running Cove directly, with no browser.
+  const { json } = await api.get("/api/extensions");
+  expect(json.find((e) => e.id === "com.example.yourext")?.enabled).toBe(true);
+
+  // `page` is already past Cove's first-run setup.
+  const heading = page.getByRole("heading", { name: "Your Extension" });
+  await visit(page, `${baseUrl}/settings/your-extension`, heading, "the settings page");
+});
+```
+
+**`lib/images.mjs`** - only if the suite starts containers of its own. Its default export is the list of
+their images, which CI pulls before the suite runs. Start a stand-in for an outside service with
+`startNodeStub` from `@cove-extensions/e2e/stub-container`.
 
 ## Step 2 - Link the suite into the workspace
 

@@ -2,11 +2,11 @@
 // starts, so history from before the connection is never taken, and every pass imports what is at
 // or after its mark.
 import { expect } from "@cove-extensions/e2e";
+import { pathsOf, videoDetail, videoPathsIn, videosIn } from "@cove-extensions/e2e/cove-api";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { pathsOf, videoDetail, videoPathsIn, videosIn } from "../../lib/cove-videos.mjs";
 import { placeForDelivery } from "../../lib/delivery-steps.mjs";
 import {
   instanceSettings,

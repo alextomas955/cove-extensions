@@ -1,11 +1,11 @@
 // Brings a Whisparr container up beside an already-running harness Cove, on that instance's own
-// network. Nothing in the shared fixtures module imports this, so an extension with no Whisparr in it
-// pays neither the image pull nor the boot.
+// network.
 import { randomUUID } from "node:crypto";
 
+import { createApiClient } from "@cove-extensions/e2e";
 import { GenericContainer, Wait } from "testcontainers";
-import { createApiClient } from "./apiClient.mjs";
-import { APP_USER, WHISPARR_IMAGE } from "./whisparr-images.mjs";
+
+import { WHISPARR_APP_USER, WHISPARR_IMAGE } from "./whisparr-images.mjs";
 import { seedEntity, seedHistory, seedScenes } from "./whisparr-seed.mjs";
 
 const WHISPARR_PORT = 6969;
@@ -50,12 +50,6 @@ const FIXTURE_API_KEY = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
  */
 export const WHISPARR_DATA_MOUNT = "/data";
 
-/**
- * The user the app runs as, for a caller handing it a directory to write into. An import into a
- * directory this user cannot write reports success and attaches nothing.
- */
-export { APP_USER as WHISPARR_APP_USER } from "./whisparr-images.mjs";
-
 // One name per instance. The alias is scoped to the network, but every harness in a slot shares that
 // network, so a fixed name would answer for every instance on it.
 const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
@@ -67,9 +61,6 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * `network` is one of the started Cove container's own networks, read off it with
  * `harness.container.getNetworkNames()[0]`.
  *
- * `seedHistory` asks for an instance that already has an import past. Against an empty instance, "it
- * imported nothing" and "it did nothing" are the same observation.
- *
  * `rootFolder` declares the library root the instance reports. A path under it is accepted only when
  * the file is really present at a matching path inside a Cove library root, so a caller also places
  * one with `seed-media.mjs`'s `placeVideoUnregistered`.
@@ -77,13 +68,12 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * `metadataUrl` is the address Whisparr reads scenes from in place of its own service, with `{route}`
  * where the route goes. Without it the instance refuses every add.
  *
- * @param {{network: string, metadataUrl?: string, seedHistory?: boolean|{count?: number},
- *          rootFolder?: string, dataVolume?: string, dataMount?: string}} options
+ * @param {{network: string, metadataUrl?: string, rootFolder?: string, dataVolume?: string,
+ *          dataMount?: string}} options
  */
 export async function startWhisparr({
   network,
   metadataUrl,
-  seedHistory: history = false,
   rootFolder,
   dataVolume,
   dataMount = WHISPARR_DATA_MOUNT,
@@ -117,7 +107,6 @@ export async function startWhisparr({
     },
     /** The raw Testcontainers container, for helpers needing exec or copy directly. */
     container,
-    alias,
     apiKey: FIXTURE_API_KEY,
     api,
     /** What `seedHistory` last observed on this instance; undefined until something seeds it. */
@@ -127,11 +116,10 @@ export async function startWhisparr({
 
     /**
      * Gives the instance an import past, and records what it rendered for each event type it now
-     * holds, also reachable afterwards as `handle.history`.
+     * holds, reachable afterwards as `handle.history`.
      */
     async seedHistory(options = {}) {
       handle.history = await seedHistory({ container, api, ...options });
-      return handle.history;
     },
 
     /** {@link seedEntity} on this instance, under the root folder this start registered. */
@@ -144,6 +132,7 @@ export async function startWhisparr({
       return seedScenes({ container, api, rootFolderPath: handle.rootFolder, ...options });
     },
 
+    /** Before the harness's own `stop()`, which removes the volume this container can mount. */
     async stop() {
       await container.stop();
     },
@@ -154,9 +143,6 @@ export async function startWhisparr({
     await lockSceneSource(api);
     if (rootFolder) {
       handle.rootFolder = await registerRootFolder(container, api, rootFolder);
-    }
-    if (history) {
-      await handle.seedHistory(history === true ? {} : history);
     }
   } catch (cause) {
     await handle.stop().catch(() => {});
@@ -200,7 +186,7 @@ async function lockSceneSource(api) {
  */
 async function registerRootFolder(container, api, path) {
   await container.exec(["mkdir", "-p", path], { user: "root" });
-  await container.exec(["chown", APP_USER, path], { user: "root" });
+  await container.exec(["chown", WHISPARR_APP_USER, path], { user: "root" });
 
   const created = await api.post(ROOT_FOLDER_PATH, { path });
   if (!created.ok) {

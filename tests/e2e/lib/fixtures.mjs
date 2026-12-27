@@ -36,7 +36,7 @@ export function isolatedHarnessFixture(extension, env) {
       // the one that actually broke.
       const isolatedHarness = await startHarness({ env });
       try {
-        isolatedHarness.owner = await isolatedHarness.bootstrapOwner();
+        await isolatedHarness.bootstrapOwner();
         await isolatedHarness.installExtension(extension);
         await use(isolatedHarness);
       } finally {
@@ -51,17 +51,20 @@ export function isolatedHarnessFixture(extension, env) {
 }
 
 /**
- * The pair a spec usually wants: `isolatedHarness`, and `baseUrl` pointed at that instance.
+ * The set a spec usually wants: `isolatedHarness`, with `baseUrl` and `api` pointed at that instance.
  *
  * `baseUrl` is overridden so the `page` fixture opens and diagnoses this instance. Left on the worker
- * default, `page` would boot the worker's own instance just to navigate to it, and a failure would be
- * reported against a host the test never drove.
+ * default, either one would boot the worker's own instance, and the test would drive or report a host
+ * it did not mean.
  */
 export function isolatedHarnessFixtures(extension, env) {
   return {
     isolatedHarness: isolatedHarnessFixture(extension, env),
     baseUrl: async ({ isolatedHarness }, use) => {
       await use(isolatedHarness.baseUrl);
+    },
+    api: async ({ isolatedHarness }, use) => {
+      await use(isolatedHarness.api);
     },
   };
 }
@@ -72,6 +75,10 @@ export const test = base.extend({
   // fixture that installs it. The scope also keeps Playwright from putting two extensions' files in
   // one worker, since it reuses a worker only across files whose worker fixtures match.
   extension: [undefined, { scope: "worker", option: true }],
+
+  // Variables docker-compose.yml substitutes, such as `COVE_E2E_AUTH_ENABLED`, for the Cove this file's
+  // tests share. A file that sets it gets a worker, and so a Cove, of its own.
+  coveEnv: [undefined, { scope: "worker", option: true }],
 
   // Records the start of the budget a visit has to finish inside. Dependency-free so the
   // runner sets it up before the fixtures that boot containers.
@@ -84,10 +91,10 @@ export const test = base.extend({
   ],
 
   harness: [
-    async ({ extension }, use) => {
-      const harness = await startHarness();
+    async ({ extension, coveEnv }, use) => {
+      const harness = await startHarness({ env: coveEnv });
       try {
-        harness.owner = await harness.bootstrapOwner();
+        await harness.bootstrapOwner();
         // A spec that adds or removes an install takes `isolatedHarnessFixtures` and a container of its
         // own instead.
         if (extension) {
@@ -172,15 +179,8 @@ export const test = base.extend({
     expect(crashes, "the page raised an uncaught error or an extension crashed").toEqual([]);
   },
 
-  // `baseUrl` is depended on but not read. It is the fixture that installs the extension, so a
-  // client handed out ahead of it would address an instance without the extension.
-  api: async ({ harness, baseUrl: _baseUrl }, use) => {
-    await use(
-      createApiClient(
-        () => harness.baseUrl,
-        () => harness.token,
-      ),
-    );
+  api: async ({ harness }, use) => {
+    await use(harness.api);
   },
 });
 

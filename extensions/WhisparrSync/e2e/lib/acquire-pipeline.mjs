@@ -1,11 +1,11 @@
 // Wires an indexer and a download client into a running Whisparr, relaxes the gates that would refuse
 // a hermetic fixture, seeds the catalogue entry a grab lands on, and grabs a release for it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
 import { WHISPARR_ROOT } from "./contract.mjs";
 import { SCENE_SITE, startFakeIndexer } from "./fake-indexer.mjs";
 import { startQBittorrent } from "./qbittorrent-container.mjs";
+import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-instance.mjs";
 
 /** Posts a configuration built from the instance's own schema, filling the named fields. */

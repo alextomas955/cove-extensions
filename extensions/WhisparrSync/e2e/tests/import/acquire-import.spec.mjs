@@ -13,10 +13,9 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
-import { WHISPARR_APP_USER, WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { cleanupStack, registerWebhook, test } from "../../lib/connected-fixture.mjs";
@@ -26,8 +25,10 @@ import {
   COVE_SHARED,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/cove-videos.mjs";
+import { addCoveLibraryRoot } from "../../lib/cove-library-roots.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
+import { WHISPARR_DATA_MOUNT } from "../../lib/whisparr-fixture.mjs";
+import { WHISPARR_APP_USER } from "../../lib/whisparr-images.mjs";
 import { entryPath, ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 
 const SPEC_BUDGET_MS = 600_000;

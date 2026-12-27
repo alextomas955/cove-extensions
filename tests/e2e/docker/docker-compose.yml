@@ -51,7 +51,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${COVE_E2E_PORT:-0}:5073"
+      - "0:5073"
     environment:
       COVE__Postgres__Managed: "false"
       COVE__Postgres__ConnectionString: "Host=db-${COVE_E2E_STACK};Port=5432;Database=cove;Username=cove;Password=cove"
@@ -66,9 +66,8 @@ services:
       # Another container can write this one too. See `shared` under `volumes`.
       COVE__CovePaths__2__Path: /shared
       # Authentication is OFF by default, which is what every spec but the auth one runs against. A
-      # spec needing a real credential flow opts in with
-      # `startHarness({ env: { COVE_E2E_AUTH_ENABLED: 'true' } })`. The flip is instance-global, so it
-      # belongs to an isolated harness and never to a worker-shared one.
+      # spec file needing a real credential flow opts in with
+      # `test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } })`, which gives it a Cove of its own.
       COVE__Auth__Enabled: "${COVE_E2E_AUTH_ENABLED:-false}"
       # Read by the Whisparr Sync extension, not by Cove: how often its worker wakes. Empty keeps the
       # shipped period, and a longer one is ignored.
