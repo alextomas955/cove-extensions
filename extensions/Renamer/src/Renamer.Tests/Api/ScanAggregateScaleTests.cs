@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
@@ -62,9 +63,9 @@ public sealed class ScanAggregateScaleTests
 
         // Read the raw stored string: parsing is exactly what would hide growth, and the byte length
         // is what these cases bound.
-        string json = (await store.GetAsync(Renamer.LastScanSummaryKey))!;
+        string json = (await store.GetAsync(RunSummaryStore.ScanKey))!;
         var summary = JsonSerializer.Deserialize<ScanSummary>(
-            json, PreviewContracts.PreviewResponseJsonOptions)!;
+            json, JsonSerializerOptions.Web)!;
         return (json, summary, store);
     }
 

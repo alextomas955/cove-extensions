@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Extensions.Shared;
@@ -35,4 +36,32 @@ internal static class EntityAccessGuard
         IReadOnlyList<int> ids, CancellationToken ct)
         => EntityAuthorization.AllowedOnlyAsync(
             authz, caller, EntityKindOf(kind), permission, ids, ct);
+
+    // Walks one kind's ids a database page at a time and yields what the caller may act on. The cursor
+    // moves past the whole page, so no id is examined twice, and a page with no allowed id is skipped
+    // rather than ending the walk.
+    internal static async IAsyncEnumerable<IReadOnlyList<int>> AllowedPagesAsync(
+        RenamerFileKind kind,
+        Func<int, CancellationToken, Task<IReadOnlyList<int>>> loadPageAfter,
+        AllowedIds allowedIds,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        int after = 0;
+        while (true)
+        {
+            var page = await loadPageAfter(after, ct);
+            if (page.Count == 0)
+            {
+                yield break;
+            }
+
+            after = page[^1];
+
+            var allowed = await allowedIds(kind, page, ct);
+            if (allowed.Count > 0)
+            {
+                yield return allowed;
+            }
+        }
+    }
 }

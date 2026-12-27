@@ -1,10 +1,11 @@
 using System.Text.Json;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
-namespace Renamer.Tests.Planner;
+namespace Renamer.Tests.Jobs;
 
 public sealed class ScanPagingEquivalenceTests
 {
@@ -171,7 +172,7 @@ public sealed class ScanPagingEquivalenceTests
     // Compared as the serialized sequence, not field by field: a per-field loop would keep passing if a
     // field were added to the row and populated on only one of the two paths.
     private static string Wire(IEnumerable<ScanRow> rows)
-        => JsonSerializer.Serialize(rows.ToArray(), PreviewContracts.PreviewResponseJsonOptions);
+        => JsonSerializer.Serialize(rows.ToArray(), JsonSerializerOptions.Web);
 
     [Theory]
     [InlineData(1)]

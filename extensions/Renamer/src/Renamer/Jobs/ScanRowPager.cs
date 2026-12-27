@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-
 using Renamer.Contracts;
 using Renamer.Options;
+using Renamer.Planner;
 
-namespace Renamer.Planner;
+namespace Renamer.Jobs;
 
 // Serves one page of a whole-library dry run, planning only the entities that page needs.
 //

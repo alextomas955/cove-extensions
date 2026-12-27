@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -39,8 +40,8 @@ public sealed class LibraryRenameSummaryTests
 
     private static Task StoreAsync(FakeStore store, LibraryRenameSummary summary) =>
         store.SetAsync(
-            Renamer.LastLibraryRenameSummaryKey,
-            JsonSerializer.Serialize(summary, PreviewContracts.PreviewResponseJsonOptions));
+            RunSummaryStore.LibraryRenameKey,
+            JsonSerializer.Serialize(summary, JsonSerializerOptions.Web));
 
     private static async Task SeedThreeVideosAsync(DbContext db, TempDir dir)
     {
@@ -97,7 +98,7 @@ public sealed class LibraryRenameSummaryTests
         await SeedThreeVideosAsync(db, dir);
         var log = new CapturingLogger<Renamer>();
         var (ext, store) = await NewExtensionAsync(db, log);
-        store.Writing = key => key == Renamer.LastLibraryRenameSummaryKey
+        store.Writing = key => key == RunSummaryStore.LibraryRenameKey
             ? throw new InvalidOperationException("the summary write failed")
             : Task.CompletedTask;
 
@@ -142,7 +143,7 @@ public sealed class LibraryRenameSummaryTests
 
         Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
 
-        await store.SetAsync(Renamer.LastLibraryRenameSummaryKey, "{not json");
+        await store.SetAsync(RunSummaryStore.LibraryRenameKey, "{not json");
         Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
 
         await StoreAsync(store, new LibraryRenameSummary(99, RunId, OwnerKey, 0, []));

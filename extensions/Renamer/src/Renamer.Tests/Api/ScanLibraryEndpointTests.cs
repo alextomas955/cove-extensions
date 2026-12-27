@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Api;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
@@ -77,10 +78,10 @@ public sealed class ScanLibraryEndpointTests
             caller, [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio], null,
             RunFor(caller), progress, default);
 
-        var json = await store.GetAsync(Renamer.LastScanSummaryKey);
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
         Assert.False(string.IsNullOrEmpty(json));
 
-        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, PreviewContracts.PreviewResponseJsonOptions)!;
+        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, JsonSerializerOptions.Web)!;
 
         // Per kind, not flat - that split is what lets the readback drop a kind the caller cannot see.
         Assert.Equal(
@@ -130,8 +131,8 @@ public sealed class ScanLibraryEndpointTests
         // kinds the enqueue captured. A job that never asks about an image was never given the kind.
         Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
-        var json = await store.GetAsync(Renamer.LastScanSummaryKey);
-        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, PreviewContracts.PreviewResponseJsonOptions)!;
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
+        var summary = JsonSerializer.Deserialize<ScanSummary>(json!, JsonSerializerOptions.Web)!;
 
         var kind = Assert.Single(summary.Kinds);
         Assert.Equal(RenamerFileKind.Video, kind.Kind);
@@ -278,10 +279,10 @@ public sealed class ScanLibraryEndpointTests
     private static Task StoreSummaryAsAsync(
         FakeStore store, ScanRun run, params ScanKindSummary[] kinds)
         => store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 new ScanSummary(ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey, kinds),
-                PreviewContracts.PreviewResponseJsonOptions));
+                JsonSerializerOptions.Web));
 
     [Fact]
     public async Task ScanLibraryResultAsync_VideoOnlyCaller_ReturnsOnlyVideoFigures_NotImageOrAudio()
@@ -360,17 +361,17 @@ public sealed class ScanLibraryEndpointTests
     {
         var (ext, store) = await NewExtensionAsync();
 
-        await store.SetAsync(Renamer.LastScanSummaryKey, "{not json");
+        await store.SetAsync(RunSummaryStore.ScanKey, "{not json");
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(
             RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default)));
 
         await store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 new ScanSummary(
                     ScanSummary.CurrentSchemaVersion + 1, RunId,
                     JobOwner.FromPrincipal(Caller())?.Key, []),
-                PreviewContracts.PreviewResponseJsonOptions));
+                JsonSerializerOptions.Web));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(
             RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default)));
     }
@@ -385,12 +386,12 @@ public sealed class ScanLibraryEndpointTests
             new ScanSummary(
                 ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey,
                 [MakeKind(RenamerFileKind.Video, 3, RenamerStatus.Rename)]),
-            PreviewContracts.PreviewResponseJsonOptions);
-        await store.SetAsync(Renamer.LastScanSummaryKey, current);
+            JsonSerializerOptions.Web);
+        await store.SetAsync(RunSummaryStore.ScanKey, current);
         Assert.IsNotType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
 
         Assert.Contains("\"rename\"", current);
-        await store.SetAsync(Renamer.LastScanSummaryKey, current.Replace("\"rename\"", "\"renamer\""));
+        await store.SetAsync(RunSummaryStore.ScanKey, current.Replace("\"rename\"", "\"renamer\""));
 
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
     }

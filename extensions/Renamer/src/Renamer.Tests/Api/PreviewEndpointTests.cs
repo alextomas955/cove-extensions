@@ -67,7 +67,7 @@ public sealed class PreviewEndpointTests
 
         // The UI's confirm summary reads it.status === "rename" and it.fileId, so a numeric enum or a
         // PascalCase key reads as nothing to rename and the rename never fires.
-        var json = JsonSerializer.Serialize(response, PreviewContracts.PreviewResponseJsonOptions);
+        var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
         Assert.Contains("\"status\":\"rename\"", json);
         Assert.Contains("\"fileId\":", json);
         Assert.DoesNotContain("\"status\":0", json);
@@ -212,7 +212,7 @@ public sealed class PreviewEndpointTests
 
         // The UI matches on camelCase keys and camelCase enum strings, so a PascalCase key or a
         // numeric enum reads as nothing to do.
-        var json = JsonSerializer.Serialize(response, PreviewContracts.PreviewResponseJsonOptions);
+        var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
         Assert.Contains("\"items\":", json);
         Assert.Contains("\"summary\":", json);
         Assert.Contains("\"status\":\"move\"", json);
@@ -252,7 +252,7 @@ public sealed class PreviewEndpointTests
         // A skip does not act, so the blast radius counts nothing.
         Assert.Empty(response.Summary.VolumePairs);
 
-        var json = JsonSerializer.Serialize(response, PreviewContracts.PreviewResponseJsonOptions);
+        var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
         Assert.Contains("\"status\":\"skipExcluded\"", json);
 
         await AssertFileUnchangedAsync(db, fileId, before);

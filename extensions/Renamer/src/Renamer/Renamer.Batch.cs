@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
@@ -127,7 +126,7 @@ public sealed partial class Renamer
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
         => RunRenameChunksAsync(
             run,
-            AllowedPagesAsync(
+            EntityAccessGuard.AllowedPagesAsync(
                 run.Kind,
                 (after, token) => RunAsSystem.RunInSystemScopeAsync(
                     ScopeFactory,
@@ -137,34 +136,6 @@ public sealed partial class Renamer
                 ct),
             progress,
             ct);
-
-    // Walks one kind's ids a database page at a time and yields what the caller may act on. The cursor
-    // moves past the whole page, so no id is examined twice, and a page with no allowed id is skipped
-    // rather than ending the walk.
-    private static async IAsyncEnumerable<IReadOnlyList<int>> AllowedPagesAsync(
-        RenamerFileKind kind,
-        Func<int, CancellationToken, Task<IReadOnlyList<int>>> loadPageAfter,
-        AllowedIds allowedIds,
-        [EnumeratorCancellation] CancellationToken ct)
-    {
-        int after = 0;
-        while (true)
-        {
-            var page = await loadPageAfter(after, ct);
-            if (page.Count == 0)
-            {
-                yield break;
-            }
-
-            after = page[^1];
-
-            var allowed = await allowedIds(kind, page, ct);
-            if (allowed.Count > 0)
-            {
-                yield return allowed;
-            }
-        }
-    }
 
     private async Task<RunTally> RunRenameChunksAsync(
         RenameRun run,
@@ -179,7 +150,7 @@ public sealed partial class Renamer
         // pre-parsed source-path regex set, so the resolver never re-walks or re-compiles them per
         // entity. An invalid user regex is caught at this build step and skipped with a log, so it can
         // never throw mid-match.
-        var lookups = RouteLookups.From(run.Options, LogInvalidRouteRegex);
+        var lookups = RouteLookups.From(run.Options, _log);
 
         // The journal gets its own scope, and therefore its own DbContext, for the whole run: every
         // parallel worker of every chunk shares it because it mints each row's sequence number, and a

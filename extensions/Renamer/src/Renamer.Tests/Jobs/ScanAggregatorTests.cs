@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Planner;
 using static Renamer.Tests.TestSupport.VolumePaths;
 
-namespace Renamer.Tests.Planner;
+namespace Renamer.Tests.Jobs;
 
 public sealed class ScanAggregatorTests
 {
@@ -78,7 +79,7 @@ public sealed class ScanAggregatorTests
             }
 
             return JsonSerializer.Serialize(
-                aggregator.ToSummary("run", "user:1"), PreviewContracts.PreviewResponseJsonOptions);
+                aggregator.ToSummary("run", "user:1"), JsonSerializerOptions.Web);
         }
 
         string small = Summarize(10);

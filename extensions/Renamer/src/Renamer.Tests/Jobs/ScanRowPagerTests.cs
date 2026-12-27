@@ -1,9 +1,10 @@
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
-namespace Renamer.Tests.Planner;
+namespace Renamer.Tests.Jobs;
 
 public sealed class ScanRowPagerTests
 {

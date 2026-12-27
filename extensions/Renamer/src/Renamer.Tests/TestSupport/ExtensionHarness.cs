@@ -35,8 +35,12 @@ internal static class ExtensionHarness
         return (new RenamerHost(extension, provider), store);
     }
 
+    // The context names no provider, so it can be handed out but every read of it throws.
     private static IServiceCollection WithoutADatabase()
-        => new ServiceCollection().AddSingleton<IEventBus>(new CapturingEventBus()).AddExtensionScopes();
+        => new ServiceCollection()
+            .AddScoped(_ => new DbContext(new DbContextOptions<DbContext>()))
+            .AddSingleton<IEventBus>(new CapturingEventBus())
+            .AddExtensionScopes();
 
     private static async Task<(Renamer Extension, FakeStore Store)> WithSavedOptionsAsync(RenamerOptions options)
     {

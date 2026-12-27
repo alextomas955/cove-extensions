@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Microsoft.Extensions.Logging;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 

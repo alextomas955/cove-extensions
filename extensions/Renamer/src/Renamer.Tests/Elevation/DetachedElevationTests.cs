@@ -4,6 +4,7 @@ using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 

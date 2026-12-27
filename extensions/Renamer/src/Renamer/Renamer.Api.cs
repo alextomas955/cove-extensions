@@ -15,10 +15,10 @@ using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Engine;
 using Renamer.Execution;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using static Cove.Extensions.Shared.MinimalApiPermissions;
-using static Renamer.Contracts.PreviewContracts;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace Renamer;
@@ -58,13 +58,6 @@ public sealed partial class Renamer
     // Keys that only older versions wrote. The first held one scan row per file, and the other two held
     // the undo journal before it had its own tables.
     private static readonly string[] ObsoleteStoreKeys = ["last-scan-result", "revertlog", "journal-schema"];
-
-    // The fixed store key the whole-library scan's bounded aggregate lives under. One value, the
-    // latest scan's, carrying the run id and owner key the readback matches on.
-    internal const string LastScanSummaryKey = "last-scan-summary";
-
-    // The fixed store key the last whole-library rename's per-kind counts live under, on the same terms.
-    internal const string LastLibraryRenameSummaryKey = "last-library-rename-summary";
 
     // Upper bound on how many ids a single /preview or /renamer request may carry. Preview plans each
     // id on the request thread and /renamer fans the same ids into one job, so a caller-supplied array
@@ -214,8 +207,8 @@ public sealed partial class Renamer
                 "What an undo would act on, and whether it still can: a batch expires, and one already undone reports as consumed.");
 
         routes.MapPost(ScanLibraryRoute,
-            (ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs) =>
-                ScanLibraryEnqueue(body, principal, jobs))
+            (ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs, LibraryScanJob scan) =>
+                ScanLibraryEnqueue(body, principal, jobs, scan))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerScanLibrary")
             .WithSummary("Scan the whole library for planned renames")
@@ -223,8 +216,8 @@ public sealed partial class Renamer
                 "Enqueues the scan and returns the job to poll, along with the run id its totals are later read under. Rows are not read by run: they are paged from the settings the scan ran with.");
 
         routes.MapGet(LastScanRoute,
-            (string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
-                => ScanLibraryResultAsync(runId, principal, ct))
+            (string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
+                => ScanLibraryResultAsync(runId, principal, summaries, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerGetScanResult")
             .WithSummary("Read a finished scan's totals")
@@ -232,8 +225,8 @@ public sealed partial class Renamer
                 "Only the most recent run's figures are kept, so a run replaced by a later scan answers 404.");
 
         routes.MapPost(ScanRowsRoute,
-            (ScanRowsRequest? body, ICurrentPrincipalAccessor principal, CancellationToken ct)
-                => ScanRowsAsync(body, principal, ct))
+            (ScanRowsRequest? body, ICurrentPrincipalAccessor principal, ScanRowPager pager, CancellationToken ct)
+                => ScanRowsAsync(body, principal, pager, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerGetScanRows")
             .WithSummary("Read a page of a scan's planned renames")
@@ -241,8 +234,8 @@ public sealed partial class Renamer
                 "A POST because the cursor, the search and the settings the scan ran under travel in the body. A page carries the cursor the next one resumes from; a page without one ends the walk. A page may also stop on the server's per-request budget with the library only partly examined, which is not the same as having no more results.");
 
         routes.MapGet(LastLibraryRenameRoute,
-            (string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
-                => LibraryRenameResultAsync(runId, principal, ct))
+            (string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
+                => LibraryRenameResultAsync(runId, principal, summaries, ct))
             .RequireCovePermission(PermissionMode.Any, AnyReadPermissions)
             .WithName("RenamerGetLibraryRenameResult")
             .WithSummary("Read a finished library rename's counts")
@@ -513,7 +506,7 @@ public sealed partial class Renamer
 
         // The batch's own lookups and loader, so the preview plans exactly what a run would. The walk
         // follows the caller's id order; an id the load did not return contributes nothing.
-        var lookups = RouteLookups.From(options, LogInvalidRouteRegex);
+        var lookups = RouteLookups.From(options, _log);
         var loaded = await port.LoadEntitiesAsync(kind, req.EntityIds, ct);
         var byId = loaded.ToDictionary(e => e.EntityId);
 
@@ -675,7 +668,7 @@ public sealed partial class Renamer
     // captured with it: the aggregate covers only the entities this caller could read, so it is this
     // caller's to read back and nobody else's.
     internal Results<Accepted<ScanEnqueued>, ForbiddenProblem> ScanLibraryEnqueue(
-        ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs)
+        ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs, LibraryScanJob scan)
     {
         if (!HasAnyReadPermission(principal))
         {
@@ -692,7 +685,7 @@ public sealed partial class Renamer
         var jobId = jobs.Enqueue(
             OwnJobType("scan-library"),
             $"[{Name}] Scan library",
-            (coreProgress, ct) => RunScanLibraryJobAsync(
+            (coreProgress, ct) => scan.RunAsync(
                 caller, readableKinds, overrideOptions, run, new HostProgress(coreProgress), ct),
             exclusive: true);
 
@@ -720,72 +713,32 @@ public sealed partial class Renamer
         }
     }
 
-    // Reads back the latest run stored under key, or null when it is not runId or was not started by
-    // this caller. Only the latest run is kept, so a run that completed after the caller's reads as
-    // null rather than as the caller's own figures.
-    //
-    // The owner match is what keeps the figures honest. A run authorizes every candidate against the
-    // principal that started it, so the figures describe that principal's reach: two callers holding
-    // videos.read can still be granted different videos, and a kind filter alone cannot tell them apart.
-    //
-    // A blob that will not parse, or one stamped with an unrecognised schema version, reads as "no run
-    // yet", so a future shape change costs the user one more run and not a 500.
-    private async Task<T?> ReadRunSummaryAsync<T>(
-        string key, int schemaVersion, string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
-        where T : class, IRunSummary
-    {
-        var json = await Store.GetAsync(key, ct);
-        if (string.IsNullOrEmpty(json))
-        {
-            return null;
-        }
-
-        T? summary;
-        try
-        {
-            summary = JsonSerializer.Deserialize<T>(json, PreviewResponseJsonOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        return summary is not null
-            && summary.SchemaVersion == schemaVersion
-            && string.Equals(summary.RunId, runId, StringComparison.Ordinal)
-            && string.Equals(summary.OwnerKey, OwnerKeyOf(principal), StringComparison.Ordinal)
-                ? summary
-                : null;
-    }
-
     // Reads back one whole-library scan's counts, summed over the kinds the caller may read: a run of
     // the caller's own may still span kinds they have since lost.
-    internal async Task<Results<Ok<ScanSummaryView>, NotFound, ForbiddenProblem>> ScanLibraryResultAsync(
-        string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    internal static async Task<Results<Ok<ScanSummaryView>, NotFound, ForbiddenProblem>> ScanLibraryResultAsync(
+        string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
     {
         if (!HasAnyReadPermission(principal))
         {
             return new ForbiddenProblem();
         }
 
-        var summary = await ReadRunSummaryAsync<ScanSummary>(
-            LastScanSummaryKey, ScanSummary.CurrentSchemaVersion, runId, principal, ct);
+        var summary = await summaries.ReadScanAsync(runId, OwnerKeyOf(principal), ct);
         return summary is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(ScanSummaryView.From(summary, HeldKinds(principal, write: false)));
     }
 
     // Reads back one whole-library rename's counts, on the same terms as /last-scan.
-    internal async Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
-        string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    internal static async Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
+        string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
     {
         if (!HasAnyReadPermission(principal))
         {
             return new ForbiddenProblem();
         }
 
-        var summary = await ReadRunSummaryAsync<LibraryRenameSummary>(
-            LastLibraryRenameSummaryKey, LibraryRenameSummary.CurrentSchemaVersion, runId, principal, ct);
+        var summary = await summaries.ReadLibraryRenameAsync(runId, OwnerKeyOf(principal), ct);
         return summary is null
             ? TypedResults.NotFound()
             : TypedResults.Ok(LibraryRenameSummaryView.From(summary, HeldKinds(principal, write: false)));
@@ -798,7 +751,7 @@ public sealed partial class Renamer
     // falling back to the saved ones, so a caller sending the blob it sent to /scan-library sees rows
     // consistent with that scan without the scan storing them.
     internal async Task<Results<Ok<ScanRowsPage>, BadRequestProblem, ForbiddenProblem>> ScanRowsAsync(
-        ScanRowsRequest? body, ICurrentPrincipalAccessor principal, CancellationToken ct)
+        ScanRowsRequest? body, ICurrentPrincipalAccessor principal, ScanRowPager pager, CancellationToken ct)
     {
         if (!HasAnyReadPermission(principal))
         {
@@ -822,18 +775,13 @@ public sealed partial class Renamer
         }
 
         var options = TryParseOptionsOverride(body?.Options) ?? await StoredOptions.LoadAsync(ct);
-        var lookups = RouteLookups.From(options, LogInvalidRouteRegex);
-        // A kind turned off is dropped before the walk, exactly as RunScanCoreAsync drops it. Left in,
+        var lookups = RouteLookups.From(options, _log);
+        // A kind turned off is dropped before the walk, exactly as the scan drops it. Left in,
         // it would fill the table with library-many rows saying the kind is off while the counts beside
         // that table exclude it. A cursor minted while the kind was on resumes at the next kind.
         var kinds = RenamableKinds.All
             .Where(k => principal.Current!.Has(EntityAccessGuard.PermissionsFor(k).Read) && options.IsKindEnabled(k))
             .ToArray();
-
-        await using var scope = ScopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<DbContext>();
-        var port = new CoveRenamerDataPort(db, _coveConfig);
-        var pager = new ScanRowPager(new RenamerPlanner(port), port);
 
         var page = await pager.PageAsync(
             kinds, cursor, body?.Take ?? 0, new ScanRowFilter(body?.Query, bucket), options, lookups, ct);

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Renamer.Api;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -200,7 +201,7 @@ public sealed class EntityAuthorizationTests
         await ext.RunScanLibraryJobAsync(
             caller, [RenamerFileKind.Video], null, RunFor(caller), new FakeJobProgress(), default);
 
-        var json = await store.GetAsync(Renamer.LastScanSummaryKey);
+        var json = await store.GetAsync(RunSummaryStore.ScanKey);
         var summary = JsonSerializer.Deserialize<ScanSummary>(json!, EnumJson)!;
 
         var kind = Assert.Single(summary.Kinds);

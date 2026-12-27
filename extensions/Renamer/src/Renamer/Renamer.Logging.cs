@@ -83,21 +83,6 @@ public sealed partial class Renamer
     private partial void LogLibraryKind(RenamerFileKind kind, int count);
 
     [LoggerMessage(
-        EventId = 1050, Level = LogLevel.Information,
-        Message = "[Renamer] scan library: {Total} item(s) across {Kinds} kind(s) to plan")]
-    private partial void LogScanStarted(int total, int kinds);
-
-    [LoggerMessage(
-        EventId = 1051, Level = LogLevel.Debug,
-        Message = "[Renamer] scan library: planned {Done}/{Total} ({Kind} id={EntityId})")]
-    private partial void LogScanItemPlanned(int done, int total, RenamerFileKind kind, int entityId);
-
-    [LoggerMessage(
-        EventId = 1052, Level = LogLevel.Information,
-        Message = "[Renamer] scan library: complete: {Files} file(s) planned from {Total} item(s)")]
-    private partial void LogScanDone(int files, int total);
-
-    [LoggerMessage(
         EventId = 1053, Level = LogLevel.Warning,
         Message = "[Renamer] could not delete a value that an older version stored; the settings page may stay unreadable")]
     private partial void LogObsoleteValuePurgeFailed(Exception ex);
@@ -179,11 +164,6 @@ public sealed partial class Renamer
         EventId = 1022, Level = LogLevel.Error,
         Message = "[Renamer] auto-renamer failed for {Kind} id={EntityId}")]
     private partial void LogAutoRenamerError(Exception ex, RenamerFileKind kind, int entityId);
-
-    [LoggerMessage(
-        EventId = 1030, Level = LogLevel.Warning,
-        Message = "[Renamer] routing: skipped invalid source-path regex '{Pattern}': {Reason}")]
-    private partial void LogInvalidRouteRegex(string pattern, string reason);
 
     [LoggerMessage(
         EventId = 1075, Level = LogLevel.Warning,

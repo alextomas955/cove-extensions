@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.Logging;
+using Renamer.Jobs;
 using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests;
@@ -53,12 +54,12 @@ public sealed class InitializeAsyncTests
     public async Task InitializeAsync_LeavesAPreExistingScanSummaryUntouched()
     {
         var store = new FakeStore();
-        await store.SetAsync(Renamer.LastScanSummaryKey, "{\"schemaVersion\":1}");
+        await store.SetAsync(RunSummaryStore.ScanKey, "{\"schemaVersion\":1}");
         await store.SetAsync("last-scan-result", "[legacy]");
 
         await InitializeWithStoreAsync(store);
 
-        Assert.Equal("{\"schemaVersion\":1}", await store.GetAsync(Renamer.LastScanSummaryKey));
+        Assert.Equal("{\"schemaVersion\":1}", await store.GetAsync(RunSummaryStore.ScanKey));
         Assert.Null(await store.GetAsync("last-scan-result"));
     }
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Execution;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 
@@ -36,7 +37,17 @@ public sealed partial class Renamer : FullExtensionBase
         ArgumentNullException.ThrowIfNull(services);
         base.ConfigureServices(services, context);
 
+        // The host hands an extension its store through SetStore and registers it in no container.
+        services.AddSingleton(services => new OptionsStore(
+            Store, services.GetRequiredService<ILogger<OptionsStore>>()));
+        services.AddSingleton(_ => new RunSummaryStore(Store));
+
+        // A run outlives the request that starts it, so it opens its own scopes.
+        services.AddSingleton<LibraryScanJob>();
+
         services.AddScoped<IRenamerDataPort, CoveRenamerDataPort>();
+        services.AddScoped<RenamerPlanner>();
+        services.AddScoped<ScanRowPager>();
         services.AddScoped<CoveRevertJournal>();
         services.AddScoped<UndoReplayer>();
         services.AddScoped<UndoRun>();
@@ -260,6 +271,8 @@ public sealed partial class Renamer : FullExtensionBase
                 ex);
         }
     }
+
+    private RunSummaryStore RunSummaries => new(Store);
 
     private OptionsStore StoredOptions => new(Store, _log);
 

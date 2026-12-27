@@ -1,6 +1,7 @@
 using Renamer.Contracts;
+using Renamer.Planner;
 
-namespace Renamer.Planner;
+namespace Renamer.Jobs;
 
 // Folds a whole-library dry run one entity at a time into the bounded ScanSummary the scan persists.
 //

@@ -5,6 +5,7 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
@@ -94,10 +95,10 @@ public sealed class TransportSmokeTests
         var principals = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var store = new FakeStore();
         await store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 SeededScanSummary(JobOwner.FromPrincipal(principals.Current)?.Key),
-                PreviewContracts.PreviewResponseJsonOptions));
+                JsonSerializerOptions.Web));
 
         await using var host = await TransportHost.BootAsync(principals, store);
 

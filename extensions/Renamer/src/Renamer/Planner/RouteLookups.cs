@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using Microsoft.Extensions.Logging;
 using Renamer.Options;
 
 namespace Renamer.Planner;
@@ -23,11 +24,11 @@ public sealed record RouteLookups(
 {
     private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(100);
 
-    // A pattern that fails to parse is skipped and reported through onInvalidRegex, not the batch.
-    public static RouteLookups From(RenamerOptions o, Action<string, string> onInvalidRegex)
+    // A pattern that fails to parse is skipped and logged, and does not fail the batch.
+    public static RouteLookups From(RenamerOptions o, ILogger log)
     {
-        var (exact, regexRules) = Split(o.PathDestinations.Select(r => (r.Pattern, r.IsRegex, r.Dest)), onInvalidRegex);
-        var (excludeExact, excludeRegex) = Split(o.ExcludePaths.Select(r => (r.Pattern, r.IsRegex, true)), onInvalidRegex);
+        var (exact, regexRules) = Split(o.PathDestinations.Select(r => (r.Pattern, r.IsRegex, r.Dest)), log);
+        var (excludeExact, excludeRegex) = Split(o.ExcludePaths.Select(r => (r.Pattern, r.IsRegex, true)), log);
 
         return new RouteLookups(
             o.StudioDestinations,
@@ -42,7 +43,7 @@ public sealed record RouteLookups(
 
     // The first exact rule for a path wins, preserving user order.
     private static (Dictionary<string, T> Exact, List<(Regex Pattern, T Value)> Regexes) Split<T>(
-        IEnumerable<(string Pattern, bool IsRegex, T Value)> rules, Action<string, string> onInvalidRegex)
+        IEnumerable<(string Pattern, bool IsRegex, T Value)> rules, ILogger log)
     {
         var exact = new Dictionary<string, T>(DestinationResolver.SourcePathComparer);
         var regexes = new List<(Regex, T)>();
@@ -60,10 +61,19 @@ public sealed record RouteLookups(
             }
             catch (ArgumentException ex)
             {
-                onInvalidRegex(pattern, ex.Message);
+                RouteLookupsLog.InvalidRouteRegex(log, pattern, ex.Message);
             }
         }
 
         return (exact, regexes);
     }
+}
+
+// Apart from the record, because the generator declares its methods in classes only.
+internal static partial class RouteLookupsLog
+{
+    [LoggerMessage(
+        EventId = 1030, Level = LogLevel.Warning,
+        Message = "[Renamer] routing: skipped invalid source-path regex '{Pattern}': {Reason}")]
+    public static partial void InvalidRouteRegex(ILogger logger, string pattern, string reason);
 }

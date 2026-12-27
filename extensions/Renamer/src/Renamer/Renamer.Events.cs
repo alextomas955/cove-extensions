@@ -67,7 +67,7 @@ public sealed partial class Renamer
 
                 // A matched studio, tag or path rule relocates the edited item, exactly as a preview
                 // or a batch would. Only the edited entity is planned, so this moves nothing else.
-                var lookups = RouteLookups.From(options, LogInvalidRouteRegex);
+                var lookups = RouteLookups.From(options, _log);
                 var plan = await new RenamerPlanner(port).PlanAsync(kind, entityId, options, lookups, ct);
 
                 // Re-entrancy guard: nothing moves, so the executor is not touched, no save happens,

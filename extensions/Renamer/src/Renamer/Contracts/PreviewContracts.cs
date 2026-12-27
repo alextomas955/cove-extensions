@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Renamer.Planner;
 
 namespace Renamer.Contracts;
@@ -127,21 +126,6 @@ public sealed record LastBatchSummary(
     long WrittenAtUtcTicks,
     long ExpiresAtUtcTicks,
     bool Consumed);
-
-
-/// <summary>The wire-serialization home for Renamer's Cove-facing response DTOs.</summary>
-public static class PreviewContracts
-{
-    /// <summary>
-    /// The host's wire convention, for the places this extension serializes something itself.
-    /// </summary>
-    /// <remarks>
-    /// It carries no converter. Enum wire spelling comes from
-    /// <see cref="Cove.Extensions.Shared.CamelCaseStringEnumConverter"/> declared on each enum type,
-    /// and a converter here would outrank that one.
-    /// </remarks>
-    public static readonly JsonSerializerOptions PreviewResponseJsonOptions = new(JsonSerializerDefaults.Web);
-}
 
 /// <summary>The job id a caller polls after an enqueue route accepts the work.</summary>
 public sealed record JobEnqueued(string JobId);

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Planner;
 
@@ -169,7 +170,7 @@ public sealed class DestinationResolverTests
                 new PathDestinationRule { Pattern = "Media/Raw", Dest = new Destination { Root = "P:exact" } },
             ],
         };
-        var lk = RouteLookups.From(options, (_, _) => { });
+        var lk = RouteLookups.From(options, NullLogger.Instance);
 
         var r = DestinationResolver.Resolve(Entity(parentFolderPath: "media/raw"), options, lk);
 
