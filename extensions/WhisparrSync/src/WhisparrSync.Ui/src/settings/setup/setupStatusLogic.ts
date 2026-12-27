@@ -1,8 +1,6 @@
 /**
  * Pure rules for the setup card: which step a reading puts the person on and what each check says to
  * change.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type { SetupCheckItem } from "../../wire";
 import type { SetupState } from "../../common/lib/setupLogic";

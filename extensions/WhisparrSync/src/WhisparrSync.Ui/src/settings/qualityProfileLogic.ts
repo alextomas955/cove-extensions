@@ -1,8 +1,6 @@
 /**
  * Pure rules for the choice of the quality profile an add names in Whisparr: what its select offers
  * and what is said under it.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type { QualityProfileChoice, QualityProfilesView } from "../wire";
 import { INSTANCE_OFFERS_NO_QUALITY_PROFILE } from "../common/ui/copy";

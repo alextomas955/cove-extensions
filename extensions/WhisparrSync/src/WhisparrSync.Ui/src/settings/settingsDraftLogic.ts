@@ -1,9 +1,6 @@
 /**
  * Pure rules for the page's one settings draft: which of its fields differ from what is stored, the
  * sentence that names them, and the body one save sends.
- *
- * Relative imports only, so this module runs with no environment. The wire types arrive as
- * `import type`, which erases at runtime.
  */
 import type {
   KeyWriteSignal,

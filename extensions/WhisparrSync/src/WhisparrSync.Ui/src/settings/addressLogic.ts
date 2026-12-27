@@ -1,8 +1,6 @@
 /**
  * Pure rules for the two addresses of Whisparr: the one Cove calls and the web address a browser
  * opens.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type { WhisparrSyncSettingsView } from "../wire";
 import { fullAddressNeeded, CONNECT_WEB_ADDRESS } from "./settingsCopy";

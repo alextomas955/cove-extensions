@@ -1,8 +1,6 @@
 /**
  * Pure rules for the rename settings Cove turned off in Whisparr: which notice it owes the person
  * about them, and what came of the decision taken there.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type {
   RenamingAction,

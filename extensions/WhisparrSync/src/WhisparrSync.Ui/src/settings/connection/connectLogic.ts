@@ -1,8 +1,5 @@
 /**
  * Pure rules for the connect surface: why a test cannot be pressed, and what the last one says.
- *
- * Relative imports only, so this module runs with no environment. The wire types arrive as
- * `import type`, which erases at runtime.
  */
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";

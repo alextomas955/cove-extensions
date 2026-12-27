@@ -1,7 +1,5 @@
 /**
  * What the sync section's confirmation covers, and why its sync control cannot be pressed.
- *
- * Relative imports only, so this module runs with no environment.
  */
 import type { SyncPreviewView } from "../../wire";
 import {
