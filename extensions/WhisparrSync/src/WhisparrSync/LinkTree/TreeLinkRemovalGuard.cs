@@ -108,8 +108,9 @@ internal static class TreeLinkRemovalGuard
     /// </summary>
     /// <remarks>
     /// <paramref name="linkedNow"/> is the files with a link in the folder the scene is linked in now.
-    /// Three names are that link, this one and the library's own. With two, both paths can lead to one
-    /// folder, and the name would be the link itself.
+    /// Those two links are two names, so a file with no third one has no name in the library. The count
+    /// does not show that the two folders differ, because a file can have more links anywhere on its
+    /// drive. The caller passes no <paramref name="oldFolder"/> that is the folder in use.
     /// </remarks>
     internal static bool IsLeftBehind(
         string oldFolder, string namePath, ProbedLink? read, IReadOnlySet<FileIdentity> linkedNow)

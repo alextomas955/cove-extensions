@@ -50,6 +50,37 @@ public sealed class TreeLinkPortTests : IDisposable
     }
 
     [Fact]
+    public void AFolderIsToldFromAnotherAndFromOneThatIsNotThere()
+    {
+        Directory.CreateDirectory(At("one"));
+        Directory.CreateDirectory(At("other"));
+
+        var one = TreeLinkPort.IdentifyFolder(At("one"));
+
+        Assert.NotNull(one);
+        Assert.Equal(one, TreeLinkPort.IdentifyFolder(At("one")));
+        Assert.NotEqual(one, TreeLinkPort.IdentifyFolder(At("other")));
+        Assert.Null(TreeLinkPort.IdentifyFolder(At("absent")));
+    }
+
+    [Fact]
+    public void AFolderReachedThroughASymbolicLinkIsTheSameFolder()
+    {
+        Directory.CreateDirectory(At("one"));
+        try
+        {
+            Directory.CreateSymbolicLink(At("again"), At("one"));
+        }
+        catch (IOException)
+        {
+            Assert.Skip("the platform does not let this account make a symbolic link");
+        }
+
+        Assert.NotNull(TreeLinkPort.IdentifyFolder(At("one")));
+        Assert.Equal(TreeLinkPort.IdentifyFolder(At("one")), TreeLinkPort.IdentifyFolder(At("again")));
+    }
+
+    [Fact]
     public void AFileReportsOneNameUntilASecondIsMade()
     {
         var file = Place("scene.mp4");

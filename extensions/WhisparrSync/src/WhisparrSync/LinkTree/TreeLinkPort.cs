@@ -61,6 +61,9 @@ internal static partial class TreeLinkPort
     private const int ErrorNotSameDevice = 17;
     private const int ErrorAlreadyExists = 183;
 
+    // FILE_FLAG_BACKUP_SEMANTICS, without which Windows opens no folder.
+    private const uint BackupSemantics = 0x02000000;
+
     // struct stat as the C library on Linux lays it out. The volume and the file number lead on
     // every architecture; the number of names and the file mode swap places between them, and the
     // name count narrows to four bytes where it follows the mode. Reading a wrong name count is
@@ -90,6 +93,20 @@ internal static partial class TreeLinkPort
         try
         {
             return OperatingSystem.IsWindows() ? IdentifyOnWindows(path) : IdentifyOnUnix(path);
+        }
+        catch (Exception ex) when (Unreadable(ex))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Which folder is at <paramref name="path"/>, or null where that could not be read.</summary>
+    /// <remarks>Two paths to one folder, through a symbolic link or a second mount, answer the same.</remarks>
+    public static FileIdentity? IdentifyFolder(string path)
+    {
+        try
+        {
+            return (OperatingSystem.IsWindows() ? IdentifyFolderOnWindows(path) : IdentifyOnUnix(path))?.Identity;
         }
         catch (Exception ex) when (Unreadable(ex))
         {
@@ -390,6 +407,26 @@ internal static partial class TreeLinkPort
         using var handle = File.OpenHandle(
             path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
+        return ReadOnWindows(handle);
+    }
+
+    // File.OpenHandle refuses a folder.
+    private static ProbedLink? IdentifyFolderOnWindows(string path)
+    {
+        using var handle = CreateFile(
+            path,
+            access: 0,
+            FileShare.ReadWrite | FileShare.Delete,
+            IntPtr.Zero,
+            FileMode.Open,
+            BackupSemantics,
+            IntPtr.Zero);
+
+        return handle.IsInvalid ? null : ReadOnWindows(handle);
+    }
+
+    private static ProbedLink? ReadOnWindows(SafeFileHandle handle)
+    {
         if (!GetFileInformationByHandle(handle, out var information))
         {
             return null;
@@ -443,6 +480,17 @@ internal static partial class TreeLinkPort
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CreateHardLink(
         string newPath, string existingPath, IntPtr securityAttributes);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true,
+        StringMarshalling = StringMarshalling.Utf16)]
+    private static partial SafeFileHandle CreateFile(
+        string path,
+        uint access,
+        FileShare share,
+        IntPtr securityAttributes,
+        FileMode mode,
+        uint flags,
+        IntPtr template);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
