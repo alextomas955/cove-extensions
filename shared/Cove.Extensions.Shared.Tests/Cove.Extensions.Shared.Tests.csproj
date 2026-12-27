@@ -34,10 +34,4 @@
     <ProjectReference Include="..\Cove.Extensions.Shared\Cove.Extensions.Shared.csproj" />
     <ProjectReference Include="..\Cove.Extensions.Shared.Testing\Cove.Extensions.Shared.Testing.csproj" />
   </ItemGroup>
-
-  <!-- The principal fake needs only Cove.Core's auth types, which the published packages carry; its
-       sibling CoveContextFactory needs Cove.Data and stays out. -->
-  <ItemGroup>
-    <Compile Include="..\Cove.Extensions.Shared.Testing.Cove\FakePrincipalAccessor.cs" LinkBase="Shared" />
-  </ItemGroup>
 </Project>
