@@ -430,6 +430,39 @@ public sealed class UndoReplayerTests
         }
     }
 
+    [Fact]
+    public async Task EventPublishThrowsAfterTheUndoCommitted_TheFileStaysAtItsOldPath()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string folderPath = dir.Root.Replace('\\', '/');
+            var (_, videoId, fileA) =
+                await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
+            File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "A-bytes");
+
+            var journal = new CoveRevertJournal(db);
+            await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
+            await RenameAToBAsync(db, journal, videoId, fileA, folderPath);
+
+            var batch = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
+            Assert.NotNull(batch);
+            var bus = new CapturingEventBus { PublishThrow = new InvalidOperationException("bus is down") };
+            await new UndoReplayer(new CoveRenamerDataPort(db), bus).RevertAsync(batch);
+
+            var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
+            Assert.Equal("a.mkv", basename);
+            Assert.True(File.Exists(Path.Combine(dir.Root, "a.mkv")), "the file must be where its row says");
+            Assert.False(File.Exists(Path.Combine(dir.Root, "b.mkv")));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
     // The run every case here undoes: one journal batch holding each entity really renamed through
     // the planner and the executor, read back as an undo would be handed it. The forward half runs
     // the production path rather than a hand-built plan, so a row an undo acts on is a row a rename
