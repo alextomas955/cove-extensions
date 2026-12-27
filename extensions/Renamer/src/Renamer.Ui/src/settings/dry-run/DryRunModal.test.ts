@@ -107,26 +107,7 @@ function finalPage(rows: ScanRow[]): ScanRowsPage {
 }
 
 function summary(): ScanSummaryView {
-  return {
-    totalFiles: 5,
-    totalEntities: 5,
-    willChange: 5,
-    attention: 0,
-    noChange: 0,
-    statusCounts: [{ status: "rename", count: 5 }],
-    blastRadius: {
-      totalCount: 5,
-      sameVolumeCount: 5,
-      crossVolumeCount: 0,
-      crossVolumeBytes: 0,
-      volumePairs: [],
-      confirmLevel: "light",
-      inFlightPathOverflowCount: 0,
-    },
-    volumePairsTruncated: false,
-    completedAtUtcTicks: 0,
-    kinds: ["video"],
-  };
+  return { totalFiles: 5, statusCounts: [{ status: "rename", count: 5 }] };
 }
 
 function mountModal({ dirty = false }: { dirty?: boolean } = {}) {

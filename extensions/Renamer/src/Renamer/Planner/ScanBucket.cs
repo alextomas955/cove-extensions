@@ -1,6 +1,7 @@
 namespace Renamer.Planner;
 
-// The three groups a dry-run row falls into for filtering and for the summary's headline counts.
+// The three groups a planned file falls into. A dry run filters its rows by them, and a rename counts its
+// Attention files as skipped.
 public enum ScanBucketKind
 {
     WillChange,

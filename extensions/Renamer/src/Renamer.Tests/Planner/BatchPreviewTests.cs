@@ -11,14 +11,10 @@ public sealed class BatchPreviewTests
             TargetVolume: targetVolume);
 
     [Fact]
-    public void Empty_YieldsZeroCount_AndLightConfirm()
+    public void Empty_YieldsNoPairs_AndLightConfirm()
     {
         var summary = BatchPreview.Summarize([], new Dictionary<int, long>(), Budget, Mounts);
 
-        Assert.Equal(0, summary.TotalCount);
-        Assert.Equal(0, summary.SameVolumeCount);
-        Assert.Equal(0, summary.CrossVolumeCount);
-        Assert.Equal(0, summary.CrossVolumeBytes);
         Assert.Empty(summary.VolumePairs);
         Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
     }
@@ -35,7 +31,6 @@ public sealed class BatchPreviewTests
 
         var summary = BatchPreview.Summarize(items, new Dictionary<int, long>(), Budget, Mounts);
 
-        Assert.Equal(0, summary.TotalCount);
         Assert.Empty(summary.VolumePairs);
         Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
     }
@@ -53,10 +48,6 @@ public sealed class BatchPreviewTests
 
         var summary = BatchPreview.Summarize(items, sizes, Budget, Mounts);
 
-        Assert.Equal(3, summary.TotalCount);
-        Assert.Equal(3, summary.SameVolumeCount);
-        Assert.Equal(0, summary.CrossVolumeCount);
-        Assert.Equal(0, summary.CrossVolumeBytes);
         Assert.Empty(summary.VolumePairs);
         // Same-drive renames are cheap/reversible - never escalate beyond Light regardless of size.
         Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
@@ -75,11 +66,6 @@ public sealed class BatchPreviewTests
 
         var summary = BatchPreview.Summarize(items, sizes, Budget, Mounts);
 
-        Assert.Equal(3, summary.TotalCount);
-        Assert.Equal(0, summary.SameVolumeCount);
-        Assert.Equal(3, summary.CrossVolumeCount);
-        Assert.Equal(7L << 30, summary.CrossVolumeBytes);
-
         var cToD = Assert.Single(summary.VolumePairs, p => p.From == RootOf("C") && p.To == RootOf("D"));
         Assert.Equal(2, cToD.Count);
         Assert.Equal(3L << 30, cToD.Bytes);
@@ -90,7 +76,7 @@ public sealed class BatchPreviewTests
     }
 
     [Fact]
-    public void MixedBatch_ExcludesSameVolumeFromCrossSums()
+    public void MixedBatch_ExcludesSameVolumeFromThePairs()
     {
         var items = new[]
         {
@@ -101,11 +87,8 @@ public sealed class BatchPreviewTests
 
         var summary = BatchPreview.Summarize(items, sizes, Budget, Mounts);
 
-        Assert.Equal(2, summary.TotalCount);
-        Assert.Equal(1, summary.SameVolumeCount);
-        Assert.Equal(1, summary.CrossVolumeCount);
-        Assert.Equal(1L << 30, summary.CrossVolumeBytes);
         var pair = Assert.Single(summary.VolumePairs);
+        Assert.Equal(1, pair.Count);
         Assert.Equal(1L << 30, pair.Bytes);
     }
 

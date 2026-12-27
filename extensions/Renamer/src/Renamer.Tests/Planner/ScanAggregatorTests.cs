@@ -18,62 +18,13 @@ public sealed class ScanAggregatorTests
         return new(fileId, path, path, status, $"{fileId}.mkv", FolderOf(path), Reason: "seeded");
     }
 
-    // The over-cap fixtures need one distinct volume per pair, more than the 26 drive letters Windows has.
-    // A UNC path's root is its \\server\share pair, so a share per index yields unlimited distinct volume
-    // keys there; on Unix the same count comes from synthetic mount points.
-    private static string OnSynthVol(int index, string name) =>
-        OperatingSystem.IsWindows() ? $@"\\vt\v{index}\{name}" : $"/v{index}/{name}";
-
-    private static IReadOnlyCollection<string>? SynthMounts(int count) =>
-        OperatingSystem.IsWindows() ? null : [.. Enumerable.Range(0, count).Select(i => $"/v{i}")];
-
     private static RenamerPlan Plan(RenamerFileKind kind, int entityId, params RenamerPlanItem[] items) =>
         new(entityId, kind, items);
 
     [Fact]
-    public void Fold_EntityByEntity_MatchesWholeSetSummarize()
-    {
-        var items = new List<RenamerPlanItem>
-        {
-            Acting(1, OnVol("C", "one.mkv"), OnVol("D", "One.mkv")),
-            Acting(2, OnVol("C", "two.mkv"), OnVol("D", "Two.mkv")),
-            Acting(3, OnVol("C", "three.mkv"), OnVol("C", "Three.mkv")),
-            WithStatus(4, RenamerStatus.NoOp),
-            WithStatus(5, RenamerStatus.SkipGated),
-            Acting(6, OnVol("C", "six.mkv"), OnVol("D", NameForPathLength(Budget - PathOps.InFlightSuffixLength + 1))),
-        };
-        var sizes = new Dictionary<int, long> { [1] = 100, [2] = 250, [3] = 999, [6] = 40 };
-
-        // The two paths are compared against each other, which cannot show a count wrong on both of
-        // them. That is why the boundary cases below transcribe their expectations by hand instead.
-        var expected = BatchPreview.Summarize(items, sizes, Budget, Mounts);
-
-        var aggregator = new ScanAggregator(Budget, Mounts);
-        foreach (var item in items)
-        {
-            aggregator.Fold(RenamerFileKind.Video, Plan(RenamerFileKind.Video, item.FileId, item), sizes);
-        }
-
-        var actual = Assert.Single(aggregator.ToSummary("run", "user:1", 0L).Kinds).BlastRadius;
-
-        Assert.Equal(expected.TotalCount, actual.TotalCount);
-        Assert.Equal(expected.SameVolumeCount, actual.SameVolumeCount);
-        Assert.Equal(expected.CrossVolumeCount, actual.CrossVolumeCount);
-        Assert.Equal(expected.CrossVolumeBytes, actual.CrossVolumeBytes);
-        Assert.Equal(expected.ConfirmLevel, actual.ConfirmLevel);
-        Assert.Equal(1, expected.InFlightPathOverflowCount);
-        Assert.Equal(expected.InFlightPathOverflowCount, actual.InFlightPathOverflowCount);
-        // The pair list is compared order-insensitively: the aggregator orders by descending bytes so the
-        // volume-pair cap keeps the largest movers, while Summarize keeps GroupBy encounter order.
-        Assert.Equal(
-            expected.VolumePairs.OrderBy(p => p.From).ThenBy(p => p.To).ToList(),
-            actual.VolumePairs.OrderBy(p => p.From).ThenBy(p => p.To).ToList());
-    }
-
-    [Fact]
     public void ToSummary_StatusCountsSumToFileCount_AcrossEveryKindAndBucket()
     {
-        var aggregator = new ScanAggregator(Budget, Mounts);
+        var aggregator = new ScanAggregator();
         int fileId = 0;
         var statuses = Enum.GetValues<RenamerStatus>();
 
@@ -82,69 +33,33 @@ public sealed class ScanAggregatorTests
             foreach (var status in statuses)
             {
                 fileId++;
-                aggregator.Fold(kind, Plan(kind, fileId, WithStatus(fileId, status)), new Dictionary<int, long>());
+                aggregator.Fold(Plan(kind, fileId, WithStatus(fileId, status)));
             }
         }
 
-        var summary = aggregator.ToSummary("run", "user:1", 0L);
+        var summary = aggregator.ToSummary("run", "user:1");
 
         Assert.Equal(3, summary.Kinds.Count);
         foreach (var kind in summary.Kinds)
         {
-            Assert.Equal(statuses.Length, kind.Files);
-            Assert.Equal(kind.Files, kind.StatusCounts.Sum(c => c.Count));
-            Assert.Equal(statuses.Length, kind.Entities);
+            Assert.All(kind.StatusCounts, c => Assert.Equal(1, c.Count));
             Assert.Equal(statuses, kind.StatusCounts.Select(c => c.Status));
         }
 
-        Assert.Equal(statuses.Length * 3, summary.Kinds.Sum(k => k.Files));
+        Assert.Equal(statuses.Length * 3, aggregator.TotalFiles);
         Assert.Equal(ScanSummary.CurrentSchemaVersion, summary.SchemaVersion);
     }
 
     [Fact]
     public void ToSummary_KindWithNoEntities_IsAbsent_NotZeroFilled()
     {
-        var aggregator = new ScanAggregator(Budget, Mounts);
-        aggregator.Fold(
-            RenamerFileKind.Image, Plan(RenamerFileKind.Image, 1, WithStatus(1, RenamerStatus.NoOp)),
-            new Dictionary<int, long>());
+        var aggregator = new ScanAggregator();
+        aggregator.Fold(Plan(RenamerFileKind.Image, 1, WithStatus(1, RenamerStatus.NoOp)));
 
-        var summary = aggregator.ToSummary("run", "user:1", 0L);
+        var summary = aggregator.ToSummary("run", "user:1");
 
         Assert.Equal(RenamerFileKind.Image, Assert.Single(summary.Kinds).Kind);
         Assert.DoesNotContain(summary.Kinds, k => k.Kind == RenamerFileKind.Video);
-    }
-
-    [Fact]
-    public void ToSummary_MoreVolumePairsThanCap_TopsTheListButKeepsTheTotalsExact()
-    {
-        int overCap = ScanSummary.MaxVolumePairsPerKind + 7;
-
-        var aggregator = new ScanAggregator(Budget, SynthMounts(overCap + 1));
-        long expectedBytes = 0;
-        for (int i = 0; i < overCap; i++)
-        {
-            int fileId = i + 1;
-            long bytes = (i + 1) * 1000L;
-            expectedBytes += bytes;
-            aggregator.Fold(
-                RenamerFileKind.Video,
-                Plan(RenamerFileKind.Video, fileId,
-                    Acting(fileId, OnSynthVol(i, "a.mkv"), OnSynthVol(i + 1, "A.mkv"))),
-                new Dictionary<int, long> { [fileId] = bytes });
-        }
-
-        var kind = Assert.Single(aggregator.ToSummary("run", "user:1", 0L).Kinds);
-
-        Assert.True(kind.VolumePairsTruncated);
-        Assert.Equal(ScanSummary.MaxVolumePairsPerKind, kind.BlastRadius.VolumePairs.Count);
-        Assert.Equal(overCap, kind.BlastRadius.CrossVolumeCount);
-        Assert.Equal(overCap, kind.BlastRadius.TotalCount);
-        Assert.Equal(0, kind.BlastRadius.SameVolumeCount);
-        Assert.Equal(expectedBytes, kind.BlastRadius.CrossVolumeBytes);
-        // Largest movers survive the cap: the smallest seeded pair (1000 bytes) is dropped.
-        Assert.DoesNotContain(kind.BlastRadius.VolumePairs, p => p.Bytes == 1000L);
-        Assert.Contains(kind.BlastRadius.VolumePairs, p => p.Bytes == overCap * 1000L);
     }
 
     [Fact]
@@ -155,17 +70,15 @@ public sealed class ScanAggregatorTests
         // the digits of the counts.
         static string Summarize(int entities)
         {
-            var aggregator = new ScanAggregator(Budget, Mounts);
+            var aggregator = new ScanAggregator();
             for (int i = 1; i <= entities; i++)
             {
                 aggregator.Fold(
-                    RenamerFileKind.Video,
-                    Plan(RenamerFileKind.Video, i, Acting(i, OnVol("C", "a.mkv"), OnVol("D", "A.mkv"))),
-                    new Dictionary<int, long> { [i] = 10L });
+                    Plan(RenamerFileKind.Video, i, Acting(i, OnVol("C", "a.mkv"), OnVol("D", "A.mkv"))));
             }
 
             return JsonSerializer.Serialize(
-                aggregator.ToSummary("run", "user:1", 0L), PreviewContracts.PreviewResponseJsonOptions);
+                aggregator.ToSummary("run", "user:1"), PreviewContracts.PreviewResponseJsonOptions);
         }
 
         string small = Summarize(10);
@@ -173,70 +86,5 @@ public sealed class ScanAggregatorTests
 
         Assert.True(large.Length - small.Length < 32,
             $"aggregate grew by {large.Length - small.Length} bytes over 3 orders of magnitude more entities");
-    }
-
-    [Fact]
-    public void Fold_CountsAnOverflow_OnlyForTheCrossVolumeItemPastTheBoundary()
-    {
-        // The longest final path whose cross-volume copy still fits, because the copy is minted
-        // PathOps.InFlightSuffixLength characters longer beside the destination before being
-        // promoted. A same-volume move mints no temporary name at all, so it has no boundary.
-        int longestThatFits = Budget - PathOps.InFlightSuffixLength;
-        string fitsName = NameForPathLength(longestThatFits);
-        string overName = NameForPathLength(longestThatFits + 1);
-
-        // The lengths the three cases claim to have. A slip in the path arithmetic fails here rather than
-        // silently moving every item to the same side of the boundary and leaving a count of 0 to pass.
-        Assert.Equal(longestThatFits, OnVol("D", fitsName).Length);
-        Assert.Equal(longestThatFits + 1, OnVol("D", overName).Length);
-        Assert.Equal(OnVol("D", overName).Length, OnVol("C", overName).Length);
-
-        var aggregator = new ScanAggregator(Budget, Mounts);
-        aggregator.Fold(
-            RenamerFileKind.Video,
-            Plan(RenamerFileKind.Video, 1, Acting(1, OnVol("C", "a.mkv"), OnVol("D", fitsName))),
-            new Dictionary<int, long>());
-        aggregator.Fold(
-            RenamerFileKind.Video,
-            Plan(RenamerFileKind.Video, 2, Acting(2, OnVol("C", "b.mkv"), OnVol("D", overName))),
-            new Dictionary<int, long>());
-        aggregator.Fold(
-            RenamerFileKind.Video,
-            Plan(RenamerFileKind.Video, 3, Acting(3, OnVol("C", "c.mkv"), OnVol("C", overName))),
-            new Dictionary<int, long>());
-
-        var blastRadius = Assert.Single(aggregator.ToSummary("run", "user:1", 0L).Kinds).BlastRadius;
-
-        // Asserting all three distinguishes a working counter from one that counts every
-        // cross-volume item, or every item.
-        Assert.Equal(1, blastRadius.InFlightPathOverflowCount);
-        Assert.Equal(2, blastRadius.CrossVolumeCount);
-        Assert.Equal(3, blastRadius.TotalCount);
-    }
-
-    [Fact]
-    public void Fold_CountsOverflowsPerKind()
-    {
-        string overName = NameForPathLength(Budget - PathOps.InFlightSuffixLength + 1);
-        string fitsName = NameForPathLength(Budget - PathOps.InFlightSuffixLength);
-
-        var aggregator = new ScanAggregator(Budget, Mounts);
-        void FoldOne(RenamerFileKind kind, int fileId, string name) => aggregator.Fold(
-            kind,
-            Plan(kind, fileId, Acting(fileId, OnVol("C", $"{fileId}.mkv"), OnVol("D", name))),
-            new Dictionary<int, long>());
-
-        FoldOne(RenamerFileKind.Video, 1, overName);
-        FoldOne(RenamerFileKind.Image, 2, overName);
-        FoldOne(RenamerFileKind.Image, 3, overName);
-        FoldOne(RenamerFileKind.Audio, 4, fitsName);
-
-        var summary = aggregator.ToSummary("run", "user:1", 0L);
-        int PerKind(RenamerFileKind kind) => summary.Kinds
-            .Single(k => k.Kind == kind).BlastRadius.InFlightPathOverflowCount;
-
-        Assert.Equal(1, PerKind(RenamerFileKind.Video));
-        Assert.Equal(2, PerKind(RenamerFileKind.Image));
-        Assert.Equal(0, PerKind(RenamerFileKind.Audio));
     }
 }

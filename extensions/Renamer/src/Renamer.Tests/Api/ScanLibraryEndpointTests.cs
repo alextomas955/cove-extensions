@@ -109,9 +109,7 @@ public sealed class ScanLibraryEndpointTests
             Assert.Equal(
                 [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
                 summary.Kinds.Select(k => k.Kind).ToHashSet());
-            Assert.Equal(4, summary.Kinds.Sum(k => k.Files));
-            Assert.Equal(4, summary.Kinds.Sum(k => k.Entities));
-            Assert.All(summary.Kinds, k => Assert.Equal(k.Files, k.StatusCounts.Sum(c => c.Count)));
+            Assert.Equal(4, summary.Kinds.Sum(k => k.StatusCounts.Sum(c => c.Count)));
 
             var principal = FakePrincipalAccessor.WithPermissions(
                 Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead);
@@ -165,7 +163,7 @@ public sealed class ScanLibraryEndpointTests
 
             var kind = Assert.Single(summary.Kinds);
             Assert.Equal(RenamerFileKind.Video, kind.Kind);
-            Assert.Equal(1, kind.Files);
+            Assert.Equal(1, kind.StatusCounts.Sum(c => c.Count));
 
             var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
             var page = await ReadRowsAsync(ext, principal);
@@ -204,8 +202,7 @@ public sealed class ScanLibraryEndpointTests
 
             var summary = await ReadSummaryAsync(ext, principal, EnqueuedRunId(accepted));
             Assert.Equal(1, summary.TotalFiles);
-            Assert.Equal(1, summary.NoChange);
-            Assert.Equal(0, summary.WillChange);
+            Assert.Equal(1, CountOf(summary, RenamerStatus.NoOp));
         }
         finally
         {
@@ -241,7 +238,7 @@ public sealed class ScanLibraryEndpointTests
 
             var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
             var summary = await ReadSummaryAsync(ext, principal);
-            Assert.Equal(1, summary.WillChange);
+            Assert.Equal(1, CountOf(summary, RenamerStatus.Rename));
 
             // The page plans with the options the caller sends, so passing the same override reproduces
             // the scanned name: the literal prefix proves the unsaved options were previewed, not "$title".
@@ -313,6 +310,9 @@ public sealed class ScanLibraryEndpointTests
         return Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!;
     }
 
+    private static int CountOf(ScanSummaryView view, RenamerStatus status) =>
+        Assert.Single(view.StatusCounts, c => c.Status == status).Count;
+
     // The run id the enqueue minted, which is the only handle its caller has on the figures.
     private static string EnqueuedRunId(IResult accepted) =>
         Assert.IsType<ScanEnqueued>(
@@ -329,12 +329,8 @@ public sealed class ScanLibraryEndpointTests
     // A one-kind aggregate whose per-status counts are the only thing the readback merges.
     private static ScanKindSummary MakeKind(
         RenamerFileKind kind, int files, RenamerStatus status) =>
-        new(kind, Entities: files, Files: files,
-            StatusCounts: [.. Enum.GetValues<RenamerStatus>()
-                .Select(s => new ScanStatusCount(s, s == status ? files : 0))],
-            BlastRadius: new PreviewSummary(
-                files, files, 0, 0, [], ConfirmLevel.Light, InFlightPathOverflowCount: 0),
-            VolumePairsTruncated: false);
+        new(kind, [.. Enum.GetValues<RenamerStatus>()
+            .Select(s => new ScanStatusCount(s, s == status ? files : 0))]);
 
     // Stores an aggregate as the run these tests read back, owned by the principal they read it as.
     private static Task StoreSummaryAsync(
@@ -346,9 +342,7 @@ public sealed class ScanLibraryEndpointTests
         => store.SetAsync(
             Renamer.LastScanSummaryKey,
             JsonSerializer.Serialize(
-                new ScanSummary(
-                    ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey,
-                    42L, kinds),
+                new ScanSummary(ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey, kinds),
                 PreviewContracts.PreviewResponseJsonOptions));
 
     [Fact]
@@ -362,30 +356,27 @@ public sealed class ScanLibraryEndpointTests
 
         var view = await ReadSummaryAsync(ext, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        Assert.Equal([RenamerFileKind.Video], view.Kinds);
         Assert.Equal(3, view.TotalFiles);
-        Assert.Equal(3, view.WillChange);
-        Assert.Equal(0, view.NoChange);
+        Assert.Equal(3, CountOf(view, RenamerStatus.Rename));
+        Assert.Equal(0, CountOf(view, RenamerStatus.NoOp));
     }
 
     [Fact]
-    public async Task ScanLibraryResultAsync_AllKindReader_SeesEveryKindsFigures_MergedIntoBuckets()
+    public async Task ScanLibraryResultAsync_AllKindReader_SeesEveryKindsFigures_Summed()
     {
         var (ext, store) = await NewExtensionAsync();
         await StoreSummaryAsync(store,
             MakeKind(RenamerFileKind.Video, 3, RenamerStatus.Rename),
             MakeKind(RenamerFileKind.Image, 5, RenamerStatus.SkipGated),
-            MakeKind(RenamerFileKind.Audio, 7, RenamerStatus.NoOp));
+            MakeKind(RenamerFileKind.Audio, 7, RenamerStatus.Rename));
 
         var view = await ReadSummaryAsync(ext, FakePrincipalAccessor.WithPermissions(
             Permissions.VideosRead, Permissions.ImagesRead, Permissions.AudiosRead));
 
         Assert.Equal(15, view.TotalFiles);
-        Assert.Equal(3, view.WillChange);
-        Assert.Equal(5, view.Attention);
-        Assert.Equal(7, view.NoChange);
-        Assert.Equal(view.TotalFiles, view.StatusCounts.Sum(c => c.Count));
-        Assert.Equal(42L, view.CompletedAtUtcTicks);
+        Assert.Equal(10, CountOf(view, RenamerStatus.Rename));
+        Assert.Equal(5, CountOf(view, RenamerStatus.SkipGated));
+        Assert.Equal(Enum.GetValues<RenamerStatus>(), view.StatusCounts.Select(c => c.Status));
     }
 
     [Fact]
@@ -440,7 +431,7 @@ public sealed class ScanLibraryEndpointTests
             JsonSerializer.Serialize(
                 new ScanSummary(
                     ScanSummary.CurrentSchemaVersion + 1, RunId,
-                    JobOwner.FromPrincipal(Caller())?.Key, 0L, []),
+                    JobOwner.FromPrincipal(Caller())?.Key, []),
                 PreviewContracts.PreviewResponseJsonOptions));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(
             RunId, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), default)));
@@ -454,7 +445,7 @@ public sealed class ScanLibraryEndpointTests
         var run = RunFor(Caller());
         string current = JsonSerializer.Serialize(
             new ScanSummary(
-                ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey, 42L,
+                ScanSummary.CurrentSchemaVersion, run.RunId, run.OwnerKey,
                 [MakeKind(RenamerFileKind.Video, 3, RenamerStatus.Rename)]),
             PreviewContracts.PreviewResponseJsonOptions);
         await store.SetAsync(Renamer.LastScanSummaryKey, current);
@@ -519,8 +510,6 @@ public sealed class ScanLibraryEndpointTests
             var view = await ReadSummaryAsync(ext, principal);
 
             Assert.Equal(1, view.TotalFiles);
-            Assert.Equal(1, view.TotalEntities);
-            Assert.Equal([RenamerFileKind.Video], view.Kinds);
             Assert.Equal(view.TotalFiles, view.StatusCounts.Sum(c => c.Count));
 
             var row = Assert.Single((await ReadRowsAsync(ext, principal)).Rows);

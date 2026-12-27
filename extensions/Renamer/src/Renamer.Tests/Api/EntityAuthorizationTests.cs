@@ -47,8 +47,8 @@ public sealed class EntityAuthorizationTests
         return accessor;
     }
 
-    private static int EntitiesIn(IResult result) =>
-        Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!.TotalEntities;
+    private static int FilesIn(IResult result) =>
+        Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!.TotalFiles;
 
     [Fact]
     public async Task RenamerEnqueue_OneUnwritableId_Returns403_AndEnqueuesNothing()
@@ -214,7 +214,7 @@ public sealed class EntityAuthorizationTests
         var summary = JsonSerializer.Deserialize<ScanSummary>(json!, EnumJson)!;
 
         var kind = Assert.Single(summary.Kinds);
-        Assert.Equal(1, kind.Entities);
+        Assert.Equal(1, kind.StatusCounts.Sum(c => c.Count));
 
         Assert.NotEmpty(library.Authorization.Asked);
         Assert.All(
@@ -239,7 +239,7 @@ public sealed class EntityAuthorizationTests
         await ext.RunScanLibraryJobAsync(
             wide, [RenamerFileKind.Video], null, RunFor(wide), new FakeJobProgress(), default);
 
-        Assert.Equal(2, EntitiesIn(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
+        Assert.Equal(2, FilesIn(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
 
         // The same run id scanned by the narrower caller reaches one video, not two, and overwrites the
@@ -249,7 +249,7 @@ public sealed class EntityAuthorizationTests
             narrow.Current, [RenamerFileKind.Video], null, RunFor(narrow.Current), new FakeJobProgress(),
             default);
 
-        Assert.Equal(1, EntitiesIn(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
+        Assert.Equal(1, FilesIn(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
     }
 }

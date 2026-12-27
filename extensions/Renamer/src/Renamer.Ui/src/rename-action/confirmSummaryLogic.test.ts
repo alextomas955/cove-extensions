@@ -24,10 +24,6 @@ const RENAME_ITEM: PreviewItemView = {
 
 function summary(overrides: Partial<PreviewSummary> = {}): PreviewSummary {
   return {
-    totalCount: 1,
-    sameVolumeCount: 1,
-    crossVolumeCount: 0,
-    crossVolumeBytes: 0,
     volumePairs: [],
     confirmLevel: "light",
     inFlightPathOverflowCount: 0,
@@ -51,9 +47,6 @@ for (const { bytes, reads } of SIZE_CASES) {
     const { text } = buildConfirmSummary(
       [RENAME_ITEM],
       summary({
-        crossVolumeCount: 1,
-        sameVolumeCount: 0,
-        crossVolumeBytes: bytes,
         volumePairs: [{ from: "D:", to: "E:", count: 1, bytes }],
         confirmLevel: "standard",
       }),
@@ -143,7 +136,7 @@ for (const status of PLANNER_SKIP_STATUSES) {
   test(`a selection skipped entirely by ${status} says so before the user approves`, () => {
     const { text, willRenameCount } = buildConfirmSummary(
       [skipped(status), skipped(status), skipped(status)],
-      summary({ totalCount: 3 }),
+      summary(),
     );
 
     assert.equal(willRenameCount, 0);
@@ -155,10 +148,7 @@ for (const status of PLANNER_SKIP_STATUSES) {
 
 test("every planner skip status is inside the headline count, mixed with a rename", () => {
   const items = [RENAME_ITEM, ...PLANNER_SKIP_STATUSES.map((s) => skipped(s))];
-  const { text, willRenameCount } = buildConfirmSummary(
-    items,
-    summary({ totalCount: items.length }),
-  );
+  const { text, willRenameCount } = buildConfirmSummary(items, summary());
 
   assert.equal(willRenameCount, 1);
   // One skip per planner status. A tally that omits any of them reads lower than this.
@@ -171,7 +161,7 @@ test("a status this bundle does not know is counted rather than dropped", () => 
   // operation against must still contain it.
   const { text } = buildConfirmSummary(
     [RENAME_ITEM, skipped("skipSomethingNewTheServerGrew")],
-    summary({ totalCount: 2 }),
+    summary(),
   );
 
   assert.match(text, /⚠ 1 skipped/);
@@ -180,7 +170,7 @@ test("a status this bundle does not know is counted rather than dropped", () => 
 test("a single-kind skip still collapses to the compact reason form", () => {
   const { text } = buildConfirmSummary(
     [RENAME_ITEM, skipped("skipExcluded"), skipped("skipExcluded")],
-    summary({ totalCount: 3 }),
+    summary(),
   );
 
   assert.match(text, /⚠ 2 skipped \(excluded by a rule\)\./);
@@ -192,12 +182,12 @@ test.each([
   ["skipNotOrganized", "not organized"],
   ["skipKindOff", "this kind is excluded in Renamer's settings"],
 ])("%s names its own cause, alone and beside another", (status, reason) => {
-  const alone = buildConfirmSummary([skipped(status), skipped(status)], summary({ totalCount: 2 }));
+  const alone = buildConfirmSummary([skipped(status), skipped(status)], summary());
   assert.ok(alone.text.includes(`⚠ 2 skipped (${reason}).`), alone.text);
 
   const mixed = buildConfirmSummary(
     [skipped(status), skipped(status), skipped("skipTooLong")],
-    summary({ totalCount: 3 }),
+    summary(),
   );
   assert.ok(mixed.text.includes(`⚠ 3 skipped: ${reason} (2), path too long (1).`), mixed.text);
 });
@@ -207,7 +197,7 @@ test.each([
   [2, "Nothing will be renamed: all 2 selected items are skipped or already named correctly."],
 ])("a selection of %i with nothing to rename says so", (count, sentence) => {
   const items = Array.from({ length: count }, () => skipped("skipExcluded"));
-  const { text } = buildConfirmSummary(items, summary({ totalCount: count }));
+  const { text } = buildConfirmSummary(items, summary());
 
   assert.ok(text.startsWith(sentence), text);
 });

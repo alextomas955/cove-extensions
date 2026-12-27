@@ -57,9 +57,9 @@ public sealed partial class Renamer
     }
 
     // Plans every entity of each readable kind through the planner /preview uses and persists one
-    // bounded aggregate, mutating neither disk nor database. It stores per-kind counts and the blast
-    // radius, never the rows: one oversized stored value makes Cove's bulk extension-data read fail for
-    // every key this extension owns. /scan-rows serves the rows a page at a time.
+    // bounded aggregate, mutating neither disk nor database. It stores per-kind counts, never the rows:
+    // one oversized stored value makes Cove's bulk extension-data read fail for every key this
+    // extension owns. /scan-rows serves the rows a page at a time.
     internal async Task RunScanCoreAsync(
         IRenamerDataPort port, IReadOnlyList<RenamerFileKind> readableKinds, RenamerOptions options,
         AllowedIds allowedIds, ScanRun run, IJobProgress progress, CancellationToken ct)
@@ -70,7 +70,7 @@ public sealed partial class Renamer
 
         var lookups = RouteLookups.From(options, LogInvalidRouteRegex);
         var planner = new RenamerPlanner(port);
-        var aggregator = new ScanAggregator(options.FullPathMax);
+        var aggregator = new ScanAggregator();
 
         // A count per kind, taken before the walk, so each planned entity can advance the bar. The
         // count drifts from what the pages yield while the scan runs, which is why the fraction below
@@ -99,9 +99,9 @@ public sealed partial class Renamer
         foreach (var (kind, _) in countByKind)
         {
             // A page of ids at a time, keyed on the entity id, so no collection here grows with the
-            // library. Each page is batch-loaded, and its entity graphs and file-size map are released
-            // with the page. The batch load returns database order, so each page is re-ordered by the
-            // ascending id list to hold the progress cadence.
+            // library. Each page is batch-loaded, and its entity graphs are released with the page. The
+            // batch load returns database order, so each page is re-ordered by the ascending id list to
+            // hold the progress cadence.
             int afterId = 0;
             while (true)
             {
@@ -123,9 +123,6 @@ public sealed partial class Renamer
 
                 var loaded = await port.LoadEntitiesAsync(kind, readable, ct);
                 var byId = loaded.ToDictionary(e => e.EntityId);
-                var sizeByFileId = loaded
-                    .SelectMany(e => e.Files)
-                    .ToDictionary(f => f.FileId, f => f.SizeBytes);
 
                 foreach (var id in readable)
                 {
@@ -135,8 +132,7 @@ public sealed partial class Renamer
                     // load. It contributes nothing.
                     if (byId.TryGetValue(id, out var entity))
                     {
-                        var plan = await planner.PlanLoadedEntity(entity, options, lookups, ct);
-                        aggregator.Fold(kind, plan, sizeByFileId);
+                        aggregator.Fold(await planner.PlanLoadedEntity(entity, options, lookups, ct));
                     }
 
                     done++;
@@ -158,9 +154,7 @@ public sealed partial class Renamer
     private Task WriteScanSummaryAsync(ScanAggregator aggregator, ScanRun run, CancellationToken ct)
         => Store.SetAsync(
             LastScanSummaryKey,
-            JsonSerializer.Serialize(
-                aggregator.ToSummary(run.RunId, run.OwnerKey, DateTime.UtcNow.Ticks),
-                PreviewResponseJsonOptions),
+            JsonSerializer.Serialize(aggregator.ToSummary(run.RunId, run.OwnerKey), PreviewResponseJsonOptions),
             ct);
 
     // Written inside the job, so the counts are stored by the time the job reads as completed. The

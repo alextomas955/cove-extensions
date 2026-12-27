@@ -94,9 +94,6 @@ public sealed class PreviewEndpointTests
 
             // A same-volume rename is the lightest blast radius the confirm step shows.
             var summary = response.Summary;
-            Assert.Equal(1, summary.TotalCount);
-            Assert.Equal(1, summary.SameVolumeCount);
-            Assert.Equal(0, summary.CrossVolumeCount);
             Assert.Empty(summary.VolumePairs);
             Assert.Equal(ConfirmLevel.Light, summary.ConfirmLevel);
 
@@ -251,9 +248,6 @@ public sealed class PreviewEndpointTests
             Assert.Equal(fileId, item.FileId);
             Assert.Equal(RenamerStatus.Move, item.Status);
 
-            Assert.Equal(1, response.Summary.TotalCount);
-            Assert.Equal(1, response.Summary.CrossVolumeCount);
-            Assert.Equal(SizeBytes, response.Summary.CrossVolumeBytes);
             var pair = Assert.Single(response.Summary.VolumePairs);
             Assert.Equal(1, pair.Count);
             Assert.Equal(SizeBytes, pair.Bytes);
@@ -310,7 +304,7 @@ public sealed class PreviewEndpointTests
             Assert.Contains("Exclude:Path:exact", item.Reason);
 
             // A skip does not act, so the blast radius counts nothing.
-            Assert.Equal(0, response.Summary.TotalCount);
+            Assert.Empty(response.Summary.VolumePairs);
 
             var json = JsonSerializer.Serialize(response, PreviewContracts.PreviewResponseJsonOptions);
             Assert.Contains("\"status\":\"skipExcluded\"", json);

@@ -1424,32 +1424,12 @@
       },
       "PreviewSummary": {
         "required": [
-          "totalCount",
-          "sameVolumeCount",
-          "crossVolumeCount",
-          "crossVolumeBytes",
           "volumePairs",
           "confirmLevel",
           "inFlightPathOverflowCount"
         ],
         "type": "object",
         "properties": {
-          "totalCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sameVolumeCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "crossVolumeCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "crossVolumeBytes": {
-            "type": "integer",
-            "format": "int64"
-          },
           "volumePairs": {
             "type": "array",
             "items": {
@@ -1944,15 +1924,7 @@
       "ScanSummaryView": {
         "required": [
           "totalFiles",
-          "totalEntities",
-          "willChange",
-          "attention",
-          "noChange",
-          "statusCounts",
-          "blastRadius",
-          "volumePairsTruncated",
-          "completedAtUtcTicks",
-          "kinds"
+          "statusCounts"
         ],
         "type": "object",
         "properties": {
@@ -1960,42 +1932,10 @@
             "type": "integer",
             "format": "int32"
           },
-          "totalEntities": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "willChange": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "attention": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "noChange": {
-            "type": "integer",
-            "format": "int32"
-          },
           "statusCounts": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScanStatusCount"
-            }
-          },
-          "blastRadius": {
-            "$ref": "#/components/schemas/PreviewSummary"
-          },
-          "volumePairsTruncated": {
-            "type": "boolean"
-          },
-          "completedAtUtcTicks": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "kinds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RenamerFileKind"
             }
           }
         }
