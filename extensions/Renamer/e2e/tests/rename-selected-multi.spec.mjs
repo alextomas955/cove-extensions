@@ -1,13 +1,11 @@
 // A rename driven from the grid with more than one card selected must reach every selected item.
 //
-// Two shape rules:
-//
-// - The grid is opened on a search for this run's own titles, because Cove also holds the videos of the
-//   tests before it and the selection takes the first cards.
-// - Every assertion is a count, never a displayed filename.
+// The grid is opened on a search for this run's own titles, because Cove also holds the videos of the
+// tests before it and the selection takes the first cards.
 // `@smoke` - part of the selection core-paths.spec.mjs explains.
 import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
-import { test, expect, seedVideo, pollUntil, EXTENSION_ID } from "../lib/renamer-fixtures.mjs";
+import { test, expect, seedVideo, EXTENSION_ID } from "../lib/renamer-fixtures.mjs";
+import { assertRenamedTo } from "../lib/rename-assertions.mjs";
 
 // Three, not two: two cannot distinguish "renamed every selected item" from "renamed the first and
 // the last", and one cannot distinguish multi-select from single-select at all.
@@ -19,9 +17,6 @@ test(
   async ({ page, harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
     const container = harness.container;
 
-    // A literal in the template makes every planned name differ from the current one whatever the
-    // fixture's metadata resolves to, so "did this item's path change" stays a question about the
-    // batch's reach.
     const options = await api.put(
       `/api/extensions/${EXTENSION_ID}/data/options`,
       JSON.stringify({ FilenameTemplate: "$title [multi]" }),
@@ -41,7 +36,6 @@ test(
         }),
       );
     }
-    const originalPathById = new Map(videos.map((v) => [v.id, v.files[0].path]));
 
     // A title each, because Cove leaves a scanned item's Title null and the template above renders
     // $title behind a required-field gate. Without one every card is a gated skip, which reads as a
@@ -66,44 +60,24 @@ test(
       `asked for ${SELECTED} cards and the grid only had ${selected} to select - nothing below would be about multi-select`,
     ).toBe(SELECTED);
 
-    const messages = await videosPage.renameSelected();
+    const message = await videosPage.renameSelected();
 
     // The count the confirm gate quotes, not the example names it lists beneath it. The header
     // reads "N selected items" only when every selected item will change, so this also rules out a
     // partially-skipped batch reading as a full one.
     expect(
-      messages.join("\n"),
+      message,
       `the confirm gate did not offer to rename all ${SELECTED} selected items`,
     ).toContain(`Rename ${SELECTED} selected items?`);
 
-    // Polled because a settled job does not guarantee the next read reflects its write.
-    const changedPaths = () =>
-      Promise.all(
-        videos.map(async (v) => {
-          const record = await api.get(`/api/videos/${v.id}`);
-          return record.json.files[0].path;
-        }),
-      ).then((paths) => paths.filter((path, i) => path !== originalPathById.get(videos[i].id)));
-
-    const changed = await pollUntil(changedPaths, (paths) => paths.length === selected, {
-      label: `all ${selected} selected videos to report a changed stored path`,
-    });
-    expect(changed.length, "fewer items were renamed than were selected").toBe(selected);
-
-    // A DB-only rename and a copy that left the source behind both pass the count above and fail
-    // here.
-    const onDisk = await Promise.all(changed.map((path) => container.exec(["test", "-f", path])));
-    expect(
-      onDisk.filter((probe) => probe.exitCode === 0).length,
-      "a stored path has no file behind it",
-    ).toBe(selected);
-
-    const leftBehind = await Promise.all(
-      [...originalPathById.values()].map((path) => container.exec(["test", "-f", path])),
-    );
-    expect(
-      leftBehind.filter((probe) => probe.exitCode === 0).length,
-      "an original file is still on disk after the rename",
-    ).toBe(0);
+    for (const [i, video] of videos.entries()) {
+      await assertRenamedTo({
+        api,
+        container,
+        videoId: video.id,
+        expectedBasename: `Multi ${stamp} ${i} [multi].mp4`,
+        originalPath: video.files[0].path,
+      });
+    }
   },
 );

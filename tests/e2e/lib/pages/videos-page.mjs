@@ -1,15 +1,7 @@
 // Shared Page Object for Cove's /videos grid. The core is extension-agnostic; "Rename selected" is
 // Renamer's own affordance and lives here so a second extension can add its own beside it.
 import { expect } from "@cove-extensions/e2e";
-
-// The host imports each route's page as a lazily-fetched chunk. When that fetch fails it catches the
-// rejection and paints this sentence in place of the page, on the correct URL, indefinitely - so the
-// grid never renders and no card locator can ever resolve. A fresh navigation refetches the chunk.
-const CHUNK_FAILURE_TEXT = /Failed to fetch dynamically imported module/;
-
-// The chunk fetch may fail again on a retry, so the recovery is bounded rather than a loop that turns
-// a permanent failure into a hung test.
-const MAX_CHUNK_RETRIES = 3;
+import { visit } from "@cove-extensions/e2e/visit";
 
 export class VideosPage {
   constructor(page, baseUrl) {
@@ -19,29 +11,16 @@ export class VideosPage {
   }
 
   /**
-   * Opens the grid, re-navigating while the host answers with a failed chunk fetch. With `search`, it
-   * holds only the videos that Cove finds for that text.
-   *
-   * The check reads the page once the network is idle, which is where the host's error boundary has
-   * already painted for a rejection raised during load. An error appearing after that point is not
-   * caught here, and shows up as a card locator that never resolves.
+   * Opens the grid and waits for its first card. With `search`, it holds only the videos that Cove
+   * finds for that text.
    */
   async goto({ search = "" } = {}) {
-    for (let attempt = 0; ; attempt += 1) {
-      await this.page.goto(`${this.baseUrl}/videos?q=${encodeURIComponent(search)}`);
-      // The grid's contents arrive from a client-side fetch, so the initial HTML load says nothing
-      // about whether any card has rendered.
-      await this.page.waitForLoadState("networkidle");
-
-      const failed = await this.page.getByText(CHUNK_FAILURE_TEXT).isVisible();
-      if (!failed) return;
-      if (attempt >= MAX_CHUNK_RETRIES) {
-        throw new Error(
-          `The videos grid never rendered at ${this.baseUrl}/videos: the host failed to fetch its own ` +
-            `page chunk on ${attempt + 1} consecutive navigations.`,
-        );
-      }
-    }
+    await visit(
+      this.page,
+      `${this.baseUrl}/videos?q=${encodeURIComponent(search)}`,
+      this.selectItemButtons.first(),
+      "The videos grid",
+    );
   }
 
   /**
@@ -68,35 +47,18 @@ export class VideosPage {
   }
 
   /**
-   * Clicks "Rename selected" and accepts the confirm() preview dialog it raises. The rename then
-   * runs as a job in the host's Job Drawer, and the host suppresses the queued-success alert, so
-   * there is no second dialog. Returns the accepted dialog message(s); the rename outcome itself is
-   * proven by polling the API and disk.
+   * Clicks "Rename selected", accepts the confirm() preview it raises, and returns the text of that
+   * preview. The rename then runs as a job, so the caller proves the outcome from the API and disk.
    */
   async renameSelected() {
-    const messages = [];
-    let resolveConfirm;
-    const confirmSeen = new Promise((resolve) => {
-      resolveConfirm = resolve;
-    });
-    const handler = async (dialog) => {
-      messages.push(dialog.message());
-      await dialog.accept();
-      resolveConfirm();
-    };
-    this.page.on("dialog", handler);
-    try {
-      await this.renameSelectedButton.click();
-      await Promise.race([
-        confirmSeen,
-        this.page.waitForTimeout(10_000).then(() => {
-          throw new Error("renameSelected: confirm dialog never fired within 10s");
-        }),
-      ]);
-    } finally {
-      this.page.off("dialog", handler);
-    }
-    return messages;
+    const [message] = await Promise.all([
+      this.page.waitForEvent("dialog", { timeout: 20_000 }).then(async (dialog) => {
+        await dialog.accept();
+        return dialog.message();
+      }),
+      this.renameSelectedButton.click(),
+    ]);
+    return message;
   }
 
   /**

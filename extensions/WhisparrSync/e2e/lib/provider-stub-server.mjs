@@ -27,7 +27,41 @@ function answer({ query, variables }) {
   return {};
 }
 
+// The two answers Whisparr's own metadata read acts on: the scene, and that no such scene exists.
+// Whisparr fails on a scene whose lists or studio are absent.
+function whisparrScene(id) {
+  if (id.startsWith("cove-e2e-unknown-")) return undefined;
+  return {
+    foreignIds: { stashId: id },
+    itemType: "scene",
+    title: `Scene ${id}`,
+    releaseDate: "2020-01-01",
+    releaseDateUtc: "2020-01-01T00:00:00Z",
+    year: 2020,
+    studio: { title: "Cove E2E Stub Studio" },
+    images: [],
+    genres: [],
+    credits: [],
+  };
+}
+
+function answerWhisparr(path) {
+  const id = /^\/whisparr\/scene\/([^/]+)$/.exec(path)?.[1];
+  // Every read the stub does not serve fails outright. On a 404 Whisparr marks what it holds as
+  // deleted, and on a 503 it waits and asks again.
+  if (id === undefined || id === "bulk" || id === "changed") return { status: 500, body: {} };
+  const scene = whisparrScene(decodeURIComponent(id));
+  return scene === undefined ? { status: 404, body: {} } : { status: 200, body: scene };
+}
+
 createServer((request, response) => {
+  const { pathname } = new URL(request.url, "http://stub");
+  if (pathname.startsWith("/whisparr/")) {
+    const { status, body } = answerWhisparr(pathname);
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify(body));
+    return;
+  }
   let raw = "";
   request.on("data", (chunk) => (raw += chunk));
   request.on("end", () => {

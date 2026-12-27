@@ -1,6 +1,7 @@
 // Steps on Cove's own pages, and the locators of what this extension draws there.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   SCOPE_FUTURE_SCENES,
@@ -16,43 +17,6 @@ import {
 } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "./contract.mjs";
-
-const PAGE_BUDGET_MS = 30_000;
-const PAGE_ATTEMPTS = 3;
-
-/**
- * Opens `path`, re-navigating while nothing the caller named has rendered.
- *
- * The host paints its own error boundary in place of a page whose lazily-imported chunk failed to
- * fetch, on the correct URL and indefinitely. Only a fresh navigation recovers it.
- *
- * @param {object} present - a locator for something the loaded page must draw
- * @param {string} label - what the caller was opening, named in the failure
- */
-export async function visit(
-  page,
-  baseUrl,
-  path,
-  present,
-  label,
-  { budgetMs = PAGE_BUDGET_MS } = {},
-) {
-  let lastFailure = null;
-  for (let attempt = 1; attempt <= PAGE_ATTEMPTS; attempt++) {
-    await page.goto(`${baseUrl}${path}`);
-    const rendered = await present
-      .waitFor({ state: "visible", timeout: budgetMs })
-      .then(() => true)
-      .catch((error_) => {
-        lastFailure = error_;
-        return false;
-      });
-    if (rendered) return;
-  }
-  throw new Error(
-    `${label}: nothing rendered at ${baseUrl}${path} across ${String(PAGE_ATTEMPTS)} navigations of ${String(budgetMs)}ms each; the page is now at ${page.url()}. The last attempt failed with: ${String(lastFailure?.message ?? lastFailure)}`,
-  );
-}
 
 /**
  * The control that shows or hides the status on a library page. A reason follows its name when there is
@@ -81,7 +45,7 @@ const LIBRARY_PAGE_BUDGET_MS = 60_000;
 
 /** Opens the library page at `path`, and waits for one of `cards` and for the status control. */
 export async function openLibraryPage(page, baseUrl, path, cards) {
-  await visit(page, baseUrl, path, cards.first(), path);
+  await visit(page, `${baseUrl}${path}`, cards.first(), path);
   await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible({
     timeout: LIBRARY_PAGE_BUDGET_MS,
   });
@@ -95,7 +59,7 @@ const SETUP_BUDGET_MS = 60_000;
  */
 export async function checkSetupAgain(page, baseUrl) {
   const control = page.getByRole("button", { name: SETUP_CHECK_AGAIN, exact: true });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, control, "the settings page");
+  await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, control, "the settings page");
   await expect(control, "the setup checklist offers no Check again control").toBeEnabled({
     timeout: SETUP_BUDGET_MS,
   });
@@ -194,7 +158,7 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const control = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
   await expect(
     control,
     `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,

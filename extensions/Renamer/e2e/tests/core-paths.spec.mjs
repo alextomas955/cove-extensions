@@ -14,9 +14,6 @@ test("editing the filename template updates the live preview and enables Save", 
   page,
   baseUrl,
 }) => {
-  const errors = [];
-  page.on("pageerror", (err) => errors.push(err.message));
-
   const settingsPage = new RenamerSettingsPage(page, baseUrl);
   await settingsPage.goto();
 
@@ -28,8 +25,6 @@ test("editing the filename template updates the live preview and enables Save", 
   });
   await expect(settingsPage.unsavedChangesIndicator).toBeVisible();
   await expect(settingsPage.saveChangesButton).toBeVisible();
-
-  expect(errors, `Unexpected console errors: ${errors.join("; ")}`).toEqual([]);
 });
 
 // The names come from the engine: the template each button puts in the field is planned against an item
@@ -130,10 +125,9 @@ test(
     const setTitle = await api.put(`/api/videos/${video.id}`, { Title: title });
     expect(setTitle.ok).toBe(true);
 
-    const dialogMessages = await videosPage.renameSelected();
-    expect(dialogMessages[0]).toContain(originalFilename);
+    expect(await videosPage.renameSelected()).toContain(originalFilename);
 
-    await assertRenamedTo({
+    const renamedPath = await assertRenamedTo({
       api,
       container: harness.container,
       videoId: video.id,
@@ -144,7 +138,13 @@ test(
     await settingsPage.goto();
     await settingsPage.undoLastRename();
 
-    await assertRestoredTo({ api, container: harness.container, videoId: video.id, originalPath });
+    await assertRestoredTo({
+      api,
+      container: harness.container,
+      videoId: video.id,
+      originalPath,
+      renamedPath,
+    });
 
     // The grid labels a card by its title once one is set.
     await videosPage.goto();

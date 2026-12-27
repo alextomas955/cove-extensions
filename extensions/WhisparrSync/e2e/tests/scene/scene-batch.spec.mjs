@@ -4,18 +4,18 @@
 // passes, which is singular for videos, and resolves the action's handler by exact string. It draws
 // or does nothing, with no error, when either differs.
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { EXTENSION_ID, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
+import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
 import { followJob, hostJobs } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
   chooserPanel,
   confirmAction,
   selectFirstCards,
-  visit,
 } from "../../lib/page-steps.mjs";
-import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { commandNamesWhenIdle, sceneResource, searching } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
@@ -58,7 +58,7 @@ test.describe("scene batch", () => {
       scenes.push(await seedScene(coveApi, "Batch scene", { whisparr, monitored: false }));
     }
 
-    await visit(page, baseUrl, "/videos", cardToggles(page).first(), "the videos page");
+    await visit(page, `${baseUrl}/videos`, cardToggles(page).first(), "the videos page");
     await selectFirstCards(page, SEEDED_SCENES, "the videos page");
     await expect(
       batchButton(page),
@@ -98,13 +98,13 @@ test.describe("scene batch", () => {
     });
 
     for (const { remoteId } of scenes) {
-      const held = await instance.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
-      expect(held.json[0]?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
+      const held = await sceneResource(instance, remoteId);
+      expect(held?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
     }
 
-    // A command the instance has not started yet reads the same as one it never will.
-    await page.waitForTimeout(SETTLE_DWELL_MS);
-    const { commandNames } = await whisparrActivity(instance);
-    expect(searching(commandNames), "monitoring the selection started a search").toEqual([]);
+    expect(
+      searching(await commandNamesWhenIdle(instance)),
+      "monitoring the selection started a search",
+    ).toEqual([]);
   });
 });

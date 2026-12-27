@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   jobStatus,
@@ -21,7 +22,7 @@ import {
   WORKING_IN_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { missingCards, missingTab, visit } from "../../lib/page-steps.mjs";
+import { missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -86,8 +87,7 @@ async function openTheTab(
 
   await visit(
     page,
-    baseUrl,
-    `/studio/${String(studio.id)}?wsmPerPage=${String(pageSize)}`,
+    `${baseUrl}/studio/${String(studio.id)}?wsmPerPage=${String(pageSize)}`,
     missingTab(page),
     "the studio detail page",
   );
@@ -356,8 +356,7 @@ test("a place named inside a sentence is underlined, so it is not told from the 
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
   await visit(
     page,
-    baseUrl,
-    `/studio/${String(studio.id)}`,
+    `${baseUrl}/studio/${String(studio.id)}`,
     missingTab(page),
     "the studio detail page",
   );

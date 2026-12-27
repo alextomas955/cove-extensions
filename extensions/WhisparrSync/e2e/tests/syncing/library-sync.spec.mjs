@@ -1,17 +1,16 @@
 // Counting a library, offering it to Whisparr, and offering it again, judged by the rows a real
 // Whisparr holds afterwards.
 //
-// The instance resolves an add against its own metadata service, which the sealed container cannot
-// reach, so it refuses both scenes it does not hold. The monitor choice is therefore seen only on
-// the scene the instance already held. Scenes are added unmonitored, and the choice is applied
-// afterwards. A search requested as part of an add would not show here either.
+// The library holds one scene the instance has, one it can add and one its metadata source does not
+// know. Scenes are added unmonitored, and the monitor choice is applied afterwards.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
-import { visit } from "../../lib/page-steps.mjs";
+import { unknownSceneId } from "../../lib/provider-stub.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -27,9 +26,10 @@ const SKIPPED = "Skipped, no StashDB ID";
 // One of the scenes with no identifier is the sample file the connected fixture seeds for the setup
 // check.
 const ALREADY_HELD_SCENES = 1;
-const UNRESOLVABLE_SCENES = 2;
+const ADDABLE_SCENES = 1;
+const UNKNOWN_SCENES = 1;
 const UNIDENTIFIED_SCENES = 2;
-const IDENTIFIED_SCENES = ALREADY_HELD_SCENES + UNRESOLVABLE_SCENES;
+const IDENTIFIED_SCENES = ALREADY_HELD_SCENES + ADDABLE_SCENES + UNKNOWN_SCENES;
 
 // A run counts the linking after its scenes as one more.
 const THE_LINKING = 1;
@@ -39,6 +39,7 @@ const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
+test.use({ stashdbStub: true });
 
 const countValue = (page, label) =>
   page.getByText(label, { exact: true }).locator("xpath=preceding-sibling::*[1]");
@@ -95,7 +96,8 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     monitored: false,
   });
 
-  const identified = [heldScene, `cove-e2e-unheld-a-${run}`, `cove-e2e-unheld-b-${run}`];
+  const addedScene = `cove-e2e-added-scene-${run}`;
+  const identified = [heldScene, addedScene, unknownSceneId(run)];
   for (const remoteId of identified) {
     await seedCoveVideo(api, {
       title: remoteId,
@@ -110,16 +112,14 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
 
   await visit(
     page,
-    baseUrl,
-    SETTINGS_PAGE_PATH,
+    `${baseUrl}${SETTINGS_PAGE_PATH}`,
     page.getByRole("button", { name: new RegExp(`^(${COUNT}|${RECOUNT})$`) }),
     "the sync section",
-    { budgetMs: PAGE_BUDGET_MS },
   );
 
   const counted = await countAndRead(page, COUNT);
   expect(counted, "the count disagreed with the library this test seeded").toEqual({
-    notYetThere: String(UNRESOLVABLE_SCENES),
+    notYetThere: String(ADDABLE_SCENES + UNKNOWN_SCENES),
     alreadyThere: String(ALREADY_HELD_SCENES),
     skipped: String(UNIDENTIFIED_SCENES),
   });
@@ -135,8 +135,13 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   ).toBe(ALREADY_HELD_SCENES);
   expect(
     { applied: firstRun.entitiesApplied, refused: firstRun.entitiesRefused },
-    "the instance no longer refuses exactly the two scenes it cannot resolve",
-  ).toEqual({ applied: THE_LINKING, refused: UNRESOLVABLE_SCENES });
+    "the instance did not take the one scene and refuse the other",
+  ).toEqual({ applied: ADDABLE_SCENES + THE_LINKING, refused: UNKNOWN_SCENES });
+
+  expect(
+    (await rowsFor(instance, addedScene)).map((row) => row.monitored),
+    "the instance does not hold the added scene once, unmonitored",
+  ).toEqual([false]);
 
   expect(
     await rowsFor(instance, heldScene),
@@ -150,8 +155,12 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
 
   expect(
     await countAndRead(page, RECOUNT),
-    "the second count disagrees with a run that registered nothing",
-  ).toEqual(counted);
+    "the second count does not show the scene the run added",
+  ).toEqual({
+    notYetThere: String(UNKNOWN_SCENES),
+    alreadyThere: String(ALREADY_HELD_SCENES + ADDABLE_SCENES),
+    skipped: String(UNIDENTIFIED_SCENES),
+  });
 
   await page.getByRole("switch", { name: ALSO_MONITOR, exact: true }).click();
   const secondRun = await syncAndWait(page, api);
@@ -159,19 +168,14 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     IDENTIFIED_SCENES + THE_LINKING,
   );
 
-  const monitored = await pollUntil(
-    () => rowsFor(instance, heldScene),
-    (rows) => rows[0]?.monitored === true,
-    {
-      timeoutMs: RUN_BUDGET_MS,
-      intervalMs: 2000,
-      label: "the scene the instance already held is monitored",
-    },
-  );
-  expect(
-    monitored,
-    "a third offer of the scene the instance already held created a second row for it",
-  ).toHaveLength(1);
+  for (const foreignId of [heldScene, addedScene]) {
+    const monitored = await pollUntil(
+      () => rowsFor(instance, foreignId),
+      (rows) => rows[0]?.monitored === true,
+      { timeoutMs: RUN_BUDGET_MS, intervalMs: 2000, label: `${foreignId} is monitored` },
+    );
+    expect(monitored, `another offer of ${foreignId} created a second row for it`).toHaveLength(1);
+  }
 
   const after = await whisparrActivity(instance);
   expect(searching(after.commandNames), "a run ran a command whose name says it searches").toEqual(

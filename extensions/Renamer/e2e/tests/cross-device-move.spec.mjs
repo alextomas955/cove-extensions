@@ -1,16 +1,9 @@
 // A move from /data into /data2 crosses filesystems: /data2 is a tmpfs mount, so the kernel raises
 // EXDEV for a plain rename and the volume classifier keys it as a second volume. The move must go
 // through the copy-verify-delete path and land the file at the new path with nothing left behind.
-import {
-  test,
-  expect,
-  seedVideo,
-  pollUntil,
-  EXTENSION_ID,
-  ROUTE,
-} from "../lib/renamer-fixtures.mjs";
+import { test, expect, seedVideo, EXTENSION_ID, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
-import { fileExists } from "../lib/rename-assertions.mjs";
+import { assertLandedAt } from "../lib/rename-assertions.mjs";
 
 /** The device id each path's filesystem reports inside the Cove container. */
 async function deviceIds(container, paths) {
@@ -37,11 +30,13 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
   await harness.container.exec(["chown", "cove:cove", "/data2"], { user: "root" });
 
   const video = await seedVideo({ container: harness.container, baseUrl });
-  const originalPath = video.files[0].path;
+  const title = `Cross Device ${Date.now()}`;
+  const titled = await api.put(`/api/videos/${video.id}`, { Title: title });
+  expect(titled.ok, `setting the title returned ${titled.status}: ${titled.text}`).toBe(true);
 
   const put = await api.put(
     `/api/extensions/${EXTENSION_ID}/data/options`,
-    JSON.stringify({ FolderRoot: "/data2" }),
+    JSON.stringify({ FilenameTemplate: "$title", FolderRoot: "/data2" }),
   );
   expect(put.ok).toBe(true);
 
@@ -54,16 +49,12 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
   const job = await pollRenamerJob(api, ROUTE, enqueue.json.jobId);
   expect(job.status.toLowerCase()).toBe("completed");
 
-  // Polled: the record behind a completed job is not guaranteed read-your-writes on the next request.
-  const after = await pollUntil(
-    () => api.get(`/api/videos/${video.id}`).then((r) => r.json),
-    (v) => v.files[0].path.startsWith("/data2/"),
-    { label: `video ${video.id} to move under /data2` },
-  );
-  const finalPath = after.files[0].path;
-
-  expect(await fileExists(harness.container, finalPath), `no file at ${finalPath}`).toBe(true);
-  expect(await fileExists(harness.container, originalPath), `source left at ${originalPath}`).toBe(
-    false,
-  );
+  await assertLandedAt({
+    api,
+    container: harness.container,
+    route: "videos",
+    id: video.id,
+    expectedPath: `/data2/${title}.mp4`,
+    originalPath: video.files[0].path,
+  });
 });

@@ -13,7 +13,6 @@ import {
   studio,
   control,
   glyphs,
-  hasClass,
   answered,
   isUnavailable,
 } from "./testMonitorControl";
@@ -35,7 +34,6 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
   render(studio(1));
 
   expect(glyphs()).toBe(1);
-  expect(hasClass(control(), "border-accent")).toBe(false);
   expect(control().getAttribute("aria-label")).toBe("Whisparr. Cove is waiting for Whisparr.");
   expect(isUnavailable(control())).toBe(true);
 
@@ -51,24 +49,19 @@ test("a read answering not-monitored paints the mark and no tick", async () => {
   await answered();
 
   expect(glyphs()).toBe(1);
-  expect(hasClass(control(), "border-accent")).toBe(false);
   expect(control().getAttribute("aria-label")).toBe("Whisparr: Not added");
 });
 
-test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
+test("the monitored state is a tick on the mark and a tint behind it", async () => {
   answers.read = () => monitoringView({ monitored: true });
 
   render(studio(1));
   const button = await screen.findByRole("button", { name: WHISPARR_MONITORED });
 
-  // The state lives on the border plus the tick, never on the mark.
   expect(glyphs()).toBe(2);
-  expect(hasClass(button, "border-accent")).toBe(true);
   expect(button.title).toBe(WHISPARR_MONITORED);
 
   // The tint that lifts the border is a layer behind the mark.
-  expect(hasClass(button, "bg-accent")).toBe(false);
-  expect(hasClass(button, "bg-accent/10")).toBe(false);
   const tint = button.querySelector("span.bg-accent\\/10");
   expect(tint, "the accent tint is not drawn behind the mark").not.toBeNull();
   expect(tint?.parentElement).toBe(button);

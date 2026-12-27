@@ -84,10 +84,10 @@ export async function assertRenamedTo({ api, container, videoId, expectedBasenam
 }
 
 /**
- * Asserts undo restored the original: the DB record points back at exactly `originalPath` and the
- * file exists on disk there again.
+ * Asserts undo restored the original: the DB record points back at exactly `originalPath`, the file
+ * exists on disk there again, and nothing is left at `renamedPath`.
  */
-export async function assertRestoredTo({ api, container, videoId, originalPath }) {
+export async function assertRestoredTo({ api, container, videoId, originalPath, renamedPath }) {
   // Polled on the name coming back, so the full-path assertion below is what decides. A restore that
   // put the right name in the wrong folder settles here and is then reported as a path comparison.
   const record = await pollUntil(
@@ -103,4 +103,8 @@ export async function assertRestoredTo({ api, container, videoId, originalPath }
 
   const onDisk = await container.exec(["test", "-f", originalPath]);
   expect(onDisk.exitCode, `Original file "${originalPath}" is not back on disk after undo`).toBe(0);
+  expect(
+    await fileExists(container, renamedPath),
+    `Renamed file "${renamedPath}" is still on disk after undo`,
+  ).toBe(false);
 }

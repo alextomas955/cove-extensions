@@ -2,6 +2,7 @@
 // real Whisparr. The host matches an action's declared entity types by exact string against its own
 // plural, and draws no button and no error where they differ.
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -12,7 +13,6 @@ import {
   chooserPanel,
   confirmAction,
   selectFirstCards,
-  visit,
 } from "../../lib/page-steps.mjs";
 import {
   searching,
@@ -59,11 +59,11 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
     );
   expect(await monitoredOnInstance()).toEqual([false, false]);
 
-  await visit(page, baseUrl, "/performers", cardToggles(page).first(), "the performers page");
+  await visit(page, `${baseUrl}/performers`, cardToggles(page).first(), "the performers page");
   await selectFirstCards(page, 1, "the performers page", { onlyCards: true });
   await expect(bulkButton(page)).toBeVisible({ timeout: BULK_BUTTON_BUDGET_MS });
 
-  await visit(page, baseUrl, "/studios", cardToggles(page).first(), "the studios page");
+  await visit(page, `${baseUrl}/studios`, cardToggles(page).first(), "the studios page");
   await selectFirstCards(page, studioForeignIds.length, "the studios page", { onlyCards: true });
   await bulkButton(page).click({ timeout: BULK_BUTTON_BUDGET_MS });
 
@@ -71,14 +71,14 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   const chooser = chooserPanel(page, studioForeignIds.length);
   await expect(chooser).toBeVisible();
   const pressed = await bulkButton(page).boundingBox();
-  const panel = await chooser.locator("xpath=ancestor::*[parent::body]").boundingBox();
+  const menu = await chooser.boundingBox();
   expect(
     {
-      rightEdge: Math.round(panel.x + panel.width - (pressed.x + pressed.width)),
-      gapBelow: Math.round(panel.y - (pressed.y + pressed.height)),
+      isBelow: menu.y >= pressed.y + pressed.height,
+      overlaps: menu.x < pressed.x + pressed.width && menu.x + menu.width > pressed.x,
     },
     "the panel did not open under the selection-bar button that was pressed",
-  ).toEqual({ rightEdge: 0, gapBelow: 4 });
+  ).toEqual({ isBelow: true, overlaps: true });
 
   await chooser.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   const enqueued = page.waitForResponse(

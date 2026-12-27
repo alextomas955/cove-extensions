@@ -2,6 +2,7 @@
 // What the settings page takes from Cove: the bundle Cove loads, and the stylesheet it serves. No
 // Whisparr is started.
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   healthWarning,
@@ -10,7 +11,6 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
-import { visit } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -26,8 +26,7 @@ test(
   async ({ page, baseUrl }) => {
     await visit(
       page,
-      baseUrl,
-      SETTINGS_PAGE_PATH,
+      `${baseUrl}${SETTINGS_PAGE_PATH}`,
       page.getByText(CONNECT_ADDRESS_HELPER, { exact: true }),
       "the settings panel",
     );
@@ -47,7 +46,7 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
   );
 
   const reports = page.getByRole("button", { name: "Whisparr reports 1 message", exact: true });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, reports, "the settings page");
+  await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, reports, "the settings page");
   await reports.click();
 
   const status = page.getByRole("region", { name: "Status", exact: true });
