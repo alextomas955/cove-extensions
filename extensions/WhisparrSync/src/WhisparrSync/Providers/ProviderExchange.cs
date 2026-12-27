@@ -6,9 +6,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;
 
-// The paced, bounded request a catalogue makes and the attempts around it. A catalogue supplies its
-// request and how it reads the object an answer holds. That object is disposed once it is read, so a
-// catalogue clones what it keeps.
+// The paced, bounded request a catalogue makes, and its retries. The object an answer holds is
+// disposed once it is read, so a catalogue clones what it keeps.
 internal sealed class ProviderExchange(
     HttpClient http, ProviderPacer pacer, ILogger log, string providerName)
 {
@@ -46,8 +45,8 @@ internal sealed class ProviderExchange(
 
         using var request = compose();
 
-        // The whole attempt is bounded here, headers and body alike. The client's own timeout stops
-        // at the headers once the body is asked for separately.
+        // Bounds the headers and the body together. The client's own timeout stops at the headers
+        // once the body is asked for separately.
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
         attempt.CancelAfter(http.Timeout);
 
@@ -57,7 +56,7 @@ internal sealed class ProviderExchange(
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
 
-            // A failure status decides alone. ThePornDB puts the member it refuses with under its rate
+            // A failure status decides alone. ThePornDB sends its refusal member under its rate
             // limit too, so a body read first would refuse a failure that passes.
             if (!response.IsSuccessStatusCode)
             {

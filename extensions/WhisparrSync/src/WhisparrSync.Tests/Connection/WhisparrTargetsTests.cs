@@ -12,7 +12,7 @@ public sealed class WhisparrTargetsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // A key sent to another instance gives that instance the key.
+    // A key sent to another Whisparr gives that one the key.
     [Fact]
     public async Task EachTargetTakesTheAddressAndTheKeyOfTheStoredRow()
     {
@@ -107,8 +107,8 @@ public sealed class WhisparrTargetsTests
         Assert.Equal([LogLevel.Warning, LogLevel.Debug, LogLevel.Warning], LevelsOfLostReads(host));
     }
 
-    // Every page a person opens asks on load. While the held setup reading says Whisparr is unreachable,
-    // each read answers the refusal its route gives an instance it could not reach, and sends nothing.
+    // Every page the user opens asks on load, and each request to a Whisparr that is down waits out
+    // its time limit.
     [Theory]
     [InlineData("entity/studio/1/missing", "refusal", "whisparrCatalogueNotRead")]
     [InlineData("entity/studio/1/missing/count", "count", null)]

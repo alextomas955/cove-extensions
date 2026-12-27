@@ -1,18 +1,14 @@
-// The fetch is injected, so no environment is involved. The page size lives in the fake below, not
-// in the coalescer.
 import { expect, test } from "vitest";
 
 import { createBatchCoalescer, type FetchedBatch } from "./batchCoalescerLogic";
 
-// Lets the flush queued for this tick run. The flush itself is async and each answered page awaits
-// the next, so the queued promises have to drain repeatedly before the result is read.
+// Each answered page awaits the next, so the queued promises have to drain repeatedly.
 async function settle(): Promise<void> {
   for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
 const unheard = (): void => undefined;
 
-// A fetch that answers at most `perPage` keys and says when it was given more, as the route does.
 function answering(value: string, perPage = Number.MAX_SAFE_INTEGER) {
   const calls: string[][] = [];
   return {
@@ -36,7 +32,6 @@ test("a page of keys requested in one tick costs exactly one fetch", async () =>
   for (const key of keys) coalescer.request(key);
   await settle();
 
-  // Counted on the injected function, so what is asserted is the number of requests a page costs.
   expect(fetching.calls, "a page of cards did not fold into one request").toHaveLength(1);
   expect(fetching.calls[0]).toHaveLength(keys.length);
   expect(coalescer.get("1")).toBe("held");
@@ -108,7 +103,7 @@ test("the last release drops the entry, so nothing is held between pages", async
   ).toHaveLength(2);
 });
 
-// Two page sizes: a coalescer carrying a figure of its own would pass at one and fail at the other.
+// Two page sizes: a coalescer with a figure of its own would pass at one and fail at the other.
 test.for([
   { perPage: 40, count: 81, fetches: 3 },
   { perPage: 7, count: 20, fetches: 3 },
@@ -122,11 +117,9 @@ test.for([
     for (const key of keys) coalescer.request(key);
     await settle();
 
-    // Counted on the injected function, so what is asserted is what the server was sent.
     expect(fetching.calls, "the remainder was not asked about again").toHaveLength(fetches);
 
-    // Every key, not a count: a client that dropped the remainder would still make the right
-    // number of fetches.
+    // Every key, not a count: a client that dropped the remainder would still make as many fetches.
     const unanswered = keys.filter((key) => coalescer.get(key) !== "held");
     expect(unanswered, "a card past the first page was left with no answer").toEqual([]);
   },
@@ -143,7 +136,7 @@ test("a server answering nothing and naming no remainder is not asked again", as
   coalescer.request("2");
   await settle();
 
-  // A refused page answers no row and names no remainder. Asking again would loop forever.
+  // A refused page names no remainder, so asking again would loop forever.
   expect(asked, "a refused page was asked about again").toHaveLength(1);
   expect(coalescer.settled("1"), "a refused card reads as still loading").toBe(true);
   expect(coalescer.get("1")).toBeNull();
@@ -174,8 +167,6 @@ test("only a fetch beginning with no answer held is told it holds none", async (
   late();
 });
 
-// The run a reader started changes what the answers describe, so the card that drew the old one has
-// to be given the new one without the page being loaded again.
 test("re-reading fetches every key still on screen and answers it again", async () => {
   const calls: string[][] = [];
   let answer = "before";
@@ -204,8 +195,7 @@ test("re-reading fetches every key still on screen and answers it again", async 
   expect(coalescer.get("8")).toBe("after");
 });
 
-// A card drawn from an answer the action has already made wrong is worse than one drawn as
-// unsettled: the reader cannot tell it apart from a state the instance really holds.
+// An answer the action made wrong cannot be told from a state Whisparr really has.
 test("re-reading drops the held answers before the fetch that replaces them", async () => {
   const fetching = answering("held");
   const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
@@ -219,8 +209,6 @@ test("re-reading drops the held answers before the fetch that replaces them", as
   expect(coalescer.settled("7")).toBe(false);
 });
 
-// Nothing on screen is nothing to repaint, and a fetch of no keys is a request the route answers
-// for no card.
 test("re-reading a key no card is holding sends no fetch", async () => {
   const fetching = answering("held");
   const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);

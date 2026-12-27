@@ -6,8 +6,7 @@ public sealed class WhisparrBindingTests
 {
     private const string Key = "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c";
 
-    // Matching what the address reader does: the authority is rebuilt, so credentials a user
-    // embedded cannot travel on the binding. The scheme, the port and the path are kept.
+    // Credentials in the typed address must not travel on the binding.
     [Fact]
     public void AnAddressCarryingUserInfoDoesNotKeepIt()
     {

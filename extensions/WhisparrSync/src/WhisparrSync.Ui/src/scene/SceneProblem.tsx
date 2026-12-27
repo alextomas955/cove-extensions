@@ -1,4 +1,3 @@
-/** A problem the scene tab states, with a way to read the scene again where that can help. */
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { TRY_AGAIN } from "../common/ui/copy";

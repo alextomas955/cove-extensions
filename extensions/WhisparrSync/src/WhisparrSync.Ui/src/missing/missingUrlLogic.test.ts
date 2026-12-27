@@ -4,7 +4,6 @@ import { readMissingView, writeMissingView, type MissingView } from "./missingUr
 
 const DEFAULT_VIEW: MissingView = { q: "", page: 1, perPage: 40, sort: null, filters: {} };
 
-// Every field away from its default.
 const NARROWED_VIEW: MissingView = {
   q: "beach",
   page: 2,
@@ -13,9 +12,8 @@ const NARROWED_VIEW: MissingView = {
   filters: { k: "v" },
 };
 
-// The keys the host deletes from the address on every tab change. Transcribed by hand from
-// `LIST_URL_MANAGED_KEYS` in the host's own list URL hook; a list read from the host at test time
-// would agree with whatever it says and stop reporting a collision.
+// The keys Cove deletes from the address on every tab change. Typed by hand from Cove's list URL
+// hook, so a new collision is reported.
 const LIST_URL_MANAGED_KEYS = [
   "q",
   "page",
@@ -100,7 +98,6 @@ describe("a hand-edited address shows the catalogue rather than an error", () =>
     }
   });
 
-  // The server refuses a page above 100.
   it("holds a page size to the most the server puts on a page", () => {
     expect(readMissingView("wsmPerPage=1000").perPage).toBe(100);
   });

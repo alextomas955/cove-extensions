@@ -99,7 +99,7 @@ public sealed class ProviderRequestLimitTests
         Assert.Equal(TimeSpan.FromSeconds(8), sentAt[1] - sentAt[0]);
     }
 
-    // A reader waits for the page, so it is answered without what the server would have added.
+    // The user waits for the page, so it is answered without what the server would have added.
     [Fact]
     public async Task AWaitTooLongForAReaderIsNotWaitedForAndNothingIsSentUntilItIsOver()
     {

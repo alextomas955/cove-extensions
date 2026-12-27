@@ -1,10 +1,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 /**
- * Keeps keyboard focus near a pressed button that goes away once its press is answered. The browser
- * then drops focus to the top of the page.
+ * The browser drops focus to the top of the page when a focused button goes away.
  *
- * @param gone whether the button went away
  * @param said whether what came of the press is on screen, which can be later than `gone`
  * @returns the element to focus in the button's place, which needs `tabIndex={-1}`
  */

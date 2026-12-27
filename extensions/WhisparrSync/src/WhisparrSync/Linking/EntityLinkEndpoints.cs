@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +13,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>The route that links the files of one studio or performer.</summary>
 internal static class EntityLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -25,25 +23,15 @@ internal static class EntityLinkEndpoints
             .RequiresSetup();
     }
 
-    // The route takes no body: the entity comes from the route, the folders from the library, and
-    // the identity from stored rows, so a caller supplies nothing the outbound request carries.
-    // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
-    // an entity's folder set.
-    private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest>>
         LinkEntityFilesAsync(
             [AsParameters] EntityRoute route,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             EntityIdentityPort identities,
             EntityJobs jobs,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
@@ -52,7 +40,7 @@ internal static class EntityLinkEndpoints
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
+            return TypedResults.Ok(Refusing(RefusalKind.NotConfigured));
         }
 
         var identity = await target.IdentityOfAsync(identities, entityKind, coveId, ct)
@@ -67,9 +55,9 @@ internal static class EntityLinkEndpoints
             new LinkFilesEnqueued(
                 await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
                     .ConfigureAwait(false),
-                MonitorRefusalKind.None));
+                RefusalKind.None));
 
-        static LinkFilesEnqueued Refusing(MonitorRefusalKind refusal)
+        static LinkFilesEnqueued Refusing(RefusalKind refusal)
             => new(null, refusal);
     }
 }

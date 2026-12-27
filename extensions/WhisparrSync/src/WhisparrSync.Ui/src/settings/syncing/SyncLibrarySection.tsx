@@ -1,10 +1,4 @@
-/**
- * Adds the library to Whisparr. A count comes first and says what a sync would do, so the sync is
- * offered only beside one.
- *
- * No progress readout here. Cove's job list is the progress surface. Of a job-status read, only how
- * the run ended reaches this component.
- */
+/** A count comes first and says what a sync would do. Cove's job list shows the progress. */
 import { useState, type ReactNode } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
@@ -54,11 +48,8 @@ export function SyncLibrarySection({
   connectionReason,
 }: Readonly<{
   sync: UseSyncLibrary;
-  /** The instant the counts' age is measured against. */
   now: number;
-  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** Why Whisparr cannot be reached for a count, or null once the connection check passed. */
   connectionReason: string | null;
 }>) {
   const { counts, preview, counting, recountFailed, syncRunning, monitorAlso, lastSyncedAt } = sync;
@@ -94,7 +85,6 @@ export function SyncLibrarySection({
         <>
           <AsyncRegion
             state={preview}
-            // The line beside the controls says that a count runs.
             reading={null}
             content={counts === null ? null : <Figures counts={counts} />}
             outageNotice={<StatusText kind="error">{failure}</StatusText>}
@@ -119,7 +109,6 @@ export function SyncLibrarySection({
                 variant="primary"
                 reason={syncReason}
                 busy={starting}
-                // A count in flight is already stated in the card, once.
                 showReason={syncReason !== SYNC_IS_COUNTING}
                 onClick={() => {
                   setConfirming(true);
@@ -194,7 +183,6 @@ export function SyncLibrarySection({
   );
 }
 
-/** How the last sync this page started came out, or null where it has nothing to say yet. */
 function syncOutcome({ press, run }: UseSyncLibrary): StatusOutcome | null {
   if (hasFailed(press)) return startFailure(press);
   return run === null || run.kind === "underWay"
@@ -226,7 +214,6 @@ function AlsoMonitor({
   );
 }
 
-/** When the figures were taken, or before any figures, when the last sync finished. */
 function ageSentence({
   counts,
   recountFailed,
@@ -256,7 +243,7 @@ function Age({ sentence }: Readonly<{ sentence: string | null }>) {
 
 function Figures({ counts }: Readonly<{ counts: SyncPreviewView }>) {
   return (
-    // One row per figure on a narrow page, where three columns leave each label a word wide.
+    // Three columns on a narrow page leave each label a word wide.
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <Figure label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
       <Figure label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere}>

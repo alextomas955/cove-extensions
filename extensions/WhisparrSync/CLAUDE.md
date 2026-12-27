@@ -34,6 +34,9 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - A job acts on the Whisparr that is connected when it starts, not when it was pressed. A job that
   changes Whisparr reads the setup through `SetupRecheck`, then takes its client from
   `WhisparrTargets.ResolveForRunAsync` with the address that reading checked.
+- A class that reads the library takes the base `DbContext`. The extension compiles against Cove's entity
+  assembly, not against the one that holds `CoveContext`, and Cove registers its context under the base
+  type.
 - JSON from Whisparr or a metadata source is read only in `Whisparr/`, `Providers/` and the webhook
   reader in `Import/`. Other folders get records and a `WhisparrAnswer<T>`.
 
@@ -113,6 +116,8 @@ that were visible in Whisparr also have a table, one row each, because their num
 library. Everything else stays in the one fixed-size options blob.
 
 ## Docs
+
+In comments and documents, the person who uses Cove is "the user" and this code is "this extension".
 
 Every user-facing document, including the manifest description, describes only what exists. A
 capability described before it ships is a defect.

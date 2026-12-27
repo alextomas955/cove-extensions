@@ -4,12 +4,11 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>What came of one search command.</summary>
 internal enum SceneSearchOutcome
 {
     Confirmed,
 
-    // The instance took the command, and the read of it did not confirm it.
+    // Whisparr took the command, and the read of it did not confirm it.
     Unconfirmed,
     DidNotReach,
     Declined,
@@ -20,12 +19,9 @@ internal enum SceneSearchOutcome
 internal sealed class SearchCancelledException(OperationCanceledException stopped)
     : OperationCanceledException(stopped.Message, stopped, stopped.CancellationToken);
 
-/// <summary>Asks Whisparr to search for scenes it holds.</summary>
 internal static class SceneSearch
 {
-    // The row decides whether the command is sent at all: a scene the instance holds no entry for
-    // has no instance-side identifier for the command to name. The scene tab and a catalogue card
-    // both search through here, so the two cannot come to answer one row differently.
+    // A scene Whisparr holds no entry for has no id for the command to name, so nothing is sent.
     internal static async Task<SceneSearchOutcome> SearchRowAsync(
         SceneOnInstance row, WhisparrTarget target, CancellationToken ct)
     {
@@ -39,11 +35,9 @@ internal static class SceneSearch
             : SceneSearchOutcome.Declined;
     }
 
-    // The command is read back by its id, so a success status alone is never the evidence. One read
-    // and no loop: nothing here says a release was taken. A body naming no command that can be read
-    // is the instance declining, not an accepted search: nothing was named that could be asked about
-    // afterwards. A success whose body is past the read limit is an accepted search instead, because
-    // the limit is this product's own.
+    // The command is read back once by its id, because a success status alone is no evidence. A
+    // body naming no command is Whisparr declining. A success whose body is past the read limit is
+    // an accepted search, because the limit is this extension's own.
     internal static async Task<SceneSearchOutcome> SearchConfirmedAsync(
         WhisparrTarget target, IReadOnlyList<int> sceneIds, CancellationToken ct)
     {

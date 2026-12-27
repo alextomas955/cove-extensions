@@ -6,14 +6,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Tests one Whisparr address and key and reports what answered.</summary>
-/// <remarks>
-/// Holds no state between calls, so two tests running at once each describe their own address.
-/// </remarks>
 internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<ConnectionTester> logger)
 {
-    // How much of the name the answering application gives itself is echoed back. The version is bounded by the
-    // stored reading's ceiling instead, so the echoed and the recorded version cannot differ.
+    // How much of the name the answering application gives itself is echoed back. The version uses
+    // the stored version's bound instead, so the echoed and the recorded one cannot differ.
     private const int ReportedNameMaxLength = 64;
 
     public async Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct)
@@ -31,8 +27,6 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            // The caller turns this into an answer for the user, so nothing here rethrows and the
-            // swallowed failure emits exactly one line.
             WhisparrSyncLog.ConnectionTestProducedNoResponse(
                 logger, WhisparrSyncLog.Classify(failure), baseAddress.Host);
             answered = new WhisparrAnswer<StatusReading>(WhisparrOutcome.NoAnswer, null, null);
@@ -46,8 +40,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         var document = answered.Value?.Document;
         var otherApplication = ConnectionFailureClassifier.OtherApplication(document);
 
-        // Nothing between the response buffer's ceiling and this projection bounds what the answering
-        // instance sent, so every echoed string is shortened here.
+        // The answering application decides the length of both strings, so they are shortened here.
         return new ConnectionTestView(
             ConnectionFailureClassifier.Classify(answered),
             BoundedText.Shorten(document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),

@@ -7,8 +7,7 @@ import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { actionsFor, MONITOR_ACTIONS } from "./monitorActionsLogic";
 import { MONITOR_ITEM_ICON } from "./MonitorMenuOverlay";
 
-// The host's selection bar normalizes only the two media plurals, so a studio or performer
-// selection arrives plural. The read route takes the singular, so the two spellings meet here.
+// Cove's selection bar makes only its two media plurals singular, so these two arrive plural.
 const ENTITY_KIND_BEHIND_SELECTION_TYPE: Record<string, WhisparrEntityKind | undefined> = {
   studios: "studio",
   performers: "performer",
@@ -22,8 +21,7 @@ export async function monitorSelected(
   const count = entityIds.length;
   if (kind === undefined || count === 0) return { cancelled: true };
 
-  // A selection can hold entities in every state, so no one entity's monitored state is read. A
-  // studio already monitored is moved to the scope of the row.
+  // A selection can hold entities in every state, so no monitored state is read.
   const rows = actionsFor(kind).flatMap((id): SelectionRow[] => {
     const { label, detail, scope, bulk, confirmation, cannotBeUndone } = MONITOR_ACTIONS[id];
     if (bulk === null) return [];

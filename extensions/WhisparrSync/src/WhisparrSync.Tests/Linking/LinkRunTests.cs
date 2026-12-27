@@ -3,10 +3,9 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
 
-// How the parts of a run add up.
 public sealed class LinkRunTests
 {
-    // Read off what the reader is told, so a count that is left out of the total shows.
+    // Read off what the user is told, so a count that is left out of the total shows.
     [Fact]
     public void EveryCountOfAPartIsInTheTotalOfTheRun()
     {

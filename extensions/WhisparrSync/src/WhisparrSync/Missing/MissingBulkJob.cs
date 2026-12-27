@@ -6,12 +6,11 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Which scenes of one studio or performer a run marks, and which way.</summary>
-/// <remarks>
-/// <c>Selected</c> is null where the run marks every scene the tab lists under <c>TitleSearch</c> and
-/// <c>Filters</c>. Those are read when the run starts, so what waits in the queue does not grow with the
-/// catalogue.
-/// </remarks>
+/// <summary>
+/// Which scenes of one studio or performer a run marks, and which way. <c>Selected</c> is null
+/// where it marks every scene the tab lists under <c>TitleSearch</c> and <c>Filters</c>. Those are
+/// read when the run starts, so what waits in the queue does not grow with the catalogue.
+/// </summary>
 internal sealed record MissingBulkBatch(
     WhisparrEntityKind Kind,
     int CoveId,
@@ -20,13 +19,10 @@ internal sealed record MissingBulkBatch(
     string? TitleSearch = null,
     string? Filters = null);
 
-/// <summary>Monitors or unmonitors scenes of the Missing tab.</summary>
 internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 {
-    /// <summary>The id of a job over the scenes a reader selected.</summary>
     public const string JobId = "missing-bulk";
 
-    /// <summary>The id of a job over every scene the tab lists.</summary>
     public const string ListJobId = "missing-monitor-all";
 
     internal async Task RunAsync(MissingBulkBatch batch, IJobProgress progress, CancellationToken ct)
@@ -41,8 +37,6 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
         }.End(progress, ct);
     }
 
-    // Counts, never a list of scenes: the sentence must not grow with the selection.
-    /// <summary>The one line the run reports, naming the verb it carried out.</summary>
     internal static string SummaryOf(MissingBulkRun run, MissingBulkVerb verb)
     {
         var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
@@ -85,7 +79,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
                 (run.Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr))
-            + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
+            + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not RefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
     }

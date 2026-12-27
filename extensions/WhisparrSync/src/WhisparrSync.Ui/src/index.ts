@@ -1,15 +1,11 @@
 /**
- * Bundle entry. The default export is what the host loader reads, and every `components` key must
- * equal the C# manifest `componentName` it is advertised under (the manifest's AddSettingsSection
- * for the settings page, AddSlot for each detail page's action-row control): the host resolves one
- * to the other by exact string and renders nothing, with no error, when they differ. Every
- * `actionHandlers` key must equal the `handlerName` the matching action is registered under, by the
- * same rule.
+ * Bundle entry. Every `components` key must equal the `componentName` in the C# manifest, and every
+ * `actionHandlers` key the `handlerName` its action is registered under. Cove matches them by exact
+ * string and renders nothing, with no error, where they differ.
  */
 import type { ExtensionModule } from "@cove-extensions/ui-shared";
 
-// Imported for its effect: it registers the interceptor that turns a failed request from the
-// generated client into an ApiError carrying the status, which every error branch reads.
+// Imported for its effect: it registers the interceptor that every error branch relies on.
 import "./common/lib/wireErrors";
 import { WhisparrSyncPage } from "./settings/WhisparrSyncPage";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./monitoring/EntityMonitorButton";

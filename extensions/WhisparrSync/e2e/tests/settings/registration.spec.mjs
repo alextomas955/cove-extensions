@@ -1,6 +1,5 @@
-// Registering the import callback against a live Whisparr. What a registration did is read off
-// Whisparr's own list, because Whisparr can accept an update and leave the notification at the old
-// address.
+// What a registration did is read off Whisparr's own list, because Whisparr can accept an update
+// and leave the notification at the old address.
 import { expect } from "@cove-extensions/e2e";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -21,7 +20,7 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // A ready setup includes the registration this spec makes.
 test.use({ setupReady: false });
 
-/** Every notification the instance holds under this product's name, read through its own API. */
+/** Every notification under this extension's name, read through Whisparr's own API. */
 async function registrationsOn(whisparr) {
   const listed = await whisparr.api.get(NOTIFICATION_PATH);
   expect(
@@ -31,12 +30,11 @@ async function registrationsOn(whisparr) {
   return (listed.json ?? []).filter((entry) => entry.name === REGISTRATION_NAME);
 }
 
-/** The address one listed notification posts to, read out of its own fields array. */
 const addressOf = (entry) => entry.fields?.find((field) => field.name === "url")?.value ?? null;
 
 /**
- * Cove's own address by number. Whisparr tests a webhook when it saves one and refuses an address that
- * does not resolve, so a move needs a second address that reaches this same Cove.
+ * Cove's own address by number. Whisparr refuses a webhook address that does not resolve, so a move
+ * needs a second address that reaches this same Cove.
  */
 async function secondCoveHost(isolatedCove) {
   const { output } = await isolatedCove.exec(["sh", "-c", "hostname -i"]);

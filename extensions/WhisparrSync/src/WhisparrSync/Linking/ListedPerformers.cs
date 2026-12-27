@@ -8,37 +8,35 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>One performer this extension has read as visible in Whisparr, or made visible there.</summary>
-/// <remarks>
-/// A performer with a row that Whisparr now hides was hidden by a person: Whisparr hides one only
-/// when it adds it. There is one row per performer, replaced when Whisparr's entry changes, and it is
-/// only ever read by key.
-/// </remarks>
+/// <summary>
+/// One performer this extension has read as visible in Whisparr, or made visible there. Whisparr
+/// hides a performer only when it adds it, so one with a row that is hidden now was hidden by the
+/// user.
+/// </summary>
 internal sealed class ListedPerformerEntity
 {
-    /// <summary>The performer's identifier in the source Whisparr reads, in lowercase. The primary key.</summary>
+    /// <summary>In the source Whisparr reads, in lowercase. The primary key.</summary>
     public string ForeignId { get; set; } = "";
 
-    /// <summary>Which of Whisparr's entries was visible: a digest of the API key, then the entry's id.</summary>
-    /// <remarks>
-    /// An entry Whisparr made again after a delete has another id, and a new Whisparr has another key,
-    /// so neither matches the old row. Whisparr's API leaves the entry's added date empty.
-    /// </remarks>
+    /// <summary>
+    /// A digest of the API key, then the id of Whisparr's entry. An entry made again after a delete
+    /// has another id, and a new Whisparr has another key, so neither matches the old row.
+    /// Whisparr's API leaves the entry's added date empty.
+    /// </summary>
     public string Entry { get; set; } = "";
 }
 
-/// <summary>The listed performers table's physical schema, as the host's migration applies it.</summary>
 internal static class ListedPerformerSchema
 {
     public const string TableName = "whisparrsync_listed_performers";
 
-    /// <summary>The migration's name, which is frozen, as is its SQL.</summary>
+    /// <summary>
+    /// Cove records a migration by name and skips a name it has applied. A schema change is a new
+    /// migration with a new name.
+    /// </summary>
     public const string Migration003Name = "003_create_whisparrsync_listed_performers";
 
-    /// <remarks>
-    /// Nothing here is provider-specific, because the same string runs on the database production
-    /// uses and on the one the tests use.
-    /// </remarks>
+    /// <summary>The same string runs on Postgres and on the database the tests use.</summary>
     public const string Migration003UpSql =
         """
         CREATE TABLE IF NOT EXISTS whisparrsync_listed_performers (
@@ -49,10 +47,9 @@ internal static class ListedPerformerSchema
         """;
 }
 
-/// <summary>Remembers which performers were visible, so one a person hides stays hidden.</summary>
+/// <summary>Remembers which performers were visible, so one the user hides stays hidden.</summary>
 internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerPort> log)
 {
-    /// <summary>The entries of <paramref name="hidden"/> that were visible before.</summary>
     public async Task<IReadOnlySet<string>> SeenVisibleAsync(
         WhisparrBinding binding,
         IReadOnlyDictionary<string, WhisparrHeldCard> hidden,
@@ -100,8 +97,8 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
         }
         catch (DbUpdateException failure)
         {
-            // The worker and a run can record one performer at the same time. The next read of these
-            // performers finds them visible and records them again.
+            // The worker and a run can record one performer at the same time. The next read finds
+            // it visible and records it again.
             var classified = WhisparrSyncLog.Classify(failure);
             WhisparrSyncLog.ListedPerformersNotRecorded(log, classified);
             db.ChangeTracker.Clear();

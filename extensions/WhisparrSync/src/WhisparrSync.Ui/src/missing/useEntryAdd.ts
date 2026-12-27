@@ -1,4 +1,3 @@
-/** The add that makes Whisparr list the entity's scenes. */
 import { type Dispatch } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -18,7 +17,7 @@ import { useMarkPagesStale } from "./useMissingPage";
 export interface EntryAdd {
   readonly press: AddPress;
   readonly add: (mode: MissingEntryMode) => void;
-  /** Forgets the last add, so why it failed does not stand beside the panel of ways to add. */
+  /** So why the last add failed does not stand beside the panel of ways to add. */
   readonly clear: () => void;
 }
 

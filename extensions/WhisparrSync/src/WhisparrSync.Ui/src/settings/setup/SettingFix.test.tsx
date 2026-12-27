@@ -244,7 +244,7 @@ test.each([
   },
 );
 
-// The browser reads the setup again when the person comes back from Whisparr's own page.
+// The browser reads the setup again when the user comes back from Whisparr's own page.
 test("a refused change keeps its steps through a later reading, until the check passes", async () => {
   const user = userEvent.setup();
   const client = createTestQueryClient();

@@ -1,7 +1,4 @@
-/**
- * One sentence behind the mark that says what kind of answer it is. The caller owns the live
- * region it stands in, because a region has to be mounted before its text arrives.
- */
+/** The caller owns the live region, because a region has to be mounted before its text arrives. */
 import { Check, Info, TriangleAlert } from "lucide-react";
 import { hueColor, Spinner, useLightScheme } from "@cove-extensions/ui-shared";
 

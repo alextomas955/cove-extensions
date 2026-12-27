@@ -3,27 +3,24 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One record of an instance's history.</summary>
-/// <remarks>Import is null for a record of anything but an import of a scene.</remarks>
+/// <summary><c>Import</c> is null for a record of anything but an import of a scene.</summary>
 internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
-/// <summary>What a record says about the file the instance imported.</summary>
-/// <remarks>
-/// Path is null where the record carries no readable one. RemoteId is the identifier in whichever
-/// source the instance reads, and is null for a file the instance never matched.
-/// </remarks>
+/// <summary>
+/// <c>Path</c> is null where the record carries no readable one. <c>RemoteId</c> is null for a file
+/// Whisparr never matched.
+/// </summary>
 internal sealed record HistoryImport(string? Path, string? RemoteId, long? Size);
 
-// The history surface spells event types in camelCase where the webhook surface spells the same
-// events in PascalCase. The two vocabularies are separate.
+// History spells event types in camelCase. The webhook spells the same events in PascalCase.
 internal static class HistoryProjector
 {
-    // The history route's spelling. The webhook surface calls the same event Download.
+    // The webhook calls the same event Download.
     internal const string ImportedEventType = "downloadFolderImported";
 
-    // Null where the body is no page of records, which is not an empty page: an empty page ends a
-    // walk. A page with a record that has no date or no id is refused whole: a walk stops at a stored
-    // instant and places one page against another by the ids, so a guess makes it stop early or replay.
+    // Null where the body is no page of records. An empty page ends a walk, so the two must not be
+    // confused. A page with a record that has no date or no id is refused whole, because a walk
+    // stops and places pages by both.
     internal static IReadOnlyList<HistoryRecord>? PageIn(string body)
     {
         if (ObjectIn(body)?["records"] is not JsonArray rows)
@@ -49,7 +46,7 @@ internal static class HistoryProjector
 
     private static HistoryImport? ImportIn(JsonObject record)
     {
-        // The instance records its feature movie and jav imports under this same event.
+        // Whisparr records its feature movie and jav imports under this same event.
         var movie = record["movie"] as JsonObject;
         if (RenderedText(record, "eventType") != ImportedEventType || (movie is not null && !IsSceneOrUntyped(movie)))
         {

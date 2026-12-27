@@ -1,9 +1,4 @@
-/**
- * The connected Whisparr's own health messages, as one line of the status card that opens. Setup
- * does not wait on them.
- *
- * Draws nothing while no instance is connected or Whisparr reports no issue.
- */
+/** Whisparr's own health messages. Setup does not wait on them. */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
@@ -26,7 +21,6 @@ import {
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0";
 
-// The same marks as the setup checks: failed, warning, and a plain notice.
 const LEVEL_GLYPH: Record<WhisparrHealthLevel, ReactNode> = {
   error: (
     <HueText hue="red">
@@ -48,7 +42,6 @@ const LEVEL_GLYPH: Record<WhisparrHealthLevel, ReactNode> = {
 export function WhisparrMessages({
   whisparrBase,
 }: Readonly<{
-  /** Where a browser opens Whisparr, so its status page is a link. */
   whisparrBase: string;
 }>) {
   const query = useQuery(whisparrSyncGetWhisparrHealthOptions());

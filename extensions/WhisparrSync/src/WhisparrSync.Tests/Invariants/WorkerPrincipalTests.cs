@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// Cove leaves out the rows that the person behind a request may not see, and says nothing about it. The
-// background worker has no person behind it, so it reads as System.
+// Cove leaves out the rows that the account behind a request may not see, and says nothing about
+// it. The background worker has no account behind it, so it reads as System.
 public sealed class WorkerPrincipalTests
 {
     // The worker shows Whisparr's hidden performers of a scene it has just imported, by itself.

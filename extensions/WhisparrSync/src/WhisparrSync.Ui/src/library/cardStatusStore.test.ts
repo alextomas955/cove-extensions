@@ -14,7 +14,6 @@ import {
 
 const STATUS = "library/studio/status";
 
-// Held so each test leaves the module-scope store empty.
 let releases: (() => void)[] = [];
 
 function register(coveId: number): void {
@@ -25,8 +24,8 @@ function idsSent(call: number): number[] {
   return (callsTo("POST", STATUS)[call].body as { coveIds: number[] }).coveIds;
 }
 
-// The generated client reads a reply across more microtask turns than a test can count, so the
-// flush waits for the next task, by which every scripted reply has settled.
+// The generated client reads a reply across more microtask turns than a test can count, so this
+// waits for the next task.
 async function settle(): Promise<void> {
   await new Promise((resume) => setTimeout(resume, 0));
 }
@@ -48,7 +47,6 @@ test("a card nobody registered has no reading, so the badges are silent until as
 
 test("one request carries every card registered in the same tick, and each reads its own row", async () => {
   const reading: LibraryCardReading = { state: "notAdded", inLibrary: null };
-  // A row with no reading is a card with no badge.
   answering({
     rows: [
       { coveId: 3, reading },
@@ -125,8 +123,7 @@ test("each page states the reason of its own read, and none once its cards all a
   );
 });
 
-// The route answers `perPage` cards and says there is more. How many one page holds is the route's
-// own figure, so this fake is what decides it.
+// How many cards one page holds is the route's own figure, so this fake decides it.
 function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "none") {
   return (call: HostCall) => {
     const asked = (call.body as { coveIds: number[] }).coveIds;
@@ -144,7 +141,7 @@ function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "
 }
 
 test("a page holding more cards than one answer carries reaches every one of them", async () => {
-  // A host page size above what the route answers for, which the list pages offer.
+  // Cove's list pages offer a page size above what the route answers for.
   const coveIds = Array.from({ length: 41 }, (_, index) => index + 100);
   onRoute("POST", STATUS, truncatingAt(40));
 
@@ -156,8 +153,6 @@ test("a page holding more cards than one answer carries reaches every one of the
     "the cards the route left unanswered were never asked about again",
   ).toHaveLength(2);
 
-  // The store sends what it holds and never a page of its own, so the first body carries all of
-  // them and the second only what came back with no row.
   expect(idsSent(0)).toEqual(coveIds);
   expect(idsSent(1)).toEqual([coveIds[40]]);
 
@@ -169,8 +164,7 @@ test("a page holding more cards than one answer carries reaches every one of the
 });
 
 test("a reason the instance established is not displaced by a request that never answered", async () => {
-  // One page, two requests, two reasons. The page states the first reason established; a reason
-  // changing under the reader would say the page had been read twice.
+  // The page states the first reason established.
   const coveIds = Array.from({ length: 41 }, (_, index) => index + 600);
   const first = truncatingAt(40, "instanceUnreachable");
   let sent = 0;

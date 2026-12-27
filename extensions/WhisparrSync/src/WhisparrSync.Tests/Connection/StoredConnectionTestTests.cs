@@ -8,8 +8,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-// What one connection test answers, and which of it is recorded. A reading is recorded only of the
-// connection that is saved, because the page states it as that connection's.
+// A reading is recorded only of the connection that is saved, because the page states it as that
+// connection's.
 public sealed class StoredConnectionTestTests
 {
     private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
@@ -31,7 +31,7 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey);
     }
 
-    // The reader may only be considering what is typed in the form.
+    // The user may only be considering what is typed in the form.
     [Fact]
     public async Task ATestOfAnotherAddressRecordsNothing()
     {
@@ -46,7 +46,7 @@ public sealed class StoredConnectionTestTests
         Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
     }
 
-    // It did reach the saved instance, with what may be another key.
+    // It did reach the saved Whisparr, with what may be another key.
     [Fact]
     public async Task ATestOfTheSavedAddressAsTypedRecordsOnlyThatWhisparrAnswered()
     {
@@ -165,7 +165,7 @@ public sealed class StoredConnectionTestTests
             (await host.StoredOptionsAsync()).Connection!.LastCallbackSecretPosition);
     }
 
-    // The answer is about the instance that was saved when the test began.
+    // The answer is about the Whisparr that was saved when the test began.
     [Fact]
     public async Task ATestWhoseAddressIsMovedWhileItWaitsRecordsNothing()
     {

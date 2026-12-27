@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { missingActionResult, missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, refusal } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  INSTANCE_DID_NOT_REPORT_THE_CHANGE,
+  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
+  METADATA_SOURCE_NOT_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
@@ -18,7 +21,7 @@ import type {
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionResult,
-  SceneRefusalKind,
+  RefusalKind,
   WhisparrEntityState,
 } from "../wire";
 import {
@@ -108,13 +111,13 @@ describe("performer chips are capped and the rest become a count", () => {
 });
 
 describe("what is stated beneath the action row", () => {
-  const EXPECTED: Record<SceneRefusalKind, { sentence: string; kind: string } | null> = {
+  const EXPECTED: Record<RefusalKind, { sentence: string; kind: string } | null> = {
     none: null,
-    noInstanceConnected: {
+    notConfigured: {
       sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
       kind: "error",
     },
-    callerMayNotReachThisScene: {
+    callerMayNotReachThisEntity: {
       sentence: "Your Cove account does not have access to this scene. Nothing was changed.",
       kind: "error",
     },
@@ -123,11 +126,11 @@ describe("what is stated beneath the action row", () => {
     didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
     answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
-    instanceOffersNoQualityProfile: {
+    noQualityProfile: {
       sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
       kind: "error",
     },
-    instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
+    noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
     noRootFolderInThisLibraryPath: {
       sentence:
@@ -139,6 +142,10 @@ describe("what is stated beneath the action row", () => {
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
       kind: "error",
     },
+    // No card is answered these three, which are about a studio or performer.
+    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, kind: "error" },
+    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, kind: "error" },
+    instanceDidNotReportTheChange: { sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE, kind: "error" },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     whisparrAlreadyHoldsThisScene: null,
     whisparrIsNotMonitoringThisScene: null,
@@ -148,16 +155,18 @@ describe("what is stated beneath the action row", () => {
     sceneIsAlreadyInThatState: null,
   };
 
-  // Both names hold a pattern that a replacement string would read as the text it replaces.
+  // Both names hold a pattern that a replacement string would treat as special.
   it("reads every outcome as its sentence, with the profile or the path it names", () => {
-    for (const refusal of membersOf(EXPECTED)) {
+    for (const kind of membersOf(EXPECTED)) {
       expect(
         cardPressLine(
-          answered("monitor", { refusal, goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          answered("monitor", {
+            refusal: refusal(kind, { goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          }),
           "notAdded",
         ),
-        refusal,
-      ).toEqual(EXPECTED[refusal]);
+        kind,
+      ).toEqual(EXPECTED[kind]);
     }
   });
 
@@ -206,7 +215,7 @@ describe("the state the card draws, and which way its monitor control acts", () 
     [
       "after a refusal, the page's",
       "notAdded",
-      answered("monitor", { refusal: "instanceRefused" }),
+      answered("monitor", { refusal: refusal("instanceRefused") }),
       "notAdded",
       "monitor",
     ],
@@ -220,7 +229,7 @@ describe("the state the card draws, and which way its monitor control acts", () 
     [
       "after a search that found no entry, the one it names",
       "monitored",
-      answered("search", { refusal: "whisparrHasNoEntryForScene", state: "notAdded" }),
+      answered("search", { refusal: refusal("whisparrHasNoEntryForScene"), state: "notAdded" }),
       "notAdded",
       "monitor",
     ],

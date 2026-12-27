@@ -10,7 +10,6 @@ const WHISPARR = "http://whisparr:6969";
 
 const NO_VALUES = { address: null, version: null, otherApplication: null };
 
-// Transcribed by hand. A sentence derived from the module under test would always agree.
 test.each<
   [ConnectionFailureKind, Partial<Pick<ConnectionTestView, keyof typeof NO_VALUES>>, string]
 >([
@@ -97,8 +96,7 @@ describe("why Test cannot be pressed", () => {
     }
   });
 
-  // A stored key cannot be sent back, so only a test against the stored connection may go without
-  // a typed one.
+  // A stored key cannot be sent back, so only a test of the stored connection needs no typed one.
   it("asks for a key only where the test does not ask about the stored connection", () => {
     expect(testUnavailability({ ...READY, apiKey: "" })).toBe(CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS);
     expect(testUnavailability({ ...READY, apiKey: "", testsStored: true })).toBeNull();

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// The overlay is mounted imperatively into the document rather than returned as a value, so a DOM
-// and the real mounter are both needed.
 import { test, expect, afterEach, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -42,7 +40,6 @@ function labels(): string[] {
   return screen.getAllByRole("menuitem").map((row) => row.textContent);
 }
 
-// Leaves the choice once its rows have arrived, which is after the setup read settles.
 async function leave(): Promise<void> {
   await screen.findByRole("menuitem", { name: UNMONITOR });
   await userEvent.keyboard("{Escape}");
@@ -51,9 +48,8 @@ async function leave(): Promise<void> {
 const open = (entityType: string, entityIds: number[]) =>
   pressSelectionButton(monitorSelected, entityType, entityIds);
 
-// Each test has its own page, and its run its own id. A run an earlier test started is still followed
-// after that test ends. It states its result only on the page it was started from, and on a shared id
-// it would read this test's status.
+// A run an earlier test started is still followed. It states its result only on the page it was
+// started from, and on a shared id it would read this test's status.
 let testIndex = 0;
 let jobId = "";
 const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
@@ -69,8 +65,6 @@ beforeEach(() => {
 
 afterEach(closeSelectionPanel);
 
-// The menu describes the setup, so the read names no entity at all: a selection holds many, and the
-// one that happened to be first shapes nothing.
 test("the read asks for the setup and names no entity in the selection", async () => {
   answerSetup(SETUP_READY);
 
@@ -98,7 +92,6 @@ test("the panel opens at once with rows that cannot be pressed until the setup c
   expect(posts()).toEqual([]);
 });
 
-// The handler is called with no event, so the button still holding focus is the anchor.
 test("the panel opens under the selection-bar button that was pressed, and focus goes back to it", async () => {
   answerSetup(SETUP_READY);
   const bar = document.createElement("div");
@@ -145,8 +138,6 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-// Add my scenes and Link my files reach no bulk verb, so the overlay offers neither. The search
-// reaches one, and reads last because it is the only row here that downloads.
 test("offers the search row last and neither of the other two secondary actions", async () => {
   answerSetup(SETUP_READY);
 

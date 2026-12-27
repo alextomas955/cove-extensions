@@ -12,16 +12,16 @@ namespace WhisparrSync.Worker;
 
 /// <summary>What this extension does by itself while Cove runs.</summary>
 /// <remarks>
-/// Every read runs through <see cref="RunAsSystem"/>: the worker carries no principal, and Cove's
-/// per-principal query filters answer an anonymous reader with zero rows and no error.
+/// Every read runs through <see cref="RunAsSystem"/>. The worker carries no principal, and Cove's
+/// query filters answer an anonymous read with no rows and no error.
 /// <para>
-/// Cove treats anything but a cancellation as a fault and does not restart the worker, so an exception
-/// let out of a step would stop the reading of Whisparr's history until the extension is reloaded.
-/// Every step is contained. The timer wait is not: a failure there is Cove stopping this worker.
+/// Cove does not restart a worker that threw, so an exception let out of a step would stop the
+/// reading of Whisparr's history until the extension is reloaded. Every step is contained. The
+/// timer wait is not: a failure there is Cove stopping this worker.
 /// </para>
 /// <para>
-/// Passes cannot overlap: there is one worker, the timer skips a wake rather than queueing it, and
-/// each step is awaited inline. A detached call here would break that with nothing reporting it.
+/// Passes cannot overlap, because the timer skips a wake rather than queueing it and each step is
+/// awaited. Do not detach a call here.
 /// </para>
 /// </remarks>
 internal sealed class BackgroundWorker(
@@ -40,8 +40,6 @@ internal sealed class BackgroundWorker(
 
     private bool _callbackIsReached;
 
-    /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
-    /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
     public async Task RunAsync(TimeSpan wakePeriod, CancellationToken ct)
     {
         try
@@ -54,8 +52,7 @@ internal sealed class BackgroundWorker(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Dropped rather than flushed: a scan started after shutdown has begun reaches a host
-            // that is stopping.
+            // Dropped, because a scan started now would reach a Cove that is stopping.
             scan.Drop();
             throw;
         }
@@ -63,8 +60,7 @@ internal sealed class BackgroundWorker(
 
     private async Task WakeAsync(CancellationToken ct)
     {
-        // Before the interval gate: the live channel's batch is covered whether or not this wake runs
-        // a pass, so the follow-up does not wait for the next pass.
+        // Before the interval test, so the follow-up of a delivery does not wait for the next pass.
         await StepAsync(() => FollowUpAsync(ct), WhisparrSyncLog.FollowUpFaulted, ct).ConfigureAwait(false);
         await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
         await StepAsync(
@@ -79,9 +75,8 @@ internal sealed class BackgroundWorker(
         var now = clock.GetUtcNow();
         var passIsDue = now - _lastPassStartedAt >= WorkerSchedule.PassInterval;
 
-        // The host reports no change to the installed extensions, so a Renamer that was just turned on
-        // is noticed here. Asking the host sends nothing: Whisparr is asked on that one wake and with
-        // each pass.
+        // Cove reports no change to the installed extensions, so a Renamer that was just turned on
+        // is noticed here. Whisparr is asked only on that wake and with each pass.
         var renamerIsActive = renamer.IsActive();
         var renamerCameOn = renamerIsActive && !_renamerWasActive;
         _renamerWasActive = renamerIsActive;
@@ -123,8 +118,7 @@ internal sealed class BackgroundWorker(
             ct).ConfigureAwait(false);
     }
 
-    // The scope is opened only for a batch that is due, so a worker with nothing to cover resolves
-    // no host service and touches no database.
+    // The scope is opened only for a batch that is due, so an idle worker touches no database.
     private async Task FollowUpAsync(CancellationToken ct)
     {
         if (scan.ScanIsDue)

@@ -1,8 +1,6 @@
 /**
- * The press that started a run, kept until a page has shown how that run ended.
- *
- * Cove mounts a page anew each time the reader comes back to it, and the run goes on without the
- * page. The query cache holds the press, so it lasts until Cove itself is loaded again.
+ * The press that started a run, kept until a page has shown how that run ended. Cove mounts a page
+ * anew each time the user comes back to it, and the run goes on without the page.
  */
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -11,10 +9,9 @@ import type { Press } from "./pressLogic";
 import { followedRun, type Run } from "./run";
 import { followRunOptions, whenFollowedRunEnds } from "./runCompletion";
 
-/** What the press was made on, such as a studio's id. */
+/** Such as a studio's id. */
 type About = readonly (string | number)[];
 
-/** An answer that names the job it started, or none where it started none. */
 interface MayNameJob {
   readonly jobId?: string | null;
 }
@@ -27,7 +24,7 @@ function jobOf(press: Press<unknown, MayNameJob>): string | null {
 export function keptRuns<TPress extends Press<unknown, MayNameJob>>(surface: string) {
   const surfaceKey = ["whisparrSyncKeptRun", surface] as const;
 
-  /** The press whose end no page has shown yet, or undefined where there is none. */
+  /** The press whose end no page has shown yet. */
   function left(queryClient: QueryClient, about: About): TPress | undefined {
     return queryClient.getQueryData<TPress>([...surfaceKey, ...about]);
   }
@@ -35,10 +32,7 @@ export function keptRuns<TPress extends Press<unknown, MayNameJob>>(surface: str
   return {
     left,
 
-    /**
-     * Keeps `press` and calls `onEnd` once its run is over, also where the page is gone by then.
-     * Does nothing for a press that started no run.
-     */
+    /** Calls `onEnd` once the run is over, also where the page is gone by then. */
     started(queryClient: QueryClient, about: About, press: TPress, onEnd: () => void): void {
       const jobId = jobOf(press);
       if (jobId === null) return;
@@ -56,7 +50,7 @@ export function keptRuns<TPress extends Press<unknown, MayNameJob>>(surface: str
     },
 
     /**
-     * Follows the run of `press`, and forgets the kept press once the page shows how it ended.
+     * Forgets the kept press once the page shows how its run ended.
      *
      * @returns the run, or null where the press started none, and when the browser learned that it
      * was over

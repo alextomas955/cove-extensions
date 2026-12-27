@@ -1,4 +1,3 @@
-/** Pure rules for what a press on the scene tab came to, and what its run is doing. */
 import type {
   MetadataSource,
   SceneActionResult,
@@ -9,7 +8,6 @@ import type {
 } from "../wire";
 import {
   CHANGE_DID_NOT_FINISH,
-  fillRefusal,
   JOB_WAITS_FOR_OTHERS,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
@@ -19,12 +17,11 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { SCENE_LINK_MY_FILE, SCENE_LINKING } from "./sceneCopy";
-import { verbRefusal } from "./sceneRefusalLogic";
 
-/** A press on one verb of the tab, which sends the verb alone. */
 export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
 
 export type LinkFilePress = Press<void, SceneLinkEnqueued>;
@@ -42,9 +39,8 @@ const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> =
 const NOT_FINISHED: Outcome = { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" };
 
 /**
- * What the last press on a verb did, or null where the tab already shows it.
- *
  * @param view the scene as it was read again after the press
+ * @returns null where the tab already shows what the press did
  */
 export function actionLine(
   press: ScenePress,
@@ -69,33 +65,30 @@ function answeredLine(
   state: WhisparrEntityState,
   source: MetadataSource | null,
 ): Outcome | null {
-  if (answer.refusal === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
+  if (answer.refusal.kind === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
     return null;
   }
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
   // say that nothing was changed.
   const refused =
-    verb === "exclude" && answer.refusal === "instanceRefused"
+    verb === "exclude" && answer.refusal.kind === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
-      : verbRefusal(answer.refusal, source);
-  if (refused !== null) return { sentence: fillRefusal(refused, answer), mark: "problem" };
+      : describeRefusal(answer.refusal, { kind: "scene", source }, "action");
+  if (refused !== null) return { sentence: refused, mark: "problem" };
   if (answer.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" };
   }
-  return verb === "search" && answer.refusal === "none"
+  return verb === "search" && answer.refusal.kind === "none"
     ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" }
     : null;
 }
 
-/** How the tab reads while a Link my file run has not ended. */
 export interface LinkUnderWay {
   readonly sentence: string;
   readonly controlName: string;
-  /** Why the control cannot be pressed. */
   readonly reason: string;
 }
 
-/** What a Link my file run is doing, or null where none is under way. */
 export function linkUnderWay(run: Run | null): LinkUnderWay | null {
   if (run?.kind !== "underWay") return null;
   return run.queued
@@ -111,11 +104,6 @@ export function linkUnderWay(run: Run | null): LinkUnderWay | null {
       };
 }
 
-/**
- * What the last Link my file press produced. Its result stays once the notice is gone.
- *
- * @param run the run that press started, or null where it started none
- */
 export function fileLinkLine(
   press: LinkFilePress,
   run: Run | null,
@@ -123,7 +111,11 @@ export function fileLinkLine(
 ): Outcome | null {
   if (press.kind === "unanswered") return NOT_FINISHED;
   if (press.kind !== "answered") return null;
-  const refused = verbRefusal(press.answer.refusal, source);
+  const refused = describeRefusal(
+    { kind: press.answer.refusal },
+    { kind: "scene", source },
+    "action",
+  );
   if (refused !== null) return { sentence: refused, mark: "problem" };
   return run === null || run.kind === "underWay"
     ? null

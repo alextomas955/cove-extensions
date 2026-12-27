@@ -9,8 +9,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Whisparr answers every scene it lists for a studio in one array, with no paging, and the page of
-// missing scenes is made from it.
 public sealed class EntityCatalogueReadTests
 {
     // The recorded row has an overview of full length, so this is the answer a real large studio gives.
@@ -60,7 +58,7 @@ public sealed class EntityCatalogueReadTests
         Assert.Empty(page.Cards);
     }
 
-    // A studio Whisparr does not hold is an answer, so nothing failed and nothing is logged.
+    // A studio Whisparr does not hold is an answer, so nothing is logged.
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "", MissingRefusalKind.EntityNotInWhisparr, null)]
     [InlineData(

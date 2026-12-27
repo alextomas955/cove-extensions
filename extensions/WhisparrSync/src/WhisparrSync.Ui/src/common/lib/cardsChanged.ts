@@ -1,17 +1,13 @@
 /**
- * Announced when something this browser did changed what the instance holds for a kind of card.
- *
- * A slice that acts announces; the slice that draws the badges listens. Neither imports the other,
- * which is the rule for two feature slices, and the announcement carries no answer of its own: what
- * the instance now holds is the listening slice's to read.
+ * Announced when something this browser did changed what Whisparr has for a kind of card.
  *
  * Not the query cache: the badges read a POST route, which has no query key, and the selection-bar
- * action handlers that announce a run execute outside React with no QueryClient to reach.
+ * handlers that announce a run execute outside React with no QueryClient to reach.
  */
 import type { BulkJobStatus, LibraryCardKind } from "../../wire";
 import { whenRunEnds } from "./runCompletion";
 
-/** Which cards of a kind changed: the named ones, or any of them where nobody can name them. */
+/** "all" where nobody can name the cards. */
 type ChangedCards = readonly number[] | "all";
 type Listener = (kind: LibraryCardKind, coveIds: ChangedCards) => void;
 type RunningListener = (
@@ -23,7 +19,6 @@ type RunningListener = (
 const listeners = new Set<Listener>();
 const runningListeners = new Set<RunningListener>();
 
-/** Subscribes to every announcement, and returns the unsubscribe. */
 export function onCardsChanged(listener: Listener): () => void {
   listeners.add(listener);
   return () => {
@@ -31,12 +26,10 @@ export function onCardsChanged(listener: Listener): () => void {
   };
 }
 
-/** States that what the instance holds for these cards is no longer what was last read. */
 export function announceCardsChanged(kind: LibraryCardKind, coveIds: ChangedCards): void {
   for (const listener of listeners) listener(kind, coveIds);
 }
 
-/** Subscribes to what a run is working through, and returns the unsubscribe. */
 export function onCardsRunning(listener: RunningListener): () => void {
   runningListeners.add(listener);
   return () => {
@@ -44,7 +37,6 @@ export function onCardsRunning(listener: RunningListener): () => void {
   };
 }
 
-/** States whether a run this browser started is working through these cards. */
 function announceCardsRunning(
   kind: LibraryCardKind,
   coveIds: readonly number[],
@@ -56,9 +48,6 @@ function announceCardsRunning(
 /**
  * Says these cards are being worked through, waits for the run, then says what changed.
  *
- * The press settles in milliseconds and the run goes on, so a surface that showed nothing between
- * the two left a reader unable to tell a slow run from a press that never registered.
- *
  * @returns what `whenRunEnds` answers for the run
  */
 export async function announceWhenRunEnds(
@@ -68,8 +57,7 @@ export async function announceWhenRunEnds(
 ): Promise<BulkJobStatus | null> {
   announceCardsRunning(kind, coveIds, true);
   const last = await whenRunEnds(jobId);
-  // Cleared whatever the wait came to. Left set, a card would say it was being worked through for as
-  // long as the page stayed open.
+  // Cleared whatever the wait came to, or a card would say it for as long as the page stayed open.
   announceCardsRunning(kind, coveIds, false);
 
   announceCardsChanged(kind, coveIds);

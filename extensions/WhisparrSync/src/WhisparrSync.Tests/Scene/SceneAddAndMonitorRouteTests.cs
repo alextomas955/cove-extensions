@@ -3,7 +3,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Add, Monitor and Unmonitor on the scene's own tab. None of them makes Whisparr search.
 public sealed class SceneAddAndMonitorRouteTests
 {
     [Fact]
@@ -13,7 +12,7 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
         Assert.Equal(["POST movie"], Sent(host));
         var added = Assert.Single(host.Whisparr.Scenes);
         Assert.Equal(
@@ -22,7 +21,7 @@ public sealed class SceneAddAndMonitorRouteTests
     }
 
     // Whisparr turns down the first add of a scene older than the studio's date and excludes it. A
-    // reader who removed the exclusion and pressed Add again would meet the same refusal every time.
+    // user who removed the exclusion and pressed Add again would meet the same refusal every time.
     [Fact]
     public async Task ASceneOlderThanItsStudiosDateIsAddedByOnePress()
     {
@@ -31,7 +30,7 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal(["POST movie", "POST movie"], Sent(host));
         Assert.Single(host.Whisparr.Scenes);
         Assert.Empty(host.Whisparr.Exclusions);
@@ -50,11 +49,12 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.Single(host.Whisparr.Writes);
     }
 
-    // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
+    // Whisparr changes only what the patch names, so another member would overwrite what the user
+    // chose.
     [Theory]
     [InlineData("monitor", true)]
     [InlineData("unmonitor", false)]
@@ -65,7 +65,7 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
         var patch = Assert.Single(host.Whisparr.Writes);
         Assert.Equal(
             ($"PATCH movie/{scene["id"]}", $$"""{"monitored":{{(monitored ? "true" : "false")}}}"""),
@@ -75,17 +75,17 @@ public sealed class SceneAddAndMonitorRouteTests
     }
 
     [Theory]
-    [InlineData("add", true, SceneRefusalKind.WhisparrAlreadyHoldsThisScene)]
-    [InlineData("monitor", true, SceneRefusalKind.SceneIsAlreadyInThatState)]
-    [InlineData("monitor", false, SceneRefusalKind.WhisparrHasNoEntryForScene)]
-    [InlineData("unmonitor", false, SceneRefusalKind.WhisparrHasNoEntryForScene)]
-    public async Task NothingIsSentWhereThereIsNothingToChange(string pressed, bool held, SceneRefusalKind refusal)
+    [InlineData("add", true, RefusalKind.WhisparrAlreadyHoldsThisScene)]
+    [InlineData("monitor", true, RefusalKind.SceneIsAlreadyInThatState)]
+    [InlineData("monitor", false, RefusalKind.WhisparrHasNoEntryForScene)]
+    [InlineData("unmonitor", false, RefusalKind.WhisparrHasNoEntryForScene)]
+    public async Task NothingIsSentWhereThereIsNothingToChange(string pressed, bool held, RefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held);
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
-        Assert.Equal(refusal, said.Refusal);
+        Assert.Equal(refusal, said.Refusal.Kind);
         Assert.Empty(host.Whisparr.Writes);
     }
 

@@ -1,13 +1,9 @@
 /**
- * What the connected instance holds for each card on screen, one record per card kind.
- *
- * Module scope because each card renders its own component instance and they have to fold into one
- * request. One coalescer per kind, so one entity's answer cannot paint onto another kind's card
- * with the same number.
+ * What Whisparr has for each card on screen, one record per card kind. Module scope, because each
+ * card is its own component instance and they have to fold into one request.
  *
  * Not the query cache: Cove invalidates every query after a selection action and all content
- * queries after almost every job, which would read every badge again, and each read asks Whisparr.
- * The page's facts, such as its reason and its row count, belong to no card's query either.
+ * queries after almost every job, and each read of the badges asks Whisparr.
  */
 import { onCardsChanged, onCardsRunning } from "../common/lib/cardsChanged";
 import { isPermissionRefusal } from "../common/lib/wireErrors";
@@ -26,13 +22,10 @@ import type { LibraryPageRefusal } from "./pageReasonLogic";
 
 interface KindRecord {
   readonly cards: BatchCoalescer<LibraryCardReading>;
-  /** The cards a run this browser started is still working through. */
   readonly running: Set<number>;
   /** The first reason the page's requests established. It outlives the cards it was read for. */
   refusal: LibraryPageRefusal;
-  /** The source the cards were last looked up in, so a card with no reading can name its link. */
   source: MetadataSource | null;
-  /** How many status rows are on screen. */
   rows: number;
 }
 
@@ -57,8 +50,8 @@ const records: Readonly<Record<LibraryCardKind, KindRecord>> = {
 
 const listeners = new Set<() => void>();
 
-// What a reader subscribes over. A snapshot of the facts is a fresh object on every read, which a
-// subscription cannot compare and so re-renders forever.
+// A snapshot is a fresh object on every read, which a subscription cannot compare, so it would
+// render forever.
 let version = 0;
 
 function emit(): void {
@@ -66,12 +59,10 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
-/** How many times the answers have changed. Stable between changes, so a subscription can hold it. */
 export function cardStatusVersion(): number {
   return version;
 }
 
-/** Subscribes to every change: a settled batch, a page-level reason, and how many cards asked. */
 export function subscribeCardStatus(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -79,8 +70,8 @@ export function subscribeCardStatus(listener: () => void): () => void {
   };
 }
 
-// `noAnswersHeld` is true when no card of this kind on screen has an answer yet, and the kind's
-// reason is dropped there. While one answered card is on screen the reason belongs to its page.
+// `noAnswersHeld` is true when no card of this kind on screen has an answer yet, and the reason is
+// dropped there. While one answered card is on screen the reason belongs to its page.
 async function readBatch(
   kind: LibraryCardKind,
   keys: string[],
@@ -89,8 +80,7 @@ async function readBatch(
   const record = records[kind];
   if (noAnswersHeld) record.refusal = "none";
 
-  // A page over the route's bound is read across several requests, so a later request never
-  // overwrites the reason an earlier one established.
+  // A page can take several requests, and the first reason stands.
   const refuse = (refusal: LibraryPageRefusal): void => {
     if (record.refusal === "none") record.refusal = refusal;
   };
@@ -110,18 +100,17 @@ async function readBatch(
       moreNotAnswered: view.moreNotAnswered,
     };
   } catch (error) {
-    // Every way the request itself can fail lands here, and each draws no badge on any card.
-    // Without a reason on the page, the control was pressed and nothing happened.
+    // Without a reason the user pressed the control and nothing happened.
     refuse(isPermissionRefusal(error) ? "statusNotPermitted" : "statusCouldNotBeRead");
     throw error;
   }
 }
 
 /**
- * Registers one card and returns the release its component calls when it unmounts.
+ * Both ends emit, because the toolbar control reads the registered count to tell a display mode
+ * that mounts no card.
  *
- * Both ends emit, because the registered count is what the toolbar control reads to tell a display
- * mode that mounts no card from one that mounts cards the extension cannot speak for.
+ * @returns the release
  */
 export function requestCardStatus(kind: LibraryCardKind, coveId: number): () => void {
   const release = records[kind].cards.request(String(coveId));
@@ -134,8 +123,9 @@ export function requestCardStatus(kind: LibraryCardKind, coveId: number): () => 
 }
 
 /**
- * Registers a status row for `kind` and returns the release its component calls when it unmounts.
- * The row is where a page's reason and the control that reads it again are drawn.
+ * A page's reason and the control that reads it again are drawn in the row.
+ *
+ * @returns the release
  */
 export function registerStatusRow(kind: LibraryCardKind): () => void {
   records[kind].rows++;
@@ -147,23 +137,17 @@ export function registerStatusRow(kind: LibraryCardKind): () => void {
   };
 }
 
-/**
- * Reads every card of `kind` on screen again.
- *
- * The page-level reason is dropped with the answers, because the read that follows establishes its
- * own.
- */
+/** The reason is dropped with the answers, because the read that follows establishes its own. */
 export function rereadCardStatusPage(kind: LibraryCardKind): void {
   records[kind].refusal = "none";
   records[kind].cards.rereadAll();
 }
 
-// Subscribed at module scope, for the lifetime of the bundle: an announcement can arrive while no
-// card is mounted, and a run can start and end in that time.
+// Subscribed for the lifetime of the bundle, because a run can start and end while no card is
+// mounted.
 //
-// Narrowed to the named cards rather than the whole page, so repainting a page over one changed card
-// spends no read on the rest. A page with a reason in force is read again whole: the reason covers
-// every card with no answer, so a read of the named cards alone cannot replace it.
+// Only the named cards are read again, except on a page with a reason in force: the reason covers
+// every card with no answer, so a read of the named ones alone cannot replace it.
 onCardsChanged((kind, coveIds) => {
   if (coveIds === "all") {
     rereadCardStatusPage(kind);
@@ -191,34 +175,26 @@ onCardsRunning((kind, coveIds, isRunning) => {
 });
 
 export interface CardStatus {
-  /** What the instance holds, or null where nothing was established for this card. */
+  /** Null where nothing was established for this card. */
   readonly reading: LibraryCardReading | null;
-  /** Whether the read has answered. False while it is still in flight. */
+  /** False while the read is still in flight. */
   readonly settled: boolean;
-  /** Whether a run this browser started is still working through this card. */
   readonly running: boolean;
   /**
-   * Whether the page could not be answered for at all.
-   *
-   * A card with no reading means two different things. Where the page was answered, the library
-   * holds no id the instance could be asked by. Where it was refused, nothing was established about
-   * any card, and the reason is stated once for the page rather than on every card.
+   * A card with no reading means "not linked" on a page that was answered, and nothing on one that
+   * was not.
    */
   readonly pageRefused: boolean;
   /**
-   * Whether the card keeps the empty line of its badge while it has nothing to draw there, so it
-   * does not change height when an answer arrives.
-   *
-   * An unfinished read can still answer. A failed one can only be read again from the row, so a card
-   * on a page with no row, such as Cove's home page, gives the line up. So does a card no read can
-   * answer until the connection or the account changes.
+   * Whether the card keeps an empty line, so it does not change height when an answer arrives. A
+   * failed read can only be read again from the row, so a card on a page with no row, such as
+   * Cove's home page, gives the line up.
    */
   readonly keepsLine: boolean;
-  /** The source the card was looked up in, or null before an answer named one. */
+  /** Null before an answer named one. */
   readonly source: MetadataSource | null;
 }
 
-/** What is known of one card. */
 export function cardStatusOf(kind: LibraryCardKind, coveId: number): CardStatus {
   const { cards, running, refusal, source, rows } = records[kind];
   const settled = cards.settled(String(coveId));
@@ -235,20 +211,15 @@ export function cardStatusOf(kind: LibraryCardKind, coveId: number): CardStatus 
 }
 
 export interface PageStatus {
-  /**
-   * What the instance holds for every answered card still on screen, in no particular order. A null
-   * entry is a card the read answered nothing for.
-   */
+  /** For every answered card still on screen. Null is a card the read answered nothing for. */
   readonly answers: readonly (LibraryCardReading | null)[];
-  /** How many cards of the kind are on the page, answered or not. */
+  /** Answered or not. */
   readonly registered: number;
-  /** The source the cards were looked up in, or null before an answer named one. */
+  /** Null before an answer named one. */
   readonly source: MetadataSource | null;
-  /** Why the page could not be answered for, or "none" where it was. */
   readonly refusal: LibraryPageRefusal;
 }
 
-/** What is known of all the cards of one kind on screen. */
 export function pageStatusOf(kind: LibraryCardKind): PageStatus {
   const { cards, source, refusal } = records[kind];
   return { answers: cards.answered(), registered: cards.registered(), source, refusal };

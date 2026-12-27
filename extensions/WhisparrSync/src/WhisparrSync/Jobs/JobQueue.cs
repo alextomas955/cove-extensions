@@ -9,9 +9,9 @@ namespace WhisparrSync.Jobs;
 
 /// <summary>Puts the work of this extension in Cove's job list.</summary>
 /// <remarks>
-/// A job outlives the request that enqueued it, so it runs in a scope of its own. It carries no
-/// principal, and Cove's per-principal filters answer an anonymous reader with zero rows and no error,
-/// so it runs as System. A job a person started checks what that person may read by itself.
+/// A job outlives the request that enqueued it, so it runs in a scope of its own, and as System:
+/// Cove answers a caller with no principal zero rows and no error. A job that a user started checks
+/// what that user may read by itself.
 /// </remarks>
 internal sealed class JobQueue(
     IJobService jobs, IExtensionServiceScopeFactory scopes, ExtensionIdentity extension)
@@ -33,12 +33,9 @@ internal sealed class JobQueue(
 
     /// <summary>
     /// Enqueues the job unless one of its id already has a status in <paramref name="unless"/>, and
-    /// answers the one there is.
+    /// answers the one there is. The check and the enqueue are one step, or two requests at once
+    /// would each start one.
     /// </summary>
-    /// <remarks>
-    /// The check and the enqueue are one step: two requests at once would each find no job and start
-    /// one.
-    /// </remarks>
     internal (string Id, bool Started) EnqueueUnless<TJob>(
         JobStatus[] unless,
         string jobId,
@@ -55,13 +52,12 @@ internal sealed class JobQueue(
         }
     }
 
-    // Read off the host's own list, so it answers null the moment the job ends.
+    // Read off Cove's own list, so it answers null the moment the job ends.
     internal JobInfo? Find(string jobId, params JobStatus[] statuses)
         => jobs.GetAllJobs().FirstOrDefault(job =>
             string.Equals(job.Type, extension.JobTypePrefix + jobId, StringComparison.Ordinal)
             && statuses.Contains(job.Status));
 
-    // How a job over a selection is named: by how many it holds.
     internal static string Selected(int count, string one, string many)
         => count == 1 ? "1 " + one : string.Create(CultureInfo.InvariantCulture, $"{count} {many}");
 }

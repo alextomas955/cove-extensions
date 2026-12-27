@@ -14,7 +14,6 @@ internal readonly record struct CountedNoun(string One, string Many)
         => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {For(count)}");
 }
 
-// The words every job summary line shares, so one thing that happened reads the same from each job.
 internal static class SummaryCounts
 {
     internal const string RefusedByWhisparr = "refused by Whisparr";
@@ -38,8 +37,8 @@ internal static class SummaryCounts
     internal const string CancelledBehindOneMoreSearch =
         JobWasCancelled + " Whisparr can still start 1 more search.";
 
-    // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as a
-    // fault.
+    // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as
+    // a fault.
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)
     {
         var stated = new List<string>(figures.Length);
@@ -65,7 +64,6 @@ internal static class SummaryCounts
         params ReadOnlySpan<(int Count, string Words)> others)
         => Outcome($"Nothing was {done}.", done, noun, changed, ending, others);
 
-    // nothing is the sentence for a run that changed nothing.
     internal static string Outcome(
         string nothing,
         string done,
@@ -106,7 +104,8 @@ internal static class SummaryCounts
         };
     }
 
-    // A search that Whisparr took is under way and nothing is found yet, so its line is not a count.
+    // A search that Whisparr took is under way and nothing is found yet, so its line is not a
+    // count.
     internal static string SearchStarted(
         string searchedFor, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
         => WithOthers($"Whisparr is searching for {searchedFor}.", ending, others);

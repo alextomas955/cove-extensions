@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>Cove's database with this extension's tables in it, one for each host.</summary>
-/// <remarks>
-/// Named, so that each context opens a connection of its own to it and parallel requests share none.
-/// The database is discarded when its last connection closes, so a host keeps one open.
-/// </remarks>
+/// <summary>
+/// Cove's database with this extension's tables in it, one for each host. Named, so that each
+/// context opens a connection of its own. The database is discarded when its last connection
+/// closes, so a host keeps one open.
+/// </summary>
 internal static class HostDatabase
 {
     // Building the tables is most of what a host costs, so they are built once and copied.
@@ -40,8 +40,8 @@ internal static class HostDatabase
         return options;
     }
 
-    // The extension's own tables come from the statements it ships, so a table its model names and no
-    // statement creates is missing here as it would be in Cove.
+    // Made from the statements the extension ships, so a table that no statement creates is missing
+    // here too.
     private static SqliteConnection Build()
     {
         var connection = Open();

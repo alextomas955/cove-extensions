@@ -4,16 +4,16 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files of one scene Whisparr has, and gives them to that scene's entry.</summary>
-/// <remarks>
-/// A scene Whisparr does not have is never added, so a scope that left it out stays in force. The files
-/// go to the entry by Whisparr's own number for it, never by what Whisparr reads out of a file name.
-/// </remarks>
+/// <summary>
+/// Links the files of one scene and gives them to its entry in Whisparr. A scene Whisparr does not
+/// have is never added, so a scope that left it out stays in force. The files go to the entry by
+/// Whisparr's own number for it, never by what Whisparr reads out of a file name.
+/// </summary>
 internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep)
 {
-    // Answers null where Whisparr's answers settled the scene, a stated refusal included. Otherwise it
-    // names what a later try may get past: the library path where the answer missing was about that
-    // path, which every scene in it shares, and the scene's ID where it was about the scene.
+    // Answers null where Whisparr's answers settled the scene, a refusal included. Otherwise it
+    // names what a later try may get past: the library path where the missing answer was about that
+    // path, which every scene in it shares, and else the scene's ID.
     //
     // onlyFile is the one library file to link and import, null for every file of the scene.
     internal async Task<string?> HandOverAsync(
@@ -57,8 +57,8 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep
             return null;
         }
 
-        // Files given to an entry recorded elsewhere would be copied rather than linked, so none follow a
-        // move that did not happen.
+        // Files given to an entry recorded elsewhere would be copied, so none follow a move that
+        // did not happen.
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
         if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
         {

@@ -1,9 +1,4 @@
-/**
- * The one place a vocabulary icon key becomes a drawn glyph. Every surface resolves a state here,
- * so one state has one shape.
- *
- * The mark is hidden from assistive technology because the label beside it carries the meaning.
- */
+/** Hidden from a screen reader, because the label beside it carries the meaning. */
 import {
   Ban,
   Bookmark,
@@ -16,10 +11,9 @@ import {
   Unlink,
 } from "lucide-react";
 
-// lucide-react is a host import-map external, so a name must exist in the module the host serves
-// as well as in the version resolved for typechecking. `CircleHelp` does, `CircleQuestionMark`
-// does not. A named import the host module lacks takes the whole bundle down at load time, and a
-// build and a typecheck cannot see it.
+// Cove serves lucide-react, so a name must exist in the module Cove serves and not only in the
+// version installed here. `CircleHelp` does, `CircleQuestionMark` does not. A missing name takes
+// the whole bundle down as it loads, and neither a build nor a typecheck sees it.
 const GLYPH = {
   bookmark: Bookmark,
   bookmarkMinus: BookmarkMinus,
@@ -28,14 +22,13 @@ const GLYPH = {
   circleQuestion: CircleHelp,
   hardDrive: HardDrive,
   unlink: Unlink,
-  // The settings page's own two: something is settled, and something needs an answer.
   check: Check,
   circleAlert: CircleAlert,
 } satisfies Record<string, typeof Bookmark>;
 
 export type GlyphKey = keyof typeof GLYPH;
 
-/** Drawn filled, so the state that leads the axis reads heavier than the rest. */
+/** Drawn filled. */
 const FILLED = new Set<GlyphKey>(["bookmark"]);
 
 export function StateGlyph({

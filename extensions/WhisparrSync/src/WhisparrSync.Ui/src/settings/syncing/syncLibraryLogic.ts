@@ -1,4 +1,3 @@
-/** What the sync section's confirmation covers, and why its sync control cannot be pressed. */
 import type { SyncPreviewView } from "../../wire";
 import {
   SYNC_ALSO_MONITORS_EACH,
@@ -12,12 +11,9 @@ import {
 } from "./syncCopy";
 
 /**
- * Cove's Videos page in its Tagger view, filtered to the videos with no Remote ID under `endpoint`.
- * The filter is the one Cove's own Remote ID criterion writes into the address, with the endpoint
- * named and the value missing. Cove matches the endpoint by its exact spelling, so a video carrying
- * a StashDB ID only under another spelling is listed although the count did not skip it.
- *
- * @param endpoint the Remote ID endpoint the count read the library's identifiers under
+ * Cove's Videos page with the filter its own Remote ID criterion writes into the address. Cove
+ * matches the endpoint by its exact spelling, so a video with a StashDB ID under another spelling
+ * is listed although the count did not skip it.
  */
 export function skippedVideosHref(endpoint: string): string {
   const filters = {
@@ -28,42 +24,26 @@ export function skippedVideosHref(endpoint: string): string {
   return `/videos?${query.toString()}`;
 }
 
-/**
- * The identified scenes the instance does not hold, the ones it does, the ones carrying no metadata
- * id, how many of the held entries it records no file against, and the source of the ids.
- */
 export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "endpoint">;
 
 export interface SyncControlState {
-  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
-  /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
-  /** Whether a count is in flight. */
   readonly counting: boolean;
   readonly counts: SyncCounts;
   readonly monitorAlso: boolean;
 }
 
-/** What the confirmation states before the run starts. */
 export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): string {
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
   const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, counts.source);
-  // The switch's own helper states that a monitored scene may upgrade, so this does not repeat it.
   const monitoring = monitorAlso ? SYNC_ALSO_MONITORS_EACH : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
   return `${covers}${skips}. ${monitoring}`;
 }
 
 /**
- * The one reason the sync control cannot be pressed, or null.
- *
- * Exactly one sentence, in the declared order: a control with several reasons states one rather
- * than three.
- *
- * The last reason reads all three of what a run does. It registers what is not yet there, it hands
- * over the files of what is, and with the monitor choice on it marks every scene the reader owns
- * monitored, including one the instance already holds. Any one of the three outstanding is work,
- * so nothing is left only where all three are spent.
+ * A run adds what Whisparr lacks, links the files of what it has, and with the monitor choice on
+ * monitors every scene. Nothing is left only where all three are done.
  */
 export function syncDisabledReason(state: SyncControlState): string | null {
   if (state.setupReason !== null) return state.setupReason;

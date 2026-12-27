@@ -1,6 +1,5 @@
-/** The sentences of the Missing tab. */
 import type { SceneDownload, WhisparrEntityKind } from "../wire";
-// Node, which runs the e2e specs, resolves only an explicit extension.
+// The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
   counted,
   DOWNLOAD_STAGE,
@@ -10,16 +9,14 @@ import {
   severalIdsFrom,
 } from "../common/ui/copy.ts";
 
-/** The names a sentence about the list states. */
 export interface ListNames {
-  /** The source the page was read from. */
   readonly provider: string;
   readonly kind: WhisparrEntityKind;
-  /** The entity itself, such as "this studio". */
+  /** Such as "this studio". */
   readonly entity: string;
 }
 
-/** What the source is called before any page has answered. */
+/** Used before any page has answered. */
 export const THE_METADATA_SOURCE = "the metadata source";
 
 export const MISSING_TITLE = "Missing";
@@ -51,10 +48,6 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 export const MISSING_CLEAR_SEARCH = "Clear search";
 
-/**
- * Why the grid shows no cards, or what is wrong with the cards under the sentence, by the reason
- * the page or the reads gave.
- */
 export const GRID_SENTENCE = {
   // Only for a check that did succeed.
   nothingMissing: ({ provider, entity }) => `You own every scene ${provider} has for ${entity}.`,
@@ -97,15 +90,14 @@ export function onlyNewReleasesListed(entity: string): string {
   return `Whisparr monitors only new releases for ${entity}. Older scenes can be absent from this list.`;
 }
 
-/** How many scenes Whisparr lists for the entity, and how many the source counts in the catalogue. */
 export interface ShortList {
   readonly listed: number;
   readonly counted: number;
 }
 
 /**
- * How far Whisparr's list for an entity falls short of the metadata source's. The second figure is
- * the source's own count and not a promise about how many scenes Whisparr will end with.
+ * The second figure is the source's own count, and not a promise of how many Whisparr will end
+ * with.
  */
 export function catalogueShortfall({ listed, counted: total }: ShortList, entity: string): string {
   return listed === 0
@@ -123,10 +115,10 @@ export function catalogueStoppedShort(figures: ShortList, entity: string): strin
 
 export const LIST_IS_INCOMPLETE = "This list is incomplete";
 
-/** Where the metadata source gave no count to compare the list with. */
+/** For a source that gave no count. */
 export const LIST_CAN_BE_INCOMPLETE = "This list can be incomplete";
 
-/** Stands in place of the two figures where the source gave no count. */
+/** For a source that gave no count. */
 export function whisparrDoesNotAddEveryScene(entity: string): string {
   return `Whisparr is not set to add every scene for ${entity}.`;
 }
@@ -139,7 +131,7 @@ export const ADD_ALL_SCENES_TO_WHISPARR = "Add all scenes to Whisparr";
 
 export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
 
-/** @param total how many the metadata source counts, or null where it gave no count */
+/** @param total null where the source gave no count */
 export function catalogueAddProgress(listed: number, total: number | null, entity: string): string {
   const soFar =
     total === null
@@ -158,7 +150,7 @@ export const ADDING_TO_WHISPARR = "Adding…";
 export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
 
 /**
- * Does not say "every scene": Whisparr adds no excluded scene, and its catalogue can stop short of the
+ * Not "every scene": Whisparr adds no excluded scene, and its catalogue can stop short of the
  * source's count.
  */
 export function addsWithoutMonitoring(entity: string): string {
@@ -168,7 +160,7 @@ export function addsWithoutMonitoring(entity: string): string {
 export const ADD_TO_WHISPARR_NOT_CONFIRMED =
   "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
 
-/** The videos of an entity that cannot be matched to a scene, for want of the source's ID. */
+/** Videos that cannot be matched to a scene, for want of the source's ID. */
 interface UnmatchedVideos {
   readonly count: number;
   readonly total: number;
@@ -198,8 +190,7 @@ export function canDownloadOwnedScenes(
 }
 
 /**
- * @param count how many scenes the list holds, across every page, without the owned and excluded
- *   ones, narrowed by the search and the filters in force
+ * @param count the whole list under the search and the filters, without owned and excluded scenes
  */
 export function monitorAllConfirmation(count: number): string {
   return count === 1
@@ -213,7 +204,7 @@ export function unmonitorAllConfirmation(count: number): string {
     : `Whisparr stops monitoring all ${groupThousands(count)} scenes in this list, across every page. Nothing is deleted.`;
 }
 
-/** How many scenes a choice covers, or nothing where it covers one. */
+/** Nothing where the choice covers one. */
 function scenesCovered(n: number): string[] {
   return n === 1 ? [] : [`This covers ${String(n)} scenes.`];
 }
@@ -238,7 +229,7 @@ export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 export const MISSING_SCENE_IS_EXCLUDED =
   "This scene is excluded in Whisparr. Remove its exclusion there first.";
 
-/** Where one scene is in Whisparr's queue, such as "Downloading 45%". */
+/** Such as "Downloading 45%". */
 export function downloadLine(download: SceneDownload): string {
   const stage = DOWNLOAD_STAGE[download.stage];
   return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
@@ -252,7 +243,7 @@ export function deselectSceneName(title: string): string {
   return `Deselect ${title}`;
 }
 
-/** Announced after the label of a card's control, so one card's control is told from the next. */
+/** Announced after a control's label, so one card's control is told from the next. */
 export function sceneInWhisparrSuffix(title: string): string {
   return `${title} in Whisparr`;
 }

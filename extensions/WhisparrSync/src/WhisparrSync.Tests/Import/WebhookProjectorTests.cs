@@ -6,9 +6,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The fixture is an input, taken verbatim from a delivery an instance made, and every expected
-// value below is transcribed by hand from it: one computed from the document it checks would agree
-// with that document whatever it said.
+// The fixture is a delivery a real Whisparr made. Every expected value is copied from it by hand,
+// because a computed one would agree with it whatever it said.
 public sealed class WebhookProjectorTests
 {
     private const string Capture = "whisparr-v5-5.0.0.320-download-delivery.json";
@@ -34,9 +33,8 @@ public sealed class WebhookProjectorTests
         Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", candidate.RemoteId);
     }
 
-    // The movie carries a member per source and no foreign id, so the member read is the one for the
-    // source the instance reads. The body holds both so the case fails if either source reads the
-    // other's member.
+    // The body holds the member of each source, so the case fails if either source reads the
+    // other's.
     [Theory]
     [InlineData(MetadataSource.StashDb, "ddad979c-1e3f-4df1-9581-5c2c94923ffe")]
     [InlineData(MetadataSource.ThePornDb, "87316")]
@@ -49,9 +47,8 @@ public sealed class WebhookProjectorTests
         Assert.Equal(expected, WebhookProjector.Read(source, body).Candidate?.RemoteId);
     }
 
-    // One lineage carries its identifier as a number whose unset value is zero, so a scene that was
-    // never matched still renders one, as a number or as text. The last three are the bound: an
-    // identifier is refused for being zero, not for beginning with a zero digit.
+    // An unset identifier can arrive as zero, as a number or as text. The last three only begin
+    // with a zero digit.
     [Theory]
     [InlineData("0", null)]
     [InlineData("\"0\"", null)]
@@ -67,8 +64,7 @@ public sealed class WebhookProjectorTests
         Assert.Equal(expected, WebhookProjector.Read(MetadataSource.StashDb, body).Candidate?.RemoteId);
     }
 
-    // The instance's other item types, spelled as its ItemType enum names them. The capture itself
-    // reads "Scene" and projects, above.
+    // Whisparr's other item types, spelled as its ItemType enum names them.
     [Theory]
     [InlineData("Movie")]
     [InlineData("Jav")]
@@ -94,7 +90,6 @@ public sealed class WebhookProjectorTests
             WebhookProjector.Read(MetadataSource.StashDb, body).Outcome);
     }
 
-    // Freshly parsed each time, so a mutating case cannot affect another.
     private static JsonObject Captured()
         => Assert.IsType<JsonObject>(JsonNode.Parse(ProbeFixtures.Read(Capture)));
 }

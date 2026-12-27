@@ -1,12 +1,7 @@
 /**
- * The library paths' data layer: every Cove library folder, the path typed under each, and the save
- * that puts one to the instance.
- *
- * A save that settled a folder re-reads the list rather than changing it locally, because the
- * server decides what each folder's state is. The path just saved stays typed until that read
- * answers, and past one that failed, so an open field does not go back to the path before it. The
- * field then closes. The save answer stays until the next edit of that path, as the only
- * confirmation the store worked.
+ * A save that settled a folder reads the list again, because the server decides each folder's
+ * state. The path just saved stays typed until that read answers, so an open field does not go back
+ * to the path before it.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +18,6 @@ import { saveSettled, type FolderPress } from "./folderAgreementLogic";
 
 export type UseFolderAgreement = ReturnType<typeof useFolderAgreement>;
 
-/** What is held for some of the folders, keyed by folder. */
 type ByFolder<T> = Readonly<Partial<Record<string, T>>>;
 
 function without<T>(held: ByFolder<T>, root: string): ByFolder<T> {
@@ -34,14 +28,12 @@ export function useFolderAgreement() {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetFolderMappingsOptions());
   const [drafts, setDrafts] = useState<ByFolder<string>>({});
-  // One per folder, because each row keeps the answer to its own last save.
   const [answers, setAnswers] = useState<ByFolder<FolderPress>>({});
   const [opened, setOpened] = useState<ByFolder<true>>({});
 
   const putting = useMutation({
     ...whisparrSyncSaveFolderMappingsMutation(),
     meta: OWN_FEEDBACK,
-    // A removal sends a blank path over whatever the field holds.
     onMutate: ({ body }) => drafts[body.coveRoot],
     onSuccess: (result, sent, typed) => {
       const { body } = sent;
@@ -62,7 +54,7 @@ export function useFolderAgreement() {
               );
               setOpened((held) => without(held, body.coveRoot));
             },
-            // The read's own failure is on the page.
+            // The page shows the read's own failure.
             () => undefined,
           );
       }
@@ -71,7 +63,7 @@ export function useFolderAgreement() {
       const answer: FolderPress = pressOf({ status: "error", variables: sent, error });
       setAnswers((held) => ({ ...held, [sent.body.coveRoot]: answer }));
     },
-    // The server drops its held setup reading once the save has answered, whatever it answered.
+    // The server drops its held setup reading once a save has answered, whatever it answered.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
@@ -83,37 +75,31 @@ export function useFolderAgreement() {
   };
 
   return {
-    // Only the first read shows as reading. A re-read keeps what is on screen until it answers.
     read: {
       reading: query.isPending,
       failed: query.isError,
       hasContent: query.data !== undefined,
     },
     view: query.data ?? null,
-    /** The path typed under each folder, keyed by folder. A folder nobody edited has none. */
     drafts,
-    /** The last save. One runs at a time. */
+    /** One save runs at a time. */
     press: pressOf(putting),
-    /** The last save under each folder that ended, keyed by folder. */
     answers,
-    /** Whether the field under `root` is open: by a press, or because it holds an edit. */
+    /** Open by a press, or because it holds an edit. */
     isOpen: (root: string) => root in opened || root in drafts,
     open: (root: string) => {
       setOpened((held) => ({ ...held, [root]: true }));
     },
-    /** Closes the field, and drops what is typed in it and the answer to a save of it. */
     close: (root: string) => {
       setOpened((held) => without(held, root));
       setDrafts((held) => without(held, root));
       setAnswers((held) => without(held, root));
     },
-    /** Types a path, which drops the answer to a save that settled the one before it. */
     editPath: (root: string, next: string) => {
       setDrafts((held) => ({ ...held, [root]: next }));
       setAnswers((held) => (saveSettled(held[root]) ? without(held, root) : held));
     },
     save: put,
-    /** Takes the path in force off `root`, ignoring what is typed under it. */
     withdraw: (root: string) => {
       put(root, "");
     },

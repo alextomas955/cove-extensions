@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -11,14 +10,12 @@ public sealed class RenamingRouteTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Every page asks the two routes a reader is answered on, and a reading asks Whisparr. A write
-    // there would let any viewer change it.
+    // Every page asks these two routes, and a write there would let any viewer change Whisparr.
     [Fact]
-    public async Task AReaderChangesNothingInWhisparrOnAnySetupRoute()
+    public async Task ReadingTheSetupChangesNothingInWhisparr()
     {
         await using var host = await StartAsync(scenes: true);
         host.Renamer.Install();
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.VideosRead);
 
         var read = await host.GetAsync<SetupCheckView>("setup");
 
@@ -26,18 +23,6 @@ public sealed class RenamingRouteTests
             SetupFailureReason.RenamingOn,
             read.Items.Single(item => item.Kind is SetupCheckKind.Renaming).Reason);
         await host.PostAsync<SetupCheckView>("setup/read-again");
-        foreach (var (below, body) in new (string, object)[]
-        {
-            ("setup/check", new { }),
-            ("setup/renaming", new { action = "acknowledge" }),
-            ("setup/renaming", new { action = "leaveOff" }),
-            ("setup/renaming", new { action = "turnBackOn" }),
-            ("setup/setting", new { setting = "renameFolders" }),
-        })
-        {
-            Assert.Equal(
-                HttpStatusCode.Forbidden, (await host.Http.PostAsJsonAsync(host.Route(below), body, Ct)).StatusCode);
-        }
 
         Assert.Empty(host.Whisparr.Writes);
     }
@@ -124,7 +109,7 @@ public sealed class RenamingRouteTests
         Assert.False(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
-    // The two settings fail setup with or without Renamer, so a person without it needs them too.
+    // The two settings fail setup with or without Renamer, so a user without it needs them too.
     [Theory]
     [InlineData("renameFolders", "autoRenameFolders", false)]
     [InlineData("hardLinks", "copyUsingHardlinks", true)]

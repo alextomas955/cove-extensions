@@ -1,4 +1,3 @@
-/** The sentences of the library paths. */
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { thenCheckAgain } from "../settingsCopy.ts";
 
@@ -17,7 +16,7 @@ export const LIBRARY_PATHS_LEAD =
 
 export const LIBRARY_PATHS_IN_COVE = "Path in Cove";
 
-/** Names each of the two paths of a folder where the page is too narrow for columns. */
+/** Shown where the page is too narrow for columns. */
 export const LIBRARY_PATHS_COVE = "Cove";
 
 export const LIBRARY_PATHS_WHISPARR = "Whisparr";
@@ -61,11 +60,7 @@ export function libraryPathsNotRead(
   );
 }
 
-/**
- * How many library paths Whisparr has, where none of the others needs one.
- *
- * @param found at least one
- */
+/** @param found at least one */
 export function libraryPathsFound(found: number, total: number): string {
   if (found === total) return total === 1 ? "Found in Whisparr" : "All found in Whisparr";
   const others = total - found === 1 ? "The other needs no path." : "The others need no path.";
@@ -90,10 +85,9 @@ export const FOLDER_AGREEMENT_SAVE_IS_RUNNING = "Cove is checking this path with
 
 export const FOLDER_AGREEMENT_NEEDS_A_PATH = "Needs a path";
 
-/** Nothing under the folder can be asked about, so no stated path would change anything. */
 export const FOLDER_AGREEMENT_NEEDS_A_VIDEO = "Needs a scanned video";
 
-/** No candidate path held a file of the size the library holds. */
+/** No path Cove tried held a file of the size the library has. */
 export const FOLDER_NOTHING_RESOLVED =
   "Cove did not find this folder in Whisparr. Enter its path so that Cove can link these files.";
 
@@ -127,7 +121,7 @@ export function folderAgreementTriedSummary(count: number): string {
   return `Paths Cove tried (${String(count)})`;
 }
 
-/** What the control of one library path is named for. The row itself shows the path alone. */
+/** An accessible name. The row itself shows the path alone. */
 export function libraryPathName(root: string): string {
   return `Library path ${root}`;
 }

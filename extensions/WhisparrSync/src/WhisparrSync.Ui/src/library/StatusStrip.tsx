@@ -1,4 +1,3 @@
-/** The strip of figures above the cards of a list page, and the sentences it draws in place of them. */
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
@@ -19,7 +18,6 @@ const SENTENCE_CLASS = "text-xs text-secondary";
 // One height for every one-line content, so the cards below do not move when the answers arrive.
 const STRIP_STYLE: CSSProperties = { minHeight: 42 };
 
-// The same pill the cards draw, so the row is the key to the marks below it.
 function CountPill({
   description,
   count,
@@ -70,7 +68,7 @@ export function StripContent({
   notLinkedHelp: string;
   helpOpen: boolean;
   onToggleHelp: () => void;
-  /** Why some cards have no answer, where the strip states it, or null. */
+  /** Null where the strip states no reason. */
   reason: string | null;
 }>) {
   switch (state.kind) {
@@ -86,9 +84,7 @@ export function StripContent({
   }
 
   const { states, notLinked, files, scope, counting } = figures;
-  // A figure still climbing is held back from full strength, and settles into it once the read is
-  // done. It never carries the meaning by itself - the spinner and its sentence do that - so a
-  // reader who cannot see the difference loses nothing.
+  // Faded while the figure still climbs. The spinner and its sentence carry the meaning.
   return (
     <>
       <span className={SENTENCE_CLASS}>{scope}</span>
@@ -120,8 +116,6 @@ export function StripContent({
           </span>
         )}
       </span>
-      {/* A page is answered a batch at a time, so a subtotal is on screen well before the read
-          finishes and reads exactly like a finished one. */}
       {counting && <Checking />}
       {notLinked > 0 && helpOpen && <p className={`w-full ${SENTENCE_CLASS}`}>{notLinkedHelp}</p>}
       {reason !== null && <p className={`w-full ${SENTENCE_CLASS}`}>{reason}</p>}

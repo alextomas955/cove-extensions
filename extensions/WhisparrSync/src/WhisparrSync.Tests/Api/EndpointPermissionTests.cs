@@ -14,8 +14,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Api;
 
-// Cove refuses a caller by what a route declares, and each handler refuses again by itself. The two
-// are checked apart, because either one alone would hide a fault in the other.
+// Cove refuses a caller by what a route declares, before the handler runs. This host makes no such
+// check, so what a route declares is compared here, and the end-to-end permission spec shows Cove refuse.
 public sealed class EndpointPermissionTests
 {
     // Cove lets any signed-in account call a route that declares nothing, so a route missing from the
@@ -31,30 +31,30 @@ public sealed class EndpointPermissionTests
         Assert.Equal("POST callback", Assert.Single(MountedRoutes.Cases, route => route.Tier == RouteTier.Secret).Mounted);
     }
 
-    // Null is a request with no principal at all, and the empty text an account with no permission.
+    // What a route cannot declare, its handler checks: the secret of a delivery, and whether the caller
+    // may read the one entity. Null is a request with no principal at all, and the empty text an account
+    // with no permission.
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData(Permissions.VideosRead)]
-    [InlineData(Permissions.VideosRead + "," + Permissions.StudiosRead)]
     [InlineData(Permissions.ExtensionsConfigure)]
     [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.StudiosRead)]
     [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.PerformersRead)]
-    public async Task EachRouteAdmitsItsOwnTierAloneAndARefusedCallerCausesNothing(string? permissions)
+    public async Task ACallerAHandlerRefusesCausesNothing(string? permissions)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var held = permissions?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var caller = permissions is null ? null : WhisparrSyncHost.CallerHolding(held);
         var asked = MountedRoutes.Cases
+            .Where(route => route.ChecksEntity || route.Tier == RouteTier.Secret)
             .SelectMany(route => route.Kinds.Select(kind => (Route: route, Kind: kind)))
             .ToList();
         var admitted = asked
-            .Where(one => held.Contains(Declaration(one.Route.Tier))
-                && (!one.Route.ChecksEntity || held.Contains(
-                    one.Kind == "studio" ? Permissions.StudiosRead : Permissions.PerformersRead)))
+            .Where(one => one.Route.ChecksEntity
+                && held.Contains(one.Kind == "studio" ? Permissions.StudiosRead : Permissions.PerformersRead))
             .ToList();
 
-        // The refused ones first, because the others change what is stored.
+        // Refused first, because the others change what is stored.
         foreach (var (route, kind) in asked.Except(admitted))
         {
             await HoldAReadingWhereOneIsRequiredAsync(host, route);
@@ -81,9 +81,8 @@ public sealed class EndpointPermissionTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // A route that needs a finished setup reads Whisparr before its handler runs. Cove refuses the
-    // caller before that, so the reading is taken here and what is counted is the handler's own. Any
-    // other route starts with none held, which would hide that its handler took one.
+    // A route that needs a finished setup reads Whisparr before its handler runs. The reading is taken
+    // here, so what is counted is the handler's own.
     private static async Task HoldAReadingWhereOneIsRequiredAsync(WhisparrSyncHost host, RouteCase route)
     {
         host.Caller = WhisparrSyncHost.CallerHolding("*");

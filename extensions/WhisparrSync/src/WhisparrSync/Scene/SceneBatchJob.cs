@@ -17,26 +17,24 @@ internal sealed record SceneBatch(SceneBatchVerb Verb, int[] CoveIds)
     internal required CovePrincipal? Caller { get; init; }
 }
 
-// What acting on one scene answered. SearchUnconfirmed is a search Whisparr took that the read after
-// it did not confirm, which is neither a refusal nor a search known to be running.
-internal readonly record struct SceneBatchActed(SceneRefusalKind Refusal, bool SearchUnconfirmed = false)
+// SearchUnconfirmed is a search Whisparr took that the read after it did not confirm.
+internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool SearchUnconfirmed = false)
 {
-    public static implicit operator SceneBatchActed(SceneRefusalKind refusal) => new(refusal);
+    public static implicit operator SceneBatchActed(RefusalKind refusal) => new(refusal);
 
     internal static SceneBatchActed From(SceneBatchVerb verb, SceneActionResult answered)
         => new(
-            answered.Refusal,
+            answered.Refusal.Kind,
             verb is SceneBatchVerb.Search
-                && answered is { Refusal: SceneRefusalKind.None, SearchIsWithWhisparr: false });
+                && answered is { Refusal.Kind: RefusalKind.None, SearchIsWithWhisparr: false });
 
     public override string ToString()
         => SearchUnconfirmed ? "SearchNotConfirmed" : Refusal.ToString();
 }
 
-// Counts only: a member listing the identifiers would grow with the selection.
 // AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused and
-// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say what
-// it did.
+// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say
+// what it did.
 internal sealed record SceneBatchRun(
     SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0, int SearchesNotConfirmed = 0)
 {
@@ -49,7 +47,6 @@ internal sealed record SceneBatchRun(
     internal bool EverySceneFailed => Counts.EveryOneFailed && SearchesNotConfirmed == 0;
 }
 
-/// <summary>Runs one action on a selection of scenes.</summary>
 internal sealed class SceneBatchJob(
     SetupRecheck setup,
     SelectionRun selection,
@@ -87,7 +84,7 @@ internal sealed class SceneBatchJob(
                     ReadPermission = Permissions.VideosRead,
                     Caller = batch.Caller,
                     Act = (coveId, sceneCt) => ActOnOneAsync(batch, checkedAddress, coveId, sceneCt),
-                    Unreached = SceneRefusalKind.CallerMayNotReachThisScene,
+                    Unreached = RefusalKind.CallerMayNotReachThisEntity,
                     Settle = Settle,
                 },
                 progress,
@@ -112,20 +109,20 @@ internal sealed class SceneBatchJob(
             return JobUnitOutcome.Failed;
         }
 
-        var (outcome, already) = OutcomeOf(acted.Refusal);
-        _alreadyInThatState += already ? 1 : 0;
-        _refused += acted.Refusal is SceneRefusalKind.InstanceRefused ? 1 : 0;
+        var outcome = RefusedUnit.OutcomeOf(acted.Refusal);
+        _alreadyInThatState +=
+            outcome is JobUnitOutcome.Succeeded && acted.Refusal is not RefusalKind.None ? 1 : 0;
+        _refused += acted.Refusal is RefusalKind.InstanceRefused ? 1 : 0;
         return outcome;
     }
 
-    // A refusal is answered per scene and the run carries on.
     private async Task<SceneBatchActed?> ActOnOneAsync(
         SceneBatch batch, string? checkedAddress, int coveId, CancellationToken ct)
     {
         _target ??= await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false);
         if (_target is not { } target)
         {
-            return SceneRefusalKind.NoInstanceConnected;
+            return RefusalKind.NotConfigured;
         }
 
         target.Unanswered.ThrowIfStopped();
@@ -134,7 +131,7 @@ internal sealed class SceneBatchJob(
         if (batch.Verb is SceneBatchVerb.Exclude && reading.Held is null)
         {
             // Not kept, so the next scene asks again until Whisparr counts as stopped.
-            return SceneRefusalKind.DidNotReachWhisparr;
+            return RefusalKind.DidNotReachWhisparr;
         }
 
         _reading = reading;
@@ -142,7 +139,7 @@ internal sealed class SceneBatchJob(
         try
         {
             var acted = await actions.ActAsync(batch.Verb, coveId, target, reading, ct).ConfigureAwait(false);
-            _notAdded.Note(acted.GoneQualityProfile, acted.LibraryPath);
+            _notAdded.Note(acted.Refusal);
             return SceneBatchActed.From(batch.Verb, acted);
         }
         catch (SearchCancelledException)
@@ -165,8 +162,6 @@ internal sealed class SceneBatchJob(
             _ => throw new UnreachableException(),
         };
 
-    // Counts, never a list: a sentence naming every scene would grow with the selection. The
-    // per-scene answers are the run's own units.
     internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
         var ending = run.CancelledBehindASearch ? RunEnding.Reached : run.Counts.Ending;
@@ -221,38 +216,4 @@ internal sealed class SceneBatchJob(
             refused,
             (run.NotConfirmed, SummaryCounts.NotConfirmed));
     }
-
-    // Every member is named, so a refusal kind added without an arm throws rather than arriving
-    // under whichever count a fallthrough chose.
-    // A scene already in the asked-for state needed nothing, so it succeeded and is counted apart: an
-    // add the instance already holds, a monitor or an unmonitor of a scene already in that state, an
-    // exclude the list already names, and a remove exclusion the list does not name. Any other refusal
-    // taken before contacting the instance is a skip. Only an answer from the instance, or a request
-    // that produced none, is a failure.
-    private static (JobUnitOutcome Unit, bool AlreadyInThatState) OutcomeOf(SceneRefusalKind refusal)
-        => refusal switch
-        {
-            SceneRefusalKind.None => (JobUnitOutcome.Succeeded, false),
-            SceneRefusalKind.WhisparrAlreadyHoldsThisScene
-                or SceneRefusalKind.SceneIsAlreadyExcluded
-                or SceneRefusalKind.SceneIsNotExcluded
-                or SceneRefusalKind.SceneIsAlreadyInThatState => (JobUnitOutcome.Succeeded, true),
-            SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused
-                or SceneRefusalKind.AnswerTooLargeToRead => (JobUnitOutcome.Failed, false),
-            SceneRefusalKind.NoInstanceConnected
-                or SceneRefusalKind.CallerMayNotReachThisScene
-                or SceneRefusalKind.NoIdentityInThisNamespace
-                or SceneRefusalKind.SeveralIdentitiesInThisNamespace
-                or SceneRefusalKind.InstanceOffersNoQualityProfile
-                or SceneRefusalKind.InstanceOffersNoRootFolder
-                or SceneRefusalKind.NoAgreedRootForThisEntity
-                or SceneRefusalKind.NoRootFolderInThisLibraryPath
-                or SceneRefusalKind.ChosenQualityProfileGone
-                or SceneRefusalKind.WhisparrHasNoEntryForScene
-                or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
-                or SceneRefusalKind.SceneIsExcluded => (JobUnitOutcome.Skipped, false),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal kind has no count written down for it."),
-        };
 }

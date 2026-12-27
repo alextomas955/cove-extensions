@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -12,7 +11,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Callback;
 
-/// <summary>The routes that register the import webhook and say how it stands.</summary>
 internal static class CallbackEndpoints
 {
     private const string NotAFullAddress = "not a full address with http:// or https:// at the start";
@@ -30,30 +28,21 @@ internal static class CallbackEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }
 
-    // The answer reports what a re-read of the instance's notification list found, not what the write
-    // answered.
-    private static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> RegisterCallbackAsync(
+    // The answer reports what a read of Whisparr's connections found after the write.
+    private static async Task<Ok<CallbackView>> RegisterCallbackAsync(
         RegisterCallbackRequest request,
         HttpContext http,
-        ICurrentPrincipalAccessor principal,
         WhisparrTargets targets,
         CallbackRegistrar registrar,
         CallbackViewReader views,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         var before = await views.ReadAsync(http.Request, ct).ConfigureAwait(false);
 
-        // The address comes from the row that holds the key, so a registration cannot write this
-        // product's secret into the instance a save is moving away from. Refused here rather than by
-        // handing an empty pair on, so an unconfigured connection reaches nothing that could make a
-        // request.
+        // The address comes from the row that holds the key, so a registration cannot write the
+        // secret into a Whisparr that a save is moving away from.
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return TypedResults.Ok(before with
@@ -80,9 +69,7 @@ internal static class CallbackEndpoints
         });
     }
 
-    private static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> ReadCallbackStatusAsync(
-        HttpContext http, ICurrentPrincipalAccessor principal, CallbackViewReader views, CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(await views.ReadAsync(http.Request, ct).ConfigureAwait(false))
-            : new ForbiddenProblem();
+    private static async Task<Ok<CallbackView>> ReadCallbackStatusAsync(
+        HttpContext http, CallbackViewReader views, CancellationToken ct)
+        => TypedResults.Ok(await views.ReadAsync(http.Request, ct).ConfigureAwait(false));
 }

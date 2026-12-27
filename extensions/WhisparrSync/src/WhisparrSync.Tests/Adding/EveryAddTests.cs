@@ -6,7 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Adding;
 
-/// <summary>A gesture that adds something to Whisparr.</summary>
 public enum Adder
 {
     MonitorStudio,
@@ -21,9 +20,8 @@ public enum Adder
     LibrarySync,
 }
 
-// What each gesture that adds something names as the quality profile and the root folder, and what the
-// reader is told where one of the two is missing. Whisparr lists another profile first, and two other root
-// folders, of which it does not reach the first. So an add that takes the first by mistake shows.
+// Whisparr lists another profile first, and two other root folders, of which it does not reach the
+// first. So an add that takes the first by mistake shows.
 public sealed class EveryAddTests
 {
     private const string FirstReachedRootFolder = "/films";
@@ -62,8 +60,7 @@ public sealed class EveryAddTests
         Assert.Equal((chosen, WhisparrDouble.RootFolder), NamedIn(Assert.Single(Adds(host))));
     }
 
-    // What a save leaves that moved the address and then failed. Both instances have a profile with
-    // that id.
+    // What a save leaves that moved the address and then failed. Both have a profile with that id.
     [Fact]
     public async Task AProfileChosenInAnotherWhisparrIsNotUsed()
     {
@@ -97,8 +94,8 @@ public sealed class EveryAddTests
         Assert.Empty(Adds(host));
     }
 
-    // Cove knows where Whisparr sees the library folder, and Whisparr has no root folder there. Telling
-    // the reader to enter that path would send them to a field that is right already.
+    // Cove knows where Whisparr sees the library folder, and Whisparr has no root folder there.
+    // Telling the user to enter that path would send them to a field that is right already.
     [Theory]
     [InlineData(Adder.MonitorStudio, "noRootFolderInThisLibraryPath /data2")]
     [InlineData(Adder.TrackStudio, "noRootFolderInThisLibraryPath /data2")]
@@ -125,8 +122,8 @@ public sealed class EveryAddTests
         Assert.Empty(Adds(host));
     }
 
-    // The settings page asks for the path of a library folder once something was refused for it, and the
-    // refusal sends the reader there.
+    // The settings page asks for the path of a library folder once something was refused for it,
+    // and the refusal sends the user there.
     [Theory]
     [InlineData(Adder.MonitorStudio)]
     [InlineData(Adder.TrackStudio)]
@@ -172,8 +169,8 @@ public sealed class EveryAddTests
 
     // The tab of a scene has its own words for each reason.
     [Theory]
-    [InlineData("no quality profile", "instanceOffersNoQualityProfile")]
-    [InlineData("no root folder", "instanceOffersNoRootFolder")]
+    [InlineData("no quality profile", "noQualityProfile")]
+    [InlineData("no root folder", "noRootFolder")]
     [InlineData("GET qualityprofile", "answerTooLargeToRead")]
     public async Task TheSceneTabNamesTheReasonItsAddWasNotMade(string wrong, string refusal)
     {
@@ -226,7 +223,7 @@ public sealed class EveryAddTests
         Assert.Single(Adds(host));
     }
 
-    // A studio with one scene that has no file, against an instance that holds neither.
+    // A studio with one scene that has no file, against a Whisparr that holds neither.
     private static async Task<WhisparrSyncHost> StartAsync(Adder adder)
     {
         var host = await WhisparrSyncHost.StartSetUpAsync();
@@ -255,7 +252,8 @@ public sealed class EveryAddTests
         rows.Insert(0, row);
     }
 
-    // What the reader is told: the refusal a route answers and what it names, or the line a job ends on.
+    // What the user is told: the refusal a route answers and what it names, or the line a job ends
+    // on.
     private static async Task<string> MakeAsync(WhisparrSyncHost host, Adder adder)
     {
         var (route, body) = Press(adder);
@@ -265,8 +263,8 @@ public sealed class EveryAddTests
             return (await host.RunJobsAsync()).Summaries[^1];
         }
 
-        return string.Join(' ', new[] { "refusal", "goneQualityProfile", "libraryPath" }
-            .Select(member => answered[member]?.GetValue<string>())
+        return string.Join(' ', new[] { "kind", "goneQualityProfile", "libraryPath" }
+            .Select(member => answered["refusal"]![member]?.GetValue<string>())
             .Where(said => said is not null));
     }
 

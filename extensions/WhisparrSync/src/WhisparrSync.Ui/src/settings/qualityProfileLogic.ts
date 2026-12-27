@@ -1,7 +1,3 @@
-/**
- * Pure rules for the choice of the quality profile an add names in Whisparr: what its select offers
- * and what is said under it.
- */
 import type { QualityProfileChoice, QualityProfilesView } from "../wire";
 import { INSTANCE_OFFERS_NO_QUALITY_PROFILE } from "../common/ui/copy";
 import {
@@ -14,7 +10,7 @@ import {
   SAVE_THE_ADDRESS_FIRST,
 } from "./settingsCopy";
 
-/** The option that stands for the default, which stores no choice. */
+/** Stands for the default, which stores no choice. */
 const DEFAULT_VALUE = "";
 
 interface QualityProfileOption {
@@ -24,25 +20,23 @@ interface QualityProfileOption {
   readonly disabled?: boolean;
 }
 
-/** What the select shows. */
 export interface QualityProfileField {
   readonly value: string;
   readonly options: readonly QualityProfileOption[];
   readonly disabled: boolean;
-  /** What is wrong with the choice, or null. */
   readonly problem: string | null;
-  /** What else is said under the select, or null. */
   readonly note: string | null;
 }
 
-/** What the page knows while it draws the select. */
 export interface QualityProfileState {
-  /** Null while the first read of the profiles runs or after a read that failed. */
+  /** Null while the first read runs and after a read that failed. */
   readonly view: QualityProfilesView | null;
   readonly reading: boolean;
-  /** The Whisparr address is changed and not saved, so the profiles are those of another Whisparr. */
+  /**
+   * The Whisparr address is edited and not saved, so the profiles are those of another Whisparr.
+   */
   readonly addressEdited: boolean;
-  /** Whether the page has a Check again control, which a sentence sends the reader to. */
+  /** A sentence sends the user to that control. */
   readonly checkAgainOffered: boolean;
 }
 
@@ -88,8 +82,8 @@ export function qualityProfileField(
 }
 
 /**
- * The quality profile that choosing `value` in the select asks for, or null for the default. A
- * stored choice that is the default stays stored where a reader comes back to it.
+ * @returns null for the default. A stored choice that is the default stays stored where the user
+ * comes back to it
  */
 export function profileFor(
   value: string,
@@ -100,7 +94,6 @@ export function profileFor(
   return view?.qualityProfiles?.find(({ id }) => String(id) === value) ?? null;
 }
 
-// A select that is off and shows one thing.
 function only(label: string, note: string | null): QualityProfileField {
   return {
     value: DEFAULT_VALUE,

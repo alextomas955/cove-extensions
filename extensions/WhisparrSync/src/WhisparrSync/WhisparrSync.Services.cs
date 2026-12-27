@@ -27,11 +27,6 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    /// <summary>Registers every service, grouped by the folder that holds it.</summary>
-    /// <remarks>
-    /// A <see cref="SerialGate{T}"/> is always a singleton: one held per scope would hold back no
-    /// other request.
-    /// </remarks>
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -40,7 +35,7 @@ public sealed partial class WhisparrSync
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_ => Identity);
 
-        // The host hands an extension its store through SetStore and registers it in no container.
+        // Cove hands an extension its store through SetStore and registers it in no container.
         services.AddScoped(services => new OptionsStore(
             Store, services.GetRequiredService<ILogger<OptionsStore>>()));
 
@@ -54,8 +49,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<FolderAddressPort>();
         services.AddScoped<LibraryPathReader>();
         services.AddScoped<OutboundRefusals>();
-        // One reading serves every folder and file under a root, so a cache held per scope would take the
-        // reading again on every request.
+        // Held per scope, the reading would be taken again on every request.
         services.AddSingleton<FolderAgreementCache>();
         services.AddSingleton<ReportedRootCache>();
 
@@ -91,8 +85,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<ImportCore>();
         services.AddScoped<BackstopWalk>();
         services.AddScoped<BackstopPass>();
-        // Each holds state spanning more than one delivery. The pending batch is what makes a burst of
-        // deliveries one scan instead of one each.
+        // Each holds state over more than one delivery. The pending batch makes a burst of
+        // deliveries one scan.
         services.AddSingleton<FollowUpScanCoalescer>();
         services.AddSingleton<ImportFollowUp>();
         services.AddSingleton<BackstopRefusalTrail>();
@@ -106,7 +100,6 @@ public sealed partial class WhisparrSync
 
         // Library
         services.AddScoped<LibraryStatusPort>();
-        services.AddScoped<LibraryCardIdentityPort>();
         services.AddScoped<LibrarySceneIdentityPort>();
         services.AddScoped<EntityFiles>();
         services.AddScoped<OwnedScenePort>();
@@ -139,9 +132,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<TreeReconcileStep>();
         services.AddScoped<TreeSweepStep>();
 
-        // Missing
-        // One slot for the last entity's catalogue, shared by every request, so the count beside a
-        // tab and the page under it are one read of the instance.
+        // Missing One slot for the last entity's catalogue, shared by every request, so the count
+        // beside a tab and the page under it are one read of Whisparr.
         services.AddSingleton<InstanceCatalogueCache>();
         services.AddScoped<MissingIdentityResolver>();
         services.AddScoped<MissingSetReader>();
@@ -181,7 +173,6 @@ public sealed partial class WhisparrSync
         // Setup
         services.AddScoped<SetupCheck>();
         services.AddScoped<LibraryPathCheck>();
-        // Holds one reading, so gated requests that follow it within a minute reuse it.
         services.AddSingleton<SetupReadingHold>();
         services.AddSingleton<SerialGate<SettingChange>>();
 
@@ -195,22 +186,17 @@ public sealed partial class WhisparrSync
         services.AddSingleton<SyncPreviewCache>();
 
         // Whisparr
-        // The host stands the AddHttpClient stack up before this call.
         WhisparrTransport.Register(services);
     }
 
     private static void AddProviders(IServiceCollection services)
     {
-        // Scoped: the host configuration is read per request, so a source the host is reconfigured
-        // to is picked up without the container being rebuilt.
+        // Scoped, so a source that the user changes in Cove is picked up on the next request.
         services.AddScoped<ProviderEndpointPort>();
 
         // Singleton: pacing has to hold across concurrent requests.
         services.AddSingleton<ProviderPacer>();
 
-        // Each provider carries its own client rather than sharing the instance transport's. The
-        // timeout and the handler are read off the transport so one setting bounds one attempt
-        // everywhere.
         services
             .AddHttpClient<StashDbCatalogue>(client => client.Timeout = WhisparrTransport.RequestTimeout)
             .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
@@ -220,10 +206,8 @@ public sealed partial class WhisparrSync
                 client.Timeout = WhisparrTransport.RequestTimeout)
             .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
 
-        // The interface itself is not registered: a catalogue is asked for by source rather than
-        // injected, so no call site can hold one before the instance's source has been read.
-        // Registered per scope, so both arms of one request answer against the same catalogue
-        // instances.
+        // The interface itself is not registered, so nothing can hold a catalogue before Whisparr's
+        // source has been read.
         services.AddScoped<ProviderCatalogueSource>(provider =>
         {
             var stashDb = provider.GetRequiredService<StashDbCatalogue>();

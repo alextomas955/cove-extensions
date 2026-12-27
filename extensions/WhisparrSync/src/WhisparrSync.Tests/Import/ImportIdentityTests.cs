@@ -6,7 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Which scene a delivered file goes on, and what that scene gets from its provider.
 public sealed class ImportIdentityTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -44,7 +43,7 @@ public sealed class ImportIdentityTests
         Assert.Equal([(video.Id, endpoint, Scene)], host.Metadata.Merged);
     }
 
-    // The provider's record replaces a scene's own values, so a scene the reader has in Cove is not
+    // The provider's record replaces a scene's own values, so a scene the user has in Cove is not
     // given it. The two addresses are one provider.
     [Fact]
     public async Task ASceneCoveAlreadyIdentifiesTakesTheFileAndKeepsItsOwnDetails()
@@ -157,7 +156,7 @@ public sealed class ImportIdentityTests
         Assert.Single(host.Scans.Imported);
     }
 
-    // The provider answered. A line that names it would send the reader to the wrong place.
+    // The provider answered. A line that names it would send the user to the wrong place.
     [Fact]
     public async Task DetailsThatCouldNotBeSavedAreNotReportedAsTheProvidersFault()
     {

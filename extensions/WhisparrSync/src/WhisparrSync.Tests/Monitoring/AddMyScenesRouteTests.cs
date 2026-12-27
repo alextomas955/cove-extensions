@@ -8,8 +8,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// "Add my scenes": the press, the job it starts, what Whisparr holds afterwards and what the reader is
-// told. The studio and the performer are in Whisparr, and the scenes in Cove are not.
+// The studio and the performer are in Whisparr, and the scenes in Cove are not.
 public sealed class AddMyScenesRouteTests
 {
     private const string SceneIds = "33333333-3333-4333-8333-3333333333";
@@ -88,18 +87,18 @@ public sealed class AddMyScenesRouteTests
     }
 
     [Theory]
-    [InlineData(MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
-    [InlineData(MonitorRefusalKind.NoQualityProfile)]
-    [InlineData(MonitorRefusalKind.NoRootFolder)]
-    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(MonitorRefusalKind refusal)
+    [InlineData(RefusalKind.InstanceHoldsNoSuchEntity)]
+    [InlineData(RefusalKind.NoQualityProfile)]
+    [InlineData(RefusalKind.NoRootFolder)]
+    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(RefusalKind refusal)
     {
         await using var host = await HeldAsync();
         switch (refusal)
         {
-            case MonitorRefusalKind.InstanceHoldsNoSuchEntity:
+            case RefusalKind.InstanceHoldsNoSuchEntity:
                 host.Whisparr.Studios.Clear();
                 break;
-            case MonitorRefusalKind.NoQualityProfile:
+            case RefusalKind.NoQualityProfile:
                 host.Whisparr.QualityProfiles.Clear();
                 break;
             default:
@@ -114,10 +113,10 @@ public sealed class AddMyScenesRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr answers one status for a scene it already holds and for one it does not know, and takes
-    // a scene it is asked for off its exclusion list. So a scene a person excluded is asked for by
-    // nobody, and neither is one whose exclusion was not read. Whisparr itself excludes a scene older
-    // than the studio's date, and the same add sent again then lands.
+    // Whisparr answers one status for a scene it already holds and for one it does not know, and an
+    // add takes a scene off its exclusion list. So nothing is sent for a scene the user excluded,
+    // or for one whose exclusion was not read. Whisparr itself excludes a scene older than the
+    // studio's date, and the same add sent again is then taken.
     [Fact]
     public async Task EachSceneIsCountedByWhatWhisparrAnsweredForIt()
     {
@@ -231,7 +230,8 @@ public sealed class AddMyScenesRouteTests
         host.AssertFailed(Stopped);
     }
 
-    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the
+    // job.
     [Fact]
     public async Task AnAddThatIsAnsweredBetweenLostOnesKeepsTheJobGoing()
     {

@@ -2,17 +2,14 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>
-/// The two ways a connection test is asked for, and what each one is allowed to record.
-/// </summary>
 internal sealed class ConnectionTestRunner(
     ConnectionTester tester,
     OptionsWriter options,
     CredentialPort credentials,
     TimeProvider clock)
 {
-    // Tests an address and key supplied with the request. Records no version reading: the instance
-    // it reached may be one the user is only considering rather than the stored one.
+    // Tests what the request supplied. Records no version, because the user may only be considering
+    // this Whisparr.
     public async Task<ConnectionTestView> TestTransientAsync(
         string? address, string? apiKey, CancellationToken ct)
     {
@@ -24,9 +21,8 @@ internal sealed class ConnectionTestRunner(
 
         var reachableAt = clock.GetUtcNow();
 
-        // Compared against the address stored when the gate is held, not the one read earlier: a
-        // settings save committed while the probe was in flight may have moved it, and this result
-        // then describes an instance the row no longer names.
+        // Checked against the address stored when the gate is held, because a save during the test
+        // may have moved it.
         await options.MutateCheckingAddressAsync(
             address,
             (stored, stillThere) => stillThere && stored.Connection is { } tested
@@ -36,15 +32,10 @@ internal sealed class ConnectionTestRunner(
         return view;
     }
 
-    // Tests the stored connection. The only path that records a version reading, and only on a
-    // success, because it is the one call that knows the instance it reached is the stored one.
+    // Tests the stored connection. The only path that records a version.
     public async Task<ConnectionTestView> TestStoredAsync(CancellationToken ct)
     {
-        // Resolved the way every outbound request is, so this reports on the instance a request
-        // would reach. A probe of the options address would answer for a connection nothing sends
-        // to once a save has moved the row the key sits in. The refusal for an unconfigured
-        // connection comes from the same resolution, so nothing here could make a request without
-        // both settings.
+        // Resolved the way every request is, so this reports on the Whisparr a request would reach.
         var resolution = await credentials.ResolveAsync(ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
@@ -61,10 +52,8 @@ internal sealed class ConnectionTestRunner(
 
         var now = clock.GetUtcNow();
 
-        // Applied to the connection the gate loads, not the one read before the probe: another writer
-        // may have committed to the same record while the instance was being asked. Where that
-        // writer moved the address, none of the readings is applied: the view still reports
-        // the probe that was actually made, and it is only the record that is withheld.
+        // Applied to the connection as the gate reloads it. Where a save moved the address during
+        // the test, nothing is recorded, and the view still reports the test that was made.
         await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere

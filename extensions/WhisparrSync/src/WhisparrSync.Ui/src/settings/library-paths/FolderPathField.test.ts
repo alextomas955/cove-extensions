@@ -82,8 +82,8 @@ test("one folder's save holds the other folder's until it has ended", async () =
 
 test("pressing that withdrawal sends no path, whatever is left typed under the folder", async () => {
   const withdrawable = lineWithNoVideoFor("/media", "/data/media");
-  // The draft survives the re-read that turns /media into a line with no field. So the press below
-  // meets a draft nothing on screen can reach.
+  // The draft survives the read that takes the field of /media away, so the press below meets a
+  // draft nothing on screen can reach.
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")), viewOf(withdrawable));
   answerSaves({ "/archive": { outcome: "stored", refusal: null } });
 

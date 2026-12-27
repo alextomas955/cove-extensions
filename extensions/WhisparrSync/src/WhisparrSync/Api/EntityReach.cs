@@ -5,11 +5,10 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Api;
 
-/// <summary>Whether a caller may read one studio or performer.</summary>
 internal static class EntityReach
 {
-    // Read rather than write: what a scoped account is refused here is an entity Cove hides from it,
-    // and read is the permission that decides whether it is hidden.
+    // Read, because that is the permission that decides whether Cove hides the entity from an
+    // account.
     internal static string ReadPermissionOf(WhisparrEntityKind kind) => kind switch
     {
         WhisparrEntityKind.Studio => Permissions.StudiosRead,
@@ -26,8 +25,8 @@ internal static class EntityReach
             nameof(kind), kind, "This is not an entity kind this product expresses."),
     };
 
-    // A route that reads its entity in the request is already narrowed by Cove's per-caller row
-    // filter. One that hands the entity to a read as System is not, so it asks here first.
+    // Cove's per-caller row filter narrows a read made as the caller. A route that reads the entity
+    // as System has no such filter, so it asks here first.
     internal static async Task<bool> CallerMayReadAsync(
         IAuthorizationService authz,
         ICurrentPrincipalAccessor principal,

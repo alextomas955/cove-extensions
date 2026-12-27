@@ -2,15 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import type {
-  EntityMonitoringView,
-  MonitorRefusalKind,
-  MonitorScope,
-  WhisparrEntityKind,
-} from "../wire";
+import type { EntityMonitoringView, MonitorScope, RefusalKind, WhisparrEntityKind } from "../wire";
 import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
-import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
+import { monitoringView, refusal, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import { MONITOR_ACTIONS, routeFor } from "./monitorActionsLogic";
 import {
@@ -29,14 +24,13 @@ const WEBHOOK_FAILS = setupStateOf(
   null,
 );
 
-// An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
+// Whisparr has every entity it monitors.
 function view(
   over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
 ): EntityMonitoringView {
   return { ...monitoringView({ present: over.monitored === true }), ...over };
 }
 
-/** The menu for an entity, for an account that can change Whisparr with every setup check passing. */
 function menuFor(
   over: Parameters<typeof view>[0],
   {
@@ -55,14 +49,12 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 const HELD_ROWS = ["addMyScenes", "linkFiles", "searchAllMonitored"];
 
 describe("the rows the menu offers", () => {
-  // The scopes read in one order whatever the state. Whisparr can hold an entity it does not
-  // monitor, and its answer can leave out whether it does.
+  // Whisparr can have an entity it does not monitor, and its answer can leave out whether it does.
   it.each([
     ["studio", false, false, ["monitorNewReleases", "monitorAllScenes"]],
     ["studio", null, false, ["monitorNewReleases", "monitorAllScenes"]],
     ["studio", true, false, ["monitorNewReleases", "monitorAllScenes", ...HELD_ROWS]],
     ["studio", true, true, ["monitorNewReleases", "monitorAllScenes", "unmonitor", ...HELD_ROWS]],
-    // A performer expresses no scope, so it is offered no choice of one.
     ["performer", false, false, ["monitor"]],
     ["performer", null, false, ["monitor"]],
     ["performer", true, false, ["monitor", ...HELD_ROWS]],
@@ -71,7 +63,6 @@ describe("the rows the menu offers", () => {
     expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids);
   });
 
-  // Every row can be pressed once the setup passes.
   it.each([
     [
       "studio",
@@ -103,7 +94,7 @@ describe("the rows the menu offers", () => {
 });
 
 describe("the scope pair", () => {
-  // A held entity can carry a date gate while unmonitored, so the read's scope is not enough.
+  // An unmonitored entity in Whisparr can carry a date gate.
   it("offers the scopes as two ways to start while the entity is not monitored, whatever scope the read reported", () => {
     for (const scope of [null, "futureScenes", "allScenes"] as const) {
       const menu = menuFor({ kind: "studio", present: true, monitored: false, scope });
@@ -128,10 +119,10 @@ describe("the scope pair", () => {
   });
 });
 
-// How strongly each refused read is stated, and whether a new read can answer differently. Typed over
-// the wire union, so a kind added to the enum fails the build here.
+// Whether a new read can answer differently. The kinds left out are about a scene, and no read of a
+// studio or performer answers them.
 const REFUSED_READS: Record<
-  Exclude<MonitorRefusalKind, "none">,
+  Exclude<RefusalKind, "none" | `scene${string}` | `whisparr${string}`>,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],
@@ -152,9 +143,9 @@ const REFUSED_READS: Record<
 };
 
 describe("a refused read", () => {
-  it.each(membersOf(REFUSED_READS))("of kind %s offers no row", (refusal) => {
-    const menu = menuFor({ kind: "studio", refusal });
-    const [kind, offersReadAgain] = REFUSED_READS[refusal];
+  it.each(membersOf(REFUSED_READS))("of kind %s offers no row", (refused) => {
+    const menu = menuFor({ kind: "studio", refusal: refusal(refused) });
+    const [kind, offersReadAgain] = REFUSED_READS[refused];
 
     expect(menu.items).toEqual([]);
     expect(menu.reason?.kind).toBe(kind);
@@ -162,8 +153,8 @@ describe("a refused read", () => {
   });
 
   it("is stated as a read, against the entity and the source its answer named", () => {
-    const sentence = (refusal: MonitorRefusalKind) =>
-      menuFor({ kind: "performer", refusal, source: "thePornDb" }).reason?.sentence;
+    const sentence = (kind: RefusalKind) =>
+      menuFor({ kind: "performer", refusal: refusal(kind), source: "thePornDb" }).reason?.sentence;
 
     expect(sentence("callerMayNotReachThisEntity")).toBe(
       "Your Cove account does not have access to this performer.",
@@ -176,7 +167,7 @@ describe("a refused read", () => {
   it("names the refused API key as the setup does, and offers no new read for it", () => {
     const keyRefused =
       "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.";
-    const refused = view({ kind: "studio", refusal: "instanceRefused" });
+    const refused = view({ kind: "studio", refusal: refusal("instanceRefused") });
 
     const menu = monitorMenu(
       refused,
@@ -231,12 +222,11 @@ describe("the state beside the menu's heading", () => {
     ["monitored", view({ kind: "studio", monitored: true })],
     ["unmonitored", view({ kind: "studio", present: true })],
     ["notAdded", view({ kind: "studio", present: false })],
-    ["statusUnknown", view({ kind: "studio", refusal: "didNotReachWhisparr" })],
-    // Whisparr was not asked about these.
-    [null, view({ kind: "studio", refusal: "notConfigured" })],
-    [null, view({ kind: "studio", refusal: "noIdentityInThisNamespace" })],
-    [null, view({ kind: "studio", refusal: "severalIdentitiesInThisNamespace" })],
-    [null, view({ kind: "studio", refusal: "callerMayNotReachThisEntity" })],
+    ["statusUnknown", view({ kind: "studio", refusal: refusal("didNotReachWhisparr") })],
+    [null, view({ kind: "studio", refusal: refusal("notConfigured") })],
+    [null, view({ kind: "studio", refusal: refusal("noIdentityInThisNamespace") })],
+    [null, view({ kind: "studio", refusal: refusal("severalIdentitiesInThisNamespace") })],
+    [null, view({ kind: "studio", refusal: refusal("callerMayNotReachThisEntity") })],
   ] as const)("is %s for %o", (state, answer) => {
     expect(menuState(answer, false)).toBe(state);
   });
@@ -266,8 +256,6 @@ describe("a setup check that fails", () => {
   const SETUP_FAILED =
     "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
-  // The server refuses every verb until the setup passes, and a wait clears on its own, so the setup
-  // reason is the one each row states.
   it("disables every item with its reason, ahead of an action on its way", () => {
     for (const kind of ["studio", "performer"] as const) {
       for (const inFlight of [false, true]) {
@@ -293,10 +281,8 @@ describe("a setup check that fails", () => {
 });
 
 describe("the verbs this build carries out", () => {
-  // Whether a route exists is a fact about the server that the browser cannot see: an item wired to
-  // a route nobody mounted posts into a 404, and a route with no item is a verb no reader can reach.
-  // Both read as nothing happening. The wire document is emitted from the shipped route
-  // registrations, so it is the one place that knows.
+  // An item without a mounted route answers 404, and a route without an item cannot be reached. The
+  // wire document is emitted from the shipped route registrations.
   function mountedVerbs(): string[] {
     const wireDocument = path.resolve(import.meta.dirname, "../../../../wire/openapi.json");
     const document = JSON.parse(readFileSync(wireDocument, "utf8")) as {
@@ -309,7 +295,6 @@ describe("the verbs this build carries out", () => {
       .sort();
   }
 
-  // Every verb a menu item reaches, over both kinds Whisparr holds an entry for, monitored or not.
   function offeredVerbs(): string[] {
     const verbs = new Set<string>();
     for (const kind of ["studio", "performer"] as const) {
@@ -341,7 +326,6 @@ describe("the verbs this build carries out", () => {
   });
 });
 
-// Copied from the copy table for one entity, so a row confirmed with the wrong sentence fails.
 const ALL_SCENES_FOR_ONE =
   "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.";
 
@@ -354,7 +338,6 @@ describe("the rows that are confirmed before they are sent", () => {
   it.each([
     ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE, true],
     ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
-    // A performer has no narrower scope to go back to.
     ["monitor", "performer", ALL_SCENES_FOR_ONE, false],
     ["unmonitor", "studio", null, false],
     ["addMyScenes", "studio", null, false],

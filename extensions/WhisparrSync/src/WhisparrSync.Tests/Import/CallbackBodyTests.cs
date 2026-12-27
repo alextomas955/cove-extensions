@@ -133,8 +133,8 @@ public sealed class CallbackBodyTests
         Assert.Empty(await host.RefusedAsync());
     }
 
-    // The delivery names its scene under the member of the provider Whisparr uses. The file is still the
-    // reader's where Whisparr does not say which that is.
+    // The delivery names its scene under the member of the provider Whisparr uses. The file still
+    // belongs in the library where Whisparr does not say which that is.
     [Fact]
     public async Task ADeliveryWhoseProviderWhisparrDoesNotNameIsImportedWithNoIdentifier()
     {
@@ -213,7 +213,6 @@ public sealed class CallbackBodyTests
     private static async Task NothingWasImportedAsync(WhisparrSyncHost host)
         => Assert.DoesNotContain(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
 
-    // Counts what a request read of its body.
     private sealed class WatchedStream(byte[] contents) : Stream
     {
         private int _position;

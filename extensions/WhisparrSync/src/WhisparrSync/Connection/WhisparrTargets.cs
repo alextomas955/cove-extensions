@@ -6,11 +6,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Answers the Whisparr that the stored connection names. The only maker of a client.</summary>
-/// <remarks>
-/// The address and the key are a stored setting, read together for each request, so a client never
-/// predates the connection it describes. A client is cheap: it holds no connection and no buffer.
-/// </remarks>
+/// <summary>
+/// The only maker of a client. The address and the key are read together for each request, so a
+/// client never predates the connection it uses.
+/// </summary>
 internal sealed class WhisparrTargets(
     OptionsStore options,
     CredentialPort credentials,
@@ -22,21 +21,19 @@ internal sealed class WhisparrTargets(
 {
     private string? _checkedAddress;
 
-    /// <summary>States the address the setup checks of this request passed for.</summary>
-    /// <remarks>
-    /// Every client of this request at another address then throws
-    /// <see cref="ConnectionChangedException"/>, so a save made after the checks cannot send an action
-    /// to an instance they never read.
-    /// </remarks>
+    /// <summary>
+    /// States the address the setup checks of this request passed for. A client at another address
+    /// then throws <see cref="ConnectionChangedException"/>, so a save made after the checks cannot
+    /// send an action to a Whisparr they never read.
+    /// </summary>
     public void CheckedAt(string? address) => _checkedAddress = address;
 
     /// <summary>The target of a request, or null where no connection is configured.</summary>
     /// <remarks>
-    /// Reads the source as not answered, and sends nothing, while the held setup reading says the
-    /// instance is unreachable. Every open page asks on load, and each request to an instance that is
-    /// down waits out the time limit and logs a warning.
+    /// While the held setup reading says that Whisparr is unreachable, this sends nothing and reads
+    /// the source as not answered. Every open page asks on load, and each request would wait out
+    /// the time limit.
     /// </remarks>
-    /// <exception cref="ConnectionChangedException">The setup checks passed for another address.</exception>
     public async Task<WhisparrTarget?> ResolveAsync(CancellationToken ct)
     {
         if (await ClientAsync(ct).ConfigureAwait(false) is not { } instance)
@@ -52,12 +49,14 @@ internal sealed class WhisparrTargets(
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>The target of a run whose own setup checks passed for <paramref name="checkedAddress"/>.</summary>
+    /// <summary>The target of a run whose own setup checks passed for <paramref
+    /// name="checkedAddress"/>.</summary>
     /// <remarks>
-    /// Reads the source whatever the held setup reading says. A run can start seconds after a page took
-    /// that reading, with the instance answering again.
+    /// Reads the source whatever the held setup reading says, because a run can start seconds after
+    /// that reading, with Whisparr answering again.
     /// </remarks>
-    /// <exception cref="ConnectionChangedException">The stored connection names another address.</exception>
+    /// <exception cref="ConnectionChangedException">The stored connection names another
+    /// address.</exception>
     public async Task<WhisparrTarget?> ResolveForRunAsync(string? checkedAddress, CancellationToken ct)
     {
         if (await ClientAsync(ct).ConfigureAwait(false) is not { } instance)
@@ -70,15 +69,17 @@ internal sealed class WhisparrTargets(
             instance, await ReadSourceAsync(instance, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
     }
 
-    /// <summary>The target of work that no setup check comes before. Changes no setting and queues nothing.</summary>
+    /// <summary>
+    /// The target of work that no setup check comes before. Such work changes no setting and queues
+    /// nothing.
+    /// </summary>
     public async Task<WhisparrTarget?> ResolveConnectedAsync(CancellationToken ct)
         => await ClientAsync(ct).ConfigureAwait(false) is { } instance
             ? await TargetAsync(
                 instance, await ReadSourceAsync(instance, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
             : null;
 
-    /// <summary>The client of the stored connection, or null where none is configured.</summary>
-    /// <exception cref="ConnectionChangedException">The setup checks passed for another address.</exception>
+    /// <summary>Null where no connection is configured.</summary>
     public async Task<WhisparrInstance?> ClientAsync(CancellationToken ct)
     {
         if (await credentials.BindingAsync(ct).ConfigureAwait(false) is not { } binding)
@@ -100,8 +101,10 @@ internal sealed class WhisparrTargets(
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAsync(WhisparrInstance instance, CancellationToken ct)
         => sources.ReadAsync(instance, ct);
 
-    /// <summary>The source, asked for again even where the instance said it cannot change.</summary>
-    /// <remarks>A reinstalled Whisparr answers at the same address and may read the other source.</remarks>
+    /// <summary>
+    /// Asks again even where Whisparr said the source cannot change. A reinstalled Whisparr answers
+    /// at the same address and may read the other source.
+    /// </summary>
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAgainAsync(WhisparrInstance instance, CancellationToken ct)
     {
         sources.Forget(instance.Binding);

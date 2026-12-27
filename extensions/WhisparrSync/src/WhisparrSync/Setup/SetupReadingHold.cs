@@ -8,16 +8,15 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>The last setup reading, held for a minute so the requests that follow it reuse it.</summary>
+/// <summary>The last setup reading, held for a minute so the requests that follow it reuse
+/// it.</summary>
 /// <remarks>
-/// A singleton holding one reading. A reading is served only for the address it was taken at, so a
-/// saved address misses it rather than waiting out its lifetime. Every writer of a setting a check
-/// reads drops it. A reading that was in flight while one was dropped is answered to its caller and
-/// not held, because it may describe the settings from before the drop.
+/// A reading is served only for the address it was taken at. Every writer of a setting a check
+/// reads must drop it. A reading in flight while one was dropped is answered to its caller and not
+/// held, because it may describe the settings from before the drop.
 /// <para>
-/// A reading whose connection check found the instance unreachable is held for a shorter time. The
-/// instance coming back writes no setting, so nothing drops that reading, and every open page reads
-/// it until it expires.
+/// A reading that found Whisparr unreachable is held for a shorter time, because Whisparr coming
+/// back writes no setting and so drops nothing.
 /// </para>
 /// </remarks>
 internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, TimeProvider clock)
@@ -29,7 +28,9 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     private Held? _held;
     private int _generation;
 
-    /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
+    /// <summary>
+    /// The held reading for the stored address, or a fresh one where none is held.
+    /// </summary>
     public Task<SetupReading> ReadAsync(CancellationToken ct)
         => ReadingAsync(fresh: false, readAgainSpent: false, ct);
 
@@ -41,18 +42,13 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     }
 
     /// <summary>
-    /// A fresh reading where the held one found the instance unreachable, otherwise as
-    /// <see cref="ReadAsync"/>.
+    /// A fresh reading where the held one found Whisparr unreachable, otherwise as <see
+    /// cref="ReadAsync"/>. For a user who has started Whisparr again.
     /// </summary>
     /// <remarks>
-    /// For a reader who has started the instance again: nothing else replaces that reading before it
-    /// expires, and while it is held every request reads the instance as not reached.
-    /// <para>
-    /// Any reader can call this, so it replaces a held reading at most once, and the reading it takes
-    /// is not replaced by another read again. The first caller claims the held reading, which stays
-    /// held while the new one is taken: a concurrent caller is answered from it, and every other read
-    /// still finds the instance unreachable rather than sending a request of its own.
-    /// </para>
+    /// Any caller can use this, so it replaces a held reading at most once, and the reading it
+    /// takes is not replaced by another read again. The held reading stays while the new one is
+    /// taken, so a concurrent caller sends no request of its own.
     /// </remarks>
     public Task<SetupReading> ReadAgainAsync(CancellationToken ct)
     {
@@ -67,20 +63,19 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     }
 
     /// <summary>
-    /// Whether the held reading of <paramref name="address"/> says the instance was unreachable.
+    /// Whether the held reading of <paramref name="address"/> says Whisparr was unreachable. Takes
+    /// no reading: false where no live one of that address is held.
     /// </summary>
-    /// <remarks>Takes no reading and sends nothing: false where no live reading of that address is held.</remarks>
     public bool UnreachableAt(string address)
         => Volatile.Read(ref _held) is { } held
             && IsLive(held)
             && WhisparrBinding.IsSameAddress(held.Reading.Address, address)
             && UnreachableIn(held.Reading.View);
 
-    /// <summary>Whether the held reading says the setup is not ready.</summary>
-    /// <remarks>
-    /// Takes no reading and sends nothing: false where no live reading is held. Every save of a
-    /// setting a check reads drops the held reading, so a held one describes the stored settings.
-    /// </remarks>
+    /// <summary>
+    /// Whether the held reading says the setup is not ready. Takes no reading: false where no live
+    /// one is held.
+    /// </summary>
     public bool HeldNotReady
         => Volatile.Read(ref _held) is { } held && IsLive(held) && !held.Reading.View.Ready;
 
@@ -93,8 +88,8 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     private Task<SetupReading> ReadingAsync(bool fresh, bool readAgainSpent, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            // Read before the connection: a reading of a connection that a save has replaced since is
-            // not held.
+            // Read before the connection: a reading of a connection that a save has replaced since
+            // is not held.
             var generation = Volatile.Read(ref _generation);
             var stored = await services.GetRequiredService<CredentialPort>()
                 .ResolveAsync(ct)
@@ -122,8 +117,8 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
         => clock.GetUtcNow() - held.At
             < (UnreachableIn(held.Reading.View) ? UnreachableLifetime : Lifetime);
 
-    // A rejected key or an address that is not Whisparr is an instance that answered, which only a
-    // saved setting changes, and every save drops the reading.
+    // A rejected key, or an address that is not Whisparr, is an answer, and only a saved setting
+    // changes it.
     internal static bool UnreachableIn(SetupCheckView view)
         => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
             && item.State is SetupCheckState.Failed

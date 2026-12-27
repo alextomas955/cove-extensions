@@ -7,7 +7,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Providers;
 
-// The number of scenes a provider lists for an entity, as the page of missing scenes states it.
 public sealed class ProviderCountTests
 {
     private const string Id = "44444444-4444-4444-8444-444444444444";
@@ -204,7 +203,8 @@ public sealed class ProviderCountTests
             sent => sent.Address.AbsoluteUri.Contains("another-key", StringComparison.Ordinal));
     }
 
-    // Everything else is answered by a recording, so only this shows a member ThePornDB no longer takes.
+    // Everything else is answered by a recording, so only this shows a member ThePornDB no longer
+    // takes.
     [Fact]
     public async Task ALiveStudioCatalogueIsSizedWhereACredentialIsPresent()
     {

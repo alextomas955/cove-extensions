@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// Studios and performers.
 internal sealed partial class WhisparrDouble
 {
     public List<JsonObject> Studios { get; } = [];
@@ -16,7 +15,6 @@ internal sealed partial class WhisparrDouble
     public JsonObject HoldsPerformer(string foreignId, bool monitored = true)
         => HoldsEntity(Performers, "POST performer", foreignId, monitored);
 
-    /// <summary>Holds a studio or performer, by the kind as the routes spell it.</summary>
     public JsonObject Holds(string kind, string foreignId, bool monitored = true)
         => kind == "studio" ? HoldsStudio(foreignId, monitored) : HoldsPerformer(foreignId, monitored);
 

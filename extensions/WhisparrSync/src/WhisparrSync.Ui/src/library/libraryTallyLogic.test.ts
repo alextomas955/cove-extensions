@@ -1,5 +1,3 @@
-// Each expectation is written out, not derived from the module: a count computed the same way
-// twice agrees with itself whatever it is counting.
 import { expect, test } from "vitest";
 
 import { pageFigures, tallyReadings } from "./libraryTallyLogic";
@@ -45,8 +43,7 @@ test("nothing on the page is every count at zero", () => {
   expect(Object.values(tally.states)).toEqual([0, 0, 0, 0, 0]);
 });
 
-// Cove's own rule for a long list. The page size alone does not decide it, because Cove draws a
-// short list whole however large the page.
+// Cove draws a short list whole however large the page.
 test.each([
   [40, 500, "On this page"],
   [250, 100, "On this page"],

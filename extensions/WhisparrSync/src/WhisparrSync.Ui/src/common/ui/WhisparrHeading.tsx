@@ -1,4 +1,3 @@
-/** The Whisparr mark and the word "Whisparr", as the heading of a panel, a row or a menu. */
 import { WHISPARR_LOGO_NAME } from "./copy";
 import { WhisparrLogo } from "./WhisparrLogo";
 

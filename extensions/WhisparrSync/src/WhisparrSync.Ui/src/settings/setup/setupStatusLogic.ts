@@ -1,7 +1,3 @@
-/**
- * Pure rules for the setup card: which step a reading puts the person on and what each check says to
- * change.
- */
 import type { SetupCheckItem } from "../../wire";
 import type { SetupState } from "../../common/lib/setupLogic";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
@@ -20,22 +16,17 @@ export interface SetupProgress {
   readonly connect: StepState;
   readonly webhook: StepState;
   readonly checks: StepState;
-  /**
-   * The checks the third step lists: those that fail or warn, other than the first two steps',
-   * failures first.
-   */
+  /** Failures first, without the checks of the first two steps. */
   readonly outstanding: readonly SetupCheckItem[];
-  /** Whether a check of the current step failed, rather than having not run yet. */
+  /** False for a check that has not run yet. */
   readonly currentFailed: boolean;
 }
 
 /**
- * The three setup steps a reading puts the person on: connect, register the import webhook, then
- * every other check. A step is current only once the step before it is done, so a step after the
- * current one reads as upcoming whatever its own checks say. A check that warns counts as done, as
- * it does in the server's ready rule.
+ * A step is current only once the step before it is done. A check that warns counts as done, as it
+ * does in the server's ready rule.
  *
- * @param items the reading's checks, or none while no connection is stored
+ * @param items none while no connection is stored
  */
 export function setupSteps(items: readonly SetupCheckItem[]): SetupProgress {
   const connected = items.some((item) => item.kind === "connection" && settled(item));
@@ -64,12 +55,7 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupProgress {
   };
 }
 
-/**
- * Whether a check is drawn as a failure on its step. What a first setup has not added yet is the
- * next thing to do, not a fault, so it is drawn as a plain instruction: a webhook or a root folder
- * Whisparr does not have, or a library path with no scanned video for Cove to check a root folder
- * against.
- */
+/** What a first setup has not added yet is the next thing to do and not a fault. */
 export function isDrawnAsFailed(item: SetupCheckItem): boolean {
   return (
     item.state === "failed" &&
@@ -88,12 +74,6 @@ function after(previous: StepState, done: boolean): StepState {
   return done ? "done" : "current";
 }
 
-/**
- * What a failed or warning check says to change.
- *
- * @param address the stored Whisparr address, which a connection failure names as the connection
- *   test does
- */
 export function sentenceFor(item: SetupCheckItem, address: string): string | null {
   if (item.reason === null) return null;
   if (item.reason === "unreachable" || item.reason === "notWhisparr") {
@@ -107,10 +87,7 @@ export function sentenceFor(item: SetupCheckItem, address: string): string | nul
   return SETUP_ROOT_NEEDS_A_STATED_PATH;
 }
 
-/**
- * Why a control of the settings page that changes Whisparr is unavailable, or null. The page lists
- * the checks and has Check again, so its sentences name no way to it.
- */
+/** The page lists the checks and has Check again, so these sentences name no way to it. */
 export function setupBlockReason(setup: SetupState): string | null {
   switch (setup.kind) {
     case "unread":
@@ -122,15 +99,11 @@ export function setupBlockReason(setup: SetupState): string | null {
   }
 }
 
-/**
- * Why a control that only needs Whisparr to answer is unavailable, or null. Registering the import
- * webhook is one: it is how the webhook check comes to pass.
- */
+/** Registering the import webhook needs only this, because it is how the webhook check passes. */
 export function connectionBlockReason(setup: SetupState): string | null {
   return setup.kind === "failed" && setup.check !== "connection" ? null : setupBlockReason(setup);
 }
 
-/** Whether a failed root folder check is settled by stating where Whisparr holds a library folder. */
 export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
   return items.some(
     (item) =>
@@ -141,13 +114,7 @@ export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
   );
 }
 
-/**
- * Whether the setup card offers Check again, so that a sentence elsewhere on the page can send the
- * reader to it. The connection and webhook steps each test through a control of their own.
- *
- * @param region the read of the setup, as the card draws it
- * @param refused whether Cove refused that read for want of a permission
- */
+/** The connection and webhook steps each test through a control of their own. */
 export function offersCheckAgain(
   region: AsyncRegionState,
   items: readonly SetupCheckItem[],

@@ -46,7 +46,6 @@ const buttonsIn = (notice: HTMLElement) =>
     .queryAllByRole("button")
     .map((button) => button.textContent);
 
-// The server answers an action with what it records afterwards, and the next reading says the same.
 function answerAction(outcome: RenamingActionOutcome, renaming: WhisparrRenamingView) {
   onRoute("POST", "setup/renaming", () => {
     answerSetup(setupRenaming(renaming));

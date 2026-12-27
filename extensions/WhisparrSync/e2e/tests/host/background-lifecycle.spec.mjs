@@ -1,10 +1,9 @@
-// The host starts the extension's background worker, and disabling the extension cancels it.
+// Only the background worker starts the scan that follows an import, so that scan shows that the
+// worker runs.
 //
-// Only the worker starts the scan that follows an import, so that scan shows that the worker runs.
-//
-// Cove cancels the worker's token and then blocks on the worker's task, so a worker that ignores the
-// token hangs shutdown, disable and rebuild. The disable below carries its own bound, so that hang is
-// reported as one.
+// Cove cancels the worker's token and then blocks on the worker's task, so a worker that ignores
+// the token hangs shutdown, disable and rebuild. The disable below carries its own bound, so that
+// hang is reported as one.
 import { expect } from "@cove-extensions/e2e";
 import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
@@ -31,7 +30,6 @@ test.use({ setupReady: false, stashdbStub: true });
 
 const scans = async (api) => (await hostJobs(api)).filter((job) => job.type === "scan").length;
 
-/** Delivers one new file and waits for the scan that the worker starts over it. */
 async function workerScansANewFile(api, isolatedCove, label) {
   const before = await scans(api);
   const file = await placeForDelivery(isolatedCove);
@@ -49,7 +47,7 @@ test(
   { tag: "@smoke" },
   async ({ isolatedCove, connected }) => {
     const { api } = connected;
-    // The install started the worker in a running Cove, and only a restart makes the host start it.
+    // The install started the worker in a running Cove, and only a restart makes Cove start it.
     await isolatedCove.restart();
     await workerScansANewFile(api, isolatedCove, "the worker did not run before the stop");
 

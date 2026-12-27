@@ -12,10 +12,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// What every request to Whisparr is held to: how often it is sent, where a redirect may take it, and
-// how much of an answer is read. Most requests go through the generated client. The queue, the lists
-// that are read as they arrive and a few writes are put together by hand, so a rule is driven through
-// both. The last cases open a real socket, because what they measure is the framework's own answer.
+// Most requests go through the generated client, and some are put together by hand, so a rule is
+// driven through both. The last cases open a real socket, because what they measure is the
+// framework's own answer.
 public sealed class WhisparrClientTransportTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -136,7 +135,7 @@ public sealed class WhisparrClientTransportTests
 
         var view = await host.GetAsync<EntityMonitoringView>("entity/studio/1/monitoring");
 
-        Assert.Equal((MonitorRefusalKind.AnswerTooLargeToRead, null), (view.Refusal, view.Present));
+        Assert.Equal((RefusalKind.AnswerTooLargeToRead, null), (view.Refusal.Kind, view.Present));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio));
         Assert.Single(
             host.Log.Lines,
@@ -196,7 +195,7 @@ public sealed class WhisparrClientTransportTests
         var view = await host.GetAsync<SceneDetailView>("scene/1");
 
         Assert.Equal(
-            route == "movie" ? SceneRefusalKind.DidNotReachWhisparr : SceneRefusalKind.None, view.Refusal);
+            route == "movie" ? RefusalKind.DidNotReachWhisparr : RefusalKind.None, view.Refusal);
         Assert.Contains(
             host.Log.Lines,
             line => line.Message.Contains("character set", StringComparison.Ordinal)
@@ -214,7 +213,7 @@ public sealed class WhisparrClientTransportTests
 
         var said = await host.PostAsync<JsonNode>("scene/1/add");
 
-        Assert.Equal("none", said["refusal"]!.GetValue<string>());
+        Assert.Equal("none", said["refusal"]!["kind"]!.GetValue<string>());
         Assert.Single(host.Whisparr.Scenes);
     }
 
@@ -273,8 +272,8 @@ public sealed class WhisparrClientTransportTests
         Assert.Equal((301, WhisparrOutcome.Refused), (answered.StatusCode, answered.Outcome));
     }
 
-    // Behind a reverse proxy Whisparr is served below a path, which a person types with or without the
-    // last slash. The generated client puts its addresses together itself.
+    // Behind a reverse proxy Whisparr is served below a path, which the user types with or without
+    // the last slash. The generated client puts its addresses together itself.
     [Theory]
     [InlineData("http://proxy/whisparr")]
     [InlineData("http://proxy/whisparr/")]

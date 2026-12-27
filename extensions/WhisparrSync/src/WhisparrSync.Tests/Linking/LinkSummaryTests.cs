@@ -4,9 +4,9 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
 
-// The one line a run is reported by. A bare "0 imported by Whisparr." reads as a clean pass, so the
-// reason has to be in it. Each sentence is written out here, because one composed from the source would
-// agree with a sentence that changed.
+// A bare "0 imported by Whisparr." reads as a clean pass, so the reason has to be in the line. Each
+// sentence is written out, because one composed from the source would agree with a sentence that
+// changed.
 public sealed class LinkSummaryTests
 {
     private const string Folder = "D:/Media";

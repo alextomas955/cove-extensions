@@ -4,20 +4,17 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-/// <summary>The three routes of the Missing tab that queue a job, and what a case does with them.</summary>
 internal static class MissingJobs
 {
-    /// <summary>The ticked scenes of one page.</summary>
     public const string Ticked = "bulk-monitor";
 
-    /// <summary>Every scene the tab lists.</summary>
     public const string MonitorAll = "monitor-all";
 
     public const string UnmonitorAll = "unmonitor-all";
 
     /// <summary>
-    /// The finished setup of <see cref="ExampleLibrary"/>, and a studio in Whisparr with these scenes,
-    /// none of them monitored. Cove holds none of them.
+    /// The finished setup of <see cref="ExampleLibrary"/>, and a studio in Whisparr with these
+    /// scenes, none of them monitored. Cove holds none of them.
     /// </summary>
     public static async Task<WhisparrSyncHost> StartAsync(params string[] held)
     {
@@ -34,7 +31,7 @@ internal static class MissingJobs
     public static JsonObject Holds(WhisparrSyncHost host, string scene, bool monitored = false)
         => host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio), monitored);
 
-    /// <summary>Queues the job. A route for every listed scene takes no scenes and has its own verb.</summary>
+    /// <summary>A route for every listed scene takes no scenes and has its own verb.</summary>
     public static async Task QueueAsync(WhisparrSyncHost host, string route, string verb, params string[] ticked)
     {
         var queued = await host.PostAsync<JobEnqueued>(
@@ -53,7 +50,6 @@ internal static class MissingJobs
 
     public static bool IsWorks(SentRequest sent) => sent.Route == $"studio/{ExampleLibrary.Studio}/works";
 
-    /// <summary>The number Whisparr has given the scene.</summary>
     public static int NumberOf(WhisparrSyncHost host, string scene)
         => host.Whisparr.SceneRow(scene)["id"]!.GetValue<int>();
 

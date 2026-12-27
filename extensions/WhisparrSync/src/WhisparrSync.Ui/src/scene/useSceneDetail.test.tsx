@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
-import { jobStatus, sceneActionResult } from "../common/lib/testAnswers";
+import { jobStatus, refusal, sceneActionResult } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { whisparrSyncGetSceneDetailQueryKey, type SceneActionResult } from "../wire";
@@ -22,8 +22,7 @@ import {
   NOT_REACHED,
 } from "./testSceneTab";
 
-// The run completes at once, and the read made as it ends still finds no file, because Whisparr
-// has not yet run its import. Answers when the run was reported ended.
+// The read made as the run ends still finds no file, because Whisparr has not yet run its import.
 async function linkBeforeWhisparrImports(): Promise<number> {
   let runEndedAt = 0;
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
@@ -147,7 +146,7 @@ test("a press on one video states nothing on another, and its answer has the fir
 
   const changed: unknown[] = [];
   onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
-  settled.resolve(sceneActionResult({ refusal: "instanceRefused" }));
+  settled.resolve(sceneActionResult({ refusal: refusal("instanceRefused") }));
   await waitFor(() => {
     expect(changed).toEqual([[1]]);
   });
@@ -160,7 +159,6 @@ test("a press on one video states nothing on another, and its answer has the fir
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
-// The run goes on without the page that started it, and the video it is for has changed once it ends.
 test.each([
   ["another video", (page: ReactElement) => page],
   ["a page with no Whisparr tab", () => <p>Studios</p>],

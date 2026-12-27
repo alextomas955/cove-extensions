@@ -9,16 +9,17 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>One setup reading, and the address the instance was asked at.</summary>
-/// <remarks>Address is null where no connection is stored.</remarks>
+/// <summary>
+/// One setup reading, and the address Whisparr was asked at, or null where no connection is stored.
+/// </summary>
 internal sealed record SetupReading(string? Address, SetupCheckView View);
 
-/// <summary>Takes one setup reading: every check, in order, against the stored connection.</summary>
+/// <summary>Takes one setup reading: every check, in order, against the stored
+/// connection.</summary>
 /// <remarks>
-/// Run inside a scope elevated to System. The library-path checks read the library's own files,
-/// and an anonymous reader is answered zero rows with no error, which would read as a library path
-/// holding nothing to compare. A check that needs one that failed before it is reported as not run.
-/// A warning check reports what it found and never stops the reading being ready.
+/// Run it inside a scope elevated to System. A caller with no principal is answered zero rows with
+/// no error, which would read as a library path that holds nothing. A check that needs one that
+/// failed before it is reported as not run. A warning never stops the reading being ready.
 /// </remarks>
 internal sealed class SetupCheck(
     WhisparrTargets targets,
@@ -67,8 +68,8 @@ internal sealed class SetupCheck(
         var roots = await libraryPaths.ReadAsync(instance, ct).ConfigureAwait(false);
         items.AddRange(roots.Items);
 
-        // Recorded where the folder section reads it, because a run, which records the same
-        // refusals, cannot start while a root fails. Without this the section never offers the path.
+        // Recorded here, because a run, which records the same refusals, cannot start while a root
+        // fails. Without this the folder section never offers the path.
         if (roots.Refused is { } refused)
         {
             await OutboundRefusals.ReplaceAsync(options, refused, roots.Agreed, ct).ConfigureAwait(false);
@@ -77,9 +78,9 @@ internal sealed class SetupCheck(
         var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;
         var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
 
-        // With the automatic rename of folders on, each refresh of a scene moves its file to the folder
-        // the instance composes, which takes a linked name out of the folder this product made for it.
-        // It does so with both naming flags off.
+        // With this setting on, each refresh of a scene moves its file to the folder Whisparr
+        // composes, which takes a linked name out of the folder this extension made for it. It does
+        // so with both naming flags off.
         items.Add(FlagReason(
                 mediaManagement?.RenamesFolders,
                 wanted: false,
@@ -89,7 +90,7 @@ internal sealed class SetupCheck(
             : Warned(SetupCheckKind.Renaming, RenamingReason(renamerActive, naming)));
 
         // Without hard links every attached file is copied in full: the import mode that links is
-        // labelled a copy, copies when it cannot link, and reports no distinct outcome for it.
+        // labelled a copy, copies when it cannot link, and does not report which it did.
         items.Add(Item(
             SetupCheckKind.HardLinks,
             FlagReason(
@@ -115,8 +116,8 @@ internal sealed class SetupCheck(
             SetupCheckKind.Callback,
             await CallbackReasonAsync(instance, ct).ConfigureAwait(false)));
 
-        // With Monitor New Items off, the instance adds the new scenes it finds for a monitored studio or
-        // performer unmonitored, so they never download.
+        // With Monitor New Items off, Whisparr adds the new scenes it finds for a monitored studio
+        // or performer unmonitored, so they never download.
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
             FlagReason(
@@ -147,9 +148,8 @@ internal sealed class SetupCheck(
         }
     }
 
-    // Null where the setting is as wanted. One that could not be read is a reason of its own, which is
-    // stricter than the instance's defaults: acting on a setting nobody read is how a silent full copy
-    // of the library happens.
+    // Null where the setting is as wanted. One that could not be read is a reason of its own,
+    // because acting on it could copy the whole library with no error.
     private static SetupFailureReason? FlagReason(
         bool? read, bool wanted, SetupFailureReason otherwise, SetupFailureReason unread)
         => read switch
@@ -159,14 +159,12 @@ internal sealed class SetupCheck(
             _ => otherwise,
         };
 
-    /// <summary>
-    /// Why the instance's naming settings warn, or null where they may stay as they are.
-    /// </summary>
+    /// <summary>Why Whisparr's naming settings warn, or null where they may stay as they
+    /// are.</summary>
     /// <remarks>
-    /// The two flags decide only the name the instance gives a file it downloads. They move no file
-    /// and touch no name this product made, so they matter only beside Renamer, which names the same
-    /// files. The instance's naming is turned off while Renamer is active, so a flag still on here is
-    /// one that was not turned off.
+    /// The two flags decide only the name Whisparr gives a file it downloads, so they matter only
+    /// beside Renamer, which names the same files. They are turned off while Renamer is active, so
+    /// a flag still on here is one that was not turned off.
     /// </remarks>
     private static SetupFailureReason? RenamingReason(bool renamerActive, RenamingFlags? naming)
         => renamerActive
@@ -211,8 +209,8 @@ internal sealed class SetupCheck(
             return SetupFailureReason.RegistrationUnreadable;
         }
 
-        // Recorded where the import webhook section reads it, so the section and this check state the
-        // same answer. Withheld where a save moved the address while the instance was being asked.
+        // Recorded where the import webhook section reads it, so the two state the same answer.
+        // Withheld where a save moved the address while Whisparr was being asked.
         await options.MutateCheckingAddressAsync(
             instance.Binding.BaseAddress.ToString(),
             (stored, stillThere) => stillThere

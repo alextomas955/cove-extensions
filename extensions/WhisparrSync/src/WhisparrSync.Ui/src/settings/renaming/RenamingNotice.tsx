@@ -1,8 +1,6 @@
 /**
  * What Cove turned off in Whisparr so that only Renamer names files, and once Renamer is off, the
  * offer to turn it back on.
- *
- * The line under the box outlives it, because a decision that was carried out takes the box away.
  */
 import { useId } from "react";
 
@@ -31,11 +29,8 @@ export function RenamingNotice({
   connectionReason,
   whisparrBase,
 }: Readonly<{
-  /** Null before any setup reading has answered. */
   renaming: WhisparrRenamingView | null;
-  /** Why Whisparr cannot be asked for a change, or null. */
   connectionReason: string | null;
-  /** Where a browser opens Whisparr, so a Whisparr page a sentence names is a link. */
   whisparrBase: string;
 }>) {
   const titleId = useId();
@@ -45,7 +40,6 @@ export function RenamingNotice({
   const notice = renamingNotice(renaming);
   const said = renamingOutcome(press, notice);
 
-  // The pressed button goes with the box.
   const wrapper = useKeptFocus(notice === null, said !== null);
 
   // Kept while an action is on its way, so the live region is there before its answer.

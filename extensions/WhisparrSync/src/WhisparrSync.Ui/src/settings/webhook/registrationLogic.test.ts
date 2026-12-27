@@ -13,8 +13,6 @@ import {
   shouldShowLessPrivateFormNote,
 } from "./registrationLogic";
 
-// The address shape the server builds, transcribed from CallbackAddress rather than read back off a
-// response.
 const HOST = "http://host.docker.internal:5073";
 const ROUTE = "/api/extensions/com.alextomas955.whisparrsync/callback";
 const REGISTERED = `${HOST}${ROUTE}`;
@@ -164,7 +162,6 @@ describe("the standing note about the less private form", () => {
     ).toBe(false);
   });
 
-  // Before any delivery there is no evidence of the fact the note reports.
   it("is invisible before any delivery has arrived", () => {
     expect(
       shouldShowLessPrivateFormNote(
@@ -188,8 +185,7 @@ describe("the four-way read the status renders through", () => {
     });
   });
 
-  // A re-read that fails while the answer is on screen must reach the state machine as a failure,
-  // or the outage is never raised and the stale answer stands unmarked.
+  // A lost failure would leave the stale answer unmarked.
   it("carries a failed re-read through when there is content to keep", () => {
     const read = registrationRead(callback({ status: "registered" }), true);
 
@@ -212,9 +208,8 @@ describe("whether the callback can be registered", () => {
     address: "http://cove:5073/x",
   };
 
-  // Whether the host locks down turns on the address Whisparr calls, where the call comes from and
-  // the host's own trusted-host list. None of that is readable here, so the risk is stated on the
-  // page and the press stays available: refusing on it blocked setups the host would have allowed.
+  // Whether Cove turns sign-in on depends on the address, on where the call comes from and on its
+  // trusted-host list. None of that is readable here, so the page warns and does not refuse.
   it("never refuses the press over what this Cove might do to itself", () => {
     expect(registerRefusal(AT_REST)).toBeNull();
   });

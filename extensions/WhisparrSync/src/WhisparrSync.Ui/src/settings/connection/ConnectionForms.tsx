@@ -1,7 +1,3 @@
-/**
- * The two forms of the connection to Whisparr: the first run's, which tests and stores in one press,
- * and the stored connection's, with its test and the removal of its key.
- */
 import { useId } from "react";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
@@ -96,7 +92,7 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
 }
 
 /**
- * What the last test answered. The region is always mounted, so an answer is announced.
+ * The region is always mounted, so an answer is announced.
  *
  * @param failure a failure after the test, such as a save, which replaces its answer
  */

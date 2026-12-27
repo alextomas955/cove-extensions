@@ -1,13 +1,11 @@
-/** The field of the API key, with the pill that says a key is stored. */
 import { INPUT_CLASS, StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { KEY_IS_SET } from "./connectionCopy";
 
 /**
- * The width the key pill draws at, measured against the host's own stylesheet, and the offset it is
- * inset by. The host's `pr-*` scale stops short of their sum, so the field's right padding is an
- * inline value and lives here with the pill it has to clear.
+ * The measured width of the key pill. Cove's `pr-*` scale stops short of what the field needs to
+ * clear it, so the padding is an inline value.
  */
 const KEY_PILL_WIDTH_PX = 118;
 
@@ -44,10 +42,9 @@ export function KeyField({
         }}
         className={INPUT_CLASS}
         style={keyIsSet ? { paddingRight: `${KEY_FIELD_PADDING_RIGHT_PX}px` } : undefined}
-        // Browsers ignore `off` on a password field and fill it with a credential saved for this
-        // origin, which here is the password the user signs in to Cove with. A filled field reads
-        // as a typed key, so the page offers to save it and a press would store it as the Whisparr
-        // key. `new-password` is the value that suppresses that fill.
+        // Browsers ignore `off` on a password field and fill in the password saved for this origin,
+        // which is the user's Cove password. A filled field reads as a typed key, and a save would
+        // store it.
         autoComplete="new-password"
       />
       {keyIsSet ? (

@@ -8,21 +8,17 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One Whisparr instance, bound to the address and key it answers on.</summary>
+/// <summary>
+/// One Whisparr, bound to its address and key. No member takes an address, a path or a verb, so a
+/// call site can compose no request of its own.
+/// </summary>
 /// <remarks>
-/// No member takes an address or a key, so a read cannot name a different instance from the write
-/// after it. No member takes a caller-supplied path and none takes an HTTP verb, so no call site can
-/// compose a request of its own.
-/// <para>
-/// Two members can make the instance download: <see cref="SearchMonitoredAsync"/> and
-/// <see cref="SearchScenesAsync"/>. No other member issues a search, and every add and refresh
-/// composes its own acquisition-suppressing flags. The two search members are sent once and never
-/// re-issued, because a second search is a second download.
-/// </para>
+/// Only <see cref="SearchMonitoredAsync"/> and <see cref="SearchScenesAsync"/> can make Whisparr
+/// download. Every add and refresh turns the search off in its own body. Requests that act are sent
+/// once, because a second search is a second download.
 /// </remarks>
-// Presence here is a scene add, and a studio or performer the scene names arrives as a side effect
-// of one. Requests go through the generated Whisparr client, except the verbs hand-composed onto the
-// routes below and sent through the transport, so the same bounds apply.
+// Requests go through the generated Whisparr client, except those composed by hand onto the routes
+// below. All of them go through the transport, so the same bounds apply.
 internal sealed partial class WhisparrInstance(
     WhisparrBinding binding,
     WhisparrTransport transport,
@@ -31,7 +27,8 @@ internal sealed partial class WhisparrInstance(
 {
     internal WhisparrBinding Binding => binding;
 
-    // Relative, so they compose onto a base address carrying a URL base (a reverse-proxy subpath).
+    // Relative, so they compose onto a base address with a path of its own, such as a reverse-proxy
+    // subpath.
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
     internal const string NotificationPath = "api/v5/notification";
@@ -46,12 +43,11 @@ internal sealed partial class WhisparrInstance(
     private const string Settings = "its settings";
     private const string Connections = "its list of connections";
 
-    // Newest-first is the only order a walk that stops at a stored position can read, so the order
-    // belongs to the verb rather than to a call.
+    // Newest-first is the only order a walk that stops at a stored position can read.
     private const string NewestFirstSortKey = "date";
 
-    // The identifier comes from a stored identity row rather than from a caller. The generated client
-    // escapes it as one path segment, so a value carrying a separator names no other route.
+    // The generated client escapes the identifier as one path segment, so one carrying a separator
+    // names no other route.
     private static string Named(string foreignId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
@@ -62,21 +58,13 @@ internal sealed partial class WhisparrInstance(
     private static ArgumentOutOfRangeException NoRouteFor(WhisparrEntityKind kind)
         => new(nameof(kind), kind, "Whisparr has no route for this kind of entity.");
 
-    /// <summary>Reads the library roots the instance reports for itself.</summary>
-    /// <remarks>
-    /// The instance's own root folders are not carried on the import event it sends, so a consumer
-    /// resolving a reported file path against its root has no other source for them.
-    /// </remarks>
+    /// <summary>Whisparr's own root folders. An import event does not carry them.</summary>
     public async Task<WhisparrAnswer<IReadOnlyList<OfferedRootFolder>>> ReadRootFoldersAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.RootFolderApi api) => api.GetRootfolderAsync(ct), ct, about: "its root folders")
                 .ConfigureAwait(false))
             .Read(OfferedRootFolder.ListIn);
 
-    /// <summary>Reads the quality profiles the instance offers.</summary>
-    /// <remarks>
-    /// An add cannot be composed without one, and which profiles exist is the instance's own.
-    /// </remarks>
     public async Task<WhisparrAnswer<OfferedQualityProfiles>> ReadQualityProfilesAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.QualityProfileApi api) => api.GetQualityprofileAsync(ct),
@@ -85,7 +73,6 @@ internal sealed partial class WhisparrInstance(
                 .ConfigureAwait(false))
             .Read(QualityProfileProjector.ListIn);
 
-    /// <summary>Reads the instance's own health check messages.</summary>
     public async Task<WhisparrAnswer<IReadOnlyList<WhisparrHealthMessage>>> ReadHealthAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.HealthApi api) => api.GetHealthAsync(ct), ct, about: "its health messages")
@@ -93,12 +80,9 @@ internal sealed partial class WhisparrInstance(
             .Read(HealthProjector.Messages);
 
     /// <summary>
-    /// Reads one page of the instance's import history, with each record's own metadata entity.
+    /// One page of Whisparr's import history, counted from one. Newest first is asked for and not
+    /// relied on: a caller reads the page's own order and refuses one it cannot walk.
     /// </summary>
-    /// <remarks>
-    /// The newest-first order is asked for and not relied on: a caller reads the page's own order and
-    /// refuses one it cannot walk. Pages count from one.
-    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="page"/> or <paramref name="pageSize"/> is below one.
     /// </exception>
@@ -122,8 +106,8 @@ internal sealed partial class WhisparrInstance(
         return answered.Read(HistoryProjector.PageIn);
     }
 
-    // No failure of a request is thrown from here: one that brought no whole answer is an answer of its
-    // own, logged once through lost. A caller's own cancellation is still thrown.
+    // A failed request is an answer of its own, logged once through lost. A caller's own
+    // cancellation is still thrown.
     private static async Task<WhisparrAnswer<T>> ContainedAsync<T>(
         Func<Task<WhisparrAnswer<T>>> send, Action<string> lost, CancellationToken ct)
     {
@@ -160,7 +144,7 @@ internal sealed partial class WhisparrInstance(
             RequestLost(about, lost),
             ct);
 
-    // A hand-composed write, sent once for the reason GeneratedSendAsync gives.
+    // Sent once, for the reason GeneratedSendAsync gives.
     private Task<WhisparrAnswer<string>> ActAsync(
         HttpMethod method, string path, JsonNode body, string about, CancellationToken ct)
         => ContainedAsync(
@@ -184,8 +168,8 @@ internal sealed partial class WhisparrInstance(
             RequestLost(about),
             ct);
 
-    // Every instance-side action goes through the one command route. The searches reach it through
-    // this send too, so an attempt count added here would cover the requests that download.
+    // The searches go through this send too, so an attempt count added here would cover the
+    // requests that download.
     private Task<WhisparrAnswer<string>> GeneratedCommandAsync(
         (string Name, JsonObject Payload) command, CancellationToken ct)
         => GeneratedSendAsync(
@@ -198,8 +182,7 @@ internal sealed partial class WhisparrInstance(
         CancellationToken ct)
         => RowsAsync(path, WhisparrPayloadReader.RowsIn, read, notRead, WhisparrTransport.RequestTimeout, ct);
 
-    // A list read row by row as it arrives, so its length costs nothing here. notRead logs why no rows
-    // came.
+    // Read row by row as it arrives. notRead logs why no rows came.
     private Task<WhisparrAnswer<TRead>> RowsAsync<TRead>(
         string path,
         Func<Stream, CancellationToken, IAsyncEnumerable<JsonObject>> rowsIn,

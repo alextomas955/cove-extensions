@@ -8,17 +8,15 @@ namespace WhisparrSync.Setup;
 
 /// <summary>What the root folder check established about Cove's library paths.</summary>
 /// <remarks>
-/// Items holds one check for each root the instance declares, or the one that says why there is none.
-/// Agreed holds the library paths a root agreed with. Refused holds, for each root that agreed
-/// with nothing, the library path that explains why, which the settings page offers a path for. It is
-/// null where the instance's roots could not be read.
+/// Agreed holds the library paths a Whisparr root agreed with. Refused holds, for each root that
+/// agreed with nothing, the library path that explains why, which the settings page offers a path
+/// for. It is null where the roots could not be read.
 /// </remarks>
 internal sealed record RootFolderReading(
     IReadOnlyList<SetupCheckItem> Items,
     IReadOnlyList<string> Agreed,
     IReadOnlyList<FolderAddressRefusal>? Refused);
 
-/// <summary>The two checks about Cove's library paths: what Whisparr's roots agree with, and writing.</summary>
 internal sealed class LibraryPathCheck(
     ReportedRootPort instanceRoots,
     ReportedRootCache rootCache,
@@ -27,12 +25,12 @@ internal sealed class LibraryPathCheck(
     LibraryRoots libraryRoots,
     FileRefusalLog refusals)
 {
-    // Within the tree, so the host's scan, which the tree's ignore file keeps out, never sees it.
+    // Within the tree, so Cove's scan, which the tree's ignore file keeps out, never sees it.
     private const string ProbePrefix = ".setup-probe-";
 
     // A library path agreeing with no root is not a failure: Cove may hold libraries Whisparr has
-    // nothing to do with. The root list and each refused agreement are read again rather than
-    // served from the shared readings, so a root fixed in Whisparr shows on the next check.
+    // nothing to do with. The roots and each refused agreement are read again and not taken from
+    // the shared readings, so a root fixed in Whisparr shows on the next check.
     internal async Task<RootFolderReading> ReadAsync(WhisparrInstance instance, CancellationToken ct)
     {
         rootCache.Forget(instance.Binding.Instance);
@@ -99,9 +97,8 @@ internal sealed class LibraryPathCheck(
             ?? refused.FirstOrDefault(refusal => refusal.Tried.Count == 0);
 
     // The steps a run takes under a library path, each once: the tree root, its ignore file, and a
-    // second name for a file in it. The ignore file is the file given the second name, so the check
-    // writes no file the run would not, and the probe name is removed whatever the link answered.
-    // Each check uses its own probe name, so two checks that run at once do not take each other's.
+    // second name for a file in it. Each check uses its own probe name, so two checks at once do
+    // not take each other's.
     internal SetupFailureReason? WritableReason(string coveRoot)
     {
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot

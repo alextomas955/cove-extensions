@@ -5,7 +5,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// A second download for a scene that has a file. Whisparr has deleted its earlier file by then.
+// Whisparr has deleted its earlier file by the time the second download arrives.
 public sealed class UpgradePathTests
 {
     private const string Root = WhisparrDouble.RootFolder;

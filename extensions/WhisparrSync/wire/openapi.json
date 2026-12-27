@@ -39,14 +39,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -54,8 +49,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -90,14 +85,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -105,8 +95,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -143,14 +133,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -158,8 +143,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -194,14 +179,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -209,8 +189,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -249,14 +229,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -264,8 +239,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -310,14 +285,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -325,8 +295,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -361,14 +331,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -376,8 +341,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -414,14 +379,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -429,8 +389,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -465,14 +425,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -480,8 +435,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -510,14 +465,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -525,8 +475,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -555,14 +505,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -570,8 +515,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -610,14 +555,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -625,8 +565,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -671,14 +611,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -686,8 +621,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -722,14 +657,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -737,8 +667,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -767,14 +697,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -782,8 +707,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -812,14 +737,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -827,8 +747,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -857,14 +777,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -872,8 +787,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -924,14 +839,9 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -939,8 +849,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1001,21 +911,6 @@
           "400": {
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1028,6 +923,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1081,21 +986,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1108,6 +998,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1158,21 +1058,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1185,6 +1070,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1245,21 +1140,6 @@
           "400": {
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1272,6 +1152,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1335,21 +1225,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1362,6 +1237,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1422,21 +1307,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1449,6 +1319,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1497,21 +1377,6 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1524,6 +1389,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1568,14 +1443,9 @@
           "404": {
             "description": "Not Found"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -1583,8 +1453,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1679,14 +1549,9 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -1694,8 +1559,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1746,14 +1611,9 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -1761,8 +1621,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1913,21 +1773,6 @@
           "400": {
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1940,6 +1785,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2422,14 +2277,9 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -2437,8 +2287,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2481,21 +2331,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2508,6 +2343,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2550,21 +2395,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2577,6 +2407,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2619,21 +2459,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2646,6 +2471,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2688,21 +2523,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2715,6 +2535,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2757,21 +2587,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2784,6 +2599,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2826,21 +2651,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2853,6 +2663,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2905,21 +2725,6 @@
           "400": {
             "description": "Bad Request"
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2932,6 +2737,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2980,21 +2795,6 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -3007,6 +2807,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3061,14 +2871,9 @@
           "400": {
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -3076,8 +2881,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3109,14 +2914,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -3124,8 +2924,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3152,14 +2952,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -3167,8 +2962,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3213,21 +3008,6 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -3240,6 +3020,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3307,21 +3097,6 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -3334,6 +3109,16 @@
           },
           "401": {
             "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3368,14 +3153,9 @@
               }
             }
           },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
             "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CoveAuthorizationDenial"
@@ -3383,8 +3163,8 @@
               }
             }
           },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3417,9 +3197,7 @@
       "AddMyScenesEnqueued": {
         "required": [
           "jobId",
-          "refusal",
-          "goneQualityProfile",
-          "libraryPath"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -3430,19 +3208,7 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "$ref": "#/components/schemas/Refusal"
           }
         }
       },
@@ -3682,9 +3448,7 @@
           "source",
           "whisparrUrl",
           "readsCatalogue",
-          "jobId",
-          "goneQualityProfile",
-          "libraryPath"
+          "jobId"
         ],
         "type": "object",
         "properties": {
@@ -3701,7 +3465,7 @@
             "type": "boolean"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "scope": {
             "oneOf": [
@@ -3736,18 +3500,6 @@
             ]
           },
           "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
             "type": [
               "null",
               "string"
@@ -4217,7 +3969,7 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           }
         }
       },
@@ -4502,9 +4254,7 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr",
-          "goneQualityProfile",
-          "libraryPath"
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
@@ -4512,22 +4262,10 @@
             "$ref": "#/components/schemas/WhisparrEntityState"
           },
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4541,9 +4279,7 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal",
-          "goneQualityProfile",
-          "libraryPath"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -4551,19 +4287,7 @@
             "$ref": "#/components/schemas/MissingTrackOutcome"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MonitorRefusalKind"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "$ref": "#/components/schemas/Refusal"
           }
         }
       },
@@ -4661,26 +4385,6 @@
           }
         }
       },
-      "MonitorRefusalKind": {
-        "enum": [
-          "none",
-          "notConfigured",
-          "callerMayNotReachThisEntity",
-          "noIdentityInThisNamespace",
-          "severalIdentitiesInThisNamespace",
-          "noQualityProfile",
-          "noRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "metadataSourceNotRead",
-          "instanceHoldsNoSuchEntity",
-          "instanceDidNotReportTheChange"
-        ]
-      },
       "MonitorScope": {
         "enum": [
           "futureScenes",
@@ -4742,6 +4446,58 @@
             "format": "int32"
           }
         }
+      },
+      "Refusal": {
+        "required": [
+          "kind",
+          "goneQualityProfile",
+          "libraryPath"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RefusalKind"
+          },
+          "goneQualityProfile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RefusalKind": {
+        "enum": [
+          "none",
+          "notConfigured",
+          "callerMayNotReachThisEntity",
+          "noIdentityInThisNamespace",
+          "severalIdentitiesInThisNamespace",
+          "noQualityProfile",
+          "noRootFolder",
+          "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
+          "chosenQualityProfileGone",
+          "didNotReachWhisparr",
+          "instanceRefused",
+          "answerTooLargeToRead",
+          "metadataSourceNotRead",
+          "instanceHoldsNoSuchEntity",
+          "instanceDidNotReportTheChange",
+          "whisparrHasNoEntryForScene",
+          "whisparrAlreadyHoldsThisScene",
+          "whisparrIsNotMonitoringThisScene",
+          "sceneIsExcluded",
+          "sceneIsNotExcluded",
+          "sceneIsAlreadyExcluded",
+          "sceneIsAlreadyInThatState"
+        ]
       },
       "RegisterCallbackRequest": {
         "required": [
@@ -4842,29 +4598,15 @@
       "SceneActionResult": {
         "required": [
           "refusal",
-          "searchIsWithWhisparr",
-          "goneQualityProfile",
-          "libraryPath"
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/Refusal"
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
-          },
-          "goneQualityProfile": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4931,7 +4673,7 @@
         "type": "object",
         "properties": {
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           },
           "state": {
             "$ref": "#/components/schemas/WhisparrEntityState"
@@ -5036,33 +4778,9 @@
             ]
           },
           "refusal": {
-            "$ref": "#/components/schemas/SceneRefusalKind"
+            "$ref": "#/components/schemas/RefusalKind"
           }
         }
-      },
-      "SceneRefusalKind": {
-        "enum": [
-          "none",
-          "noInstanceConnected",
-          "callerMayNotReachThisScene",
-          "noIdentityInThisNamespace",
-          "severalIdentitiesInThisNamespace",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "instanceOffersNoQualityProfile",
-          "instanceOffersNoRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "whisparrHasNoEntryForScene",
-          "whisparrAlreadyHoldsThisScene",
-          "whisparrIsNotMonitoringThisScene",
-          "sceneIsExcluded",
-          "sceneIsNotExcluded",
-          "sceneIsAlreadyExcluded",
-          "sceneIsAlreadyInThatState"
-        ]
       },
       "SettingChangeOutcome": {
         "enum": [

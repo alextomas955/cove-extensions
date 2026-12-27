@@ -1,6 +1,5 @@
 // @ts-check
-// What the Missing tab takes from the Cove page around it: the address, the list shortcuts, the
-// range selection, the page sizes, the pager and the stylesheet that paints focus and links. Each page of scenes is
+// What the Missing tab takes from the Cove page around it. Each page of scenes is
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
@@ -173,7 +172,7 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   await page.keyboard.press("i");
   await expect(selected(1)).toBeVisible();
 
-  // The ring and the accent border are classes the host stylesheet has to declare.
+  // The ring and the accent border are classes Cove's stylesheet has to declare.
   /** @param {string} name */
   const button = (name) => page.getByRole("button", { name, exact: true });
   const card = cards.first();
@@ -346,7 +345,7 @@ test("the videos that cannot be matched open on the studio's Videos tab, without
   await expect(missingTab(page)).toHaveAttribute("aria-selected", "false");
 });
 
-// The underline is a class the host stylesheet has to declare. With no Whisparr connected the tab
+// The underline is a class Cove's stylesheet has to declare. With no Whisparr connected the tab
 // states where to connect one, and names that place as a link.
 test("a place named inside a sentence is underlined, so it is not told from the text by colour alone", async ({
   page,

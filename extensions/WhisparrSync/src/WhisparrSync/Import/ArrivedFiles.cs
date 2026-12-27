@@ -5,12 +5,11 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
-// Where the file of one delivery is, as Cove reads it, and which file of the library it is already.
 internal sealed class ArrivedFiles(
     ReportedRootPort reportedRoots, LibraryRoots libraryRoots, CoveLibraryPort library, FileRefusalLog refusals)
 {
-    // RootsRead is false where the instance's root folders could not be read, which the reading alone
-    // cannot tell from an instance that has none.
+    // RootsRead is false where Whisparr's root folders could not be read, which is not the same as
+    // having none.
     internal async Task<(PathCandidateReading Reading, bool RootsRead)> ReadAsync(
         string reportedPath, CancellationToken ct)
     {
@@ -18,12 +17,12 @@ internal sealed class ArrivedFiles(
         return (ReadingOf(reportedPath, [.. (declared ?? []).Select(root => root.Path)]), declared is not null);
     }
 
-    // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
-    // inside that one. A file in the tree is then under no root the instance declares, and the folder
-    // holding the tree stands in for one.
+    // The tree is at the top of a Cove library folder, and a Whisparr root folder may be a folder
+    // inside that one. A file in the tree is then under no root folder, and the folder holding the
+    // tree stands in for one.
     //
-    // That folder is read out of a caller-supplied path, so it counts only where it holds a declared
-    // root, and it is never the root a refusal is stored or logged under.
+    // That folder comes from a path the caller supplied, so it counts only where it holds a
+    // declared root, and no refusal is stored or logged under it.
     private PathCandidateReading ReadingOf(string reportedPath, IReadOnlyList<string> declared)
     {
         var ownRoots = libraryRoots.Read();
@@ -41,34 +40,33 @@ internal sealed class ArrivedFiles(
 
     internal bool IsInsideATree(string path) => TreePathGuard.IsInsideATree(path, libraryRoots.Read());
 
-    // Whisparr reports a link Cove gave it as if it had imported a new file. Its bytes are in the library
-    // already, so registering it would add a second row for one file. Only a link Cove made has the
-    // identity of its own file as its name, so a real download into the same folder is still an arrival.
+    // Whisparr reports a link Cove gave it as a new import. Registering it would add a second row
+    // for a file the library has. Only a link Cove made has its file's identity as its name, so a
+    // real download into the same folder is still an arrival.
     internal bool IsALinkComposedHere(string path)
         => IsInsideATree(path)
             && TreeLinkPort.Identify(path) is { } file
             && TreePathGuard.IsComposedName(PathText.LeafOf(path), file.Identity);
 
-    // Null where there is no file to size.
     internal static long? SizeAt(string path) => FilePathPort.Probe(path).Size;
 
     // Same is the item's file made from this arrival, where it holds one. Beside is a path the item
     // already holds, whose folder a new file goes in.
     internal readonly record struct HeldFiles(HeldName? Same, string? Beside);
 
-    // The file of an earlier delivery can have been renamed or moved since, so the arrival is compared
-    // with the files the item holds before it is given a name. A new name for a file the item already
-    // holds would be registered as a second one.
+    // The file of an earlier delivery can have been renamed or moved since. A new name for it would
+    // be registered as a second file, so the arrival is first compared with the files the item
+    // holds.
     //
     // A move to another drive copies the file, so its identity changes and its size does not. Two
-    // mounts of one drive also copy, and report one volume. The size alone does not settle it: the same
-    // release can be downloaded again to replace a damaged file. A file made from this arrival was added
-    // to the library after the instance recorded the import, and the damaged one before it, by more than
-    // the two clocks can differ. The modified time cannot tell them apart, because Renamer's copy to
-    // another drive gets a new one.
+    // mounts of one drive also copy, and report one volume. The size alone does not settle it,
+    // because the same release can be downloaded again to replace a damaged file. A copy made from
+    // this arrival was added to the library after Whisparr recorded the import, and the damaged
+    // file before it, by more than the two clocks can differ. The modified time cannot tell them
+    // apart, because Renamer's copy gets a new one.
     //
-    // The size is the one the library recorded and not one read at the held path, where no file is
-    // while Renamer moves it.
+    // The size is the one the library recorded, because no file is at the held path while Renamer
+    // moves it.
     internal async Task<HeldFiles> HeldFileOfAsync(
         ImportCandidate candidate, string path, int? repointedTo, CancellationToken ct)
     {
@@ -96,7 +94,7 @@ internal sealed class ArrivedFiles(
         return new HeldFiles(null, held.Count > 0 ? held[0].Path : null);
     }
 
-    // Where the library keeps a new file, or null where it cannot be placed.
+    // Null where it cannot be placed.
     internal string? Placed(string path, string? beside, CancellationToken ct)
         => ArrivalPlacementStep.Place(path, libraryRoots.Read(), beside, refusals, ct);
 }

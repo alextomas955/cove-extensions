@@ -1,6 +1,5 @@
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -15,7 +14,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>The routes of the library sync.</summary>
 internal static class SyncLibraryEndpoints
 {
     private const string SyncPreviewRoute = "/sync/preview";
@@ -36,22 +34,14 @@ internal static class SyncLibraryEndpoints
             .RequiresSetup();
     }
 
-    // Enqueued non-exclusive. The count creates nothing and changes nothing, and it must not queue
-    // behind an unrelated run this extension made exclusive. It is refused while a library run is
-    // in flight: the run counts again when it ends, and a count taken part way describes a library
-    // the run is still changing. The refusal carries no job id, because the running job is not a
-    // count the page could wait on.
-    private static async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
-        ICurrentPrincipalAccessor principal,
+    // Not exclusive: the count changes nothing, so it must not queue behind another job of this
+    // extension. It is refused while a library sync runs, because the sync is still changing what
+    // it would count, and counts again when it ends.
+    private static async Task<Ok<SyncEnqueued>> EnqueueSyncPreviewAsync(
         JobQueue jobs,
         CredentialPort credentials,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (SyncRunInFlight(jobs) is not null)
         {
             return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.AlreadyRunning));
@@ -71,21 +61,15 @@ internal static class SyncLibraryEndpoints
         return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
     }
 
-    // Whether a run is in flight is derived from the host's own job list rather than from a stored
-    // flag, so it answers false the moment the run ends.
-    private static async Task<Results<Ok<SyncPreviewRead>, ForbiddenProblem>> ReadSyncPreviewAsync(
-        ICurrentPrincipalAccessor principal,
+    // Read off Cove's own job list and not a stored flag, so it answers false the moment the run
+    // ends.
+    private static async Task<Ok<SyncPreviewRead>> ReadSyncPreviewAsync(
         JobQueue jobs,
         SyncPreviewCache counts,
         OptionsStore options,
         CredentialPort credentials,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var running = SyncRunInFlight(jobs) is not null;
         if (await credentials.BindingAsync(ct).ConfigureAwait(false)
             is not { } binding)
@@ -105,22 +89,15 @@ internal static class SyncLibraryEndpoints
                 counts.RecountFailed(binding.Instance)));
     }
 
-    // Non-exclusive: a run lasts as long as the library is large and would hold the reader's own
-    // scans and refreshes behind it. A second is refused while the first is pending or running,
-    // read from the host's job list, which answers false the moment a run ends and empties on a
-    // restart. The held counts are forgotten here rather than when the run starts, so the read
-    // the page sends straight after the enqueue cannot answer the counts the run is about to change.
-    private static Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
+    // Not exclusive: a run lasts as long as the library is large, and would hold the user's own
+    // scans behind it. A second is refused while the first is pending or running. The held counts
+    // are forgotten here and not when the run starts, so the read the page sends straight after
+    // cannot answer the counts the run is about to change.
+    private static Ok<SyncEnqueued> EnqueueSyncRun(
         SyncRunRequest? request,
-        ICurrentPrincipalAccessor principal,
         JobQueue jobs,
         SyncPreviewCache counts)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var alsoMonitor = request?.AlsoMonitor ?? false;
 
         var (jobId, started) = jobs.EnqueueUnless<SyncLibraryJob>(

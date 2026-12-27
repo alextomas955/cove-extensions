@@ -2,7 +2,6 @@ using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Why files are left after a run over the new files.</summary>
 internal enum AddedFilesLeft
 {
     /// <summary>The run read as many pages as one run reads.</summary>
@@ -12,12 +11,12 @@ internal enum AddedFilesLeft
     UnreadAnswer,
 }
 
-/// <summary>Links the scenes whose files Cove added, and then the scenes Cove identified since.</summary>
+/// <summary>Links the scenes whose files Cove added, and then the scenes Cove identified
+/// since.</summary>
 /// <remarks>
-/// The second pass is for a file an earlier run passed while its scene had no identifier. The position
-/// moves after each page Whisparr answered for in full, so a stop keeps what was linked and the next run
-/// starts after it. A scene whose answer could not be read stops the run just before it, and the next run
-/// tries it again.
+/// The second pass is for a file an earlier run passed while its scene had no identifier. The
+/// position moves after each page Whisparr answered for in full. A scene whose answer could not be
+/// read stops the run just before it, and the next run tries it again.
 /// </remarks>
 internal sealed class AddedFilesLinking(
     AddedFilesReader added,
@@ -31,13 +30,13 @@ internal sealed class AddedFilesLinking(
     // So a scan that added a large share of the library leaves the rest to later runs.
     internal const int PagesInOneRun = 10;
 
-    // Longer than Cove takes to save one scene. Two saves at once can commit their rows out of number
-    // order, so a lower row can still be on its way when the last one is read.
+    // Longer than Cove takes to save one scene. Two saves at once can commit their rows out of
+    // number order, so a lower row can still be on its way when the last one is read.
     private static readonly TimeSpan IdentifierSaveAllowance = TimeSpan.FromSeconds(2);
 
-    // The identifier rows are read up to the last one there is at the start. A row added later is left to
-    // the run that its own update starts. The first run only records that last row, because its pass over
-    // the files reaches every file added since the setting was turned on.
+    // A row added after the start is left to the run that its own update starts. The first run only
+    // records the last row, because its pass over the files reaches every file added since the
+    // setting was turned on.
     internal async Task<(LinkRun Run, AddedFilesLeft? Left)> RunAsync(
         LinkTarget target, LinkAfterScanMark after, bool afterScan, CancellationToken ct)
     {
@@ -98,7 +97,7 @@ internal sealed class AddedFilesLinking(
             .ConfigureAwait(false) ?? left;
     }
 
-    // One pass, a page at a time. end is the position after the last page, null for that of its last entry.
+    // end is the position after the last page, null for that of its last entry.
     private async Task<AddedFilesLeft?> LinkPagesAsync<TCursor>(
         AddedFilesRun run,
         TCursor after,

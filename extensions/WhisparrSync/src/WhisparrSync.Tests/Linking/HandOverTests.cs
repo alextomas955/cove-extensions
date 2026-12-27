@@ -7,8 +7,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// What "Link my files" hands to Whisparr for a scene Whisparr holds, over a library folder on this
-// disk. Whisparr deletes its record of a file it is handed again and imports it anew, so a file it
+// Whisparr deletes its record of a file it is handed again and imports it anew, so a file it
 // records already is left alone.
 public sealed class HandOverTests
 {

@@ -6,7 +6,6 @@ namespace WhisparrSync.Tests.TestSupport;
 
 internal static class TestProviderCatalogues
 {
-    // One metadata server, as the host configuration holds it.
     internal static CoveConfiguration Configured(string endpoint, string apiKey = WhisparrDouble.ApiKey)
     {
         var config = new CoveConfiguration();

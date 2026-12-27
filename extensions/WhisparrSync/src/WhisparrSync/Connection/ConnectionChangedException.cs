@@ -1,6 +1,8 @@
 namespace WhisparrSync.Connection;
 
-/// <summary>The stored connection names another instance than the one the setup checks passed for.</summary>
+/// <summary>
+/// The stored connection names another Whisparr than the one the setup checks passed for.
+/// </summary>
 internal sealed class ConnectionChangedException() : Exception(Reason)
 {
     internal const string Reason =

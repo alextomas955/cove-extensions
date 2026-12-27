@@ -1,11 +1,6 @@
 /**
- * Whether the library card badges are shown. One boolean, at module scope.
- *
- * Module scope because the toolbar control and the card badges are separate host slot instances and
- * every one of them has to observe the same boolean.
- *
- * The choice is kept in the browser's local storage, so a reload starts the page as the reader
- * left it.
+ * Module scope, because the toolbar control and the card badges are separate slot instances that
+ * share one boolean. Local storage keeps it across a reload.
  */
 import { useSyncExternalStore } from "react";
 
@@ -23,7 +18,6 @@ function readStored(): boolean {
 let statusOn = readStored();
 const listeners = new Set<() => void>();
 
-/** Flips the badges on or off for every surface at once. */
 export function toggleLibraryStatus(): void {
   statusOn = !statusOn;
   try {

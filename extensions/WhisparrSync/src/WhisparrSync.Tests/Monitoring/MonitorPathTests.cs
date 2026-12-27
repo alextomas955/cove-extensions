@@ -5,7 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Monitor, Unmonitor and the scope of one studio or performer, as each press reaches Whisparr.
 public sealed class MonitorPathTests
 {
     private const string Gate = "2026-09-03";
@@ -45,8 +44,8 @@ public sealed class MonitorPathTests
             kind);
 
         Assert.Equal(
-            (kind, true, MonitorRefusalKind.None, scope),
-            (view.Kind.ToString().ToLowerInvariant(), view.Monitored, view.Refusal, view.Scope));
+            (kind, true, RefusalKind.None, scope),
+            (view.Kind.ToString().ToLowerInvariant(), view.Monitored, view.Refusal.Kind, view.Scope));
         Assert.NotNull(view.JobId);
         Assert.Equal(
             [
@@ -93,15 +92,15 @@ public sealed class MonitorPathTests
         Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync()).Scope);
     }
 
-    public static TheoryData<string, MonitorRefusalKind> ReadBacks => new()
+    public static TheoryData<string, RefusalKind> ReadBacks => new()
     {
-        { "nothing", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "a failure", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "no answer", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "an answer that stops part way", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "an unmonitored studio", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "another scope", MonitorRefusalKind.InstanceDidNotReportTheChange },
-        { "too long an answer", MonitorRefusalKind.AnswerTooLargeToRead },
+        { "nothing", RefusalKind.InstanceDidNotReportTheChange },
+        { "a failure", RefusalKind.InstanceDidNotReportTheChange },
+        { "no answer", RefusalKind.InstanceDidNotReportTheChange },
+        { "an answer that stops part way", RefusalKind.InstanceDidNotReportTheChange },
+        { "an unmonitored studio", RefusalKind.InstanceDidNotReportTheChange },
+        { "another scope", RefusalKind.InstanceDidNotReportTheChange },
+        { "too long an answer", RefusalKind.AnswerTooLargeToRead },
     };
 
     // Whisparr accepted the add, so a sentence that says nothing was done would be wrong. What it says
@@ -109,7 +108,7 @@ public sealed class MonitorPathTests
     [Theory]
     [MemberData(nameof(ReadBacks))]
     public async Task AnAddThatTheNextReadDoesNotShowIsNotReportedAsMonitored(
-        string readBack, MonitorRefusalKind refusal)
+        string readBack, RefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         host.Whisparr.AnswersAfterAWrite("studio/" + ExampleLibrary.Studio, () => readBack switch
@@ -125,7 +124,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", FutureScenes);
 
-        Assert.Equal((refusal, false, null), (view.Refusal, view.Monitored, view.JobId));
+        Assert.Equal((refusal, false, null), (view.Refusal.Kind, view.Monitored, view.JobId));
         Assert.Single(host.Whisparr.Studios);
         Assert.Empty(host.Jobs.Enqueued);
 
@@ -153,7 +152,7 @@ public sealed class MonitorPathTests
 
         var answered = await host.PostAsync<JsonObject>("entity/performer/1/monitor", AllScenes);
 
-        Assert.Equal("instanceRefused", answered["refusal"]!.GetValue<string>());
+        Assert.Equal("instanceRefused", answered["refusal"]!["kind"]!.GetValue<string>());
         Assert.False(answered["monitored"]!.GetValue<bool>());
         Assert.DoesNotContain("constraint", answered.ToJsonString(), StringComparison.OrdinalIgnoreCase);
     }
@@ -170,7 +169,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", new { scope = asked });
 
-        Assert.Equal((MonitorRefusalKind.None, true, scope), (view.Refusal, view.Monitored, view.Scope));
+        Assert.Equal((RefusalKind.None, true, scope), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
             [ReadStudio, "PUT studio/editor", ReadStudio, "POST command"], Sent(host));
         Assert.Equal(
@@ -193,7 +192,7 @@ public sealed class MonitorPathTests
         var view = await host.PressEntityAsync("monitor", FutureScenes);
 
         Assert.Equal(
-            (MonitorRefusalKind.None, true, MonitorScope.FutureScenes), (view.Refusal, view.Monitored, view.Scope));
+            (RefusalKind.None, true, MonitorScope.FutureScenes), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
             ["monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"], Members(host.Whisparr.Writes[0]));
         Assert.Equal(Gate, host.Whisparr.Studios[0]["afterDate"]!.GetValue<string>());
@@ -210,7 +209,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", FutureScenes, "performer");
 
-        Assert.Equal((MonitorRefusalKind.None, true, null), (view.Refusal, view.Monitored, view.Scope));
+        Assert.Equal((RefusalKind.None, true, null), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
             [ReadPerformer, "PUT performer/editor", ReadPerformer, "POST command"],
             Sent(host));
@@ -230,7 +229,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", AllScenes);
 
-        Assert.Equal((MonitorRefusalKind.None, true), (view.Refusal, view.Monitored));
+        Assert.Equal((RefusalKind.None, true), (view.Refusal.Kind, view.Monitored));
         Assert.Equal([ReadStudio], Sent(host));
     }
 
@@ -244,7 +243,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", FutureScenes);
 
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(RefusalKind.InstanceRefused, view.Refusal.Kind);
         Assert.Equal("PUT studio/editor", Sent(host)[^1]);
     }
 
@@ -257,7 +256,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", FutureScenes);
 
-        Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
+        Assert.Equal(RefusalKind.InstanceDidNotReportTheChange, view.Refusal.Kind);
         Assert.Equal("PUT studio/editor", Assert.Single(host.Whisparr.Writes).ToString());
     }
 
@@ -270,7 +269,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("monitor", FutureScenes);
 
-        Assert.Equal((MonitorRefusalKind.None, true), (view.Refusal, view.Monitored));
+        Assert.Equal((RefusalKind.None, true), (view.Refusal.Kind, view.Monitored));
         Assert.Equal("POST command", Sent(host)[^1]);
     }
 
@@ -301,7 +300,7 @@ public sealed class MonitorPathTests
 
         var answered = await host.PostAsync<JsonObject>("entity/studio/1/" + verb, FutureScenes);
 
-        Assert.Equal("didNotReachWhisparr", answered["refusal"]!.GetValue<string>());
+        Assert.Equal("didNotReachWhisparr", WhisparrSyncHost.RefusalKindIn(answered));
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -316,7 +315,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("unmonitor", kind: kind);
 
-        Assert.Equal((MonitorRefusalKind.None, false, null), (view.Refusal, view.Monitored, view.Scope));
+        Assert.Equal((RefusalKind.None, false, null), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
             $$"""{"{{kind}}Ids":[{{row["id"]}}],"monitored":false,"whisparrMonitorNewItems":false}""",
             Assert.Single(host.Whisparr.Writes).Body);
@@ -337,7 +336,7 @@ public sealed class MonitorPathTests
         var view = await host.PressEntityAsync("unmonitor");
 
         Assert.Equal(
-            (MonitorRefusalKind.None, tracked, false), (view.Refusal, view.Present, view.Monitored));
+            (RefusalKind.None, tracked, false), (view.Refusal.Kind, view.Present, view.Monitored));
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -356,7 +355,7 @@ public sealed class MonitorPathTests
 
         var view = await host.PressEntityAsync("scope", new { scope = asked });
 
-        Assert.Equal((MonitorRefusalKind.None, monitored, scope), (view.Refusal, view.Monitored, view.Scope));
+        Assert.Equal((RefusalKind.None, monitored, scope), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(starts, view.JobId is not null);
         Assert.Equal(["afterDate", "searchOnAdd", "studioIds"], Members(Assert.Single(host.Whisparr.Writes)));
         Assert.Equal(monitored, row["monitored"]!.GetValue<bool>());

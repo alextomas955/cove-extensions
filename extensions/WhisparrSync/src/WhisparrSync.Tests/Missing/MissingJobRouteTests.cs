@@ -6,7 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// What the three routes answer before their job runs, and how that job reads in Cove's job list.
 public sealed class MissingJobRouteTests
 {
     // Cove's job list shows the description alone.

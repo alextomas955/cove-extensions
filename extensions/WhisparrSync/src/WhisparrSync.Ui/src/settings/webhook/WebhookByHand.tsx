@@ -1,10 +1,4 @@
-/**
- * The steps to add the import webhook by hand: its URL and its secret, each with a control that
- * copies it.
- *
- * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
- * in a header, as a registration does.
- */
+/** Neither the URL shown nor the one copied carries the secret. It goes in a header. */
 import { useState } from "react";
 import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
@@ -24,7 +18,6 @@ import {
 } from "./webhookCopy";
 import type { UseRegistration } from "./useRegistration";
 
-/** What the last copy put on the clipboard, the webhook URL or the secret, and whether it did. */
 interface CopyResult {
   readonly target: "url" | "secret";
   readonly copied: boolean;
@@ -37,15 +30,15 @@ export function ByHand({
   const { view, typedUrl, editUrl } = registration;
   const url = typedUrl ?? view?.registeredAddress ?? "";
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
-  // Without a clipboard the reader copies the value from the page, so it has to be on the page.
+  // Without a clipboard the user copies the value from the page, so it has to be on the page.
   const secretShown = copyResult?.target === "secret" && !copyResult.copied;
 
   const copy = (target: CopyResult["target"], text: string) => {
     const ended = (copied: boolean) => () => {
       setCopyResult({ target, copied });
     };
-    // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
-    // not a secure context, and there the browser does not expose the property at all.
+    // The DOM types declare the clipboard as always present, but a browser leaves it out for a Cove
+    // reached over plain http.
     if ("clipboard" in navigator)
       navigator.clipboard.writeText(text).then(ended(true), ended(false));
     else ended(false)();

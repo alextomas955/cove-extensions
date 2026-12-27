@@ -10,28 +10,24 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
-/// <summary>A file row the library holds at one path.</summary>
-/// <remarks>
-/// A null video key is a row no item claims, the state
-/// <see cref="CoveLibraryPort.DetachSupersededFilesAsync"/> leaves behind. Reading it as "the
-/// library holds nothing here" would hand the host's own import a path it already has a row for and
-/// no item to attach it to, which is the one input that import answers by throwing.
-/// </remarks>
+/// <summary>
+/// A null <c>VideoId</c> is a row that no item claims, which <see
+/// cref="CoveLibraryPort.DetachSupersededFilesAsync"/> leaves. Cove's import throws for that path
+/// when it is given no item.
+/// </summary>
 internal sealed record HeldFile(int FileId, int? VideoId);
 
-/// <summary>One file row, where the library keeps its file, and when Cove first added it.</summary>
-/// <remarks>
-/// A rename or a move inside Cove keeps the row, so it keeps the instant and the size too. While a
-/// move runs, the file can be at neither the old path nor the new one.
-/// </remarks>
+/// <summary>
+/// A rename or a move inside Cove keeps the row, so it keeps the instant and the size. While a move
+/// runs, the file can be at neither path.
+/// </summary>
 internal sealed record HeldName(int FileId, string Path, DateTimeOffset AddedAtUtc, long Size);
 
-/// <summary>What one call to the host's own import produced.</summary>
-/// <remarks>
-/// <c>FileId</c> is the row the call attached to the item, and <c>HeldBefore</c> is the rows the item
-/// held before the call. The host announces the import before the call returns, so another extension
-/// can have renamed the new file already. A row's key does not change then, and its path does.
-/// </remarks>
+/// <summary>
+/// <c>FileId</c> is the row the call attached to the item, and <c>HeldBefore</c> is the rows the
+/// item held before it. Cove announces the import before the call returns, so another extension can
+/// have renamed the new file already. A row's key does not change then.
+/// </summary>
 internal sealed record LibraryImport(int VideoId)
 {
     public int? FileId { get; init; }
@@ -40,40 +36,25 @@ internal sealed record LibraryImport(int VideoId)
 }
 
 /// <summary>
-/// The files of Cove's own library: what it holds, and what a delivery adds to it or takes off a video.
+/// What Cove's library holds, and what a delivery adds to it or takes off a video. A file is
+/// registered only by Cove's own import, which also probes the media, computes a hash, creates the
+/// folder row and publishes the event.
 /// </summary>
-/// <remarks>
-/// Registering a file is the host's own operation, never rows written here: it also probes the
-/// media, computes a hash, discovers caption sidecars, creates the folder row under a striped lock,
-/// recomputes the item's aggregates and publishes the event a client listens for.
-/// <para>
-/// Every read is taken live against the host and no match is cached, so no state of this
-/// extension's can disagree with the library.
-/// </para>
-/// </remarks>
-// It binds to the base DbContext, not the host's own context type, which this extension does not
-// compile against. The host registers its context resolvable as the base type, so its overridden
-// save still runs at runtime.
-// One instance wraps one scope's context, and every read is a query rather than a walk of a
-// navigation property, which would depend on what else the scope had loaded.
 internal sealed class CoveLibraryPort(
     DbContext db,
     IScanService scan,
     ILogger<CoveLibraryPort> log)
 {
-    /// <summary>Registers the file at <paramref name="path"/> as a video.</summary>
+    /// <summary>
+    /// Registers the file at <paramref name="path"/> as a video. The path must be one <see
+    /// cref="PathCandidateGuard"/> built and a probe verified: Cove's import checks no library root
+    /// and would create folder rows for a file outside the library.
+    /// </summary>
     /// <remarks>
-    /// <paramref name="path"/> must be one <see cref="PathCandidateGuard"/> constructed and a probe
-    /// verified. The host's own import resolves a folder row from whatever directory it is handed
-    /// and consults no library root, so passing a reported string here would register a file from
-    /// outside the library and create an orphan folder tree for it.
-    /// <para>
-    /// A null <paramref name="videoId"/> lets the host decide. Supplying one leaves the item's title
-    /// as it was, blank included: the host fills a blank title from the file name, and the port
-    /// puts the blank back.
-    /// </para>
+    /// A null <paramref name="videoId"/> lets Cove decide which item it is. A given item keeps its
+    /// title, blank included.
     /// </remarks>
-    /// <returns>Null where the host would not take the file.</returns>
+    /// <returns>Null where Cove would not take the file.</returns>
     public async Task<LibraryImport?> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
     {
         IReadOnlyList<int> heldBefore = videoId is null
@@ -85,8 +66,7 @@ internal sealed class CoveLibraryPort(
                 .ToListAsync(ct)
                 .ConfigureAwait(false);
 
-        // The host names an untitled item it is handed after the new file. The item is the one the
-        // reader already has, so its title is read first and put back after the import.
+        // Cove names an untitled item after the new file, so the title is read first and put back.
         var earlierTitle = videoId is { } item
             ? await db.Set<Video>()
                 .AsNoTracking()
@@ -116,8 +96,8 @@ internal sealed class CoveLibraryPort(
                 HeldBefore = heldBefore,
             };
         }
-        // The two the host's own import raises: the file is gone by the time it looks, and the row
-        // it resolved is claimed by no item. Narrow on purpose, so a broader failure is not hidden.
+        // The two that Cove's import raises: the file is gone, and the row it found is claimed by
+        // no item. A broader failure is not hidden.
         catch (Exception refused) when (refused is FileNotFoundException or InvalidOperationException)
         {
             WhisparrSyncLog.HostImportContained(log, WhisparrSyncLog.Classify(refused));
@@ -125,8 +105,8 @@ internal sealed class CoveLibraryPort(
         }
     }
 
-    // Marked modified whatever the tracked value is: the host wrote through its own context, so an
-    // item this scope already tracks still holds the title from before the import.
+    // Marked modified always, because Cove wrote through its own context and a tracked item still
+    // holds the earlier title.
     private async Task RestoreTitleAsync(int videoId, string? title, CancellationToken ct)
     {
         var video = await db.Set<Video>()
@@ -138,25 +118,15 @@ internal sealed class CoveLibraryPort(
     }
 
     /// <summary>
-    /// Clears the video key on the file rows of <paramref name="videoId"/> that
-    /// <paramref name="superseded"/> names.
+    /// Takes the file rows <paramref name="superseded"/> names off <paramref name="videoId"/>. No
+    /// file on disk is moved, renamed or deleted. Where no other row would be left on the item,
+    /// nothing is detached.
     /// </summary>
-    /// <remarks>
-    /// The row's video key and nothing else. No file is moved, renamed or deleted in either
-    /// system's storage, and this port declares no member that could.
-    /// <para>
-    /// The rows are one item's, so this is bounded by that item's file count, never by the library.
-    /// Where no other row would be left on the item, nothing is detached.
-    /// </para>
-    /// <para>
-    /// The item's file count, duration, resolution and path figures are recomputed by the host's
-    /// save, which gathers both the current and the original value of a changed video key.
-    /// </para>
-    /// </remarks>
+    /// <remarks>Cove's save recomputes the item's file count, duration, resolution and
+    /// paths.</remarks>
     public async Task DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
-        // Tracked, because these rows are about to be written. The set is one item's files.
         var held = await db.Set<VideoFile>()
             .Where(file => file.VideoId == videoId)
             .ToListAsync(ct)
@@ -172,8 +142,8 @@ internal sealed class CoveLibraryPort(
             file.VideoId = null;
         }
 
-        // The host plays and streams the item's primary file and never moves it off a detached one,
-        // so a primary left on a superseded file leaves the item with nothing to play.
+        // Cove plays the primary file and never moves it off a detached one, which would leave the
+        // item with nothing to play.
         var video = await db.Set<Video>()
             .FirstOrDefaultAsync(item => item.Id == videoId, ct)
             .ConfigureAwait(false);
@@ -185,18 +155,14 @@ internal sealed class CoveLibraryPort(
         await db.SaveAndForgetAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Starts one host scan over the files at the rows in <paramref name="fileIds"/>.</summary>
+    /// <summary>Starts one Cove scan over these files, and does not wait for it.</summary>
     /// <remarks>
-    /// Returns without waiting for the scan. Each path is read here, because the host skips a path
-    /// with no file at it and a file can be renamed after its import.
+    /// Pass a batch. Cove's enqueue deduplicates nothing and defaults to exclusive, so one call per
+    /// file would turn a burst of imports into as many scans. The paths are read here, because a
+    /// file can be renamed after its import and Cove skips a path with no file.
     /// <para>
-    /// The host's enqueue deduplicates nothing and defaults to exclusive, so one call per imported
-    /// file would serialise a burst of grabs into a burst of library scans. A caller passes a batch.
-    /// </para>
-    /// <para>
-    /// Otherwise-unchanged discovered files are included in the asset-generation pass: the files
-    /// were registered before the scan job starts, so a pass that skipped them would find nothing
-    /// to do.
+    /// Unchanged files are included, because these were registered before the scan and would
+    /// otherwise get no previews.
     /// </para>
     /// </remarks>
     public async Task StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
@@ -218,11 +184,10 @@ internal sealed class CoveLibraryPort(
         }
     }
 
-    /// <summary>The file row the library holds at <paramref name="path"/>.</summary>
-    /// <returns>
-    /// Null when the library holds no row there. A row is answered as itself whether or not an item
-    /// claims it, because those are different states and the caller has to act differently on each.
-    /// </returns>
+    /// <summary>
+    /// Null when the library holds no row at <paramref name="path"/>. A row is answered whether or
+    /// not an item claims it.
+    /// </summary>
     public async Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct)
         => await db.Set<VideoFile>()
             .AsNoTracking()
@@ -231,11 +196,11 @@ internal sealed class CoveLibraryPort(
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-    // The instance can spell a folder in another case than the library does. Where the platform's file
-    // names ignore case, both spellings are one file. The host indexes the upper-cased path.
+    // Whisparr can spell a folder in another case than the library does. Where file names ignore
+    // case, both are one file. Cove indexes the upper-cased path.
     //
-    // The database's upper() can leave letters outside ASCII as they are, where .NET changes them. So
-    // the path is also folded by the database, which makes a stored path always match itself.
+    // The database folds the parameter too, because its upper() can leave letters outside ASCII as
+    // they are, where .NET changes them.
     private static Expression<Func<VideoFile, bool>> IsAt(string path)
     {
         if (FilesystemPaths.PathComparison == StringComparison.Ordinal)
@@ -248,11 +213,7 @@ internal sealed class CoveLibraryPort(
             || StoredPath.Upper(file.Path) == StoredPath.Upper(path);
     }
 
-    /// <summary>The files <paramref name="videoId"/> holds.</summary>
-    /// <returns>
-    /// Empty where the item holds no file. Ordered by path, so two readings of one item name the same
-    /// file first. Bounded by one item's file count, never by the library.
-    /// </returns>
+    /// <summary>Ordered by path, so two readings of one item name the same file first.</summary>
     // Cove stamps the instant in UTC, and a provider can read it back with no kind.
     public async Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
         => [.. (await db.Set<VideoFile>()

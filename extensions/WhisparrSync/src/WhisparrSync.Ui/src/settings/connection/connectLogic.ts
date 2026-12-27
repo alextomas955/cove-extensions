@@ -1,4 +1,3 @@
-/** Pure rules for the connect surface: why a test cannot be pressed, and what the last one says. */
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { KEY_REFUSED } from "../../common/ui/copy";
@@ -40,14 +39,8 @@ function sentenceForKind(
 }
 
 /**
- * Why Test cannot be pressed, or null where it can.
+ * A stored key cannot be sent back, so testing a changed address needs a typed key.
  *
- * A stored key cannot be sent back, so testing a changed address needs a typed key. Testing the
- * address as stored does not, because that test asks about the stored connection.
- *
- * @param running whether a test is still on its way
- * @param address the address as typed
- * @param apiKey the key typed this session, which is blank where the stored one is to stand
  * @param testsStored whether Test asks about the stored connection rather than the typed pair
  */
 export function testUnavailability({
@@ -67,10 +60,7 @@ export function testUnavailability({
   return null;
 }
 
-/**
- * The field a test answer blames, so that field is marked: the key for a refused key, the address
- * for one that cannot be read or that Whisparr v5 did not answer at. Null where no field is at fault.
- */
+/** Null where no field is at fault. */
 export function invalidFieldOf(test: TestPress): "address" | "key" | null {
   if (test.kind !== "answered") return null;
   switch (test.answer.kind) {
@@ -86,11 +76,6 @@ export function invalidFieldOf(test: TestPress): "address" | "key" | null {
   }
 }
 
-/**
- * What the last test says beside its control, or null while there is none.
- *
- * @param address the address the form holds, which a test of the stored connection asks about
- */
 export function testOutcome(test: TestPress, address: string): StatusOutcome | null {
   switch (test.kind) {
     case "atRest":

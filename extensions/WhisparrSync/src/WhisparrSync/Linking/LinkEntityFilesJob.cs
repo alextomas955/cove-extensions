@@ -8,7 +8,6 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files of one studio or performer.</summary>
 internal sealed class LinkEntityFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
@@ -19,8 +18,8 @@ internal sealed class LinkEntityFilesJob(
     // Also the id of the job that links one scene.
     internal const string JobId = "link-files";
 
-    // markListed also monitors the scenes the instance lists that the library does not hold, after
-    // the files are linked.
+    // markListed also monitors the scenes Whisparr lists that the library does not hold, after the
+    // files are linked.
     internal static Task<string> EnqueueAsync(
         EntityJobs jobs, WhisparrEntityKind kind, int coveId, bool markListed, CancellationToken ct)
         => jobs.EnqueueAsync<LinkEntityFilesJob>(

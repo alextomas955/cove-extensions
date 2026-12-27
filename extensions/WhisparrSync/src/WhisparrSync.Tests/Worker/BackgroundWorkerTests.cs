@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Worker;
 
-// The worker from its start to its stop. Cove runs it once and does not start it again after a failure,
-// so one that ended would take the reading of Whisparr's history with it.
+// Cove runs the worker once and does not start it again after a failure, so one that ended would
+// take the reading of Whisparr's history with it.
 public sealed class BackgroundWorkerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
@@ -157,7 +157,6 @@ public sealed class BackgroundWorkerTests
         => host.DeliverTakenAsync(host.Whisparr.Downloads(
             ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", Now.AddMinutes(-1)));
 
-    // Each pass over an empty history asks for one page of it.
     private static int Passes(WhisparrSyncHost host)
         => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "history"));
 

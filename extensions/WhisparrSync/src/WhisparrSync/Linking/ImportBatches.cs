@@ -5,30 +5,27 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>The files one import carries, and what was left out on the way to them.</summary>
-/// <remarks>
-/// <c>Entries</c> is empty where every file was left out. <c>Unread</c> is a file Whisparr gave no answer
-/// about, which a later try may get.
-/// </remarks>
+/// <summary>
+/// <c>Entries</c> is empty where every file was left out. <c>Unread</c> is a file Whisparr gave no
+/// answer about, which a later try may get.
+/// </summary>
 internal sealed record ImportBatch(
     IReadOnlyList<FileToAttach> Entries, int NotRead, bool Unread);
 
-/// <summary>Composes the imports that give Whisparr the files of one folder.</summary>
-/// <remarks>
-/// The hard-link setting of Whisparr is read by the setup check before a run starts, and a run whose check
-/// is not ready never gets here.
-/// </remarks>
+/// <summary>
+/// The setup check reads Whisparr's hard-link setting before a run starts, so it is not read here.
+/// </summary>
 internal static class ImportBatches
 {
-    // Each read before an import takes about a second. A folder of a few thousand files in one import
-    // would show nothing until its last read, and a stop would lose all of it.
+    // Each read before an import takes about a second. A folder of a few thousand files in one
+    // import would show nothing until its last read, and a stop would lose all of it.
     internal const int FilesAttachedAtOnce = 100;
 
-    // Composed from the files the library has and not from a listing of the folder. Whisparr answers a
-    // listing only once it has parsed every entry, and it answers about files the reader does not own.
+    // Composed from the files the library has. Whisparr answers a folder listing only once it has
+    // parsed every entry, and it also lists files Cove did not link.
     //
-    // The quality and the languages are Whisparr's own reading of each file. It refuses an import without
-    // them, so a file it reads no quality for is counted and left out.
+    // The quality and the languages are Whisparr's own reading of each file. It refuses an import
+    // without them, so a file it reads no quality for is counted and left out.
     internal static async IAsyncEnumerable<ImportBatch> ComposedAsync(
         string instanceFolder,
         int entityId,

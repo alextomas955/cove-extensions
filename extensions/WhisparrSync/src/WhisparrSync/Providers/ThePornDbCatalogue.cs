@@ -8,25 +8,22 @@ using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Providers;
 
-// REST rather than the GraphQL address Cove is configured with: that surface answers a scene query
-// with the requested page size as its count and a null scene list, so a caller would state a page
-// size as a catalogue's size and never see an error. Every request is a GET on one of the routes
-// named here, and no member takes a path, verb or query key from a caller.
+// REST, because the GraphQL address Cove is configured with answers a scene query with the page
+// size as its count and a null scene list, and no error.
 internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 {
     internal const string ProviderName = "ThePornDB";
 
-    // Where ThePornDB shows a scene to a reader, which is neither where it serves its API nor the
-    // spelling identity rows are written under.
+    // Where ThePornDB shows a scene. It serves its API at another address, and identity rows are
+    // written under a third.
     internal const string SiteBase = "https://theporndb.net";
 
-    // Where ThePornDB serves its API. It must never stand in for the identity spelling, or every
-    // scene in the library reads as missing. EndpointMatchGuard.SameSource does not catch that
-    // substitution, because both addresses share one registrable domain.
+    // Never use it as the identity spelling, or every scene in the library reads as missing.
+    // EndpointMatchGuard.SameSource does not catch that, because both addresses share one domain.
     internal const string ApiBase = "https://api.theporndb.net";
 
-    // The exact-name walk is bounded by the search result, not by the library. A search is
-    // relevance-ordered, so an exact match not found within these pages is not found by reading on.
+    // A search is ordered by relevance, so an exact match not found within these pages is not found
+    // by reading on.
     internal const int MaxLookupPages = 5;
 
     internal const string NewestFirst = "recently_released";
@@ -50,13 +47,10 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         _log = log;
     }
 
-    // Explicit, so the constant above keeps the name a caller reads it by.
     string IProviderCatalogue.ProviderName => ProviderName;
 
-    // The identifier this product carries is the one the site's own scene path takes. Whisparr
-    // composes the same path from the same uuid, so the shape is read off a client the provider
-    // already serves rather than guessed. A scene row's `url` is the studio's own address, not the
-    // provider's.
+    // The site's scene path takes the identifier Cove stores, and Whisparr composes the same path.
+    // A scene row's `url` is the studio's own address.
     public string? SceneAddress(string providerSceneId)
         => string.IsNullOrWhiteSpace(providerSceneId)
             ? null
@@ -80,11 +74,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return answered is null ? null : ProviderLookup.Number(Meta(answered.Value), "total");
     }
 
-    // The scene route answers one row for the identifier Cove stores, carrying several pictures.
-    // `background` is the widescreen one, served from the provider's own store; `image` is the same
-    // shape but addresses the studio's site, which refuses some; `poster` is tall, so a card crops
-    // most of it away and it is the last resort. Null covers both a row naming no picture and a
-    // read that established nothing, which the card renders the same placeholder for.
+    // `background` is the widescreen picture, served by the provider. `image` has the same shape
+    // but is on the studio's site, which refuses some requests. `poster` is tall, so a card crops
+    // most of it, and it comes last. Null is a scene with no picture and a read that failed alike.
     public async Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
     {
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
@@ -100,8 +92,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             : Sized(entity.Value, "background") ?? ProviderLookup.Text(entity.Value, "poster");
     }
 
-    // The sized variants of one picture, narrowest first past the card's own width. A row carries
-    // the address as a plain string where the provider offers no variants of it.
+    // The sized variants of one picture, narrowest first past the card's own width. The address is
+    // a plain string where the provider offers no variants.
     private static string? Sized(JsonElement row, string property)
     {
         if (!row.TryGetProperty(property, out var sizes))
@@ -130,8 +122,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return null;
     }
 
-    // Each search route matches on a substring and orders by relevance, so the exact filter is this
-    // product's own. A site and a performer answer the identifier Cove stores.
+    // Each search route matches on a substring and orders by relevance, so the exact match is made
+    // here.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
@@ -151,7 +143,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             ? meta
             : default;
 
-    // An identifier the provider spells as a number on one route and as text on another.
+    // The provider spells an identifier as a number on one route and as text on another.
     private static string? Identifier(JsonElement row, string property)
         => ProviderLookup.Number(row, property)?.ToString(CultureInfo.InvariantCulture)
             ?? ProviderLookup.Text(row, property);
@@ -173,9 +165,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return composed.ToString();
     }
 
-    // Null where the entity has no identifier the scene route accepts, which is an answer about this
-    // entity rather than about the provider. One row is asked for because the answer is the total
-    // beside the rows and never the rows themselves.
+    // Null where the entity has no identifier the scene route accepts. One row is asked for,
+    // because only the total beside the rows is read.
     private async Task<string?> ScopeForAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
     {
@@ -199,8 +190,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return numeric is null ? null : (key, numeric);
     }
 
-    // The scene route refuses the identifier Cove stores, so one read converts it. Nothing is held
-    // between requests: a cache here would answer for a source the host was reconfigured away from.
+    // The scene route refuses the identifier Cove stores, so one read converts it. Not cached,
+    // because the configured source can change.
     private async Task<string?> NumericIdAsync(
         ResolvedProvider resolved,
         string collection,
@@ -214,7 +205,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return entity is null ? null : Identifier(entity.Value, property);
     }
 
-    // One row of one collection, addressed by the identifier Cove stores.
     private async Task<JsonElement?> EntityAsync(
         ResolvedProvider resolved, string collection, string storedId, CancellationToken ct)
     {
@@ -271,14 +261,13 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     }
 
     // No body where no catalogue arrived: no whole answer, a status that is not a success, or a
-    // body carrying the provider's own refusal. A refusal is never read as an empty catalogue.
+    // body carrying the provider's own refusal.
     private Task<ProviderSend> AskAsync(
         ResolvedProvider resolved, string collection, string query, CancellationToken ct)
         => _exchange.AskAsync(
             resolved.MaxRequestsPerMinute, () => Compose(resolved, collection, query), Read, ct);
 
-    // The API address rather than the configured one: the configured spelling is where identity
-    // rows are stamped, and this provider serves no catalogue there.
+    // The API address, because this provider serves no catalogue at the configured one.
     private static HttpRequestMessage Compose(
         ResolvedProvider resolved, string collection, string query)
     {

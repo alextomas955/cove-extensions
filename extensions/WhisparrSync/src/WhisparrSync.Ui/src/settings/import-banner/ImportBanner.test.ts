@@ -38,7 +38,6 @@ function mount(
   return userEvent.setup();
 }
 
-// Each group as its heading, its next step and its files.
 function groups() {
   const lists = screen.getAllByRole("list");
   return screen.getAllByRole("heading", { level: 4 }).map((heading, at) => [

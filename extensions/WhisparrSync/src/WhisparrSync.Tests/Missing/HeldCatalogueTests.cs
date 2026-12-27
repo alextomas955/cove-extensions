@@ -6,7 +6,6 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.Missing;
 
 // Whisparr's list of a studio is held for a short time, so that a page turn does not read it again.
-// Each case counts how many times Whisparr was asked for it.
 public sealed class HeldCatalogueTests
 {
     [Theory]
@@ -42,7 +41,7 @@ public sealed class HeldCatalogueTests
         Assert.Equal(["/one", "/two"], ReadsOf(host).Select(sent => sent.Address.AbsolutePath[..4]));
     }
 
-    // The page was reading the list when the reader stopped monitoring a scene in it. Held, that list
+    // The page was reading the list when the user stopped monitoring a scene in it. Held, that list
     // would show the scene as monitored for another minute.
     [Theory]
     [InlineData(false, 1)]

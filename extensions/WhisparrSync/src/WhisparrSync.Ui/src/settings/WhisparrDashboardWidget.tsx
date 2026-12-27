@@ -1,9 +1,6 @@
 /**
- * The dashboard widget: what Whisparr's queue holds and when the last import arrived, or the one
- * notice that stands in their place while Whisparr Sync cannot work.
- *
- * Drawn as Cove draws its own Home sections: a heading row with a quiet link on the right, and the
- * content under it with no card around it.
+ * Drawn as Cove draws its own Home sections: a heading row with a quiet link on the right, and no
+ * card around the content.
  */
 import { useId, type ReactNode } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -49,8 +46,8 @@ const HEADER_LINK_CLASS =
 const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
 const NOT_READ = <HueText hue="amber">{WIDGET_NOT_READ}</HueText>;
 
-// A notice about the setup carries its own way there, and one about an outage does not. An account
-// that may not read the setup is offered none.
+// A notice about the setup carries its own way there. An account that may not read the setup is
+// offered none.
 function headerLinksToSettings(setup: SetupState): boolean {
   return setup.kind === "failed" ? setup.reason === "unreachable" : setup.kind !== "notPermitted";
 }

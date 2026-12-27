@@ -1,4 +1,3 @@
-/** What the last save of a folder's path came to, and where the keyboard focus goes with it. */
 import type { FolderAgreementRootLine } from "../../wire";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import {
@@ -30,7 +29,6 @@ export function SaveAnswer({
   return <AnswerLine {...props} answer={answer} gone={gone} />;
 }
 
-/** The answer to a removal that took the folder's own row away with its path. */
 export function RemovedRowAnswer({
   folders,
   lines,
@@ -53,7 +51,6 @@ function AnswerLine({
 }: Readonly<{
   id?: string;
   answer: FolderPress | undefined;
-  /** Whether the control that was pressed goes away once the save has settled the folder. */
   gone: boolean;
   checkAgainOffered: boolean;
 }>) {

@@ -3,9 +3,8 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Diagnostics;
 
-// No template here takes an API key or an address: an address may carry credentials in its
-// user-info, and a log sink is durable and readable. A host name carries none and is enough to
-// diagnose an outbound failure.
+// No template here takes an API key or an address, because an address may carry credentials. A host
+// name is enough to diagnose a failed request.
 internal static partial class WhisparrSyncLog
 {
     [LoggerMessage(
@@ -28,7 +27,7 @@ internal static partial class WhisparrSyncLog
         ILogger logger,
         int writeStatus);
 
-    // The address is one this product composed for Whisparr to call. It carries no secret.
+    // The address is one this extension composed for Whisparr to call. It carries no secret.
     [LoggerMessage(
         EventId = 2153, Level = LogLevel.Information,
         Message = "[WhisparrSync] Whisparr's test of the import webhook at {Address} did not reach Cove: {Reason}")]
@@ -37,8 +36,7 @@ internal static partial class WhisparrSyncLog
         string address,
         string reason);
 
-    // The root, not the refused path: the path is caller-supplied, and the root comes from the
-    // configured instance's own answer.
+    // The root, not the refused path, which the caller supplied.
     [LoggerMessage(
         EventId = 2103, Level = LogLevel.Information,
         Message = "[WhisparrSync] an import from Whisparr under {Root} registered nothing ({Cause})")]
@@ -85,7 +83,7 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] a follow-up scan over {Count} imported files was dropped at shutdown")]
     internal static partial void FollowUpBatchDropped(ILogger logger, int count);
 
-    // The source's registrable domain, never its address: a domain carries no credential.
+    // The source's registrable domain, never its address, which can carry credentials.
     [LoggerMessage(
         EventId = 2106, Level = LogLevel.Information,
         Message = "[WhisparrSync] the metadata source at {Source} applied nothing to a newly imported scene ({Failure})")]
@@ -96,8 +94,7 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] the record the metadata source at {Source} supplied for a newly imported scene could not be written")]
     internal static partial void EnrichmentNotCommitted(ILogger logger, string source, Exception failure);
 
-    // The failure's classification only: the path is caller-supplied and the failure's own message
-    // quotes it.
+    // The failure's classification only: its message quotes the path, which the caller supplied.
     [LoggerMessage(
         EventId = 2111, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the host's own import would not take a verified file ({Failure})")]
@@ -111,20 +108,20 @@ internal static partial class WhisparrSyncLog
         string failure);
 
     // Subject is what the request was about, in words that name no scene and no path. The level is
-    // Debug where an instance that is down is asked again.
+    // Debug where a Whisparr that is down is asked again.
     [LoggerMessage(
         EventId = 2117,
         Message = "[WhisparrSync] Whisparr at {Host} gave no usable answer about {Subject} ({Failure})")]
     internal static partial void NoUsableAnswer(
         ILogger logger, LogLevel level, string subject, string host, string failure);
 
-    // Never the body: the value that passed the bound is the one that must not travel.
+    // Never the body.
     [LoggerMessage(
         EventId = 2120, Level = LogLevel.Warning,
         Message = "[WhisparrSync] an answer from {Host} was larger than the {Bound} bytes this extension reads at once and was refused")]
     internal static partial void ResponseBeyondReadBound(ILogger logger, string host, long bound);
 
-    // The name of the set is not said, because whoever answered chose it.
+    // The name of the character set is not logged, because whoever answered chose it.
     [LoggerMessage(
         EventId = 2126, Level = LogLevel.Warning,
         Message = "[WhisparrSync] an answer from {Host} is in a character set this extension does not know; its body was not read")]
@@ -136,15 +133,13 @@ internal static partial class WhisparrSyncLog
     internal static partial void CatalogueBeyondReadBound(
         ILogger logger, string host, long bound, int scenes);
 
-    // The audit trail for the one verb that makes an instance download. The entity kind only: which
-    // entity, which instance and which key are either caller-supplied or credentials.
+    // The record of a request that makes Whisparr download. Only the entity kind is logged.
     [LoggerMessage(
         EventId = 2119, Level = LogLevel.Information,
         Message = "[WhisparrSync] a search was issued for a {Kind} the connected instance monitors")]
     internal static partial void SearchIssued(ILogger logger, WhisparrEntityKind kind);
 
-    // The per-scene half of the search above, given no arguments: which scene a reader asked for is
-    // theirs.
+    // Which scene the user asked for is not logged.
     [LoggerMessage(
         EventId = 2125, Level = LogLevel.Information,
         Message = "[WhisparrSync] a search was issued for one scene the connected instance holds")]
@@ -160,15 +155,15 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] the stored options blob could not be read, so a change was NOT written over it; the stored configuration stands and the change was lost")]
     internal static partial void OptionsMutationRefusedOverUnreadableBlob(ILogger logger);
 
-    // Never the body: a catalogue body carries titles and identifiers from someone's library scope.
+    // Never the body: it carries titles and identifiers from the user's library.
     [LoggerMessage(
         EventId = 2121, Level = LogLevel.Warning,
         Message = "[WhisparrSync] an answer from {Provider} was larger than the {Bound} bytes this extension reads at once and was refused")]
     internal static partial void ProviderAnswerBeyondReadBound(
         ILogger logger, string provider, long bound);
 
-    // The provider reports an unusable credential as a refusal inside a success status. Without this
-    // line an expired key reads as an empty catalogue.
+    // The provider reports a refused key inside a success status. Without this line an expired key
+    // reads as an empty catalogue.
     [LoggerMessage(
         EventId = 2122, Level = LogLevel.Warning,
         Message = "[WhisparrSync] {Provider} refused the catalogue query; no catalogue was read")]
@@ -257,9 +252,7 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] the file system refused {Act} in {Folder}: {Cause}")]
     internal static partial void FileSystemRefused(ILogger logger, string act, string? folder, string cause);
 
-    // Type names rather than Exception.Message, which can quote a filesystem path or a configured
-    // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
-    // caller or from a remote instance.
+    // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)
         => failure.InnerException is { } cause
             ? $"{failure.GetType().Name} caused by {cause.GetType().Name}"

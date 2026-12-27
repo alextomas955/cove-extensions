@@ -6,11 +6,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>Offers one scene of the library to Whisparr, and monitors it where that was asked.</summary>
 internal static class OwnedSceneOffer
 {
-    // A scene the instance holds is found by a lookup and sent no add. Where that lookup did not
-    // answer, the add's own refusal still tells a held scene from a declined one.
+    // Where the lookup did not answer, the add's own refusal still tells a held scene from a
+    // declined one.
     internal static async Task<SyncRegistration> OfferAsync(
         WhisparrTarget target,
         AddDefaults runWide,
@@ -40,16 +39,13 @@ internal static class OwnedSceneOffer
     // Asked before the add: Whisparr checks an add's folder before it refuses a scene it already
     // holds, and that check takes longer the more scenes it holds. A lookup that did not answer is
     // not counted toward the stop, because the add that follows it is.
-    //
-    // The row answers the scene's id and folder too, so a held scene is read once.
     private static async Task<SceneOnInstance?> HeldSceneAsync(
         WhisparrTarget target, string identity, CancellationToken ct)
         => (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false)).Value is { } cards
             ? HeldRowIn(cards, identity)
             : null;
 
-    // For a scene no root folder can take. No add follows, so a lookup that did not answer is counted
-    // toward the stop here.
+    // No add follows here, so a lookup that did not answer is counted toward the stop.
     private static async Task<SyncRegistration> HeldOrNotAddedAsync(
         WhisparrTarget target, string identity, CancellationToken ct)
     {
@@ -71,13 +67,11 @@ internal static class OwnedSceneOffer
             ? new SceneOnInstance(card.State, card.InstanceId, card.Path, HasFile: card.HasFile)
             : null;
 
-    // The flag is set by the instance's own numeric scene id, which this product does not hold:
-    // taken off an accepted add's answer or the lookup's row, or off one read of a scene whose add
-    // was refused as already held.
+    // The flag is set by Whisparr's own numeric scene id. It comes from an accepted add's answer,
+    // from the lookup's row, or from one read of a scene whose add was refused as already held.
     //
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
-    // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
-    // from the write, so it is not asked about.
+    // sent no add, so the list is read here for it.
     internal static async Task<SceneMonitorTally> MonitorAsync(
         WhisparrTarget target,
         string identity,
@@ -102,8 +96,7 @@ internal static class OwnedSceneOffer
         var sceneId = offered.InstanceId ?? target.Counted(
             await target.Instance.ReadSceneByRemoteIdAsync(identity, ct).ConfigureAwait(false)).Value?.InstanceId;
 
-        // No id is no flag to set. Answering nothing counts it as not monitored, which is the
-        // reading that claims less rather than more.
+        // With no id there is no flag to set, and the scene counts as not monitored.
         return sceneId is { } named
             ? SceneMonitorTally.For(target.Counted(
                 await target.Instance.SetSceneMonitoredAsync(named, monitored: true, ct).ConfigureAwait(false)))

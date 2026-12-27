@@ -6,18 +6,14 @@ namespace WhisparrSync.Linking;
 internal static class ReachingRoot
 {
     /// <summary>
-    /// The declared root a file under <paramref name="instanceFolder"/> can be linked into.
+    /// The root folder a file under <paramref name="instanceFolder"/> can be linked into: the one
+    /// that shares the longest leading path with it. Null where none shares anything, because
+    /// Whisparr would copy the file there.
     /// </summary>
     /// <remarks>
-    /// The root sharing the longest leading path with the folder. A hard link cannot cross a
-    /// filesystem, and on an instance reaching several of the library's volumes each is mounted
-    /// under its own leading segment, so the root sharing that segment is the one on the same
-    /// filesystem. A root sharing nothing answers null, and a caller registers nothing there rather
-    /// than registering where a link would copy the file instead.
-    /// <para>
-    /// Of several roots that share the same length, the one holding the folder is taken, then the
-    /// first one the instance can reach.
-    /// </para>
+    /// A hard link cannot cross a file system. Where Whisparr reaches several of the library's
+    /// volumes, each is mounted under its own leading segment. Of several roots that share the same
+    /// length, the one holding the folder is taken, then the first one Whisparr can reach.
     /// </remarks>
     internal static string? From(
         string instanceFolder, IReadOnlyList<OfferedRootFolder> instanceRoots)
@@ -43,8 +39,6 @@ internal static class ReachingRoot
             ?? OfferedRootFolder.FirstAvailable(nearest);
     }
 
-    // Leading path segments the two have in common, compared the way the instance spells its own
-    // filesystem.
     private static int SharedSegments(string folder, string root)
     {
         var left = PathText.Normalize(folder)

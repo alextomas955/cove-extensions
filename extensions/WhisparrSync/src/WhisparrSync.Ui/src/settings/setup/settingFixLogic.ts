@@ -1,4 +1,3 @@
-/** Pure rules for the setup checks Cove can settle by changing one Whisparr setting. */
 import type {
   SetupCheckItem,
   SetupCheckState,
@@ -14,12 +13,10 @@ import { SETTING_FIX } from "./setupCopy";
 
 export type FixPress = Press<{ body: SetupSettingRequest }, SetupSettingResult>;
 
-/** The Whisparr setting Cove can change to settle a check, or null where it cannot settle it. */
 export function fixableSetting({ reason }: SetupCheckItem): SetupSetting | null {
   return membersOf(SETTING_FIX).find((setting) => SETTING_FIX[setting].reason === reason) ?? null;
 }
 
-/** Where the check a setting settles stands, or undefined where `items` does not list it. */
 export function checkStateOf(
   setting: SetupSetting,
   items: readonly SetupCheckItem[],
@@ -28,10 +25,8 @@ export function checkStateOf(
 }
 
 /**
- * What to say of the last change, and whether the failed check is still there to say it in.
- *
- * A check that passes says the change landed, whatever answer was lost. After a refusal it says the
- * person made the change in Whisparr, so nothing is said of it.
+ * A check that passes says the change landed, whatever answer was lost. After a refusal it means
+ * that the user made the change in Whisparr, so nothing is said of it.
  */
 export function fixOutcome(
   press: FixPress,

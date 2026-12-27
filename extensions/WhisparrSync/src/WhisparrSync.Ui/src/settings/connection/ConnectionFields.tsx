@@ -1,9 +1,3 @@
-/**
- * The connection's own fields, drawn by the first-run step and by the connection controls.
- *
- * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
- * never a value.
- */
 import { useId, useState } from "react";
 import { Field, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
@@ -58,7 +52,7 @@ export function ConnectionFields({
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
   let keyHelper: string | undefined = CONNECT_API_KEY_WHERE;
-  // The notice of the removal stands in the place of the help, which would contradict it.
+  // The help would contradict the notice of the removal.
   if (draft.keyCleared) keyHelper = undefined;
   else if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
   else if (keyIsSet)
@@ -108,7 +102,6 @@ export function ConnectionFields({
           </Field>
           {isFirstRun(settings) ? null : (
             <div className="mt-1 space-y-1">
-              {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
                 <div id={removalId}>
                   <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
@@ -158,7 +151,7 @@ export function ConnectionFields({
   );
 }
 
-// The ids that describe a field, as `aria-describedby` takes them, or undefined where there are none.
+// `aria-describedby` takes undefined, not an empty string, where nothing describes the field.
 function idList(...ids: readonly (string | undefined)[]): string | undefined {
   const present = ids.filter((id) => id !== undefined);
   return present.length === 0 ? undefined : present.join(" ");

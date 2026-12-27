@@ -31,7 +31,6 @@ describe("which members of a draft are unsaved", () => {
     ).toEqual(["address"]);
   });
 
-  // Both addresses can carry a path behind a reverse proxy, where its case can matter.
   it("is either address for a change of letter case in its path", () => {
     const stored: WhisparrSyncSettingsView = {
       ...STORED_SETTINGS,
@@ -106,7 +105,6 @@ describe("the sentence the bar shows", () => {
 });
 
 describe("the three things a save can do to the stored key", () => {
-  // A blank field is the whole of "keep". A fourth value would be a key state nothing can ask for.
   it("keeps it for a blank field, and sends no key", () => {
     const request = writeRequestFor(STORED_SETTINGS, {
       ...SAVED_DRAFT,
@@ -171,8 +169,7 @@ describe("what one save writes", () => {
     expect(writeRequestFor(STORED_SETTINGS, draft)).toEqual({ ...NOTHING_WRITTEN, ...written });
   });
 
-  // The address travels in the spelling the field holds, and a spelling the server reads as the
-  // same address reports nothing unsaved, so a save of some other field must not carry it.
+  // The server reads both spellings as one address, so nothing is unsaved.
   it("writes no connection for an address that differs only in ways that do not move it", () => {
     const request = writeRequestFor(STORED_SETTINGS, {
       ...SAVED_DRAFT,
@@ -196,8 +193,7 @@ describe("whether Test asks about the stored connection", () => {
     expect(testsStoredConnection(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "typed" })).toBe(false);
   });
 
-  // The replacement behaviour is not part of the connection. A test that started asking about a
-  // typed pair because a dropdown moved would refuse for want of a key nobody has.
+  // A test that asked about a typed pair here would refuse for want of a key.
   it("is not changed by an unsaved replacement behaviour", () => {
     expect(
       testsStoredConnection(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),

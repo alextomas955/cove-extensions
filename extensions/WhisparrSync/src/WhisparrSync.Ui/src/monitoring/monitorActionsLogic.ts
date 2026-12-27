@@ -1,10 +1,3 @@
-/**
- * What each action of the entity monitor menu and of a selection of studios or performers is
- * called, sends and asks before it is sent.
- *
- * Every row is labelled from the menu set rather than from the scene tab's, because the menu above
- * the rows is already headed with the product's name.
- */
 import type { MonitorBulkVerb, MonitorScope, WhisparrEntityKind } from "../wire";
 import {
   ALL_SCENES_DETAIL,
@@ -36,34 +29,26 @@ export type MonitorActionId =
   | "linkFiles"
   | "searchAllMonitored";
 
-/** One route an action is carried out at, off the entity's own base. */
 export type MonitorActionRoute =
   "monitor" | "unmonitor" | "scope" | "search-all-monitored" | "link-files" | "add-my-scenes";
 
 interface MonitorActionFacts {
   readonly label: string;
-  /** What the action does that its name does not say. */
   readonly detail: string;
-  /** The route for one entity. A scope of an entity already monitored has its own, see `routeFor`. */
   readonly route: MonitorActionRoute;
-  /** The scope the request carries, or null where the action expresses none. */
   readonly scope: MonitorScope | null;
-  /** How a selection carries it out, or null where the bulk route has no verb for it. */
   readonly bulk: {
     readonly verb: MonitorBulkVerb;
-    /** Heads the confirmation and the result, given what the selection covers: "2 studios". */
+    /** Given what the selection covers, such as "2 studios". */
     readonly title: (covered: string) => string;
   } | null;
-  /**
-   * What is confirmed before it is sent, given how many entities it covers, or null where the first
-   * press sends it. An action that starts downloads or that Cove cannot undo is confirmed.
-   */
+  /** An action that starts downloads or that Cove cannot undo is confirmed. */
   readonly confirmation: ((count: number, kind: WhisparrEntityKind) => string) | null;
-  /** Whether Cove cannot undo it: it puts older scenes on the exclusion list. */
+  /** True where it puts older scenes on Whisparr's exclusion list. */
   readonly cannotBeUndone: boolean;
 }
 
-/** The actions, in the order they render. */
+/** In the order they render. */
 export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
   monitorNewReleases: {
     label: SCOPE_FUTURE_SCENES,
@@ -133,18 +118,12 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
   },
 };
 
-/**
- * Which kinds express a narrower scope, and so are offered the pair rather than one plain toggle.
- *
- * Total by type. A performer expresses no date gate, so monitoring one is All-Scenes behaviour and
- * a pair would offer a choice that does not exist.
- */
+/** Whisparr has no date gate for a performer, so monitoring one covers all its scenes. */
 export const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
   studio: true,
   performer: false,
 };
 
-/** The actions that exist for an entity of `kind`, in the order they render. */
 export function actionsFor(kind: WhisparrEntityKind): readonly MonitorActionId[] {
   return membersOf(MONITOR_ACTIONS).filter((id) =>
     OFFERS_A_SCOPE_PAIR[kind] ? id !== "monitor" : MONITOR_ACTIONS[id].scope === null,
@@ -152,13 +131,8 @@ export function actionsFor(kind: WhisparrEntityKind): readonly MonitorActionId[]
 }
 
 /**
- * The route `id` is carried out at.
- *
- * A scope is two different verbs depending on the state: on an unmonitored entity it is the monitor
- * gesture carrying that scope, and on a monitored one it changes the scope and leaves the flag
- * alone.
- *
- * @param monitored whether the connected instance already monitors the entity
+ * On an unmonitored entity a scope is sent with the monitor route. On a monitored one it has its
+ * own route, which leaves the monitored flag alone.
  */
 export function routeFor(id: MonitorActionId, monitored: boolean): MonitorActionRoute {
   const { route, scope } = MONITOR_ACTIONS[id];

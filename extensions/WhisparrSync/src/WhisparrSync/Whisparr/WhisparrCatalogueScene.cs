@@ -3,14 +3,12 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One performer an instance names on a catalogue scene.</summary>
 internal sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
 
-/// <summary>One scene of an entity's catalogue, as the connected instance holds it.</summary>
-/// <remarks>
-/// InstanceSceneId is the id the instance addresses its own row by, which is not the number the
-/// metadata source issued. Null where the instance holds no entry for the scene.
-/// </remarks>
+/// <summary>
+/// <c>InstanceSceneId</c> is the id of Whisparr's own row, not the one the metadata source issued.
+/// Null where Whisparr holds no entry for the scene.
+/// </summary>
 internal sealed record WhisparrCatalogueScene(
     string ProviderSceneId,
     string Title,
@@ -23,14 +21,12 @@ internal sealed record WhisparrCatalogueScene(
     bool Monitored,
     int? InstanceSceneId);
 
-/// <summary>Reads an entity's scene rows out of the instance's works answer.</summary>
 internal static class CatalogueSceneProjector
 {
-    /// <summary>One row of a works answer, which lists one movie resource per item.</summary>
-    /// <remarks>
-    /// An entity's works list movie and jav items beside its scenes. Only a scene row is read.
-    /// </remarks>
-    /// <returns>Null where the row is not a scene the instance names.</returns>
+    /// <summary>
+    /// Null where the row is not a scene. An entity's works list movie and jav items beside its
+    /// scenes.
+    /// </summary>
     internal static WhisparrCatalogueScene? Scene(JsonNode? row)
     {
         if (row is not JsonObject entry || !IsSceneOrUntyped(entry))
@@ -38,8 +34,8 @@ internal static class CatalogueSceneProjector
             return null;
         }
 
-        // The foreign id is the identifier in the source the instance reads. The stash id is the
-        // StashDB one whatever that source is, so a row missing a foreign id names no scene.
+        // The identifier in the source Whisparr reads. The stash id is always the StashDB one, so
+        // it is not a substitute.
         if (Text(entry, "foreignId") is not { Length: > 0 } sceneId)
         {
             return null;
@@ -56,15 +52,13 @@ internal static class CatalogueSceneProjector
             Strings(entry["genres"]),
             Flag(entry, "monitored") ?? false,
 
-            // The instance's own row id, where it holds one. A works listing carries a catalogue
-            // item the instance may hold no entry for, and such a row carries none.
+            // Null for a catalogue item Whisparr holds no entry for.
             PositiveId(entry));
     }
 
     private static List<WhisparrCataloguePerformer> Performers(JsonObject entry)
     {
-        // Two parallel lists rather than one list of objects, so a row whose lengths disagree is read
-        // as far as both reach.
+        // Two parallel lists, so a row whose lengths disagree is read as far as both reach.
         var ids = Strings(entry["performerForeignIds"]);
         var names = Strings(entry["performerNames"]);
         var performers = new List<WhisparrCataloguePerformer>(Math.Min(ids.Count, names.Count));
@@ -76,8 +70,7 @@ internal static class CatalogueSceneProjector
         return performers;
     }
 
-    // The first image the row carries, whatever it is a cover of: a row that names its cover type
-    // and one that does not are both answered here, and a scene with no image reads as none.
+    // The first image, whatever cover type it names.
     private static string? CoverIn(JsonNode? images)
     {
         if (images is not JsonArray listed)
@@ -97,7 +90,7 @@ internal static class CatalogueSceneProjector
         return null;
     }
 
-    // Kept as the date alone: the instance answers a timestamp, and a release is read by its date.
+    // Whisparr answers a timestamp, and a release is read by its date.
     private static string? DateOnlyIn(string? value)
         => value is { Length: >= 10 } dated ? dated[..10] : value;
 

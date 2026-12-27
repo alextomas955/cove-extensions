@@ -6,8 +6,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Where Whisparr records a held scene is changed so that it finds Cove's link there. Whether Whisparr
-// then moves the files themselves is decided by what the request carries.
 public sealed class EntityFolderMoveTests
 {
     private const string BuiltFolder = WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene;
@@ -44,8 +42,8 @@ public sealed class EntityFolderMoveTests
     }
 
     // The path is what moves the scene: Whisparr accepts a root folder alone and moves nothing. The
-    // rest is sent back as it was read, or Whisparr would drop the tags and the profile. With no word
-    // about files the bytes stay where they are, which was measured on a real Whisparr.
+    // rest is sent back as it was read, or Whisparr would drop the tags and the profile. With no
+    // word about files the bytes stay where they are.
     [Fact]
     public async Task TheUpdateIsWhatWasReadWithTheFolderChangedAndNoWordAboutMovingFiles()
     {
@@ -84,8 +82,9 @@ public sealed class EntityFolderMoveTests
         Assert.EndsWith(", 0 imported by Whisparr, 1 scene refused by Whisparr.", said, StringComparison.Ordinal);
     }
 
-    // Cove's own paths have forward slashes, and a Whisparr on Windows does not find a path that mixes
-    // the two. The folder this product built is sent as it is, because its last part names the scene.
+    // Cove's own paths have forward slashes, and a Whisparr on Windows does not find a path that
+    // mixes the two. The folder this extension built is sent as it is, because its last part names
+    // the scene.
     [Theory]
     [InlineData("/library/rootA/Tushy", "/library/rootB", null, "/library/rootB/Tushy", "/library/rootB")]
     [InlineData("/library/rootA/Tushy/", "/library/rootB/", null, "/library/rootB/Tushy", "/library/rootB")]

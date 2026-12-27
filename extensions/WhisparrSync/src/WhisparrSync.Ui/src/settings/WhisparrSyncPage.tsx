@@ -64,13 +64,7 @@ import { useSetupCheck } from "./setup/useSetupCheck";
 import { useSyncLibrary } from "./syncing/useSyncLibrary";
 
 /**
- * The component the host mounts inside the "Whisparr Sync" settings tab.
- *
- * The host draws the tab header from the manifest and adds no card chrome. This component must add
- * no outer page heading and no page gutter, or the tab name is drawn twice.
- *
- * The host passes `{ onNavigate }`; this surface does not navigate and ignores it. Styling is host
- * Tailwind token classes only, because the host's Tailwind JIT never scans this bundle.
+ * Cove draws the tab header from the manifest, so a page heading here would show the name twice.
  */
 export function WhisparrSyncPage() {
   const query = useQuery(whisparrSyncGetSettingsOptions());
@@ -135,8 +129,8 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
                   settings={settings}
                   form={form}
                   signInNote={view !== null && !view.registrationIsSafe}
-                  // A first Connect also registers the webhook, so setup asks for one press. It
-                  // does not where the status was not read, because then no sign-in note was shown.
+                  // A first Connect also registers the webhook. It does not where the status was
+                  // not read, because then no sign-in note was shown.
                   onConnect={() => {
                     form.connect(() => {
                       if (view !== null) registration.connect();
@@ -183,9 +177,8 @@ function Connected({
   const saveReason = saveUnavailability(settings, form.draft);
 
   const steps = setupSteps(checks);
-  // While the checks are read again the last reading decides where the connection is drawn, so a
-  // save from the first step does not move the fields it was made from. Before any reading they
-  // are in the connection card.
+  // The last reading decides while the checks run again, so a save from the first step does not
+  // move the fields it was made from.
   const failing = setup.view === null ? null : steps.connect === "current";
   const [heldFailing, setHeldFailing] = useState(false);
   if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
@@ -261,7 +254,6 @@ function Connected({
 
       <SettingsCard qualityProfile={qualityProfile} whisparrBase={whisparrBase} form={form} />
 
-      {/* While the connection fails, its form is in the setup card and nothing below can act. */}
       {!connecting && (
         <>
           <SectionCard title={CONNECT_TITLE}>

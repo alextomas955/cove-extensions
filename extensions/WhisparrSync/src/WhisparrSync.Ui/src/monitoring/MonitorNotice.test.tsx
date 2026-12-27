@@ -81,14 +81,12 @@ test.each([
     expect(notices()).toEqual([sentence]);
   });
 
-  // The notice stands outside the subtree inside the host's clipping hero.
   expect(screen.queryByRole("menu")).toBeNull();
   expect(control().parentElement?.contains(noticeRegion())).toBe(false);
 
   await user.click(control());
 
-  // With the menu open the notice sits in the menu's own panel, above the rows and outside the
-  // menu role, so a panel taller than the window does not scroll it out of sight.
+  // Above the rows and outside the menu role, so a panel taller than the window keeps it in sight.
   expect(notices()).toEqual([sentence]);
   const notice = noticeRegion();
   const menu = screen.getByRole("menu");

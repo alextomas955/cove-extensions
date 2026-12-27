@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +13,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>The route that adds every scene the library has of one studio or performer.</summary>
 internal static class AddMyScenesEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -25,24 +23,16 @@ internal static class AddMyScenesEndpoints
             .RequiresSetup();
     }
 
-    // Takes no body: the entity comes from the route and every outbound value is read from the
-    // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
-    // caller holds a request thread for the length of an entity's catalogue.
-    private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest, ForbiddenProblem>>
+    // Enqueued, because the work takes as long as the entity's scenes are many.
+    private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest>>
         EnqueueAsync(
             [AsParameters] EntityRoute route,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             AddMyScenesAimReader aims,
             EntityJobs jobs,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
@@ -51,18 +41,14 @@ internal static class AddMyScenesEndpoints
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(new AddMyScenesEnqueued(null, MonitorRefusalKind.NotConfigured));
+            return TypedResults.Ok(new AddMyScenesEnqueued(null, RefusalKind.NotConfigured));
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
         var resolved = await aims.ForRequestAsync(entity, target, ct).ConfigureAwait(false);
         if (resolved.Value is null)
         {
-            return TypedResults.Ok(new AddMyScenesEnqueued(
-                null,
-                resolved.Refusal.Kind,
-                resolved.Refusal.GoneQualityProfile,
-                resolved.Refusal.LibraryPath));
+            return TypedResults.Ok(new AddMyScenesEnqueued(null, resolved.Refusal));
         }
 
         return TypedResults.Accepted(
@@ -74,6 +60,6 @@ internal static class AddMyScenesEndpoints
                     "Add my scenes",
                     (job, progress, runCt) => job.RunAsync(entity, progress, runCt),
                     ct).ConfigureAwait(false),
-                MonitorRefusalKind.None));
+                RefusalKind.None));
     }
 }

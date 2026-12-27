@@ -2,27 +2,20 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
 
-/// <summary>Why a run over a selection could not add some of it, each reason once.</summary>
-/// <remarks>
-/// The unit of each item carries only its own outcome and the line of the run only counts, so neither
-/// says what a person can do about it.
-/// </remarks>
+/// <summary>
+/// Why a run over a selection could not add some of it, each reason once, for the line the run ends
+/// on. The unit of each item carries only its outcome.
+/// </summary>
 internal sealed class NotAddedReasons
 {
     private readonly List<Refusal> _reasons = [];
 
-    internal void Note(string? goneQualityProfile, string? libraryPath)
+    // Only a refusal that names a profile or a path is a reason here.
+    internal void Note(Refusal refusal)
     {
-        Refusal reason = (goneQualityProfile, libraryPath) switch
+        if (refusal is not { GoneQualityProfile: null, LibraryPath: null } && !_reasons.Contains(refusal))
         {
-            ({ } profile, _) => new(MonitorRefusalKind.ChosenQualityProfileGone, profile),
-            (_, { } path) => new(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: path),
-            _ => default,
-        };
-
-        if (reason.Kind is not MonitorRefusalKind.None && !_reasons.Contains(reason))
-        {
-            _reasons.Add(reason);
+            _reasons.Add(refusal);
         }
     }
 

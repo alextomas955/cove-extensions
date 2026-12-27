@@ -36,8 +36,7 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
 });
 
-// The server holds the instance's list between page reads. Refresh is the read that asks for it
-// again, so the server answers it with the list as it has grown since.
+// The server holds Whisparr's list between page reads.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
   const arriving = {
     cards: [CARD],
@@ -58,9 +57,8 @@ test("Refresh reads the instance's list again, and the first read takes the held
   expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
-// After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
-// while it was down. The server answers every read from a held setup reading that found Whisparr
-// unreachable, so the setup is read again before the list.
+// The server answers every read from a held setup reading that found Whisparr unreachable, so the
+// setup is read again before the list.
 test("Refresh reads the setup again, then the list and the entity's monitoring", async () => {
   tabOver(
     missingPage(),
@@ -120,8 +118,7 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
   expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
-// One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
-// stops moving is taken as final rather than as scenes still to come.
+// One exclusion keeps Whisparr's list short of the source's count for good.
 test("stops reading once the count stops moving, and says excluded scenes are not added", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
@@ -173,8 +170,7 @@ test("the tab of a performer's page reads that performer's list", async () => {
   expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
-// A page that lands takes away why the run did not start, so a read on the interval would remove a
-// sentence the reader has not yet read.
+// A page that lands takes away why the run did not start, which the user may not have read yet.
 test("why a run did not start stays while Whisparr is still adding scenes", async () => {
   fakeClock();
   const user = userEvent.setup();
@@ -191,8 +187,8 @@ test("why a run did not start stays while Whisparr is still adding scenes", asyn
   expect(within(selectionBar()).getByText(reason)).toBeDefined();
 });
 
-// Monitoring the studio from the page's header asks Whisparr for its scenes. A reading that failed
-// says neither, and nobody asked for anything.
+// Monitoring the studio from the page's header asks Whisparr for its scenes. A failed reading says
+// neither.
 test.each<[string, EntityMonitoringView, string[]]>([
   [
     "follows the scenes once Whisparr reads them in",
@@ -236,7 +232,6 @@ test("the list is read by itself once the studio was added in Whisparr", async (
   expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBe("true");
 });
 
-// Cove's server holds Whisparr's list so that a page turn costs no read of Whisparr.
 test("once the count stops moving, a page turn reads the held list", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, catalogueSize: 80, instanceCatalogueCount: 1204 }));

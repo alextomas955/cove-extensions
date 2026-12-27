@@ -1,13 +1,10 @@
 /**
- * The one Whisparr menu: a panel of rows to choose from, opened from the entity control, the
- * Missing tab's add control or a selection bar.
+ * The one Whisparr menu. Portaled to the document, because Cove clips its entity hero and an
+ * overlay inside it would be cut off.
  *
- * Portaled to the document and placed against the viewport, because the host clips its entity hero
- * and an overlay inside it would be cut to that rectangle.
- *
- * An unavailable row is `aria-disabled` rather than `disabled`, so the arrow keys still reach it and
- * a reader hears its reason in its name. The answer to the last gesture sits inside the panel and
- * outside the `menu` role, which admits menu items, groups and separators only.
+ * An unavailable row is `aria-disabled` rather than `disabled`, so the arrow keys still reach it
+ * and a screen reader reads its reason. The notice sits outside the `menu` role, which admits only
+ * menu items, groups and separators.
  */
 import { Fragment, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -29,20 +26,15 @@ export interface ChoiceRow {
   readonly key: string;
   readonly label: string;
   readonly icon: RowIcon;
-  /**
-   * What the row does that its name does not say, or null where the name says it all. Read as the
-   * row's description, not its name.
-   */
+  /** What the row does that its name does not say. Read as the row's description. */
   readonly detail: string | null;
   /** Why the row cannot be chosen, or null where it can. */
   readonly reason?: string | null;
-  /** The row's state where it is one of a set of exclusive options. Omitted on any other row. */
+  /** Set only on a row that is one of a set of exclusive options. */
   readonly checked?: boolean;
-  /** Draws a divider above the row, so it starts a group of its own. */
   readonly startsGroup?: boolean;
 }
 
-/** What the panel states above its rows: a problem or a result in a box, or one small line. */
 export type ChoiceNotice =
   | { readonly kind: "box"; readonly tone: "problem" | "info"; readonly text: NoticeText }
   | { readonly kind: "line"; readonly mark: LineMark | null; readonly sentence: string };
@@ -55,7 +47,6 @@ interface TryAgain {
 const ROW_CLASS =
   "flex w-full items-start gap-2 px-3 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
 
-// A row of one line is as tall to press as a row with a detail is to read.
 const ONE_LINE_ROW_CLASS = `${ROW_CLASS} py-3`;
 const DETAILED_ROW_CLASS = `${ROW_CLASS} py-2`;
 
@@ -75,7 +66,7 @@ function Row<TRow extends ChoiceRow>({
   onChoose,
 }: Readonly<{
   row: TRow;
-  /** Whether any row in the panel is a radio, so every row keeps the column and labels align. */
+  /** Every row then keeps the column, so the labels align. */
   radioColumn: boolean;
   onChoose: (row: TRow) => void;
 }>) {
@@ -164,25 +155,22 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   onChoose,
   anchor,
 }: Readonly<{
-  /** The name the menu announces. The panel's visible heading is the product's name. */
+  /** The visible heading is only "Whisparr". */
   name: string;
-  /** What Whisparr has for the entity, beside the heading, or null where no state is stated. */
+  /** Null where no state is stated. */
   state?: WhisparrEntityState | null;
   rows: readonly TRow[];
-  /** The entity's page in Whisparr, which the last row opens in a new tab, or null for no such row. */
+  /** The last row opens it in a new tab. */
   whisparrUrl?: string | null;
-  /** What the panel states above its rows, or null where there is nothing to say. */
   notice: ChoiceNotice | null;
-  /** The control in the box that asks again, or null where a new answer would be the same. */
+  /** Null where a new answer would be the same. */
   tryAgain?: TryAgain | null;
-  /** Facts the panel states between its heading and its notice. */
   children?: ReactNode;
-  /** Called with the chosen row, or null when the reader leaves without choosing. */
+  /** Null when the user leaves without choosing. */
   onChoose: (row: TRow | null) => void;
   /**
-   * The control that opened the panel. One given as a ref is also left out of the outside presses that
-   * close the panel, so a press on it does not close and reopen it in one gesture. Undefined
-   * centres the panel.
+   * Undefined centres the panel. A ref is left out of the outside presses that close the panel, so
+   * a press on that control does not close and reopen it in one gesture.
    */
   anchor: Anchor | undefined;
 }>) {
@@ -198,9 +186,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
     restoreFocus: true,
   });
 
-  // What can be pressed changes while the panel is open, and the control that held focus can go with
-  // it, which leaves focus on the page. The first one takes it, so the panel and its live region stay
-  // mounted.
+  // The control that held focus can go while the panel is open, which leaves focus on the page. The
+  // first one left takes it.
   const pressable = [...rows.map((row) => row.key), tryAgain === null ? "" : TRY_AGAIN].join("\n");
   useLayoutEffect(() => {
     const root = panel.current;
@@ -219,10 +206,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   };
 
   // Mounted before any sentence arrives, because a screen reader announces a change to a region it
-  // already knows and not a region that appears with its text in it. A sentence the panel opens
-  // with is not announced, so on a panel with no row the link or the Close row that takes focus has it
-  // as its description. Under the heading, so a panel taller than the window does not scroll it out of
-  // sight.
+  // already knows. A sentence the panel opens with is not announced, so on a panel with no row the
+  // control that takes focus has it as its description.
   const status = (
     <div
       role="status"
@@ -247,7 +232,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       }}
       className="rounded-lg border border-border bg-surface py-1 shadow-xl"
     >
-      {/* A group only while no menu names the panel. The element stays, so the live region in it does. */}
+      {/* A group only while no menu names the panel. The element stays, so the live region in
+          it does. */}
       <fieldset
         role={offersOnlyTryAgain ? undefined : "none"}
         aria-label={offersOnlyTryAgain ? name : undefined}

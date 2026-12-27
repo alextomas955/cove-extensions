@@ -3,11 +3,10 @@ using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>How far the linking of new files has come, as it is stored.</summary>
-/// <remarks>
-/// A save that turned the setting off while a run went is not undone: a position moves only where one is
-/// stored. A move to the same place keeps its new count of failed runs, so each failing run can record it.
-/// </remarks>
+/// <summary>
+/// A position moves only where one is stored, so a save that turned the setting off during a run is
+/// not undone. A move to the same place keeps its new count of failed runs.
+/// </summary>
 internal sealed class AddedFilesPosition(OptionsWriter options)
 {
     // Null where the setting is off.
@@ -28,7 +27,7 @@ internal sealed class AddedFilesPosition(OptionsWriter options)
                 : mark,
             ct);
 
-    // A setting turned off and on again while the run went has no row, and keeps none.
+    // A setting turned off and on again during the run has no row, and keeps none.
     internal Task MoveIdentifiedAsync(IdentifierCursor reached, CancellationToken ct)
         => MoveAsync(
             mark => mark.Identified?.RowId <= reached.RowId ? mark with { Identified = reached } : mark, ct);

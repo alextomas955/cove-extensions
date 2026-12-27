@@ -1,4 +1,3 @@
-/** The cards of one page. */
 import { EntityCardGrid } from "@cove/runtime/components";
 
 import type { MissingCard as MissingCardView } from "../wire";
@@ -21,14 +20,11 @@ export function MissingGrid({
   cards: readonly MissingCardView[];
   provider: string;
   ticks: Ticks;
-  /** The last press on each card, by the scene's identifier at the provider. */
+  /** By the scene's identifier at the source. */
   presses: ReadonlyMap<string, CardPress>;
-  /** The run this browser started and is still waiting on, or null where none is. */
   running: MissingRun | null;
-  /** The search and the filters in force. */
   narrowing: RunNarrowing;
   onPress: PressCard;
-  /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
 }>) {
   return (

@@ -8,7 +8,7 @@ public sealed class ProviderEndpointPortTests
 {
     private const string ConfiguredSpelling = "https://stashdb.org/graphql";
 
-    // Synthetic and authorises nothing: no request is sent anywhere in this file.
+    // Made up, and it authorizes nothing.
     private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
     [Fact]
@@ -41,8 +41,8 @@ public sealed class ProviderEndpointPortTests
         Assert.Equal(120, resolved.MaxRequestsPerMinute);
     }
 
-    // The host treats these spellings as one source, so a plain string match would report a
-    // configured provider as absent.
+    // Cove treats these spellings as one source, so a plain comparison would report a configured
+    // provider as absent.
     [Theory]
     [InlineData("https://theporndb.net/graphql")]
     [InlineData("https://api.theporndb.net/graphql")]
@@ -58,8 +58,8 @@ public sealed class ProviderEndpointPortTests
         Assert.Equal(90, resolved.MaxRequestsPerMinute);
     }
 
-    // The host stamps the configured spelling on a remote id row, and ownership is judged on it.
-    // Answering the standard address instead would subtract against a spelling no row carries.
+    // Cove writes the configured spelling on a remote id row, so no row carries the standard
+    // address.
     [Fact]
     public void TheIdentityEndpointIsTheConfiguredSpellingRatherThanTheStandardOne()
     {

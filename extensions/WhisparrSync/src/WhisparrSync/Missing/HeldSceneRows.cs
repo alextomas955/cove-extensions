@@ -5,15 +5,12 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Reads the rows Whisparr holds for the scenes of one studio or performer.</summary>
 internal sealed class HeldSceneRows(MissingIdentityResolver identities)
 {
-    // The rows the instance holds under one entity's catalogue, by provider id, as the instance
-    // holds them when the run starts rather than as the page was drawn: a held copy can predate a row the
-    // instance gained since. What a writer read predates its own writes, so it is not held for a page to
-    // draw from. The identifier is resolved as the tab resolves it, by name where the library stores
-    // none. An entity neither way identified has no catalogue there, so it answers as one the instance
-    // does not hold.
+    // The rows Whisparr holds under one entity's catalogue, by provider id, as they are when the
+    // run starts. The copy a page was drawn from can predate a row Whisparr gained since. What is
+    // read here predates the run's own writes, so it is not held for a page. An entity with no
+    // identifier answers as one Whisparr does not hold.
     internal async Task<Resolved<Dictionary<string, WhisparrCatalogueScene>>>
         ReadAsync(
             WhisparrEntityKind owning,
@@ -27,8 +24,8 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
         if (identity.ProviderEntityId is not { } foreignId)
         {
             return identity.Refusal is MissingRefusalKind.ProviderUnreachable or MissingRefusalKind.ProviderRefusedKey
-                ? MonitorRefusalKind.DidNotReachWhisparr
-                : MonitorRefusalKind.InstanceHoldsNoSuchEntity;
+                ? RefusalKind.DidNotReachWhisparr
+                : RefusalKind.InstanceHoldsNoSuchEntity;
         }
 
         var catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
@@ -37,9 +34,9 @@ internal sealed class HeldSceneRows(MissingIdentityResolver identities)
         {
             return catalogue switch
             {
-                { NotFound: true } => MonitorRefusalKind.InstanceHoldsNoSuchEntity,
-                { Outcome: WhisparrOutcome.TooLarge } => MonitorRefusalKind.AnswerTooLargeToRead,
-                _ => MonitorRefusalKind.DidNotReachWhisparr,
+                { NotFound: true } => RefusalKind.InstanceHoldsNoSuchEntity,
+                { Outcome: WhisparrOutcome.TooLarge } => RefusalKind.AnswerTooLargeToRead,
+                _ => RefusalKind.DidNotReachWhisparr,
             };
         }
 

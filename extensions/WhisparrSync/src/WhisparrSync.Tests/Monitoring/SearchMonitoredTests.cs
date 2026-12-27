@@ -4,8 +4,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Search all monitored, for one studio or performer and for a selection. Whisparr downloads what it
-// finds, and it is told once. SearchRuleTests holds that nothing else searches.
+// Whisparr downloads what it finds, so it is told once. SearchRuleTests holds that nothing else
+// searches.
 public sealed class SearchMonitoredTests
 {
     // Whisparr searches the scenes it monitors, so an entity it does not monitor is searched too.
@@ -19,7 +19,7 @@ public sealed class SearchMonitoredTests
 
         var view = await host.PressEntityAsync("search-all-monitored", kind: kind);
 
-        Assert.Equal((MonitorRefusalKind.None, true, monitored), (view.Refusal, view.Present, view.Monitored));
+        Assert.Equal((RefusalKind.None, true, monitored), (view.Refusal.Kind, view.Present, view.Monitored));
         var held = (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0];
         Assert.Equal(
             kind == "studio"
@@ -35,7 +35,7 @@ public sealed class SearchMonitoredTests
 
         var view = await host.PressEntityAsync("search-all-monitored");
 
-        Assert.Equal((MonitorRefusalKind.InstanceHoldsNoSuchEntity, false), (view.Refusal, view.Monitored));
+        Assert.Equal((RefusalKind.InstanceHoldsNoSuchEntity, false), (view.Refusal.Kind, view.Monitored));
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -47,7 +47,7 @@ public sealed class SearchMonitoredTests
 
         var view = await host.PressEntityAsync("search-all-monitored");
 
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(RefusalKind.InstanceRefused, view.Refusal.Kind);
         Assert.Single(host.Whisparr.Writes);
     }
 
@@ -66,7 +66,7 @@ public sealed class SearchMonitoredTests
             Assert.Single(host.Whisparr.Writes).Body);
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(absent, JobUnitOutcome.Skipped, MonitorRefusalKind.InstanceHoldsNoSuchEntity),
+                WhisparrSyncHost.Unit(absent, JobUnitOutcome.Skipped, RefusalKind.InstanceHoldsNoSuchEntity),
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(second, JobUnitOutcome.Succeeded),
             ],
@@ -98,7 +98,7 @@ public sealed class SearchMonitoredTests
         var progress = await host.RunSelectionAsync("searchAllMonitored", [1]);
 
         Assert.Equal(
-            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused)], progress.Units);
+            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, RefusalKind.InstanceRefused)], progress.Units);
         Assert.Equal(
             "Nothing was searched. Whisparr refused the studio. The reason is in Whisparr's System → Log Files.",
             progress.Summaries[^1]);

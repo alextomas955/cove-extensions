@@ -1,6 +1,6 @@
 /**
- * A failed check about one Whisparr setting, with the button that changes it there. An account that
- * cannot change Whisparr, or a Whisparr that refused, gets the steps to do it by hand instead.
+ * An account that cannot change Whisparr, or a Whisparr that refused, gets the steps to do it by
+ * hand.
  */
 import { HELPER_CLASS } from "@cove-extensions/ui-shared";
 
@@ -24,9 +24,8 @@ export function SettingFix({
 }: Readonly<{
   setting: SetupSetting;
   items: readonly SetupCheckItem[];
-  /** The checks are running again, and their answer would replace the one this change reads. */
+  /** The checks run again, and their answer would replace the one this change reads. */
   checking: boolean;
-  /** Where a browser opens Whisparr, so a Whisparr page a sentence names is a link. */
   whisparrBase: string;
   fix: UseSettingFix;
 }>) {

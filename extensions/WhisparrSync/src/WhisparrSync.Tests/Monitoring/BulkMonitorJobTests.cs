@@ -4,8 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The job of a selection that is monitored or unmonitored: what it leaves in Whisparr, the unit of
-// each studio, and the line the reader is told.
 public sealed class BulkMonitorJobTests
 {
     private const string Third = "11111111-1111-4111-8111-111111111113";
@@ -27,7 +25,7 @@ public sealed class BulkMonitorJobTests
         Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "studio"));
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, MonitorRefusalKind.NoIdentityInThisNamespace),
+                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, RefusalKind.NoIdentityInThisNamespace),
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(added, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(turnedOn, JobUnitOutcome.Succeeded),
@@ -64,7 +62,7 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(
-            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused),
+            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, RefusalKind.InstanceRefused),
             progress.Units.Last(unit => unit.UnitId != "linking"));
         Assert.Equal(status, host.LastJob.Status);
         Assert.Equal(status == JobStatus.Failed ? summary : null, host.LastJob.Error);
@@ -89,7 +87,7 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, RefusalKind.InstanceDidNotReportTheChange),
                 new ReportedUnit("linking", JobUnitOutcome.Skipped, Disposed: true),
             ],
             progress.Units);
@@ -153,7 +151,8 @@ public sealed class BulkMonitorJobTests
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 
-    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the
+    // job.
     [Fact]
     public async Task AnAnswerBetweenLostOnesKeepsTheJobGoing()
     {

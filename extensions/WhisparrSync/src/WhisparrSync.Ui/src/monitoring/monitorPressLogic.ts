@@ -1,14 +1,7 @@
-/** Pure rules for a press on the entity monitor control: what it sent, and what it came to. */
-import type {
-  EntityMonitoringView,
-  MonitorRefusalKind,
-  MonitorScope,
-  WhisparrEntityKind,
-} from "../wire";
+import type { EntityMonitoringView, MonitorScope, WhisparrEntityKind } from "../wire";
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  type RefusalNames,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   WAITING_FOR_WHISPARR,
@@ -24,44 +17,38 @@ import {
 } from "./monitoringCopy";
 import { OFFERS_A_SCOPE_PAIR, type MonitorActionRoute } from "./monitorActionsLogic";
 import type { MenuReason } from "./monitorMenuLogic";
-import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
+import { describeRefusal, type Refused } from "../common/lib/refusalLogic";
 
-/**
- * What the control reads off the answer of any action route. A route that starts a background run
- * names it. Only a route that adds answers a refusal that names something.
- */
-export interface MonitorActionAnswer extends RefusalNames {
-  readonly refusal: MonitorRefusalKind;
+/** Only a route that adds answers a refusal that names something. */
+export interface MonitorActionAnswer {
+  readonly refusal: Refused;
   readonly jobId?: string | null;
-  /** These three are answered by the routes that change the entity directly, with its view. */
+  /** Answered only by the routes that change the entity directly. */
   readonly present?: boolean | null;
   readonly monitored?: boolean;
   readonly scope?: MonitorScope | null;
 }
 
-/** What one press sends, and whether the entity's read already showed the state it asks for. */
 export interface MonitorAction {
   readonly verb: MonitorActionRoute;
-  /** Null where the verb names none. Only monitor and scope read one. */
+  /** Only monitor and scope send one. */
   readonly scope: MonitorScope | null;
-  /** Seeing the state after the press then says nothing about the press. */
+  /**
+   * Whether the last read already showed the state asked for. Seeing it after the press then says
+   * nothing about the press.
+   */
   readonly alreadyShown: boolean;
 }
 
 export type MonitorPress = Press<MonitorAction, MonitorActionAnswer>;
 
-/**
- * Whether the entity's read shows the state that a press on `verb` asks for. A verb that only starts
- * a job or a search leaves no state to show.
- *
- * @param scope the scope the press sent, or null where it named none
- */
+/** A verb that only starts a job or a search leaves no state to show. */
 export function showsStateAskedFor(
   view: EntityMonitoringView | null,
   verb: MonitorActionRoute,
   scope: MonitorScope | null,
 ): boolean {
-  if (view?.refusal !== "none") return false;
+  if (view?.refusal.kind !== "none") return false;
   switch (verb) {
     case "monitor":
     case "scope":
@@ -73,10 +60,7 @@ export function showsStateAskedFor(
   }
 }
 
-/**
- * Whether the read shows that a press whose answer was lost made its change in full. A job that links
- * files follows some changes, and no read shows whether that job was started.
- */
+/** A job that links files follows some changes, and no read shows whether that job was started. */
 function tookFullEffect(
   { verb, scope, alreadyShown }: MonitorAction,
   view: EntityMonitoringView | null,
@@ -85,7 +69,6 @@ function tookFullEffect(
   return !alreadyShown && !startsALinkingJob && showsStateAskedFor(view, verb, scope);
 }
 
-// A route that only starts a run answers its job, whose own state is the result.
 function directResult(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
@@ -109,12 +92,8 @@ function directResult(
 }
 
 /**
- * What a press on the control came to, or null where there is nothing to say.
- *
- * @param about the entity the press was for, with its last read or null before one
- * @param menuReason what the menu states, which is why Cove did not take a press: a refused press
- * reads the setup and the account again
- * @param run the background run the press started, or null where it started none
+ * @param menuReason what the menu states. A refused press reads the setup and the account again, so
+ * this says why Cove did not take it
  */
 export function controlNotice(
   press: MonitorPress,
@@ -146,15 +125,15 @@ export function controlNotice(
       return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
     case "answered": {
       const { sent, answer } = press;
-      if (answer.refusal === "didNotReachWhisparr" && tookFullEffect(sent, view)) return null;
+      if (answer.refusal.kind === "didNotReachWhisparr" && tookFullEffect(sent, view)) return null;
       return answeredNotice(sent.verb, answer, { kind, source: view?.source ?? null }, run);
     }
   }
 }
 
 /**
- * What an answered press states. A direct change states what it left, unless the run it started
- * ended with a problem. Any other run is reported from its start, and an ended one with its own line.
+ * A direct change states what it left, unless the run it started ended with a problem. Any other
+ * run is reported from its start.
  */
 function answeredNotice(
   verb: MonitorActionRoute,
@@ -162,16 +141,15 @@ function answeredNotice(
   about: { readonly kind: WhisparrEntityKind; readonly source: EntityMonitoringView["source"] },
   run: Run | null,
 ): Outcome | null {
-  const refused = describeMonitorRefusal(answer, about, "action");
+  const refused = describeRefusal(answer.refusal, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
 
-  // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read
-  // that follows makes the same row the one that starts monitoring.
+  // The scope route leaves the flag alone, so a studio that is not monitored stays so.
   if (verb === "scope" && answer.monitored === false) {
     return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
   }
 
-  // Whisparr changed nothing, because the entity was removed there after the page was read.
+  // The entity was removed in Whisparr after the page was read.
   if (verb === "unmonitor" && answer.present === false) {
     return { mark: "info", sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY };
   }

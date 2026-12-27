@@ -1,7 +1,4 @@
-// Counting a library, offering it to Whisparr, and offering it again, judged by the rows a real
-// Whisparr holds afterwards.
-//
-// The library holds one scene the instance has, one it can add and one its metadata source does not
+// The library holds one scene Whisparr has, one it can add and one its metadata source does not
 // know. Scenes are added unmonitored, and the monitor choice is applied afterwards.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
@@ -14,7 +11,7 @@ import { unknownSceneId } from "../../lib/provider-stub.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The shipped wording, typed by hand because it is asserted here.
+// Typed by hand, because the wording is asserted.
 const COUNT = "Count what would sync";
 const RECOUNT = "Count again";
 const SYNC_LIBRARY = "Sync library to Whisparr";
@@ -59,7 +56,7 @@ async function countAndRead(page, name) {
   };
 }
 
-/** Confirms the dialog the sync control raises, waits for the run, and answers its own tallies. */
+/** @returns the run's own tallies */
 async function syncAndWait(page, api) {
   await page.getByRole("button", { name: SYNC_LIBRARY, exact: true }).first().click();
   const confirm = page.getByRole("dialog", { name: SYNC_LIBRARY });

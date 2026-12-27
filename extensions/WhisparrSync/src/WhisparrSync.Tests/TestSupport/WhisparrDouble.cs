@@ -13,17 +13,13 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.TestSupport;
 
 /// <summary>
-/// A Whisparr that holds what it is told. It starts from the answers one real build gave, changes them
-/// as each write asks, and records every request.
+/// A Whisparr that holds what it is told. It starts from the answers one real build gave, changes
+/// them as each write asks, and records every request.
 /// </summary>
 /// <remarks>
-/// Stands where the network does, so everything the product composes, bounds and retries runs. A
-/// request it has no answer for is kept in <see cref="Unanswered"/>, because the product contains a
-/// failed request and a case would otherwise read it as an instance that is down.
-/// <para>
-/// This file holds what every request goes through and what a case scripts. Each area the instance
-/// answers about has a file of its own.
-/// </para>
+/// Stands where the network does, so everything the extension composes, bounds and retries runs. A
+/// request it has no answer for is kept in <see cref="Unanswered"/>, because a case would otherwise
+/// read it as a Whisparr that is down.
 /// </remarks>
 internal sealed partial class WhisparrDouble : HttpMessageHandler
 {
@@ -57,15 +53,14 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     public Func<SentRequest, HttpResponseMessage?>? Answering { get; set; }
 
     /// <summary>
-    /// Asked once the request has done its work here. A non-null answer is sent instead, as a proxy in
-    /// front of the instance would, and a throw is a connection lost before the answer.
+    /// Asked once the request has done its work here. A non-null answer is sent instead, as a proxy
+    /// in front of Whisparr would, and a throw is a connection lost before the answer.
     /// </summary>
     public Func<SentRequest, HttpResponseMessage?>? AnsweringAfter { get; set; }
 
-    /// <summary>Whether a connection to any address fails before any answer.</summary>
     public bool Unreachable { get; set; }
 
-    /// <summary>Every request sent so far, to this instance or to a metadata provider.</summary>
+    /// <summary>Every request sent so far, to Whisparr or to a metadata provider.</summary>
     public IReadOnlyList<SentRequest> Requests
     {
         get
@@ -88,8 +83,10 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
         }
     }
 
-    /// <summary>Every request that could change this instance.</summary>
-    /// <remarks>Whisparr answers the list routes to a POST because their ids go in the body.</remarks>
+    /// <summary>
+    /// Every request that could change Whisparr. It answers the list routes to a POST too, because
+    /// their ids go in the body.
+    /// </summary>
     public IReadOnlyList<SentRequest> Writes
         => [.. Requests.Where(request => request.Method != HttpMethod.Get
             && request.Address.Host == new Uri(Address).Host
@@ -104,12 +101,10 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     }
 
     /// <summary>
-    /// Holds back the answer to the next request on <paramref name="route"/> until the case releases it.
+    /// Holds back the answer to the next request on <paramref name="route"/> until the case
+    /// releases it. The request has done its work here by then. <see cref="Arriving"/> stops a
+    /// request before that work.
     /// </summary>
-    /// <remarks>
-    /// The request has done its work here by then, so the answer states what was held when it was
-    /// asked. <see cref="Arriving"/> stops a request before that work.
-    /// </remarks>
     public HeldAnswer HoldBack(HttpMethod method, string route)
     {
         var held = new HeldAnswer(sent => sent.Is(method, route));
@@ -242,7 +237,6 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
         return wrong;
     }
 
-    // Every rule Whisparr checks a request with is answered in the one form.
     private static JsonNode Refused(string rule, string named, JsonNode value, string said)
     {
         var refused = Captured("POST movie", 400)[0]!.DeepClone();
@@ -263,7 +257,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     private static HttpResponseMessage BadRequest(IEnumerable<JsonNode> wrong)
         => Json(HttpStatusCode.BadRequest, new JsonArray([.. wrong]).ToJsonString());
 
-    // What an add or an edit states is kept, and what it leaves out stays as it was.
+    // What the body leaves out stays as it was.
     private static void Apply(JsonObject row, JsonObject body)
     {
         foreach (var (name, value) in body)
@@ -299,8 +293,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     private static JsonNode Captured(string request, int? status = null)
         => JsonNode.Parse(Texts.GetOrAdd((request, status), asked => Recording(asked.Request, asked.Status)))!;
 
-    // The last recorded answer that carries something, because an instance answers an empty list
-    // until it holds a row.
+    // The last recorded answer that carries something, because Whisparr answers an empty list until
+    // it holds a row.
     private static string Recording(string request, int? status)
     {
         var parts = request.Split(' ');

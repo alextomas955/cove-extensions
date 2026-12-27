@@ -9,6 +9,7 @@ import {
   missingPage,
   monitoringView,
   permissionDenial,
+  refusal,
   SETUP_READY,
   setupFailing,
   setupIncomplete,
@@ -17,7 +18,7 @@ import {
 import {
   type EntityMonitoringView,
   type MissingTrackResult,
-  type MonitorRefusalKind,
+  type RefusalKind,
   type SetupCheckView,
 } from "../wire";
 import {
@@ -56,7 +57,6 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     ),
   ).toBeDefined();
   expect(within(notice).getByText("This does not monitor or download anything.")).toBeDefined();
-  // The notice is the reason the list is empty, so nothing else is drawn to search or page through.
   expect(listPage()).toBeNull();
   await advance(180_000);
 
@@ -145,7 +145,7 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-test.each<[MonitorRefusalKind, string]>([
+test.each<[RefusalKind, string]>([
   [
     "severalIdentitiesInThisNamespace",
     'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
@@ -154,15 +154,14 @@ test.each<[MonitorRefusalKind, string]>([
     "instanceRefused",
     "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   ],
-])("an add refused for %s says why", async (refusal, sentence) => {
+])("an add refused for %s says why", async (kind, sentence) => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ source: "stashDb" }));
-  onRoute("POST", `${MISSING}/track`, trackResult({ outcome: "notAdded", refusal }));
+  onRoute("POST", `${MISSING}/track`, trackResult({ outcome: "notAdded", refusal: refusal(kind) }));
 
   await addWithoutMonitoring(user);
 
-  // A place the sentence names is a link, so only the line around it holds the whole sentence.
   expect(
     await screen.findByText(
       (_, element) =>
@@ -179,8 +178,7 @@ test("an add refused because the chosen quality profile is gone names that profi
     `${MISSING}/track`,
     trackResult({
       outcome: "notAdded",
-      refusal: "chosenQualityProfileGone",
-      goneQualityProfile: "Any 1080p",
+      refusal: refusal("chosenQualityProfileGone", { goneQualityProfile: "Any 1080p" }),
     }),
   );
 
@@ -198,21 +196,21 @@ test("a refused add names the page's source, and opening the panel again clears 
   onRoute(
     "POST",
     `${MISSING}/track`,
-    trackResult({ outcome: "notAdded", refusal: "noIdentityInThisNamespace" }),
+    trackResult({ outcome: "notAdded", refusal: refusal("noIdentityInThisNamespace") }),
   );
-  const refusal =
+  const stated =
     'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
 
   await addWithoutMonitoring(user);
-  expect(await screen.findByText(refusal)).toBeDefined();
+  expect(await screen.findByText(stated)).toBeDefined();
 
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
   expect(screen.getByRole("menuitem", { name: /^Add without monitoring/ })).toBeDefined();
-  expect(screen.queryByText(refusal)).toBeNull();
+  expect(screen.queryByText(stated)).toBeNull();
 });
 
-const NOT_REACHED = trackResult({ outcome: "notAdded", refusal: "didNotReachWhisparr" });
+const NOT_REACHED = trackResult({ outcome: "notAdded", refusal: refusal("didNotReachWhisparr") });
 
 // The add can reach Whisparr and its answer not come back, so nobody knows what was changed.
 test.each([
@@ -235,7 +233,7 @@ test.each([
 test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>([
   [
     "a change Cove could not confirm",
-    trackResult({ outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" }),
+    trackResult({ outcome: "notConfirmed", refusal: refusal("instanceDidNotReportTheChange") }),
     "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
   ],
   [
@@ -303,7 +301,10 @@ test("an add Cove could not confirm has the list follow the scenes that arrive",
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("POST", `${MISSING}/track`, (): MissingTrackResult => {
     onRoute("GET", MISSING, missingPage({ providerCatalogueCount: 154 }));
-    return trackResult({ outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" });
+    return trackResult({
+      outcome: "notConfirmed",
+      refusal: refusal("instanceDidNotReportTheChange"),
+    });
   });
 
   await addWithoutMonitoring(user);

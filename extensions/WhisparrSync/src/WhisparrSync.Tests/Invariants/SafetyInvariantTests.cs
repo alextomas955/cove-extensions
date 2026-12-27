@@ -3,8 +3,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// What holds for this product whatever it is asked to do. Which of its requests search is in
-// SearchRuleTests.
 public sealed class SafetyInvariantTests
 {
     // Whisparr goes on reading each file where it put it. A file is taken in from its own folder and from

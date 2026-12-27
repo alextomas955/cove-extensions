@@ -5,7 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// What the route takes a selection for.
 public sealed class SceneBatchBoundTests
 {
     private static readonly string[] EveryVerb

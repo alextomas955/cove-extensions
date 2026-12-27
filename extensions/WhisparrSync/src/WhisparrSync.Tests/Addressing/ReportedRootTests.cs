@@ -6,7 +6,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// Whisparr's root folders, which an import looks its file up under. Whisparr sends one delivery for each
+// An import looks its file up under Whisparr's root folders. Whisparr sends one delivery for each
 // file, so they are asked for once and kept for a while.
 public sealed class ReportedRootTests
 {

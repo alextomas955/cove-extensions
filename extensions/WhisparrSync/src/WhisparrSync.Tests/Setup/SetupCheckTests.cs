@@ -11,13 +11,13 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Setup;
 
-// An instance set up as required, over a real library folder, changed one fact per case.
+// A Whisparr set up as required, over a real library folder, with one fact changed in each case.
 public sealed class SetupCheckTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Also the real write: the tree is made, its ignore file written, a second name made for that
-    // file and taken away again, so the tree holds only what a run would leave in it.
+    // The tree is really made, with its ignore file and a second name for that file, which is taken
+    // away again.
     [Fact]
     public async Task AnInstanceSetUpAsRequiredPassesEveryCheckAndTheProbeNameIsGone()
     {
@@ -110,7 +110,7 @@ public sealed class SetupCheckTests
         Assert.Equal(SetupCheckState.NotRun, Single(reading, SetupCheckKind.MetadataServer).State);
     }
 
-    // The instance reads StashDB, so a ThePornDB server is no server for it.
+    // Whisparr reads StashDB, so a ThePornDB server does not count.
     [Theory]
     [InlineData(null)]
     [InlineData("https://theporndb.net/graphql")]
@@ -151,8 +151,6 @@ public sealed class SetupCheckTests
         Assert.True(reading.Ready);
     }
 
-    // With no root to agree with, no library path agreed, so the write check has nothing to write
-    // under.
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "", SetupFailureReason.RootsUnreadable)]
     [InlineData(HttpStatusCode.OK, "[]", SetupFailureReason.NoRootFolders)]
@@ -170,9 +168,8 @@ public sealed class SetupCheckTests
             SetupCheckState.NotRun, Single(reading, SetupCheckKind.LibraryWritable).State);
     }
 
-    // The refusal is recorded where the settings page offers a library path a Whisparr path, because
-    // no run can start to record it while the check fails. A refused agreement is otherwise held for
-    // minutes, so a fix the person just made would still read as failed.
+    // No run can start to record the refusal while the check fails. A refused agreement is
+    // otherwise held for minutes, so a fix the user just made would still read as failed.
     [Fact]
     public async Task ARootNoLibraryPathAgreesWithIsOfferedAWhisparrPathUntilACheckFindsItSettled()
     {
@@ -249,8 +246,8 @@ public sealed class SetupCheckTests
         Assert.Equal([WhisparrDouble.RootFolder + "/a/"], host.Whisparr.FoldersListed.Distinct());
     }
 
-    // Moving the last file off a library path leaves nothing to establish the agreement with again,
-    // and a run that would take back the name the file left behind must still be able to start.
+    // With the last file gone from a library path, nothing can establish the agreement again. A run
+    // that takes back the link that file left must still be able to start.
     [Fact]
     public async Task AnAgreementOutlivesTheFileItWasEstablishedWith()
     {
@@ -281,7 +278,7 @@ public sealed class SetupCheckTests
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/mediamanagement"));
     }
 
-    // Whisparr's naming is the person's own choice unless Renamer names the same files.
+    // Whisparr's naming is the user's own choice unless Renamer names the same files.
     [Theory]
     [InlineData(false, """{"renameMovies":true,"renameScenes":true}""")]
     [InlineData(false, "")]
@@ -319,8 +316,8 @@ public sealed class SetupCheckTests
         Assert.True(reading.Ready);
     }
 
-    // An unread setting fails rather than reading as the safe answer: acting on a setting nobody
-    // read is how a silent full copy happens.
+    // A setting that was not read fails the check, because acting on it could copy the whole
+    // library with no error.
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -427,8 +424,8 @@ public sealed class SetupCheckTests
         Assert.False(reading.Ready);
     }
 
-    // The import webhook section reads the recorded status, so it states what this check found. An
-    // unread list settles nothing and leaves the recorded status standing.
+    // The import webhook section reads the recorded status. A list that was not read leaves it
+    // standing.
     [Fact]
     public async Task TheCallbackAnswerIsRecordedWhereTheWebhookSectionReadsIt()
     {
@@ -445,8 +442,6 @@ public sealed class SetupCheckTests
         Assert.Equal(RegistrationStatus.NotRegistered, await RecordedCallbackAsync(host));
     }
 
-    // An instance that took the request and answered nothing within the bound is the same absence
-    // as one that answered nothing at all.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -466,12 +461,12 @@ public sealed class SetupCheckTests
             Failed(SetupCheckKind.Callback, SetupFailureReason.RegistrationUnreadable),
             Single(reading, SetupCheckKind.Callback));
         Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync(host));
-        // Counted, not merely present: a second line for one swallowed failure is the defect.
+        // Counted, because a second line for one contained failure is a defect.
         Assert.Single(Warnings(host));
     }
 
-    // The person turned two on again, so only the third is still one Cove turned off. With
-    // Renamer gone, an acknowledged change is theirs to decide about again.
+    // The user turned two on again, so only the third is still one Cove turned off. With Renamer
+    // gone, an acknowledged change is offered again.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -514,7 +509,7 @@ public sealed class SetupCheckTests
 
     private static Task<SetupCheckView> ReadAsync(WhisparrSyncHost host) => host.GetAsync<SetupCheckView>("setup");
 
-    // What the settings page's own button asks for, which never answers from the held reading.
+    // The button on the settings page, which never answers from the held reading.
     private static Task<SetupCheckView> CheckAgainAsync(WhisparrSyncHost host)
         => host.PostAsync<SetupCheckView>("setup/check");
 

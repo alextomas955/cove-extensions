@@ -1,12 +1,6 @@
 /**
- * The catalogue tab of a studio's page and of a performer's page. The host passes a tab only the
- * entity id and a navigate callback, so each page type has a component of its own.
- *
- * Cove mounts either page anew for each entity, so nothing under the tab outlives the entity it was
- * read or pressed for. A run goes on, so the tab picks up the one it left.
- *
- * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
- * and would leak onto every host page.
+ * Cove passes a tab only the entity id and a navigate callback, so each page type has a component
+ * of its own. Cove mounts the page anew for each entity, and the tab picks up a run it left.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -64,7 +58,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const list = useMissingPage(kind, coveId, view, presses.arrival, held, dispatch);
   const pressCard = useCardPresses(kind, coveId, dispatch);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
-  // Where the add control that opened the panel sits, or null while the panel is closed.
+  /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
 
   const setup = useSetup().state;
@@ -194,13 +188,13 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 }}
               />
             )}
-            {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
+            {/* Stated once for the tab. A disabled control carries it off screen. */}
             {setupReason !== null && (
               <div className="mb-3">
                 <RefusalNotice reason={setupReason} />
               </div>
             )}
-            {/* Cove's own panel for a failed list takes no sentence of ours, so the cause is here. */}
+            {/* Cove's own panel for a failed list takes no sentence of ours. */}
             {listNotRead !== null && (
               <p role="alert" className="mb-3 text-sm text-secondary">
                 {listNotRead}
@@ -261,9 +255,9 @@ function UnmatchedVideosLine({
 }
 
 /**
- * The entity's Videos tab, narrowed to the videos with no ID from the source. Cove reads the filter
- * from the address. Alone, the endpoint criterion compares by substring, so the domain covers every
- * spelling of the source's address.
+ * The entity's Videos tab, narrowed to the videos with no ID from the source. Alone, Cove's
+ * endpoint criterion compares by substring, so the domain covers every spelling of the source's
+ * address.
  */
 function unmatchedVideosAddress({ sourceDomain }: MissingUnmatchedVideos): string {
   const query = new URLSearchParams({
@@ -276,8 +270,8 @@ function unmatchedVideosAddress({ sourceDomain }: MissingUnmatchedVideos): strin
 }
 
 /**
- * Keeps focus on Refresh. It stands in Cove's list page where there is a list and on its own where
- * there is none, so a read that changes which removes the pressed button and drops the focus it held.
+ * Refresh stands in Cove's list page where there is a list and on its own where there is none, so a
+ * read that changes which removes the pressed button.
  */
 function useRefreshFocus(showsList: boolean) {
   const button = useRef<HTMLButtonElement>(null);

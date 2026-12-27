@@ -231,7 +231,8 @@ public sealed class RegistrationFollowsItsFilesTests
             said);
     }
 
-    // The reason that keeps the file from its folder is the one to say. The reader meets the other after it.
+    // The reason that keeps the file from its folder is the one to say. The user meets the other
+    // after it.
     [Fact]
     public async Task WhereNoFolderCanBeMadeInAPathWhisparrDoesNotSeeTheRunNamesTheFolderAlone()
     {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { missingActionResult, missingCard, missingPage } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, missingPage, refusal } from "../common/lib/testAnswers";
 import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from "../wire";
 import type { CardPress } from "./missingCardLogic";
 import { afterEvent, NO_PRESSES, type MissingEvent } from "./missingPressLogic";
@@ -54,14 +54,14 @@ test("a page that lands after a press was answered is known to be read since", (
   });
 });
 
-const REFUSED = cardPress(answered("monitor", { refusal: "instanceRefused" }));
+const REFUSED = cardPress(answered("monitor", { refusal: refusal("instanceRefused") }));
 
 test.each<[string, MissingEvent[]]>([
   ["the reader is back on its page", [landed("scene-b"), landed(), REFUSED]],
   ["the reader is on another page", [landed("scene-b"), REFUSED, landed()]],
 ])("a press answered while %s is still told on its card", (_, events) => {
   expect(after(MONITOR_SENT, ...events).cards.get(SCENE)?.press).toEqual(
-    answered("monitor", { refusal: "instanceRefused" }),
+    answered("monitor", { refusal: refusal("instanceRefused") }),
   );
 });
 
@@ -73,7 +73,11 @@ const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null };
 
 test.each<[string, CardPress["press"], boolean]>([
   ["a search Whisparr took is dropped", answered("search"), false],
-  ["a refused search stays", answered("search", { refusal: "whisparrHasNoEntryForScene" }), true],
+  [
+    "a refused search stays",
+    answered("search", { refusal: refusal("whisparrHasNoEntryForScene") }),
+    true,
+  ],
   ["any other verb stays", answered("monitor"), true],
 ])("once the card has a download, %s", (_, press, kept) => {
   const state = after(SEARCH_SENT, cardPress(press), landed(SCENE, IMPORT_BLOCKED));

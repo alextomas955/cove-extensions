@@ -1,8 +1,6 @@
 /**
- * The notice above a list that holds only some of the entity's scenes: what is absent, the control
- * that asks Whisparr for it, and how far Whisparr has got once it was asked.
- *
- * One element across both, so its live region is mounted before the words in it change.
+ * One element before and after Whisparr is asked, so its live region is mounted before its words
+ * change.
  */
 import { useId } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
@@ -36,13 +34,10 @@ export function CatalogueNotice({
 }: Readonly<{
   gap: OpenGap;
   entityName: string;
-  /** False for an account that cannot change Whisparr, which is offered no control. */
+  /** An account that cannot change Whisparr is offered no control. */
   canChange: boolean;
-  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** Whether an add waits for its answer. */
   inFlight: boolean;
-  /** Why the last add did not take, or null. */
   failure: string | null;
   onAdd: () => void;
 }>) {

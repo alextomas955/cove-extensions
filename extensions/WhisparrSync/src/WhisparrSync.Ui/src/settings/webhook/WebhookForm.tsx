@@ -1,9 +1,6 @@
 /**
- * The import webhook's controls. The setup card draws them in its webhook step: one control that
- * lets Cove find an address Whisparr reaches it at. Once Whisparr reached none, a field for an
- * address the reader knows takes its place, below the addresses that were tried. After any other
- * failure the control stays, to be pressed again. The steps to add the webhook by hand join either.
- * The connection card draws the field and the steps at all times.
+ * In the setup card, one control lets Cove find an address Whisparr reaches it at. A field takes
+ * its place once Whisparr reached none. The connection card always draws the field.
  */
 import { useState } from "react";
 import {
@@ -43,11 +40,8 @@ export function WebhookForm({
   whisparrBase,
 }: Readonly<{
   registration: UseRegistration;
-  /** Why nothing can be registered while the connection check fails, or null once it passed. */
   connectionReason: string | null;
-  /** The setup card's webhook step, or the connection card's Import webhook row. */
   mode: "setup" | "connection";
-  /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
   const { view, press, answer, reached } = registration;
@@ -64,7 +58,6 @@ export function WebhookForm({
 
   const said = registrationOutcome(press, answer, reached);
 
-  // Directly above the control it warns about.
   const lockOutNote =
     view !== null && !view.registrationIsSafe ? (
       <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
@@ -141,7 +134,7 @@ export function WebhookForm({
 
       {(addressOffered || byHandOffered) && (
         <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
-          {/* Its own part per address, so what a copy came to does not outlast a new address. */}
+          {/* Keyed by address, so what a copy came to does not outlast a new address. */}
           <ByHand
             key={view?.registeredAddress}
             registration={registration}

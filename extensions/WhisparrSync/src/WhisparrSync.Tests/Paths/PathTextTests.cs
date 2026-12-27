@@ -4,9 +4,8 @@ namespace WhisparrSync.Tests.Paths;
 
 public sealed class PathTextTests
 {
-    // A library keeps files directly in its root as readily as in folders under it. Containment is
-    // tested against the root plus a separator, so the root does not contain itself, and a file kept
-    // there resolves to no library root at all.
+    // Containment is tested against the root plus a separator, so a file kept in the root itself
+    // needs a rule of its own.
     [Theory]
     [InlineData("D:/Media", "D:/Media")]
     [InlineData("D:/Media/", "D:/Media")]

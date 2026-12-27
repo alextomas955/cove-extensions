@@ -3,8 +3,6 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// The outbound pair mirrors the import refusals: one entry per root rather than per folder, so a
-// library of any size leaves these the same length.
 public sealed class OutboundRefusalProjectorTests
 {
     private const string CoveRoot = "D:/Media";
@@ -22,8 +20,8 @@ public sealed class OutboundRefusalProjectorTests
         Assert.Equal(["/data/Blue Harbor/a.mp4"], entry.PathsTried);
     }
 
-    // An entry that accumulated would grow with the runs an operator makes and would report a
-    // reason that no longer holds.
+    // An entry that accumulated would grow with the runs a user makes, and would report a reason
+    // that no longer holds.
     [Fact]
     public void ASecondRunOverOneRootReplacesItsEntry()
     {

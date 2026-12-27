@@ -7,8 +7,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Missing;
 
-// The jobs that monitor and unmonitor scenes of the Missing tab: the ones a reader ticked, or every one
-// the tab lists. Each says in one line what it did, and fails where it did nothing because it could not.
 public sealed class MissingJobTests
 {
     // Whisparr answers a change that changes nothing with success, so it would be counted as done.
@@ -72,7 +70,8 @@ public sealed class MissingJobTests
         Assert.Equal(JobUnitOutcome.Skipped, progress.Units.Single(unit => unit.UnitId == "new").Outcome);
     }
 
-    // Whisparr would download a scene a person excluded there. Unmonitoring it asks for what they want.
+    // Whisparr would download a scene the user excluded there. Unmonitoring it asks for what the
+    // user wants.
     [Theory]
     [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 2 excluded in Whisparr.")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "1 scene monitored.")]
@@ -180,8 +179,8 @@ public sealed class MissingJobTests
         Assert.Equal(verb == "monitor", MissingJobs.IsMonitored(host, "a"));
     }
 
-    // The tab can be narrowed, and the reader presses for what they see. The provider's own count is for
-    // a page, and each request to a provider is counted against the reader's key.
+    // The tab can be narrowed, and the user presses for what it shows. The provider's own count is
+    // for a page, and each request to a provider is counted against the user's key.
     [Theory]
     [InlineData("?q=pool", "a", "c")]
     [InlineData("?filters=status:unmonitored&q=pool", "a")]
@@ -207,8 +206,8 @@ public sealed class MissingJobTests
         Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
     }
 
-    // A list that did not arrive is not one with nothing in it, and without the exclusions the job would
-    // take scenes a person excluded.
+    // A list that did not arrive is not one with nothing in it, and without the exclusions the job
+    // would take scenes the user excluded.
     [Theory]
     [InlineData(MissingJobs.Ticked, "monitor", "works")]
     [InlineData(MissingJobs.Ticked, "monitor", "exclusions")]

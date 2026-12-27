@@ -1,4 +1,3 @@
-/** The sentences of the library sync. */
 import type { MetadataSource } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { SOURCE_NAME, counted, groupThousands } from "../../common/ui/copy.ts";
@@ -9,7 +8,7 @@ export const SYNC_COUNT = "Count what would sync";
 
 export const SYNC_COUNT_AGAIN = "Count again";
 
-/** The three figures, each naming its own noun so no number has a plural to disagree with. */
+/** Each names its own noun, so no number has a plural to disagree with. */
 export const SYNC_NOT_YET_IN_WHISPARR = "Not yet in Whisparr";
 
 export const SYNC_ALREADY_IN_WHISPARR = "Already in Whisparr";
@@ -18,10 +17,6 @@ export function syncSkippedLabel(source: MetadataSource): string {
   return `Skipped, no ${SOURCE_NAME[source]} ID`;
 }
 
-/**
- * Of what Whisparr already holds, how much it records no file for. Those are what a run still has
- * to hand over once there is nothing left to register.
- */
 export function syncNoFileRecordedSentence(count: number): string {
   return `${groupThousands(count)} with no file recorded`;
 }
@@ -37,7 +32,7 @@ export function syncCountedSentence(when: string): string {
   return `Last count: ${when}.`;
 }
 
-/** What a finished count found, stated once for a screen reader as the figures appear. */
+/** Announced as the figures appear. */
 export function syncCountFinishedSentence(counts: {
   notYetThere: number;
   alreadyThere: number;
@@ -47,7 +42,6 @@ export function syncCountFinishedSentence(counts: {
   return `Count finished: ${groupThousands(counts.notYetThere)} not yet in Whisparr, ${groupThousands(counts.alreadyThere)} already in Whisparr, ${groupThousands(counts.skipped)} skipped with no ${SOURCE_NAME[counts.source]} ID.`;
 }
 
-/** Stands in place of the count's age while the count after the last sync did not finish. */
 export const SYNC_COUNTED_BEFORE_LAST_SYNC = "These figures are from before the last sync.";
 
 export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try again.";
@@ -64,7 +58,6 @@ export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
 
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
-/** A run adds scenes and then links files, so there is nothing left only once both are done. */
 export const SYNC_NOTHING_LEFT_TO_SYNC =
   "Every identified scene in your library is already in Whisparr, with a file.";
 
@@ -80,9 +73,7 @@ export function syncLastSyncedSentence(when: string): string {
 }
 
 /**
- * How the last sync ended, in the job's own words, beside the line that says when it ran.
- *
- * Names no place to read why a scene failed: Cove's job record carries only counts.
+ * Names no place to read why a scene failed, because Cove's job record carries only counts.
  *
  * @param line the job's summary, or its error where it wrote no summary
  */
@@ -90,10 +81,7 @@ export function syncResultSentence(line: string): string {
   return `${line}${line.endsWith(".") ? "" : "."}`;
 }
 
-/**
- * What the confirmation covers: the scenes the run adds, and the ones already in Whisparr that it
- * links files to. A side with nothing in it is left out.
- */
+/** The scenes the run adds, and those already in Whisparr that it links files to. */
 export function syncOffersScenes(adds: number, alreadyThere: number): string {
   if (adds === 0 && alreadyThere === 0) return "Adds no scenes to Whisparr";
   if (adds === 0)
@@ -105,7 +93,7 @@ export function syncOffersScenes(adds: number, alreadyThere: number): string {
     : `${added} ${linked} and to the ${groupThousands(alreadyThere)} already there`;
 }
 
-/** Follows what the run covers rather than standing alone, so it opens on a comma. */
+/** Follows what the run covers, so it opens on a comma. */
 export function syncSkips(count: number, source: MetadataSource): string {
   return `, skipping ${groupThousands(count)} with no ${SOURCE_NAME[source]} ID`;
 }

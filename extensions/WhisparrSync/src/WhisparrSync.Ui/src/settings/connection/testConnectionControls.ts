@@ -1,4 +1,3 @@
-/** The controls of a stored connection, over the draft and the test answer a test gives them. */
 import { createElement } from "react";
 
 import { STORED_SETTINGS } from "../../common/lib/testAnswers";
@@ -15,7 +14,6 @@ function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrS
 
 export const NO_DRAFT = draftFor(STORED_SETTINGS);
 
-// What a test of the stored connection sends.
 export const SENT = { body: { address: null, apiKey: null } };
 
 export function section(overrides: {

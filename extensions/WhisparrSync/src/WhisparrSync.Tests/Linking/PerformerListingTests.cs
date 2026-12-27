@@ -85,7 +85,7 @@ public sealed class PerformerListingTests
         Assert.Equal(Listed(host), Refreshed(host));
     }
 
-    // Performer 4 was shown at the first run, so whoever hides it afterwards is a person too.
+    // Performer 4 was shown at the first run, so whoever hides it afterwards is the user too.
     [Fact]
     public async Task APerformerAPersonHidStaysHiddenUntilWhisparrMakesItAnew()
     {

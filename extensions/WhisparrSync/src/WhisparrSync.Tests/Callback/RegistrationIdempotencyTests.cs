@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Callback;
 
-// Whisparr holds one webhook of this extension, however often it is registered. An accepted write says
-// only that the request was well formed, so what Whisparr lists afterwards is what is reported.
+// An accepted write says only that the request was well formed, so what Whisparr lists afterwards
+// is what is reported.
 public sealed class RegistrationIdempotencyTests
 {
     private const string Host = "http://cove:9999";
@@ -85,8 +85,8 @@ public sealed class RegistrationIdempotencyTests
         Assert.Single(host.Whisparr.Notifications);
     }
 
-    // An update replaces the whole entry, so what a person or Whisparr put in it is sent back with it.
-    // The triggers an import arrives by are turned on again, and the others stay as they were.
+    // An update replaces the whole entry, so what the user or Whisparr put in it is sent back with
+    // it. The triggers an import arrives by are turned on again, and the others stay as they were.
     [Fact]
     public async Task ASecondRegistrationUpdatesTheEntryAndKeepsWhatElseItHolds()
     {
@@ -120,7 +120,7 @@ public sealed class RegistrationIdempotencyTests
             updated["fields"]![2]!["value"]!.ToJsonString());
     }
 
-    // It has the name the person gave it, and the secret in its address. The entry before it calls
+    // It has the name the user gave it, and the secret in its address. The entry before it calls
     // something else.
     [Fact]
     public async Task AWebhookAddedByHandIsFoundByItsAddressAndUpdated()
@@ -162,7 +162,7 @@ public sealed class RegistrationIdempotencyTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Told that nothing is registered, a reader whose imports arrive would register again.
+    // Told that nothing is registered, a user whose imports arrive would register again.
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "")]
     [InlineData(HttpStatusCode.InternalServerError, "{}")]
@@ -234,7 +234,7 @@ public sealed class RegistrationIdempotencyTests
             host.Log.Lines.Count(line => line.Message.Contains("not JSON", StringComparison.Ordinal)));
     }
 
-    // The reason is shown on the page and written in the log, and a reader copies both.
+    // The reason is shown on the page and written in the log, and a user copies both.
     [Fact]
     public async Task AnAddressWhisparrDidNotReachIsNamedWithoutTheSecret()
     {
@@ -254,7 +254,6 @@ public sealed class RegistrationIdempotencyTests
         => host.PostAsync<CallbackView>(
             "callback/register", new { callbackAddress = address + host.Route("callback") });
 
-    // The status the setup check records from what Whisparr lists.
     private static async Task<RegistrationStatus> CheckedStatusAsync(WhisparrSyncHost host)
     {
         (await host.Http.PostAsync(host.Route("setup/check"), null, Ct)).EnsureSuccessStatusCode();

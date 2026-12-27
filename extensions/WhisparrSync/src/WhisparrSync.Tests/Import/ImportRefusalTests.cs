@@ -6,7 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Files that were not imported, as the settings page lists them.
 public sealed class ImportRefusalTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -86,7 +85,8 @@ public sealed class ImportRefusalTests
         Assert.Equal([(Root, Reported, ImportRefusalCause.AmbiguousCandidates)], await host.RefusedAsync());
     }
 
-    // The reader mounted the missing folder. The next file from it is new, or Cove's own scan found it.
+    // The user mounted the missing folder. The next file from it is new, or Cove's own scan found
+    // it.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -170,8 +170,7 @@ public sealed class ImportRefusalTests
         Assert.Equal(2, host.Scans.Imported.Count);
     }
 
-    // The two that Cove's importer raises. The file came from that root folder, and the reader can look at
-    // it there. The path is theirs, and the log names it nowhere.
+    // The two that Cove's importer raises. The path is the user's, and the log names it nowhere.
     [Theory]
     [InlineData(typeof(FileNotFoundException))]
     [InlineData(typeof(InvalidOperationException))]

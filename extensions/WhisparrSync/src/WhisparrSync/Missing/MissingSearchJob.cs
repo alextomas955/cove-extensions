@@ -11,7 +11,6 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Which scenes of one studio or performer a run searches for.</summary>
 internal sealed record MissingSearchBatch(
     WhisparrEntityKind Kind, int CoveId, IReadOnlyList<string> ProviderSceneIds);
 
@@ -30,7 +29,7 @@ internal enum MissingBulkSearchOutcome
     // The run was refused before the command, and the run's refusal says why.
     NotStarted,
 
-    // The scenes the instance holds, or the ones it excludes, could not be read, so no command was
+    // The scenes Whisparr holds, or the ones it excludes, could not be read, so no command was
     // sent.
     ScenesNotRead,
 
@@ -41,8 +40,8 @@ internal enum MissingBulkSearchOutcome
     Declined,
 }
 
-// Searched holds the provider ids the command named, so each scene's unit reports its own outcome. It
-// is bounded by the selection one request carries.
+// Searched holds the provider ids the command named, so each scene's unit reports its own outcome.
+// It is bounded by the selection one request carries.
 internal sealed record MissingBulkSearchRun(
     MissingBulkSearchOutcome Outcome,
     IReadOnlyCollection<string> Searched,
@@ -54,14 +53,10 @@ internal sealed record MissingBulkSearchRun(
         => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
 
-/// <summary>Searches for the scenes a reader selected on the Missing tab.</summary>
 internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targets, HeldSceneRows held)
 {
-    // A run that sent nothing because Whisparr did not answer or declined is a failed one, and the
-    // reader is told why. A stop propagates as a cancellation.
-    //
-    // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported as
-    // done is one Cove knows is being searched for.
+    // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported
+    // as done is one Cove knows is being searched for.
     internal async Task RunAsync(MissingSearchBatch batch, IJobProgress progress, CancellationToken ct)
     {
         MissingBulkSearchRun run;
@@ -90,7 +85,6 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
         }.End(progress, ct);
     }
 
-    // One command carried every scene, so the units are reported from its one answer.
     private static void ReportUnits(MissingSearchBatch batch, MissingBulkSearchRun run, IJobProgress progress)
     {
         if (run.Outcome is MissingBulkSearchOutcome.NotStarted or MissingBulkSearchOutcome.ScenesNotRead)
@@ -113,10 +107,9 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
         }
     }
 
-    // The command names the instance's own scene ids, and the selection carries the provider's, so
-    // the entity's catalogue is read once to translate them. One command carries every scene, so each
-    // is searched once. A scene the instance holds no row for has no id to name and is counted apart.
-    // So is a scene on the exclusion list, which Whisparr would search for and download.
+    // The command names Whisparr's own scene ids, and the selection carries the provider's, so the
+    // entity's catalogue is read once to translate them. A scene on the exclusion list is left out,
+    // because Whisparr would search for it and download it.
     private async Task<MissingBulkSearchRun> SearchSelectionAsync(
         MissingSearchBatch batch, string? checkedAddress, CancellationToken ct)
     {
@@ -124,7 +117,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
 
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
         {
-            return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);
+            return MissingBulkSearchRun.NotStarted(RefusalKind.NotConfigured);
         }
 
         if (target.Source is not { } source)
@@ -136,13 +129,13 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
             .ConfigureAwait(false);
         if (reading.Value is not { } rows)
         {
-            if (reading.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
+            if (reading.Refusal.Kind is RefusalKind.InstanceHoldsNoSuchEntity)
             {
                 return new MissingBulkSearchRun(MissingBulkSearchOutcome.NothingToSearch, [], selected.Count);
             }
 
-            return reading.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
-                ? MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead)
+            return reading.Refusal.Kind is RefusalKind.AnswerTooLargeToRead
+                ? MissingBulkSearchRun.NotStarted(RefusalKind.AnswerTooLargeToRead)
                 : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
@@ -172,14 +165,14 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
                 MissingBulkSearchOutcome.Unconfirmed, searched, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
-            // NoEntry comes from a scene's own row, and this command names only scenes the instance holds.
+            // NoEntry comes from a scene's own row, and this command names only scenes Whisparr
+            // holds.
             SceneSearchOutcome.Declined or SceneSearchOutcome.NoEntry
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
             _ => throw new UnreachableException(),
         };
     }
 
-    /// <summary>The one line a search over a selection of catalogue scenes reports.</summary>
     private static string SummaryOf(MissingBulkSearchRun run)
         => run.Outcome switch
         {
@@ -199,7 +192,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
             MissingBulkSearchOutcome.NotStarted
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
             MissingBulkSearchOutcome.NotReached
-                => "Nothing was searched. " + RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr),
+                => "Nothing was searched. " + RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr),
             MissingBulkSearchOutcome.Declined
                 => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
             _ => throw new UnreachableException(),

@@ -5,7 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// What the settings page says about each library path, and what it stores of the path a reader states.
 public sealed class FolderMappingRouteTests
 {
     // Where Whisparr reaches a library path that is under none of its root folders.
@@ -31,7 +30,7 @@ public sealed class FolderMappingRouteTests
     }
 
     // A library path Whisparr has nothing to do with is not a mistake. It asks for a path, or for a
-    // scan, only once a run needed it or a reader stated one.
+    // scan, only once a run needed it or the user stated one.
     [Theory]
     [InlineData(true, false, false, LibraryPathState.NotFoundInWhisparr)]
     [InlineData(true, true, false, LibraryPathState.NeedsPath)]
@@ -56,7 +55,7 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(scanned, line.PathsTried.Count > 0);
     }
 
-    // Both root folders have the file, so only a person can say which is meant.
+    // Both root folders have the file, so only the user can say which is meant.
     [Fact]
     public async Task ALibraryPathThatFitsTwoPathsAsksForOne()
     {
@@ -155,8 +154,8 @@ public sealed class FolderMappingRouteTests
             (library + "/", LibraryPathState.Found, Elsewhere), (line.Root, line.State, line.Mapping));
     }
 
-    // A refusal for a path that was taken out of Cove leaves the reader nothing to correct. A stated
-    // path is still stored, and its line is where the reader removes it.
+    // A refusal for a path that was taken out of Cove leaves the user nothing to correct. A stated
+    // path is still stored, and its line is where the user removes it.
     [Fact]
     public async Task AFolderNoLongerInTheLibraryHasALineOnlyWhereAPathIsStoredForIt()
     {
@@ -194,7 +193,7 @@ public sealed class FolderMappingRouteTests
         Assert.Empty(stored.OutboundRefusals);
     }
 
-    // A save that took the reader's word could not tell these from a path that works. The folder is
+    // A save that took the user's word could not tell these from a path that works. The folder is
     // there in each case, and a file of the same name and another length is a second library.
     [Theory]
     [InlineData(false)]

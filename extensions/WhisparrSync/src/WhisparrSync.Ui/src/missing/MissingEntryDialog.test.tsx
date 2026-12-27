@@ -28,7 +28,6 @@ test("offers a studio its three ways, the one that monitors nothing first", () =
   ]);
 });
 
-// Whisparr has the choice of new releases only for a studio alone.
 test("offers a performer no way for new releases only", () => {
   open(() => undefined, "performer");
 

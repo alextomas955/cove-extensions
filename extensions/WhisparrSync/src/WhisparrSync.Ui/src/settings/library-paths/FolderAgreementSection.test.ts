@@ -33,7 +33,6 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
   await press(page.user, screen.getByRole("button", { name: "Paths Cove tried (1)" }));
   expect(page.text()).toContain("/media/scene/clip.mp4");
 
-  // A mark beside the state's word, as every other status pill the product draws carries one.
   expect(
     page.promptFor("/media")?.querySelector("svg"),
     "the row's state pill says it with a tint and a word alone",

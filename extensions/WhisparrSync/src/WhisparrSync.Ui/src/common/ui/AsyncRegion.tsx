@@ -1,11 +1,10 @@
-/** What a read surface draws, chosen by the pure derivation beside it. An empty answer draws nothing. */
 import type { ReactNode } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { AsyncRegionState } from "./asyncRegionLogic";
 import { LOADING } from "./copy";
 
-// The spinner is hidden from assistive technology, so the region says in words that it is reading.
+// The spinner is hidden from a screen reader.
 const READING = (
   <div role="status" aria-live="polite" className="mt-8 flex justify-center">
     <Spinner />
@@ -16,16 +15,15 @@ const READING = (
 export function AsyncRegion({
   state,
   outageNotice,
-  // Defaulted here, not in the branch, so an omitted slot takes the spinner and an explicit null
-  // renders nothing. A coalesce in the branch would give a caller asking for nothing a spinner.
+  // Defaulted here, so an omitted slot takes the spinner and an explicit null renders nothing.
   reading = READING,
   content,
   failed,
 }: Readonly<{
   state: AsyncRegionState;
-  /** Rendered above kept content when a read failed behind it. */
+  /** Drawn above kept content when a later read failed. */
   outageNotice?: ReactNode;
-  /** Omit for the spinner; pass `null` for a surface that must draw nothing while it reads. */
+  /** Pass `null` for a surface that must draw nothing while it reads. */
   reading?: ReactNode;
   content: ReactNode;
   failed: ReactNode;

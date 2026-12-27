@@ -1,4 +1,3 @@
-/** The sentences of the monitor control and of a selection of studios or performers. */
 import type { MonitorScope, WhisparrEntityKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
@@ -11,7 +10,6 @@ import {
 
 export const UNMONITOR_KEEPS_MONITORED_SCENES = "Scenes already monitored can still download.";
 
-/** The entity control's own name while Whisparr does not have the entity. */
 export const WHISPARR_NOT_MONITORED = `Whisparr: ${STATE_NOT_ADDED}`;
 
 export const WHISPARR_IN_WHISPARR_NOT_MONITORED = `Whisparr: ${STATE_UNMONITORED}`;
@@ -24,7 +22,7 @@ export const WHISPARR_NOT_CONNECTED = "Whisparr: Not connected";
 
 export const WHISPARR_NO_USABLE_ID = `Whisparr: ${MARKER_NOT_LINKED}`;
 
-/** The label on the row that names a studio's scope, for an account that cannot change it. */
+/** For an account that cannot change it. */
 export const MONITOR_SCOPE_FACT = "Scope";
 
 export const MONITOR_SCOPE_VALUE: Record<MonitorScope, string> = {
@@ -32,7 +30,7 @@ export const MONITOR_SCOPE_VALUE: Record<MonitorScope, string> = {
   allScenes: "All scenes",
 };
 
-/** Each monitor scope as it reads after "Monitored". */
+/** As it reads after "Monitored". */
 const SCOPE_NAME: Record<MonitorScope, string> = {
   futureScenes: "new releases",
   allScenes: "all scenes",

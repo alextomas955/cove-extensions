@@ -7,7 +7,6 @@ namespace WhisparrSync.Tests.TestSupport;
 internal sealed record KnownScene(
     string ForeignId, string Title, string Date, string? StudioId, IReadOnlyList<string> PerformerIds);
 
-// Scenes, their files, and the metadata this instance adds them from.
 internal sealed partial class WhisparrDouble
 {
     private readonly Dictionary<string, KnownScene> _known = new(StringComparer.Ordinal);
@@ -16,15 +15,15 @@ internal sealed partial class WhisparrDouble
 
     public List<JsonObject> SceneFiles { get; } = [];
 
-    /// <summary>Names a scene in the metadata this instance adds from.</summary>
+    /// <summary>Names a scene in the metadata Whisparr adds from.</summary>
     public KnownScene Knows(
         string foreignId, string? studioId = null, IReadOnlyList<string>? performerIds = null,
         string title = "Example Scene", string date = "2020-01-01")
         => _known[foreignId] = new KnownScene(foreignId, title, date, studioId, performerIds ?? []);
 
     /// <summary>
-    /// Adds the scene to this instance, as an earlier add would have. What it names and this instance
-    /// does not hold comes with it: the studio unmonitored, and each performer unmonitored and hidden.
+    /// Adds the scene to Whisparr, as an earlier add would have. What it names and Whisparr does
+    /// not hold comes with it: the studio unmonitored, and each performer unmonitored and hidden.
     /// </summary>
     public JsonObject Holds(KnownScene scene, bool monitored = true, string rootFolder = RootFolder)
     {
@@ -56,10 +55,8 @@ internal sealed partial class WhisparrDouble
         return row;
     }
 
-    /// <summary>The row of a scene this instance holds.</summary>
     public JsonObject SceneRow(string foreignId) => Scenes.Single(row => Text(row, "foreignId") == foreignId);
 
-    /// <summary>Records a file against a held scene in place of the one it had, as an import would.</summary>
     public JsonObject HoldsFile(JsonObject scene, string path, long size)
     {
         var folder = Text(scene, "path") + "/";

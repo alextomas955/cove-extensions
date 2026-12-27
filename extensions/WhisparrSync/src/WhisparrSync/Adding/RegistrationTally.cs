@@ -9,27 +9,24 @@ internal enum SceneRegistration
 
     AlreadyHeld,
 
-    // A scene the instance already held, moved to the folder the library run built for it. An
-    // "Add my scenes" run never answers this.
+    // A scene Whisparr already held, moved to the folder the library sync built for it.
     Moved,
 
-    // On the instance's exclusion list, so it was sent no request that would take it off.
+    // On Whisparr's exclusion list, so no request was sent that would take it off.
     Excluded,
 
-    // The instance holds no row for it and the run was not to add one, so nothing was sent.
+    // Whisparr holds no row for it and the run was not to add one.
     NotHeld,
 
-    // The instance holds no row for it, and the run could compose no add for it, so nothing was sent.
+    // Whisparr holds no row for it, and the run could compose no add for it.
     NotAdded,
 
     Refused,
 
-    // No readable answer says whether the instance took it. Also a scene that was sent no add, because
-    // the read that says whether it is excluded had no readable answer.
+    // No readable answer says whether Whisparr took it, or whether it is excluded.
     Unanswered,
 }
 
-// How the offers of one run ended.
 internal sealed class RegistrationTally
 {
     private readonly int[] _counts = new int[Enum.GetValues<SceneRegistration>().Length];
@@ -58,8 +55,7 @@ internal sealed class RegistrationTally
         return sum;
     }
 
-    // A scene Whisparr already had is skipped, because nothing changed. A moved one succeeded, because the
-    // run did change something.
+    // A scene Whisparr already had is skipped, because nothing changed.
     internal static JobUnitOutcome UnitOutcomeOf(SceneRegistration registration)
         => registration switch
         {

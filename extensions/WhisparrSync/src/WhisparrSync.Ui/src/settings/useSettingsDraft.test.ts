@@ -29,14 +29,12 @@ import { useRegistration } from "./webhook/useRegistration";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";
 import { useSyncLibrary } from "./syncing/useSyncLibrary";
 
-// A save that stored everything it sent.
 const SAVED = { kind: "answered", answer: { qualityProfileRefused: false } };
 
 beforeEach(() => {
   onRoute("POST", "connection/test", CONNECTED);
 });
 
-// The draft over the settings read, as the page composes them once that read has answered.
 function useDraft(): ReturnType<typeof useSettingsDraft> {
   return useSettingsDraft(useQuery(whisparrSyncGetSettingsOptions()).data ?? STORED_SETTINGS);
 }
@@ -53,7 +51,6 @@ async function mount(client = createTestQueryClient()) {
   return hook;
 }
 
-// The page's other sections, mounted beside the draft so a re-read shows as a request they send.
 async function mountWithSections() {
   onRoute("GET", "settings", STORED_SETTINGS);
   onRoute("GET", "callback/status", callbackView());
@@ -78,10 +75,8 @@ async function mountWithSections() {
   return { hook, client };
 }
 
-// The stored test is followed by a new setup reading, which records the callback registration it
-// finds on the instance, so the sections holding an answer from before it have to read again.
-// Without it the webhook section goes on reporting a registration the instance no longer holds
-// until a reload.
+// The stored test is followed by a new setup reading, which records the webhook it finds in
+// Whisparr, so an answer from before it is out of date.
 test("a test of the stored connection makes the page's sections read again", async () => {
   const { hook } = await mountWithSections();
 
@@ -119,8 +114,7 @@ test("a test of the stored connection makes the sections read again after an edi
   expect(hook.result.current.draft.testPress.kind).toBe("atRest");
 });
 
-// A test of an address typed into the form reached an instance the user may only be considering,
-// and records nothing against the stored connection the sections read under.
+// A test of a typed address records nothing against the stored connection.
 test("a test of a typed address makes no section read again", async () => {
   const { hook, client } = await mountWithSections();
 
@@ -181,9 +175,8 @@ test("a save that writes the connection makes the sections read again, and one t
   await waitFor(() => {
     expect(callsTo("GET", "callback/status")).toHaveLength(2);
   });
-  // The saved answer is what is stored, so it is not read a second time.
   expect(callsTo("GET", "settings")).toHaveLength(1);
-  // Described the previous instance, so the entity page reads it again on its next visit.
+  // Read from the Whisparr before this one.
   expect(client.getQueryState(entityKey)?.isInvalidated).toBe(true);
 });
 
@@ -209,7 +202,7 @@ test("a save of the web address makes the answers that hold links to Whisparr re
 type Sections = Awaited<ReturnType<typeof mountWithSections>>["hook"]["result"]["current"];
 
 // The server drops its held setup reading once each of these routes has answered, whatever it
-// answered, so the surfaces that read the setup have to read it again.
+// answered.
 test.each<[string, string, () => void, (sections: Sections) => void]>([
   [
     "a settings save",
@@ -557,7 +550,6 @@ test("discarding returns every member of the draft to what is stored", async () 
   expect(hook.result.current.draft).toEqual(draftFor(STORED_SETTINGS));
 });
 
-// The bar reports a save until something is unsaved again, and it cannot report both at once.
 test.each([
   [
     "the address",

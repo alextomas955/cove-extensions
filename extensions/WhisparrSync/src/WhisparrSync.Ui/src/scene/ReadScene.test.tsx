@@ -8,6 +8,7 @@ import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   jobStatus,
+  refusal,
   sceneActionResult,
   setupFailing,
   setupIncomplete,
@@ -74,7 +75,7 @@ test("a profile read that established nothing keeps the named fact and says so",
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
-// A run is followed until it ends, also after the test that started it.
+// A run is still followed after the test that started it.
 async function endLinkRun(): Promise<void> {
   onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   expect(await screen.findByText(LINK_RESULT, {}, RUN_BUDGET)).toBeTruthy();
@@ -200,7 +201,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
 
 test("a refused verb is stated beneath the controls, which can be pressed again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", sceneActionResult({ refusal: "instanceRefused" }));
+  onRoute("POST", "scene/1/exclude", sceneActionResult({ refusal: refusal("instanceRefused") }));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));

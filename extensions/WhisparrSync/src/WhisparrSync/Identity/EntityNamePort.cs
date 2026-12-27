@@ -6,21 +6,9 @@ namespace WhisparrSync.Identity;
 
 internal sealed record EntityName(string Name, IReadOnlyList<string> Aliases);
 
-// Binds the base DbContext rather than the host's own context type: this extension compiles against
-// the host's entity assembly but not against the assembly that type lives in, and the host
-// registers its context resolvable as the base type.
 internal sealed class EntityNamePort(DbContext db)
 {
-    /// <summary>
-    /// What the library calls the <paramref name="kind"/> entity <paramref name="coveId"/> names, or
-    /// null where it holds no such entity.
-    /// </summary>
-    /// <remarks>
-    /// One query narrowed on the entity's own key. Nothing here grows with the library.
-    /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="kind"/> is not a kind this product expresses.
-    /// </exception>
+    /// <summary>Null where the library holds no such entity.</summary>
     public async Task<EntityName?> ReadNameAsync(
         WhisparrEntityKind kind, int coveId, CancellationToken ct)
         => kind switch
@@ -41,4 +29,12 @@ internal sealed class EntityNamePort(DbContext db)
                 .ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
+
+    /// <summary>Null where the library holds no title for the scene, or no such scene.</summary>
+    public Task<string?> ReadSceneTitleAsync(int coveId, CancellationToken ct)
+        => db.Set<Video>()
+            .AsNoTracking()
+            .Where(video => video.Id == coveId)
+            .Select(video => video.Title)
+            .FirstOrDefaultAsync(ct);
 }

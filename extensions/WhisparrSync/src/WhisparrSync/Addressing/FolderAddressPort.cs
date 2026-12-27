@@ -5,38 +5,35 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>How one folder is spelled on the connected instance, or why it is not.</summary>
-/// <remarks>
-/// Exactly one of InstancePath and Refusal is non-null. CoveRoot is blank where the folder sits
-/// under no library root, and is carried either way so a run can report one line per root.
-/// </remarks>
+/// <summary>
+/// How one folder is spelled in Whisparr, or why it is not. <c>CoveRoot</c> is carried either way,
+/// so a run can report one line per root, and is blank where the folder is under no library root.
+/// </summary>
 internal sealed record AddressedFolder(
     string? InstancePath,
     FolderAgreementRefusal? Refusal,
     string CoveRoot,
     IReadOnlyList<string> Tried)
 {
-    /// <inheritdoc cref="FolderAgreementReading.Unanswered"/>
     public bool Unanswered { get; init; }
 
     /// <summary>
-    /// The library path the folder is in, as the instance spells it. Null where the folder has no
-    /// path on the instance.
+    /// The library path the folder is in, as Whisparr spells it. Null where the folder has no path
+    /// in Whisparr.
     /// </summary>
     public string? LibraryPath { get; init; }
 }
 
-// One line per library root, named once however many folders sit under it.
 internal sealed record FolderAddressRefusal(
     string CoveRoot, FolderAgreementRefusal Refusal, IReadOnlyList<string> Tried);
 
-/// <summary>Turns a folder the library names into the path the instance can open.</summary>
+/// <summary>Turns a folder the library names into the path Whisparr can open.</summary>
 /// <remarks>
-/// One sample file and one set of probes per library root, reused by every folder under it, so a
-/// run's cost grows with the root count and not with the folder count.
+/// One sample file and one set of probes per library root serve every folder under it, so the cost
+/// grows with the roots and not with the folders.
 /// <para>
-/// A folder that cannot be addressed is refused, never guessed at. An instance handed the library's
-/// own spelling answers an empty listing, and the run then reports a clean zero.
+/// A folder with no known path is refused, never guessed at. Whisparr answers an empty listing for
+/// a path it cannot open, and the run would then report that there was nothing to do.
 /// </para>
 /// </remarks>
 internal sealed class FolderAddressPort(
@@ -51,13 +48,11 @@ internal sealed class FolderAddressPort(
 
     private WhisparrSyncOptions? _stored;
 
-    /// <summary><paramref name="folder"/> as <paramref name="instance"/> spells it.</summary>
     public async Task<AddressedFolder> AddressAsync(
         WhisparrInstance instance, string folder, CancellationToken ct)
     {
-        // The most specific root: the tail is taken below it, so a shallower one gives a tail
-        // carrying segments an instance root already holds, and the rebuilt candidate then names a
-        // path neither system has.
+        // The most specific root. A tail below a shallower one can repeat folders a Whisparr root
+        // already holds.
         if (PathText.MostSpecificRoot(folder, libraryRoots.Read()) is not { } coveRoot)
         {
             return new AddressedFolder(
@@ -80,14 +75,12 @@ internal sealed class FolderAddressPort(
     }
 
     /// <summary>
-    /// What <paramref name="coveRoot"/> itself comes to under <paramref name="supplied"/>, asking the
-    /// instance rather than anything stored.
+    /// What <paramref name="coveRoot"/> comes to under <paramref name="supplied"/>, by the same
+    /// probe a run uses, so a run never refuses a path that was accepted here.
     /// </summary>
     /// <remarks>
-    /// The same probe and verdict a run takes, so a path accepted here cannot be one a run then
-    /// refuses. A reading that resolved is held for <paramref name="coveRoot"/> at once, so a saved
-    /// mapping is in force on the next run rather than after the previous reading expires. One that
-    /// did not resolve is not held.
+    /// A reading that resolved is held at once, so a saved mapping is in force on the next run. One
+    /// that did not resolve is not held.
     /// </remarks>
     public async Task<AddressedFolder> ProbeSuppliedRootAsync(
         WhisparrInstance instance, string coveRoot, string supplied, CancellationToken ct)
@@ -96,8 +89,7 @@ internal sealed class FolderAddressPort(
 
         if (reading.InstanceRoot is not null)
         {
-            // Held under the spelling the probe answered to, not the one that was typed: that is
-            // what the caller stores and what the next run reads.
+            // Held under the spelling the probe answered to, because the caller stores that one.
             cache.Hold(instance, coveRoot, reading.InstanceRoot, reading);
         }
 
@@ -105,14 +97,9 @@ internal sealed class FolderAddressPort(
     }
 
     /// <summary>
-    /// What instance root <paramref name="coveRoot"/> itself agrees with on
-    /// <paramref name="instance"/>.
+    /// <see cref="AddressedFolder.InstancePath"/> carries Whisparr's own root, not a folder beneath
+    /// it.
     /// </summary>
-    /// <remarks>
-    /// Uses the same held reading every folder under that root is addressed through.
-    /// <see cref="AddressedFolder.InstancePath"/> carries the instance's own root, not a folder
-    /// beneath it.
-    /// </remarks>
     public async Task<AddressedFolder> AgreedRootAsync(
         WhisparrInstance instance, string coveRoot, CancellationToken ct)
     {
@@ -124,12 +111,11 @@ internal sealed class FolderAddressPort(
                 ?? await EstablishAsync(instance, coveRoot, stated, ct).ConfigureAwait(false));
     }
 
-    /// <summary>What each of <paramref name="coveRoots"/> agrees with, in the same order.</summary>
-    /// <remarks>
-    /// Once a request gets no answer, the instance is asked nothing more: each further root would
-    /// wait out the same timeout. The roots left over read as not answered, and that is not held, so
-    /// the next reader asks about them.
-    /// </remarks>
+    /// <summary>
+    /// In the order given. Once a request gets no answer, Whisparr is asked nothing more, because
+    /// each further root would wait out the same timeout. The roots left over read as not answered,
+    /// and that is not held.
+    /// </summary>
     public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
         WhisparrInstance instance, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
@@ -158,8 +144,8 @@ internal sealed class FolderAddressPort(
             Unanswered = reading.Unanswered,
         };
 
-    // Read before the cache is asked, not inside the establishing path: a held reading taken under a
-    // path that has since been withdrawn or changed must lose to the store.
+    // Read before the cache is asked, so that a reading held under a path the user has since
+    // changed or removed is not used.
     private async Task<string?> StatedForAsync(string coveRoot, CancellationToken ct)
         => OutboundRefusalProjector.MappingFor(
             (await StoredAsync(ct).ConfigureAwait(false)).InstanceSettings.OutboundMappings,
@@ -170,20 +156,18 @@ internal sealed class FolderAddressPort(
     {
         var reading = await ReadAgreementAsync(instance, coveRoot, stated, ct).ConfigureAwait(false);
 
-        // Held whether it agreed or not, so a root the instance cannot see is asked about at the
-        // refusal rate rather than once per folder under it.
+        // Held whether it agreed or not, or a root Whisparr cannot see would be asked about once
+        // per folder.
         cache.Hold(instance, coveRoot, stated, reading);
         return reading;
     }
 
-    // A load reads and deserialises the host store's blob every time. The port is scoped and a
-    // run's folder loop is one sequential pass through one instance, so memoising costs one read
-    // per run rather than one per folder.
+    // A load deserialises the whole stored blob, so one run reads it once and not once per folder.
     private async Task<WhisparrSyncOptions> StoredAsync(CancellationToken ct)
         => _stored ??= await options.LoadAsync(ct).ConfigureAwait(false);
 
-    // Under a supplied mapping the instance's declared roots are not read: that outbound request
-    // has no part in a root an operator has settled.
+    // Whisparr's root folders are not read where the user entered a path, because they are not used
+    // then.
     private async Task<FolderAgreementReading> ReadAgreementAsync(
         WhisparrInstance instance, string coveRoot, string? mapping, CancellationToken ct)
     {
@@ -229,8 +213,7 @@ internal sealed class FolderAddressPort(
         return FolderAgreement.Resolve(sample.Path, coveRoot, probed, sample.Size);
     }
 
-    // Found is null where the instance could not be read. The instance answers an empty listing for
-    // a path it cannot open rather than failing, which makes the question a definite yes or no.
+    // Found is null where Whisparr could not be read.
     private static async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         WhisparrInstance instance, string candidate, CancellationToken ct)
     {

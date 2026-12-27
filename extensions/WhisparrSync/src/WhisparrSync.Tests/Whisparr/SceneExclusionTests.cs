@@ -5,8 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The scenes Whisparr was told not to acquire. A page reads the whole list, because Whisparr narrows it
-// by one identifier at most. An action on one scene asks for that scene.
 public sealed class SceneExclusionTests
 {
     [Fact]
@@ -17,15 +15,15 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/remove-exclusion");
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal(
             ["GET /api/v5/exclusions?stashId=" + ExampleLibrary.OwnedScene, $"DELETE /api/v5/exclusions/{row}"],
             host.Whisparr.Requests.Where(sent => sent.Route.StartsWith("exclusions", StringComparison.Ordinal))
                 .Select(sent => $"{sent.Method} {sent.Address.PathAndQuery}"));
     }
 
-    // Whisparr writes the first two itself for a scene older than the date its studio or performer is
-    // monitored from. The others are a person's choice, and an add would undo it.
+    // Whisparr writes the first two itself for a scene older than the date its studio or performer
+    // is monitored from. The others are the user's choice, and an add would undo it.
     [Theory]
     [InlineData("studioAfterDate", true)]
     [InlineData("performerAfterDate", true)]
@@ -55,7 +53,7 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.DoesNotContain(host.Whisparr.Writes, AddsAScene);
     }
 

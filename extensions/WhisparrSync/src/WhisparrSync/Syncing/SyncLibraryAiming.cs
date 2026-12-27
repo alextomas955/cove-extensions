@@ -10,16 +10,17 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>What one sync acts on: the Whisparr, the values of an add, and the order of the walk.</summary>
-/// <remarks><c>RootOrder</c> holds Cove's library paths, those Whisparr reaches first.</remarks>
+/// <summary>
+/// What one sync acts on. <c>RootOrder</c> holds Cove's library paths, those Whisparr reaches
+/// first.
+/// </summary>
 internal sealed record SyncLibraryAim(
     LinkTarget Target, AddDefaults RunWide, bool AlsoMonitor, IReadOnlyList<string> RootOrder);
 
-/// <summary>Reads what a sync needs before its first scene.</summary>
-/// <remarks>
-/// Read when the job starts, because a person can change each of these while it is queued. A sync that
-/// lacks one of them offers no scene, so it fails with the reason.
-/// </remarks>
+/// <summary>
+/// Reads what a sync needs before its first scene, when the job starts, because the user can change
+/// each of these while it is queued. A sync that lacks one of them fails with the reason.
+/// </summary>
 internal sealed class SyncLibraryAiming(
     WhisparrTargets targets, LinkAiming linking, FolderAddressPort addressing)
 {
@@ -28,7 +29,7 @@ internal sealed class SyncLibraryAiming(
     {
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } whisparr)
         {
-            throw RunReport.NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+            throw RunReport.NothingAdded(RefusalKind.NotConfigured, progress);
         }
 
         if (whisparr.Source is not { } source)

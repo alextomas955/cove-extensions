@@ -10,9 +10,8 @@ public sealed class CredentialStorageTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // The pair an outbound request is built from. Held in one row so a reader cannot take the
-    // address from one store and the key from another and observe one from either side of a save
-    // that moved both: that pairing would post the new key to the instance the old address named.
+    // Both are in one row, so a read during a save cannot pair the new key with the old address and
+    // send the key there.
     [Fact]
     public async Task AWriteStoresTheAddressBesideTheKey()
     {
@@ -23,8 +22,8 @@ public sealed class CredentialStorageTests
         Assert.Equal(("http://b:6969", "key-b"), await host.StoredConnectionAsync());
     }
 
-    // An append would leave two keys for one instance with nothing to say which is current. The row
-    // is keyed on a fixed name, so the key's value never decides how many rows exist.
+    // Two rows would leave two keys with nothing to say which is current. The row has a fixed name,
+    // so there is only one.
     [Theory]
     [InlineData("first-key", "second-key")]
     [InlineData("same-key", "same-key")]
@@ -58,8 +57,8 @@ public sealed class CredentialStorageTests
         Assert.Null(await host.StoredConnectionAsync());
     }
 
-    // The name is persisted data. Changing it leaves every existing install's key stored under a
-    // name nothing looks up.
+    // The name is persisted data. Changing it leaves every stored key under a name nothing looks
+    // up.
     [Fact]
     public async Task TheRowIsStoredUnderTheNameTheColumnHolds()
     {
@@ -71,8 +70,7 @@ public sealed class CredentialStorageTests
         Assert.Equal("connection", (await db.Set<WhisparrCredentialEntity>().SingleAsync(Ct)).Name);
     }
 
-    // The table can outlive its receipt; a restored database carries the table with no receipt at
-    // all. A second application must not fail.
+    // A restored database can carry the table without the record that the migration ran.
     [Fact]
     public async Task TheMigrationIsCreateIfAbsent()
     {

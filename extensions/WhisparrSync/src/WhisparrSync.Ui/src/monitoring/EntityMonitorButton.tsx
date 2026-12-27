@@ -1,8 +1,7 @@
 /**
- * The Whisparr control in a detail page's own action row, and the menu it opens.
+ * The Whisparr control in a detail page's action row, and the menu it opens.
  *
- * The host spreads its slot context as top-level props. Only the Cove id is read; the identifier
- * Whisparr is given is re-resolved on the server.
+ * Cove spreads its slot context as top-level props.
  */
 import { useRef, useState } from "react";
 import type { Performer, Studio } from "@cove/host/api/types";
@@ -54,9 +53,7 @@ function EntityMonitorControl({
     route: MonitorActionRoute;
     message: string;
   } | null>(null);
-  // The notice a press or an Escape away from it took off the screen. A later sentence, such as the
-  // end of the job behind it, shows again. The job is still followed, so the entity is read again
-  // when it ends.
+  // The notice the user dismissed. A later sentence, such as the end of the job, shows again.
   const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -68,8 +65,7 @@ function EntityMonitorControl({
   // The action or the read that follows it, so no second gesture starts before the first settles.
   const inFlight =
     monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
-  // A failed read still opens, so the reason is stated on screen rather than only in a hover title
-  // that a touch reader never sees.
+  // A failed read still opens, because a hover title does not reach a touch user.
   let menu: MonitorMenu | null = null;
   if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
   else if (readFailed) menu = readFailedMenu(kind, monitoring.readRefused);
@@ -82,7 +78,6 @@ function EntityMonitorControl({
   });
   const outcome = latest === null || latest.sentence === dismissedSentence ? null : latest;
 
-  // One representation of "the menu is on screen", so the outcome's two homes cannot both render.
   const openMenu = open ? menu : null;
 
   const act = (route: MonitorActionRoute, id: MonitorActionId) => {

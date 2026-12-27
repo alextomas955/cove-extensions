@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// One request of each kind, as it reaches Whisparr. A body that names the wrong id member is answered
-// as created and does nothing, so an answer does not show that the right request was sent.
+// A body that names the wrong id member is answered as created and does nothing, so an answer does
+// not show that the right request was sent.
 public sealed class WhisparrInstanceRequestTests
 {
     // Whisparr accepts stashIds and foreignId here too, and ignores both: it answers every scene it has.
@@ -39,7 +39,7 @@ public sealed class WhisparrInstanceRequestTests
 
         var view = await host.PostAsync<EntityMonitoringView>("entity/performer/1/monitor", new { scope = "allScenes" });
 
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(RefusalKind.InstanceRefused, view.Refusal.Kind);
     }
 
     // Without the slash at its end Whisparr reads the folder as a part of a name, and lists its parent.

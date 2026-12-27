@@ -9,7 +9,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// The job that links what Whisparr has just downloaded into the library, for a reader who has Renamer.
 // Each download comes in through the webhook, and the worker starts the job.
 public sealed class DownloadLinkRunTests
 {
@@ -203,8 +202,8 @@ public sealed class DownloadLinkRunTests
         Assert.Equal([PathOf(host, "scene000")], Scanned(host, 0));
     }
 
-    // Cove runs no part of a job that is cancelled before it starts, so another takes its downloads. One
-    // that a reader stops while it runs is not started again.
+    // Cove runs no part of a job that is cancelled before it starts, so another takes its
+    // downloads. One that the user stops while it runs is not started again.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -403,7 +402,6 @@ public sealed class DownloadLinkRunTests
         return delivery;
     }
 
-    // Every path Whisparr was asked to take a file from.
     private static IEnumerable<string> Attached(WhisparrSyncHost host)
         => host.Whisparr.Requests
             .Where(sent => sent.Is(HttpMethod.Post, "command"))
@@ -416,7 +414,6 @@ public sealed class DownloadLinkRunTests
             .Select(file => host.LibraryFolder + file["path"]!.GetValue<string>()[Root.Length..])
             .Order(StringComparer.Ordinal);
 
-    // The scenes of the downloads, in the order they arrived.
     private static async Task<IEnumerable<int>> ScenesAsync(WhisparrSyncHost host)
         => (await host.FilesAsync()).Where(file => file.VideoId is not null).Select(file => file.VideoId!.Value).Order();
 
