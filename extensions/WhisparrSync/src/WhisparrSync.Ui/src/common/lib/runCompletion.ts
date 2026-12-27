@@ -26,7 +26,7 @@ const STOPPED: Record<BulkJobState, boolean> = {
   cancelled: true,
 };
 
-export function runHasStopped(state: BulkJobState): boolean {
+function runHasStopped(state: BulkJobState): boolean {
   return STOPPED[state];
 }
 
