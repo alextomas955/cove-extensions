@@ -9,14 +9,15 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useRef, useState } from "react";
 
+import { HELPER_CLASS, INPUT_CLASS, TextInput } from "@cove-extensions/ui-shared";
+
 import {
   availableOptions,
   listEditors,
   nextActiveIndex,
   suggestionOptions,
   type ValueOption,
-} from "./primitivesLogic";
-import { HELPER_CLASS, INPUT_CLASS, TextInput } from "./fields";
+} from "../lib/primitivesLogic";
 
 /**
  * Selectable chip styling. Host-compiled classes only - no arbitrary `[…]` values, because the

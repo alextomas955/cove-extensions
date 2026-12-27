@@ -22,15 +22,17 @@ import {
   SectionCard,
   GroupCard,
   Badge,
-  Chip,
   ExampleSelect,
-  SeparatorChips,
+  type ExampleOption,
+} from "@cove-extensions/ui-shared";
+import type { ValueOption } from "../common/lib/primitivesLogic";
+import {
+  Chip,
   ChipMultiSelect,
   OrderedPickToAdd,
-  type ExampleOption,
+  SeparatorChips,
   type SeparatorOption,
-  type ValueOption,
-} from "@cove-extensions/ui-shared";
+} from "../common/ui/chips";
 import { EntitySelectField } from "./EntitySelectField";
 import { templateUsesToken } from "./templateLogic";
 import { TOKENS } from "./tokens";

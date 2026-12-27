@@ -21,14 +21,13 @@ import {
   NumberInput,
   Select,
   Toggle,
-  TagListInput,
   CollapsibleSection,
   SectionCard,
-  ObjectArrayEditor,
-  SegmentedReplace,
   ExampleSelect,
   type ExampleOption,
 } from "@cove-extensions/ui-shared";
+import { SegmentedReplace, TagListInput } from "../common/ui/chips";
+import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { EntitySelectField } from "./EntitySelectField";
 import { PathPatternFields } from "./PathPatternFields";
 import { BARE_TOKENS } from "./templateLogic";

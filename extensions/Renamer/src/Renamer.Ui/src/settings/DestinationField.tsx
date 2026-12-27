@@ -5,8 +5,9 @@
  */
 import type { Ref } from "react";
 
-import { Field, Select, TextInput, PathShapeHint, StatusText } from "@cove-extensions/ui-shared";
+import { Field, Select, TextInput, StatusText } from "@cove-extensions/ui-shared";
 
+import { PathShapeHint } from "../common/ui/pathHints";
 import { TemplateAdvisories } from "./templateAdvisories";
 
 import {

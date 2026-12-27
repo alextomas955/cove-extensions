@@ -8,8 +8,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
-import { StatusText } from "./feedback";
-import { Button, VALUE_MONO_CLASS } from "./fields";
+import { Button, StatusText, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 /** The row keys {@link ObjectArrayEditor} is using, and the list they were minted for. */
 interface RowIdentity {

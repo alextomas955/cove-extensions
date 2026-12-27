@@ -143,6 +143,7 @@ requests.
 - `settings/dry-run/` is the **Dry run** dialog. A new status without a badge there fails the build.
 - `rename-action/` is **Rename selected**: it previews, asks, then starts the job.
 - `common/lib/` has the extension's ID and the setup of the generated API client.
+- `common/ui/` has the chip controls and the list editors that the settings sections use.
 
 ## Safety invariants
 

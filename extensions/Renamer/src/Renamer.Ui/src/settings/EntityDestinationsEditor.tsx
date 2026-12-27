@@ -1,4 +1,4 @@
-import { KeyValueMapEditor } from "@cove-extensions/ui-shared";
+import { KeyValueMapEditor } from "../common/ui/collectionEditors";
 import { EntitySelectField } from "./EntitySelectField";
 import { DestinationField } from "./DestinationField";
 import { NO_DESTINATION, type Destination, type LibraryPathsState } from "./options";

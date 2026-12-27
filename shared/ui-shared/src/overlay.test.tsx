@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { act, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { TagListInput } from "./chips";
 import { presentOverlay, useOverlayKeys } from "./overlay";
 
 afterEach(cleanup);
@@ -452,20 +451,22 @@ test("Escape closes again as soon as the panel is re-enabled", async () => {
   view.unmount();
 });
 
-// A dialog holding a control with an Escape of its own. `TagListInput` is the one in this package:
-// Escape there puts its suggestion list away without closing anything around it.
-function PanelWithCombobox(props: Readonly<{ onClose: () => void }>) {
+// A dialog holding a control with an Escape of its own.
+function PanelWithHint(props: Readonly<{ onClose: () => void }>) {
   const ref = useRef<HTMLDivElement>(null);
-  const [values, setValues] = useState<string[]>([]);
+  const [hintShown, setHintShown] = useState(true);
   useOverlayKeys(ref, { nav: "dialog", onClose: props.onClose, closeOnOutsideClick: false });
   return (
     <div ref={ref}>
-      <TagListInput
-        values={values}
-        onChange={setValues}
-        suggestions={["title", "studio"]}
-        ariaLabel="Tokens"
+      <input
+        aria-label="Name"
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !hintShown) return;
+          e.preventDefault();
+          setHintShown(false);
+        }}
       />
+      {hintShown ? <p>Hint</p> : null}
     </div>
   );
 }
@@ -473,15 +474,12 @@ function PanelWithCombobox(props: Readonly<{ onClose: () => void }>) {
 test("an Escape a control inside the dialog handled does not also close the dialog", async () => {
   const user = userEvent.setup();
   const onClose = vi.fn();
-  render(<PanelWithCombobox onClose={onClose} />);
-
-  await user.type(screen.getByRole("combobox", { name: "Tokens" }), "ti");
-  expect(screen.getAllByRole("option")).toHaveLength(1);
+  render(<PanelWithHint onClose={onClose} />);
 
   await user.keyboard("{Escape}");
 
-  expect(screen.queryAllByRole("option"), "the list did not take the Escape").toEqual([]);
-  expect(onClose, "one Escape both closed the list and closed the dialog").not.toHaveBeenCalled();
+  expect(screen.queryByText("Hint"), "the control did not take the Escape").toBeNull();
+  expect(onClose, "one Escape both hid the hint and closed the dialog").not.toHaveBeenCalled();
 
   // With nothing left inside to handle it, the next Escape is the dialog's. Without this the
   // assertion above would also hold for a dialog that stopped closing on Escape altogether.

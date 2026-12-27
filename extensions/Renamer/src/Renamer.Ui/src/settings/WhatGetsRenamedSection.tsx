@@ -1,6 +1,7 @@
 import type { SetOption } from "./useRenamerOptions";
 import { type RenamerOptions } from "./options";
-import { Toggle, TagListInput, SectionCard } from "@cove-extensions/ui-shared";
+import { Toggle, SectionCard } from "@cove-extensions/ui-shared";
+import { TagListInput } from "../common/ui/chips";
 import { BARE_TOKENS } from "./templateLogic";
 import { TokenAdvisory } from "./templateAdvisories";
 

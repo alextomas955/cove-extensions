@@ -1,9 +1,7 @@
-/**
- * Pure logic the primitive components render on top of. Imports neither React nor the DOM, so it
- * stays testable with no environment.
- */
+/** Pure logic that the controls in `common/ui` render on top of. */
+
 /** The outcome of validating a rule pattern. */
-export interface RegexValidity {
+interface RegexValidity {
   valid: boolean;
   /** Present only when invalid: the thrown construction message. */
   message?: string;
@@ -161,15 +159,4 @@ export function nextActiveIndex(current: number, count: number, direction: 1 | -
   if (count <= 0) return -1;
   if (current < 0 || current >= count) return direction === 1 ? 0 : count - 1;
   return (current + direction + count) % count;
-}
-
-/**
- * What a number field puts in its `value`. A field whose zero means "unset" says so with
- * `blankWhenZero`, and renders blank for it so a placeholder can name what the absence means; every
- * other field shows its zero. A non-number is always blank - the field would otherwise render `NaN`.
- */
-export function numberInputValue(value: number, blankWhenZero?: boolean): number | "" {
-  if (Number.isNaN(value)) return "";
-  if (blankWhenZero === true && value === 0) return "";
-  return value;
 }

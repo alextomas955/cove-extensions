@@ -2,8 +2,7 @@
  * Always-visible token reference. A chip inserts its token at the caret of the last-focused template
  * input, and is tinted when either template already uses it.
  */
-import { Chip } from "@cove-extensions/ui-shared";
-
+import { Chip } from "../common/ui/chips";
 import { templateUsesToken } from "./templateLogic";
 import { TOKENS, type TokenEntry } from "./tokens";
 

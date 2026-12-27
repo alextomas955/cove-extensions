@@ -21,8 +21,6 @@
 import type { ReactNode } from "react";
 import { useId } from "react";
 
-import { numberInputValue } from "./primitivesLogic";
-
 /** Exported so an embedded host control can take the same string and match every input here. */
 export const INPUT_CLASS =
   "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none";
@@ -183,6 +181,17 @@ export function TextInput({
       className={mono ? `${INPUT_CLASS} font-mono` : INPUT_CLASS}
     />
   );
+}
+
+/**
+ * What a number field puts in its `value`. A field whose zero means "unset" says so with
+ * `blankWhenZero`, and renders blank for it so a placeholder can name what the absence means; every
+ * other field shows its zero. A non-number is always blank - the field would otherwise render `NaN`.
+ */
+function numberInputValue(value: number, blankWhenZero?: boolean): number | "" {
+  if (Number.isNaN(value)) return "";
+  if (blankWhenZero === true && value === 0) return "";
+  return value;
 }
 
 export function NumberInput({

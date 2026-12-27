@@ -14,14 +14,14 @@ import {
 import {
   FieldGroup,
   Toggle,
-  TagListInput,
   GroupCard,
   SectionCard,
   ToggleHeaderCard,
-  ObjectArrayEditor,
   StatusText,
-  extensionShapeAdvisory,
 } from "@cove-extensions/ui-shared";
+import { extensionShapeAdvisory } from "../common/lib/primitivesLogic";
+import { TagListInput } from "../common/ui/chips";
+import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { DestinationField } from "./DestinationField";
 import { EntityDestinationsEditor } from "./EntityDestinationsEditor";
 import { PathPatternFields } from "./PathPatternFields";

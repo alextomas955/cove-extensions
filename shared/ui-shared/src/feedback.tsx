@@ -1,6 +1,6 @@
 /**
- * What a panel says back to the user: the inline validity notes, the badges and status pills, the
- * spinner and the progress track.
+ * What a panel says back to the user: the badges and status pills, the status lines, the spinner and
+ * the progress track.
  *
  * A colour here is never the only carrier of meaning - every pill takes an icon, and every status
  * line is words. Where the host's prebuilt stylesheet emits no utility for a tint, the tint is an
@@ -9,33 +9,6 @@
  */
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-
-import { isAbsolutePathShape, isRegexValid } from "./primitivesLogic";
-
-/**
- * Inline regex-validity message. Presentational only: the consuming row decides whether to block on
- * it. The verdict is a JS parse, not .NET parity, so a clean result is no promise that the server
- * will accept the pattern.
- */
-export function RegexValidity({ pattern, isRegex }: { pattern: string; isRegex: boolean }) {
-  if (!isRegex) return null;
-  const result = isRegexValid(pattern);
-  if (result.valid) return null;
-  return <StatusText kind="error">Invalid pattern: {result.message}</StatusText>;
-}
-
-/**
- * Advisory hint that a field meant to hold a relative folder template was given something shaped
- * like an absolute path. Never blocking: such a value renders as ordinary folder names under
- * whichever root the field's owner chose, which is confined but rarely what the author meant.
- *
- * `message` is the remedy, and it is the caller's because only the caller knows what it is.
- */
-export function PathShapeHint({ value, message }: { value: string; message: string }) {
-  if (value.trim().length === 0) return null;
-  if (!isAbsolutePathShape(value)) return null;
-  return <StatusText kind="warning">{message}</StatusText>;
-}
 
 /** A small accent-tinted pill. Host-compiled classes only. */
 export function Badge({ children, mono = false }: { children: ReactNode; mono?: boolean }) {

@@ -6,7 +6,8 @@ import type { SetOption } from "./useRenamerOptions";
 import type { Ref, RefObject } from "react";
 
 import { type RenamerOptions, type LibraryPathsState } from "./options";
-import { Field, TextInput, SectionCard, CardSection, Chip } from "@cove-extensions/ui-shared";
+import { Field, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
+import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
 import { PerKindRows } from "./PerKindRows";
 import { TokenLegend } from "./TokenLegend";

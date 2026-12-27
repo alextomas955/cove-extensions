@@ -1,6 +1,7 @@
 /** The fields that say which source paths a rule matches, shared by the path rules of both kinds. */
-import { Field, RegexValidity, TextInput, Toggle } from "@cove-extensions/ui-shared";
+import { Field, TextInput, Toggle } from "@cove-extensions/ui-shared";
 
+import { RegexValidity } from "../common/ui/pathHints";
 import type { ExcludeRule } from "./options";
 
 export function PathPatternFields({
