@@ -160,6 +160,25 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
+    // The file that Whisparr recorded was in the folder the scene left.
+    [Fact]
+    public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        // The move sends a command of its own, which Whisparr takes.
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            && sent.Json!["name"]!.GetValue<string>() == "ManualImport"
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        Assert.StartsWith(
+            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // Whisparr forgets an import that waited when it restarted, and the scene is in its folder with no file.
     [Fact]
     public async Task ASceneInItsFolderWithNoFileGetsItsFileAgain()

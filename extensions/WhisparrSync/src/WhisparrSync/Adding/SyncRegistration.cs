@@ -9,7 +9,7 @@ internal sealed record SyncRegistration(
 {
     internal int? InstanceId => Entry?.EntityId ?? Held?.InstanceId;
 
-    // Whether Whisparr took a file of the scene in this run.
+    // Whether Whisparr accepted an import of a file of the scene in this run. It imports the file later.
     internal bool FileAttached { get; init; }
 
     internal static SyncRegistration Offered(AddedScene added)

@@ -195,6 +195,8 @@ internal sealed class SyncLibraryWalk(
             {
                 Registration = SceneRegistration.Moved,
                 Entry = relocated.Answer?.Value,
+                // The file Whisparr recorded was in the folder the scene left.
+                Held = held with { HasFile = false },
             },
             RelocationAct.Declined => answered with
             {
