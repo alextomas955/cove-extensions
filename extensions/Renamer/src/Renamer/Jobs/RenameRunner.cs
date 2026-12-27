@@ -160,7 +160,9 @@ internal sealed partial class RenameRunner(
         // elevation because its two tables are extension-owned and carry none of CoveContext's
         // per-principal query filters.
         await using var journalScope = scopes.CreateAsyncScope();
-        var journal = journalScope.ServiceProvider.GetRequiredService<CoveRevertJournal>();
+        // Disposed here, not by its scope. Disposing writes the last rows, and Cove cannot save once the
+        // scope is being disposed.
+        await using var journal = journalScope.ServiceProvider.GetRequiredService<CoveRevertJournal>();
 
         int renamed = 0, skipped = 0, failed = 0, contested = 0, planSkipped = 0, entitiesDone = 0;
         string? shortfall = null;

@@ -48,8 +48,10 @@ internal sealed class LibraryDatabase : IAsyncDisposable
         return library;
     }
 
-    public DbContext NewContext() =>
-        CoveContextFactory.NewContext(_conn, Principals, new PrincipalRecorder(Principals, CommandsExecuted));
+    public DbContext NewContext() => NewContext(null);
+
+    private DbContext NewContext(IServiceProvider? scope) =>
+        CoveContextFactory.NewContext(_conn, Principals, new ContextObserver(Principals, CommandsExecuted, scope));
 
     // Receives everything the extension logs, when set.
     public ILogger? Log { get; set; }
@@ -60,7 +62,7 @@ internal sealed class LibraryDatabase : IAsyncDisposable
         services.AddExtensionScopes();
         services.AddSingleton<ICurrentPrincipalAccessor>(Principals);
         services.AddSingleton<IAuthorizationService>(Authorization);
-        services.AddScoped<DbContext>(_ => NewContext());
+        services.AddScoped(NewContext);
         services.AddSingleton<IEventBus>(new CapturingEventBus());
         services.AddLibraryPaths(libraryPaths);
         if (Log is not null)
@@ -73,9 +75,19 @@ internal sealed class LibraryDatabase : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _conn.DisposeAsync();
 
-    private sealed class PrincipalRecorder(ICurrentPrincipalAccessor principals, List<ExecutedCommand> sink)
-        : DbCommandInterceptor
+    private sealed class ContextObserver(
+        ICurrentPrincipalAccessor principals, List<ExecutedCommand> sink, IServiceProvider? scope)
+        : DbCommandInterceptor, ISaveChangesInterceptor
     {
+        // Cove resolves services from the context's scope while it saves, so a save made while that
+        // scope is being disposed fails there. SQLite alone would accept it.
+        public ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            scope?.GetRequiredService<ICurrentPrincipalAccessor>();
+            return ValueTask.FromResult(result);
+        }
+
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command,
             CommandEventData eventData,

@@ -419,8 +419,9 @@ public sealed class CoveRevertJournal : IAsyncDisposable
 
     /// <summary>Writes whatever is still buffered, then disposes the write gate.</summary>
     /// <remarks>
-    /// A buffered row that never reaches the database is an undo the user was told they have. The
-    /// context belongs to the scope and is not disposed here.
+    /// A buffered row that never reaches the database is an undo the user was told they have. Whoever
+    /// appends rows disposes the journal before its scope: a save fails once the scope is being
+    /// disposed. The context belongs to the scope and is not disposed here.
     /// </remarks>
     public async ValueTask DisposeAsync()
     {
