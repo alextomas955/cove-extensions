@@ -72,6 +72,10 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
+    # Its major version is the Node major, so raise it by hand together with the Volta pin.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     # Group order follows the rule in the NuGet block.
     groups:
       react:
