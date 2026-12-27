@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   SCOPE_FUTURE_SCENES,
@@ -18,7 +19,7 @@ import {
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
-import { confirmAction, hostEditButton, monitoredMenu, visit } from "../../lib/page-steps.mjs";
+import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
 import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
 import {
   sceneResource,
@@ -50,7 +51,7 @@ const controlReading = (page, status) =>
 
 /** Opens an entity's page and insists the host drew the control to the left of its own Edit. */
 async function expectControlLeftOfEdit(page, baseUrl, path) {
-  await visit(page, baseUrl, path, hostEditButton(page), path);
+  await visit(page, `${baseUrl}${path}`, hostEditButton(page), path);
   const control = controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED);
   await expect(control).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
 
@@ -93,8 +94,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   // A studio with no StashDB ID. Its press states the reason and offers nothing to choose.
   await visit(
     page,
-    baseUrl,
-    `/studio/${String(unlinkedStudio.id)}`,
+    `${baseUrl}/studio/${String(unlinkedStudio.id)}`,
     hostEditButton(page),
     "the unlinked studio's detail page",
   );
@@ -146,7 +146,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(monitoredMenu(page)).toBeHidden();
   // The page reads the studio again when the job ends, and its rows take no press meanwhile.
   await followJob(api, monitorJob, "the job behind the monitor press");
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, monitored, "the monitored studio");
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, monitored, "the monitored studio");
   await monitored.click();
 
   const enqueued = page.waitForResponse((response) =>

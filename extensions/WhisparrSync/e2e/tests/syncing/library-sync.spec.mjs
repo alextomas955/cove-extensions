@@ -5,11 +5,11 @@
 // know. Scenes are added unmonitored, and the monitor choice is applied afterwards.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
-import { visit } from "../../lib/page-steps.mjs";
 import { unknownSceneId } from "../../lib/provider-stub.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -112,8 +112,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
 
   await visit(
     page,
-    baseUrl,
-    SETTINGS_PAGE_PATH,
+    `${baseUrl}${SETTINGS_PAGE_PATH}`,
     page.getByRole("button", { name: new RegExp(`^(${COUNT}|${RECOUNT})$`) }),
     "the sync section",
     { budgetMs: PAGE_BUDGET_MS },

@@ -1,7 +1,7 @@
 // Steps on Cove's own pages, and the locators of what this extension draws there.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { visit as visitUrl } from "@cove-extensions/e2e/visit";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   SCOPE_FUTURE_SCENES,
@@ -17,19 +17,6 @@ import {
 } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "./contract.mjs";
-
-/**
- * Opens `path` on the Cove at `baseUrl`, and waits until `present` is visible.
- *
- * @param {import("@cove-extensions/e2e").Page} page
- * @param {string} baseUrl
- * @param {string} path
- * @param {import("@cove-extensions/e2e").Locator} present - something only the loaded page draws
- * @param {string} label - what the caller opens, named in the failure
- * @param {{ budgetMs?: number }} [options]
- */
-export const visit = (page, baseUrl, path, present, label, options) =>
-  visitUrl(page, `${baseUrl}${path}`, present, label, options);
 
 /**
  * The control that shows or hides the status on a library page. A reason follows its name when there is
@@ -58,7 +45,7 @@ const LIBRARY_PAGE_BUDGET_MS = 60_000;
 
 /** Opens the library page at `path`, and waits for one of `cards` and for the status control. */
 export async function openLibraryPage(page, baseUrl, path, cards) {
-  await visit(page, baseUrl, path, cards.first(), path);
+  await visit(page, `${baseUrl}${path}`, cards.first(), path);
   await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible({
     timeout: LIBRARY_PAGE_BUDGET_MS,
   });
@@ -72,7 +59,7 @@ const SETUP_BUDGET_MS = 60_000;
  */
 export async function checkSetupAgain(page, baseUrl) {
   const control = page.getByRole("button", { name: SETUP_CHECK_AGAIN, exact: true });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, control, "the settings page");
+  await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, control, "the settings page");
   await expect(control, "the setup checklist offers no Check again control").toBeEnabled({
     timeout: SETUP_BUDGET_MS,
   });
@@ -171,7 +158,7 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const control = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
   await expect(
     control,
     `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,

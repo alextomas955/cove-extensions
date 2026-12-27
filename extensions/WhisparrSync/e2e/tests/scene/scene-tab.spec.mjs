@@ -4,10 +4,11 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
+import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   fileRowsAfter,
@@ -51,7 +52,7 @@ const sceneControl = (page, name) =>
   page.getByTestId("media-detail-layout-sidebar").getByRole("button", { name, exact: true });
 
 async function openSceneTab(page, baseUrl, videoId) {
-  await visit(page, baseUrl, `/video/${String(videoId)}`, hostDetailTabs(page), "the video page");
+  await visit(page, `${baseUrl}/video/${String(videoId)}`, hostDetailTabs(page), "the video page");
   await expect(whisparrTab(page), "the host drew no Whisparr tab").toBeVisible({
     timeout: TAB_BUDGET_MS,
   });

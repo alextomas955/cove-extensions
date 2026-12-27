@@ -2,6 +2,7 @@
 // starts from an instance that passes every check, and each step breaks one setting, so the check
 // that reads it is the only one that fails.
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   SCOPE_FUTURE_SCENES,
@@ -22,7 +23,6 @@ import {
   checkSetupAgain,
   hostDetailTabs,
   monitorStudio,
-  visit,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
 import {
@@ -93,7 +93,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   const control = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
-  await visit(page, baseUrl, `/studio/${String(studio.id)}`, control, "the studio detail page");
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
   await control.click();
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
@@ -144,7 +144,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
   const profile = page.getByRole("combobox", { name: QUALITY_PROFILE_TITLE, exact: true });
 
   await test.step("what is saved is there after a reload", async () => {
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, profile, "the settings page");
+    await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, profile, "the settings page");
     await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
     await profile.selectOption({ label: CHOSEN_PROFILE });
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -152,7 +152,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
       timeout: CONTROL_BUDGET_MS,
     });
 
-    await visit(page, baseUrl, SETTINGS_PAGE_PATH, profile, "the settings page");
+    await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, profile, "the settings page");
     await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
     await expect(profile).toHaveValue(String(profileId));
   });
@@ -160,7 +160,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
   await test.step("Whisparr holds the added scene under it", async () => {
     const absent = await seedScene(api, "Absent");
     const tabs = hostDetailTabs(page);
-    await visit(page, baseUrl, `/video/${String(absent.id)}`, tabs, "the video page");
+    await visit(page, `${baseUrl}/video/${String(absent.id)}`, tabs, "the video page");
     await whisparrTab(page).click();
     await page
       .getByTestId("media-detail-layout-sidebar")

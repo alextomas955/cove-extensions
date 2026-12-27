@@ -1,6 +1,7 @@
 // Connect on the settings page, against a running Whisparr that nothing has connected yet.
 import { expect } from "@cove-extensions/e2e";
 import { startWhisparr } from "@cove-extensions/e2e/whisparr";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
 import {
@@ -9,7 +10,6 @@ import {
   SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
 } from "../../lib/contract.mjs";
-import { visit } from "../../lib/page-steps.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
 
@@ -47,8 +47,7 @@ async function openPanel(page, baseUrl) {
   });
   await visit(
     page,
-    baseUrl,
-    SETTINGS_PAGE_PATH,
+    `${baseUrl}${SETTINGS_PAGE_PATH}`,
     addressField.or(connectionRow).first(),
     "the connection panel",
   );

@@ -4,6 +4,7 @@
 // passes, which is singular for videos, and resolves the action's handler by exact string. It draws
 // or does nothing, with no error, when either differs.
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
@@ -13,7 +14,6 @@ import {
   chooserPanel,
   confirmAction,
   selectFirstCards,
-  visit,
 } from "../../lib/page-steps.mjs";
 import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
 import { searching } from "../../lib/whisparr-instance.mjs";
@@ -59,7 +59,7 @@ test.describe("scene batch", () => {
       scenes.push(await seedScene(coveApi, "Batch scene", { whisparr, monitored: false }));
     }
 
-    await visit(page, baseUrl, "/videos", cardToggles(page).first(), "the videos page");
+    await visit(page, `${baseUrl}/videos`, cardToggles(page).first(), "the videos page");
     await selectFirstCards(page, SEEDED_SCENES, "the videos page");
     await expect(
       batchButton(page),

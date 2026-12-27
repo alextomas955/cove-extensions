@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   monitoringView,
@@ -17,7 +18,7 @@ import {
   whisparrMonitoredName,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { confirmAction, visit } from "../../lib/page-steps.mjs";
+import { confirmAction } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -65,7 +66,7 @@ test("a press still in flight is not shown on the next studio, and the first stu
     exact: true,
   });
   const waiting = page.getByText(WAITING_FOR_WHISPARR, { exact: true });
-  await visit(page, baseUrl, `/studio/${String(first.id)}`, notMonitored, "the first studio");
+  await visit(page, `${baseUrl}/studio/${String(first.id)}`, notMonitored, "the first studio");
   const unmonitoredColours = await drawnColours(notMonitored);
   await notMonitored.click();
   await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
