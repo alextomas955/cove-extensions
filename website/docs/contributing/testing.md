@@ -229,8 +229,9 @@ by name instead of passing over an empty set.
 Two CI legs run each extension's C# suite, and they differ by environment rather than by which tests
 they hold. A third runs the shared package's suite.
 
-- The **`test-cove-present` job** shallow-clones Cove at each version on the workflow's version axis
-  and runs the whole suite against each one. So the suite runs against every supported Cove, not once.
+- The **`test-cove-present` job** runs each extension's whole suite against Cove's source. A pull
+  request and a push to `main` use the `minCoveVersion` that the extension declares. The daily run and a
+  release tag add the newest Cove releases.
 - The **`windows-build-test` job** does the same on Windows, at the highest floor the
   extensions declare. It is the only leg that executes the Windows-gated cases.
 - The **`test-shared` job** runs the shared package's suite once, with `-p:CoveSourceMode=none`,

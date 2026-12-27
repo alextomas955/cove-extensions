@@ -86,7 +86,29 @@ const config: Config = {
       "@docusaurus/plugin-client-redirects",
       {
         // Pages that were renamed or split, so a link someone saved still lands somewhere useful.
-        redirects: [{ from: "/extensions/renamer/guide", to: "/extensions/renamer/quick-start" }],
+        redirects: [
+          { from: "/extensions/renamer/guide", to: "/extensions/renamer/quick-start" },
+          {
+            from: "/extensions/whisparr-sync/missing",
+            to: "/extensions/whisparr-sync/how-to/get-missing-scenes",
+          },
+          {
+            from: "/extensions/whisparr-sync/monitoring",
+            to: "/extensions/whisparr-sync/how-to/monitor-studio-or-performer",
+          },
+          {
+            from: "/extensions/whisparr-sync/scenes",
+            to: "/extensions/whisparr-sync/how-to/control-scenes",
+          },
+          {
+            from: "/extensions/whisparr-sync/linking",
+            to: "/extensions/whisparr-sync/how-to/link-your-files",
+          },
+          {
+            from: "/extensions/whisparr-sync/library-status",
+            to: "/extensions/whisparr-sync/how-to/show-status-on-cards",
+          },
+        ],
       },
     ],
   ],

@@ -13,18 +13,16 @@ Community extensions for [Cove](https://github.com/yourcove/cove), the self-host
 
 ## Extensions
 
-| Extension                                            | What it does                                                                                                                                | Docs                                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [Renamer](extensions/Renamer/)                       | Renames your videos, images, audio and text documents to a pattern you choose, and sorts them into folders. Preview first, undo afterwards. | [Quick start](https://alextomas955.github.io/cove-extensions/extensions/renamer/quick-start) |
-| [Whisparr Sync](extensions/WhisparrSync/)            | Keeps your Cove library in step with the Whisparr instance you configure: what it holds, what it monitors, and what it is still missing.    | [Docs](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync)              |
-| [Research After Scan](extensions/ResearchAfterScan/) | Runs Cove's Research on videos without a match each time a scan ends, and fills their empty fields.                                         | [Docs](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan)        |
-
-![Renamer's settings page in Cove, with a live preview of the new names.](extensions/Renamer/docs/img/settings-overview.jpg)
+| Extension                                            | What it does                                                                                                                                                | Docs                                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Renamer](extensions/Renamer/)                       | Names your videos, images, audio and text documents from the metadata Cove holds, and can sort them into folders. Preview first, undo for 7 days.           | [Quick start](https://alextomas955.github.io/cove-extensions/extensions/renamer/quick-start)             |
+| [Whisparr Sync](extensions/WhisparrSync/)            | Shows which scenes you are missing, monitors studios and performers, and adds what Whisparr downloads to your library. Needs Whisparr v5. Not released yet. | [Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start)       |
+| [Research After Scan](extensions/ResearchAfterScan/) | Finds the title, date, studio, performers and tags of your unmatched videos each time a scan ends. Fills empty fields only. Not released yet.               | [Quick start](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan/quick-start) |
 
 ## Install an extension
 
-In Cove, open **Settings**, and under **Extensions** select **Discover**. Search for the extension and
-select **Install**. Each extension's quick start covers the rest.
+In Cove, open **Settings → Extensions → Discover**. Search for the extension, then select **Install**.
+Each extension's quick start covers the rest.
 
 ## For contributors
 
@@ -39,37 +37,28 @@ matrix.
 
 ### Building
 
-Build the shared solution from the repo root:
+The solution and an extension's `npm run verify` both need a Cove source checkout beside this repo, at
+`../cove`. [Get a first build](https://alextomas955.github.io/cove-extensions/contributing/getting-started) covers the
+setup.
 
 ```sh
 dotnet build CoveExtensions.slnx
 ```
 
-Before building or verifying an extension's frontend, generate its wire types from the repo root -
-they are derived from the committed OpenAPI document and gitignored, so a fresh clone has none and the
-typecheck fails on a missing module:
+Before you build or verify an extension's frontend, generate its wire types from the repo root. They are
+gitignored, so a fresh clone has none:
 
 ```sh
 npm ci
 npm run generate:wire
 ```
 
-`Directory.Build.props`/`Directory.Build.targets` at this root auto-wire every project against
-`Cove.Sdk` (transitively `Cove.Plugins` + `Cove.Core`), either from a local sibling `../cove`
-checkout (if present) or from NuGet - individual extensions do not declare their own Cove
-reference. Package versions are centralized via NuGet Central Package Management in the root
-`Directory.Packages.props`; the `Cove.Sdk` pin stays the `$(CoveSdkVersion)` property, read from the
-`minCoveVersion` in the `extension.json` beside the project so each extension compiles against the
-host it advertises. A project with no manifest beside it falls back to `$(CoveMinVersion)`, the
-repo-wide floor that the extension-repo validator compares each extension's `minCoveVersion`
-against.
+[Configuration](https://alextomas955.github.io/cove-extensions/contributing/configuration) explains how
+a build finds Cove and where the package versions are set.
 
 ### Adding an extension
 
-Every extension is a dynamically-loaded `Cove.Sdk` plugin: implement `IExtension` (via
-`FullExtensionBase`), ship an `extension.json` manifest, and register the extension in
-[`extensions/catalog.json`](extensions/catalog.json). See
-[`CONTRIBUTING.md`](CONTRIBUTING.md#adding-or-extending-an-extension) for the full contract.
+Follow [`CONTRIBUTING.md`](CONTRIBUTING.md#add-an-extension).
 
 ### Docs
 
@@ -78,7 +67,7 @@ Every extension is a dynamically-loaded `Cove.Sdk` plugin: implement `IExtension
 - Repo-wide process docs are on the site under Contributing:
   [Branching](https://alextomas955.github.io/cove-extensions/contributing/branching),
   [Releasing](https://alextomas955.github.io/cove-extensions/contributing/releasing) and
-  [Authoring E2E tests](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
+  [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
 
 ## License
 

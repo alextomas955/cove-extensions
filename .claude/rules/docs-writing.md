@@ -26,8 +26,8 @@ Follow Renamer's layout in `extensions/Renamer/docs/`:
 - `quick-start.mdx`: install to first result in numbered steps.
 - `how-to/*.md`: one goal per page. Short intro, numbered steps, one screenshot, then a **Good to
   know** list of at most five bullets.
-- `troubleshooting.md`: every badge, message and edge case, with the fix. The rare cases live here so
-  the guides stay short.
+- `troubleshooting.md`: every badge, each message whose fix needs more than the message says, and the
+  edge cases. The rare cases live here so the guides stay short.
 - Reference pages (`settings.md`, `templates.md`): complete and neutral, in UI order. Settings get a
   table row each: the label as shown, one sentence, the default, the valid values.
 - `changelog.mdx`, then `contributors/` last.
@@ -41,6 +41,9 @@ refactors and test changes do not require user documentation or changelog entrie
 
 ## Style
 
+- Follow "Write steps people can follow", "Write warnings and messages" and the term table "Use one word
+  for one thing" in `writing-docs.md`. They set the menu paths, bold and italics, contractions, warnings,
+  message tables and the one word for each thing.
 - Second person, active voice, present tense. Sentence-case headings.
 - Task headings use the bare infinitive ("Add a studio rule"). No gerunds.
 - One action per numbered step, location before action: "Under **Run & automation**, select **Dry
@@ -49,7 +52,7 @@ refactors and test changes do not require user documentation or changelog entrie
   the running app, never from memory.
 - "Select", not "click".
 - Show a template next to its output. Use a before-and-after tree for anything that moves files.
-- Admonitions sparingly: at most one per section, never two in a row.
+- Admonitions sparingly: at most one per section, never two in a row. At most one warning per page.
 - No preamble about the page, no list of what it skips, no closing summary.
 - Docs name no planning or workflow tooling. No phase, plan, milestone, ticket or agent references.
 
@@ -77,8 +80,7 @@ refactors and test changes do not require user documentation or changelog entrie
 
 - `.md` is CommonMark. Use `.mdx` for an admonition or a component. Admonition titles use brackets:
   `:::tip[Title]`. In `.mdx`, keep `{`, `}` and `<` inside backticks.
-- Link to another site page with a relative doc link and no extension. Refer to a repo file in
-  backticks or with a full `github.com` URL.
+- Links to site pages and to repo files: "Markdown and MDX" in `writing-docs.md`.
 - A renamed or removed page gets an entry in the `plugin-client-redirects` list in
   `website/docusaurus.config.ts`.
 - `npm run build` in `website/` fails on a broken link. Run it before committing.

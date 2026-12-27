@@ -1,25 +1,33 @@
 # Renamer
 
-Renamer is a Cove extension (`com.alextomas955.renamer`) that gives the files in your library tidy,
-consistent names built from their metadata, and can sort them into folders. A dry run shows every
-change before anything moves, and the last rename can be undone for 7 days.
+Renamer is a Cove extension (`com.alextomas955.renamer`) that names your files from the metadata Cove
+holds, and can sort them into folders.
 
 ![The Renamer settings page, with the filename template and a live preview of the new names.](docs/img/settings-overview.jpg)
 
+- **You see every change first.** A dry run lists each old name, new name and destination.
+- **Cove knows the new names.** The file and its record in Cove change together.
+- **You can undo a rename for 7 days.** Undo puts back the most recent rename first.
+- **It covers more than videos.** It also renames images, audio and text documents.
+
+## Requirements
+
+- Cove 1.9.0 or later
+
 ## Install
 
-1. In Cove 1.9.0 or later, open **Settings**, and under **Extensions** select **Discover**.
+1. In Cove, open **Settings → Extensions → Discover**.
 2. Search for **Renamer**, then select **Install**.
 
 To install a specific release, download its ZIP from
-[Releases](https://github.com/alextomas955/cove-extensions/releases) and use **Install from ZIP…** in
+[Releases](https://github.com/alextomas955/cove-extensions/releases) and use **Install from ZIP...** in
 the **⋯** menu on the same page.
 
 ## Documentation
 
 The docs site has step-by-step guides with screenshots:
 
-- [Quick start](https://alextomas955.github.io/cove-extensions/extensions/renamer/quick-start) - install, pick a pattern, preview and rename.
+- [Quick start](https://alextomas955.github.io/cove-extensions/extensions/renamer/quick-start) - install, choose a naming pattern, preview and rename.
 - [How-to guides](https://alextomas955.github.io/cove-extensions/extensions/renamer/how-to/sort-into-folders) - folders, per-studio routing, renaming a few items, undo.
 - [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/renamer/troubleshooting) - what each badge and message means.
 - [Naming templates](https://alextomas955.github.io/cove-extensions/extensions/renamer/templates) and [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/renamer/settings) - every token and setting.
@@ -53,8 +61,8 @@ Run the backend test suite, from the repo root:
 dotnet test --project extensions/Renamer/src/Renamer.Tests/Renamer.Tests.csproj
 ```
 
-This needs a `../cove` sibling checkout, or `COVE_REPO` pointed at one. Without it the build stops
-with one error rather than running a smaller set.
+Both commands need a `../cove` sibling checkout, or `COVE_REPO` pointed at one. Without it the build
+stops with one error rather than running a smaller set.
 
 ## Frontend (the settings panel)
 
@@ -63,7 +71,7 @@ committed OpenAPI document and gitignored, so generate them from the repo root
 before the first frontend command on a fresh clone:
 
 ```sh
-npm ci --no-workspaces
+npm ci
 npm run generate:wire
 ```
 
@@ -75,14 +83,14 @@ npm run verify    # typecheck + check-classes + check-host-imports + tests
 npm run build     # rebuild dist/index.mjs
 ```
 
-`npm run typecheck` and `npm run test` regenerate the wire types themselves, so `verify` works once
-the root install exists.
+`npm run typecheck` and `npm run test` regenerate the wire types themselves. `verify` also needs the
+`../cove` checkout, because it reads the host's component types from there.
 
-`dist/` is build output and is not committed - it is gitignored. CI rebuilds the bundle from source
-with `npm run build` and packages the freshly built `dist/index.mjs` into the release, so you do not
-need to build or commit the bundle for a normal source change.
+Do not commit `dist/`. CI builds the bundle from source.
 
 ## Local dev deploy
+
+From `extensions/Renamer/`:
 
 ```sh
 pwsh scripts/deploy-dev.ps1
