@@ -39,8 +39,7 @@ workflow every pull request runs, which reads `extensions/catalog.json` to compu
     manifest always agrees with the release it came from, and whatever else the build emits alongside
     the declared names (debug symbols, XML docs, a host-provided assembly) cannot reach a release. A
     declared file the build did not produce fails the job before anything is zipped, and the step
-    prints every file it copied and a count. Every shipped `.json` is also refused if it carries an
-    absolute path.
+    prints every file it copied and a count.
 - **release** - the job in `release.yml` that runs after `ci.yml` passes. It downloads only the
   artifacts named `package-*` and attaches the `.zip` to a GitHub release for that tag. The text of the
   release is that version's section of the extension's `CHANGELOG.md`.

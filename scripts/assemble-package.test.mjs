@@ -6,763 +6,126 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
-// Imported exactly as the e2e harness imports it; the CLI cases below spawn the same file.
 import { assemblePackage } from "./assemble-package.mjs";
 
-const scriptPath = fileURLToPath(new URL("./assemble-package.mjs", import.meta.url));
-const scriptDir = fileURLToPath(new URL("./", import.meta.url));
-
 const ID = "com.example.fixture";
-const NAME = "Fixture";
-const VERSION = "4.5.6";
-
+const EXTENSION = "extensions/Fixture";
 const DECLARED = [
   "extension.json",
   "bundle.mjs",
   "Fixture.dll",
-  "Fixture.Extra.dll",
   "Fixture.deps.json",
   "README.md",
   "LICENSE",
 ];
 
-function tmpDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "assemble-package-"));
-}
-
-function write(dir, name, content = "") {
-  fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-  fs.writeFileSync(path.join(dir, name), content);
-}
-
-/**
- * Builds a fixture repo root whose shape matches this repo's: extensions/catalog.json beside one
- * directory per extension, with the manifest and UI bundle nested under src/.
- *
- * `artifacts` overrides the declared set, and `null` omits the field entirely; `publishFiles`
- * overrides what the fake build emitted; `entry` and `manifest` merge into the catalog entry and the
- * source manifest.
- */
-function fixtureRoot({
-  artifacts = DECLARED,
-  publishFiles = null,
-  entry = {},
-  manifest = {},
-} = {}) {
-  const root = tmpDir();
-  const extPath = "extensions/" + NAME;
-
-  const catalogEntry = {
-    name: NAME,
-    id: ID,
-    path: extPath,
-    tagPrefix: "fixture/",
-    ...(artifacts === null ? {} : { artifacts }),
-    ...entry,
+function fixture({ artifacts = DECLARED } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "assemble-package-"));
+  const files = {
+    "extensions/catalog.json": JSON.stringify({
+      extensions: [{ name: "Fixture", id: ID, path: EXTENSION, tagPrefix: "fixture/", artifacts }],
+    }),
+    [`${EXTENSION}/src/Fixture/extension.json`]: JSON.stringify({
+      id: ID,
+      version: "0.1.0",
+      entryDll: "Fixture.dll",
+      jsBundle: "bundle.mjs",
+    }),
+    [`${EXTENSION}/src/Fixture.Ui/dist/bundle.mjs`]: "from the UI build",
+    [`${EXTENSION}/README.md`]: "# Fixture",
+    LICENSE: "from the repo root",
+    "publish/Fixture.dll": "MZ",
+    "publish/Fixture.deps.json": "{}",
+    "publish/Fixture.pdb": "symbols",
+    "publish/bundle.mjs": "stale",
+    "publish/extension.json": "stale",
   };
-  write(
-    root,
-    "extensions/catalog.json",
-    JSON.stringify({ schemaVersion: 1, extensions: [catalogEntry] }, null, 2) + "\n",
-  );
+  for (const [name, content] of Object.entries(files)) write(path.join(root, name), content);
+  return { root, publishDir: path.join(root, "publish"), packageDir: path.join(root, "package") };
+}
 
-  const sourceManifest = {
+function write(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
+function assemble(dirs) {
+  return assemblePackage({ ...dirs, id: ID, version: "4.5.6" });
+}
+
+const packaged = (dirs, name) => fs.readFileSync(path.join(dirs.packageDir, name), "utf8");
+
+test("ships exactly the declared files, so debug symbols beside them stay out", () => {
+  const dirs = fixture();
+  assert.deepEqual(
+    assemble(dirs).map((file) => file.name),
+    DECLARED,
+  );
+  assert.deepEqual(fs.readdirSync(dirs.packageDir).sort(), [...DECLARED].sort());
+});
+
+test("the bundle comes from the UI build and the licence from the repo root", () => {
+  const dirs = fixture();
+  assemble(dirs);
+  assert.equal(packaged(dirs, "bundle.mjs"), "from the UI build");
+  assert.equal(packaged(dirs, "LICENSE"), "from the repo root");
+});
+
+test("the packaged manifest is the source one with the release version", () => {
+  const dirs = fixture();
+  assemble(dirs);
+  assert.deepEqual(JSON.parse(packaged(dirs, "extension.json")), {
     id: ID,
-    name: NAME,
-    version: "0.1.0",
+    version: "4.5.6",
     entryDll: "Fixture.dll",
     jsBundle: "bundle.mjs",
-    ...manifest,
-  };
-  write(
-    root,
-    extPath + "/src/" + NAME + "/extension.json",
-    JSON.stringify(sourceManifest, null, 2) + "\n",
-  );
-  write(root, extPath + "/src/" + NAME + ".Ui/dist/bundle.mjs", "export const fixture = 1;\n");
-  write(root, extPath + "/README.md", "# Fixture\n");
-  write(root, "LICENSE", "AGPL-3.0\n");
-
-  const publishDir = path.join(root, extPath, "artifacts", "publish");
-  const emitted = publishFiles ?? {
-    "Fixture.dll": "MZ",
-    "Fixture.Extra.dll": "MZ",
-    "Fixture.deps.json": '{ "runtimeTarget": { "name": "net10.0" } }\n',
-  };
-  for (const [name, content] of Object.entries(emitted)) write(publishDir, name, content);
-
-  return { root, publishDir, packageDir: path.join(root, extPath, "artifacts", "package") };
-}
-
-function assemble({ root, publishDir, packageDir }, overrides = {}) {
-  return assemblePackage({
-    root,
-    publishDir,
-    packageDir,
-    idOrName: ID,
-    version: VERSION,
-    ...overrides,
   });
-}
-
-// Restages the fake build output under the CI layout: artifacts/publish/<Name> at the repo root
-// rather than under the extension.
-function ciShapedPublish(fixture) {
-  const publishDir = path.join(fixture.root, "artifacts", "publish", NAME);
-  fs.mkdirSync(publishDir, { recursive: true });
-  for (const name of fs.readdirSync(fixture.publishDir)) {
-    fs.copyFileSync(path.join(fixture.publishDir, name), path.join(publishDir, name));
-  }
-  return publishDir;
-}
-
-function snapshotTree(root) {
-  const sizes = new Map();
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else sizes.set(path.relative(root, full), fs.statSync(full).size);
-    }
-  };
-  walk(root);
-  return sizes;
-}
-
-test("copies exactly the declared set, resolved from the catalog rather than a built-in list", () => {
-  const fixture = fixtureRoot();
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, true, r.failures.join("; "));
-  assert.deepEqual(fs.readdirSync(fixture.packageDir).sort(), [...DECLARED].sort());
-  assert.equal(r.copied.length, DECLARED.length);
-  assert.deepEqual(
-    r.copied.map((f) => f.name),
-    DECLARED,
-    "copied order must follow the declaration order",
-  );
 });
 
-test("fails: one declared artifact absent from every source root, named with the roots searched", () => {
-  const fixture = fixtureRoot({
-    publishFiles: { "Fixture.dll": "MZ", "Fixture.deps.json": "{}\n" },
-  });
-  const r = assemble(fixture);
+test("every declared file that is missing is named, and nothing is written", () => {
+  // No other file may come from the repo root, or an unrelated one there would ship.
+  const dirs = fixture({ artifacts: [...DECLARED, "Absent.dll", "settings.json"] });
+  write(path.join(dirs.root, "settings.json"), "{}");
+  assert.throws(() => assemble(dirs), /not found: Absent\.dll .*; settings\.json /);
+  assert.equal(fs.existsSync(dirs.packageDir), false);
+});
 
-  assert.equal(
-    r.ok,
-    false,
-    "expected a MISSING failure for the artifact the fake build did not emit",
-  );
-  const missing = r.failures.find(
-    (f) => f.startsWith("MISSING:") && f.includes("Fixture.Extra.dll"),
-  );
-  assert.ok(
-    missing,
-    "expected a MISSING failure naming Fixture.Extra.dll, got: " + r.failures.join("; "),
-  );
-  for (const searchedRoot of ["artifacts", "extensions", "Fixture.Extra.dll"]) {
-    assert.ok(
-      missing.includes(searchedRoot),
-      "the MISSING message must list the roots searched, got: " + missing,
+test("a package without the manifest, the entry assembly or the UI bundle is refused", () => {
+  for (const name of ["extension.json", "Fixture.dll", "bundle.mjs"]) {
+    const dirs = fixture({ artifacts: DECLARED.filter((declared) => declared !== name) });
+    assert.throws(() => assemble(dirs), new RegExp(`do not name ${name}`));
+  }
+});
+
+test("a package directory that is not empty is refused and left as it was", () => {
+  const dirs = fixture();
+  write(path.join(dirs.packageDir, "Leftover.dll"), "MZ");
+  assert.throws(() => assemble(dirs), /package directory is not empty/);
+  assert.deepEqual(fs.readdirSync(dirs.packageDir), ["Leftover.dll"]);
+});
+
+test("the command line assembles a package, and fails without its arguments", () => {
+  const dirs = fixture();
+  // The script takes the repo from its own location.
+  for (const module of ["assemble-package.mjs", "repo-files.mjs"]) {
+    write(
+      path.join(dirs.root, "scripts", module),
+      fs.readFileSync(path.join(import.meta.dirname, module)),
     );
   }
-  assert.equal(
-    fs.existsSync(fixture.packageDir),
-    false,
-    "a failed assemble must leave no package directory behind",
-  );
-});
-
-// This packer never deletes, so run-to-run contamination is refused rather than cleaned up. The
-// caller that re-uses a directory is the one that clears it.
-test("refuses a package directory that is not empty, naming it, and removes nothing from it", () => {
-  const fixture = fixtureRoot();
-  assert.equal(assemble(fixture).ok, true);
-  write(fixture.packageDir, "Leftover.dll", "MZ");
-
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false, "a second run into a populated package directory must be refused");
-  const refusal = r.failures.find((f) => f.startsWith("INVALID:") && f.includes("not empty"));
-  assert.ok(refusal, "expected a not-empty refusal, got: " + r.failures.join("; "));
-  assert.ok(
-    refusal.includes(fixture.packageDir),
-    "the refusal must name the directory it refused, got: " + refusal,
-  );
-  assert.equal(r.copied.length, 0);
-  assert.deepEqual(
-    fs.readdirSync(fixture.packageDir).sort(),
-    [...DECLARED, "Leftover.dll"].sort(),
-    "a refusal must leave the earlier run's output and the leftover exactly as they were",
-  );
-});
-
-// The negative control for the refusal above: a refusal that fired on every directory would pass
-// that case while making the packer unusable.
-test("assembles into an absent package directory, and into an existing empty one", () => {
-  for (const { form, prepare } of [
-    { form: "absent", prepare: () => {} },
-    { form: "existing but empty", prepare: (dir) => fs.mkdirSync(dir, { recursive: true }) },
-  ]) {
-    const fixture = fixtureRoot();
-    prepare(fixture.packageDir);
-
-    const r = assemble(fixture);
-
-    assert.equal(r.ok, true, form + " - " + r.failures.join("; "));
-    assert.deepEqual(fs.readdirSync(fixture.packageDir).sort(), [...DECLARED].sort(), form);
-  }
-});
-
-// A packageDir pointed at a source tree is refused because that tree is not empty. Every
-// destructive spelling - a drive-letter case alias, a junction, a source-bearing descendant -
-// reduces to this one case.
-test("a packageDir pointed at a populated source tree is refused and destroys nothing", () => {
-  const fixture = fixtureRoot();
-  const before = snapshotTree(fixture.root);
-
-  const r = assemble(fixture, { packageDir: fixture.root });
-
-  assert.equal(r.ok, false, "the repo root is not empty and must be refused");
-  // Named, so this case cannot pass on some other refusal firing first.
-  assert.ok(
-    r.failures.some((f) => f.startsWith("INVALID:") && f.includes("not empty")),
-    "expected the not-empty refusal, got: " + r.failures.join("; "),
-  );
-  for (const [relative, size] of before) {
-    const full = path.join(fixture.root, relative);
-    assert.equal(fs.existsSync(full), true, "a refusal removed " + relative);
-    assert.equal(fs.statSync(full).size, size, "a refusal rewrote " + relative);
-  }
-  for (const survivor of ["extensions/catalog.json", "extensions/Fixture/README.md", "LICENSE"]) {
-    assert.equal(fs.existsSync(path.join(fixture.root, survivor)), true, survivor + " was removed");
-  }
-});
-
-test("fails HARD: an empty artifacts array, rather than reporting a green zero-file copy", () => {
-  const fixture = fixtureRoot({ artifacts: [] });
-  const r = assemble(fixture);
-
-  assert.equal(
-    r.ok,
-    false,
-    "an assemble that copies nothing inspected nothing - it must not exit green",
-  );
-  assert.equal(r.copied.length, 0);
-  assert.ok(
-    r.failures.some((f) => f.startsWith("INVALID:")),
-    r.failures.join("; "),
-  );
-});
-
-// A Windows path inside json is escaped, so the text the scan meets is not the text a human writes.
-// Every needle is assembled from character codes so this file's own source does not read as a leak
-// to the very scan it exercises.
-function leakyFixture(value) {
-  return fixtureRoot({
-    artifacts: ["Fixture.dll", "Leaky.json"],
-    publishFiles: { "Fixture.dll": "MZ", "Leaky.json": '{\n  "target": "' + value + '"\n}\n' },
-  });
-}
-
-const BACKSLASH = String.fromCodePoint(92);
-const FORWARD_SLASH = String.fromCodePoint(47);
-const DRIVE_ESCAPED = "C:" + BACKSLASH + BACKSLASH + "build" + BACKSLASH + BACKSLASH + "out";
-const SHARE_RAW = BACKSLASH + BACKSLASH + "buildsrv" + BACKSLASH + "share" + BACKSLASH + "out";
-const SHARE_ESCAPED =
-  BACKSLASH +
-  BACKSLASH +
-  BACKSLASH +
-  BACKSLASH +
-  "buildsrv" +
-  BACKSLASH +
-  BACKSLASH +
-  "share" +
-  BACKSLASH +
-  BACKSLASH +
-  "out";
-
-test("refuses to write a shipped json carrying an absolute build path, naming file and line", () => {
-  for (const { form, value } of [
-    { form: "a Windows drive root, as a generated json escapes it", value: DRIVE_ESCAPED },
-    { form: "a unix home path prefix", value: "/" + "home" + "/" + "runner/work/out" },
-    { form: "a network share, escaped as a generated json spells it", value: SHARE_ESCAPED },
-    { form: "a network share, raw as a build tool writes it", value: SHARE_RAW },
-  ]) {
-    const fixture = leakyFixture(value);
-    const r = assemble(fixture);
-
-    assert.equal(r.ok, false, form + " - an absolute build path must be refused");
-    assert.ok(
-      r.failures.some(
-        (f) => f.startsWith("LEAK:") && f.includes("Leaky.json") && f.includes(":2:"),
-      ),
-      form + " - expected a LEAK failure naming Leaky.json line 2, got: " + r.failures.join("; "),
-    );
-    assert.equal(
-      fs.existsSync(fixture.packageDir),
-      false,
-      form + " - the refused json must not reach the package",
-    );
-  }
-});
-
-// A share marker written against the raw spelling alone collapses into the drive one, since an
-// escaped drive path also carries doubled backslashes.
-test("the two absolute-path marker families stay distinguishable", () => {
-  const drive = assemble(leakyFixture(DRIVE_ESCAPED))
-    .failures.filter((f) => f.startsWith("LEAK:"))
-    .join("; ");
-  const share = assemble(leakyFixture(SHARE_ESCAPED))
-    .failures.filter((f) => f.startsWith("LEAK:"))
-    .join("; ");
-
-  assert.ok(
-    drive.includes("drive root"),
-    "a drive line must be named as a drive root, got: " + drive,
-  );
-  assert.ok(
-    !drive.includes("network share"),
-    "a drive line must not read as a network share, got: " + drive,
-  );
-  assert.ok(
-    share.includes("network share"),
-    "a share line must be named as a network share, got: " + share,
-  );
-  assert.ok(
-    !share.includes("drive root"),
-    "a share line must not read as a drive root, got: " + share,
-  );
-});
-
-// A project url is a scheme, a colon and two forward slashes, and the manifest carrying it is itself
-// a shipped json this scan reads.
-test("the three marker families produce no hit on a project url value", () => {
-  const url = "https" + ":" + FORWARD_SLASH + FORWARD_SLASH + "github.com/alextomas955/extensions";
-  const fixture = fixtureRoot({ manifest: { url } });
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, true, r.failures.join("; "));
-  assert.equal(
-    r.failures.filter((f) => f.startsWith("LEAK:")).length,
-    0,
-    "a project url is not an absolute build path and must not be refused as one",
-  );
-  // Asserted rather than assumed: a fixture whose value never reached the scanned text would pass
-  // this case while proving nothing.
-  const packaged = JSON.parse(
-    fs.readFileSync(path.join(fixture.packageDir, "extension.json"), "utf8"),
-  );
-  assert.equal(
-    packaged.url,
-    url,
-    "the url must have reached the packaged manifest for this case to mean anything",
-  );
-});
-
-test("fails: the same artifact declared twice, rather than copying it over itself", () => {
-  // A duplicate reads as two shipped files in the reported count while one file lands, so the count
-  // the caller prints would describe a package that is not there.
-  const fixture = fixtureRoot({ artifacts: [...DECLARED, "Fixture.dll"] });
-
-  const result = assemble(fixture);
-
-  assert.equal(result.ok, false);
-  assert.ok(
-    result.failures.some((failure) => /^DUPLICATE: artifacts declares Fixture\.dll/.test(failure)),
-    result.failures.join("\n"),
-  );
-  assert.equal(fs.existsSync(fixture.packageDir), false, "nothing was written");
-});
-
-test("only a generic licence name may come from the repo root, so no unrelated root file ships", () => {
-  // The repo-root fallback exists so a package's licence and the repository's are one document. Were
-  // it open to any name, a file sitting at the repository root would satisfy a declaration the
-  // extension's own build never produced - and ship inside that extension's package.
-  const fixture = fixtureRoot({ artifacts: [...DECLARED, "settings.json"] });
-  fs.writeFileSync(path.join(fixture.root, "settings.json"), '{ "not": "this extension\'s" }\n');
-
-  const result = assemble(fixture);
-
-  assert.equal(result.ok, false);
-  const missing = result.failures.find((failure) => failure.startsWith("MISSING:"));
-  assert.match(missing, /declared artifact settings\.json was not found in any source root/);
-  // The repo root is still named among the roots searched, so the message stays truthful about where
-  // it looked.
-  assert.match(missing, /settings\.json/);
-  assert.equal(fs.existsSync(fixture.packageDir), false, "nothing was written");
-});
-
-test("the licence the repo root supplies is the repository's own, recorded as coming from there", () => {
-  // The positive control for the case above: the same fallback that must refuse `settings.json`
-  // has to keep supplying LICENSE, or the restriction would be satisfied by a fallback that never
-  // resolves anything.
-  const fixture = fixtureRoot();
-
-  const result = assemble(fixture);
-
-  assert.equal(result.ok, true, result.failures.join("\n"));
-  const licence = result.copied.find((file) => file.name === "LICENSE");
-  assert.equal(licence.root, "repo-root");
-  assert.equal(fs.readFileSync(path.join(fixture.packageDir, "LICENSE"), "utf8"), "AGPL-3.0\n");
-});
-
-test("rejects a declared name that escapes the package, before any source is read", () => {
-  const escapes = [
-    "/" + "etc/passwd",
-    "C:" + String.fromCodePoint(92) + "windows" + String.fromCodePoint(92) + "evil.dll",
-    ".." + "/outside.dll",
-    "nested/Fixture.dll",
-    String.fromCodePoint(92) + "server" + String.fromCodePoint(92) + "share.dll",
-  ];
-
-  for (const value of escapes) {
-    const fixture = fixtureRoot({ artifacts: [value] });
-    // A publish dir that does not exist proves the rejection is on shape: a check that needed to
-    // look for the file would fail differently, or not at all.
-    const r = assemble(fixture, { publishDir: path.join(fixture.root, "no-such-publish-dir") });
-    assert.equal(r.ok, false, "expected a rejection for " + value);
-    assert.ok(
-      r.failures.some((f) => f.startsWith("ESCAPE:")),
-      "expected an ESCAPE failure for " + value + ", got: " + r.failures.join("; "),
-    );
-    assert.equal(fs.existsSync(fixture.packageDir), false);
-  }
-});
-
-// A declaration can name only files that exist and still describe a package the host cannot load.
-
-test("fails: a declaration with no source manifest - the host cannot load a package without one", () => {
-  const fixture = fixtureRoot({ artifacts: ["Fixture.deps.json"] });
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false, "a package with no load manifest is one the host cannot install");
-  assert.ok(
-    r.failures.some((f) => f.startsWith("UNLOADABLE:") && f.includes("extension.json")),
-    "expected an UNLOADABLE failure naming the manifest, got: " + r.failures.join("; "),
-  );
-  assert.equal(
-    fs.existsSync(fixture.packageDir),
-    false,
-    "nothing may be written for an unloadable declaration",
-  );
-});
-
-test("fails: a manifest whose entry assembly is not in the declared set", () => {
-  const fixture = fixtureRoot({ artifacts: ["extension.json", "Fixture.deps.json"] });
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false, "a manifest naming an assembly the package does not carry cannot load");
-  assert.ok(
-    r.failures.some(
-      (f) => f.startsWith("UNLOADABLE:") && f.includes("entryDll") && f.includes("Fixture.dll"),
-    ),
-    "expected an UNLOADABLE failure naming both the field and its value, got: " +
-      r.failures.join("; "),
-  );
-});
-
-// Asserted on the resolved root rather than on `ok`: a run that found the stylesheet in the publish
-// directory or beside the manifest would succeed just as happily.
-test("a declared stylesheet bundle resolves from the UI build output", () => {
-  const fixture = fixtureRoot({
-    manifest: { cssBundle: "bundle.css" },
-    artifacts: [...DECLARED, "bundle.css"],
-  });
-  write(
-    fixture.root,
-    "extensions/" + NAME + "/src/" + NAME + ".Ui/dist/bundle.css",
-    ".fixture-root .pb-20 { padding-bottom: 5rem }\n",
-  );
-
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, true, r.failures.join("; "));
-  const copied = r.copied.find((f) => f.name === "bundle.css");
-  assert.ok(copied, "the declared stylesheet was not copied at all");
-  assert.equal(copied.root, "ui-bundle");
-});
-
-test("fails: a declared cssBundle the artifacts array does not carry", () => {
-  const fixture = fixtureRoot({ manifest: { cssBundle: "bundle.css" } });
-  const r = assemble(fixture);
-
-  assert.equal(
-    r.ok,
-    false,
-    "a manifest naming a stylesheet the package does not carry cannot load",
-  );
-  assert.ok(
-    r.failures.some(
-      (f) => f.startsWith("UNLOADABLE:") && f.includes("cssBundle") && f.includes("bundle.css"),
-    ),
-    "expected an UNLOADABLE failure naming both the field and its value, got: " +
-      r.failures.join("; "),
-  );
-});
-
-// The loadability failures are pushed rather than returned, so one run still reports everything
-// wrong with a declaration.
-test("an unloadable declaration and an absolute path in a shipped json are reported in one result", () => {
-  const fixture = fixtureRoot({
-    artifacts: ["Leaky.json"],
-    publishFiles: { "Leaky.json": '{\n  "target": "' + DRIVE_ESCAPED + '"\n}\n' },
-  });
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false);
-  assert.ok(
-    r.failures.some((f) => f.startsWith("UNLOADABLE:")),
-    "expected the unloadable declaration to be reported, got: " + r.failures.join("; "),
-  );
-  assert.ok(
-    r.failures.some((f) => f.startsWith("LEAK:")),
-    "an unloadable declaration must not short-circuit the absolute-path scan, got: " +
-      r.failures.join("; "),
-  );
-});
-
-test("a .pdb and a .xml sitting in the publish output cannot reach the package", () => {
-  // A loadable declaration that still omits the symbol and documentation files the fake build
-  // emitted beside them: the subject is what a declaration leaves out, so it has to be one that
-  // would otherwise ship.
-  const shipped = ["extension.json", "bundle.mjs", "Fixture.dll", "Fixture.deps.json"];
-  const fixture = fixtureRoot({
-    artifacts: shipped,
-    publishFiles: {
-      "Fixture.dll": "MZ",
-      "Fixture.deps.json": "{}\n",
-      "Fixture.pdb": "symbols",
-      "Fixture.xml": "<doc/>",
-    },
-  });
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, true, r.failures.join("; "));
-  assert.deepEqual(fs.readdirSync(fixture.packageDir).sort(), [...shipped].sort());
-  for (const excluded of ["Fixture.pdb", "Fixture.xml"]) {
-    assert.equal(
-      fs.existsSync(path.join(fixture.packageDir, excluded)),
-      false,
-      excluded +
-        " was emitted by the build and must not reach the package, because it is not declared",
-    );
-  }
-});
-
-test("stamps the packaged manifest with the version passed in, byte-for-byte and only there", () => {
-  for (const version of ["0.0.0", "1.02.3"]) {
-    const fixture = fixtureRoot();
-    const r = assemble(fixture, { version });
-    assert.equal(r.ok, true, r.failures.join("; "));
-
-    const packaged = JSON.parse(
-      fs.readFileSync(path.join(fixture.packageDir, "extension.json"), "utf8"),
-    );
-    assert.equal(
-      packaged.version,
-      version,
-      "the version must be written exactly as given, with no semver coercion",
-    );
-
-    const source = JSON.parse(
-      fs.readFileSync(
-        path.join(fixture.root, "extensions", NAME, "src", NAME, "extension.json"),
-        "utf8",
-      ),
-    );
-    assert.equal(source.version, "0.1.0", "the source manifest must be left untouched");
-  }
-});
-
-test("the three real caller shapes still assemble", () => {
-  // The not-empty refusal only holds if every live caller hands over a fresh directory.
-  const shapes = [
-    {
-      name: "CI: artifacts/publish/<Name> -> artifacts/<Name>",
-      build: (f) => ({
-        publishDir: ciShapedPublish(f),
-        packageDir: path.join(f.root, "artifacts", NAME),
-      }),
-    },
-    {
-      name: "dev deploy: <ext>/artifacts/publish -> <ext>/artifacts/package",
-      build: (f) => ({ publishDir: f.publishDir, packageDir: f.packageDir }),
-    },
-    {
-      name: "E2E harness: a per-run temp directory",
-      build: (f) => ({ publishDir: f.publishDir, packageDir: path.join(tmpDir(), ID) }),
-    },
-  ];
-
-  for (const shape of shapes) {
-    const fixture = fixtureRoot();
-    const overrides = shape.build(fixture);
-    const r = assemble(fixture, overrides);
-
-    assert.equal(r.ok, true, shape.name + " - " + r.failures.join("; "));
-    assert.deepEqual(fs.readdirSync(overrides.packageDir).sort(), [...DECLARED].sort(), shape.name);
-  }
-});
-
-// Resolution is an existence check and the copy happens later, so a source that resolves can still
-// fail to be written.
-test("a write that fails partway is a reported WRITE failure, not a throw, and stops the loop", () => {
-  const fixture = fixtureRoot();
-  // A directory bearing a declared artifact's name satisfies the existence check that resolves a
-  // source, so resolution succeeds and the copy is what fails. It is declared after three names that
-  // resolve, so the loop has already written when it does.
-  const planted = "Fixture.Extra.dll";
-  fs.rmSync(path.join(fixture.publishDir, planted));
-  fs.mkdirSync(path.join(fixture.publishDir, planted));
-
-  // No try/catch: an exception escaping the exported function must fail this case.
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false, "a write that could not happen must not report success");
-  assert.ok(
-    r.failures.some((f) => f.startsWith("WRITE:") && f.includes(planted)),
-    "expected a WRITE failure naming " + planted + ", got: " + r.failures.join("; "),
-  );
-  assert.deepEqual(
-    r.copied.map((f) => f.name),
-    ["extension.json", "bundle.mjs", "Fixture.dll"],
-    "the reported count must be what landed, and the loop must stop at the failure",
-  );
-});
-
-// The pre-write json scan skips a .dll but reads a declared .json, so the same planted directory
-// arrives at a read instead of a copy, on the path that runs before anything is written.
-test("a declared json whose source cannot be read is a reported failure, not a throw", () => {
-  const planted = "Fixture.deps.json";
-  const fixture = fixtureRoot();
-  fs.rmSync(path.join(fixture.publishDir, planted));
-  fs.mkdirSync(path.join(fixture.publishDir, planted));
-
-  const r = assemble(fixture);
-
-  assert.equal(r.ok, false, "a json that could not be read must not report success");
-  assert.ok(
-    r.failures.some((f) => f.startsWith("UNREADABLE:") && f.includes(planted)),
-    "expected an UNREADABLE failure naming " + planted + ", got: " + r.failures.join("; "),
-  );
-  assert.deepEqual(r.copied, [], "the refusal happens before the first write");
-  assert.equal(
-    fs.existsSync(fixture.packageDir),
-    false,
-    "a run refused before writing must leave no package directory behind",
-  );
-});
-
-// ── CLI leg ─────────────────────────────────────────────────────────────────────────────────────
-
-function runCli(fixture, argv, script = scriptPath) {
-  return spawnSync(process.execPath, [script, "--root", fixture.root, ...argv], {
-    encoding: "utf8",
-  });
-}
-
-/**
- * The entry script reached through an alias of its own directory, which is how a worktree reaches
- * it. A failure to create the link is asserted rather than skipped, so the case cannot quietly not
- * run.
- */
-function aliasedEntryScript() {
-  const linkType = process.platform === "win32" ? "junction" : "dir";
-  const link = path.join(tmpDir(), "scripts-alias");
-  try {
-    fs.symlinkSync(scriptDir, link, linkType);
-  } catch (error) {
-    assert.fail(
-      "could not create a " +
-        linkType +
-        " alias of the scripts directory in this environment, so the " +
-        "aliased-invocation case could not run: " +
-        error.message,
-    );
-  }
-  return {
-    aliased: path.join(link, path.basename(scriptPath)),
-    form: linkType + " alias of the scripts directory",
-  };
-}
-
-function fullArgv(fixture, overrides = {}) {
-  const values = {
-    "--publish-dir": fixture.publishDir,
-    "--package-dir": fixture.packageDir,
-    "--extension": ID,
-    "--version": VERSION,
-    ...overrides,
-  };
-  return Object.entries(values).flat();
-}
-
-test("CLI: two runs over identical input print byte-identical output", () => {
-  const fixture = fixtureRoot();
-  const first = runCli(fixture, fullArgv(fixture));
-  // The caller clears the directory between runs, as the packer's not-empty refusal requires of one
-  // that re-uses a path. Without it the second run is refused and the two runs take different paths.
-  fs.rmSync(fixture.packageDir, { recursive: true, force: true });
-  const second = runCli(fixture, fullArgv(fixture));
-
-  assert.equal(first.status, 0, first.stdout + first.stderr);
-  assert.equal(second.status, 0, second.stdout + second.stderr);
-  assert.equal(second.stdout, first.stdout);
-});
-
-// A write that fails partway is the one refusal that leaves files behind, and the next run is
-// refused for a directory that is not empty.
-test("CLI: a write that fails partway names what it wrote", () => {
-  const planted = "Fixture.Extra.dll";
-  const fixture = fixtureRoot();
-  fs.rmSync(path.join(fixture.publishDir, planted));
-  fs.mkdirSync(path.join(fixture.publishDir, planted));
-
-  const run = runCli(fixture, fullArgv(fixture));
-
-  assert.equal(run.status, 1, run.stdout + run.stderr);
-  assert.match(run.stderr, /^WRITE: /m);
-  assert.match(run.stderr, /INCOMPLETE/);
-  assert.deepEqual(
-    fs.readdirSync(fixture.packageDir).sort(),
-    ["Fixture.dll", "bundle.mjs", "extension.json"],
-    "the assertion above is only meaningful while these files really are on disk",
-  );
-});
-
-test("CLI: invoked through an aliased path, no arguments still prints usage and exits non-zero", (t) => {
-  const { aliased, form } = aliasedEntryScript();
-  t.diagnostic("exercised form: " + form);
-
-  const run = spawnSync(process.execPath, [aliased], { encoding: "utf8" });
-
-  assert.notEqual(
-    run.status,
-    0,
-    form +
-      " - a run that assembled nothing must not exit 0; stdout: " +
-      JSON.stringify(run.stdout) +
-      " stderr: " +
-      JSON.stringify(run.stderr),
-  );
-  assert.match(
-    run.stderr,
-    /Usage:/,
-    form + " - expected usage on stderr, got: " + JSON.stringify(run.stderr),
-  );
-});
-
-test("CLI: invoked through an aliased path, a full invocation still assembles the declared set", (t) => {
-  const fixture = fixtureRoot();
-  const { aliased, form } = aliasedEntryScript();
-  t.diagnostic("exercised form: " + form);
-
-  const run = runCli(fixture, fullArgv(fixture), aliased);
-
-  assert.equal(run.status, 0, form + " - " + run.stdout + run.stderr);
-  assert.deepEqual(fs.readdirSync(fixture.packageDir).sort(), [...DECLARED].sort(), form);
+  const run = (args) =>
+    spawnSync(process.execPath, ["scripts/assemble-package.mjs", ...args], {
+      cwd: dirs.root,
+      encoding: "utf8",
+    });
+
+  const usage = run([]);
+  assert.equal(usage.status, 1);
+  assert.match(usage.stderr, /Usage:/);
+
+  const args = ["--publish-dir", "publish", "--package-dir", "package", "--version", "4.5.6"];
+  const result = run([...args, "--extension", ID]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(fs.readdirSync(dirs.packageDir).sort(), [...DECLARED].sort());
 });

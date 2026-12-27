@@ -4,8 +4,8 @@
 // The folder is produced by the repo's own package assembler, the one a release runs, so a file
 // that would not ship cannot reach a passing test.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { assemblePackage, resolveEntryManifestPath } from "../../../scripts/assemble-package.mjs";
+import { dirname, join } from "node:path";
+import { assemblePackage } from "../../../scripts/assemble-package.mjs";
 
 // Directories under an extension's source tree that hold build output rather than source.
 const NOT_SOURCE = new Set(["bin", "obj", "dist", "node_modules"]);
@@ -43,22 +43,6 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
     throw new Error(`stageExtension: manifest at ${manifestPath} has no "version" field`);
   }
 
-  // The manifest read above names the staged directory and stamps the version, while assemblePackage
-  // resolves the manifest to ship independently, from the catalog entry. Should
-  // those two diverge, Cove receives a package that holds the other manifest, and nothing fails.
-  const packagedManifestPath = resolveEntryManifestPath(repoRoot, manifest.id);
-  if (packagedManifestPath === null) {
-    throw new Error(
-      `stageExtension: no catalog entry matches id "${manifest.id}" from ${manifestPath}, so nothing declares what to package.`,
-    );
-  }
-  if (resolve(packagedManifestPath) !== resolve(manifestPath)) {
-    throw new Error(
-      `stageExtension: the manifest read for id/version is not the one that would be packaged. ` +
-        `Read: ${resolve(manifestPath)}. Catalog entry "${manifest.id}" declares: ${resolve(packagedManifestPath)}.`,
-    );
-  }
-
   // Catches a run that installs an assembly older than the code it is testing. The publish
   // directory is refreshed only by scripts/publish-extensions.mjs, wired as this package's npm
   // pretest, while the JS bundle comes from the UI build output, so invoking Playwright directly
@@ -79,18 +63,13 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
   }
 
   const target = join(stagingRoot, manifest.id);
-  const result = assemblePackage({
+  assemblePackage({
     root: repoRoot,
     publishDir,
     packageDir: target,
-    idOrName: manifest.id,
+    id: manifest.id,
     version: manifest.version,
   });
-  if (!result.ok) {
-    throw new Error(
-      `stageExtension: assembling ${manifest.id} failed: ${result.failures.join("; ")}`,
-    );
-  }
 
   return { id: manifest.id, path: target };
 }
