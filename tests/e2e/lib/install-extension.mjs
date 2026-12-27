@@ -5,17 +5,11 @@ import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import { stageExtension } from "./stage-extension.mjs";
 
-export async function installFromZip({
-  baseUrl,
-  token,
-  repoRoot,
-  publishDir,
-  manifestPath,
-  timeoutMs,
-}) {
+export async function installFromZip({ baseUrl, token, extension, timeoutMs }) {
+  const { id } = extension;
   const stagingRoot = mkdtempSync(join(tmpdir(), "cove-e2e-stage-"));
   try {
-    const { id, path } = stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot });
+    const path = stageExtension(extension, stagingRoot);
 
     const form = new FormData();
     form.set("file", new Blob([zipOf(path)]), `${id}.zip`);

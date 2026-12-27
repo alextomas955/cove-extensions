@@ -1,17 +1,13 @@
 // Renamer's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension` fixture
-// option with Renamer's own build paths, and re-exports the shared helpers.
+// option with the Renamer's catalog entry, and re-exports the shared helpers.
 //
 // The harness is imported by package name through npm workspaces. A second @playwright/test install
 // under this directory would break Playwright's module singleton, so this must never declare one.
 import { test as baseTest, expect } from "@cove-extensions/e2e";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 
-export const EXTENSION_ID = "com.alextomas955.renamer";
-export const ROUTE = `/api/extensions/${EXTENSION_ID}`;
-
-export const RENAMER_EXTENSION = resolveExtensionPaths(import.meta.url, {
-  srcProject: "Renamer",
-});
+export const RENAMER_EXTENSION = extensionFromCatalog("Renamer");
+export const { id: EXTENSION_ID, route: ROUTE } = RENAMER_EXTENSION;
 
 export const test = baseTest.extend({
   // Worker-scoped to match the option the shared fixtures declare. An override at test scope would
