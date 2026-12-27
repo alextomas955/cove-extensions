@@ -4,6 +4,12 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Linking;
 
 /// <summary>
+/// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, and
+/// <c>Attached</c> where it took a file or had one already.
+/// </summary>
+internal readonly record struct FolderImported(bool Unanswered, bool Attached);
+
+/// <summary>
 /// The files and the entry they go to must be in the one folder. Whisparr copies a file in full
 /// where it cannot link it, and reports an import that worked.
 /// </summary>
@@ -26,9 +32,7 @@ internal static class FolderImport
     //
     // onlyFile is the one library file to hand over, null for every link. Where Whisparr already
     // records another file that is here, nothing is sent and nothing is counted.
-    //
-    // Answers whether Whisparr gave no answer for one of the files or for an import.
-    internal static async Task<bool> SceneFolderAsync(
+    internal static async Task<FolderImported> SceneFolderAsync(
         LinkPass pass,
         AddressedTree addressed,
         int entityId,
@@ -54,14 +58,14 @@ internal static class FolderImport
             var handsOverHeldFile = files.Contains(heldFile, StringComparer.Ordinal);
             if (onlyFile is not null && !handsOverHeldFile)
             {
-                return false;
+                return new FolderImported(Unanswered: false, Attached: true);
             }
 
             var heldLinkIsLeftOut = !handsOverHeldFile && linked.Contains(heldFile, StringComparer.Ordinal);
             if (await RecordedAlreadyAsync(pass, entityId, files, heldLinkIsLeftOut, ct).ConfigureAwait(false)
-                is { } unread)
+                is { } recorded)
             {
-                return unread;
+                return recorded;
             }
         }
 
@@ -70,7 +74,7 @@ internal static class FolderImport
 
     // Null where the files are to be handed over. The files Whisparr records are read only where
     // the one the scene names does not settle it.
-    private static async Task<bool?> RecordedAlreadyAsync(
+    private static async Task<FolderImported?> RecordedAlreadyAsync(
         LinkPass pass,
         int entityId,
         List<string> files,
@@ -85,7 +89,7 @@ internal static class FolderImport
             if (answer.Value is not { } onRecord)
             {
                 pass.Tally.Add(new LinkRun { FilesNotRead = 1 });
-                return answer.NotAnswered;
+                return new FolderImported(answer.NotAnswered, Attached: false);
             }
 
             recordedHere = files.Count(onRecord.Contains);
@@ -97,7 +101,7 @@ internal static class FolderImport
         }
 
         pass.Tally.Add(new LinkRun { FilesAttached = Math.Max(1, recordedHere) });
-        return false;
+        return new FolderImported(Unanswered: false, Attached: true);
     }
 
     private static IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
@@ -118,9 +122,7 @@ internal static class FolderImport
 
     // Each batch is sent as it is ready, because the reads take long and a stop would lose a folder
     // held back until its last file was read.
-    //
-    // Answers whether Whisparr gave no answer for a file or for an import.
-    private static async Task<bool> FilesAsync(
+    private static async Task<FolderImported> FilesAsync(
         LinkPass pass,
         string onInstance,
         int entityId,
@@ -169,6 +171,6 @@ internal static class FolderImport
             FilesRefused = filesRefused,
             FilesNotRead = notRead,
         });
-        return unread;
+        return new FolderImported(unread, filesAttached > 0);
     }
 }

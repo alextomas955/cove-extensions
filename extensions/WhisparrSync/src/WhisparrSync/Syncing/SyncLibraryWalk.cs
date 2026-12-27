@@ -97,7 +97,7 @@ internal sealed class SyncLibraryWalk(
                     is SceneRegistration.Registered or SceneRegistration.AlreadyHeld or SceneRegistration.Moved)
             {
                 walked.Monitoring = walked.Monitoring.Plus(
-                    WouldDownloadAFileTheLibraryHas(scene, placed, answered)
+                    WouldDownloadAFileTheLibraryHas(scene, answered)
                         ? SceneMonitorTally.NotMonitored
                         : await OwnedSceneOffer.MonitorAsync(
                                 walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
@@ -108,12 +108,11 @@ internal sealed class SyncLibraryWalk(
         }
     }
 
-    // Whisparr downloads a monitored scene that has no file. A scene with no folder for its links
-    // gets none in this run, so a later sync monitors it.
-    private static bool WouldDownloadAFileTheLibraryHas(
-        LibrarySceneInFolder scene, SceneInTree placed, SyncRegistration answered)
+    // Whisparr downloads a monitored scene that has no file. A scene that did not get its file in
+    // this run is monitored by the sync that attaches it.
+    private static bool WouldDownloadAFileTheLibraryHas(LibrarySceneInFolder scene, SyncRegistration answered)
         => scene.Folder is not null
-            && placed.Addressed is null
+            && !answered.FileAttached
             && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
     // The library paths Whisparr reaches come first, so a library it reaches only in part still
@@ -154,8 +153,10 @@ internal sealed class SyncLibraryWalk(
         if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
             && EntryToAttachTo(answered) is { } entityId)
         {
-            await FolderImport.SceneFolderAsync(pass, addressed, entityId, heldFile: null, onlyFile: null, ct)
+            var imported = await FolderImport
+                .SceneFolderAsync(pass, addressed, entityId, heldFile: null, onlyFile: null, ct)
                 .ConfigureAwait(false);
+            return answered with { FileAttached = imported.Attached };
         }
 
         return answered;
@@ -200,7 +201,7 @@ internal sealed class SyncLibraryWalk(
                 Registration = relocated.Refused ? SceneRegistration.Refused : SceneRegistration.Unanswered,
                 Entry = null,
             },
-            RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered,
+            RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered with { Held = held },
             _ => throw new UnreachableException(),
         };
     }

@@ -9,6 +9,9 @@ internal sealed record SyncRegistration(
 {
     internal int? InstanceId => Entry?.EntityId ?? Held?.InstanceId;
 
+    // Whether Whisparr took a file of the scene in this run.
+    internal bool FileAttached { get; init; }
+
     internal static SyncRegistration Offered(AddedScene added)
         => new(SceneRegistrar.Classify(added), added.Entry);
 

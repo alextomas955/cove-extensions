@@ -162,7 +162,7 @@ public sealed class SyncLibraryRouteTests
     // Cove shows the run as finished with one failure, beside a scene that was added.
     [Theory]
     [InlineData("PATCH", "1 scene added, 1 not monitored.")]
-    [InlineData("POST command", "1 scene added, 1 monitored.")]
+    [InlineData("POST command", "1 scene added, 1 not monitored.")]
     public async Task APartWhisparrRefusedIsAFailureBesideTheAddedScene(string refused, string said)
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();

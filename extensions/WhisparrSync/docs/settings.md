@@ -282,16 +282,16 @@ Follow it under **Settings → Operations → Jobs**. When the job ends, the car
 The result counts the scenes, then the linked files, such as _120 scenes added, 30 already in Whisparr,
 4 refused by Whisparr._ A figure that is zero is left out.
 
-| Figure                    | What it counts                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| scenes added              | Scenes Whisparr did not have.                                                                                       |
-| already in Whisparr       | Scenes Whisparr had. Cove links their files.                                                                        |
-| moved to another folder   | Scenes Whisparr had, which Cove pointed to their folder in `.wsync`. None of your files move.                       |
-| excluded in Whisparr      | Scenes on Whisparr's exclusion list. They stay excluded.                                                            |
-| refused by Whisparr       | Scenes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                            |
-| not confirmed by Whisparr | Scenes for which Whisparr gave no answer. Whisparr can have added them. Run the sync again.                         |
-| not added to Whisparr     | Scenes in a library path that has no Whisparr root folder. Whisparr would copy their files instead of linking them. |
-| monitored, not monitored  | With **Also monitor your scenes in Whisparr** on: the scenes that are monitored now, and the ones that are not.     |
+| Figure                    | What it counts                                                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| scenes added              | Scenes Whisparr did not have.                                                                                                                                                                                                  |
+| already in Whisparr       | Scenes Whisparr had. Cove links their files.                                                                                                                                                                                   |
+| moved to another folder   | Scenes Whisparr had, which Cove pointed to their folder in `.wsync`. None of your files move.                                                                                                                                  |
+| excluded in Whisparr      | Scenes on Whisparr's exclusion list. They stay excluded.                                                                                                                                                                       |
+| refused by Whisparr       | Scenes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                       |
+| not confirmed by Whisparr | Scenes for which Whisparr gave no answer. Whisparr can have added them. Run the sync again.                                                                                                                                    |
+| not added to Whisparr     | Scenes in a library path that has no Whisparr root folder. Whisparr would copy their files instead of linking them.                                                                                                            |
+| monitored, not monitored  | With **Also monitor your scenes in Whisparr** on: the scenes that are monitored now, and the ones that are not. A scene whose file could not be linked or imported is not monitored, because Whisparr would download it again. |
 
 For _not added to Whisparr_, the result names the library path. Add a root folder for it in Whisparr,
 then run the sync again. To keep those scenes out of Whisparr, do nothing.

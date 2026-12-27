@@ -231,6 +231,43 @@ public sealed class RegistrationFollowsItsFilesTests
             said);
     }
 
+    // The scene has its folder, and no link in it, because a link cannot leave the drive of its file.
+    [Fact]
+    public async Task ASceneWhoseFileIsOnAnotherDriveIsNotMonitored()
+    {
+        await using var host = await SyncedAsync();
+        host.PutOnAnotherDevice(host.LibraryFolder + "/drive");
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(
+            host.LibraryFolder + "/drive/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        Assert.Equal(
+            [(ExampleLibrary.OwnedScene, true), (ExampleLibrary.OtherScene, false)],
+            host.Whisparr.Scenes.Select(scene => (Text(scene, "foreignId"), scene["monitored"]!.GetValue<bool>())));
+    }
+
+    // The link is there, and Whisparr still records no file for the scene.
+    [Fact]
+    public async Task ASceneWhoseImportWhisparrRefusedIsMonitoredByTheSyncThatImportsIt()
+    {
+        await using var host = await SyncedAsync();
+        ForgetTheFile(host);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+
+        host.Whisparr.Answering = _ => null;
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // The reason that keeps the file from its folder is the one to say. The user meets the other
     // after it.
     [Fact]
