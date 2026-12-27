@@ -165,22 +165,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
         }
 
-        var matched = new List<string>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (string.Equals(ProviderLookup.Text(row, "name"), name, StringComparison.OrdinalIgnoreCase)
-                && ProviderLookup.Text(row, "id") is { Length: > 0 } id)
-            {
-                matched.Add(id);
-            }
-        }
-
-        return matched.Count switch
-        {
-            1 => ProviderIdentityLookup.Matched(matched[0]),
-            > 1 => new ProviderIdentityLookup(ProviderLookupOutcome.Ambiguous),
-            _ => new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched),
-        };
+        return ProviderLookup.ExactMatch(rows, name, row => ProviderLookup.Text(row, "id"))
+            ?? new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
     // No body where no catalogue arrived: no whole answer, a status that is not a success, or a body
@@ -195,7 +181,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         var body = new JsonObject { ["query"] = query, ["variables"] = variables }.ToJsonString();
 
         return _exchange.AskAsync(
-            resolved.MaxRequestsPerMinute, () => Compose(resolved, body), Parse, ct);
+            resolved.MaxRequestsPerMinute, () => Compose(resolved, body), Read, ct);
     }
 
     // The address is the configured endpoint read per request, so a source the host is reconfigured
@@ -210,42 +196,22 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return request;
     }
 
-    private ProviderSend Parse(string answered)
+    private ProviderSend Read(JsonElement root)
     {
-        JsonDocument parsed;
-        try
+        if (root.TryGetProperty("errors", out var errors)
+            && errors.ValueKind == JsonValueKind.Array
+            && errors.GetArrayLength() > 0)
         {
-            parsed = JsonDocument.Parse(answered);
-        }
-        catch (JsonException)
-        {
-            WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
-            return ProviderSend.Nothing;
+            WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
+            return errors.EnumerateArray().Any(
+                error => ProviderLookup.Text(error, "message") == NotAuthorized)
+                    ? ProviderSend.KeyRefused
+                    : ProviderSend.Refused;
         }
 
-        using (parsed)
-        {
-            var root = parsed.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return ProviderSend.Nothing;
-            }
-
-            if (root.TryGetProperty("errors", out var errors)
-                && errors.ValueKind == JsonValueKind.Array
-                && errors.GetArrayLength() > 0)
-            {
-                WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
-                return errors.EnumerateArray().Any(
-                    error => ProviderLookup.Text(error, "message") == NotAuthorized)
-                        ? ProviderSend.KeyRefused
-                        : ProviderSend.Refused;
-            }
-
-            return root.TryGetProperty("data", out var data)
-                && data.ValueKind == JsonValueKind.Object
-                    ? ProviderSend.Carrying(data.Clone())
-                    : ProviderSend.Nothing;
-        }
+        return root.TryGetProperty("data", out var data)
+            && data.ValueKind == JsonValueKind.Object
+                ? ProviderSend.Carrying(data.Clone())
+                : ProviderSend.Nothing;
     }
 }

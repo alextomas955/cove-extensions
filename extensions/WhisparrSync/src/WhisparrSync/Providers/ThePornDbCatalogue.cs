@@ -256,7 +256,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
             }
 
-            if (MatchedOnThisPage(rows, term, property) is { } decided)
+            if (ProviderLookup.ExactMatch(rows, term, row => Identifier(row, property)) is { } decided)
             {
                 return decided;
             }
@@ -270,35 +270,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
-    // Null where the page named none, which is what makes the walk read the next one. Two rows
-    // carrying the term is ambiguous rather than a pick: the provider names both.
-    private static ProviderIdentityLookup? MatchedOnThisPage(
-        JsonElement rows, string term, string property)
-    {
-        var matched = new List<string>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (string.Equals(ProviderLookup.Text(row, "name"), term, StringComparison.OrdinalIgnoreCase)
-                && Identifier(row, property) is { Length: > 0 } id)
-            {
-                matched.Add(id);
-            }
-        }
-
-        return matched.Count switch
-        {
-            0 => null,
-            1 => ProviderIdentityLookup.Matched(matched[0]),
-            _ => new ProviderIdentityLookup(ProviderLookupOutcome.Ambiguous),
-        };
-    }
-
     // No body where no catalogue arrived: no whole answer, a status that is not a success, or a
     // body carrying the provider's own refusal. A refusal is never read as an empty catalogue.
     private Task<ProviderSend> AskAsync(
         ResolvedProvider resolved, string collection, string query, CancellationToken ct)
         => _exchange.AskAsync(
-            resolved.MaxRequestsPerMinute, () => Compose(resolved, collection, query), Parse, ct);
+            resolved.MaxRequestsPerMinute, () => Compose(resolved, collection, query), Read, ct);
 
     // The API address rather than the configured one: the configured spelling is where identity
     // rows are stamped, and this provider serves no catalogue there.
@@ -312,36 +289,16 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return message;
     }
 
-    private ProviderSend Parse(string answered)
+    private ProviderSend Read(JsonElement root)
     {
-        JsonDocument parsed;
-        try
+        if (root.TryGetProperty("errors", out _) || root.TryGetProperty("message", out _))
         {
-            parsed = JsonDocument.Parse(answered);
-        }
-        catch (JsonException)
-        {
-            WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
-            return ProviderSend.Nothing;
+            WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
+            return ProviderSend.Refused;
         }
 
-        using (parsed)
-        {
-            var root = parsed.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return ProviderSend.Nothing;
-            }
-
-            if (root.TryGetProperty("errors", out _) || root.TryGetProperty("message", out _))
-            {
-                WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
-                return ProviderSend.Refused;
-            }
-
-            return root.TryGetProperty("data", out _)
-                ? ProviderSend.Carrying(root.Clone())
-                : ProviderSend.Nothing;
-        }
+        return root.TryGetProperty("data", out _)
+            ? ProviderSend.Carrying(root.Clone())
+            : ProviderSend.Nothing;
     }
 }
