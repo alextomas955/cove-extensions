@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { allScenesConfirmation, newReleasesConfirmation } from "../common/ui/copy";
 import type { MissingEntryMode } from "../wire";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 
@@ -61,23 +62,16 @@ test("answers the new-releases row only once the confirmation is accepted", asyn
 
   expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
   const confirmation = screen.getByRole("dialog", { name: "Monitor new releases" });
-  expect(confirmation.textContent).toContain(
-    "Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them.",
-  );
+  expect(within(confirmation).getByText(newReleasesConfirmation(1))).toBeTruthy();
 
   await user.click(within(confirmation).getByRole("button", { name: "Monitor new releases" }));
 
   expect(answers).toEqual(["monitorNewReleases"]);
 });
 
-// Only a studio is offered a narrower scope, so only its confirmation says going back to it does
-// not undo this one.
-test.each([
-  { kind: "studio" as const, namesTheScope: true },
-  { kind: "performer" as const, namesTheScope: false },
-])(
-  "answers a $kind's back-catalogue row only once the confirmation is accepted",
-  async ({ kind, namesTheScope }) => {
+test.each(["studio", "performer"] as const)(
+  "answers a %s's back-catalogue row only once the confirmation is accepted",
+  async (kind) => {
     const user = userEvent.setup();
     const answers: (MissingEntryMode | null)[] = [];
     open((mode) => answers.push(mode), kind);
@@ -86,12 +80,7 @@ test.each([
 
     expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
     const confirmation = screen.getByRole("dialog", { name: "Monitor all scenes" });
-    expect(confirmation.textContent).toContain(
-      "New and older scenes that you do not have download when your indexers offer them.",
-    );
-    expect(
-      confirmation.textContent.includes("Monitor new releases does not stop the older ones."),
-    ).toBe(namesTheScope);
+    expect(within(confirmation).getByText(allScenesConfirmation(1, kind))).toBeTruthy();
 
     await user.click(within(confirmation).getByRole("button", { name: "Monitor all scenes" }));
 

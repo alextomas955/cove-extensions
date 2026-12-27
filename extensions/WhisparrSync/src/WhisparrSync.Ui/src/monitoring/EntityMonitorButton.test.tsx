@@ -14,6 +14,7 @@ import {
 } from "../common/lib/testAnswers";
 import { answerSetup, createSetupQueryClient } from "../common/lib/testSetup";
 import {
+  allScenesConfirmation,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -357,11 +358,7 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(
-    within(dialog).getByText(
-      "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
-    ),
-  ).toBeTruthy();
+  expect(within(dialog).getByText(allScenesConfirmation(1, "studio"))).toBeTruthy();
   expect(posted()).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
