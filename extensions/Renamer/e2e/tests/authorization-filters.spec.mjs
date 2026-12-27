@@ -128,7 +128,8 @@ test("every endpoint refuses a caller holding no renamer permission, and answers
   api,
 }) => {
   // Cove's gate looks only at permissions, never at a role's content rules. So it refuses this user, and it
-  // lets the restricted user of the next test through. Cove gives an extension no way to ask.
+  // lets the `restricted` user of the `authz` fixture through, whose content rule hides every video.
+  // Cove gives an extension no way to ask.
   const noPermission = await harness.createRestrictedUser({
     username: "e2e-nopermission",
     roleName: "e2e-nopermission",
