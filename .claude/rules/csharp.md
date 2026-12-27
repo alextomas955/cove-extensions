@@ -25,10 +25,12 @@ that page does not.
 
 - Declare a permission gate on every route. Cove lets any signed-in account call a route that declares
   none, whatever its permissions.
-- The handler checks the principal again. The route and the handler read one shared array of
-  permissions.
-- Cove's middleware enforces the declaration before the handler runs. A test host does not run that
-  middleware, so a route test there reaches only the handler's check.
+- Cove enforces the declaration before the handler runs, so a handler does not repeat it. With
+  authentication off, Cove gives every caller every permission.
+- A handler checks what a route cannot declare: one entity, a permission that depends on the request,
+  and what a job may touch.
+- An in-process test host does not run Cove's check. A test there compares what each route declares,
+  and an end-to-end test on a Cove with authentication on proves the refusal.
 
 ## Structure
 

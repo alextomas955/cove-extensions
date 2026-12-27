@@ -26,8 +26,8 @@ chooses a source itself. An id from the other source matches nothing on that ins
 
 ## C# structure
 
-- Each folder registers its services in its own `*ServiceRegistration` and maps its routes in
-  `*Endpoints` classes. The entry class calls them.
+- The entry class holds only what Cove calls. Services are registered in `WhisparrSync.Services.cs`,
+  grouped by folder. Each folder maps its routes in `*Endpoints` classes.
 - `JobQueue` starts every job, in a tracked scope and as System. A job is a scoped class.
 - A job that a person pressed and that the setup stops throws, so Cove shows it as failed. A job that
   nobody pressed waits for the setup and reports its linking as failed with `RunReport.ReportLinking`.

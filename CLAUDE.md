@@ -99,7 +99,8 @@ Libraries reach millions of files. Nothing may grow with the library.
 - Never persist a per-file collection to `IExtensionStore`. Cove's bulk data route serializes every
   stored value, so one oversized value breaks the extension's whole settings page and survives
   reinstall.
-- Never build a per-file list in memory.
+- Never build a per-file list in memory. `AsAsyncEnumerable` on the host context buffers the whole
+  result, so project only the columns you need.
 - Never return a response whose row count grows with the library. Persist aggregates and page rows
   on demand.
 - A row cap is not a fix. It truncates with no error.
