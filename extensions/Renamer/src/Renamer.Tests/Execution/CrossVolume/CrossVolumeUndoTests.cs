@@ -143,6 +143,40 @@ public sealed class CrossVolumeUndoTests
         }
     }
 
+    [Theory]
+    [InlineData(SaveEnd.Refused)]
+    [InlineData(SaveEnd.CommitsAnotherPath)]
+    public async Task ACancelDuringAFailedSave_DoesNotStopTheFileGoingBack(SaveEnd end)
+    {
+        Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
+
+        using var oldDir = new TempDir();
+        using var newDrive = new SecondVolume();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            string oldFull = Path.Combine(oldDir.Root, "raw.mkv");
+            string newFull = Path.Combine(newDrive.Root, "My Film.mkv");
+            File.WriteAllText(newFull, "bytes");
+            var (_, batch, ids) = await SeedReverseBatchAsync(db, oldDir.Root, newDrive.Root, oldFull, newFull);
+
+            using var run = new CancellationTokenSource();
+            var replayer = new UndoReplayer(
+                new CancelDuringSaveDataPort(db, run, end), new CapturingEventBus());
+            var result = await replayer.RevertAsync(batch, run.Token);
+
+            Assert.Single(result.Failed);
+            Assert.True(File.Exists(newFull));
+            Assert.False(File.Exists(oldFull));
+            Assert.Equal(newFull.Replace('\\', '/'), (await ExecutorTestSeed.ReadFileAsync(db, ids.FileId)).path);
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task AnOldVolumeGoneOffline_IsASkip_AndTheFileStaysAtItsNewPath()
     {

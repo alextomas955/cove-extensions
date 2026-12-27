@@ -204,7 +204,7 @@ public sealed class UndoReplayer
             if (!PathsEqual(recomputed, expected))
             {
                 return await RollBackRecomputeMismatchAsync(
-                    entry, current, recomputed, sameVolume, movedSidecars, restoredCaptions, ct);
+                    entry, current, recomputed, sameVolume, movedSidecars, restoredCaptions);
             }
 
             _eventBus.Publish(new EntityEvent(EventTypeFor(kind), EntityTypeName(kind), entry.EntityId));
@@ -213,11 +213,9 @@ public sealed class UndoReplayer
         catch (Exception ex)
         {
             // The save failed after a successful reverse move, so the disk goes back to the renamed
-            // location, as in the mismatch branch above. On the cancel path the ambient token is already
-            // cancelled, so the rollback uses None.
-            var rollbackCt = ex is OperationCanceledException ? CancellationToken.None : ct;
+            // location, as in the mismatch branch above.
             IReadOnlyList<string> rbWarnings =
-                await Movers.RollbackAsync(sameVolume, _cross, nativeNew, nativeOld, movedSidecars, rollbackCt);
+                await Movers.RollbackAsync(sameVolume, _cross, nativeNew, nativeOld, movedSidecars);
 
             if (ex is OperationCanceledException)
             {
@@ -241,13 +239,13 @@ public sealed class UndoReplayer
     private async Task<RevertOutcome.Failed> RollBackRecomputeMismatchAsync(
         RevertRow entry, RenamerFile current, string recomputed, bool sameVolume,
         IReadOnlyList<SidecarMove> movedSidecars,
-        IReadOnlyList<(int CaptionId, string NewFilename)> restoredCaptions, CancellationToken ct)
+        IReadOnlyList<(int CaptionId, string NewFilename)> restoredCaptions)
     {
         string currentPath = JoinPath(current.ParentFolderPath, current.Basename);
         string nativeNew = ToNative(currentPath);
         string nativeOld = ToNative(entry.OldPath);
         IReadOnlyList<string> rbWarnings =
-            await Movers.RollbackAsync(sameVolume, _cross, nativeNew, nativeOld, movedSidecars, ct);
+            await Movers.RollbackAsync(sameVolume, _cross, nativeNew, nativeOld, movedSidecars);
 
         string mismatch = $"recomputed Path '{recomputed}' != restored path '{NormalizeSlash(entry.OldPath)}'";
         string warned = rbWarnings.Count > 0
@@ -270,7 +268,7 @@ public sealed class UndoReplayer
                 UndoStopReason.RestoredPathMismatch));
         }
 
-        string? restoreFailure = await RestoreSavedRowAsync(entry.FileId, current, currentPath, restoredCaptions, ct);
+        string? restoreFailure = await RestoreSavedRowAsync(entry.FileId, current, currentPath, restoredCaptions);
         string note = restoreFailure is null
             ? $"{mismatch}; rolled back{warned}"
             : $"{mismatch}; file rolled back, database row NOT confirmed at the renamed path: "
@@ -286,7 +284,7 @@ public sealed class UndoReplayer
     // otherwise why the row could not be confirmed there.
     private async Task<string?> RestoreSavedRowAsync(
         int fileId, RenamerFile current, string currentPath,
-        IReadOnlyList<(int CaptionId, string NewFilename)> restoredCaptions, CancellationToken ct)
+        IReadOnlyList<(int CaptionId, string NewFilename)> restoredCaptions)
     {
         // Only the captions the undo save rewrote are written back, and each to the filename it held
         // before that save. A caption the undo left alone must not be touched here.
@@ -302,7 +300,7 @@ public sealed class UndoReplayer
                 new RenamerFileMutation(
                     fileId, current.Basename, current.ParentFolderId,
                     revertedCaptions.Count > 0 ? revertedCaptions : null),
-                ct);
+                CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

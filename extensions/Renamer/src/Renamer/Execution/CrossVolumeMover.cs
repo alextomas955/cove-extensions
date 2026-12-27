@@ -95,12 +95,12 @@ public sealed class CrossVolumeMover
 
     // Reverses a successful MoveAsync, for instance when a database save threw after the move.
     // Best-effort: a secondary failure goes into the returned warnings rather than throwing, so a
-    // failed save's cleanup cannot crash the batch. An empty list means a clean restore.
+    // failed save's cleanup cannot crash the batch. An empty list means a clean restore. It takes no
+    // token: a restore stopped part way leaves the file where no row names it.
     public async Task<IReadOnlyList<string>> RollbackAsync(
         string oldFull,
         string newFull,
-        IReadOnlyList<SidecarMove> movedSidecars,
-        CancellationToken ct)
+        IReadOnlyList<SidecarMove> movedSidecars)
     {
         var warnings = new List<string>();
 
@@ -108,10 +108,10 @@ public sealed class CrossVolumeMover
         for (int i = movedSidecars.Count - 1; i >= 0; i--)
         {
             var sc = movedSidecars[i];
-            await SafeCopyBackAsync(sc.To, sc.From, warnings, ct).ConfigureAwait(false);
+            await SafeCopyBackAsync(sc.To, sc.From, warnings).ConfigureAwait(false);
         }
 
-        await SafeCopyBackAsync(newFull, oldFull, warnings, ct).ConfigureAwait(false);
+        await SafeCopyBackAsync(newFull, oldFull, warnings).ConfigureAwait(false);
         return warnings;
     }
 
@@ -279,7 +279,7 @@ public sealed class CrossVolumeMover
 
     // Best-effort copy-back for rollback, through the verified cross-volume sequence. A failure is
     // recorded in the warnings and never thrown.
-    private async Task SafeCopyBackAsync(string from, string to, List<string> warnings, CancellationToken ct)
+    private async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
     {
         try
         {
@@ -294,7 +294,7 @@ public sealed class CrossVolumeMover
                 return;
             }
 
-            var result = await CopyVerifyPromoteDeleteAsync(from, to, ct).ConfigureAwait(false);
+            var result = await CopyVerifyPromoteDeleteAsync(from, to, CancellationToken.None).ConfigureAwait(false);
             if (!result.Ok)
             {
                 warnings.Add($"rollback move failed {from} -> {to}: {result.Outcome} {result.Reason}");

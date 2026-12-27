@@ -220,7 +220,7 @@ public sealed class RenamerExecutor
             return;
         }
 
-        var postCommitWarnings = await RunPostCommitStepsAsync(plan, moved, options, ct);
+        var postCommitWarnings = await RunPostCommitStepsAsync(plan, moved, options);
 
         var itemWarnings = sidecarWarnings.Concat(moverWarnings).Concat(postCommitWarnings).ToList();
         buckets.Renamed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, item.Status,
@@ -283,7 +283,7 @@ public sealed class RenamerExecutor
             string expected = NormalizeSlash(moved.NewFull);
             if (!PathsEqual(recomputed, expected))
             {
-                return await RollBackRecomputeMismatchAsync(moved, recomputed, expected, ct);
+                return await RollBackRecomputeMismatchAsync(moved, recomputed, expected);
             }
         }
         catch (Exception ex)
@@ -296,12 +296,8 @@ public sealed class RenamerExecutor
             // cross-volume copy-back failed verify, or a target is locked, and it reports that in its
             // warnings. Discarding them would report a file as rolled back when it was not, leaving a
             // silent disk and database divergence.
-            //
-            // The rollback runs on CancellationToken.None when the save was cancelled, because the
-            // ambient token is already cancelled.
-            var rollbackCt = ex is OperationCanceledException ? CancellationToken.None : ct;
             IReadOnlyList<string> rbWarnings = await Movers.RollbackAsync(
-                moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars, rollbackCt);
+                moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars);
 
             if (ex is OperationCanceledException)
             {
@@ -321,11 +317,11 @@ public sealed class RenamerExecutor
     // is not reported as a clean one. No journal row and no event on this path: the move is being
     // undone, so there is nothing to reindex or to undo. Returns the item's failure reason.
     private async Task<string> RollBackRecomputeMismatchAsync(
-        MovedItem moved, string recomputed, string expected, CancellationToken ct)
+        MovedItem moved, string recomputed, string expected)
     {
         var item = moved.Item;
         IReadOnlyList<string> rbWarnings = await Movers.RollbackAsync(
-            moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars, ct);
+            moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars);
 
         string mismatch = $"recomputed Path '{recomputed}' != on-disk '{expected}'";
         string warned = rbWarnings.Count > 0
@@ -347,7 +343,7 @@ public sealed class RenamerExecutor
         }
 
         string? restoreFailure = await RestoreSavedRowAsync(
-            item.FileId, item.OldFullPath, moved.SrcFile, moved.IsMove, moved.AppliedCaptionRenames, ct);
+            item.FileId, item.OldFullPath, moved.SrcFile, moved.IsMove, moved.AppliedCaptionRenames);
 
         // The title that rode in the same save is not part of the row's location and is not reverted
         // with it, so a reader of this reason is told it is still there.
@@ -366,7 +362,7 @@ public sealed class RenamerExecutor
     // the move would undo a rename the database agrees with. Each step is best-effort and its failure
     // becomes a warning on the renamed result.
     private async Task<List<string>> RunPostCommitStepsAsync(
-        RenamerPlan plan, MovedItem moved, RenamerOptions options, CancellationToken ct)
+        RenamerPlan plan, MovedItem moved, RenamerOptions options)
     {
         var item = moved.Item;
         var postCommitWarnings = new List<string>();
@@ -377,12 +373,13 @@ public sealed class RenamerExecutor
         // The row and its delta are appended at this one site, so a crash cannot leave them disagreeing.
         //
         // A failed append costs this item its undo entry and nothing more: the file is where the
-        // database says it is.
+        // database says it is. A cancel must not cost it one, so the append does not take the run's token.
         try
         {
             var delta = BuildRevertDelta(moved.SrcFile, moved.MovedSidecars, moved.AppliedCaptionRenames);
             await _journal.AppendAsync(
-                new RevertRow(_runId, Seq: 0, plan.EntityId, item.FileId, item.OldFullPath, delta.Serialize()), ct);
+                new RevertRow(_runId, Seq: 0, plan.EntityId, item.FileId, item.OldFullPath, delta.Serialize()),
+                CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -616,7 +613,7 @@ public sealed class RenamerExecutor
     // the reason it could not be confirmed there.
     private async Task<string?> RestoreSavedRowAsync(
         int fileId, string oldFullPath, RenamerFile? srcFile, bool isMove,
-        IReadOnlyList<(int CaptionId, string NewFilename)> appliedCaptionRenames, CancellationToken ct)
+        IReadOnlyList<(int CaptionId, string NewFilename)> appliedCaptionRenames)
     {
         if (srcFile is null)
         {
@@ -635,7 +632,7 @@ public sealed class RenamerExecutor
                 new RenamerFileMutation(
                     fileId, srcFile.Basename, isMove ? srcFile.ParentFolderId : null,
                     restoredCaptions.Count > 0 ? restoredCaptions : null),
-                ct);
+                CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
