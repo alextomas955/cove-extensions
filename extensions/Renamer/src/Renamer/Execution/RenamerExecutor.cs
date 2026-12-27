@@ -177,6 +177,14 @@ public sealed class RenamerExecutor
         var movedSidecars = move.MovedSidecars;
         var moverWarnings = move.Warnings;
 
+        // Another file took the name after it was found free. It is on disk now, so the next search
+        // passes it. A case-only rename is its own target, and searching again would find the same name.
+        if (move.Outcome == MoveOutcome.TargetExists && !IsSelfPath(newFull, item.OldFullPath))
+        {
+            await ExecuteItemAsync(plan, item, options, filesById, preResolvedFolderIds, buckets, ct);
+            return;
+        }
+
         if (!move.Moved)
         {
             buckets.Skipped.Add(new ItemResult(

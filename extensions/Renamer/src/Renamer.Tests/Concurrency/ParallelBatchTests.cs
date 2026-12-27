@@ -115,13 +115,13 @@ public sealed class ParallelBatchTests
     }
 
     [Fact]
-    public async Task Batch_NameTakenByAFileCoveDoesNotKnow_NumbersFromThePlainName()
+    public async Task ParallelBatch_NameTakenByAFileCoveDoesNotKnow_AllAreRenamed_NumberedFromThePlainName()
     {
         using var dir = new TempDir();
         var shared = await SharedCacheSqlite.CreateAsync();
         try
         {
-            const int k = 3;
+            const int k = 8;
             string folderPath = dir.Root.Replace('\\', '/');
             await using var seedDb = shared.NewContext();
             var ids = await ExecutorTestSeed.SeedVideosAsync(
@@ -133,15 +133,14 @@ public sealed class ParallelBatchTests
             dir.Touch("Same Film.mkv", "unknown to Cove");
 
             var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-                shared, new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
+                shared, new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = k });
 
             await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, new FakeJobProgress(), default);
 
             Assert.Equal("unknown to Cove", File.ReadAllText(Path.Combine(dir.Root, "Same Film.mkv")));
-            for (int i = 0; i < k; i++)
-            {
-                Assert.Equal($"bytes-{i}", File.ReadAllText(Path.Combine(dir.Root, $"Same Film ({i + 1}).mkv")));
-            }
+            Assert.Equal(
+                Enumerable.Range(0, k).Select(i => $"bytes-{i}"),
+                Enumerable.Range(1, k).Select(n => File.ReadAllText(Path.Combine(dir.Root, $"Same Film ({n}).mkv"))).Order());
         }
         finally
         {
