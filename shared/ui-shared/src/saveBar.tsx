@@ -20,6 +20,9 @@ export type SaveOutcome =
   | { readonly kind: "partlySaved"; readonly message: string }
   | { readonly kind: "failed"; readonly message: string };
 
+/** How long a page reports a save that landed whole. The bar covers the page's last lines meanwhile. */
+export const SAVED_REPORT_MS = 3000;
+
 export interface SaveBarProps {
   /** Whether the page holds something the stored settings do not. */
   dirty: boolean;

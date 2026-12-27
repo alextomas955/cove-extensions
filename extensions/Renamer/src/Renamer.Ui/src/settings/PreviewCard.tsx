@@ -28,7 +28,7 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
     <div
       role="group"
       aria-labelledby={labelId}
-      className="rounded-xl border border-border bg-card p-4"
+      className="break-words rounded-xl border border-border bg-card p-4"
     >
       <div id={labelId} className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
         {result.sampleLabel}

@@ -15,49 +15,28 @@ function basename(p: string): string {
 const SAMPLE_LIMIT = 5;
 
 /**
- * The two spellings one skip kind needs: the plural `clause` the multi-reason line joins behind a
- * count, and the singular `reason` the compact single-kind form parenthesises.
- */
-interface SkipClause {
-  readonly clause: string;
-  readonly reason: string;
-}
-
-/**
  * Every status the wire can carry, and whether it counts as a skip in the confirm dialog.
  *
  * Total by type, keyed on the union generated from the extension's own OpenAPI document, so a status
  * the server grows fails this build rather than going uncounted. Declaration order is the rendered
- * clause order. The labels track the row pills in `warningBadgeLogic.ts`, because the two surfaces
- * describe the same outcome to the same user.
+ * order. The labels track the row pills in `warningBadgeLogic.ts`, because the two surfaces describe
+ * the same outcome to the same user.
  */
-const SKIP_CLAUSES: Record<RenamerStatus, SkipClause | null> = {
-  skipGated: { clause: "need a required field", reason: "needs a required field" },
-  skipNotOrganized: { clause: "are not organized", reason: "not organized" },
-  skipKindOff: {
-    clause: "are of a kind excluded in Renamer's settings",
-    reason: "this kind is excluded in Renamer's settings",
-  },
-  skipCollision: { clause: "have a name conflict", reason: "name conflict" },
-  skipExcluded: { clause: "are excluded by a rule", reason: "excluded by a rule" },
-  skipRuleTimedOut: {
-    clause: "have a regex rule that timed out",
-    reason: "a regex rule timed out",
-  },
-  skipMissingSource: { clause: "are missing on disk", reason: "missing on disk" },
-  skipUnanchored: { clause: "sit outside your Cove library", reason: "outside your Cove library" },
-  skipRootMissing: {
-    clause: "use a rule whose destination is no longer a library path",
-    reason: "destination is no longer a library path",
-  },
-  skipNotAllowed: {
-    clause: "would land outside their destination root",
-    reason: "destination outside its own root",
-  },
-  skipTooLong: { clause: "would make too long a path", reason: "path too long" },
+const SKIP_REASONS: Record<RenamerStatus, string | null> = {
+  skipGated: "needs a required field",
+  skipNotOrganized: "not organized",
+  skipKindOff: "this kind is excluded in Renamer's settings",
+  skipCollision: "name conflict",
+  skipExcluded: "excluded by a rule",
+  skipRuleTimedOut: "a regex rule timed out",
+  skipMissingSource: "missing on disk",
+  skipUnanchored: "outside your Cove library",
+  skipRootMissing: "destination is no longer a library path",
+  skipNotAllowed: "destination outside its own root",
+  skipTooLong: "path too long",
   // The executor produces this one at move time, past this gate, so no preview item carries it. The
   // copy stays because retiring live user-facing text is a decision of its own.
-  skipLocked: { clause: "are in use", reason: "in use" },
+  skipLocked: "in use",
   // Not a skip: the two statuses counted by `willRename`, and the item that needs no change.
   rename: null,
   move: null,
@@ -93,7 +72,7 @@ function formatSize(bytes: number): string {
 function buildBlastLines(summary?: PreviewSummary): string[] {
   return (summary?.volumePairs ?? []).map(
     (p) =>
-      `↪ ${p.count} item${p.count === 1 ? "" : "s"} (${formatSize(p.bytes)}) move from ${p.from} to ${p.to}.`,
+      `↪ ${p.count} item${plural(p.count)} (${formatSize(p.bytes)}) move${p.count === 1 ? "s" : ""} from ${p.from} to ${p.to}.`,
   );
 }
 
@@ -117,27 +96,27 @@ function plural(n: number): string {
 }
 
 interface SkipTally {
-  kinds: (SkipClause & { count: number })[];
+  kinds: { reason: string; count: number }[];
   unclassified: number;
 }
 
 function tallySkips(items: PreviewItemView[]): SkipTally {
   const tally = new Map<string, number>();
   // Membership, not `!== null`: an undeclared status also satisfies `!== null`, so the looser test
-  // would count it here and lose it again below, where the clause list reads only declared keys.
+  // would count it here and lose it again below, where the reason list reads only declared keys.
   // Counted separately instead, because a number the user approves a rename on must not omit rows it
   // could not classify.
   let unclassified = 0;
   for (const it of items) {
-    const clause = (SKIP_CLAUSES as Record<string, SkipClause | null | undefined>)[it.status];
-    if (clause === undefined) unclassified += 1;
-    else if (clause !== null) tally.set(it.status, (tally.get(it.status) ?? 0) + 1);
+    const reason = (SKIP_REASONS as Record<string, string | null | undefined>)[it.status];
+    if (reason === undefined) unclassified += 1;
+    else if (reason !== null) tally.set(it.status, (tally.get(it.status) ?? 0) + 1);
   }
   // Read in the map's declaration order, never the tally's - that one follows the order the items
   // happened to arrive in, which would let the same selection word its sentence differently twice.
-  const kinds = Object.entries(SKIP_CLAUSES).flatMap(([status, clause]) => {
+  const kinds = Object.entries(SKIP_REASONS).flatMap(([status, reason]) => {
     const count = tally.get(status) ?? 0;
-    return clause !== null && count > 0 ? [{ ...clause, count }] : [];
+    return reason !== null && count > 0 ? [{ reason, count }] : [];
   });
   return { kinds, unclassified };
 }
@@ -147,9 +126,9 @@ function skipLine({ kinds, unclassified }: SkipTally): string | null {
   if (skipped === 0) return null;
   const onlyKind = kinds.length === 1 ? kinds[0] : undefined;
   if (onlyKind && unclassified === 0) return `⚠ ${skipped} skipped (${onlyKind.reason}).`;
-  const clauses = kinds.map((kind) => `${kind.count} ${kind.clause}`);
-  if (unclassified > 0) clauses.push(`${unclassified} for an unrecognised reason`);
-  return `⚠ ${skipped} skipped: ${clauses.join(", ")}.`;
+  const reasons = kinds.map((kind) => `${kind.reason} (${kind.count})`);
+  if (unclassified > 0) reasons.push(`unrecognised reason (${unclassified})`);
+  return `⚠ ${skipped} skipped: ${reasons.join(", ")}.`;
 }
 
 function warningLines(
@@ -203,9 +182,9 @@ export function buildConfirmSummary(
   const blastBlock = blastLines.length > 0 ? `${blastLines.join("\n")}\n\n` : "";
 
   if (n === 0) {
+    const selection = m === 1 ? "the selected item is" : `all ${m} selected items are`;
     const text =
-      `Nothing will be renamed: all ${m} selected item${plural(m)} ` +
-      `are skipped or already named correctly.\n\n` +
+      `Nothing will be renamed: ${selection} skipped or already named correctly.\n\n` +
       warningBlock +
       `Click OK to dismiss.`;
     return { text, willRenameCount: 0 };

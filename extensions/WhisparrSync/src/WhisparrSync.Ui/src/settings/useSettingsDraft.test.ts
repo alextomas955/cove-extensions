@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
 import {
   callsTo,
@@ -624,4 +625,32 @@ test.each([
   });
 
   expect(hook.result.current.savePress.kind).toBe("atRest");
+});
+
+test.each([
+  ["saved everything goes away by itself", false, "atRest"],
+  ["left the quality profile out stays", true, "answered"],
+])("the report of a save that %s", async (_name, qualityProfileRefused, later) => {
+  const hook = await mount();
+  onRoute("PUT", "settings", { ...savedAs(STORED_SETTINGS), qualityProfileRefused });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    act(() => {
+      hook.result.current.edit({ upgradeBehavior: "replace" });
+    });
+    act(() => {
+      hook.result.current.save();
+    });
+    await waitFor(() => {
+      expect(hook.result.current.savePress.kind).toBe("answered");
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(SAVED_REPORT_MS);
+    });
+
+    expect(hook.result.current.savePress.kind).toBe(later);
+  } finally {
+    vi.useRealTimers();
+  }
 });

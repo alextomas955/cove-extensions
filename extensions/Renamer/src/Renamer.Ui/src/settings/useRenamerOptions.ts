@@ -21,12 +21,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 
 import type { OptionsView, RenamerOptions, MultiValueOptions } from "./options";
 import { renamerGetOptionsOptions, renamerSaveOptions } from "../wire";
-
-const SAVED_FLASH_MS = 3000;
 
 export type SetOption = <K extends keyof RenamerOptions>(key: K, value: RenamerOptions[K]) => void;
 
@@ -182,7 +181,7 @@ export function useRenamerOptions(): UseRenamerOptions {
     setSavedFlash(true);
     flashTimer.current = setTimeout(() => {
       setSavedFlash(false);
-    }, SAVED_FLASH_MS);
+    }, SAVED_REPORT_MS);
 
     // A read that did not land leaves the cache on the document from before the save, so what was
     // sent is recorded as what is stored. Without it the panel measures against that older copy:

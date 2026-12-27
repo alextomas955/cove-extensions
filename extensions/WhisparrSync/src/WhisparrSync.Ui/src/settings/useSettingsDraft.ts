@@ -6,8 +6,9 @@
  * those over the stored settings, so a later read never types over the user, and a member the user
  * left alone follows what is stored.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
+import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
 import {
   whisparrSyncGetQualityProfilesQueryKey,
@@ -93,6 +94,17 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
     },
     onSettled: checkSetupAgain,
   });
+
+  // A save that left the quality profile out keeps its report, because the user has to act on it.
+  const savedWhole = saving.isSuccess && !saving.data.qualityProfileRefused;
+  const { reset: dropSaveReport } = saving;
+  useEffect(() => {
+    if (!savedWhole) return;
+    const timer = setTimeout(dropSaveReport, SAVED_REPORT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [savedWhole, dropSaveReport]);
 
   const testing = useMutation({
     ...whisparrSyncTestConnectionMutation(),
