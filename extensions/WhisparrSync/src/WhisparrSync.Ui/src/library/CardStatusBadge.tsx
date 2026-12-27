@@ -23,11 +23,11 @@ const LINE_STYLE: CSSProperties = { boxSizing: "content-box", minHeight: 22 };
 
 type Card = Readonly<{ kind: LibraryCardKind; coveId: number }>;
 
-function CardStatusBadge(card: Card) {
+function CardStatusBadge(card: Readonly<Card>) {
   return useLibraryStatusOn() && <ShownCardStatus {...card} />;
 }
 
-function ShownCardStatus({ kind, coveId }: Card) {
+function ShownCardStatus({ kind, coveId }: Readonly<Card>) {
   const status = useCardStatus(kind, coveId);
   const chip = chipFor(kind, status);
 

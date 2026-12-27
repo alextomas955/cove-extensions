@@ -31,12 +31,18 @@ const noRawHtml =
 // Classes that Cove's stylesheet lacks, so that an element had no style. Set the style inline
 // from Cove's custom property. `bg-red-400/80` is another class, and Cove has it.
 const absentClasses = ["lg:top-4", "bg-red-400"];
-const absentClass = new RegExp(`(?<![\\w-])(?:${absentClasses.join("|")})(?![\\w/-])`);
+const absentClass = new RegExp(String.raw`(?<![\w-])(?:${absentClasses.join("|")})(?![\w/-])`);
 
 // Cove's Tailwind build reads only Cove's own source, so an arbitrary-value class such as
-// `w-[123px]` has no style unless Cove uses the same one. The lookahead names those.
-const arbitraryClass =
-  /(?<![\w-])-?(?!(?:[a-z-]+:)*(?:text-\[1[01]px\]|min-h-\[(?:2\.375|1\.875)rem\]|shadow-\[0_12px_30px_-20px_rgba\(0,0,0,0\.7\)\])(?![\w-]))[a-z][a-z0-9:-]*-\[/;
+// `w-[123px]` has no style unless Cove uses the same one. These are the ones it uses.
+const hostArbitraryClasses = [
+  String.raw`text-\[1[01]px\]`,
+  String.raw`min-h-\[(?:2\.375|1\.875)rem\]`,
+  String.raw`shadow-\[0_12px_30px_-20px_rgba\(0,0,0,0\.7\)\]`,
+];
+const arbitraryClass = new RegExp(
+  String.raw`(?<![\w-])-?(?!(?:[a-z-]+:)*(?:${hostArbitraryClasses.join("|")})(?![\w-]))[a-z][a-z0-9:-]*-\[`,
+);
 
 const inAnyString = (pattern) => `Literal[value=${pattern}], TemplateElement[value.raw=${pattern}]`;
 

@@ -44,12 +44,12 @@ export function Field({
   helper,
   labelStyle = "micro",
   children,
-}: {
+}: Readonly<{
   label: string;
   helper?: string;
   labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
-}) {
+}>) {
   const controlId = useId();
   const helperId = useId();
   return (
@@ -82,13 +82,13 @@ export function FieldGroup({
   helperPosition = "below",
   labelStyle = "micro",
   children,
-}: {
+}: Readonly<{
   label: string;
   helper?: string;
   helperPosition?: "above" | "below";
   labelStyle?: FieldLabelStyle;
   children: ReactNode;
-}) {
+}>) {
   const labelId = useId();
   const helperId = useId();
   const helperLine = helper ? (
@@ -128,7 +128,7 @@ export function TextInput({
   id,
   describedBy,
   invalid,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
@@ -140,7 +140,7 @@ export function TextInput({
   /** Ids of the texts that describe this control, separated by spaces. */
   describedBy?: string;
   invalid?: boolean;
-}) {
+}>) {
   return (
     <input
       ref={inputRef}
@@ -173,7 +173,7 @@ export function NumberInput({
   blankWhenZero,
   id,
   describedBy,
-}: {
+}: Readonly<{
   value: number;
   onChange: (value: number) => void;
   min?: number;
@@ -185,7 +185,7 @@ export function NumberInput({
   blankWhenZero?: boolean;
   id?: string;
   describedBy?: string;
-}) {
+}>) {
   return (
     <input
       id={id}
@@ -218,7 +218,7 @@ export function Select<T extends string>({
   ariaLabel,
   id,
   describedBy,
-}: {
+}: Readonly<{
   value: T;
   onChange: (value: T) => void;
   /** A disabled option can stay selected, and cannot be chosen. */
@@ -227,7 +227,7 @@ export function Select<T extends string>({
   ariaLabel?: string;
   id?: string;
   describedBy?: string;
-}) {
+}>) {
   return (
     <select
       id={id}
@@ -262,14 +262,14 @@ export function ExampleSelect({
   options,
   customPlaceholder,
   ariaLabel,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   options: readonly ExampleOption[];
   customPlaceholder?: string;
   // Names both the select and the custom input.
   ariaLabel?: string;
-}) {
+}>) {
   const matched = options.find((o) => o.value === value);
   const isCustom = matched === undefined;
   const selectValue = isCustom ? CUSTOM_SENTINEL : value;
@@ -322,7 +322,7 @@ export function Toggle({
   ariaLabel,
   describedBy,
   disabled,
-}: {
+}: Readonly<{
   label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -331,7 +331,7 @@ export function Toggle({
   /** Ids of the texts that describe the switch, where there is no `helper`. */
   describedBy?: string;
   disabled?: boolean;
-}) {
+}>) {
   const id = useId();
   const helperId = useId();
   return (
@@ -390,12 +390,12 @@ export function Button({
   children,
   onClick,
   disabled,
-}: {
+}: Readonly<{
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
-}) {
+}>) {
   return (
     <button
       type="button"

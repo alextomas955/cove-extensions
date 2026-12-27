@@ -31,7 +31,7 @@ import { Strip, StripContent } from "./StatusStrip";
 type Props = Readonly<ListContext>;
 type KindProps = Props & Readonly<{ kind: LibraryCardKind }>;
 
-function LibraryStatusRow(props: KindProps) {
+function LibraryStatusRow(props: Readonly<KindProps>) {
   // Held here, so help the user opened stays open after the status was hidden and shown again.
   const [helpOpen, setHelpOpen] = useState(false);
   return (
@@ -49,7 +49,7 @@ function ShownStatusRow({
   listKey,
   helpOpen,
   onToggleHelp,
-}: KindProps & Readonly<{ helpOpen: boolean; onToggleHelp: () => void }>) {
+}: Readonly<KindProps & Readonly<{ helpOpen: boolean; onToggleHelp: () => void }>>) {
   const { tally, registered, answered, settled, source, refusal } = useLibraryTally(kind);
   const setupAgain = useSetupReadAgain();
 
@@ -162,14 +162,14 @@ function Announcement({
 
 // Cove spreads its list context as top-level props.
 
-export function WhisparrVideoLibraryRow(props: Props) {
+export function WhisparrVideoLibraryRow(props: Readonly<Props>) {
   return <LibraryStatusRow kind="video" {...props} />;
 }
 
-export function WhisparrStudioLibraryRow(props: Props) {
+export function WhisparrStudioLibraryRow(props: Readonly<Props>) {
   return <LibraryStatusRow kind="studio" {...props} />;
 }
 
-export function WhisparrPerformerLibraryRow(props: Props) {
+export function WhisparrPerformerLibraryRow(props: Readonly<Props>) {
   return <LibraryStatusRow kind="performer" {...props} />;
 }

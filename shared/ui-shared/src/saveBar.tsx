@@ -61,7 +61,7 @@ export function SaveBar({
   onDiscard,
   summary,
   outcome,
-}: SaveBarProps) {
+}: Readonly<SaveBarProps>) {
   if (!dirty && outcome.kind === "none") return null;
 
   const report = reportOf(dirty, outcome);

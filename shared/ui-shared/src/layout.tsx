@@ -16,13 +16,13 @@ export function GroupCard({
   badge,
   headerRight,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   badge?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="rounded-xl border border-border bg-card p-4">
@@ -50,12 +50,12 @@ export function CardSection({
   description,
   divided = false,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   divided?: boolean;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section
@@ -77,13 +77,13 @@ export function SectionCard({
   badge,
   headerRight,
   children,
-}: {
+}: Readonly<{
   title?: string;
   description?: string;
   badge?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   const hasHeader = Boolean(title) || Boolean(description) || badge != null || headerRight != null;
   return (
@@ -120,13 +120,13 @@ export function ToggleHeaderCard({
   enabled,
   onToggle,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   enabled: boolean;
   onToggle: (enabled: boolean) => void;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section
@@ -156,12 +156,12 @@ export function CollapsibleSection({
   summary,
   defaultOpen = false,
   children,
-}: {
+}: Readonly<{
   title: string;
   summary?: string;
   defaultOpen?: boolean;
   children: ReactNode;
-}) {
+}>) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="overflow-hidden rounded-xl border border-border">

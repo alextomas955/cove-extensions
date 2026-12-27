@@ -39,7 +39,7 @@ export function Chip({
   title,
   mono,
   children,
-}: {
+}: Readonly<{
   selected: boolean;
   // For a chip that picks a value. A chip that inserts something has no pressed state, even when it
   // is tinted.
@@ -49,7 +49,7 @@ export function Chip({
   title?: string;
   mono?: boolean;
   children: ReactNode;
-}) {
+}>) {
   return (
     <button
       type="button"
@@ -82,14 +82,14 @@ export function SeparatorChips({
   options,
   customPlaceholder,
   ariaLabel,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   options: readonly SeparatorOption[];
   customPlaceholder?: string;
   // Names the custom input.
   ariaLabel?: string;
-}) {
+}>) {
   const isCustom = !options.some((o) => o.value === value);
 
   return (
@@ -142,7 +142,7 @@ export function SegmentedReplace({
   replaceHelper,
   inputPlaceholder,
   ariaLabel,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   stripLabel: string;
@@ -152,7 +152,7 @@ export function SegmentedReplace({
   inputPlaceholder?: string;
   // Names the replacement input.
   ariaLabel?: string;
-}) {
+}>) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Choosing Replace on an empty value has to show the input, and clearing the input must not hide
   // it. Only a value emptied from elsewhere, such as by a reset, goes back to Strip.
@@ -214,13 +214,13 @@ function ListChip({
   mono = false,
   onMove,
   onRemove,
-}: {
+}: Readonly<{
   name: string;
   mono?: boolean;
   /** Omitted where the order has no meaning. */
   onMove?: (dir: -1 | 1) => void;
   onRemove: () => void;
-}) {
+}>) {
   return (
     <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-foreground">
       {onMove ? (
@@ -267,7 +267,7 @@ export function TagListInput({
   onLiveChange,
   suggestions,
   ariaLabel,
-}: {
+}: Readonly<{
   values: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
@@ -277,7 +277,7 @@ export function TagListInput({
   onLiveChange?: (raw: string) => void;
   suggestions?: readonly string[];
   ariaLabel?: string;
-}) {
+}>) {
   const id = useId();
   const listId = `${id}-suggestions`;
   // The rename engine reads a token without regard to case, so two spellings of a suggestion are
@@ -422,11 +422,11 @@ export function ChipMultiSelect({
   options,
   values,
   onChange,
-}: {
+}: Readonly<{
   options: readonly ValueOption[];
   values: string[];
   onChange: (values: string[]) => void;
-}) {
+}>) {
   const optionValues = new Set(options.map((o) => o.value));
   const extras = values.filter((v) => !optionValues.has(v));
 
@@ -474,14 +474,14 @@ export function OrderedPickToAdd({
   onChange,
   addPrompt,
   ariaLabel,
-}: {
+}: Readonly<{
   options: readonly ValueOption[];
   values: string[];
   onChange: (values: string[]) => void;
   addPrompt: string;
   // Names the select.
   ariaLabel?: string;
-}) {
+}>) {
   const labelOf = (value: string) => options.find((o) => o.value === value)?.label ?? value;
   const offerable = availableOptions(options, values);
 

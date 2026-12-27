@@ -8,7 +8,10 @@
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
-export function Badge({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
+export function Badge({
+  children,
+  mono = false,
+}: Readonly<{ children: ReactNode; mono?: boolean }>) {
   const base = "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold";
   const color = "border border-accent/40 bg-accent/15 text-accent";
   return (
@@ -54,7 +57,7 @@ export function hueColor(hue: StatusHue, light: boolean): string {
   return light ? `color-mix(in oklab, ${shade} 35%, var(--color-foreground))` : shade;
 }
 
-export function HueText({ hue, children }: { hue: StatusHue; children: ReactNode }) {
+export function HueText({ hue, children }: Readonly<{ hue: StatusHue; children: ReactNode }>) {
   return <span style={{ color: hueColor(hue, useLightScheme()) }}>{children}</span>;
 }
 
@@ -90,13 +93,13 @@ export function StatusPill({
   shape = "pill",
   title,
   children,
-}: {
+}: Readonly<{
   variant: StatusPillVariant;
   icon?: ReactNode;
   shape?: "pill" | "tag";
   title?: string;
   children: ReactNode;
-}) {
+}>) {
   const gap = shape === "pill" ? "gap-1" : "gap-1.5";
   const rounded = shape === "pill" ? "rounded-full" : "rounded-md";
   const light = useLightScheme();
@@ -126,11 +129,11 @@ export function StatusText({
   kind,
   size = "xs",
   children,
-}: {
+}: Readonly<{
   kind: StatusKind;
   size?: "xs" | "sm";
   children: ReactNode;
-}) {
+}>) {
   const light = useLightScheme();
   const sizeClass = size === "sm" ? "text-sm" : "text-xs";
   return kind === "muted" ? (
@@ -142,12 +145,12 @@ export function StatusText({
   );
 }
 
-export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+export function Spinner({ className = "h-4 w-4" }: Readonly<{ className?: string }>) {
   return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
 }
 
 /** `percent` is a whole number in 0..100, already clamped. Omit it for the indeterminate state. */
-export function ProgressBar({ percent, label }: { percent?: number; label?: string }) {
+export function ProgressBar({ percent, label }: Readonly<{ percent?: number; label?: string }>) {
   const determinate = percent !== undefined;
   return (
     // A native <progress> draws its fill through vendor pseudo-elements, which a class cannot

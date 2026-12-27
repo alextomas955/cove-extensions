@@ -19,7 +19,12 @@ const PAGE_KINDS = {
 
 type Props = Readonly<ListContext & { pageKey?: keyof typeof PAGE_KINDS }>;
 
-export function WhisparrLibraryToggle({ pageKey, totalCount, isLoading, listKey }: Props) {
+export function WhisparrLibraryToggle({
+  pageKey,
+  totalCount,
+  isLoading,
+  listKey,
+}: Readonly<Props>) {
   const on = useLibraryStatusOn();
   // A list inside a detail page gives no page key, and the control is only on its scene lists.
   const kind = pageKey === undefined ? "video" : PAGE_KINDS[pageKey];

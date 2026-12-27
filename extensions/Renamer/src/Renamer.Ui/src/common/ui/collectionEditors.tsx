@@ -40,14 +40,14 @@ export function ObjectArrayEditor<T>({
   renderRow,
   addLabel,
   ordered = false,
-}: {
+}: Readonly<{
   rows: T[];
   onChange: (rows: T[]) => void;
   makeRow: () => T;
   renderRow: (row: T, index: number, update: (patch: Partial<T>) => void) => ReactNode;
   addLabel: string;
   ordered?: boolean;
-}) {
+}>) {
   // A row has no id, and an edit rebuilds its object, so neither the index nor the object is a
   // stable key. Reconciled during render, because an effect would first draw the new list with the
   // old keys.
@@ -146,7 +146,7 @@ export function KeyValueMapEditor<TValue>({
   renderValue,
   renderKeyLabel,
   addLabel,
-}: {
+}: Readonly<{
   map: Record<string, TValue>;
   onChange: (map: Record<string, TValue>) => void;
   emptyValue: TValue;
@@ -160,7 +160,7 @@ export function KeyValueMapEditor<TValue>({
   // still tell the rows apart.
   renderKeyLabel?: (key: string) => ReactNode;
   addLabel: string;
-}) {
+}>) {
   const [draftKey, setDraftKey] = useState("");
   // Undefined until the user edits it, because `emptyValue` can change after the first render.
   const [draftValue, setDraftValue] = useState<TValue | undefined>(undefined);
