@@ -68,8 +68,11 @@ test("a run is announced as under way at once, and as changed only when it has s
 });
 
 // The run goes on in Cove whatever a poll from this browser came to.
-test("a failed poll part way through a run does not end the wait for it", async () => {
-  onRoute("GET", "job-status/job-3", () => Promise.reject(new Error("the network dropped")));
+test.each([
+  ["got no answer", () => Promise.reject(new Error("the network dropped"))],
+  ["was answered with a server error", () => errorAnswer(502)],
+])("a poll that %s part way through a run does not end the wait for it", async (_, answer) => {
+  onRoute("GET", "job-status/job-3", answer);
   const { heard, stop } = listen();
 
   const waiting = announceWhenRunEnds("studio", [1], "job-3");

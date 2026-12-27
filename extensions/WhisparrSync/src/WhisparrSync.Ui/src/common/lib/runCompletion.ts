@@ -3,7 +3,7 @@
  * once it has stopped, because a read before then can report a state it is about to change.
  */
 import { queryOptions, QueryObserver, type QueryClient } from "@tanstack/react-query";
-import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
+import { isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
   whisparrSyncGetJobStatus,
@@ -35,7 +35,7 @@ const FAILED_POLLS_BEFORE_GIVING_UP = 5;
 
 // An answer that refuses the read, such as a job that is gone, ends the follow.
 function retryStatusRead(failureCount: number, error: unknown): boolean {
-  return failureCount < FAILED_POLLS_BEFORE_GIVING_UP && !(error instanceof ApiError);
+  return failureCount < FAILED_POLLS_BEFORE_GIVING_UP && !isRefusal(error);
 }
 
 /** @param delayMs how long to wait before the next read, given how many have answered */
