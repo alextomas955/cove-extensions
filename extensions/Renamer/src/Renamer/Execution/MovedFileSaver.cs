@@ -4,12 +4,11 @@ using static Renamer.Planner.PathOps;
 
 namespace Renamer.Execution;
 
-// A disk move that succeeded, with its paths in forward-slash form. MovedSidecars holds only the pairs
-// that moved. Before is the file as it was loaded, or null when it was not.
+// A finished disk move, with forward slashes. MovedSidecars holds only the pairs that moved. Before is the
+// file as it was loaded, or null when it was not.
 internal sealed record CompletedMove(
     string From, string To, bool SameVolume, IReadOnlyList<SidecarMove> MovedSidecars, RenamerFile? Before);
 
-// Why a moved file does not stand at its new path.
 internal abstract record SaveFailure
 {
     // The save threw, so the database still names the old path.
@@ -22,13 +21,11 @@ internal abstract record SaveFailure
         : SaveFailure;
 }
 
-// Saves the row of a file that has already moved, or puts the file back so that disk and database agree.
-// A rename and an undo both go through here. Only the save follows the caller's token: from then on the
-// work has to finish, or the file and its row name different places.
+// Saves the row of a file that has already moved, or puts the file back. Only the save can be cancelled:
+// after it the work has to finish, or the file and its row name different places.
 internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cross)
 {
-    // Returns null when the row is saved and names the path the file is at. A cancelled save is rethrown
-    // after the file is back.
+    // Null when the row names the path the file is at. A cancelled save is thrown again after the file is back.
     public async Task<SaveFailure?> SaveOrPutBackAsync(
         CompletedMove move, RenamerFileMutation mutation, CancellationToken ct)
     {
@@ -45,7 +42,6 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
                 throw;
             }
 
-            // A rollback reports what it could not restore only in its warnings.
             return new SaveFailure.NotSaved(warnings.Count > 0
                 ? $"DB save failed; rollback INCOMPLETE: {ex.Message}; rollback warnings: {string.Join("; ", warnings)}"
                 : $"DB save failed; file rolled back: {ex.Message}");
@@ -63,10 +59,8 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
         IReadOnlyList<string> warnings = await RollBackAsync(move);
         string rollbackNote = warnings.Count > 0 ? $"; rollback warnings: {string.Join("; ", warnings)}" : "";
 
-        // Whether the row may be put back is read off the media file's own location. The warnings also
-        // cover the sidecars, so a caption that could not come back would stop the row returning to the
-        // file it names. A case-only move is its own target where the volume ignores case, so its target
-        // is never vacated.
+        // Decided by where the media file is and not by the warnings, which also cover the sidecars. A move that
+        // changes only case never leaves its target empty.
         bool fileReturned = File.Exists(ToNative(move.From))
             && (PathsEqual(move.To, move.From) || !File.Exists(ToNative(move.To)));
 
@@ -74,8 +68,7 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
             recomputed, fileReturned, fileReturned ? await RestoreRowAsync(move, saved) : null, rollbackNote);
     }
 
-    // Writes back what the save changed: the basename, the folder when the save set one, and only the
-    // caption filenames it rewrote. Returns null once the row names the path the file is back at.
+    // Writes back only what the save changed. Null once the row names the path the file is back at.
     private async Task<string?> RestoreRowAsync(CompletedMove move, RenamerFileMutation saved)
     {
         if (move.Before is not { } before)

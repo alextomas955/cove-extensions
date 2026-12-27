@@ -6,40 +6,19 @@ using static Renamer.Planner.PathOps;
 
 namespace Renamer.Options;
 
-/// <summary>
-/// The one-time conversions of a stored options blob into the shape <see cref="RenamerOptions"/> now
-/// declares, plus the schema stamp that keeps them one-time.
-/// </summary>
+/// <summary>The one-time conversions of stored options into the shape <see cref="RenamerOptions"/> has.</summary>
 /// <remarks>
-/// The conversions are name-keyed entity rules to id-keyed ones, a typed destination root to a Cove
-/// library path plus a relative template, a multi-value sort naming a member the enum no longer
-/// declares to the declared default, and the removal of the settings of a kind the enum no longer
-/// declares. All work on the raw JSON: a legacy blob does not bind to the
-/// current model at all - a name-keyed <c>TagDestinations</c> makes <see cref="JsonSerializer"/> throw,
-/// and the options store answers a throw by returning defaults, so a typed conversion would convert
-/// defaults and then persist them over the user's settings. A stored key this class does not model is
-/// carried through verbatim, so a conversion costs no key it does not understand; a later save through
-/// the settings endpoint still writes the current model alone. Nothing here touches a store, a
-/// database context, a clock or a host type; the read, the zero-row refusal and the write live at the
-/// initialize-time seam that calls this.
+/// They work on the raw JSON because an old blob does not bind to the current model. The options store
+/// answers a failed bind with defaults, so a typed conversion would save defaults over the user's
+/// settings. A key this class does not know is carried through unchanged.
 /// </remarks>
 public static class OptionsMigration
 {
-    /// <summary>The store key holding the options-schema stamp that makes the conversion one-time.</summary>
     public const string SchemaKey = "options.schema";
 
-    /// <summary>
-    /// The stamp value written once the stored blob is id-keyed, its destination rules name a Cove
-    /// library path plus a relative template, and its sorts and kinds name members that
-    /// <see cref="SortOrder"/> and <see cref="RenamerFileKind"/> declare.
-    /// </summary>
     /// <remarks>
-    /// The conversions ride one stamp because a blob is either current or it is not; the seam runs
-    /// whichever ones the blob still needs, each recognizing its own input. They retire separately and
-    /// at different times: a conversion can go only once no installed store can still hold the shape it
-    /// recognizes, which is when it finds nothing to rewrite on any real install. Deleting one early
-    /// silently costs a user the configuration it covers, because the unconverted blob fails to bind and
-    /// the store answers that with defaults.
+    /// Delete a conversion only when no install can still hold the shape it recognizes. An unconverted blob
+    /// does not bind, and the user then loses every setting.
     /// </remarks>
     public const string CurrentSchema = "5";
 
@@ -60,29 +39,19 @@ public static class OptionsMigration
     private const string SortMember = "Sort";
     private const string NameSort = "NameAsc";
 
-    // The stored spelling of the sort the enum no longer declares. RenamerOptions.JsonOptions declares
-    // an options-level JsonStringEnumConverter with no naming policy, which outranks the type attribute,
-    // so a stored blob carries the member name rather than the camelCase wire spelling. The converter's
-    // read side accepts either, so the match is case-insensitive and covers both.
+    // RenamerOptions.JsonOptions stores the member name and not the camelCase wire spelling, but reads
+    // both, so the match ignores case.
     private const string DroppedSort = "FavoriteFirst";
 
     private const string KindsMap = "Kinds";
     private const string DroppedKind = "Gallery";
 
-    /// <summary>The converted blob and the groups whose sort it rewrote, for the log.</summary>
     public sealed record SortConversion(string Json, IReadOnlyList<string> Groups);
 
     /// <summary>
-    /// Rewrites a stored multi-value sort naming a member <see cref="SortOrder"/> no longer declares
-    /// to <see cref="SortOrder.NameAsc"/>.
+    /// Rewrites a sort <see cref="SortOrder"/> no longer declares to <see cref="SortOrder.NameAsc"/>.
     /// </summary>
-    /// <remarks>
-    /// A stored enum value the type does not declare makes <see cref="JsonSerializer"/> throw, and the
-    /// options store answers a throw by returning defaults, so one such value costs the user every
-    /// configured setting and not just that one. The replacement is the declared default, and the sort
-    /// it replaces ordered by name once favorites stopped loading, so the rendered order is unchanged.
-    /// A blob with no such sort comes back exactly as it was stored.
-    /// </remarks>
+    /// <remarks>One undeclared enum value makes the whole blob fail to bind.</remarks>
     public static SortConversion ConvertDroppedSorts(string? json)
     {
         var root = TryParse(json);
@@ -111,11 +80,7 @@ public static class OptionsMigration
             : new SortConversion(root.ToJsonString(), groups);
     }
 
-    /// <summary>Removes the settings stored for a kind <see cref="RenamerFileKind"/> no longer declares.</summary>
-    /// <remarks>
-    /// Such a key makes the whole blob fail to bind, exactly as a dropped sort does. The kind was never
-    /// renamed, so its settings had no effect. A blob without the key comes back exactly as it was stored.
-    /// </remarks>
+    /// <summary>Removes the settings of a kind <see cref="RenamerFileKind"/> no longer declares.</summary>
     public static string RemoveDroppedKind(string json)
     {
         var root = TryParse(json);
@@ -128,15 +93,11 @@ public static class OptionsMigration
         return root!.ToJsonString();
     }
 
-    /// <summary>The distinct stored names each half still has to resolve against a live entity table.</summary>
+    /// <summary>The stored names that still have to be resolved to ids.</summary>
     /// <remarks>
-    /// The names are also the query input: the seam resolves exactly these and nothing else, so the read
-    /// is bounded by how many rules the user wrote and not by how many tags the library holds. A legacy
-    /// key being present says nothing about there being anything to resolve - the pre-conversion panel
-    /// serialized its whole defaults object, so an install that never touched either group still stored
-    /// an empty <c>Whitelist</c>, <c>Blacklist</c> and <c>ExcludeTags</c>. Treating those as work would
-    /// demand rows from a table the user legitimately has none of, and the conversion would defer on
-    /// every start forever.
+    /// Built from the names and not from the presence of an old key: older versions stored empty lists for
+    /// settings nobody touched. Counting those as work would make the conversion wait forever for rows in a
+    /// table the user has no entries in.
     /// </remarks>
     public readonly record struct LegacyNames(IReadOnlyList<string> Tags, IReadOnlyList<string> Performers)
     {
@@ -144,28 +105,20 @@ public static class OptionsMigration
     }
 
     /// <summary>
-    /// A stored rule name that matched several entities differing only by letter case, and so now
-    /// applies to one of them where before the conversion it applied to all.
+    /// A stored name that matched several entities differing only by case. The rule applied to all of them
+    /// before and now applies to one.
     /// </summary>
     public sealed record CaseCollapse(string Name, int MatchedId, IReadOnlyList<int> AlsoMatchedIds);
 
-    /// <summary>
-    /// A destination rule whose key resolved to an id an earlier key had already routed, and which is
-    /// therefore gone: the surviving destination is <paramref name="ClaimedBy"/>'s.
-    /// </summary>
+    /// <summary>A rule dropped because an earlier key already routes the same id.</summary>
     public sealed record DiscardedDestination(string Key, int Id, string ClaimedBy);
 
-    /// <summary>The converted blob and everything the conversion discarded or narrowed on the way.</summary>
     public sealed record Conversion(
         string Json,
         IReadOnlyList<string> DroppedNames,
         IReadOnlyList<CaseCollapse> CaseCollapses,
         IReadOnlyList<DiscardedDestination> DiscardedDestinations);
 
-    /// <summary>
-    /// The distinct names <paramref name="json"/> still needs resolved, without touching a database.
-    /// </summary>
-    /// <remarks>An absent, blank or unparseable blob needs nothing: there is no configuration to lose.</remarks>
     public static LegacyNames Scan(string? json)
     {
         var root = TryParse(json);
@@ -187,15 +140,10 @@ public static class OptionsMigration
         return new LegacyNames(Distinct(tags), Distinct(performers));
     }
 
-    /// <summary>
-    /// Rewrites every name-keyed entity rule in <paramref name="json"/> to the id it resolves to,
-    /// against the rows the caller looked up.
-    /// </summary>
+    /// <summary>Rewrites every rule stored by name to the id it resolves to, and drops one that matches nothing.</summary>
     /// <remarks>
-    /// The caller supplies rows, not a name-to-id map, because a map keyed case-insensitively has
-    /// already collapsed the very duplicates the case-collapse detection has to report. A name matching
-    /// no row is dropped and reported: a rule naming an entity that no longer exists cannot be honoured,
-    /// and keeping the name would leave a rule that silently never matches.
+    /// Takes rows and not a name-to-id map, because a case-insensitive map would already have lost the
+    /// duplicates that <see cref="CaseCollapse"/> reports.
     /// </remarks>
     public static Conversion Convert(
         string? json,
@@ -223,19 +171,16 @@ public static class OptionsMigration
         return new Conversion(root.ToJsonString(), dropped, collapses, discarded);
     }
 
-    /// <summary>One destination rule rewritten from a typed root into a library root and a template.</summary>
-    /// <remarks><c>Rule</c> names the field and its key or index, for the log.</remarks>
+    /// <summary><c>Rule</c> names the field and its key or index, for the log.</summary>
     public sealed record RewrittenDestination(string Rule, string From, string ToRoot, string ToTemplate);
 
-    /// <summary>One destination rule removed because its stored root lies under no Cove library path.</summary>
+    /// <summary>A rule removed because its stored root lies under no Cove library path.</summary>
     public sealed record DroppedDestination(string Rule, string Stored);
 
-    /// <summary>The destination conversion's result: the blob, what it rewrote, and what it removed.</summary>
     /// <remarks>
-    /// <c>Deferred</c> is true when there was work and no library paths to do it against, so nothing
-    /// changed and the caller must not stamp. <c>RemovedEmptyRoutes</c> counts destinations removed
-    /// because the blob still held the empty value that once meant no route: the routing is unchanged,
-    /// but the blob is not, so it still has to be written back.
+    /// <c>Deferred</c> means there was work but no library paths to do it against, so the caller must not
+    /// stamp. <c>RemovedEmptyRoutes</c> counts stored empty values that once meant "no route". Removing them
+    /// changes no routing, but the blob still has to be written back.
     /// </remarks>
     public sealed record DestinationConversion(
         string Json,
@@ -244,44 +189,25 @@ public static class OptionsMigration
         bool Deferred,
         int RemovedEmptyRoutes = 0)
     {
-        /// <summary>True iff the blob was altered, so it is worth writing back.</summary>
         public bool Changed => Rewritten.Count > 0 || Dropped.Count > 0 || RemovedEmptyRoutes > 0;
     }
 
-    /// <summary>
-    /// True when <paramref name="json"/> still holds a destination as the bare path it was before a
-    /// destination became a library root plus a relative template.
-    /// </summary>
-    /// <remarks>
-    /// The site walk <see cref="ConvertDestinationsToRoots"/> rewrites, asked as a question. A caller
-    /// deciding whether the blob is safe to overwrite reaches the same answer the conversion does.
-    /// </remarks>
+    /// <summary>Whether a destination is still stored as a bare path.</summary>
     public static bool HasLegacyDestinations(string? json)
     {
         var root = TryParse(json);
         return root is not null && CollectDestinationSites(root).Count > 0;
     }
 
-    /// <summary>
-    /// Rewrites every destination rule in <paramref name="json"/> from a typed absolute root into the
-    /// one shape a destination now has: a root chosen from <paramref name="libraryRoots"/>, plus the
-    /// relative template rendered under it.
-    /// </summary>
+    /// <summary>Rewrites every destination stored as an absolute path into a library path plus a template.</summary>
     /// <remarks>
-    /// Behaviour-preserving, and mechanically so: a matched rule used to land an item at <c>root</c>
-    /// with the global folder template rendered underneath, so the same destination is the library path
-    /// containing <c>root</c>, plus the rest of <c>root</c> joined to that same template. A rule storing
-    /// <c>I:/Downloads/P/videos</c> under library path <c>I:/Downloads/P</c> with a <c>$studio</c>
-    /// template becomes root <c>I:/Downloads/P</c>, template <c>videos/$studio</c>: the identical
-    /// folder, so nothing moves on the first run after the conversion. A stored root under no library
-    /// path is dropped and logged, since there is no root to choose for it and inventing one would
-    /// relocate files; its items follow the default destination afterwards. The global folder template
-    /// is left exactly as stored with no root written beside it, because
-    /// <see cref="RenamerOptions.FolderRoot"/>'s own default is the file's own library path, which is
-    /// what a relative template has always been measured from.
+    /// Files stay where they are. A rule used to put an item at its root with the global folder template
+    /// under it, so <c>I:/Downloads/P/videos</c> under library path <c>I:/Downloads/P</c> with template
+    /// <c>$studio</c> becomes root <c>I:/Downloads/P</c> and template <c>videos/$studio</c>. A stored path
+    /// under no library path is dropped, because any root chosen for it would move files. No root is written
+    /// for the global template: an empty <see cref="RenamerOptions.FolderRoot"/> already means the file's
+    /// own library path, which is where that template was always rendered. Run after <see cref="Convert"/>.
     /// </remarks>
-    /// <param name="json">The stored blob, id-keyed (run after <see cref="Convert"/>).</param>
-    /// <param name="libraryRoots">Cove's configured library paths, the only roots a destination may choose.</param>
     public static DestinationConversion ConvertDestinationsToRoots(
         string json, IReadOnlyList<string> libraryRoots)
     {
@@ -298,8 +224,7 @@ public static class OptionsMigration
             return new DestinationConversion(json, [], [], Deferred: false);
         }
 
-        // Nothing to choose a root from. An empty list is indistinguishable from the host not having
-        // told us yet, and converting against it would drop every rule the user has.
+        // An empty list looks the same as Cove not having supplied its library paths yet.
         if (libraryRoots.Count == 0)
         {
             return new DestinationConversion(json, [], [], Deferred: true);
@@ -315,8 +240,6 @@ public static class OptionsMigration
 
             if (stored.Length == 0)
             {
-                // Two different questions share the empty string, and only the site knows which one it
-                // is answering - see DestinationSite.EmptyIsNoRoute.
                 if (site.EmptyIsNoRoute)
                 {
                     site.Drop();
@@ -324,9 +247,7 @@ public static class OptionsMigration
                     continue;
                 }
 
-                // A rule storing no root at all named no destination of its own; it rendered the global
-                // folder template under the file's own place. The file's own library path is that same
-                // arrangement, so it converts without needing a root and cannot be dropped.
+                // An empty root meant the file's own place, which an empty library path still means.
                 site.Write(string.Empty, folderTemplate);
                 rewritten.Add(new RewrittenDestination(site.Rule, stored, string.Empty, folderTemplate));
                 continue;
@@ -350,15 +271,8 @@ public static class OptionsMigration
             root.ToJsonString(), rewritten, dropped, Deferred: false, removedEmptyRoutes);
     }
 
-    // One stored destination the conversion has to rewrite: its label for the log, the root as stored,
-    // and the two edits - replace with a root/template pair, or remove the rule entirely.
-    //
-    // EmptyIsNoRoute is true for the one field where an empty stored value means there is no route at
-    // all. The current model spells that as the absent member, so such a site is removed: a bare JSON
-    // string cannot bind to Destination, and leaving one in place makes the whole stored blob
-    // unreadable, since the options store answers a failed bind with defaults and every configured
-    // setting then reads as unset. Converting it would turn "unorganized items are not routed" into a
-    // route.
+    // EmptyIsNoRoute marks the one field where a stored empty value meant "no route". It has to be removed:
+    // a bare string does not bind to Destination, and converting it would make it a route.
     private sealed record DestinationSite(
         string Rule,
         string Stored,
@@ -366,7 +280,6 @@ public static class OptionsMigration
         Action Drop,
         bool EmptyIsNoRoute = false);
 
-    // Skips anything that is not a JSON string.
     private static List<DestinationSite> CollectDestinationSites(JsonObject root)
     {
         var sites = new List<DestinationSite>();
@@ -409,8 +322,7 @@ public static class OptionsMigration
             return;
         }
 
-        // Walked in reverse so a drop removing an element never shifts an index a later site
-        // closed over.
+        // In reverse, so removing an element does not shift an index that a later Drop captured.
         for (int i = rules.Count - 1; i >= 0; i--)
         {
             if (rules[i] is not JsonObject rule
@@ -443,14 +355,12 @@ public static class OptionsMigration
         }
     }
 
-    // The stored form of a destination: the pair the current model deserializes.
     private static JsonObject Pair(string root, string template) => new()
     {
         ["Root"] = JsonValue.Create(root),
         ["Template"] = JsonValue.Create(template),
     };
 
-    // Null when the node is absent or of another kind.
     private static string? StringOf(JsonNode? node)
         => node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : null;
 
@@ -470,9 +380,7 @@ public static class OptionsMigration
         ConvertNameList(node, LegacyBlacklist, BlacklistIds, lookup, dropped, collapses);
     }
 
-    // Both keys stay absent when the source key is absent. The legacy key is removed once converted:
-    // two keys carrying the same rule in different vocabularies is a state nothing in the model can
-    // express, so a later read would have to pick one and the two would drift.
+    // The old key is removed so that the blob never holds one rule in two spellings.
     private static void ConvertNameList(
         JsonObject owner,
         string from,
@@ -507,10 +415,8 @@ public static class OptionsMigration
         owner[to] = ids;
     }
 
-    // Rewrites the tag-destination map's keys from names to ids, in stored order. Stored order decides
-    // which destination survives when two keys resolve to one id, because the resolver itself takes the
-    // first matching rule; any other order would hand the user a different destination than the
-    // pre-conversion resolver would have chosen for the same blob.
+    // In stored order, because the resolver took the first matching rule: when two names resolve to one id,
+    // the destination that applied before is the one that survives.
     private static void ConvertDestinationKeys(
         JsonObject root,
         Dictionary<string, (int Id, IReadOnlyList<int> AlsoMatched)> lookup,
@@ -529,9 +435,8 @@ public static class OptionsMigration
 
         foreach (var entry in map.ToList())
         {
-            // A key that is already an id belongs to a blob this conversion has partly seen before:
-            // one half converted and the write interrupted, or a hand-edit. Treating it as a name
-            // would resolve it against the tag table, find nothing, and delete a live rule.
+            // An id here comes from a hand edit or an interrupted conversion. Looked up as a name it would
+            // match nothing and a live rule would be dropped.
             if (IsId(entry.Key, out int existing))
             {
                 Claim(existing, entry.Key);
@@ -576,9 +481,7 @@ public static class OptionsMigration
         }
     }
 
-    // Groups rows by name case-insensitively, keeping the lowest id as the match. Lowest id, because
-    // the row order a database returns is not defined unless it was ordered, so any other choice would
-    // let two installs with the same data resolve one rule to different entities.
+    // The lowest id wins, because rows arrive in no defined order and the choice must not vary by install.
     private static Dictionary<string, (int Id, IReadOnlyList<int> AlsoMatched)> BuildLookup(
         IReadOnlyList<(int Id, string Name)> rows)
     {
@@ -615,10 +518,8 @@ public static class OptionsMigration
         }
     }
 
-    // The blob's actual spelling of the property, or null when it carries no such property. Matched
-    // case-insensitively because RenamerOptions.JsonOptions binds that way, so a differently-cased blob
-    // is one the model accepts. A case-sensitive lookup would leave such a blob unconverted while the
-    // stamp recorded it as done, and its rules would then bind to nothing with no way back.
+    // The blob's own spelling of the property, matched without case because RenamerOptions.JsonOptions
+    // binds that way. An exact match would leave such a blob unconverted and still stamp it as done.
     private static string? PropertyName(JsonObject? owner, string name)
     {
         if (owner is null)

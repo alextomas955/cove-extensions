@@ -11,7 +11,7 @@ public static class PlannerExtensions
         new Dictionary<string, Destination>(),
         []);
 
-    // Plans with no routing rules, so every file takes the default destination.
+    // With no routing rules.
     public static Task<RenamerPlan> PlanAsync(
         this RenamerPlanner planner, RenamerFileKind kind, int entityId, RenamerOptions options,
         CancellationToken ct)

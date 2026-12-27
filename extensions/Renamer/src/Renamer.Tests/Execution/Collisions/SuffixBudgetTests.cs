@@ -10,27 +10,22 @@ public sealed class SuffixBudgetTests
     private const string SourceBasename = "a.mkv";
     private const string PlannedBasename = "target.mkv";
 
-    // The name the loop settles on once the planned one is found taken, at the shipped suffix
-    // format.
     private const string SuffixedBasename = "target (1).mkv";
 
-    // What " (1)" costs between the stem and the extension.
+    // The length of " (1)".
     private const int SuffixCost = 4;
 
     private sealed record Run(
         RenamerExecutor.RenamerRunResult Result, CapturingEventBus Bus, string DbBasename);
 
-    // Renames the seeded source onto a name already present on disk, under a budget derived from
-    // the planned path's own length, so the arrangement cannot drift with the temp directory's
-    // depth.
+    // The budget is relative to the planned path, because the length of the temp directory varies.
     private static async Task<Run> RenameOntoATakenNameAsync(TempDir dir, int budgetOverPlanned)
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, _, fileA) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, SourceBasename, "Film A");
 
-        // The planned name is on disk but holds no file row, so the DB pre-check passes it and the
-        // disk-side check is what makes the loop suffix.
+        // The file has no row, so only the check on disk sees it.
         File.WriteAllText(Path.Combine(dir.Root, SourceBasename), "A-bytes");
         File.WriteAllText(Path.Combine(dir.Root, PlannedBasename), "occupant");
 

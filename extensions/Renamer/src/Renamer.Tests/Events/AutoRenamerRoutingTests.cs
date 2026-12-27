@@ -11,7 +11,6 @@ public sealed class AutoRenamerRoutingTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Sibling folders under one temp root, so the same-volume atomic move path applies.
         string srcFolder = Path.Combine(dir.Root, "incoming");
         string destRoot = Path.Combine(dir.Root, "sorted");
         Directory.CreateDirectory(srcFolder);
@@ -55,7 +54,6 @@ public sealed class AutoRenamerRoutingTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // The item matches no explicit (tag/studio/path) rule, so it takes the default destination.
         string srcFolder = Path.Combine(dir.Root, "incoming");
         string defaultRoot = Path.Combine(dir.Root, "overflow");
         Directory.CreateDirectory(srcFolder);

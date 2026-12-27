@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
 
-// Puts the extension's own registrations over the services a test stands in for the host with.
 internal static class ShippedServices
 {
     internal static IServiceCollection AddShipped(this IServiceCollection services, Renamer extension)
@@ -22,7 +21,6 @@ internal static class ShippedServices
     internal static ServiceProvider BuildShipped(this IServiceCollection services, Renamer extension)
         => services.AddShipped(extension).BuildServiceProvider(validateScopes: true);
 
-    // Hands every category of the container to one logger.
     internal static IServiceCollection AddCapturedLog(this IServiceCollection services, ILogger log)
         => services.AddLogging(logging => logging
             .SetMinimumLevel(LogLevel.Trace)

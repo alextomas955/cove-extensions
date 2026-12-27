@@ -4,32 +4,13 @@ using Renamer.Options;
 
 namespace Renamer.Planner;
 
-// The pure routing brain: maps one entity to the matched rule's own destination, or to no rule at all.
-// Called once per entity by the planner.
-//
-// Precedence, first category that produces a match winning:
-// excludes, unorganized, tag, studio including parents, source-path. Within a category the first
-// user-ordered rule wins, and within studio a direct match outranks an ancestor. An item matching no
-// rule falls through to Unmatched, where the planner renders the default destination.
-//
-// Routing keys on stable ids, never on names. Names appear only in the human-readable matched-rule
-// label.
-//
-// Pure: no System.IO, no Cove types, no DB. The cascade classifies and never throws - a null StudioId,
-// an empty ParentStudios or empty destination maps all fall through to Unmatched. Source-path regexes
-// arrive pre-parsed in RouteLookups; this resolver only calls IsMatch and never compiles a pattern.
+// The order of the categories in Resolve is a contract with the user: excludes, unorganized, tag, studio
+// and its parents, source path. Within a category the user's first matching rule wins.
 public static class DestinationResolver
 {
-    // The case rule for exact source-path matching, which is PathOps' file-identity rule: a rule for
-    // "media/incoming" matches a stored "Media/Incoming" wherever those name one folder, so on Windows
-    // and macOS instead of silently falling through. Collision and equality checks use the same rule,
-    // so routing and targeting never disagree about whether two spellings are one location.
+    // Two spellings are one folder exactly when PathOps says they are one file.
     public static StringComparer SourcePathComparer => PathOps.PathComparer;
 
-    // Normalizes a source path for exact-match keying: trims a single trailing forward slash so a rule
-    // for "media/incoming" also matches a stored "media/incoming/". Separator style is already
-    // forward-slash on both sides, and case is the comparer's business. Applied identically when the
-    // exact map is built and when the resolver looks a source path up.
     public static string NormalizeSourcePath(string path) => path.TrimEnd('/');
 
     public static RouteResult Resolve(RenamerEntity e, RenamerOptions o, RouteLookups lk)
@@ -72,7 +53,7 @@ public static class DestinationResolver
 
         if (e.ParentStudios is { } ancestors)
         {
-            // ParentStudios is nearest-first; the first ancestor with a rule wins.
+            // Nearest parent first.
             foreach (var (ancestorId, _) in ancestors)
             {
                 if (lk.StudioIdToDest.TryGetValue(ancestorId, out var ancestorDest))
@@ -85,8 +66,7 @@ public static class DestinationResolver
         return null;
     }
 
-    // The entity's source path is its first file's parent folder, so a multi-file item routes by its
-    // first file's location.
+    // An item with several files routes by the folder of the first one.
     private static RouteResult? RouteBySourcePath(RenamerEntity e, RouteLookups lk)
     {
         if (e.Files.Count == 0)
@@ -117,8 +97,6 @@ public static class DestinationResolver
         return null;
     }
 
-    // The exclude cascade: tag id, studio id (direct or any ParentStudios ancestor), then source-path,
-    // exact before regex. A null or empty exclude lookup means none is configured.
     private static RouteResult? ResolveExclusion(RenamerEntity e, RouteLookups lk)
         => ExcludeByTag(e, lk) ?? ExcludeByStudio(e, lk) ?? ExcludeBySourcePath(e, lk);
 
@@ -203,9 +181,8 @@ public static class DestinationResolver
         return null;
     }
 
-    // A pattern that compiles can still backtrack past its match timeout. The outcome of that rule is
-    // then unknown, and either guess can move a file the user meant to keep in place, so the item is
-    // left alone with the rule named. Null means the match timed out.
+    // Null when the match timed out. Whether the rule applies is then unknown, and either guess could move a
+    // file the user meant to keep, so the item is skipped.
     private static bool? TryMatch(Regex pattern, string input)
     {
         try

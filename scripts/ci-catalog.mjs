@@ -1,6 +1,3 @@
-// The questions CI asks of extensions/catalog.json, answered in one tested place instead of in inline
-// scripts inside the workflow files.
-//
 //   matrix <ref>           the build matrix: every entry, or only the tagged one on a release tag
 //   release-tag <ref>      refuses a tag whose version disagrees with the manifest or the registry row,
 //                          or has no changelog section
@@ -17,14 +14,12 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const TAG_REF_PREFIX = "refs/tags/";
 const RELEASE_VERSION = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-/** The entries a run builds: all of them, or on a release tag only the one whose prefix it carries. */
 export function selectEntries(entries, ref) {
   if (!ref.startsWith(TAG_REF_PREFIX)) return entries;
   const tag = ref.slice(TAG_REF_PREFIX.length);
   return entries.filter((entry) => tag.startsWith(entry.tagPrefix));
 }
 
-/** The one entry a release tag names, and the version it releases. */
 function readReleaseTag(root, ref) {
   const tag = ref.slice(TAG_REF_PREFIX.length);
   const matches = selectEntries(readCatalog(root), ref);
@@ -43,7 +38,6 @@ function readReleaseTag(root, ref) {
   return { tag, entry, version: versionTag.slice(1) };
 }
 
-/** The changelog section of the version a release tag names, refusing a missing or empty one. */
 export function releaseNotes(root, ref) {
   const { tag, entry, version } = readReleaseTag(root, ref);
   const changelogPath = path.posix.join(entry.path, "CHANGELOG.md");
@@ -57,10 +51,7 @@ export function releaseNotes(root, ref) {
   return section;
 }
 
-/**
- * Checks a release tag against the catalog, the manifest, the changelog and the registry manifest,
- * returning the summary line on success and throwing with the reason otherwise.
- */
+/** Returns the summary line, and throws with the reason when the tag must not be released. */
 export function checkReleaseTag(root, ref) {
   const { tag, entry, version } = readReleaseTag(root, ref);
 
@@ -74,7 +65,7 @@ export function checkReleaseTag(root, ref) {
 
   releaseNotes(root, ref);
 
-  // An extension not yet published to the store has no registry manifest, and that is not a defect.
+  // An extension that is not in the store yet has no registry manifest.
   if (!fs.existsSync(path.join(root, registryPath))) {
     return `Tag ${tag} releases ${entry.id} ${version}; ${manifestPath} agrees; no registry manifest at ${registryPath}, so no versions[] row was checked.`;
   }
@@ -90,7 +81,7 @@ export function checkReleaseTag(root, ref) {
   return `Tag ${tag} releases ${entry.id} ${version}; ${manifestPath} agrees; ${registryPath} versions[0] is ${version}.`;
 }
 
-/** Keeps the legs whose extension the run builds, refusing an empty result. */
+/** Refuses an empty result. */
 export function filterLegs(legs, entries, ref) {
   const selected = new Set(selectEntries(entries, ref).map((entry) => entry.id));
   const include = legs.include.filter((leg) => selected.has(leg.extension.id));
@@ -102,15 +93,12 @@ export function filterLegs(legs, entries, ref) {
   return { include };
 }
 
-/**
- * Repeats each leg once per shard of its extension's browser suite: `e2eShards` times, or once when
- * the entry declares none. The newest-ga leg runs only the @smoke selection, so it is never split.
- */
+/** The newest-ga leg runs only the @smoke tests, so it is never split. */
 export function shardLegs(legs) {
   return {
     include: legs.include.flatMap((leg) => {
       const declared = leg.extension.e2eShards ?? 1;
-      // Zero would drop the extension's browser tests from the matrix with no failure.
+      // Zero would remove the extension's browser tests with no failure.
       if (!Number.isInteger(declared) || declared < 1) {
         throw new Error(
           `${leg.extension.name} declares e2eShards ${JSON.stringify(declared)}, expected a whole number of at least 1.`,
@@ -125,7 +113,7 @@ export function shardLegs(legs) {
   };
 }
 
-/** Each entry's value for `field`, skipping entries without one, refusing an empty result. */
+/** Refuses an empty result. */
 export function listField(entries, field) {
   const values = entries.map((entry) => entry[field]).filter(Boolean);
   if (values.length === 0) {

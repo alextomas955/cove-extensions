@@ -33,8 +33,7 @@ public sealed class CaptionFilenameGuardTests
             .Select(c => c.Id).SingleAsync();
 
         File.WriteAllText(Path.Combine(dir.Root, "src", "clip.mkv"), "video");
-        // The file that "src/../escape.srt" names. An unguarded sidecar move takes it to
-        // "dst/nested/../escape.srt" - a third directory, outside both the source and the target.
+        // What "src/../escape.srt" names, outside the source and the target.
         string outside = Path.Combine(dir.Root, "escape.srt");
         File.WriteAllText(outside, "not mine to move");
         string wouldEscapeTo = Path.Combine(dir.Root, "dst", "escape.srt");

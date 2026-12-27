@@ -1,10 +1,9 @@
 namespace Renamer.Execution;
 
-/// <summary>One journalled file move, replayed backwards to restore the file.</summary>
+/// <summary>One renamed file, as an undo needs it.</summary>
 /// <remarks>
-/// <c>EntityId</c> is the parent entity the forward rename published its event for, not
-/// <c>FileId</c>, the renamed physical file row. <c>OldPath</c> is forward-slash form.
-/// <c>SidecarsJson</c> holds the serialized <see cref="RevertDelta"/>.
+/// <c>EntityId</c> is the video, image, audio or text and <c>FileId</c> its file. <c>OldPath</c> uses
+/// forward slashes. <c>SidecarsJson</c> holds a serialized <see cref="RevertDelta"/>, which is not JSON.
 /// </remarks>
 public sealed record RevertRow(
     string RunId,
@@ -14,18 +13,13 @@ public sealed record RevertRow(
     string OldPath,
     string SidecarsJson);
 
-/// <summary>A batch with rows to restore.</summary>
-/// <remarks>
-/// <c>Kind</c> is single per run, so it lives on the batch and never on a row. <c>Rows</c> is one
-/// page, newest-first, which is why a replay over this record covers only part of a run.
-/// </remarks>
+/// <summary>One page of a batch, newest first.</summary>
 public sealed record RevertBatch(string RunId, RenamerFileKind Kind, IReadOnlyList<RevertRow> Rows);
 
-/// <summary>One user action's aggregate, summed over every batch it opened.</summary>
+/// <summary>One user action, summed over its batches.</summary>
 /// <remarks>
-/// <c>OpenedAtUtcTicks</c> is the earliest of its batches' open timestamps, so it is the moment the
-/// user clicked. The purge still measures retention from each batch's own timestamp, so a run
-/// spanning the cutoff loses its earliest batches and a later undo restores only part of it.
+/// <c>OpenedAtUtcTicks</c> is from the earliest batch, which is when the user clicked. Batches expire one
+/// by one, so an operation at the edge of the retention window can lose its first ones.
 /// </remarks>
 public readonly record struct RevertOperationSummary(
     string OperationId,
@@ -34,14 +28,11 @@ public readonly record struct RevertOperationSummary(
     int RestoredCount,
     int UnrestorableCount)
 {
-    /// <summary>How many files the operation still has to restore.</summary>
-    /// <remarks>Derived, never stored: three numbers that must sum correctly can disagree.</remarks>
     public int Remaining => OriginalCount - RestoredCount - UnrestorableCount;
 }
 
-/// <summary>One batch of an operation, as the undo loop walks them.</summary>
 /// <remarks>
-/// <c>WrittenAtUtcTicks</c> and <c>RunId</c> are the walk's cursor. <c>Kind</c> never reaches the wire,
-/// because it would tell a caller holding one kind's read permission which kind was renamed.
+/// <c>WrittenAtUtcTicks</c> and <c>RunId</c> are the cursor for the next batch. Never send <c>Kind</c> to
+/// a caller: it would tell someone who may read one kind that another one was renamed.
 /// </remarks>
 public readonly record struct RevertBatchSummary(string RunId, RenamerFileKind Kind, long WrittenAtUtcTicks);

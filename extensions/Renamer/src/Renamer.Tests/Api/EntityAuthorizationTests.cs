@@ -9,7 +9,7 @@ using Renamer.Contracts;
 using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
@@ -18,12 +18,10 @@ public sealed class EntityAuthorizationTests
 
     private const string RunId = "scan-under-test";
 
-    // The run the enqueue would have minted, carrying the owner key the host mints for this caller.
-    // The readback matches on both, so a scan stored under one caller reads as 404 for another.
+    // A scan is read back by run id and owner key together.
     private static ScanRun RunFor(CovePrincipal? caller) => new(RunId, JobOwner.FromPrincipal(caller)?.Key);
 
-    // A second signed-in user holding the same permissions. JobOwner keys on the user id, so this is
-    // what makes two callers distinguishable at all.
+    // JobOwner is keyed on the user id, so this one differs from the first caller.
     private static FakePrincipalAccessor SecondUser(params string[] permissions)
     {
         var accessor = new FakePrincipalAccessor();
@@ -104,7 +102,6 @@ public sealed class EntityAuthorizationTests
         ExtensionHarness.CreateOverAsync(
             library.HostServices(), new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
 
-    // Seeds two single-file videos in one folder with real bytes, and returns their entity ids.
     private static async Task<(int First, int Second)> SeedTwoVideosAsync(LibraryDatabase library, TempDir dir)
     {
         string folderPath = dir.Root.Replace('\\', '/');
@@ -124,7 +121,6 @@ public sealed class EntityAuthorizationTests
     private static CovePrincipal Caller(params string[] permissions)
         => FakePrincipalAccessor.WithPermissions(permissions).Current!;
 
-    // Reads the stored scan aggregate with the wire's camelCase and string enums.
     private static readonly JsonSerializerOptions EnumJson =
         new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -164,7 +160,7 @@ public sealed class EntityAuthorizationTests
             library.Authorization.Asked,
             ask => Assert.Equal(Permissions.VideosWrite, ask.Permission));
 
-        // The snapshot the enqueue took, never the System principal the surrounding elevation installs.
+        // The caller of the enqueue, not the System principal the job runs as.
         Assert.Equal(PrincipalKind.User, library.Authorization.LastPrincipal?.Kind);
         Assert.Equal(caller.Username, library.Authorization.LastPrincipal?.Username);
     }
@@ -212,9 +208,6 @@ public sealed class EntityAuthorizationTests
             ask => Assert.Equal(Permissions.VideosRead, ask.Permission));
     }
 
-    // Holding videos.read says nothing about which videos, and the scan shapes its aggregate by the
-    // entities the principal that started it could reach. Two callers holding the same kind therefore
-    // produce different figures, which a kind filter cannot tell apart.
     [Fact]
     public async Task AScanIsReadBackOnlyByTheCallerWhoRanIt_NotByAnotherHoldingTheSameKind()
     {
@@ -232,8 +225,7 @@ public sealed class EntityAuthorizationTests
         Assert.Equal(2, FilesIn(await ext.ScanLibraryResultAsync(RunId, AccessorFor(wide), default)));
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, narrow, default)));
 
-        // The same run id scanned by the narrower caller reaches one video, not two, and overwrites the
-        // stored value - so the first caller's own read is now a 404 rather than the second's figures.
+        // The same run id overwrites the stored scan, so the first caller's own read is a 404 after this.
         library.Authorization.Denied.Add((EntityKinds.Video, secondId));
         await ext.RunScanLibraryJobAsync(
             narrow.Current, [RenamerFileKind.Video], null, RunFor(narrow.Current), new FakeJobProgress(),

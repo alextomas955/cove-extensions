@@ -1,5 +1,4 @@
-// Copies the files that a catalog entry's `artifacts` array names into an empty package directory and
-// writes the release version into the packaged extension.json. Nothing else the build emits ships.
+// Only the files that a catalog entry's `artifacts` names go into a package.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -10,15 +9,15 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const MANIFEST = "extension.json";
 
 /**
- * Assembles the package of the catalog entry `id`, or throws before it writes anything.
+ * Writes nothing when it throws.
  *
  * @param {object} opts
- * @param {string} opts.root - the repo root holding `extensions/catalog.json`.
+ * @param {string} opts.root - the repo root.
  * @param {string} opts.publishDir - the output of `dotnet publish`.
  * @param {string} opts.packageDir - created if absent, refused if not empty.
  * @param {string} opts.id
  * @param {string} opts.version
- * @returns {Array<{ name: string, source: string }>} the files the package holds.
+ * @returns {Array<{ name: string, source: string }>}
  */
 export function assemblePackage({ root, publishDir, packageDir, id, version }) {
   const entry = readCatalog(root).find((candidate) => candidate.id === id);
@@ -35,7 +34,7 @@ export function assemblePackage({ root, publishDir, packageDir, id, version }) {
     throw new Error(`the package directory is not empty: ${packageDir}`);
   }
 
-  // Each of the first two has one source. A stale copy in the publish output must not replace it.
+  // These two have one source each. An old copy in the publish output must not replace it.
   const candidates = (name) => {
     if (name === MANIFEST) return [path.join(root, entry.manifestPath)];
     if (name === manifest.jsBundle) return [path.join(root, entry.uiPath, "dist", name)];

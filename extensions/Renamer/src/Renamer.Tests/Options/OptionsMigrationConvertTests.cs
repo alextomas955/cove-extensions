@@ -40,8 +40,6 @@ public sealed class OptionsMigrationConvertTests
         Assert.Equal([13], Ids(root["ExcludeTagIds"]));
         Assert.Equal("/drama", (string?)root["TagDestinations"]!["14"]);
 
-        // A legacy key left beside its replacement is a state the model cannot express, so a later
-        // read would have to pick one and the two would drift.
         Assert.Null(root["Tags"]!.AsObject().FirstOrDefault(e => e.Key == "Whitelist").Value);
         Assert.Null(root["Tags"]!.AsObject().FirstOrDefault(e => e.Key == "Blacklist").Value);
         Assert.False(root.ContainsKey("ExcludeTags"));
@@ -51,8 +49,7 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void UnmodelledKeys_SurviveVerbatim()
     {
-        // A hand-edited or newer-version key must not be a casualty of a conversion that does not
-        // understand it.
+        // A key this version does not know must survive.
         var root = Converted("""
             {
               "FilenameTemplate": "$title",
@@ -100,8 +97,7 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void CaseVariantsOfOneName_CollapseToTheLowestId_AndAreReported()
     {
-        // A rule for "anime" used to apply to every case variant. It can only carry one id now, and
-        // the lowest is chosen so two installs holding the same rows never disagree.
+        // The rule can hold one id only. The lowest, so the choice does not depend on the order of the rows.
         (int, string)[] rows = [(31, "Anime"), (12, "anime"), (44, "ANIME")];
 
         var conversion = OptionsMigration.Convert("""{ "ExcludeTags": ["anime"] }""", rows, []);
@@ -126,8 +122,7 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void TwoDestinationKeysResolvingToOneId_KeepTheFirstAndReportTheOther()
     {
-        // The resolver takes the first matching rule, so stored order decides the survivor: reversing
-        // it here would hand the user a different destination than the pre-conversion resolver chose.
+        // The first matching rule wins, so stored order decides which one stays.
         (int, string)[] rows = [(14, "drama"), (14, "DRAMA")];
 
         var conversion = OptionsMigration.Convert(
@@ -168,9 +163,7 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void ConvertedBlob_BindsToTheCurrentModel()
     {
-        // The point of the whole conversion: the result is a blob the options store can read. Before
-        // it, ExcludeTags-as-names throws and the store answers a throw with defaults. Both halves run,
-        // because a stored destination left as a bare string does not bind either.
+        // Both halves run, because a destination stored as a plain string does not bind either.
         var named = OptionsMigration.Convert(LegacyBlob, Tags, Performers);
         var conversion = OptionsMigration.ConvertDestinationsToRoots(named.Json, ["/drama"]);
 
@@ -207,9 +200,7 @@ public sealed class OptionsMigrationConvertTests
     [InlineData("drama ", null)]
     public void AStoredNameResolves_RegardlessOfLetterCase(string stored, int? expected)
     {
-        // Matching a rule against a live entity name was OrdinalIgnoreCase before this conversion, so a
-        // rule stored in a different case was live and a case-sensitive lookup here drops it silently.
-        // Trimming was never part of that matching, which is why the padded name resolves to nothing.
+        // Rules by name ignored case, and never trimmed a name.
         var conversion = OptionsMigration.Convert(
             $$"""{ "ExcludeTags": ["{{stored}}"] }""", Tags, Performers);
 
@@ -222,22 +213,14 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void ARuleThatCoveredCaseVariantRows_ReportsTheNarrowing_AndPicksTheRowByData()
     {
-        // Three rows sharing one name is a real library state: an entity's identity is its name paired
-        // with a disambiguation, so distinct disambiguations coexist under one name. The rule covered all
-        // three before the conversion and covers one after, so every file featuring the other two starts
-        // behaving differently. The name resolved, so the dropped-name trail says nothing about it, and
-        // without this report the narrowing is invisible.
-        //
-        // "Dupe"/"dupe" is a case-variant pair no stored rule names. Reporting every such pair in a
-        // library would bury the ones a rule actually narrows, so it stays out of the report.
+        // In Cove two performers can share a name with different disambiguations. The rule covered all of them and
+        // now covers one, and only this report shows it. No rule names "Dupe", so it must not be reported.
         (int, string)[] rows = [(70, "Ada Vex"), (71, "ada vex"), (72, "Ada Vex"), (80, "Dupe"), (81, "dupe")];
         const string blob =
             """{ "Performers": { "Whitelist": ["Ada Vex", "ada vex"], "Blacklist": ["ADA VEX"] } }""";
 
         var conversion = OptionsMigration.Convert(blob, Tags, rows);
 
-        // One report per stored spelling that named the entity, each naming the row the rule now
-        // covers and the rows it no longer does.
         Assert.Equal(
             ["ADA VEX", "Ada Vex", "ada vex"],
             conversion.CaseCollapses.Select(c => c.Name).Order(StringComparer.Ordinal));
@@ -250,8 +233,6 @@ public sealed class OptionsMigrationConvertTests
             });
         Assert.Empty(conversion.DroppedNames);
 
-        // Which row the rule now covers is decided by the data - the lowest id - and not by the order the
-        // rows came back in, which is not something the user chose.
         (int, string)[] descending =
             [(81, "dupe"), (80, "Dupe"), (72, "Ada Vex"), (71, "ada vex"), (70, "Ada Vex")];
 
@@ -267,8 +248,6 @@ public sealed class OptionsMigrationConvertTests
     [Fact]
     public void EveryDroppedName_AcrossAllSixSites_IsReported()
     {
-        // Every lookup table here is populated and none of these names is in it. A name lost from any one
-        // site is configuration the user does not get back.
         const string blob = """
             {
               "Performers": { "Whitelist": ["Nobody"], "Blacklist": ["Nobody Else"] },

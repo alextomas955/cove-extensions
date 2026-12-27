@@ -4,11 +4,9 @@ using Cove.Core.Auth;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// An <see cref="IAuthorizationService"/> that records every entity it is asked about. As Cove does, it
-/// refuses a caller without the permission, and it refuses the entities a test puts in
-/// <see cref="Denied"/>.
+/// Refuses a caller without the permission, as Cove does, and the entities in <see cref="Denied"/>. The
+/// members no extension calls throw, so a new use of one is seen.
 /// </summary>
-/// <remarks>The members no extension here calls throw, so a path that starts to use one is seen.</remarks>
 public sealed class RecordingAuthorizationService : IAuthorizationService
 {
     public List<(string Permission, string EntityKind, int EntityId)> Asked { get; } = [];

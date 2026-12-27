@@ -11,7 +11,6 @@ using static Cove.Extensions.Shared.MinimalApiPermissions;
 
 namespace Renamer.Api;
 
-/// <summary>Starts a rename of a selection or of the whole library, and answers what the latter did.</summary>
 internal static class RenameEndpoints
 {
     private const string RenamerRoute = "/renamer";
@@ -49,16 +48,11 @@ internal static class RenameEndpoints
                 "Only the most recent run's counts are kept, so a run replaced by a later rename answers 404.");
     }
 
-    // Returns 403 before any enqueue.
-    //
-    // One id the caller cannot write refuses the whole request, and the 403 carries no body, so the
-    // response names none of the ids that were denied. The per-entity decision runs in the request
-    // scope, where the caller's principal is live, so it needs no snapshot.
+    // One id the caller may not write refuses the whole request, and the answer does not say which.
     internal static async Task<Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem>> RenamerEnqueue(
         RenamerRequest req, ICurrentPrincipalAccessor principal, JobQueue jobs,
         RenameRunner runner, IAuthorizationService authz, CancellationToken ct)
     {
-        // The kind is resolved first so the check gates on that kind's write permission.
         if (!RouteInput.TryParseKind(req.EntityType, out var kind))
         {
             return RouteInput.UnsupportedEntityType();
@@ -90,19 +84,11 @@ internal static class RenameEndpoints
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }
 
-    // Enqueues the whole-library rename. No body and no caller-supplied id array, on the same terms
-    // as the scan. Returns 403 before any enqueue, then captures the principal's held write kinds
-    // into the job closure, because the detached job cannot re-resolve the principal. A copy of the
-    // principal is captured beside them, because holding a kind's write permission does not grant
-    // write access to every entity of that kind and the job authorizes each candidate it derives.
-    internal static Results<Accepted<LibraryRenameEnqueued>, ForbiddenProblem> RenamerLibraryEnqueue(
+    // The job runs after the request is gone, so it takes a copy of the caller. It checks every item itself: a
+    // permission for a kind does not cover every item of it.
+    internal static Accepted<LibraryRenameEnqueued> RenamerLibraryEnqueue(
         ICurrentPrincipalAccessor principal, JobQueue jobs, LibraryRenameJob rename)
     {
-        if (!RoutePermissions.HasAnyWrite(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var writableKinds = RoutePermissions.HeldKinds(principal, write: true);
         var caller = EntityAuthorization.Snapshot(principal.Current);
         var runId = Guid.NewGuid().ToString("N");
@@ -117,15 +103,9 @@ internal static class RenameEndpoints
         return TypedResults.Accepted((string?)null, new LibraryRenameEnqueued(jobId, runId));
     }
 
-    // Reads back one whole-library rename's counts, on the same terms as /last-scan.
-    internal static async Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
+    internal static async Task<Results<Ok<LibraryRenameSummaryView>, NotFound>> LibraryRenameResultAsync(
         string runId, ICurrentPrincipalAccessor principal, RunSummaryStore summaries, CancellationToken ct)
     {
-        if (!RoutePermissions.HasAnyRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         var summary = await summaries.ReadLibraryRenameAsync(runId, RoutePermissions.OwnerKeyOf(principal), ct);
         return summary is null
             ? TypedResults.NotFound()

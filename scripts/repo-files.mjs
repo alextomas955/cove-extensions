@@ -1,18 +1,12 @@
-// Readers for the repository's own JSON and MSBuild files and for the extension catalog, shared so
-// every script agrees on them.
 import fs from "node:fs";
 import path from "node:path";
 
-/** Parses a JSON file, tolerating the byte-order mark some Windows editors write. */
+/** Some Windows editors write a byte-order mark. */
 export function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
 }
 
-/**
- * Reads the flat `<Name>value</Name>` property elements out of an MSBuild file's text.
- *
- * Later declarations win, and a `$(Other)` reference expands from what has already been read.
- */
+/** The last declaration of a name wins, and `$(Other)` is replaced from what came before. */
 export function parseMsBuildProperties(content) {
   const props = {};
   const pattern = /<([A-Za-z_][A-Za-z0-9_.-]*)(?:\s[^>]*)?>([^<]*)<\/\1>/g;
@@ -26,9 +20,7 @@ export function parseMsBuildProperties(content) {
 }
 
 /**
- * Reads `extensions/catalog.json` under `root` and adds the paths that follow from each entry's name
- * and id. `uiPath` is set when the manifest declares a `jsBundle`, and `e2ePath` when the `e2e` folder
- * exists.
+ * Adds `uiPath` when the manifest declares a `jsBundle`, and `e2ePath` when there is an `e2e` folder.
  *
  * @returns {Record<string, any>[]}
  */

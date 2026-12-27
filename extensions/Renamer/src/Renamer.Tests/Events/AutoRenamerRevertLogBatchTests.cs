@@ -14,8 +14,7 @@ public sealed class AutoRenamerRevertLogBatchTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        // Offset the video id sequence from the file id sequence, so a row that recorded one id in
-        // place of the other is visible.
+        // Keeps the video id apart from the file id.
         await ExecutorTestSeed.SeedDecoyVideoAsync(db);
         var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
@@ -62,7 +61,6 @@ public sealed class AutoRenamerRevertLogBatchTests
         Assert.Equal("raw.mkv", basename);
         Assert.Equal(folderPath + "/raw.mkv", path);
 
-        // The undo republishes the entity the row names, not its file.
         var evt = Assert.IsType<EntityEvent>(Assert.Single(undoBus.Published));
         Assert.Equal(videoId, evt.EntityId);
     }

@@ -8,7 +8,7 @@ using Renamer.Contracts;
 using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
@@ -16,15 +16,11 @@ public sealed class LibraryRenameSummaryTests
 {
     private const string RunId = "run-under-test";
 
-    // The owner key the host mints for the principal these tests act as. A stored run carries it, and
-    // the readback 404s without a match.
     private static readonly string? OwnerKey = JobOwner.FromPrincipal(VideoReader.Current)?.Key;
 
-    // The catch that keeps a completed run completed when its counts cannot be stored.
     private const int SummaryNotStoredEvent = 1075;
 
-    // Without the filename fallback an untitled item is missing its required title, so the planner
-    // skips it.
+    // Without the filename fallback an untitled video lacks its required title and is skipped.
     private static Task<(RenamerHost Ext, FakeStore Store)> NewExtensionAsync(
         DbContext db, ILogger<Renamer>? log = null)
         => ExtensionHarness.CreateWithScopedContextsAsync(
@@ -70,7 +66,7 @@ public sealed class LibraryRenameSummaryTests
 
         var view = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
 
-        // Beta.mkv is already named correctly, so it is in none of the three counts.
+        // Beta.mkv already has its name, so no count holds it.
         Assert.Equal(1, view.Renamed);
         Assert.Equal(1, view.Skipped);
         Assert.Equal(0, view.Failed);
@@ -150,8 +146,6 @@ public sealed class LibraryRenameSummaryTests
         Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
     }
 
-    // The counts cover only the entities the running caller could write, so holding the run id is not
-    // enough to read them.
     [Fact]
     public async Task ARunStartedByAnotherPrincipal_ReadsAsNotFound()
     {
@@ -162,14 +156,5 @@ public sealed class LibraryRenameSummaryTests
             [new LibraryRenameKindTally(RenamerFileKind.Video, 9, 0, 0, StoppedForSpace: false)]));
 
         Assert.Equal(404, StatusOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default)));
-    }
-
-    [Fact]
-    public async Task ACallerHoldingNoReadPermission_IsRefused()
-    {
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (ext, _) = await NewExtensionAsync(db);
-        Assert.Equal(403, StatusOf(await ext.LibraryRenameResultAsync(
-            RunId, FakePrincipalAccessor.WithPermissions(), default)));
     }
 }

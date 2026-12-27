@@ -2,14 +2,10 @@ using Renamer.Options;
 
 namespace Renamer.Engine;
 
-// Value-level rewrites of resolved token values, applied before the segment-level sanitize step.
-// Rules key off the canonical Tokens names, case-insensitively.
 public static class FieldRewriter
 {
     public static string RewriteScalar(string tokenName, string value, RenamerOptions o)
     {
-        // Find and Replace are literal, not regex. A rule with an empty Find is skipped so a stored
-        // empty rule cannot loop or throw.
         foreach (var rule in o.FieldReplacers)
         {
             if (rule.Find.Length == 0)
@@ -38,8 +34,7 @@ public static class FieldRewriter
         return value;
     }
 
-    // Whole-word boundaries mean "Eve" is dropped from "Eve Goes Home" but kept for "Evelyn Goes
-    // Home". A performer whose name trims to empty is never dropped.
+    // Whole words only: "Eve" is dropped from "Eve Goes Home" but kept for "Evelyn Goes Home".
     public static IReadOnlyList<string> DropPerformersInTitle(
         IReadOnlyList<string> performers, string resolvedTitle, RenamerOptions o)
     {
@@ -62,8 +57,7 @@ public static class FieldRewriter
         return performers.Where(p => !NameIsWholeWordInTitle(p.Name, resolvedTitle)).ToList();
     }
 
-    // An IndexOf scan with explicit non-letter-or-digit boundary checks, so no user-supplied string
-    // is ever compiled as a regex. A name that trims to empty returns false so it matches nothing.
+    // Written out, so that a name is never compiled as a regex.
     private static bool NameIsWholeWordInTitle(string name, string title)
     {
         string trimmed = name.Trim();
@@ -95,8 +89,7 @@ public static class FieldRewriter
         return false;
     }
 
-    // Drops a folder segment equal to its immediate predecessor, ignoring case, keeping the first
-    // occurrence: "Foo/Foo/Bar" becomes "Foo/Bar". Non-consecutive repeats such as "Foo/Bar/Foo" stay.
+    // "Foo/Foo/Bar" becomes "Foo/Bar", and "Foo/Bar/Foo" stays.
     public static List<string> CollapseConsecutive(IEnumerable<string> segments, RenamerOptions o)
     {
         if (!o.PreventConsecutiveSegments)
@@ -117,8 +110,7 @@ public static class FieldRewriter
         return result;
     }
 
-    // At most one article is stripped: the scan stops at the first match. The char after the article
-    // must be whitespace, so "Theatre" is left alone.
+    // The first article that matches is removed, and only before a space, so "Theatre" stays.
     private static string StripLeadingArticle(string value, List<string> articles)
     {
         foreach (var article in articles)

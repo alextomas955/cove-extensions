@@ -1,11 +1,8 @@
-// The dialog-mode overlay (`useOverlayKeys` with `nav:"dialog"`) as wired into Renamer's dry-run
-// modal, driven through the real primitive rather than a rebuilt trap. Only a real browser moves focus
-// on Tab.
+// Only a real browser moves the focus on Tab.
 import { test, expect, seedVideo } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 
-// The dry run lists every video on the shared Cove, and each row takes a Tab stop, so the length of one
-// round is not known. This only stops a round that never closes.
+// The number of rows is not known. This only stops a round that never closes.
 const MAX_TAB_PRESSES = 200;
 
 test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus to the opener", async ({
@@ -15,15 +12,13 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
   api,
   restoredOptions: _restoredOptions,
 }) => {
-  // A "$title" template over a titled video guarantees at least one will-change row, so the footer's
-  // rename button is enabled and takes part in the Tab order.
+  // At least one file to rename, so the rename button is enabled and takes the focus.
   const video = await seedVideo(harness);
   await api.put(`/api/videos/${video.id}`, { Title: `Dialog A11y ${Date.now()}` });
 
   const settings = new RenamerSettingsPage(page, baseUrl);
   await settings.goto();
-  // Saved before the dry run opens, because the modal offers its rename only when the rows describe
-  // the settings a rename would use.
+  // Saved first, because the dialog offers the rename only for saved settings.
   await settings.ensureFilenameTemplate("$title");
   await settings.openDryRun();
   await expect(settings.dryRunRenameButton).toBeEnabled({ timeout: 90_000 });
@@ -36,8 +31,7 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
     settings.dryRunRenameButton.evaluate((button) => button === document.activeElement);
   expect(await dialogHoldsFocus(), "the dialog did not take focus when it opened").toBe(true);
 
-  // A round starts at the rename button because it stays in the page. The rows come and go while focus
-  // scrolls the table.
+  // Starts at the rename button, which stays in the page. The rows come and go while the table scrolls.
   await settings.dryRunRenameButton.focus();
   for (const key of ["Tab", "Shift+Tab"]) {
     let presses = 0;

@@ -3,15 +3,9 @@ using Renamer.Execution;
 
 namespace Renamer;
 
-/// <summary>
-/// The entity model this extension contributes to the host's context, and the schema migration the
-/// host applies for it.
-/// </summary>
 /// <remarks>
-/// The base class already declares the capability interface, so nothing is added to the class
-/// declaration here. The member that hands the host its migrations clears the list and calls
-/// <c>DefineMigrations</c> every time it is asked, so that override must stay deterministic and free
-/// of side effects.
+/// Cove clears the migration list and calls <c>DefineMigrations</c> each time it asks for the
+/// migrations, so that override must always produce the same list and have no side effect.
 /// </remarks>
 public sealed partial class Renamer
 {
@@ -47,8 +41,7 @@ public sealed partial class Renamer
 
     protected override void DefineMigrations()
     {
-        // In order, and each one added rather than edited: the host applies a name once, so the second
-        // migration only ever sees a table the first one created.
+        // Add a migration, never edit one: Cove applies each name once.
         Migration(RevertJournalSchema.Migration001Name, RevertJournalSchema.Migration001UpSql);
         Migration(RevertJournalSchema.Migration002Name, RevertJournalSchema.Migration002UpSql);
     }

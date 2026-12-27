@@ -49,9 +49,7 @@ public sealed class AssociatedExtensionSidecarTests
     }
 
     [Theory]
-    // A listed extension, but not on the video's stem.
     [InlineData("other.srt", "Film A.srt", "unrelated")]
-    // The video's own stem, but an extension the setting does not list.
     [InlineData("clip.nfo", "Film A.nfo", "metadata")]
     public async Task OnlyASameStemNeighborWithAListedExtension_IsMoved(
         string neighborName, string unexpectedTarget, string content)
@@ -87,13 +85,9 @@ public sealed class AssociatedExtensionSidecarTests
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
         File.WriteAllText(Path.Combine(dir.Root, "clip.mkv"), "video");
-        // A file whose name literally matches the malformed extension's leaf - present only to
-        // prove the probe never even forms a path that could reach it.
         string traversal = Path.Combine(dir.Root, "clip...mp4");
         File.WriteAllText(traversal, "decoy");
 
-        // A separator/parent-traversal extension must be refused outright, so no sidecar move is
-        // ever built from it and nothing can escape the folder.
         var options = new RenamerOptions { AssociatedExtensions = ["srt/../../elsewhere", "..mp4"] };
         var result = await RealExecutor(db).ExecuteAsync(
             RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), options);
@@ -165,7 +159,6 @@ public sealed class AssociatedExtensionSidecarTests
         var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "clip.mkv", "Film A");
 
-        // A stem-only caption whose source path equals what the extension probe would build.
         db.Set<VideoCaption>().Add(new VideoCaption { FileId = fileId, Filename = "clip.vtt", LanguageCode = "en", CaptionType = "vtt" });
         await db.SaveChangesAsync();
 
@@ -199,12 +192,9 @@ public sealed class AssociatedExtensionSidecarTests
         File.WriteAllText(sidecar, "subs");
 
         var options = new RenamerOptions { AssociatedExtensions = ["srt"] };
-        // Same basename in and out: the primary is a no-op move and the sidecar's source == target.
         var result = await RealExecutor(db).ExecuteAsync(
             RenamerPlan(videoId, fileId, folderPath, "clip.mkv", "clip.mkv"), options);
 
-        // No item failed, and no bucket carries a skip-not-clobber sidecar warning for the
-        // source-equals-target sidecar the discovery guard suppressed.
         Assert.Empty(result.Failed);
         var allReasons = result.Renamed.Concat(result.Skipped).Concat(result.Failed)
             .Select(r => r.Reason)
@@ -215,9 +205,7 @@ public sealed class AssociatedExtensionSidecarTests
         Assert.Equal("subs", File.ReadAllText(sidecar));
     }
 
-    // The moved file keeps the extension casing it had on disk rather than the casing in the setting.
-    // Names are read from the directory listing, because File.Exists answers either casing on a
-    // case-insensitive volume.
+    // Read from the directory listing, because File.Exists can ignore case.
     [Theory]
     [InlineData("srt", "clip.srt", new[] { "Film A.mkv", "Film A.srt" })]
     [InlineData(".srt", "clip.srt", new[] { "Film A.mkv", "Film A.srt" })]

@@ -1,8 +1,8 @@
-# SonarQube Cloud analysis with imported test coverage. It is separate from ci.yml because it needs a
-# token, which GitHub gives to no pull request from a fork or from Dependabot. No merge waits on it.
+# Apart from ci.yml, because GitHub gives no token to a pull request from a fork or from Dependabot. No merge
+# waits on it.
 #
-# Automatic Analysis cannot import coverage, and it must be off in SonarQube Cloud for this to work.
-# The .NET scanner is the only one that analyzes C#. It ignores a sonar-project.properties file.
+# Automatic Analysis must be off in SonarQube Cloud. Only the .NET scanner analyzes C#, and it ignores a
+# sonar-project.properties file.
 
 name: Sonar
 
@@ -24,9 +24,8 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Skips when there is no token, because a run without one cannot analyze. The secrets context is not
-    # readable here, so the project key variable, which is set together with the token, stands for it.
-    # A Dependabot branch is in this repository, so the fork test does not exclude it.
+    # SONAR_PROJECT_KEY switches this job on. It is a variable, because a job-level `if` cannot read secrets. A
+    # Dependabot branch is in this repository, so the fork test does not exclude it.
     if: >-
       vars.SONAR_PROJECT_KEY != ''
       && github.actor != 'dependabot[bot]'
@@ -38,11 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # In a shallow clone every line looks new, so the New Code conditions mean nothing.
+          # In a shallow clone every line looks new.
           fetch-depth: 0
           path: extensions
 
-      # The C# suite compiles against Cove's own source, at the highest floor the extensions declare.
       - uses: ./extensions/.github/actions/checkout-cove
 
       - uses: actions/setup-dotnet@v6
@@ -58,7 +56,7 @@ jobs:
         working-directory: extensions
         run: dotnet tool restore
 
-      # Each C# suite writes its own report. With one shared name only the last run would count.
+      # One report for each project, because a shared name would keep only the last.
       - name: Resolve the catalog's coverage subjects
         id: subjects
         working-directory: extensions
@@ -66,7 +64,7 @@ jobs:
         run: |
           node scripts/ci-catalog.mjs list uiPath > "$RUNNER_TEMP/ui-paths.txt"
           node scripts/ci-catalog.mjs list testProjectPath > "$RUNNER_TEMP/test-projects.txt"
-          # The shared packages' own tests belong to no catalog entry.
+          # The shared packages are not in the catalog.
           echo "shared/ui-shared" >> "$RUNNER_TEMP/ui-paths.txt"
           echo "shared/Cove.Extensions.Shared.Tests/Cove.Extensions.Shared.Tests.csproj" >> "$RUNNER_TEMP/test-projects.txt"
           lcov=$(sed 's|$|/coverage/lcov.info|' "$RUNNER_TEMP/ui-paths.txt" | paste -sd, -)
@@ -90,10 +88,8 @@ jobs:
             echo "::endgroup::"
           done < "$RUNNER_TEMP/ui-paths.txt"
 
-      # Without scanAll the .NET scanner analyzes only the MSBuild projects, and no TypeScript.
-      #
-      # sonar.test.inclusions keeps the e2e code out of the rules for shipped code. The scanner ignores
-      # sonar.sources and sonar.tests, and finds the .NET test projects by itself.
+      # Without scanAll the .NET scanner analyzes no TypeScript. It ignores sonar.sources and sonar.tests, and
+      # finds the .NET test projects by itself. sonar.test.inclusions marks the e2e code as tests.
       - name: Begin analysis
         working-directory: extensions
         env:

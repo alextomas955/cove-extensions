@@ -1,25 +1,17 @@
-using Cove.Core.Auth;
 using Cove.Core.Entities;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
 public sealed class OrphanedRulesEndpointTests
 {
-    private static FakePrincipalAccessor Reader() =>
-        FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-
     private static Destination Somewhere => Dest.At("/library");
 
     [Fact]
     public async Task NamesOnlyTheRuleKeysNoEntityAnswersTo()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Two studios and one tag exist; the rules also name ids nothing was seeded for.
         db.Add(new Studio { Id = 7, Name = "Kept" });
         db.Add(new Studio { Id = 8, Name = "Also kept" });
         db.Add(new Tag { Id = 30, Name = "Kept tag" });
@@ -31,8 +23,7 @@ public sealed class OrphanedRulesEndpointTests
             TagDestinations = { [30] = Somewhere, [4242] = Somewhere },
         });
 
-        var view = Assert.IsType<Ok<OrphanedRulesView>>(
-            Unwrap(await ext.OrphanedRulesAsync(Reader()))).Value!;
+        var view = (await ext.OrphanedRulesAsync()).Value!;
 
         Assert.Equal([99], view.Studios);
         Assert.Equal([4242], view.Tags);
@@ -50,8 +41,7 @@ public sealed class OrphanedRulesEndpointTests
             StudioDestinations = { [7] = Somewhere },
         });
 
-        var view = Assert.IsType<Ok<OrphanedRulesView>>(
-            Unwrap(await ext.OrphanedRulesAsync(Reader()))).Value!;
+        var view = (await ext.OrphanedRulesAsync()).Value!;
 
         Assert.Empty(view.Studios);
         Assert.Empty(view.Tags);
@@ -65,8 +55,7 @@ public sealed class OrphanedRulesEndpointTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions());
         interceptor.ReaderCount = 0;
 
-        var view = Assert.IsType<Ok<OrphanedRulesView>>(
-            Unwrap(await ext.OrphanedRulesAsync(Reader()))).Value!;
+        var view = (await ext.OrphanedRulesAsync()).Value!;
 
         Assert.Empty(view.Studios);
         Assert.Empty(view.Tags);

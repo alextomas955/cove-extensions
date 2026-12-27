@@ -9,20 +9,12 @@ using Microsoft.OpenApi;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// Adds the responses written in front of an extension's handler, which the handler's own return
-/// type cannot express.
+/// Adds the answers written before an extension's handler runs: Cove's <c>401</c> and <c>403</c>, and
+/// ASP.NET Core's <c>415</c> and <c>400</c>, which have no body.
 /// </summary>
 /// <remarks>
-/// Cove's authorization middleware refuses an uncredentialed caller with <c>401</c> and an
-/// unpermitted one with <c>403</c>, both as <see cref="CoveAuthorizationDenial"/>. ASP.NET Core
-/// refuses a wrong content type with <c>415</c> and an unbindable body with <c>400</c>, both with no
-/// body. A document built from return types alone omits all four, and a generated client then parses
-/// a denial against a schema it does not match.
-/// <para>
-/// A transformer rather than endpoint metadata, because the API-description layer keeps one response
-/// per status code: the <c>403</c> here and the handler's own <c>ForbiddenProblem</c> are both
-/// reachable and differ in media type, which only the document can hold.
-/// </para>
+/// Endpoint metadata keeps one response for each status, and a <c>403</c> can come from Cove or from the
+/// handler. So this changes the document.
 /// </remarks>
 internal static class HostWrittenResponses
 {
@@ -30,16 +22,7 @@ internal static class HostWrittenResponses
 
     private const string DenialSchemaId = nameof(CoveAuthorizationDenial);
 
-    /// <summary>
-    /// Writes the denial schema into the document's components, where the operations reference it by
-    /// name.
-    /// </summary>
-    /// <remarks>
-    /// Unconditional: the host lets any signed-in account call a route with no Cove authorization
-    /// convention and warns at boot, so a document with no operation referencing this describes a
-    /// surface that should not ship. Nothing promotes a type reached only from a transformer, so
-    /// leaving it to <c>GetOrCreateSchemaAsync</c> inlines one copy per operation instead.
-    /// </remarks>
+    // Registered by name here, because GetOrCreateSchemaAsync writes one inline copy for each operation.
     internal static async Task RegisterSchemasAsync(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext context,
@@ -61,8 +44,8 @@ internal static class HostWrittenResponses
 
         if (metadata.OfType<CovePermissionRequirementMetadata>().Any())
         {
-            // By name: the component is written by the document transformer, which runs after every
-            // operation. A reference resolves on serialization, not here.
+            // By name, because the document transformer adds the schema after every operation. The reference
+            // resolves when the document is serialized.
             var denial = new OpenApiSchemaReference(DenialSchemaId);
 
             AddJsonBody(
@@ -73,14 +56,18 @@ internal static class HostWrittenResponses
                     + "the host; the extension is never reached. A host with authentication off, which is "
                     + "its default, never answers this.");
 
+            const string HostRefusal =
+                "The caller does not hold the permission the route declares. Written by the host as "
+                    + "application/json; the extension is never reached.";
+
             AddJsonBody(
                 responses,
                 StatusCodes.Status403Forbidden,
                 denial,
-                "The caller holds none of the permissions the route declares, so the Cove host refused it "
-                    + "as application/json, or the extension's own handler refused the narrower permission "
-                    + "the request names, as application/problem+json. Both are reachable, and the media "
-                    + "type is what tells them apart.");
+                responses.ContainsKey("403")
+                    ? HostRefusal + " The extension's own handler also refuses, as application/problem+json, "
+                        + "a caller who may not do what the request asks for. The media type tells the two apart."
+                    : HostRefusal);
         }
 
         if (operation.RequestBody is null)
@@ -104,15 +91,12 @@ internal static class HostWrittenResponses
         }
     }
 
-    // Whether minimal-API binding reads the body into a handler parameter, rather than the handler
-    // reading the raw request itself. Both declare a body - the second through .Accepts<> - and only
-    // the first carries a parameter descriptor, because only the first has a parameter to describe.
+    // A handler that reads the raw request declares a body too, but has no parameter for it.
     private static bool BindsBodyToAParameter(ApiDescription description)
         => description.ParameterDescriptions.Any(
             parameter => parameter.Source == BindingSource.Body && parameter.ParameterDescriptor is not null);
 
-    // The schema is added beside whatever media type the response already declares, never over it: a
-    // status reached both in front of the handler and by the handler carries one media type for each.
+    // Added beside the handler's own media type for this status, never over it.
     private static void AddJsonBody(
         OpenApiResponses responses, int status, IOpenApiSchema schema, string description)
     {

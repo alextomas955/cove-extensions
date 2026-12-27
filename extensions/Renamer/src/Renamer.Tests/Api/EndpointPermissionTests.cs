@@ -2,15 +2,13 @@ using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Renamer.Contracts;
-using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
 public sealed class EndpointPermissionTests
 {
-
     [Fact]
     public async Task PreviewAsync_ImageRequest_RequiresImagesRead_NotVideosRead()
     {
@@ -21,8 +19,7 @@ public sealed class EndpointPermissionTests
             new RenamerRequest("image", [1]), db, videoOnly, default);
         Assert.Equal(403, StatusOf(denied));
 
-        // The matching images.read principal is not forbidden and the preview proceeds. Asserted as
-        // the Ok variant, because the refusal this endpoint also returns is an IValueHttpResult too.
+        // Asserted as Ok, because the refusal is an IValueHttpResult too.
         var imageOk = FakePrincipalAccessor.WithPermissions(Permissions.ImagesRead);
         var allowed = await ext.PreviewAsync(
             new RenamerRequest("image", [1]), db, imageOk, default);
@@ -48,7 +45,6 @@ public sealed class EndpointPermissionTests
 
         var (type, _, exclusive) = Assert.Single(jobs.Enqueued);
         Assert.Equal("ext:com.alextomas955.renamer:renamer-batch", type);
-        // The destructive renamer job must enqueue exclusive so two batches cannot run at once.
         Assert.True(exclusive);
     }
 
@@ -77,16 +73,5 @@ public sealed class EndpointPermissionTests
         Assert.Equal(202, StatusOf(allowed));
         var (_, _, exclusive) = Assert.Single(jobs.Enqueued);
         Assert.True(exclusive);
-    }
-
-    [Fact]
-    public async Task LastBatchAsync_AdmitsACallerWhoCanReadOnlyTexts()
-    {
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions());
-
-        var result = await ext.LastBatchAsync(FakePrincipalAccessor.WithPermissions(Permissions.TextsRead), default);
-
-        Assert.IsType<Ok<LastBatchSummary>>(result.Result);
     }
 }

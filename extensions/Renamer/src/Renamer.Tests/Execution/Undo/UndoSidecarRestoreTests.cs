@@ -57,8 +57,7 @@ public sealed class UndoSidecarRestoreTests
             db, "caption-run", videoId, new RenamerOptions { FilenameTemplate = "$title" },
             betweenRenameAndUndo: async () => afterRename = await ReadCaptionFilenameAsync(db, captionId));
 
-        // The positive control: without it, a round trip that never wrote in either direction
-        // would also end on the original name.
+        // Without this a pair that never wrote would pass too.
         Assert.Equal("My Film.en.vtt", afterRename);
 
         Assert.Equal(1, run.Undone);
@@ -85,9 +84,7 @@ public sealed class UndoSidecarRestoreTests
         var options = new RenamerOptions { FilenameTemplate = "$title", AssociatedExtensions = ["srt"] };
         var run = await RenameThenUndoAsync(db, "stranded-run", videoId, options, betweenRenameAndUndo: () =>
         {
-            // Something took the neighbour's original slot while the rename stood. The reverse move
-            // must refuse to clobber it - and that refusal must not strand the film's recovery on a
-            // subtitle.
+            // The refusal to overwrite this must not stop the video from going back.
             File.WriteAllText(Path.Combine(dir.Root, "clip.srt"), "someone else's subs");
             return Task.CompletedTask;
         });
@@ -96,8 +93,6 @@ public sealed class UndoSidecarRestoreTests
         Assert.Empty(run.Failed);
         Assert.Empty(run.Skipped);
 
-        // The warning names the slot the reverse move refused to clobber, which is the sidecar's
-        // own original path - the one thing that identifies which companion did not come back.
         var warning = Assert.Single(run.Warnings);
         Assert.Equal(fileId, warning.FileId);
         Assert.Contains("clip.srt", warning.Detail, StringComparison.Ordinal);
@@ -134,15 +129,11 @@ public sealed class UndoSidecarRestoreTests
         Assert.Equal(1, run.Undone);
         Assert.Single(run.Warnings);
 
-        // The caption's file is still at the renamed name, so its row must still say so. Writing the
-        // original name back here would leave the database naming a file that does not exist.
+        // The caption's file still has the renamed name, so the row must say so too.
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.en.vtt")));
         Assert.Equal("My Film.en.vtt", await ReadCaptionFilenameAsync(db, captionId));
     }
 
-    // Runs a real rename of videoId, optionally disturbs the directory, then reverse-replays the
-    // batch the rename journalled - reading that batch back out of the table, so what the replayer
-    // acts on is what a production undo would be handed.
     private static async Task<UndoReplayer.UndoRunResult> RenameThenUndoAsync(
         DbContext db, string runId, int videoId, RenamerOptions options,
         Func<Task>? betweenRenameAndUndo = null)
@@ -179,10 +170,7 @@ public sealed class UndoSidecarRestoreTests
         db.Set<VideoCaption>().Add(caption);
         await db.SaveChangesAsync();
 
-        // A caption left in the change tracker lets relationship fix-up populate the file's Captions
-        // navigation, which production never has: every port read is AsNoTracking and each batch
-        // worker saves through a context that has loaded nothing. A caption write that silently did
-        // nothing passes on that state.
+        // A tracked caption would fill the file's Captions, which no production read does.
         db.ChangeTracker.Clear();
         return caption.Id;
     }

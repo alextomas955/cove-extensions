@@ -15,8 +15,6 @@ public sealed class StudioDepthLockstepTests
     public async Task MaxDepthChain_LoadsExactlyMaxParentDepthAncestors(RenamerFileKind kind)
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // direct studio + exactly MaxParentDepth ancestors above it; the walk visits the ancestors
-        // only (nearest-first), so a full-depth chain must surface exactly MaxParentDepth entries.
         var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth);
         var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
         db.Set<Studio>().Add(direct);
@@ -31,8 +29,7 @@ public sealed class StudioDepthLockstepTests
         Assert.NotNull(entity!.ParentStudios);
         Assert.Equal(CoveRenamerDataPort.MaxParentDepth, entity.ParentStudios!.Count);
 
-        // Nearest-first: index 0 is the direct studio's immediate parent (the deepest-seeded
-        // ancestor), walking toward the root.
+        // Nearest first.
         var nearestFirst = Enumerable.Reverse(ancestors).ToList();
         for (int i = 0; i < CoveRenamerDataPort.MaxParentDepth; i++)
         {
@@ -44,10 +41,7 @@ public sealed class StudioDepthLockstepTests
     public async Task OverDepthChain_LeavesTheDeepestAncestorUnmatched()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // One level deeper than supported. The (MaxParentDepth+1)-th ancestor is beyond the hard
-        // product depth limit: it is neither eager-loaded nor walked, so it is absent from the
-        // surfaced chain. That absence is the explicit contract - a studio nested deeper than the
-        // limit simply gets no routing rule (unmatched / no-rule), not a silent mis-hydration.
+        // A studio deeper than the limit gets no routing rule.
         var ancestors = await SeedAncestorChainAsync(db, CoveRenamerDataPort.MaxParentDepth + 1);
         var direct = new Studio { Name = "direct", ParentId = ancestors[^1].Id };
         db.Set<Studio>().Add(direct);
@@ -70,9 +64,7 @@ public sealed class StudioDepthLockstepTests
         Assert.DoesNotContain(entity.ParentStudios, s => s.Id == overDepthAncestorId);
     }
 
-    // Seeds count Studio rows from the root down, each saved before the next references its Id, and
-    // returns them in seed order: index 0 is the root, index ^1 the studio nearest the entity's
-    // direct studio.
+    // Index 0 is the root, and the last one is nearest to the entity's studio.
     private static async Task<List<Studio>> SeedAncestorChainAsync(DbContext db, int count)
     {
         var chain = new List<Studio>(count);
@@ -89,8 +81,6 @@ public sealed class StudioDepthLockstepTests
         return chain;
     }
 
-    // Seeds one entity of kind under directStudioId. The studio is written after the seed because the
-    // per-kind seeders take no studio.
     private static async Task<int> SeedEntityWithStudioAsync(
         DbContext db, RenamerFileKind kind, int directStudioId)
     {
@@ -119,7 +109,6 @@ public sealed class StudioDepthLockstepTests
         return entityId;
     }
 
-    // An extension the kind plausibly carries, so the seeded row looks like one of its kind.
     private static string BasenameFor(RenamerFileKind kind) => kind switch
     {
         RenamerFileKind.Video => "clip.mkv",

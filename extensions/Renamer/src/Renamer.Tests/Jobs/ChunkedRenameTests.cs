@@ -13,10 +13,8 @@ namespace Renamer.Tests.Jobs;
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class ChunkedRenameTests
 {
-    // Nothing is denied here: this suite's subject is what the chunk walk does, not who may reach it.
     private static readonly AllowedIds AllowAll = (_, ids, _) => Task.FromResult(ids);
 
-    // The seeded entity ids ascend with i, which is the order the walk pages them in.
     private static async Task SeedVideosAsync(DbContext db, string dirRoot, int count)
     {
         string folderPath = dirRoot.Replace('\\', '/');
@@ -56,8 +54,6 @@ public sealed class ChunkedRenameTests
         await using var readDb = shared.NewContext();
         var batches = await readDb.Set<RevertBatchEntity>().AsNoTracking().ToListAsync();
 
-        // Three pages of two, two and one, all under the one operation, so the whole walk is a
-        // single undo.
         Assert.Equal(3, batches.Count);
         Assert.All(batches, b => Assert.Equal("op", b.OperationId));
         Assert.Equal(entities, batches.Sum(b => b.OriginalCount));
@@ -81,8 +77,7 @@ public sealed class ChunkedRenameTests
             () => shared.NewContext(interceptor), options);
         var progress = new FakeJobProgress();
 
-        // The sweep is over every batch in the table rather than over this run's, so repeating
-        // it per chunk re-reads the same rows to delete nothing.
+        // The purge covers every batch in the table, so once for the run is enough.
         await ext.RunRenamerKindAsync(
             new RenameRun(
                 RenamerFileKind.Video, entities, "op", options, ChunkEntities: 2),
@@ -120,7 +115,6 @@ public sealed class ChunkedRenameTests
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared.NewContext, options);
         using var cts = new CancellationTokenSource();
 
-        // Half the bar is the end of the first chunk of two out of four.
         var progress = new CancelAtProgress(cts, 0.5);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ext.RunRenamerKindAsync(
@@ -147,7 +141,6 @@ public sealed class ChunkedRenameTests
         string folderPath = dir.Root.Replace('\\', '/');
         await using (var seedDb = shared.NewContext())
         {
-            // Two entities with the same title, so both plan onto the same destination basename.
             var (folderId, _, _) = await ExecutorTestSeed.SeedVideoAsync(seedDb, folderPath, "a.mkv", "Twin");
             var second = new Video { Title = "Twin", Organized = true };
             seedDb.Set<Video>().Add(second);
@@ -182,9 +175,8 @@ public sealed class ChunkedRenameTests
 
         await using (var seedDb = shared.NewContext())
         {
-            // One row reaches the file through its own folder; the other reaches it through the
-            // parent folder with the subfolder inside its basename. Two rows, one path on disk,
-            // and the unique index on (parent folder, basename) does not see it.
+            // Two rows for one path: one through the folder, one with the subfolder in its basename. The unique index
+            // does not see it.
             await ExecutorTestSeed.SeedVideoAsync(seedDb, $"{root}/sub", "raw.mkv", "First");
             await ExecutorTestSeed.SeedVideoAsync(seedDb, root, "sub/raw.mkv", "Second");
         }
@@ -228,8 +220,7 @@ public sealed class ChunkedRenameTests
             await ExecutorTestSeed.SeedVideoAsync(seedDb, keepFwd, "raw-keep.mkv", "Kept");
             (_, _, moveFileId) = await ExecutorTestSeed.SeedVideoAsync(seedDb, moveFwd, "raw-move.mkv", "Moved");
 
-            // The guard's need is the recorded size, and a seeded row defaults to zero, which no
-            // probe value can ever be short of.
+            // The guard reads the recorded size, and a seeded row records zero.
             var row = await seedDb.Set<VideoFile>().FirstAsync(f => f.Id == moveFileId);
             row.Size = 4096;
             await seedDb.SaveChangesAsync();
@@ -254,8 +245,6 @@ public sealed class ChunkedRenameTests
             shared.NewContext, options, [keepFwd, moveFwd, destRootFwd]);
         var progress = new FakeJobProgress();
 
-        // Only the second volume is short, so the first chunk's in-place rename is unaffected and
-        // the second chunk's cross-volume move cannot fit.
         string shortVolume = VolumeClassifier.VolumeKey(destRootFwd);
         long Probe(string vol) => vol == shortVolume ? 1L : 1L << 40;
 

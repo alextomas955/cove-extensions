@@ -18,28 +18,22 @@ public sealed class AutoRenamerSelfSaveTests
         {
             AutoRenamerOnUpdate = true,
             FilenameTemplate = "$title",
-            // Empty on purpose: a rendered subfolder would deepen the path until neither pattern
-            // matched, which converges and hides the case under test.
+            // A subfolder would deepen the path until neither pattern matched, and the loop would end by itself.
             FolderTemplate = "",
-            // The pair that never settles. Each rule matches where the other one puts the file, and
-            // both are explicitly matched rules rather than the default relocate the hook excludes,
-            // so every pass acts.
+            // Each rule matches where the other one puts the file.
             PathDestinations =
             [
                 new PathDestinationRule { Pattern = libraryFwd, Dest = Dest.At(sortedFwd), IsRegex = false },
                 new PathDestinationRule { Pattern = sortedFwd, Dest = Dest.At(libraryFwd), IsRegex = false },
             ],
         };
-        // Both roots are declared as Cove library paths: a destination names a root chosen from that list,
-        // so a root the host does not have is a stated skip rather than a move.
+        // A destination root must be one of Cove's library paths, or the item is a skip.
         var bus = new CapturingEventBus();
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, options, bus, libraryFwd, sortedFwd);
 
-        // Both destinations, transcribed from the arrangement above and never computed.
         string atSorted = Path.Combine(sortedFwd, "My Film.mkv");
         string atLibrary = Path.Combine(libraryFwd, "My Film.mkv");
 
-        // One genuine edit, one hop: the first rule matches the file's folder and relocates it.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(File.Exists(atSorted), $"the matched rule did not relocate the file to {atSorted}");
@@ -48,9 +42,8 @@ public sealed class AutoRenamerSelfSaveTests
         Assert.Equal($"{sortedFwd}/My Film.mkv", pathAfterFirst.Replace('\\', '/'));
         Assert.Single(bus.Published);
 
-        // The event that save re-raised. The plan is not empty here - the second rule would take
-        // the file straight back - so nothing but a suppression scoped to this handler's own save
-        // can stop it.
+        // The second rule would move the file straight back, so only the check for the hook's own save can stop
+        // this.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(
@@ -65,10 +58,7 @@ public sealed class AutoRenamerSelfSaveTests
             "the re-entrant event saved and re-raised again, which is the runaway: "
                 + $"{bus.Published.Count} events published where one action happened");
 
-        // A later genuine edit, not the re-raised one. It must be processed: the suppression is
-        // scoped to the action that armed it, not a mode the handler stays in. Without this
-        // assertion a suppression that never released would satisfy everything above and mute
-        // the hook for this item permanently.
+        // A real edit after it must still act, or the hook would be off for this item for good.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(
@@ -88,11 +78,8 @@ public sealed class AutoRenamerSelfSaveTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (libraryFwd, sortedFwd, videoId, fileId) = await SeedOneVideoInLibraryAsync(db, dir);
 
-        // Files at the destination names that Cove holds no row for. The planner's collision check
-        // reads file rows, so it sees a free name and plans the move; the executor measures the disk
-        // too and re-suffixes. A suffix format carrying no {n} renders the same name on every attempt,
-        // so those two occupied names exhaust the loop and the item skips. Any per-item failure
-        // reaches the same place - this is just the shortest one that needs no platform behaviour.
+        // Cove holds no row for these files, so the planner sees a free name and only the executor finds it taken.
+        // A suffix format without {n} gives the same name every time, so two files stop it.
         string blocker = Path.Combine(sortedFwd, "My Film.mkv");
         string suffixedBlocker = Path.Combine(sortedFwd, "My Film (copy).mkv");
         File.WriteAllText(blocker, "someone else's bytes");
@@ -117,9 +104,6 @@ public sealed class AutoRenamerSelfSaveTests
 
         string atLibrary = Path.Combine(libraryFwd, "raw.mkv");
 
-        // A genuine edit. The rule matches, so the plan acts and the executor is called - and the
-        // occupied destination sends every item to a skip, so nothing is saved and no event is
-        // raised for the suppression to consume.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(File.Exists(atLibrary), "the file left its folder even though the move was refused");
@@ -129,12 +113,10 @@ public sealed class AutoRenamerSelfSaveTests
         Assert.Equal($"{libraryFwd}/raw.mkv", pathAfterFirst.Replace('\\', '/'));
         Assert.Empty(bus.Published);
 
-        // The destination is free from here on, so the only thing that can still stop the rename is a
-        // suppression left armed by the run above.
+        // Free from here on, so only a mark left by the first run could still stop the rename.
         File.Delete(blocker);
         File.Delete(suffixedBlocker);
 
-        // A later genuine edit, with the destination now free.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(
@@ -148,10 +130,7 @@ public sealed class AutoRenamerSelfSaveTests
         Assert.Single(bus.Published);
     }
 
-    // One seeded video at library/raw.mkv with its bytes on disk, and an empty sorted folder beside
-    // it. The two are siblings under one temp root, so a move between them takes the same-volume
-    // atomic path. Both are returned forward-slashed, the spelling Cove stores and a destination
-    // rule matches on.
+    // The folders are returned with forward slashes, as Cove stores them.
     private static async Task<(string LibraryFwd, string SortedFwd, int VideoId, int FileId)>
         SeedOneVideoInLibraryAsync(DbContext db, TempDir dir)
     {

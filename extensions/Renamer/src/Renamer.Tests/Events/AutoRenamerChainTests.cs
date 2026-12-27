@@ -6,15 +6,13 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Events;
 
-// Every save the hook makes raises another update event for the same entity, so a rename is only
-// finished once the events it raised come back and act on nothing.
+// Every save raises another update event for the same entity.
 public sealed class AutoRenamerChainTests
 {
-    // Enough re-delivery rounds for a runaway to be unmistakable; a settled item needs one.
+    // A settled item needs one round.
     private const int MaxGenerations = 12;
 
-    // Delivers every event the hook raised, round by round, until a round raises nothing. Returns how
-    // many rounds that took.
+    // Returns the number of rounds until one raises nothing.
     private static async Task<int> DeliverUntilSettledAsync(
         RenamerHost ext, CapturingEventBus bus, int videoId)
     {
@@ -60,8 +58,6 @@ public sealed class AutoRenamerChainTests
 
         Assert.Equal(1, await DeliverUntilSettledAsync(ext, bus, videoId));
 
-        // The re-raised event was the hook's own save. This one is a genuine edit, planned against
-        // a name that already matches, so the hook stops before opening an undo batch.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         var (basenameAfterEdit, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
@@ -86,8 +82,6 @@ public sealed class AutoRenamerChainTests
         var options = new RenamerOptions
         {
             AutoRenamerOnUpdate = true,
-            // A stored title, so the rendered name is stable across generations and the only thing
-            // that can keep the chain alive is the collision between the two files.
             FilenameTemplate = "$title",
         };
         var bus = new CapturingEventBus();
@@ -96,15 +90,12 @@ public sealed class AutoRenamerChainTests
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
         int generations = await DeliverUntilSettledAsync(ext, bus, videoId);
 
-        // A further generation means the surplus file planned as a move onto its own path, so the
-        // executor moved it to where it already was and saved, and the save re-raised the event.
         Assert.True(
             bus.Published.Count == 2 && generations == 1,
             $"the chain kept going: {bus.Published.Count} events across {generations} generations,"
                 + $" leaving {string.Join(", ", Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order())}");
 
-        // Transcribed from the arrangement. Asking the planner where a file belongs would produce an
-        // expectation that agrees with the code under test however far the two drift.
+        // Written out. A name from the planner would agree with the code under test.
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")));
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film (1).mkv")));
         Assert.False(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
@@ -134,8 +125,7 @@ public sealed class AutoRenamerChainTests
         var options = new RenamerOptions
         {
             AutoRenamerOnUpdate = true,
-            // More than a bare $title: with nothing but the title the derivation equals the stem it
-            // came from, so nothing acts and the chain is unobservable for the wrong reason.
+            // With "$title" alone the derived title equals the stem, and nothing would act.
             FilenameTemplate = "{$date - }$title{ [$resolution]}",
             FilenameAsTitle = true,
         };
@@ -160,7 +150,6 @@ public sealed class AutoRenamerChainTests
         Assert.Equal("2021-03-14 - raw clip [4K].mkv", mkvBasename);
         Assert.Equal("2021-03-14 - raw clip [4K].mp4", mp4Basename);
 
-        // The title the rename derived is now stored, which is why the second round found nothing.
         Assert.Equal("raw clip", await ExecutorTestSeed.ReadVideoTitleAsync(db, videoId));
     }
 }

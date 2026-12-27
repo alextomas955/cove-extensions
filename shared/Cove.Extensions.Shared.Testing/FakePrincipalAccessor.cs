@@ -3,10 +3,8 @@ using Cove.Core.Auth;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// A settable <see cref="ICurrentPrincipalAccessor"/> fake, so a test can hand a handler a principal
-/// that has or lacks a permission key without a request pipeline. The host's
-/// <c>[RequiresPermission]</c> attribute is an MVC filter and does not apply to a minimal-API route,
-/// so what these tests drive is the in-handler gate in <c>MinimalApiPermissions</c>.
+/// Cove's own check of a route's declared permission does not run in a test that uses this. Only the checks
+/// in the handler do.
 /// </summary>
 public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
 {
@@ -14,10 +12,6 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
 
     public void Set(CovePrincipal? principal) => Current = principal;
 
-    /// <summary>
-    /// An accessor whose <see cref="Current"/> is a User principal granted exactly the given permission
-    /// keys and no roles.
-    /// </summary>
     public static FakePrincipalAccessor WithPermissions(params string[] permissions)
     {
         var accessor = new FakePrincipalAccessor();
@@ -32,7 +26,7 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
         return accessor;
     }
 
-    /// <summary>An accessor whose <see cref="Current"/> is the anonymous principal (no permissions) - the deny path.</summary>
+    /// <summary>The anonymous principal, which holds no permission.</summary>
     public static FakePrincipalAccessor None()
     {
         var accessor = new FakePrincipalAccessor();
@@ -40,9 +34,6 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
         return accessor;
     }
 
-    /// <summary>
-    /// An accessor whose <see cref="Current"/> is null - the no-principal arm of the permission gate,
-    /// distinct from <see cref="None"/>'s non-null anonymous principal.
-    /// </summary>
+    /// <summary>No principal at all.</summary>
     public static FakePrincipalAccessor NullPrincipal() => new();
 }

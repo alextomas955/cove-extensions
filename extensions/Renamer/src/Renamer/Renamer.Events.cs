@@ -8,7 +8,7 @@ public sealed partial class Renamer
     private AutoRenamer AutoRenamer
         => _autoRenamer ?? throw new InvalidOperationException("The extension is not initialized.");
 
-    // Registered by the base constructor, before InitializeAsync runs, so this wires only the routing.
+    // The base constructor calls this, before InitializeAsync has run.
     protected override void DefineEventHandlers()
     {
         OnUpdated("video", (evt, ct) => AutoRenamer.UpdatedAsync(RenamerFileKind.Video, evt.EntityId, ct));

@@ -1,8 +1,4 @@
-// Every case drives a fixture extensions/catalog.json in a temp dir and injects the document-to-types
-// step, so this file needs nothing installed - the property the catalog-validation job depends on.
-//
-// The fixture entry's names deliberately differ from any real extension's, so a passing case proves
-// the resolution came from the catalog rather than from a name baked into the generator.
+// The generator itself is replaced, because CI runs these tests with nothing installed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +11,7 @@ const ID = "com.example.fixture";
 const NAME = "Fixture";
 const EXT_PATH = "extensions/" + NAME;
 const UI_PATH = EXT_PATH + "/src/" + NAME + ".Ui";
-const DOC_PATH = EXT_PATH + "/wire/openapi.json"; // derived, never declared in the catalog
+const DOC_PATH = EXT_PATH + "/wire/openapi.json";
 
 function fixtureRoot({
   manifest = { jsBundle: "index.mjs" },
@@ -33,7 +29,6 @@ function fixtureRoot({
     JSON.stringify({ schemaVersion: 1, extensions: [catalogEntry] }, null, 2),
   );
   if (writeClientConfig) {
-    // The generated client takes its fetch from here, so the generator refuses an entry without it.
     fs.mkdirSync(path.join(root, UI_PATH, "src", "common", "lib"), { recursive: true });
     fs.writeFileSync(
       path.join(root, UI_PATH, "src", "common", "lib", "wireClient.ts"),
@@ -74,13 +69,9 @@ test("an entry with a UI is generated from, with the document as input and the U
     assert.deepEqual(result.failures, []);
     assert.equal(calls.length, 1);
 
-    // The arguments, not merely that it was called: a call count passes just as happily when the
-    // generator is pointed at the wrong document or writes to the wrong path.
     assert.equal(calls[0].documentPath, path.join(root, DOC_PATH));
     assert.equal(calls[0].outputPath, path.join(root, UI_PATH, "src", "wire"));
-    // The plugin list, not merely that one was passed: the client entry carries the path to the
-    // module that binds the host's authenticated fetch, and without it the generated client would
-    // call `fetch` directly and every request would answer 401.
+    // The client entry carries the path of the module that binds Cove's fetch.
     assert.deepEqual(
       calls[0].plugins.map((plugin) => (typeof plugin === "string" ? plugin : plugin.name)),
       ["@hey-api/typescript", "@hey-api/client-fetch", "@hey-api/sdk", "@tanstack/react-query"],
@@ -88,9 +79,7 @@ test("an entry with a UI is generated from, with the document as input and the U
     const clientPlugin = calls[0].plugins.find(
       (plugin) => typeof plugin !== "string" && plugin.name === "@hey-api/client-fetch",
     );
-    // Without the extension: the generator echoes this path into the import it writes into
-    // client.gen.ts, and a generated `.ts` import compiles only with allowImportingTsExtensions
-    // turned on for the whole bundle.
+    // Without the extension, or the generated import would not compile.
     assert.equal(
       clientPlugin.runtimeConfigPath,
       path.join(root, UI_PATH, "src", "common", "lib", "wireClient"),
@@ -172,8 +161,7 @@ test("a UI with no client config module is refused rather than generated against
     const result = await generateWireTypes({ root, generate, log });
 
     assert.equal(result.ok, false);
-    // Refused before the generator runs: the output it would write binds its fetch to that module,
-    // and a client left on the global one answers 401 for every request.
+    // Refused before the generator runs.
     assert.equal(calls.length, 0);
     assert.match(result.failures[0], /wireClient\.ts must exist/);
   } finally {

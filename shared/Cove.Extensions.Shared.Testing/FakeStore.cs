@@ -4,13 +4,8 @@ using Cove.Plugins;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// In-memory <see cref="IExtensionStore"/> fake, so an options/store layer can be tested without a
-/// running Cove host. Thread-safe, so the store is never itself the source of a race.
+/// An in-memory store. Each hook runs before its operation, and one that throws keeps it from happening.
 /// </summary>
-/// <remarks>
-/// Each hook is awaited with the key before the operation happens. One that throws stands for a store
-/// that failed, and the operation does not happen.
-/// </remarks>
 public sealed class FakeStore : IExtensionStore
 {
     private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
@@ -22,11 +17,8 @@ public sealed class FakeStore : IExtensionStore
 
     public Func<string, Task> Deleting { get; set; } = _ => Task.CompletedTask;
 
-    /// <summary>Number of writes taken - lets a test prove a read-only path wrote nothing.</summary>
     public int SetCallCount => Volatile.Read(ref _setCallCount);
 
-    /// <summary>Every key passed to <see cref="GetAsync"/>, in order, so a test can prove a key was
-    /// never read.</summary>
     public ConcurrentQueue<string> GetKeys { get; } = [];
 
     public async Task<string?> GetAsync(string key, CancellationToken ct = default)

@@ -18,11 +18,10 @@ public sealed class UndoReplayerTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        // Offset the Video id sequence so video ids differ from file ids: the published events
-        // must carry entity ids, never file ids.
+        // Keeps the video ids apart from the file ids. The events must carry the video ids.
         await ExecutorTestSeed.SeedDecoyVideoAsync(db);
         var (folderId, video1, file1) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "one.mkv", "First");
-        // The second video shares the same folder (folders.Path is unique - cannot seed a 2nd folder).
+        // In the same folder, because Folder.Path is unique.
         var (video2, file2) = await SeedSecondVideoInFolderAsync(db, folderId, "two.mkv", "Second");
         Assert.NotEqual(video1, file1);
         Assert.NotEqual(video2, file2);
@@ -39,8 +38,6 @@ public sealed class UndoReplayerTests
         var result = await new UndoReplayer(port, undoBus).RevertAsync(batch);
 
         Assert.Equal(2, result.Undone);
-        // The two published events carry exactly the two entity ids (each from its own row),
-        // never a fileId - proven by the entity ids being distinct from the file ids (above).
         var ids = undoBus.Published.Cast<EntityEvent>().Select(e => e.EntityId).ToHashSet();
         Assert.Equal(new[] { video1, video2 }.ToHashSet(), ids);
     }
@@ -57,7 +54,7 @@ public sealed class UndoReplayerTests
         var port = new CoveRenamerDataPort(db);
         var batch = await RenameIntoOneBatchAsync(db, port, videoId);
 
-        // The folder's row now names another path, so the original folder exists on disk only.
+        // The original folder now exists on disk only.
         var folder = await db.Set<Folder>().SingleAsync(f => f.Id == folderId);
         folder.Path = folderPath + "-elsewhere";
         await db.SaveChangesAsync();
@@ -84,7 +81,6 @@ public sealed class UndoReplayerTests
         var port = new CoveRenamerDataPort(db);
         var batch = await RenameIntoOneBatchAsync(db, port, video1, video2);
 
-        // Pre-occupy the old slot of "one.mkv" (video1) on disk so its reverse move must skip.
         File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "squatter");
 
         var undoBus = new CapturingEventBus();
@@ -121,7 +117,6 @@ public sealed class UndoReplayerTests
         Assert.True(File.Exists(newFull));
 
 
-        // A port that throws on the reverse save forces the rollback path.
         var throwingPort = new ThrowOnSaveDataPort(db);
         var undoBus = new CapturingEventBus();
         var result = await new UndoReplayer(throwingPort, undoBus).RevertAsync(batch);
@@ -147,8 +142,8 @@ public sealed class UndoReplayerTests
 
         var batch = await RenameIntoOneBatchAsync(db, new CoveRenamerDataPort(db), video1, video2);
 
-        // A row with no file on disk takes the second file's old name, so its save breaks the unique
-        // index after the disk move. The newest row is undone first, so the first file comes after it.
+        // Its save breaks the unique index after the move. The newest row is undone first, so the first file comes
+        // after it.
         await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, video1, "two.mkv");
 
         var result = await new UndoReplayer(new CollisionBlindDataPort(db), new CapturingEventBus())
@@ -190,7 +185,7 @@ public sealed class UndoReplayerTests
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
         File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "bytes");
 
-        // The file is at the oldest row's name now, but the newest row has to take it away first.
+        // The oldest row's name is taken until the newest row is undone.
         var batch = new RevertBatch(RunId, RenamerFileKind.Video,
         [
             new RevertRow(RunId, Seq: 2, videoId, fileId, folderPath + "/b.mkv", SidecarsJson: ""),
@@ -223,7 +218,6 @@ public sealed class UndoReplayerTests
         Assert.True(File.Exists(newFull));
 
 
-        // A reverse save that cancels forces the OCE path: rollback to new, then propagate.
         var undoBus = new CapturingEventBus();
         var replayer = new UndoReplayer(new CancelOnSaveDataPort(db), undoBus);
         await Assert.ThrowsAsync<OperationCanceledException>(() => replayer.RevertAsync(batch));
@@ -252,9 +246,7 @@ public sealed class UndoReplayerTests
         Assert.True(VolumeClassifier.SameVolume(newFull, oldFull),
             "precondition: an in-place renamer under one root is same-volume");
 
-        // Inject a cross mover whose post-copy fault seam sets a sentinel: it cannot fire unless the
-        // cross path's CopyVerifyPromoteDelete actually runs. A same-volume reverse must take the
-        // DiskMover path and never touch the cross mover, so the sentinel stays false.
+        // Its seam runs only if the cross-volume copy does.
         bool crossTouched = false;
         var recordingCross = new CrossVolumeMover((_, _) =>
         {
@@ -335,8 +327,6 @@ public sealed class UndoReplayerTests
         Assert.Contains("did not return to the renamed path", failure.Reason);
         Assert.DoesNotContain("; rolled back", failure.Reason);
 
-        // The media file is at the old path and the row names it, so the two still agree. Writing
-        // the row to a renamed slot the file never reclaimed is what this arm refuses.
         Assert.True(File.Exists(Path.Combine(dir.Root, "a.mkv")));
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
         Assert.Equal("a.mkv", basename);
@@ -367,10 +357,7 @@ public sealed class UndoReplayerTests
         Assert.False(File.Exists(Path.Combine(dir.Root, "b.mkv")));
     }
 
-    // The run every case here undoes: one journal batch holding each entity really renamed through
-    // the planner and the executor, read back as an undo would be handed it. The forward half runs
-    // the production path rather than a hand-built plan, so a row an undo acts on is a row a rename
-    // wrote.
+    // Through the real planner and executor, so an undo acts on rows that a rename wrote.
     private static async Task<RevertBatch> RenameIntoOneBatchAsync(
         DbContext db, CoveRenamerDataPort port, params int[] entityIds)
     {
@@ -405,8 +392,6 @@ public sealed class UndoReplayerTests
         Assert.Empty(result.Failed);
     }
 
-    // Seeds a second Video + one VideoFile in the same existing folder (folders.Path is unique, so
-    // a second folder cannot be seeded). Returns the (videoId, fileId), which differ.
     private static async Task<(int videoId, int fileId)> SeedSecondVideoInFolderAsync(
         DbContext db, int folderId, string basename, string title)
     {

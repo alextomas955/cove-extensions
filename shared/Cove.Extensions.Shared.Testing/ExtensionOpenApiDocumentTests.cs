@@ -12,27 +12,15 @@ using Xunit;
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// Emits an extension's OpenAPI document from its own <c>MapEndpoints</c> registration and fails when
-/// it differs from the committed copy. Set <c>COVE_WIRE_DOC_UPDATE=1</c> to rewrite that copy after an
-/// intended change.
+/// Emits an extension's OpenAPI document from its registered routes and compares it with the committed
+/// copy. Set <c>COVE_WIRE_DOC_UPDATE=1</c> to rewrite that copy.
 /// </summary>
-/// <remarks>
-/// Derive once per extension and supply the two hooks. The host is never contacted: the endpoints are
-/// mounted in an in-memory <see cref="WebApplication"/>, no request is sent and the binding services are
-/// never dereferenced, which keeps the emit runnable on a CI leg with no Cove checkout.
-/// <para>
-/// Nothing here configures the wire spelling. Property casing is the host's camelCase default, and an
-/// enum's string form is declared on the enum type.
-/// </para>
-/// </remarks>
 public abstract class ExtensionOpenApiDocumentTests
 {
-    // AddOpenApi() registers IOpenApiDocumentProvider keyed by document name; an unkeyed resolve finds
-    // nothing.
+    // AddOpenApi registers its provider keyed by this name.
     private const string DocumentName = "v1";
 
-    // The untransformed title is derived from the entry assembly, so it would move the committed
-    // document the day the test runner changes.
+    // Without these the title comes from the entry assembly, which is the test runner.
     private const string PinnedTitle = "cove extension wire contract";
     private const string PinnedVersion = "1.0.0";
 
@@ -42,20 +30,15 @@ public abstract class ExtensionOpenApiDocumentTests
 
     private const string BearerScheme = "coveBearer";
 
-    /// <summary>Set to <c>1</c> to rewrite the committed document instead of comparing against it.</summary>
     public const string UpdateVariable = "COVE_WIRE_DOC_UPDATE";
 
-    // Fixed layout, not a catalog field: only the extension's own directory is declared there.
     private const string DocumentSubPath = "wire/openapi.json";
 
-    /// <summary>The extension under test, built the way the host builds it (shipped manifest applied).</summary>
     protected abstract IApiExtension CreateExtension();
 
     /// <summary>
-    /// Registers whatever the extension's endpoint lambdas take as non-body parameters. Minimal-API
-    /// binding treats an unregistered complex type as a second body parameter and throws at
-    /// registration, so these have to resolve; the document invokes none of them, so a factory
-    /// returning null is enough and is what keeps the emit off a real database.
+    /// Registers what the route handlers take as services. Without a registration the binding reads a
+    /// parameter as a second body and throws. No handler runs, so a factory may return null.
     /// </summary>
     protected virtual void ConfigureBindingServices(IServiceCollection services) { }
 
@@ -68,8 +51,7 @@ public abstract class ExtensionOpenApiDocumentTests
         builder.Services.AddRouting();
         builder.Services.AddOpenApi(DocumentName, options =>
         {
-            // What Cove's authorization middleware and ASP.NET Core's body binding write in front of
-            // the handler, which the handler's declared return type cannot express.
+            // The handler's return type cannot say what is answered before it runs.
             options.AddOperationTransformer((operation, operationContext, _) =>
             {
                 HostWrittenResponses.Apply(operation, operationContext);
@@ -86,14 +68,8 @@ public abstract class ExtensionOpenApiDocumentTests
                 document.Info.Version = PinnedVersion;
                 document.Info.Description = DocumentDescription;
 
-                // Relative, because an extension's routes are only ever reached same-origin: the host
-                // page serves them, and its own fetch refuses any other origin. A deployment host name
-                // here would be one this document cannot know.
                 document.Servers = [new OpenApiServer { Url = "/", Description = "The Cove host." }];
 
-                // Nothing in the paths says how a caller authenticates, which leaves a reader and a
-                // generated client to read every 403 as arbitrary. The host attaches the bearer token;
-                // an extension never sees or issues one.
                 document.Components ??= new OpenApiComponents();
                 document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(
                     StringComparer.Ordinal);
@@ -107,10 +83,8 @@ public abstract class ExtensionOpenApiDocumentTests
                         + "its default; where it is on, a caller without one is refused by the host "
                         + "before the extension is reached.",
                 };
-                // Two alternatives, because the host's own authentication is a setting and is off by
-                // default. Listing only the bearer would declare a credential mandatory on a
-                // deployment that accepts none; listing only the empty requirement would tell a
-                // generated client it never needs one. Either is accepted, which is what is true.
+                // Two alternatives, because authentication in Cove is a setting. The empty requirement alone
+                // would tell a generated client that it never needs the token.
                 document.Security =
                 [
                     new OpenApiSecurityRequirement
@@ -122,10 +96,8 @@ public abstract class ExtensionOpenApiDocumentTests
             });
         });
 
-        // Strict, not the Web default: the Web default also accepts numbers written as strings, which
-        // the generator reports as an integer-or-string union on every numeric field. The server only
-        // ever writes a JSON number. It overstates the request side, where the host still accepts the
-        // looser form.
+        // The default also reads numbers from strings, and the document would then declare every number as
+        // a number or a string.
         builder.Services.ConfigureHttpJsonOptions(
             options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
@@ -133,9 +105,7 @@ public abstract class ExtensionOpenApiDocumentTests
         var extension = CreateExtension();
         extension.MapEndpoints(app);
 
-        // A WebApplication's route registrations are not folded into the DI EndpointDataSource until
-        // routing middleware is built at start, so without this the data source is empty and the
-        // provider still returns a valid document with zero paths.
+        // Until the app starts the data source is empty, and the document would have no paths.
         await app.StartAsync();
 
         var routes = app.Services
@@ -156,8 +126,6 @@ public abstract class ExtensionOpenApiDocumentTests
 
         Assert.Equal(routes.Count, operations.Count);
 
-        // Every mounted route must also say what it returns. The Assert.NotEmpty above rules out the
-        // empty document that would otherwise satisfy this by having nothing to disagree about.
         var withoutResponseSchema = operations
             .Where(entry => entry.Operation.Responses?.Values
                 .Any(response => response.Content is { Count: > 0 }) != true)
@@ -166,11 +134,8 @@ public abstract class ExtensionOpenApiDocumentTests
 
         Assert.Empty(withoutResponseSchema);
 
-        // Both alternatives, by name. An empty requirement object is valid OpenAPI and means the
-        // routes are reachable anonymously, which is one of the two arms here - and is also what an
-        // unresolvable scheme reference serializes to. A reference carries whatever id it was built
-        // with, so the id alone cannot tell those apart; it is checked against the schemes the
-        // document actually declares.
+        // An unresolved scheme reference serializes as an empty requirement, so its id is checked against the
+        // schemes the document declares.
         var security = document.Security ?? [];
         Assert.Equal(2, security.Count);
         var referenced = security[0].Keys.Select(key => key.Reference?.Id).ToList();
@@ -189,8 +154,6 @@ public abstract class ExtensionOpenApiDocumentTests
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-            // One call: an interrupted run then leaves a complete document, old or new, never a
-            // half-written one the next comparison would report as a wire change.
             await File.WriteAllTextAsync(path, json);
             return;
         }
@@ -202,30 +165,124 @@ public abstract class ExtensionOpenApiDocumentTests
         Assert.Equal((await File.ReadAllTextAsync(path)).ReplaceLineEndings("\n"), json);
     }
 
-    // A StringWriter takes its line breaks from Environment.NewLine, which would otherwise leave the
-    // Windows and Linux runs each rewriting what the other committed. The non-empty precondition comes
-    // first because a rewrite that read no input produces a clean-looking result.
+    [Fact]
+    public void EveryResponsePropertyIsCamelCase()
+    {
+        using var document = CommittedDocument();
+        var offenders = new List<string>();
+        var names = 0;
+
+        foreach (var schema in Schemas(document))
+        {
+            if (!schema.Value.TryGetProperty("properties", out var properties))
+            {
+                continue;
+            }
+
+            foreach (var property in properties.EnumerateObject())
+            {
+                names++;
+                if (!IsCamelCase(property.Name))
+                {
+                    offenders.Add($"{schema.Name}.{property.Name}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, names);
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void EveryEnumValueIsCamelCase()
+    {
+        using var document = CommittedDocument();
+        var offenders = new List<string>();
+        var values = 0;
+
+        foreach (var schema in Schemas(document))
+        {
+            if (!schema.Value.TryGetProperty("enum", out var members))
+            {
+                continue;
+            }
+
+            foreach (var member in members.EnumerateArray())
+            {
+                // A nullable enum carries a null beside its names, which has no spelling to check.
+                if (member.ValueKind == JsonValueKind.Null)
+                {
+                    continue;
+                }
+
+                values++;
+                var name = member.GetString()!;
+                if (!IsCamelCase(name))
+                {
+                    offenders.Add($"{schema.Name}.{name}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, values);
+        Assert.Empty(offenders);
+    }
+
+    // Without a tag of its own an operation gets the entry assembly's name, which is the test runner.
+    [Fact]
+    public void EveryOperationStatesTheWireTag()
+    {
+        var wireTag = CreateExtension().GetType().Name;
+        using var document = CommittedDocument();
+        var untagged = new List<string>();
+        var operations = 0;
+
+        foreach (var path in document.RootElement.GetProperty("paths").EnumerateObject())
+        {
+            foreach (var method in path.Value.EnumerateObject())
+            {
+                operations++;
+                var stated = method.Value.TryGetProperty("tags", out var tags)
+                    && tags.EnumerateArray().Any(tag => tag.GetString() == wireTag);
+
+                if (!stated)
+                {
+                    untagged.Add($"{method.Name} {path.Name}");
+                }
+            }
+        }
+
+        Assert.NotEqual(0, operations);
+        Assert.Empty(untagged);
+    }
+
+    // A JsonElement is unusable once its document is disposed, so the caller keeps the document.
+    private static List<JsonProperty> Schemas(JsonDocument document)
+        => document.RootElement
+            .GetProperty("components")
+            .GetProperty("schemas")
+            .EnumerateObject()
+            .ToList();
+
+    private JsonDocument CommittedDocument()
+        => JsonDocument.Parse(File.ReadAllText(CommittedDocumentPath(CreateExtension().Id)));
+
+    // Not compared with a naming policy's output, which a name the policy leaves alone would always match.
+    private static bool IsCamelCase(string name)
+        => name.Length > 0 && char.IsLower(name[0]) && name.All(char.IsLetterOrDigit);
+
+    // StringWriter writes the line break of the operating system.
     private static string NormalizeForCommit(string serialized)
     {
         Assert.NotEmpty(serialized);
 
-        // The second replace works inside the JSON strings rather than between them. A schema
-        // description taken from a multi-line /// comment carries the source file's own line ending,
-        // escaped, where the first replace never sees it; left alone, the Windows and Linux runs each
-        // rewrite a document neither of them changed.
+        // A description from a multi-line doc comment holds the source file's line break, escaped.
         return serialized.ReplaceLineEndings("\n").Replace("\\r\\n", "\\n", StringComparison.Ordinal);
     }
 
-    /// <summary>The committed wire document's path for <paramref name="extensionId"/>.</summary>
-    /// <remarks>
-    /// Exposed so a test can assert a live response against the contract the TypeScript types are
-    /// generated from, rather than against the C# type both sides already derive from.
-    /// </remarks>
     public static string CommittedDocumentPath(string extensionId) => ResolveDocumentPath(extensionId).Absolute;
 
-    // The catalog is the one place an extension's directory is written down, and it is walked up to
-    // rather than reached by a counted-out "..": the test assembly's depth below the repo root varies
-    // with configuration and target framework.
+    // Walks up, because the depth of the test output below the repo root varies.
     private static (string Absolute, string Relative) ResolveDocumentPath(string extensionId)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

@@ -39,8 +39,7 @@ public sealed class GatingTests
         var port = new FakeRenamerDataPort();
         port.SeedEntity(Entity(title: "", organized: true, File(1)));
         var planner = new RenamerPlanner(port);
-        // RequiredFields defaults to ["title"]. FilenameAsTitle is forced off so the title-less item
-        // is gated rather than rescued by the basename fallback, which defaults on.
+        // The filename fallback would supply the title.
         var opts = new RenamerOptions { FilenameAsTitle = false };
         var plan = await planner.PlanAsync(RenamerFileKind.Video, 10, opts, default);
 
@@ -49,9 +48,8 @@ public sealed class GatingTests
     }
 
     [Theory]
-    // A token the projector never produces at all.
     [InlineData("zzznope")]
-    // A token the projector produces only for an item carrying one, which this item does not.
+    // A real token that this item has no value for.
     [InlineData("performers")]
     public async Task RequireFields_AFieldThisItemCannotSupply_SkipGated(string field)
     {
@@ -89,8 +87,6 @@ public sealed class GatingTests
     [Fact]
     public async Task OnlyOrganized_WithUnorganizedDestination_RoutesInsteadOfGating()
     {
-        // With OnlyOrganized on and an UnorganizedDestination configured, the unorganized
-        // destination takes precedence over the gate and the item routes.
         string unorgRoot = OperatingSystem.IsWindows() ? @"H:\unsorted" : "/mnt/unsorted";
         string srcFolder = OperatingSystem.IsWindows() ? "C:/library/incoming" : "/srv/library/incoming";
 

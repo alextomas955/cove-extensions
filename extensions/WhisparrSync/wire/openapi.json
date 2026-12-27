@@ -40,7 +40,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -91,7 +91,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -144,7 +144,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -195,7 +195,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -250,7 +250,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -311,7 +311,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -362,7 +362,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -415,7 +415,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -466,7 +466,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -511,7 +511,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -556,7 +556,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -611,7 +611,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -672,7 +672,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -723,7 +723,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -768,7 +768,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -813,7 +813,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -858,7 +858,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -925,7 +925,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1002,7 +1002,7 @@
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1082,7 +1082,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1159,7 +1159,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1246,7 +1246,7 @@
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1336,7 +1336,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1423,7 +1423,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1498,7 +1498,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1569,7 +1569,7 @@
             "description": "Not Found"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1680,7 +1680,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1747,7 +1747,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1824,7 +1824,7 @@
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1914,7 +1914,7 @@
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2008,7 +2008,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2099,7 +2099,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2184,7 +2184,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2269,7 +2269,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2354,7 +2354,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2423,7 +2423,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2482,7 +2482,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2551,7 +2551,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2620,7 +2620,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2689,7 +2689,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2758,7 +2758,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2827,7 +2827,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2906,7 +2906,7 @@
             "description": "Bad Request"
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2981,7 +2981,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3062,7 +3062,7 @@
             "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3110,7 +3110,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3153,7 +3153,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3214,7 +3214,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3308,7 +3308,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3369,7 +3369,7 @@
             }
           },
           "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3650,14 +3650,14 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "A stable SCREAMING_SNAKE token: `UNAUTHORIZED` or `FORBIDDEN`."
+            "description": "`UNAUTHORIZED` or `FORBIDDEN`."
           },
           "message": {
             "type": [
               "null",
               "string"
             ],
-            "description": "Written with `UNAUTHORIZED`. Absent from a permission refusal."
+            "description": "Written with `UNAUTHORIZED`."
           },
           "missing": {
             "type": [
@@ -3670,7 +3670,7 @@
             "description": "The permissions the caller holds none of. Written with `FORBIDDEN`."
           }
         },
-        "description": "The body Cove's own extension-endpoint authorization middleware writes when it refuses a request\nbefore the extension's handler runs."
+        "description": "The body Cove writes when it refuses a request before the extension's handler runs."
       },
       "EntityMonitoringView": {
         "required": [

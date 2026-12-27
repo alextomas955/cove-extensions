@@ -6,15 +6,13 @@ using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class RenamerLibraryEndpointTests
 {
-    // Pins a stable title-only template so seeded (height-less) rows render a deterministic name,
-    // independent of the shipped default template.
     private static async Task<RenamerHost> NewExtensionAsync(
         DbContext db, RenamerOptions? options = null, string[]? libraryPaths = null,
         IAuthorizationService? authorization = null)
@@ -27,12 +25,10 @@ public sealed class RenamerLibraryEndpointTests
         return ext;
     }
 
-    // The caller the enqueue would have snapshotted, holding exactly the given permissions.
     private static CovePrincipal Caller(params string[] permissions)
         => FakePrincipalAccessor.WithPermissions(permissions).Current!;
 
-    // Seeds one video and one image - each in its own folder, since Folder.Path is unique-indexed -
-    // with real bytes on disk, and returns the two file ids.
+    // Each file gets a folder of its own, because Folder.Path is unique.
     private static async Task<(int VideoFileId, int ImageFileId)> SeedVideoAndImageAsync(DbContext db, TempDir dir)
     {
         string videoFolder = Path.Combine(dir.Root, "videos").Replace('\\', '/');
@@ -87,9 +83,7 @@ public sealed class RenamerLibraryEndpointTests
         Assert.Equal("Film.mkv", videoBasename);
         Assert.Equal("Pic.jpg", imageBasename);
 
-        // One batch per kind, never one combined batch across kinds: two batch rows, each naming
-        // one kind and holding that kind's file alone. A combined batch would instead be a single
-        // row carrying both files.
+        // One batch for each kind, never one that holds both files.
         var batches = await db.Set<RevertBatchEntity>().AsNoTracking()
             .OrderBy(b => b.Kind).ToListAsync();
         Assert.Equal(
@@ -131,8 +125,7 @@ public sealed class RenamerLibraryEndpointTests
 
         Assert.Equal(1d, percents[^1]);
 
-        // Compared within a tolerance rather than exactly: the slice drops anything that reaches
-        // the run's end, so the only report that can land here is the run's own final one.
+        // Only the run's own last report may reach 1.
         Assert.Equal(1, percents.Count(p => Math.Abs(p - 1d) < 1e-9));
     }
 
@@ -160,7 +153,6 @@ public sealed class RenamerLibraryEndpointTests
             db, options, libraryPaths: [dir.Root.Replace('\\', '/').TrimEnd('/'), destRoot]);
         var progress = new FakeJobProgress();
 
-        // The destination volume reports no room, so the video move is refused before any copy.
         await ext.RunRenamerLibraryJobAsync(
             Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
             [RenamerFileKind.Video, RenamerFileKind.Image], progress, default, _ => 0L);
@@ -178,17 +170,14 @@ public sealed class RenamerLibraryEndpointTests
         string folderPath = dir.Root.Replace('\\', '/');
         await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "Film");
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "video-bytes");
-        // No image/audio rows seeded at all.
 
         var ext = await NewExtensionAsync(db);
         var progress = new FakeJobProgress();
 
-        // Image is writable but has no rows, so the walk counts zero candidates for it.
         await ext.RunRenamerLibraryJobAsync(
             Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
             [RenamerFileKind.Video, RenamerFileKind.Image], progress, default);
 
-        // An empty kind opens no batch, not an empty one.
         var batch = Assert.Single(await db.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
         Assert.Equal(nameof(RenamerFileKind.Video), batch.Kind);
     }
@@ -209,8 +198,8 @@ public sealed class RenamerLibraryEndpointTests
             FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite), jobs)));
         await jobs.RunTheOnlyJobAsync();
 
-        // The per-entity check would refuse the image too, so an untouched image alone does not show
-        // which kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        // The check of each entity would refuse the image too. No question about an image shows that the job was
+        // never given the kind.
         Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
         var (videoBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, videoFileId);

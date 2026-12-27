@@ -67,7 +67,9 @@ share the names already given out, so two items that would get one name get diff
 
 `src/Renamer/Execution/` is the only layer that changes files or Cove's records. For each file, the
 executor checks the target again, moves the file and its sidecar files, saves the record, then writes the
-journal row. If the save fails, it moves the file back. Undo runs here too, one page of files at a time.
+journal row. Undo runs here too, one page of files at a time.
+
+Both save the record through `MovedFileSaver.cs`. If the save fails, it moves the file back.
 
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
 is stopped.
@@ -105,9 +107,10 @@ the work:
 
 The document cannot show these permission rules:
 
-- Each handler checks the permission again, for the kind in the request: `videos.read` to preview a
-  video, `videos.write` to rename it, and the same for `images`, `audios` and `texts`. Cove's route
-  check can only ask for any one of them. A route that names no kind accepts any one of them too.
+- Cove checks the permission that a route declares, before the handler runs. A route can only ask for
+  read or write of any one kind.
+- The handlers of `/preview` and `/renamer` also check the kind in the request: `videos.read` to preview a
+  video, `videos.write` to rename it, and the same for `images`, `audios` and `texts`.
 - `/options` needs `extensions.configure` instead.
 - Permission for a kind does not give access to every item of that kind. A request with selected items is
   refused with `403` if the caller cannot write one of them. The response does not name the item.

@@ -16,7 +16,6 @@ public sealed class RenamerExecutorIntegrationTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // The Folder.Path is the real temp-dir root so disk + DB align on one absolute location.
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw clip.mkv", "My Film");
@@ -28,8 +27,6 @@ public sealed class RenamerExecutorIntegrationTests
         var bus = new CapturingEventBus();
         var journal = new CoveRevertJournal(db);
 
-        // The cross mover's post-copy seam fires only if its copy path runs, so it stays false while
-        // an in-folder rename takes the atomic same-volume move.
         bool crossTouched = false;
         var recordingCross = new CrossVolumeMover((_, _) =>
         {
@@ -48,7 +45,6 @@ public sealed class RenamerExecutorIntegrationTests
         Assert.False(File.Exists(oldFull), "old file must be gone");
         Assert.Equal("video-bytes", File.ReadAllText(newFull));
 
-        // Path is recomputed rather than set: the folder plus the new basename.
         var (basename, path) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal("My Film.mkv", basename);
         Assert.Equal(folderPath + "/My Film.mkv", path);
@@ -90,7 +86,6 @@ public sealed class RenamerExecutorIntegrationTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => executor.ExecuteAsync(plan, options));
 
-        // The post-move rollback still ran on the cancel path: the file is back at old, none at new.
         string newFull = Path.Combine(dir.Root, "My Film.mkv");
         Assert.True(File.Exists(oldFull), "cancel rollback must restore the source");
         Assert.False(File.Exists(newFull), "no file may linger at the new path after a cancelled save");
@@ -102,7 +97,6 @@ public sealed class RenamerExecutorIntegrationTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Seed the Folder + VideoFile on the real temp-dir root, but write no on-disk source file.
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, videoId, _) =
             await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "gone.mkv", "My Film");
@@ -150,7 +144,6 @@ public sealed class RenamerExecutorIntegrationTests
         var port = new CoveRenamerDataPort(db);
         var bus = new CapturingEventBus();
         var journal = new CoveRevertJournal(db);
-        // Inject a real CrossVolumeMover (the production mover) so the cross branch runs end-to-end.
         var executor = new RenamerExecutor(port, bus, journal, "run-test", new CrossVolumeMover());
 
         var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
@@ -196,9 +189,7 @@ public sealed class RenamerExecutorIntegrationTests
         var (_, videoId, fileA) =
             await ExecutorTestSeed.SeedVideoAsync(db, srcFolder, "a.mkv", "Film A");
 
-        // Pre-seed the dest folder (same Path the executor will GetOrCreate) holding a row that
-        // already occupies "taken.mkv", so the cross-move's save of (destFolderId, "taken.mkv")
-        // hits the unique index and throws - after the verified cross move has happened.
+        // Another row holds this name, so the save breaks the unique index after the move.
         var destFolder = new Folder { Path = dstFolder, ModTime = DateTime.UtcNow };
         db.Set<Folder>().Add(destFolder);
         await db.SaveChangesAsync();
@@ -269,8 +260,7 @@ public sealed class RenamerExecutorIntegrationTests
                 RenamerStatus.Move, "My Film.mkv", dstFolder),
         ]);
 
-        // A data port whose save re-occupies the old source slot, so the rollback copy-back finds
-        // its target taken and warns, and then throws.
+        // Takes the old name before the save fails, so the rollback cannot put the file back.
         var port = new ReoccupyOldSlotThenThrowDataPort(db, oldA);
         var executor = new RenamerExecutor(
             port, new CapturingEventBus(), new CoveRevertJournal(db), "run-test",
@@ -296,7 +286,6 @@ public sealed class RenamerExecutorIntegrationTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // One folder row per seeded item: Folder.Path is unique and SeedVideoAsync mints its own.
         string folderPath = dir.Root.Replace('\\', '/');
         string siblingDir = Path.Combine(dir.Root, "sibling");
         Directory.CreateDirectory(siblingDir);
@@ -310,9 +299,7 @@ public sealed class RenamerExecutorIntegrationTests
         File.WriteAllText(Path.Combine(dir.Root, "raw clip.mkv"), "a");
         File.WriteAllText(Path.Combine(siblingDir, "other raw.mkv"), "b");
 
-        // A template rendering more than a bare $title - the shape whose derived title grew a
-        // decoration per run. Without the $date group the derivation equals the stem it came from
-        // and nothing acts, which looks like an absence of the defect.
+        // With "$title" alone the derived title equals the stem, and nothing would act.
         var options = new RenamerOptions
         {
             FilenameTemplate = "{$date - }$title{ [$resolution]}",
@@ -332,7 +319,7 @@ public sealed class RenamerExecutorIntegrationTests
             Assert.Single(run.Renamed);
         }
 
-        // Transcribed by hand from the arrangement above, never computed from the engine.
+        // Written out, never computed from the engine.
         Assert.True(
             File.Exists(Path.Combine(dir.Root, "2021-03-14 - raw clip [4K].mkv")),
             "the title-less item was not renamed to the name its derived title produces");
@@ -340,7 +327,6 @@ public sealed class RenamerExecutorIntegrationTests
         Assert.Equal("raw clip", await ExecutorTestSeed.ReadVideoTitleAsync(db, titlelessId));
         Assert.Equal("Kept Title", await ExecutorTestSeed.ReadVideoTitleAsync(db, titledId));
 
-        // The loop closed: the recorded title is what the second pass reads, so it finds nothing to do.
         var second = await planner.PlanAsync(RenamerFileKind.Video, titlelessId, options, default);
         Assert.All(second.Items, i => Assert.Equal(RenamerStatus.NoOp, i.Status));
     }
@@ -354,8 +340,7 @@ public sealed class RenamerExecutorIntegrationTests
         var (folderId, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath, "raw clip.mkv", title: null!);
 
-        // The row that already occupies the name the item below is aimed at. Only the row exists, so
-        // the executor's on-disk pre-check passes and the save is what refuses.
+        // A row with no file, so the check on disk passes and the save refuses.
         await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, videoId, "taken.mkv");
 
         string oldFull = Path.Combine(dir.Root, "raw clip.mkv");

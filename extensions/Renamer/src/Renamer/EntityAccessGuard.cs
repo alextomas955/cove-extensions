@@ -5,12 +5,10 @@ using Cove.Extensions.Shared;
 
 namespace Renamer;
 
-/// <summary>Narrows a page of entity ids to the ones a principal may act on.</summary>
+/// <summary>The given ids that the caller may act on.</summary>
 internal delegate Task<IReadOnlyList<int>> AllowedIds(
     RenamerFileKind kind, IReadOnlyList<int> ids, CancellationToken ct);
 
-// The request path and the detached job bodies both authorize entities, so the kind mapping this
-// extension owns sits beside the shared decision rather than once per caller.
 internal static class EntityAccessGuard
 {
     internal static string EntityKindOf(RenamerFileKind kind) => kind switch
@@ -21,8 +19,6 @@ internal static class EntityAccessGuard
         RenamerFileKind.Video => EntityKinds.Video,
     };
 
-    // Cove models entity permissions per kind, so renaming an image requires images.write, never the
-    // video permission.
     internal static (string Read, string Write) PermissionsFor(RenamerFileKind kind) => kind switch
     {
         RenamerFileKind.Image => (Permissions.ImagesRead, Permissions.ImagesWrite),
@@ -37,9 +33,7 @@ internal static class EntityAccessGuard
         => EntityAuthorization.AllowedOnlyAsync(
             authz, caller, EntityKindOf(kind), permission, ids, ct);
 
-    // Walks one kind's ids a database page at a time and yields what the caller may act on. The cursor
-    // moves past the whole page, so no id is examined twice, and a page with no allowed id is skipped
-    // rather than ending the walk.
+    // The cursor moves past the whole page, so a page with no allowed id does not end the walk.
     internal static async IAsyncEnumerable<IReadOnlyList<int>> AllowedPagesAsync(
         RenamerFileKind kind,
         Func<int, CancellationToken, Task<IReadOnlyList<int>>> loadPageAfter,

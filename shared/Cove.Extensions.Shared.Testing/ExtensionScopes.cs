@@ -3,10 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Cove.Extensions.Shared.Testing;
 
-/// <summary>
-/// Gives a plain container the scope factory Cove hands an extension. Cove's own also counts the open
-/// scopes, which this one does not.
-/// </summary>
+/// <summary>The scope factory Cove gives an extension, without Cove's count of the open scopes.</summary>
 public static class ExtensionScopes
 {
     public static IServiceCollection AddExtensionScopes(this IServiceCollection services)

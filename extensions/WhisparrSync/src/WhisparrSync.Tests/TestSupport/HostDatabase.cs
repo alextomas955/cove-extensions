@@ -3,7 +3,6 @@ using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -31,9 +30,8 @@ internal static class HostDatabase
     public static DbContextOptionsBuilder UseHostDatabase(
         this DbContextOptionsBuilder options, string connectionString)
         => options
-            .UseSqlite(CoveContextFactory.CreateConnection(connectionString), contextOwnsConnection: true)
-            .AddInterceptors(new ComparesCase(), new AnswersLater())
-            .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
+            .UseCoveSqlite(CoveContextFactory.CreateConnection(connectionString), contextOwnsConnection: true)
+            .AddInterceptors(new ComparesCase(), new AnswersLater());
 
     public static DbContextOptionsBuilder<CoveContext> UseHostDatabase(
         this DbContextOptionsBuilder<CoveContext> options, string connectionString)

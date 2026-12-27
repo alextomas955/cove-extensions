@@ -17,11 +17,8 @@ using IJobProgress = Cove.Plugins.IJobProgress;
 
 namespace Renamer.Tests.TestSupport;
 
-// The extension over a container of its shipped registrations. Each entry point runs with the
-// services that container gives it, so a test names only the values it is about.
 internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
 {
-    // The journal rows an undo reads per page.
     public int UndoPageSize { get; set; } = CoveRevertJournal.DefaultPageSize;
 
     public Task OnEventAsync(ExtensionEvent evt, CancellationToken ct = default) => extension.OnEventAsync(evt, ct);
@@ -35,12 +32,11 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
         return await UndoEndpoints.UndoAsync(principal, undo, ct);
     }
 
-    public async Task<Results<Ok<LastBatchSummary>, ForbiddenProblem>> LastBatchAsync(
-        ICurrentPrincipalAccessor principal, CancellationToken ct)
+    public async Task<Ok<LastBatchSummary>> LastBatchAsync(CancellationToken ct)
     {
         await using var request = services.CreateAsyncScope();
         return await UndoEndpoints.LastBatchAsync(
-            principal, request.ServiceProvider.GetRequiredService<CoveRevertJournal>(), ct);
+            request.ServiceProvider.GetRequiredService<CoveRevertJournal>(), ct);
     }
 
     public Task RunRenamerBatchAsync(
@@ -81,10 +77,10 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
             services.GetRequiredService<ILogger<RouteLookups>>(), ct);
     }
 
-    public Task<Results<Ok<IReadOnlyList<PreviewSampleResult>>, BadRequestProblem, ForbiddenProblem>> PreviewSampleAsync(
-        HttpRequest request, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    public Task<Results<Ok<IReadOnlyList<PreviewSampleResult>>, BadRequestProblem>> PreviewSampleAsync(
+        HttpRequest request, CancellationToken ct)
         => PreviewEndpoints.PreviewSampleAsync(
-            request, principal, services.GetRequiredService<OptionsStore>(), ct);
+            request, services.GetRequiredService<OptionsStore>(), ct);
 
     public Task<Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem>> RenamerEnqueue(
         RenamerRequest req, ICurrentPrincipalAccessor principal, IJobService jobs,
@@ -92,28 +88,28 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
         => RenameEndpoints.RenamerEnqueue(
             req, principal, QueueOver(jobs), services.GetRequiredService<RenameRunner>(), authz, ct);
 
-    public Results<Accepted<LibraryRenameEnqueued>, ForbiddenProblem> RenamerLibraryEnqueue(
+    public Accepted<LibraryRenameEnqueued> RenamerLibraryEnqueue(
         ICurrentPrincipalAccessor principal, IJobService jobs)
         => RenameEndpoints.RenamerLibraryEnqueue(
             principal, QueueOver(jobs), services.GetRequiredService<LibraryRenameJob>());
 
-    public Task<Results<Ok<LibraryRenameSummaryView>, NotFound, ForbiddenProblem>> LibraryRenameResultAsync(
+    public Task<Results<Ok<LibraryRenameSummaryView>, NotFound>> LibraryRenameResultAsync(
         string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
         => RenameEndpoints.LibraryRenameResultAsync(
             runId, principal, services.GetRequiredService<RunSummaryStore>(), ct);
 
-    public Results<Accepted<ScanEnqueued>, ForbiddenProblem> ScanLibraryEnqueue(
+    public Accepted<ScanEnqueued> ScanLibraryEnqueue(
         ScanLibraryRequest? body, ICurrentPrincipalAccessor principal, IJobService jobs)
         => ScanEndpoints.ScanLibraryEnqueue(
             body, principal, QueueOver(jobs), services.GetRequiredService<LibraryScanJob>(),
             services.GetRequiredService<OptionsStore>());
 
-    public Task<Results<Ok<ScanSummaryView>, NotFound, ForbiddenProblem>> ScanLibraryResultAsync(
+    public Task<Results<Ok<ScanSummaryView>, NotFound>> ScanLibraryResultAsync(
         string runId, ICurrentPrincipalAccessor principal, CancellationToken ct)
         => ScanEndpoints.ScanLibraryResultAsync(
             runId, principal, services.GetRequiredService<RunSummaryStore>(), ct);
 
-    public async Task<Results<Ok<ScanRowsPage>, ForbiddenProblem>> ScanRowsAsync(
+    public async Task<Ok<ScanRowsPage>> ScanRowsAsync(
         ScanRowsRequest? body, ICurrentPrincipalAccessor principal, CancellationToken ct)
     {
         await using var request = services.CreateAsyncScope();
@@ -122,14 +118,13 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
             services.GetRequiredService<OptionsStore>(), services.GetRequiredService<ILogger<RouteLookups>>(), ct);
     }
 
-    public Results<Ok<RenamerJobStatus>, NotFound, ForbiddenProblem> JobStatus(
+    public Results<Ok<RenamerJobStatus>, NotFound> JobStatus(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs)
         => JobStatusEndpoints.JobStatus(jobId, principal, QueueOver(jobs));
 
-    public Task<Results<Ok<OrphanedRulesView>, ForbiddenProblem>> OrphanedRulesAsync(
-        ICurrentPrincipalAccessor principal, CancellationToken ct = default)
+    public Task<Ok<OrphanedRulesView>> OrphanedRulesAsync(CancellationToken ct = default)
         => DestinationRuleEndpoints.OrphanedRulesAsync(
-            principal, services.GetRequiredService<OptionsStore>(),
+            services.GetRequiredService<OptionsStore>(),
             services.GetRequiredService<IExtensionServiceScopeFactory>(), ct);
 
     private JobQueue QueueOver(IJobService jobs) => new(jobs, extension.Id, extension.Name);

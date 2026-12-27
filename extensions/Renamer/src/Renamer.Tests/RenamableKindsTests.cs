@@ -27,7 +27,6 @@ public sealed class RenamableKindsTests
         Assert.Equal(type, KindEvents.EventTypeFor(kind));
     }
 
-    // A kind added to the set without a row above leaves that kind's permissions and events unpinned.
     [Fact]
     public void TheRowsAbove_CoverEveryRenamableKind()
     {

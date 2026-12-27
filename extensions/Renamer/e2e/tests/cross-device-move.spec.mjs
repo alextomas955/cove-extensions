@@ -1,11 +1,8 @@
-// A move from /data into /data2 crosses filesystems: /data2 is a tmpfs mount, so the kernel raises
-// EXDEV for a plain rename and the volume classifier keys it as a second volume. The move must go
-// through the copy-verify-delete path and land the file at the new path with nothing left behind.
+// /data2 is a tmpfs, so a move from /data must copy, verify and delete.
 import { test, expect, seedVideo, EXTENSION_ID } from "../lib/renamer-fixtures.mjs";
 import { renameVideos } from "../lib/job-steps.mjs";
 import { assertLandedAt } from "../lib/rename-assertions.mjs";
 
-/** The device id each path's filesystem reports inside the Cove container. */
 async function deviceIds(container, paths) {
   const probe = await container.exec(["stat", "-L", "-c", "%d", ...paths]);
   expect(probe.exitCode, `stat failed: ${probe.output}`).toBe(0);
@@ -17,15 +14,14 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
   api,
   restoredOptions: _restoredOptions,
 }) => {
-  // The premise, asserted rather than trusted to the compose file: on one filesystem the same move is
-  // a plain rename(), and every assertion below would pass without the copy path ever running.
+  // On one filesystem the test would pass without a copy.
   const [dataDevice, data2Device] = await deviceIds(harness.container, ["/data", "/data2"]);
   expect(
     data2Device,
     "/data and /data2 report the same device, so this move would not cross filesystems",
   ).not.toBe(dataDevice);
 
-  // A restart of the container leaves /data2 root-owned with no world write.
+  // After a restart of the container /data2 belongs to root.
   await harness.container.exec(["chown", "cove:cove", "/data2"], { user: "root" });
 
   const video = await seedVideo(harness);

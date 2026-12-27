@@ -37,10 +37,9 @@ public sealed class CoveDataPortRoutingFieldsTests
 
         Assert.NotNull(entity);
 
-        // Route-on-id: the rule key is the stable id, not the (drift-prone) name.
         Assert.Equal(direct.Id, entity!.StudioId);
 
-        // Parent chain is nearest-first: index 0 is the direct studio's immediate parent.
+        // Nearest first.
         Assert.NotNull(entity.ParentStudios);
         Assert.NotEmpty(entity.ParentStudios!);
         Assert.Equal(parent.Id, entity.ParentStudios![0].Id);
@@ -54,9 +53,6 @@ public sealed class CoveDataPortRoutingFieldsTests
     [Fact]
     public async Task LoadEntity_Surfaces_TagIdsPairedWithNames_InJoinOrder()
     {
-        // Proved against a real entity graph rather than against the fake port the resolver tests
-        // use: a projection that came back empty or misordered would stop every tag rule matching,
-        // with no error anywhere.
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath: "media/incoming", basename: "clip.mkv", title: "A Clip");
@@ -83,11 +79,7 @@ public sealed class CoveDataPortRoutingFieldsTests
     [Fact]
     public async Task LoadEntity_ABlankTagName_ArrivesAsTheCanonicalMarker_AndIsCarried()
     {
-        // A blank tag name is not a state the port can meet: the host normalizes it to
-        // TagNameRules.EmptyCanonicalName inside the save and stores that, so what reaches a read is the
-        // marker, never an empty string. The marker is carried rather than filtered because Cove's own
-        // frontend has no special case for it and renders it as an ordinary tag name - dropping the pair
-        // here would make Renamer route on a tag set the user does not see in the host UI.
+        // Cove never stores an empty tag name. It stores this marker instead and shows it as an ordinary name.
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath: "media/incoming", basename: "clip.mkv", title: "A Clip");
@@ -116,8 +108,6 @@ public sealed class CoveDataPortRoutingFieldsTests
     public async Task LoadEntities_MapsEachEntityWithItsOwnFileAndStudioChain()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Three videos, each with a studio chain + a sized file, so the batch path exercises the
-        // full Include graph (studio parents, files, performers, tags) the single path exercises.
         var grandparent = new Studio { Name = "Grand Network" };
         db.Set<Studio>().Add(grandparent);
         await db.SaveChangesAsync();
@@ -147,10 +137,8 @@ public sealed class CoveDataPortRoutingFieldsTests
         var byId = batch.ToDictionary(e => e.EntityId);
         Assert.Equal(3, batch.Count);
 
-        // Compared against the seed, not against LoadEntityAsync: the two reads share the per-kind
-        // query and its mapper, so a differential agrees with itself however either one maps. What
-        // only the batch path can get wrong is associating a collection with the wrong root, which
-        // is why each entity's own file and studio chain are named here.
+        // Compared with the seed, because both reads share one mapper. Only the bulk read can give a collection to
+        // the wrong entity.
         for (int n = 1; n <= 3; n++)
         {
             Assert.True(byId.TryGetValue(ids[n - 1], out var batched));
@@ -185,7 +173,6 @@ public sealed class CoveDataPortRoutingFieldsTests
     public async Task LoadEntity_NoStudio_YieldsNullId_EmptyParentChain_AndDoesNotThrow()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // Seed a Video with no studio at all (StudioId left null by SeedVideoAsync).
         var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath: "media/loose", basename: "lonely.mkv", title: "No Studio");
 

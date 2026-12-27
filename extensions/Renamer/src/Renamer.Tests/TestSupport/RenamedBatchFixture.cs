@@ -7,15 +7,10 @@ using Renamer.Planner;
 
 namespace Renamer.Tests.TestSupport;
 
-// One video per stem, really renamed into one journal batch, so the batch holds one row per file and
-// an undo over it is a statement about rows rather than about batches.
-//
-// The forward half runs through the planner and the executor directly rather than through the batch
-// endpoint: that endpoint fans its files out across per-worker scopes, and every scope here resolves
-// the one seeded context.
+// Renames one video for each stem into one journal batch. It uses the planner and the executor directly,
+// because the batch endpoint opens a scope for each worker and every scope here gets the same context.
 internal static class RenamedBatchFixture
 {
-    // One file of the batch: the ids the journal records and the two paths it moved between.
     internal sealed record Renamed(int EntityId, int FileId, string OldFull, string NewFull);
 
     internal static Task<(RenamerHost Extension, IReadOnlyList<Renamed> Files)> CreateAsync(
@@ -57,7 +52,7 @@ internal static class RenamedBatchFixture
         var options = new RenamerOptions { FilenameTemplate = "$title" };
         var port = new CoveRenamerDataPort(db);
 
-        // Opened now rather than at a fixed moment: the undo refuses a batch past its retention window.
+        // Opened now, because the undo refuses an expired batch.
         await using (var journal = new CoveRevertJournal(db))
         {
             await journal.BeginBatchAsync(runId, runId, RenamerFileKind.Video, DateTime.UtcNow);

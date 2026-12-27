@@ -8,12 +8,9 @@ public sealed class PlanFixedPointTests
 {
     private const string FolderPath = "media/videos";
 
-    // A template rendering more than a bare $title, so the derivation has decorations of its own to
-    // re-consume on the next pass.
     private const string DecoratedTemplate = "{$date - }$title{ [$resolution]}";
 
-    // Enough passes for a runaway to be unmistakable in the failure message; a healthy
-    // configuration needs one rename and one confirming pass.
+    // A correct configuration needs two.
     private const int MaxPasses = 12;
 
     private static RenamerFile FileRow(int id, string basename) => new(
@@ -72,9 +69,7 @@ public sealed class PlanFixedPointTests
         Assert.Equal([null], replay.FirstDerivedTitles);
     }
 
-    // How a replay ended. FixedPoint is the only convergence. Blocked is a runaway a skip finally
-    // stopped - usually the FullPathMax re-check - and reading one as convergence is what lets a
-    // defective configuration report green.
+    // Blocked is a runaway that a skip stopped, and not a result to accept.
     private enum Settled { FixedPoint, Blocked, StillMoving }
 
     private sealed record Replay(
@@ -126,10 +121,8 @@ public sealed class PlanFixedPointTests
 
             trace.AddRange(items.Where(i => i.Status != RenamerStatus.NoOp).Select(i => i.NewFullPath));
 
-            // The executor's whole effect on the next plan's input. The title arm is the one under
-            // test: applied only to the files, the next pass re-derives the title from a basename this
-            // loop has already rewritten. The first non-empty derivation wins, mirroring the port's
-            // still-empty re-check across the files of one item, which save one at a time.
+            // What the executor's save does to the next plan. The first derived title wins, because the files of one
+            // item are saved one at a time.
             entity = entity with
             {
                 Title = items.Select(i => i.DerivedTitle).FirstOrDefault(t => !string.IsNullOrEmpty(t))

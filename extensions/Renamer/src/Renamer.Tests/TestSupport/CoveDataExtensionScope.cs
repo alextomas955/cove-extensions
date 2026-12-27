@@ -3,9 +3,8 @@ using Cove.Data;
 
 namespace Renamer.Tests.TestSupport;
 
-// Registers this extension with CoveContext as a data extension once, before any context is built,
-// the way the host does at startup. The registration is static and process-wide, so every context in
-// the run materializes the journal tables and resolves the journal entity types.
+// Registers the journal tables with CoveContext before the first context is built, as Cove does at startup.
+// The registration is static, for the whole process.
 internal static class CoveDataExtensionScope
 {
     [ModuleInitializer]

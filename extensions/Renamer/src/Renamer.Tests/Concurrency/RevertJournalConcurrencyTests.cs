@@ -17,7 +17,7 @@ public sealed class RevertJournalConcurrencyTests
         await using var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("R-parallel", "R-parallel", RenamerFileKind.Video, Opened);
 
-        // Yield first so the append windows genuinely overlap rather than running in turn.
+        // The yield makes the appends overlap.
         await Task.WhenAll(Enumerable.Range(0, N).Select(async i =>
         {
             await Task.Yield();
@@ -29,12 +29,11 @@ public sealed class RevertJournalConcurrencyTests
         Assert.NotNull(batch);
         Assert.Equal("R-parallel", batch.RunId);
 
-        // A lost append shows as a short count, a colliding sequence number as a repeated key.
+        // A lost append shows as a short count, and a collision as a repeated number.
         Assert.Equal(N, batch.Rows.Count);
         Assert.Equal(N, batch.Rows.Select(r => r.Seq).Distinct().Count());
         Assert.Equal(N, batch.Rows.Select(r => r.FileId).Distinct().Count());
 
-        // Every row is whole - a torn write could keep the count right while corrupting a field.
         var byFileId = batch.Rows.ToDictionary(r => r.FileId);
         for (int i = 0; i < N; i++)
         {
@@ -43,8 +42,6 @@ public sealed class RevertJournalConcurrencyTests
             Assert.Equal($"media/old-{i}.mkv", row.OldPath);
         }
 
-        // The aggregate counted every one of them, since it accrues per append rather than being
-        // declared up front - a race there would leave the panel promising the wrong number.
         var summary = await journal.ReadUndoTargetAsync();
         Assert.NotNull(summary);
         Assert.Equal(N, summary.Value.OriginalCount);
@@ -71,8 +68,6 @@ public sealed class RevertJournalConcurrencyTests
             var seen = await journal.ReadUndoTargetAsync();
             Assert.NotNull(seen);
 
-            // Whatever moment it caught, the aggregate describes a real state: nothing settled, and a
-            // count that never exceeds what was asked for.
             Assert.InRange(seen.Value.OriginalCount, 0, N);
             Assert.Equal(seen.Value.OriginalCount, seen.Value.Remaining);
         });

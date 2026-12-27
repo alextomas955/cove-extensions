@@ -16,12 +16,10 @@ namespace Renamer;
 
 public sealed partial class Renamer : FullExtensionBase
 {
-    // Identity and metadata come from extension.json, which the host applies through
-    // IManifestAware.ApplyManifest before reading any of them. The host reads each value straight off
-    // the property, so an override declared here overrides the manifest silently.
+    // Do not override Id, Name or the other identity properties: Cove fills them from extension.json, and an
+    // override replaces the manifest value with no warning.
 
-    // Keys that only older versions wrote. The first held one scan row per file, and the other two held
-    // the undo journal before it had its own tables.
+    // Keys that only older versions wrote.
     private static readonly string[] ObsoleteStoreKeys = ["last-scan-result", "revertlog", "journal-schema"];
 
     private AutoRenamer? _autoRenamer;
@@ -31,7 +29,7 @@ public sealed partial class Renamer : FullExtensionBase
         ArgumentNullException.ThrowIfNull(services);
         base.ConfigureServices(services, context);
 
-        // The host hands an extension its store through SetStore and registers it in no container.
+        // Cove hands an extension its store through SetStore and registers it in no container.
         services.AddSingleton(services => new OptionsStore(
             Store, services.GetRequiredService<ILogger<OptionsStore>>()));
         services.AddSingleton(_ => new RunSummaryStore(Store));
@@ -61,22 +59,20 @@ public sealed partial class Renamer : FullExtensionBase
         var log = services.GetRequiredService<ILogger<Renamer>>();
         _autoRenamer = services.GetRequiredService<AutoRenamer>();
 
-        // Optional. With no library paths an item carrying a folder template plans as SkipUnanchored
-        // and says so, so the cost is visible.
+        // Loads anyway: with no library paths, an item that needs one plans as SkipUnanchored.
         if (services.GetService<CoveConfiguration>() is null)
         {
             LogNoCoveConfiguration(log);
         }
 
-        // Stays the first database touch: the host has already had its chance to apply this
-        // extension's schema migration on every load path, so by here the journal exists or never
-        // will.
+        // Cove has applied this extension's migrations before this point on every load path.
         await AssertJournalIsReachableAsync(scopes, log, ct);
 
-        // Deleted unconditionally and never read. Cove's bulk extension-data read serializes every value
-        // an extension owns into one response, so one oversized value fails every settings read this
-        // extension serves. The host exposes no per-key size probe, so a conditional purge would have to
-        // load the string that cannot be loaded.
+        // Best effort from here on. Every way to repair a failure is in the settings page this extension
+        // serves, so a cleanup that fails must not stop the load.
+        //
+        // Deleted without reading: Cove returns all of an extension's values in one response, so one
+        // oversized value breaks the settings page, and there is no way to ask for a value's size.
         try
         {
             foreach (var key in ObsoleteStoreKeys)
@@ -86,15 +82,9 @@ public sealed partial class Renamer : FullExtensionBase
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // A load that refuses to complete because the cleanup failed leaves the user worse off
-            // than the oversized value does. Cancellation is not a purge failure and propagates.
             LogObsoleteValuePurgeFailed(log, ex);
         }
 
-        // A stored blob keyed by tag or performer name does not bind to the current model, and the
-        // options store answers a bind failure with defaults, so leaving it unconverted shows an
-        // empty settings panel and renames nothing the user configured. Guarded like the cleanup
-        // above: every path that could fix a failure is behind a panel this extension serves.
         try
         {
             await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
@@ -108,20 +98,16 @@ public sealed partial class Renamer : FullExtensionBase
         await base.InitializeAsync(services, ct);
     }
 
-    // Refuses to load when the undo journal cannot be read. The host logs a failed migration, stops
-    // applying, and loads the extension anyway, so a migration that never landed would leave every
-    // rename moving files with no record of where they came from, looking exactly like a working
-    // install. A throw here makes the host disable this extension alone.
-    //
-    // Creates no table: the host owns applying and receipting migrations, and a bootstrap here would
-    // write no receipt.
+    // Refuses to load when the undo journal cannot be read. Cove logs a failed migration and loads the
+    // extension anyway, and then every rename would move files with no way to undo it. A throw here
+    // disables this extension alone. Never create the table here: Cove records the migrations it applies,
+    // and this would leave no record.
     private static async Task AssertJournalIsReachableAsync(
         IExtensionServiceScopeFactory scopes, ILogger log, CancellationToken ct)
     {
         try
         {
-            // An unelevated read returns zero rows with no error, which is the failure this check
-            // exists to catch.
+            // Without elevation the read returns no rows and no error, so the check would prove nothing.
             await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
                 services.GetRequiredService<DbContext>().Set<RevertBatchEntity>().AsNoTracking().AnyAsync(ct));
         }
@@ -141,8 +127,7 @@ public sealed partial class Renamer : FullExtensionBase
         Message = "[Renamer] could not delete a value that an older version stored; the settings page may stay unreadable")]
     private static partial void LogObsoleteValuePurgeFailed(ILogger log, Exception ex);
 
-    // Written before the throw that refuses the load, because the host reports that throw as a
-    // disable with no table named.
+    // Written before the throw, because Cove reports the throw without the table name.
     [LoggerMessage(
         EventId = 1063, Level = LogLevel.Error,
         Message = "[Renamer] the undo journal table '{Table}' cannot be read; refusing to load rather than rename unjournalled")]
@@ -153,8 +138,6 @@ public sealed partial class Renamer : FullExtensionBase
         Message = "[Renamer] could not convert the stored options to stable entity ids; the settings page may stay unreadable until the next load retries")]
     private static partial void LogOptionsMigrationFailed(ILogger log, Exception ex);
 
-    // The library anchor is unavailable for the whole load, so every destination measured from a file's
-    // own library path plans as SkipUnanchored until the host supplies its configuration.
     [LoggerMessage(
         EventId = 1074, Level = LogLevel.Warning,
         Message = "[Renamer] the host supplied no Cove configuration; destinations measured from a file's own library path cannot be resolved")]

@@ -10,8 +10,7 @@ using Renamer.Planner;
 
 namespace Renamer.Jobs;
 
-// One rename run's fixed settings, carried whole from the entry point down to the chunk body. A null
-// FreeSpaceProbe measures the real volume.
+// A null FreeSpaceProbe reads the real drive.
 internal sealed record RenameRun(
     RenamerFileKind Kind,
     int TotalEntities,
@@ -20,51 +19,35 @@ internal sealed record RenameRun(
     Func<string, long>? FreeSpaceProbe = null,
     int ChunkEntities = RenameRunner.ChunkEntities);
 
-/// <summary>
-/// The selected-item rename path: the "Rename selected" action's job body. It splits the selection
-/// into chunks, plans and executes each one through <see cref="RenamerExecutor"/>, and journals what
-/// it moved so undo can replay it. <see cref="LibraryRenameJob"/> drives it for the whole library.
-/// </summary>
+/// <summary>Plans and renames a list of items in chunks and journals each move.</summary>
 /// <remarks>
-/// It schedules its own work rather than handing the units to Cove's <c>IJobService</c>
-/// <c>RunBatchAsync</c>, which bounds one worker count over a flat list, runs every unit, and reports
-/// one of succeeded, failed or skipped. A rename bounds concurrency per (source, destination) disk
-/// pair, stops a run whose destination cannot fit the chunk before any journal batch is opened, and
-/// distinguishes a planner skip, a contested path, a move-time skip and a disk-full skip. The
-/// per-pair bound is what a substitution would quietly lose, because every file would still be
-/// renamed.
+/// Do not replace this with <c>IJobService.RunBatchAsync</c>. That has one limit for all units, while this
+/// limits each pair of drives separately and stops a run whose target drive is too small.
 /// </remarks>
 internal sealed partial class RenameRunner(
     IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<RenameRunner> log)
 {
-    // The fraction of a chunk's progress bar the planning pass owns, execution taking the rest. The
-    // split is cosmetic: both passes scale linearly, so the bar only advances.
+    // The part of a chunk's progress that planning fills.
     private const double PlanningProgressShare = 0.5;
 
-    // The entities a rename run plans and executes before starting the next chunk. A run's plans,
-    // projected moves and destination-folder map are released with each chunk, so a whole-library run
-    // costs what one full selection costs.
+    // Plans are kept for one chunk only, so a run over the whole library needs no more memory than a selection.
     internal const int ChunkEntities = 1000;
 
-    // One acting file's unit of execution work. The move tuple partitions same- from cross-volume
-    // and re-checks free space in flight; the entity id is for per-item logging.
     private readonly record struct BatchUnit(
         int EntityId,
         RenamerPlan Plan,
         (string OldFullPath, string NewFullPath, long SizeBytes) Move);
 
-    // What one chunk did. Skipped counts move-time skips and the contested files, PlanSkipped the
-    // files the planner skipped. Shortfall, when set, is the free-space refusal that stops the run.
+    // In files. Skipped counts what was skipped while moving, including the contested files, and PlanSkipped what
+    // the planner skipped. A set Shortfall stops the run.
     private readonly record struct ChunkOutcome(
         int Renamed, int Skipped, int Failed, int ContestedFiles, int PlanSkipped, string? Shortfall);
 
-    // What one run did, in files. Skipped includes the planner's skips. Shortfall, when set, is the
-    // free-space refusal that stopped it.
+    // In files. Skipped includes what the planner skipped.
     internal readonly record struct RunTally(int Renamed, int Skipped, int Failed, string? Shortfall);
 
-    // Maps one slice's progress onto its share of a run over `total` entities, clamped so a report
-    // below 0 cannot step the bar backward. With holdFinal a report that would complete the run is
-    // dropped, so only the caller's own closing report lands the bar.
+    // Maps the progress of one part onto the whole run. holdFinal drops a report of 100 percent, so that only the
+    // caller's own last report ends the bar.
     internal sealed class SliceProgress(
         IJobProgress inner, int offset, int share, int total, bool holdFinal = false) : IJobProgress
     {
@@ -81,11 +64,8 @@ internal sealed partial class RenameRunner(
         }
     }
 
-    // The free-space reading the up-front refusal and the in-flight re-check share. An unprobeable
-    // volume reads as long.MaxValue and never blocks a run: the reading is a pre-flight courtesy, and
-    // the cross-volume mover verifies every copy and fails each item safely when the disk is full.
-    // DriveInfo throws for a root that is not a drive letter, such as a UNC share reached through an
-    // allowed root, and the reading can meet a transient IO error on an offline volume or be refused.
+    // A drive that cannot be read, such as a network share, counts as having room. The copy itself still fails
+    // safely when the disk is full.
     private static long AvailableFreeSpace(string volume)
     {
         try
@@ -98,9 +78,7 @@ internal sealed partial class RenameRunner(
         }
     }
 
-    // Renames every selected id. One selection is one user action, so this call is its own operation
-    // and everything it renames comes back from a single undo. An empty selection is a no-op that
-    // still reports the final 1.0.
+    // One selection is one operation, so one undo reverses all of it.
     internal async Task RunSelectionAsync(
         RenamerFileKind kind, IReadOnlyList<int> ids, IJobProgress progress, CancellationToken ct,
         Func<string, long>? freeSpaceProbe = null)
@@ -118,12 +96,8 @@ internal sealed partial class RenameRunner(
         await RunRenameChunksAsync(run, ids.Chunk(ChunkEntities).ToAsyncEnumerable(), progress, ct);
     }
 
-    // Renames every entity of one kind, walking its ids a page at a time through the same chunk the
-    // selection path drives. totalEntities is a snapshot taken before the walk, so the fraction it
-    // scales drifts from what the pages yield and the caller's final report lands the bar. The
-    // cursor is the entity id, which a rename never changes, so the run's own writes can neither
-    // skip a page nor repeat one. A cancellation between chunks leaves earlier chunks done and
-    // undoable.
+    // The cursor is the item id, which a rename never changes, so the run neither skips nor repeats a page. A
+    // cancelled run leaves the finished chunks renamed and undoable.
     internal Task<RunTally> RunKindAsync(
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
         => RunRenameChunksAsync(
@@ -145,20 +119,12 @@ internal sealed partial class RenameRunner(
         IJobProgress progress,
         CancellationToken ct)
     {
-        // Resolved once for the run: an absent probe reads the real volume.
         var freeSpaceProbe = run.FreeSpaceProbe ?? AvailableFreeSpace;
 
-        // Hoisted once for the whole run: the studio-id, tag-name and exact-path dictionaries and the
-        // pre-parsed source-path regex set, so the resolver never re-walks or re-compiles them per
-        // entity. An invalid user regex is caught at this build step and skipped with a log, so it can
-        // never throw mid-match.
         var lookups = RouteLookups.From(run.Options, log);
 
-        // The journal gets its own scope, and therefore its own DbContext, for the whole run: every
-        // parallel worker of every chunk shares it because it mints each row's sequence number, and a
-        // DbContext is not thread-safe, so it cannot ride on a worker's scope. Its writes need no
-        // elevation because its two tables are extension-owned and carry none of CoveContext's
-        // per-principal query filters.
+        // The journal has a scope of its own, because all workers share it and a DbContext is not thread-safe.
+        // It needs no elevation: Cove's permission filters do not cover this extension's tables.
         await using var journalScope = scopes.CreateAsyncScope();
         // Disposed here, not by its scope. Disposing writes the last rows, and Cove cannot save once the
         // scope is being disposed.
@@ -169,8 +135,6 @@ internal sealed partial class RenameRunner(
 
         await foreach (var chunk in chunks.WithCancellation(ct))
         {
-            // Checked between chunks as well as inside them, so a cancellation stops the run cleanly
-            // with everything already renamed still renamed and still journalled.
             ct.ThrowIfCancellationRequested();
 
             var outcome = await RunRenameChunkAsync(
@@ -193,8 +157,6 @@ internal sealed partial class RenameRunner(
 
         if (shortfall is not null)
         {
-            // What the run did before it stopped stays done and stays undoable, so the message names it:
-            // a bare refusal would read as though the whole run had been declined.
             progress.Report(
                 1d,
                 $"Refused: insufficient free space ({shortfall}). {renamed} file(s) renamed before the run stopped.{RefusedNote(contested)}");
@@ -211,13 +173,8 @@ internal sealed partial class RenameRunner(
         return new RunTally(renamed, skipped + planSkipped, failed, shortfall);
     }
 
-    // Both a selection and a whole-library walk run through here.
-    //
-    // Same-volume renames are bounded by SameVolumeConcurrency and cross-volume copies by
-    // CrossVolumeConcurrency within one (source, destination) disk pair; the pairs run one after
-    // another, so peak concurrency is one pair's bound and never the sum over pairs. Each worker
-    // opens its own scope and resolves its own DbContext: a DbContext is not thread-safe and Cove
-    // disables EF's thread-safety checks, so a shared one corrupts silently.
+    // Pairs of drives run one after another, each with its own limit. Every worker opens its own scope: Cove turns
+    // off EF's check for threads sharing a context, so a shared one would corrupt data without an error.
     private async Task<ChunkOutcome> RunRenameChunkAsync(
         RenameRun run,
         IReadOnlyList<int> ids,
@@ -227,26 +184,18 @@ internal sealed partial class RenameRunner(
         SliceProgress progress,
         CancellationToken ct)
     {
-        // A fresh run id per chunk, and the operation id constant across the run. An undo acts on the
-        // operation, so however many batches a run opens, the user has one action to reverse.
         var runId = Guid.NewGuid().ToString("N");
 
         LogBatchStarted(runId, run.Kind, ids.Count);
 
-        // The entities load before the first progress report, so this line is the only sign that a large
-        // chunk has started planning.
         LogPlanningStarted(runId, run.Kind, ids.Count);
 
-        // Planning reads only. It is sequential for deterministic preview ordering, it mutates nothing
-        // the workers race, and it writes nothing at all, so a chunk refused below leaves the database
-        // as it found it. One elevated span for the whole pass, not one per entity: the background
-        // principal is anonymous, and an unelevated read returns zero rows with no error.
+        // Sequential, so that numbers added to equal names are always given in the same order.
         var (planned, planSkipped) = await PlanChunkAsync(run, ids, lookups, runId, progress, ct);
 
         var (acting, contestedFiles) = await SelectUncontestedAsync(planned, runId, ct);
 
-        // Refused before touching disk, and before any batch is opened, so a refused chunk opens no
-        // journal batch. Same-volume moves are excluded from the projected bytes by the guard.
+        // Refused before anything is written, so a refused chunk leaves no batch and no folder row.
         var shortfall = FreeSpaceGuard.Shortfall(
             acting.Select(u => u.Move), run.Options.FreeSpaceHeadroomBytes, freeSpaceProbe);
         if (shortfall.Count > 0)
@@ -257,38 +206,25 @@ internal sealed partial class RenameRunner(
             return new ChunkOutcome(0, contestedFiles, 0, contestedFiles, planSkipped, detail);
         }
 
-        // Nothing acts, so open no batch: a run that renames nothing leaves no zero-file operation for
-        // the undo panel to describe.
+        // No batch for a chunk with nothing to rename, or the settings page would offer an empty undo.
         if (acting.Count == 0)
         {
             LogBatchDone(runId, 0, contestedFiles, 0);
             return new ChunkOutcome(0, contestedFiles, 0, contestedFiles, planSkipped, null);
         }
 
-        // Resolve or create every distinct destination folder once, single-threaded, after the refusals
-        // above: folder creation is persistent shared state, so it happens only for a chunk that will now
-        // run, and never inside the parallel execution below. Each worker reads its move's destination id
-        // from this map, so no two of them check-then-act on a shared Folder row. An in-place rename uses
-        // the source folder id and needs no entry.
+        // Created here and not in the workers, because two of them could create the same folder row at once.
         var folderIdByPath = await ResolveDestinationFoldersAsync(acting, ct);
 
-        // Exactly one batch, opened only once the chunk has acting work that fits.
         await journal.BeginBatchAsync(runId, run.OperationId, run.Kind, DateTime.UtcNow, ct);
 
-        // Marks the planning/execution boundary in the log: the percentage now advances per completed
-        // file, so a later stall is legible as "stuck partway through {Acting}", not as silence.
         LogPlanningDone(runId, acting.Count, ids.Count);
 
-        // The partitions carry the units themselves, so every unit is scheduled exactly once whatever
-        // its paths are.
         var partitions = FreeSpaceGuard.PartitionByPair(
             acting, u => (u.Move.OldFullPath, u.Move.NewFullPath));
 
-        // Serializes every concurrent progress report. The workers call Report from many threads at once,
-        // and nothing establishes that the host's sink is thread-safe - a host that appends to a list or
-        // writes a SignalR message without its own lock could corrupt state or interleave messages. The
-        // done counter advances under the same lock as its report: a count read outside it can reach the
-        // sink after a larger one and step the bar backward.
+        // Cove's progress sink is not known to be thread-safe. The counter is read under the same lock, so that a
+        // lower count never arrives after a higher one.
         var progressGate = new object();
 
         int totalRenamed = 0, totalSkipped = contestedFiles, totalFailed = 0;
@@ -297,28 +233,18 @@ internal sealed partial class RenameRunner(
 
         async ValueTask RunUnitAsync(BatchUnit unit, CancellationToken token)
         {
-            // Cross-volume only: re-check free space just before the copy, so a concurrent scanner that
-            // shrank the destination since planning skips this item gracefully rather than filling the
-            // disk. Same-volume moves consume ~no space and are excluded by the guard.
+            // Checked again just before the copy, because another program may have filled the drive since.
             var inFlight = FreeSpaceGuard.Shortfall([unit.Move], run.Options.FreeSpaceHeadroomBytes, freeSpaceProbe);
             if (inFlight.Count > 0)
             {
                 Interlocked.Increment(ref totalSkipped);
-                // A free-space refusal is neither a lock nor a collision, so it carries the dedicated
-                // SkipNoSpace status and log output attributes a disk-full skip correctly.
                 LogItemSkipped(runId, run.Kind, unit.EntityId, RenamerStatus.SkipNoSpace,
                     "skipped: destination volume dropped below free-space headroom in flight");
                 CompleteUnit();
                 return;
             }
 
-            // Own scope per worker, so own DbContext, port and executor. The shared journal is passed in
-            // and its writes are serialized. The executor classifies rather than throws, so a per-item
-            // fault is a skip or a failure recorded below and only a genuine cancellation propagates.
-            //
-            // The move is logged before it runs, at Debug: a cross-volume copy of a large file can take
-            // many seconds, and at that level the gap names its file. The cross-volume flag and the size
-            // come from the already-known move tuple, so this costs no extra IO.
+            // Logged before the move, because a large copy can take long and the log then shows which file it is.
             bool crossVolume = !VolumeClassifier.SameVolume(unit.Move.OldFullPath, unit.Move.NewFullPath);
             long sizeMb = unit.Move.SizeBytes / (1024 * 1024);
             int doneNow = Volatile.Read(ref done);
@@ -342,9 +268,6 @@ internal sealed partial class RenameRunner(
 
         void CompleteUnit()
         {
-            // Execution owns the second half of the chunk's bar: its own [0,1] completion fraction maps
-            // into [PlanningProgressShare, 1.0], so it picks up where planning left off. A message-less
-            // report keeps the host's own phase label.
             lock (progressGate)
             {
                 done++;
@@ -357,10 +280,7 @@ internal sealed partial class RenameRunner(
         {
             ct.ThrowIfCancellationRequested();
 
-            // The same-volume group is bounded by SameVolumeConcurrency, a pressure bound and not a space
-            // guard, since same-drive moves are instant metadata renames. A value <= 0 means unbounded and
-            // maps to Parallel's -1 sentinel. Each cross-volume (source,destination) pair is bounded by
-            // the configured per-pair concurrency.
+            // Parallel takes -1 for no limit.
             int sameVolumeDegree = run.Options.SameVolumeConcurrency > 0 ? run.Options.SameVolumeConcurrency : -1;
             int degree = pair == FreeSpaceGuard.SameVolumePair
                 ? sameVolumeDegree
@@ -389,10 +309,7 @@ internal sealed partial class RenameRunner(
             var port = services.GetRequiredService<IRenamerDataPort>();
             var planner = services.GetRequiredService<RenamerPlanner>();
 
-            // The chunk's entities in one bounded set of round-trips. The walk below still follows the
-            // caller's id order, so the units do not depend on what the database returned first. An id
-            // naming an entity the load did not return vanished between the id list and this read, and
-            // contributes nothing.
+            // In the caller's order, whatever order the database returns. An id with no item was deleted meanwhile.
             var loaded = await port.LoadEntitiesAsync(run.Kind, ids, ct);
             var byId = new Dictionary<int, RenamerEntity>(loaded.Count);
             foreach (var entity in loaded)
@@ -411,8 +328,6 @@ internal sealed partial class RenameRunner(
                 {
                     var plan = await planner.PlanLoadedEntity(entity, run.Options, lookups, ct, claimedTargets);
 
-                    // File sizes for the free-space sum live on the loaded entity's files, not on the
-                    // plan item, so they are read off the entity the plan was built from.
                     var sizeByFileId = entity.Files.ToDictionary(f => f.FileId, f => f.SizeBytes);
 
                     actingThisItem = AddActingUnits(plan, sizeByFileId, units, ref skipped);
@@ -428,7 +343,7 @@ internal sealed partial class RenameRunner(
         });
     }
 
-    // Returns how many of the plan's items act. An item that needs attention counts into skipped.
+    // Returns how many files will be renamed. A file that needs the user's attention adds to skipped.
     private static int AddActingUnits(
         RenamerPlan plan, Dictionary<int, long> sizeByFileId, List<BatchUnit> units, ref int skipped)
     {
@@ -447,8 +362,6 @@ internal sealed partial class RenameRunner(
 
             acting++;
             long size = sizeByFileId.GetValueOrDefault(item.FileId);
-            // Each worker is handed a single-file plan so the executor acts on exactly this
-            // file; the parent entity id rides the unit for logging.
             var unitPlan = new RenamerPlan(plan.EntityId, plan.Kind, [item]);
             units.Add(new BatchUnit(plan.EntityId, unitPlan,
                 (item.OldFullPath, item.NewFullPath, size)));
@@ -460,22 +373,14 @@ internal sealed partial class RenameRunner(
     private async Task<(List<BatchUnit> Acting, int ContestedFiles)> SelectUncontestedAsync(
         List<BatchUnit> planned, string runId, CancellationToken ct)
     {
-        // One acting unit per source file. Naming the same entity twice in one request plans its files
-        // twice, and both units are then the same work, so the file is scheduled once.
-        //
-        // Grouped by the slice's file-identity rule, which ignores case on Windows and macOS. On a
-        // volume formatted case-sensitive there, two rows differing only in case are two files and both
-        // are refused: the refusal is recoverable by hand, while renaming one row's file out from under
-        // another's is not.
+        // One unit per file, because a request can name the same item twice. On a case-sensitive volume in
+        // Windows or macOS this can refuse two files that differ only by case, which is safe.
         var bySourcePath = planned
             .GroupBy(u => PathOps.NormalizeSlash(u.Move.OldFullPath), PathOps.PathComparer)
             .ToList();
 
-        // Two different file rows naming one source path is database state a rename cannot arbitrate:
-        // acting on either moves the file the other row also claims. Every row of such a group is
-        // refused and named in the log, so the anomaly is reported rather than half-applied. The
-        // database answers this, because the twin row can sit in another chunk or under another kind,
-        // where a grouping over what was just planned cannot see it.
+        // Two rows can name one file, and renaming for one of them takes it away from the other, so neither is
+        // renamed. The database is asked, because the other row may be in another chunk or kind.
         IReadOnlyDictionary<string, int> claimsByPath = new Dictionary<string, int>();
         if (bySourcePath.Count > 0)
         {
@@ -525,15 +430,12 @@ internal sealed partial class RenameRunner(
         return folderIdByPath;
     }
 
-    // The refusal has to reach the job's own message: its files rename nothing and produce no per-item
-    // result, so a log line is the only other place it appears.
+    // Goes into the job's message, because these files appear nowhere else but the log.
     private static string RefusedNote(int contestedFiles) =>
         contestedFiles > 0
             ? $" {contestedFiles} file(s) refused: more than one record names the same file."
             : "";
 
-    // Logs one entity's per-file outcomes with their paths, so a maintainer can audit what moved and
-    // revert from the log.
     private void LogBatchItem(string runId, RenamerFileKind kind, int entityId, RenamerExecutor.RenamerRunResult result)
     {
         foreach (var r in result.Renamed)
@@ -573,8 +475,6 @@ internal sealed partial class RenameRunner(
     private partial void LogItemSkipped(
         string runId, RenamerFileKind kind, int entityId, RenamerStatus status, string reason);
 
-    // A renamed item can carry a warning for work that failed after the save committed: an unwritten
-    // undo row, an unpublished event, a source folder left behind.
     [LoggerMessage(
         EventId = 1014, Level = LogLevel.Warning,
         Message = "[Renamer] batch {RunId}: {Kind} id={EntityId} renamed WITH a warning: {Reason}")]
@@ -606,16 +506,12 @@ internal sealed partial class RenameRunner(
         Message = "[Renamer] batch {RunId}: planning complete: {Acting} file(s) will act across {Planned} item(s)")]
     private partial void LogPlanningDone(string runId, int acting, int planned);
 
-    // The one trace of a refused source-path claim: the rename cannot tell which of the rows owns the
-    // file, so it moves none of them and names the path a maintainer has to reconcile.
     [LoggerMessage(
         EventId = 1009, Level = LogLevel.Warning,
         Message = "[Renamer] batch {RunId}: {Claims} file rows name the source path '{Path}', so none of them renamed")]
     private partial void LogContestedSourcePath(string runId, string path, int claims);
 
-    // Logged before a move runs: a cross-volume move is a full copy, verify and delete that can take
-    // many seconds for a large file, while a same-volume rename is near-instant. At Debug, so a
-    // rename writes one line per file at Cove's default level.
+    // Debug, so that a rename writes one line per file at Cove's default level.
     [LoggerMessage(
         EventId = 1008, Level = LogLevel.Debug,
         Message = "[Renamer] batch {RunId}: {Done}/{Total} starting {Kind} id={EntityId} (crossVolume={CrossVolume}, {SizeMb} MB) '{Old}'")]

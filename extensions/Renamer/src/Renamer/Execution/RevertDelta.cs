@@ -3,33 +3,18 @@ using System.Text;
 
 namespace Renamer.Execution;
 
-// One sidecar file that rode along with a renamed file, recorded in the forward direction. Both paths
-// are absolute and forward-slash.
+// Both paths are absolute with forward slashes, in the direction of the rename.
 public sealed record RevertSidecarDelta(string FromPath, string ToPath);
 
-// One database-tracked caption whose stored filename the forward rename rewrote. OriginalFilename is
-// the value an undo writes back.
 public sealed record RevertCaptionDelta(int CaptionId, string OriginalFilename);
 
-// Everything that rode along with one renamed file: the sidecar moves that happened on disk, in the
-// order the mover made them, and the caption filenames the save rewrote.
+// What moved along with one file. An undo replays this and never works it out from the file names, because
+// a caption's new name cannot be turned back into its old one.
 //
-// Undo replays this payload reversed and derives nothing from the old and new stems. The caption
-// retarget is not invertible, since a caption that does not start with the old stem is left alone, and
-// the forward path applies a caption rename only for a sidecar whose file really moved on disk.
-//
-// The serialized form is what the journal row's sidecar column holds. Records are separated by LF and
-// fields by a pipe, in two shapes: s|fromPath|toPath for a sidecar move and c|captionId|originalFilename
-// for a caption. An empty delta serializes to the empty string, the column's default.
-//
-// Every field is escaped on write, backslash first: backslash doubles, a pipe becomes \p, LF becomes
-// \n and CR becomes \r. Reading applies the inverse. A path may legally contain any of those
-// characters on the platforms Cove runs, so an unescaped separator would split one path into two
-// fields. An unrecognised escape yields the escaped character itself and a trailing lone backslash is
-// dropped, so a value written by a future variant of this format degrades instead of throwing.
-//
-// A record with an unknown tag, too few fields or a non-integer caption id is dropped and never thrown
-// on. A row whose delta cannot be read in full must still restore the media file it names.
+// Stored as one record per line: s|fromPath|toPath for a sidecar and c|captionId|originalFilename for a
+// caption. Existing installs hold this format. A path can contain a pipe, a line break or a backslash, so
+// those are escaped. A record that cannot be read is dropped and never thrown on, because the media file
+// must still come back.
 public sealed record RevertDelta(
     IReadOnlyList<RevertSidecarDelta> Sidecars,
     IReadOnlyList<RevertCaptionDelta> Captions)
@@ -71,10 +56,7 @@ public sealed record RevertDelta(
         return sb.ToString();
     }
 
-    // Reads a stored delta, dropping whatever it cannot understand. A null or empty input means nothing
-    // rode along. The out value is always assigned and usable whatever the return says, so a caller
-    // that only wants to replay what is there can ignore the bool; the bool says whether the row
-    // carried anything at all.
+    // The out value is always usable. False only means there was nothing in it.
     public static bool TryParse(string? serialized, out RevertDelta delta)
     {
         delta = Empty;
@@ -170,7 +152,6 @@ public sealed record RevertDelta(
 
             if (i + 1 >= value.Length)
             {
-                // A trailing lone escape names no character. Dropping it keeps the rest readable.
                 break;
             }
 

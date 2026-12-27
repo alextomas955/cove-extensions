@@ -1,11 +1,4 @@
-// Generates each catalog entry's UI wire types from the OpenAPI document its backend emits.
-//
-// Catalog-driven with no extension named here: an entry with a UI is generated from, one without is
-// not. The document sits at a fixed place inside the extension, so only the extension's
-// own directory has to be declared.
-//
-// The output is gitignored - it is a deterministic function of a committed document - which makes
-// this run a prerequisite of every job that builds the UI TypeScript program.
+// Generates each UI's types and client from the extension's wire/openapi.json. The output is not committed.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -13,33 +6,21 @@ import { readCatalog } from "./repo-files.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
 
-// Types, the fetch client, one function per operation, and the TanStack Query helpers over them.
-// Everything the UI needs to reach a route comes from the document: the path, the method, the
-// request body, the response, the error, and the query key.
-//
-// The client plugin takes a runtime config module from the consuming UI. That module is what binds
-// the host's authenticated `extensionFetch` in, so nothing generated here ever calls `fetch`
-// directly, where a request would carry no credential and answer 401.
+// Binds Cove's `extensionFetch` into the client. With the global `fetch` a request has no token and gets a
+// 401.
 const CLIENT_CONFIG_SUBPATH = "src/common/lib/wireClient.ts";
 
 const generatorPlugins = (clientConfigPath) => [
   "@hey-api/typescript",
   { name: "@hey-api/client-fetch", runtimeConfigPath: clientConfigPath },
   "@hey-api/sdk",
-  // exportFromIndex, so the query helpers leave through the same barrel as the types and the
-  // operations. Without it the generator's own file name is the import path, and
-  // `wire/@tanstack/react-query.gen` reads like the npm package next to it in the same file.
+  // Through the same index as the operations. Without it the import path looks like the npm package.
   { name: "@tanstack/react-query", exportFromIndex: true },
 ];
 
-// Repo-relative and POSIX-spelled: path.join normalizes the separator, and the same string spells
-// the message a reader has to match against the catalog.
-//
-// A directory, not a file: the generator owns everything inside it and empties it on every run.
+// The generator empties this folder on every run.
 const OUTPUT_SUBPATH = "src/wire";
-// Written by the generator; named here so a run that produced none of them fails by name rather
-// than as an unresolved import several steps later. The query helpers are included because a
-// consuming hook imports them: a plugin that silently emitted nothing would otherwise exit 0.
+// Checked after a run, because a plugin that writes nothing still exits 0.
 const REQUIRED_OUTPUT = [
   "types.gen.ts",
   "sdk.gen.ts",
@@ -49,15 +30,8 @@ const REQUIRED_OUTPUT = [
 const DOCUMENT_SUBPATH = "wire/openapi.json";
 
 /**
- * The real document-to-types step.
- *
- * The package is imported lazily so this module stays loadable where it is absent: the tooling test
- * injects a fake in its place, and the catalog-validation job installs nothing yet runs every
- * scripts/*.test.mjs.
- *
- * The generator writes a directory it owns, and names the file inside it for itself. The output is
- * renamed to one module at a fixed path, so no call site imports a name the generator chose and
- * swapping generators again stays a change to this function.
+ * Loaded here and not at the top, because the tests run where the package is not installed. The output is
+ * renamed, so no import holds a name the generator chose.
  */
 async function generateWithHeyApi({ documentPath, outputPath, plugins }) {
   const { createClient } = await import("@hey-api/openapi-ts");
@@ -69,7 +43,6 @@ async function generateWithHeyApi({ documentPath, outputPath, plugins }) {
     logs: { level: "silent" },
   });
 
-  // The emit reports success for a run that wrote nothing a call site can import.
   for (const required of REQUIRED_OUTPUT) {
     if (!fs.existsSync(path.join(outputPath, required))) {
       throw new Error(`the generator wrote no ${required} in ${outputPath}`);
@@ -78,14 +51,11 @@ async function generateWithHeyApi({ documentPath, outputPath, plugins }) {
 }
 
 /**
- * Generates the wire types for every catalog entry that has a UI.
- *
  * @param {object} opts
- * @param {string} [opts.root] - the repo root holding `extensions/catalog.json`.
- * @param {string|null} [opts.extension] - restrict to one entry by `id` or `name`.
+ * @param {string} [opts.root] - the repo root.
+ * @param {string|null} [opts.extension] - one entry, by `id` or `name`.
  * @param {(step: {documentPath: string, outputPath: string, plugins: string[], entry: object}) => Promise<void>} [opts.generate]
- *        the document-to-types step; injected by the tooling test so the catalog logic is covered
- *        without the generator package.
+ *        replaced by the tests, which run without the generator.
  * @param {(line: string) => void} [opts.log]
  * @returns {Promise<{ ok: boolean, failures: string[], generated: Array<{id: string, documentPath: string, outputPath: string}>, examined: number }>}
  */
@@ -117,8 +87,7 @@ export async function generateWireTypes({
     const documentPath = path.join(absoluteRoot, entry.path, DOCUMENT_SUBPATH);
     const outputPath = path.join(absoluteRoot, entry.uiPath, OUTPUT_SUBPATH);
 
-    // A hard failure, never a skip: declaring a UI is what makes the extension import a generated
-    // module, so a run that generated nothing leaves the next step failing with no cause attached.
+    // Not skipped, because the UI imports what this would generate.
     if (!fs.existsSync(documentPath)) {
       failures.push(
         `MISSING: ${entry.id} has a UI, so ${entry.path}/${DOCUMENT_SUBPATH} must exist; it does not.`,
@@ -126,7 +95,6 @@ export async function generateWireTypes({
       continue;
     }
 
-    // Resolved against this entry's own UI, so the generated client binds that bundle's host fetch.
     const clientConfigPath = path.join(absoluteRoot, entry.uiPath, CLIENT_CONFIG_SUBPATH);
     if (!fs.existsSync(clientConfigPath)) {
       failures.push(
@@ -138,8 +106,8 @@ export async function generateWireTypes({
     await generate({
       documentPath,
       outputPath,
-      // Without the extension: the generator echoes this path into the import it writes, and a
-      // generated `.ts` import would need allowImportingTsExtensions turned on for the whole bundle.
+      // Without the extension, because the generator copies this path into an import, and an import of a `.ts`
+      // file needs allowImportingTsExtensions.
       plugins: generatorPlugins(clientConfigPath.replace(/\.ts$/, "")),
       entry,
     });
@@ -147,8 +115,6 @@ export async function generateWireTypes({
     generated.push({ id: entry.id, documentPath, outputPath });
   }
 
-  // Reports what it examined, not only what it did: a run that inspected zero input and exited 0
-  // otherwise reads like a run that generated everything asked of it.
   log(
     `Examined ${selected.length} catalog entr${selected.length === 1 ? "y" : "ies"}; ` +
       (withUi.length === 0

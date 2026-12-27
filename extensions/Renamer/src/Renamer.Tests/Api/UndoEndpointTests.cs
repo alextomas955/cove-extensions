@@ -6,16 +6,13 @@ using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
-// The /undo and /last-batch handlers on a real SQLite database and a real temp directory. Each test
-// performs a real rename through RunRenamerBatchAsync first, so the journal table holds a genuine batch.
 public sealed class UndoEndpointTests
 {
     private static readonly RenamerOptions TitleOptions = new() { FilenameTemplate = "$title" };
-
 
 
 
@@ -25,8 +22,7 @@ public sealed class UndoEndpointTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        // Offset the Video id sequence so videoId != fileId - the published undo event must carry
-        // the entity id from the log row, never the file id.
+        // Keeps the video id apart from the file id. The undo event must carry the video id.
         db.Set<Video>().Add(new Video { Title = "decoy", Organized = true });
         await db.SaveChangesAsync();
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw clip.mkv", "My Film");
@@ -42,7 +38,7 @@ public sealed class UndoEndpointTests
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
         Assert.True(File.Exists(newFull));
         Assert.False(File.Exists(oldFull));
-        bus.Published.Clear(); // drop the forward event; we assert only the undo event below.
+        bus.Published.Clear();
 
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
         var result = await ext.UndoAsync(principal, new RecordingAuthorizationService(), default);
@@ -84,7 +80,6 @@ public sealed class UndoEndpointTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        // Offset the Image id sequence so imageId != fileId.
         db.Set<Image>().Add(new Image { Title = "decoy", Organized = true });
         await db.SaveChangesAsync();
         var (_, imageId, fileId) = await ExecutorTestSeed.SeedImageAsync(
@@ -102,8 +97,6 @@ public sealed class UndoEndpointTests
         Assert.True(File.Exists(newFull));
         bus.Published.Clear();
 
-        // The batch header carries the kind, so the image permissions alone admit undoing an image batch.
-        // The refusal side is UndoOperationTests' missing-kind case.
         var result = await ext.UndoAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.ImagesRead, Permissions.ImagesWrite),
             new RecordingAuthorizationService(), default);
@@ -154,9 +147,7 @@ public sealed class UndoEndpointTests
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
         Assert.True(File.Exists(newFull));
 
-        // The state a library nobody renames for longer than the window is in. Back-dating the row
-        // is the arrangement rather than a clock the handler reads, because the handler reads
-        // DateTime.UtcNow and the batch's own timestamp is the only other side of that comparison.
+        // Back-dated, because the handler reads the real clock.
         var batch = await db.Set<RevertBatchEntity>().SingleAsync();
         batch.OpenedAtUtcTicks =
             (DateTime.UtcNow - CoveRevertJournal.RetentionWindow - TimeSpan.FromMinutes(1)).Ticks;
@@ -170,8 +161,6 @@ public sealed class UndoEndpointTests
         var undo = ValueOf<UndoResult>(result);
         Assert.Equal(0, undo.Undone);
 
-        // The claim is about the disk and the DB, not only about the reported count: a restore that
-        // ran and then reported nothing would satisfy the count alone.
         Assert.True(File.Exists(newFull), "the expired batch was replayed and moved the file back");
         Assert.False(File.Exists(oldFull));
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
@@ -189,15 +178,13 @@ public sealed class UndoEndpointTests
 
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, TitleOptions, new CapturingEventBus());
 
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-
-        var empty = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var empty = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.False(empty.HasBatch);
         Assert.Equal(0, empty.Count);
 
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(summary.HasBatch);
         Assert.Equal(1, summary.Count);
         Assert.False(summary.Consumed);
@@ -206,15 +193,12 @@ public sealed class UndoEndpointTests
         await ext.UndoAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
             new RecordingAuthorizationService(), default);
-        var consumed = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var consumed = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(consumed.HasBatch);
         Assert.True(consumed.Consumed);
     }
 
-    // The moment the panel prints is the moment the purge acts on, checked against the purge itself
-    // rather than against a copy of the window. A second declaration of that window - in the panel,
-    // or in a test asserting a literal - would pass while disagreeing with the sweep that deletes
-    // rows.
+    // Checked against the purge itself. A copy of the window here could disagree with it.
     [Fact]
     public async Task LastBatch_AdvertisesTheExpiryThePurgeActuallyEnforces()
     {
@@ -225,31 +209,26 @@ public sealed class UndoEndpointTests
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, TitleOptions, new CapturingEventBus());
-        var read = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
+        var summary = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default));
         Assert.True(summary.ExpiresAtUtcTicks > summary.WrittenAtUtcTicks);
 
         var expiresAt = new DateTime(summary.ExpiresAtUtcTicks, DateTimeKind.Utc);
 
-        // At the advertised moment the batch is still there: the sweep drops what opened strictly
-        // before the cutoff, so the panel withholding the button here is early rather than wrong.
+        // The purge deletes only what opened before the cutoff, so at that moment the batch is still there.
         await new CoveRevertJournal(db).PurgeExpiredAsync(expiresAt);
-        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default)).HasBatch);
+        Assert.True(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default)).HasBatch);
 
         await new CoveRevertJournal(db).PurgeExpiredAsync(expiresAt.AddTicks(1));
-        Assert.False(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default)).HasBatch);
+        Assert.False(ValueOf<LastBatchSummary>(await ext.LastBatchAsync(default)).HasBatch);
     }
 
     [Fact]
     public async Task Undo_OfATextBatch_IsAllowedForACallerHoldingOnlyTheTextPermissions()
     {
-        // The coarse gate that runs before the journal is read admits a caller holding any renamer
-        // write permission. It has to be read off the same array every other path reads, because a
-        // caller whose only kind is text holds none of the other three: a second copy of that list
-        // refuses them here while the rename that made the batch was allowed.
+        // A caller whose only kind is text. The check before the journal is read must know every kind.
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');

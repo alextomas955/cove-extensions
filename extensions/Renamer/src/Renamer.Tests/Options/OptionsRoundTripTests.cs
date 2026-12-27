@@ -6,9 +6,7 @@ namespace Renamer.Tests.Options;
 
 public sealed class OptionsRoundTripTests
 {
-    // A settings PUT body: the panel sends the wire spelling, camelCase names and camelCase enum values,
-    // and the endpoint binds it with the persisted blob's serializer settings. The PascalCase names mixed
-    // in are the persisted spelling, which binds the same way.
+    // The panel sends camelCase. The PascalCase names mixed in are the stored spelling.
     private const string PanelJson =
         """
         {
@@ -68,7 +66,6 @@ public sealed class OptionsRoundTripTests
         var loaded = JsonSerializer.Deserialize<RenamerOptions>(PanelJson, RenamerOptions.JsonOptions);
 
         Assert.NotNull(loaded);
-        // Compared as the persisted document, which covers every panel field (mixed casing) that bound.
         Assert.Equal(OptionsJson.Canonical(ExpectedFromPanel()), OptionsJson.Canonical(loaded));
     }
 }

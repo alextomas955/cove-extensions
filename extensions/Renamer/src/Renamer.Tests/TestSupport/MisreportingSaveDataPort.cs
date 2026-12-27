@@ -4,9 +4,7 @@ using Renamer.Planner;
 
 namespace Renamer.Tests.TestSupport;
 
-// Commits the save for real and then reports a path the file is not at, which is what trips the
-// post-save assertion. Only the first save misreports, so the restore that follows reports truthfully
-// and the row's final location is its own.
+// Commits the first save and reports a path the file is not at. Later saves report the truth.
 internal sealed class MisreportingSaveDataPort(DbContext db) : CoveRenamerDataPort(db)
 {
     private int _saves;

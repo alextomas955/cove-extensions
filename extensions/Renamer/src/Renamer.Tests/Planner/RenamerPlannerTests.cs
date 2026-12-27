@@ -38,7 +38,6 @@ public sealed class RenamerPlannerTests
     public async Task RenderedEqualsCurrent_IsNoOp_ZeroMutation()
     {
         var port = new FakeRenamerDataPort();
-        // "$title" over Title="raw" renders the file's current basename.
         port.SeedEntity(VideoEntity("raw", VideoFile(1, "raw.mkv")));
         var planner = new RenamerPlanner(port);
 
@@ -50,8 +49,7 @@ public sealed class RenamerPlannerTests
     [Fact]
     public async Task TraversalFolderTemplate_NeutralizedByEngine_ConfinedUnderRoot()
     {
-        // The engine strips the dots from each segment, so "../../escape" renders to the benign
-        // subfolder "escape", which the confinement gate then accepts as a move under the root.
+        // The engine strips the dots, so this renders to the folder "escape".
         var port = new FakeRenamerDataPort();
         port.SeedLibraryPaths("media/videos");
         port.SeedEntity(VideoEntity("My Film", VideoFile(1, "raw.mkv")));
@@ -68,7 +66,6 @@ public sealed class RenamerPlannerTests
     [Fact]
     public async Task ConfinementRejection_WiredIntoPlanner_IsSkipped_ZeroMutation()
     {
-        // The FullPathMax re-check measures the absolute path, which the engine never does.
         var port = new FakeRenamerDataPort();
         port.SeedEntity(VideoEntity(new string('A', 300), VideoFile(1, "raw.mkv")));
         var planner = new RenamerPlanner(port);
@@ -118,7 +115,7 @@ public sealed class RenamerPlannerTests
     public async Task PlanLoadedEntity_PerformsZeroLoads()
     {
         var entity = VideoEntity("My Film", VideoFile(1, "raw.mkv"));
-        var port = new FakeRenamerDataPort();  // NOT seeded - proves no load is attempted
+        var port = new FakeRenamerDataPort(); // not seeded, so a load would find nothing
         var planner = new RenamerPlanner(port);
 
         var plan = await planner.PlanLoadedEntity(entity, new RenamerOptions { FilenameTemplate = "$title" }, EmptyLookups, default);

@@ -1,6 +1,4 @@
-// Drives the real check-host-imports.mjs as a child process against a fixture repository and a
-// fixture Cove checkout. The script resolves the repository from its own location, so each fixture
-// gets a copy of it under its own `scripts/`.
+// The script finds the repo from its own location, so each fixture has a copy of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -16,12 +14,7 @@ function write(root, relative, content) {
   fs.writeFileSync(path.join(root, relative), content);
 }
 
-/**
- * A parent directory holding `repo/` and, unless `hostExports` is null, `cove/` with one shim per
- * checked package exporting those names. The repository sits one level down so its `../cove` default
- * lands inside the fixture. The script requires every shim it checks, so both are written unless the
- * caller is testing a missing one.
- */
+/** `repo/` with `cove/` beside it, which is where the script looks by default. */
 function fixture({
   source,
   hostExports = { "lucide-react": ["Check", "Plus"], "react-query": ["useQuery"] },

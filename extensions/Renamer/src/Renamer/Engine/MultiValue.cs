@@ -2,13 +2,10 @@ using Renamer.Options;
 
 namespace Renamer.Engine;
 
-// Resolves the $performers and $tags lists into one joined string under the field's
-// MultiValueOptions. The order is whitelist, blacklist, sort, max count, then join with the
-// configured separator.
 public static class MultiValue
 {
-    // Values carrying no entity identity, as the fixed preview samples do: sort, then max, then join.
-    // The whitelist and blacklist match on ids, so they cannot apply here.
+    // For values without ids, such as the preview samples. The whitelist and blacklist need ids, so they do
+    // not apply.
     public static string Resolve(IReadOnlyList<string> values, MultiValueOptions m)
     {
         IEnumerable<string> seq = values;
@@ -21,8 +18,6 @@ public static class MultiValue
         return string.Join(m.Separator, Capped(seq, m));
     }
 
-    // The whitelist and blacklist match on each tag's stable id, and the surviving tags render their
-    // current names. Sorting is by name, which is what the token renders.
     public static string Resolve(IReadOnlyList<(int Id, string Name)> tags, MultiValueOptions m)
     {
         var seq = Filtered(tags, t => t.Id, m);
@@ -35,14 +30,12 @@ public static class MultiValue
         return string.Join(m.Separator, Capped(seq, m).Select(t => t.Name));
     }
 
-    // Performer records also carry an id and a gender. The order is whitelist, blacklist by id,
-    // gender-ignore, sort, gender-order, max count, then join of the names. Gender-ignore and
-    // gender-order run before the max count, so they change which performers survive the limit.
+    // The gender steps run before the max count, so they decide which performers survive the limit.
     public static string Resolve(IReadOnlyList<RenamerPerformer> performers, MultiValueOptions m)
     {
         var seq = Filtered(performers, p => p.Id, m);
 
-        // A performer with no gender set is kept.
+        // A performer with no gender is kept.
         if (m.IgnoreGenders.Count > 0)
         {
             seq = seq.Where(p => p.Gender is null
@@ -56,7 +49,7 @@ public static class MultiValue
             _ => seq,
         };
 
-        // A stable ordering layered over the chosen sort, so performers of the same gender keep it.
+        // A stable sort, so performers of one gender keep the order above.
         if (m.GenderOrder.Count > 0)
         {
             seq = seq.OrderBy(p => GenderRank(p.Gender, m.GenderOrder));
@@ -75,8 +68,6 @@ public static class MultiValue
         return m.BlacklistIds.Count > 0 ? values.Where(v => !m.BlacklistIds.Contains(id(v))) : values;
     }
 
-    // Over the max count, KeepFirst keeps the first N and DropAll empties the field, which makes the
-    // token empty and so collapses any {} group around it.
     private static List<T> Capped<T>(IEnumerable<T> values, MultiValueOptions m)
     {
         var list = values.ToList();
@@ -88,7 +79,6 @@ public static class MultiValue
         return m.OnOverflow == OverflowPolicy.KeepFirst ? list.Take(m.MaxCount).ToList() : [];
     }
 
-    // A gender absent from the list, null included, ranks after every listed gender.
     private static int GenderRank(string? gender, List<string> order)
     {
         if (gender is null)

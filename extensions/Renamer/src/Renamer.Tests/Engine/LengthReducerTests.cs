@@ -5,14 +5,11 @@ namespace Renamer.Tests.Engine;
 
 public class LengthReducerTests
 {
-    // A filename template referencing many tokens, including the multi-value $performers/$tags
-    // fields and every default drop-order field.
     private const string FilenameTemplate =
         "$studio - $studioCode - $title - $performers " +
         "[$resolution $videoCodec $audioCodec $frameRate] {$tags} ($date)";
 
-    // A deliberately long title, so that even after every drop-order field is removed the title
-    // alone still exceeds the 255-char filename cap and forces the hard-truncate last resort.
+    // Still over 255 characters after every field in DropOrder is gone.
     private const string LongTitle =
         "The Exceedingly Verbose And Deliberately Overlong Documentary Title That Keeps " +
         "Going Well Past Any Reasonable Filesystem Component Length Limit In Order To " +
@@ -108,7 +105,6 @@ public class LengthReducerTests
 
         var (r, dropped) = TemplateEngine.RenderWithDropped(Tokens, FixtureMulti, options);
 
-        // The fixture exhausts every drop-order field, so the reducer reports the full DropOrder in order.
         Assert.Equal(options.DropOrder, dropped);
         foreach (var field in new[] { "studio", "studioCode", "resolution", "videoCodec", "audioCodec", "frameRate", "date" })
         {
@@ -118,8 +114,6 @@ public class LengthReducerTests
         Assert.All(Performers, p => Assert.DoesNotContain(p, r.Filename));
         Assert.All(Tags, t => Assert.DoesNotContain(t, r.Filename));
 
-        // The bare title still overruns, so the hard truncate cuts the name to exactly the filename
-        // budget: FilenameMax less the extension, which is tighter than the full-path budget here.
         Assert.Equal(".mkv", r.Ext);
         Assert.Equal(251, r.Filename.Length);
         Assert.Contains(LongTitle[..100], r.Filename);
@@ -129,7 +123,6 @@ public class LengthReducerTests
     [Fact]
     public void Fit_ShortNameDeepFolder_DropsTheFolderFieldAndKeepsTheName()
     {
-        // The folder alone overruns the full-path cap, and studio is a drop-order field.
         var tokens = new Dictionary<string, string>
         {
             ["title"] = "Short",
@@ -147,13 +140,13 @@ public class LengthReducerTests
         Assert.Equal("Short", r.Filename);
     }
 
-    // "a" ×9, then U+1F600 (a surrogate pair, code units 9 and 10), then filler to force a truncate.
+    // The surrogate pair is at code units 9 and 10.
     private static readonly string PairAtNine = new string('a', 9) + "\U0001F600" + new string('b', 40);
 
     [Fact]
     public void Fit_BudgetLandsInsideASurrogatePair_TruncatesOneUnitShorter()
     {
-        var o = new RenamerOptions { FilenameMax = 14, FullPathMax = 1000 }; // budget 14 - 4 = 10
+        var o = new RenamerOptions { FilenameMax = 14, FullPathMax = 1000 }; // 14 - 4 for the extension = 10
 
         var r = LengthReducer.Fit("", PairAtNine, ".mp4", o, _ => ("", PairAtNine)).result;
 
@@ -164,9 +157,8 @@ public class LengthReducerTests
     [Fact]
     public void Fit_BudgetLandsAfterASurrogatePair_KeepsTheWholePair()
     {
-        // The control: a budget ending on the low half is already a character boundary and must not
-        // lose a unit, so the shortening is keyed on the pair and not applied to every truncate.
-        var o = new RenamerOptions { FilenameMax = 15, FullPathMax = 1000 }; // budget 15 - 4 = 11
+        // This budget already ends between two characters, so nothing more may be cut.
+        var o = new RenamerOptions { FilenameMax = 15, FullPathMax = 1000 }; // 15 - 4 for the extension = 11
 
         var r = LengthReducer.Fit("", PairAtNine, ".mp4", o, _ => ("", PairAtNine)).result;
 

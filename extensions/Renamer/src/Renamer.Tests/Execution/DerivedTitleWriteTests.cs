@@ -30,8 +30,7 @@ public sealed class DerivedTitleWriteTests
                 titledFileId, "two renamed.bin", null, null,
                 new RenamerEntityTitleWrite(kind, titledId, "two")));
 
-        // The rename half of both mutations committed, so the refusal below is the title check and
-        // not a save that never happened.
+        // Both renames were saved, so only the check of the title refused.
         var (titlelessBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, titlelessFileId);
         var (titledBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, titledFileId);
         Assert.Equal("one renamed.bin", titlelessBasename);
@@ -48,8 +47,7 @@ public sealed class DerivedTitleWriteTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
 
-        // No stored width, which is what Cove holds for a file it never probed. The
-        // $resolution label needs both dimensions, so the rendered name carries none.
+        // No width, as Cove holds it for a file it did not probe, so $resolution is empty.
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
             db, folderPath, "raw clip.mkv", title: null!,
             date: new DateOnly(2021, 3, 14), height: 2160);
@@ -86,8 +84,6 @@ public sealed class DerivedTitleWriteTests
         Assert.Equal("raw clip.mkv", restoredBasename);
         Assert.Equal("raw clip", await ExecutorTestSeed.ReadVideoTitleAsync(db, videoId));
 
-        // The stored title decides the next name, so it is the same name rather than one derived
-        // from the restored filename.
         var again = Assert.Single(
             (await planner.PlanAsync(RenamerFileKind.Video, videoId, options, default)).Items);
         Assert.Equal("2021-03-14 - raw clip.mkv", again.NewBasename);

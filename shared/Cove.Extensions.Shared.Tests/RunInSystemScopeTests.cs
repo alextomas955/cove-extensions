@@ -4,12 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Cove.Extensions.Shared.Tests;
 
-// The scope-creating half of RunAsSystem, which a detached body uses because it has no scope of its
-// own. RunAsSystemContractTests covers the elevation span itself; what is only true here is that the
-// body receives the new scope's services, and that the scope outlives the restore and no longer.
 public sealed class RunInSystemScopeTests
 {
-    // One accessor for the whole provider, so a body can observe the elevation from outside its scope.
     private static ServiceProvider ProviderWith(ICurrentPrincipalAccessor accessor) =>
         new ServiceCollection()
             .AddSingleton(accessor)
@@ -47,8 +43,6 @@ public sealed class RunInSystemScopeTests
         Assert.Equal(5, returned);
         Assert.NotNull(handed);
 
-        // The body's own scope, not the root provider: resolving a scoped service off the root throws,
-        // so a caller handed the root would fail at the first scoped resolve rather than here.
         Assert.NotSame(provider, handed);
         Assert.Same(caller, accessor.Current);
     }
@@ -89,8 +83,6 @@ public sealed class RunInSystemScopeTests
                 return Task.CompletedTask;
             });
 
-        // Stated on the member: anything resolved from the scope, a DbContext included, must not
-        // outlive the returned task.
         Assert.NotNull(resolved);
         Assert.True(resolved!.Disposed);
     }

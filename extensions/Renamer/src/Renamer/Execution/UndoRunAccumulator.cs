@@ -2,16 +2,11 @@ using Renamer.Contracts;
 
 namespace Renamer.Execution;
 
-// Folds one page of an undo run at a time into the totals and the bounded samples UndoResult carries,
-// so a whole-library undo's response is bounded by MaxSampleEntries and not by the batch.
-//
-// The handler reads a batch a page at a time. Accumulating those page results verbatim would rebuild
-// the library-sized value the paging removed.
+// Adds up the pages of an undo. Only a sample of the entries is kept, so the answer does not grow with the
+// number of files.
 public sealed class UndoRunAccumulator
 {
-    // How many entries of each problem bucket the response describes. A cap on the description and not
-    // on the work: nothing here is consulted by a restore or a retirement, so an undo of any size
-    // restores and retires every row it reaches, and the totals beside each sample state what happened.
+    // Limits what the answer describes, not what an undo restores.
     public const int MaxSampleEntries = 20;
 
     private readonly List<UndoEntryError> _failedSample = [];
@@ -23,8 +18,6 @@ public sealed class UndoRunAccumulator
     private int _skippedCount;
     private int _warningCount;
 
-    // Every bucket's total moves by the whole page, while a sample grows only while it is under the
-    // cap, so the entries it keeps are the ones the run hit first.
     public void Add(UndoReplayer.UndoRunResult run)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -53,8 +46,6 @@ public sealed class UndoRunAccumulator
         _warningCount,
         [.. _warningSample]);
 
-    // The row identity (RunId, Seq) the replayer reports beside each stop does not travel: the endpoint
-    // retires rows from the replayer's own records, and a caller cannot address a journal sequence.
     private static void SampleStops(
         List<UndoEntryError> sample, IReadOnlyList<UndoReplayer.UndoFailure> stopped)
     {

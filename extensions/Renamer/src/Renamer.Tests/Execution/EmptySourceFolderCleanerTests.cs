@@ -23,7 +23,7 @@ public sealed class EmptySourceFolderCleanerTests
         var (removed, warning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(src.Replace('\\', '/'), []);
 
         Assert.False(removed);
-        Assert.Null(warning); // a non-empty dir is the expected common case, not an error
+        Assert.Null(warning); // not an error
         Assert.True(Directory.Exists(src), "a dir still holding any file must survive");
         Assert.True(File.Exists(Path.Combine(src, "untracked.txt")), "the untracked file must be untouched");
     }
@@ -70,7 +70,7 @@ public sealed class EmptySourceFolderCleanerTests
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Windows grants symlink creation only to an elevated or developer-mode account.
+            // Windows lets only an elevated or developer-mode account create one.
             Assert.Skip($"cannot create a directory symlink here: {ex.Message}");
         }
 
@@ -85,9 +85,7 @@ public sealed class EmptySourceFolderCleanerTests
     [Fact]
     public void AnEmptyDriveRoot_IsNeverDeleted()
     {
-        // A real drive root always holds entries, so only an empty one reaches the root guard rather
-        // than the non-empty check. A subst drive is the one empty root a test can mint, and only on
-        // Windows.
+        // A real drive root is never empty. A subst drive is the one empty root a test can make.
         Assert.SkipUnless(OperatingSystem.IsWindows(), "an empty drive root needs a subst drive, which only Windows has");
 
         using var drive = new SubstDrive();
@@ -122,7 +120,7 @@ public sealed class EmptySourceFolderCleanerTests
 
         var moved = Assert.Single(result.Renamed);
         Assert.Equal(RenamerStatus.Move, moved.Status);
-        Assert.Null(moved.Reason); // no cleanup warning
+        Assert.Null(moved.Reason);
         Assert.Empty(result.Failed);
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "dst", "My Film.mkv")), "file must be at the destination");
@@ -157,7 +155,7 @@ public sealed class EmptySourceFolderCleanerTests
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (_, plan, _) = await SeedMoveOutOfSrcAsync(db, dir);
-        var options = new RenamerOptions(); // RemoveEmptyFolder defaults to false
+        var options = new RenamerOptions(); // RemoveEmptyFolder is off by default
 
         var result = await NewExecutor(db).ExecuteAsync(plan, options);
 
@@ -200,8 +198,6 @@ public sealed class EmptySourceFolderCleanerTests
         Assert.Equal(dstFolder + "/My Film.mkv", path);
     }
 
-    // A video seeded at src/clip.mkv, its bytes on disk and an empty dst beside it, with the plan
-    // that moves and renames it. Every cleanup case starts here: the move is what empties src.
     private static async Task<(string DstFolder, RenamerPlan Plan, int FileId)> SeedMoveOutOfSrcAsync(
         DbContext db, TempDir dir)
     {

@@ -12,35 +12,29 @@ using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
 public sealed class ScanLibraryEndpointTests
 {
-    // Pins a stable title-only template so seeded (height-less) rows render a deterministic name,
-    // independent of the shipped default template.
     private static RenamerOptions TitleOptions => new() { FilenameTemplate = "$title" };
 
     private static Task<(RenamerHost ext, FakeStore store)> NewExtensionAsync() =>
         ExtensionHarness.CreateUninitializedAsync(TitleOptions);
 
-    // For a test that runs the job, which opens scopes of its own over the database the test seeded.
     private static Task<(RenamerHost ext, FakeStore store)> NewExtensionOverAsync(
         DbContext db, IAuthorizationService? authorization = null) =>
         ExtensionHarness.CreateWithScopedContextsAsync(
             () => CoveContextFactory.NewContextBeside(db), TitleOptions,
             authorization: authorization ?? new RecordingAuthorizationService());
 
-    // The caller the enqueue would have snapshotted, holding exactly the given permissions.
     private static CovePrincipal Caller(params string[] permissions)
         => FakePrincipalAccessor.WithPermissions(permissions).Current!;
 
     private const string RunId = "scan-under-test";
 
-    // The run the enqueue would have minted, carrying the owner key the host mints for this caller.
-    // The readback matches on both, so a test that stores under one caller and reads as another reads
-    // 404.
+    // A scan is read back by run id and owner key together.
     private static ScanRun RunFor(CovePrincipal? caller) => new(RunId, JobOwner.FromPrincipal(caller)?.Key);
 
 
@@ -83,7 +77,7 @@ public sealed class ScanLibraryEndpointTests
 
         var summary = JsonSerializer.Deserialize<ScanSummary>(json!, JsonSerializerOptions.Web)!;
 
-        // Per kind, not flat - that split is what lets the readback drop a kind the caller cannot see.
+        // By kind, so the readback can drop a kind the caller may not see.
         Assert.Equal(
             [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio],
             summary.Kinds.Select(k => k.Kind).ToHashSet());
@@ -104,7 +98,6 @@ public sealed class ScanLibraryEndpointTests
         Assert.Equal(beforeVideoName, afterVideoName);
         Assert.Equal(beforeVideoPath, afterVideoPath);
 
-        // The scan reports progress as it plans rather than jumping to 1.0 at the end.
         Assert.Equal(1d, progress.Reports[^1].Percent);
         Assert.Contains(progress.Reports, r => r.Percent is > 0d and < 1d);
         Assert.All(progress.Reports, r => Assert.InRange(r.Percent, 0d, 1d));
@@ -127,8 +120,8 @@ public sealed class ScanLibraryEndpointTests
         Assert.Equal(202, StatusOf(ext.ScanLibraryEnqueue(null, principal, jobs)));
         await jobs.RunTheOnlyJobAsync();
 
-        // The per-entity check would refuse the image too, so the result alone does not show which
-        // kinds the enqueue captured. A job that never asks about an image was never given the kind.
+        // The check of each entity would refuse the image too. No question about an image shows that the job was
+        // never given the kind.
         Assert.DoesNotContain(authz.Asked, ask => ask.EntityKind == EntityKinds.Image);
 
         var json = await store.GetAsync(RunSummaryStore.ScanKey);
@@ -155,8 +148,8 @@ public sealed class ScanLibraryEndpointTests
         var jobs = new RecordingJobService();
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-        // The saved "$title" renames raw.mkv to One.mkv. The posted template renders the name the
-        // file already has, so only a job that received the body counts it as unchanged.
+        // The saved "$title" would rename raw.mkv. This one renders the name it has, so only a job that used the
+        // posted options counts it as unchanged.
         var body = new ScanLibraryRequest(new RenamerOptions { FilenameTemplate = "raw" });
         var accepted = ext.ScanLibraryEnqueue(body, principal, jobs);
         Assert.Equal(202, StatusOf(accepted));
@@ -172,14 +165,11 @@ public sealed class ScanLibraryEndpointTests
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        // The scan previews the source on disk, so the seeded row needs a real on-disk file - a
-        // gone source would be SkipMissingSource, not the previewed rename this test asserts.
+        // The source must exist on disk, or the item is a skip.
         string folderPath = dir.Root.Replace('\\', '/');
         var (_, _, videoFileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "one.mkv", "One");
         File.WriteAllText(Path.Combine(dir.Root, "one.mkv"), "video-bytes");
 
-        // The saved template is "$title". The override below carries a literal prefix, so a scan
-        // that honors it produces a different new name than a scan of the saved options would.
         var (ext, _) = await NewExtensionOverAsync(db);
 
         var overrideOptions = new RenamerOptions { FilenameTemplate = "DRYRUN - $title" };
@@ -193,8 +183,7 @@ public sealed class ScanLibraryEndpointTests
         var summary = await ReadSummaryAsync(ext, principal);
         Assert.Equal(1, summary.WillChange);
 
-        // The page plans with the options the caller sends, so passing the same override reproduces
-        // the scanned name: the literal prefix proves the unsaved options were previewed, not "$title".
+        // "DRYRUN" in the result shows that the posted options were used, not the saved ones.
         var page = await ReadRowsAsync(ext, principal, new ScanRowsRequest(
             Options: overrideOptions,
             Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
@@ -223,9 +212,7 @@ public sealed class ScanLibraryEndpointTests
             Options: options,
             Kind: null, AfterEntityId: null, Take: null, Query: null, Bucket: null));
 
-        // The summary counts a kind that is off as unscanned, so a table that still lists its items
-        // as gated skips contradicts the figures printed beside it, and reaching those rows spends
-        // the request's entity budget on a kind nobody asked about.
+        // The summary counts a kind that is off as not scanned, so the table must not list its items.
         Assert.DoesNotContain(RenamerFileKind.Video, page.Rows.Select(r => r.Kind));
         Assert.Equal([RenamerFileKind.Image], page.Rows.Select(r => r.Kind).Distinct());
     }
@@ -248,7 +235,6 @@ public sealed class ScanLibraryEndpointTests
         return Assert.IsType<Ok<ScanSummaryView>>(Unwrap(result)).Value!;
     }
 
-    // The run id the enqueue minted, which is the only handle its caller has on the figures.
     private static string EnqueuedRunId(IResult accepted) =>
         Assert.IsType<ScanEnqueued>(
             Assert.IsType<IValueHttpResult>(Unwrap(accepted), exactMatch: false).Value).RunId;
@@ -261,13 +247,11 @@ public sealed class ScanLibraryEndpointTests
         return Assert.IsType<Ok<ScanRowsPage>>(Unwrap(result)).Value!;
     }
 
-    // A one-kind aggregate whose per-status counts are the only thing the readback merges.
     private static ScanKindSummary MakeKind(
         RenamerFileKind kind, int files, RenamerStatus status) =>
         new(kind, [.. Enum.GetValues<RenamerStatus>()
             .Select(s => new ScanStatusCount(s, s == status ? files : 0))]);
 
-    // Stores an aggregate as the run these tests read back, owned by the principal they read it as.
     private static Task StoreSummaryAsync(
         FakeStore store, params ScanKindSummary[] kinds)
         => StoreSummaryAsAsync(store, RunFor(Caller()), kinds);
@@ -391,8 +375,7 @@ public sealed class ScanLibraryEndpointTests
         Assert.IsType<NotFound>(Unwrap(await ext.ScanLibraryResultAsync(RunId, principal, default)));
     }
 
-    // A dry run of settings the server could not read must not fall back to the saved ones: its rows
-    // would describe a rename the user did not ask about.
+    // The saved options would describe a rename the user did not ask about.
     [Theory]
     [InlineData("scan-library", """{ "options": "{not json" }""")]
     [InlineData("scan-rows", """{ "options": "{not json" }""")]
@@ -408,7 +391,6 @@ public sealed class ScanLibraryEndpointTests
         Assert.Equal(0, host.EnqueuedJobs);
     }
 
-    // The panel sends the wire spelling, and the stored settings hold the member names.
     [Theory]
     [InlineData("""{ "options": { "case": "lower", "kinds": { "video": { "enabled": true } } }, "kind": "video", "bucket": "willChange" }""")]
     [InlineData("""{ "Options": { "Case": "Lower", "Kinds": { "Video": { "Enabled": true } } }, "Kind": "Video", "Bucket": "WillChange" }""")]

@@ -2,20 +2,13 @@ using Renamer.Execution;
 
 namespace Renamer.Tests.TestSupport;
 
-// Pages a whole batch out of a CoveRevertJournal into one list, for tests that assert over all of it
-// at once. It lives here and deliberately not on the journal: a production read that returned all of a
-// batch would tie memory to the batch size, while the fixtures here are small and this call site
-// can never reach production. It pages through the same public reads an undo uses, so a cursor bug
-// shows up here too.
+// Reads a whole batch at once. Kept out of the journal, because a production read must not hold a whole
+// batch in memory.
 public static class JournalPageReader
 {
-    // A small default page size, so a helper call crosses a page boundary on ordinary fixtures.
     public const int TestPageSize = 64;
 
-    // The newest batch of the operation an undo would act on, with every row it still holds, or
-    // null when that operation has no batch with rows left. The undo target itself falls back to a
-    // settled operation so its aggregate stays readable, which is a question about the aggregate
-    // rather than about the rows.
+    // Null when the newest operation has no rows left.
     public static async Task<RevertBatch?> ReadWholeUndoTargetAsync(
         CoveRevertJournal journal, int pageSize = TestPageSize, CancellationToken ct = default)
     {
@@ -36,7 +29,6 @@ public static class JournalPageReader
         return rows.Count == 0 ? null : new RevertBatch(batch.Value.RunId, batch.Value.Kind, rows);
     }
 
-    // Every row runId still holds, newest-first, across as many pages as it takes.
     public static async Task<IReadOnlyList<RevertRow>> ReadAllRowsAsync(
         CoveRevertJournal journal, string runId, int pageSize = TestPageSize, CancellationToken ct = default)
     {

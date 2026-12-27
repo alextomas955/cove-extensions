@@ -24,7 +24,6 @@ public sealed class DetachedElevationTests
 
         await ext.InitializeAsync(library.HostServices().BuildShipped(ext));
 
-        // An empty store leaves the options conversion with nothing to do, so what this case observes is the reachability assertion's own read.
         AssertRanEntirelyAsSystem(library);
     }
 
@@ -38,9 +37,7 @@ public sealed class DetachedElevationTests
         int videoId;
         await using (var seed = library.NewContext())
         {
-            // Already correctly named under the pinned template, so the plan is a NoOp: nothing acts,
-            // the batch opens nothing, and neither the folder pre-create nor the executor reaches the
-            // database.
+            // The file already has its name, so the run stops after planning.
             (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(seed, folderPath, "My Film.mkv", "My Film");
         }
 
@@ -71,8 +68,7 @@ public sealed class DetachedElevationTests
 
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
-        // A routed destination folder that does not exist yet is what makes the pre-create span issue a
-        // command at all; an in-place rename skips it entirely.
+        // Only a folder that does not exist yet makes the pass over destination folders issue a command.
         var options = TitleOnlyOptions() with
         {
             PathDestinations =
@@ -93,8 +89,7 @@ public sealed class DetachedElevationTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "sorted", "My Film.mkv")));
     }
 
-    // A queued body is run by a processor started before any request, so it enters carrying no
-    // principal at all rather than the unprivileged one the load arms with.
+    // Cove's job queue started before any request, so a queued job has no principal at all.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -104,8 +99,7 @@ public sealed class DetachedElevationTests
         var (ext, _) = await LoadedExtensionAsync(library, TitleOnlyOptions());
         var prior = EnterWith(library, enteredWithNoPrincipal);
 
-        // An empty library still loads the id list, which is the command this case observes; a seeded
-        // one would add the planner's reads without changing what is being asserted.
+        // An empty library still loads the list of ids, which is the command this case needs.
         await ext.RunScanLibraryJobAsync(
             library.Principals.Current, [RenamerFileKind.Video], null,
             new ScanRun("elevation-run", JobOwner.FromPrincipal(library.Principals.Current)?.Key),
@@ -129,8 +123,6 @@ public sealed class DetachedElevationTests
         AssertRanEntirelyAsSystem(library, prior);
     }
 
-    // Undoes the load's arming when the case enters with no principal, and returns the kind the
-    // body must put back.
     private static PrincipalKind? EnterWith(LibraryDatabase library, bool noPrincipal)
     {
         if (!noPrincipal)
@@ -143,27 +135,19 @@ public sealed class DetachedElevationTests
         return null;
     }
 
-    // Elevation is a span, not a mode, so the caller's own principal is back afterwards. The
-    // restore is asserted against whatever the caller actually had rather than a fixed Anonymous,
-    // because a queued body enters with none and putting back a default instead of nothing is a
-    // different bug.
+    // A queued job enters with no principal, so no principal must come back, not Anonymous.
     private static void AssertRanEntirelyAsSystem(
         LibraryDatabase library, PrincipalKind? expectedPriorKind = PrincipalKind.Anonymous)
     {
         var recorded = library.CommandsExecuted.ToList();
 
-        // Non-empty first: an all-System verdict over zero commands proves nothing, and a body that
-        // never reached the database is the failure that produces one.
         Assert.NotEmpty(recorded);
         Assert.All(recorded, c => Assert.Equal(PrincipalKind.System, c.Principal));
         Assert.Equal(expectedPriorKind, library.Principals.Current?.Kind);
     }
 
-    // The batch holds one scope that is deliberately not elevated: the shared undo journal's, whose
-    // tables are the extension's own and carry none of Cove's per-principal query filters. A plain
-    // all-System verdict over this window would therefore assert a property the code does not have.
-    // The second assertion stops that exception swallowing the rule: a Cove-entity read that
-    // stopped being elevated cannot hide inside it.
+    // The journal's scope is not elevated: its tables are the extension's own and have none of Cove's query
+    // filters. So only commands that name one of Cove's tables count.
     private static async Task AssertEveryCoveReadRanAsSystemAsync(LibraryDatabase library)
     {
         var recorded = library.CommandsExecuted.ToList();
@@ -171,8 +155,6 @@ public sealed class DetachedElevationTests
 
         var coveReads = recorded.Where(c => NamesATableCoveOwns(tables, c)).ToList();
 
-        // Non-empty on the filtered set, not the recording: a body that never reached Cove's own
-        // tables would otherwise pass this.
         Assert.NotEmpty(coveReads);
         Assert.All(coveReads, c => Assert.Equal(PrincipalKind.System, c.Principal));
         Assert.All(
@@ -185,9 +167,6 @@ public sealed class DetachedElevationTests
 
     private readonly record struct TablesByOwnership(IReadOnlySet<string> Own, IReadOnlySet<string> Cove);
 
-    // Ownership comes from the model the extension configures, so no table name is restated here to
-    // go stale when one is renamed. Both sides are asserted non-empty before either is used: an
-    // empty side turns the predicate over it into a constant.
     private static async Task<TablesByOwnership> TablesByOwnershipAsync(LibraryDatabase library)
     {
         HashSet<string> own, cove;
@@ -209,13 +188,10 @@ public sealed class DetachedElevationTests
         return new TablesByOwnership(own, cove);
     }
 
-    // A command that also names one of this extension's tables still counts: naming an own table
-    // cannot excuse naming a Cove one.
+    // A command that names one of the extension's tables as well still counts.
     private static bool NamesATableCoveOwns(TablesByOwnership tables, LibraryDatabase.ExecutedCommand c) =>
         tables.Cove.Any(table => c.Sql.Contains(table, StringComparison.OrdinalIgnoreCase));
 
-    // Armed for observation after the load: the caller's principal set to a present-but-unprivileged
-    // one and the recording cleared, so a case asserts on its own exercise and not the load.
     private static async Task<(RenamerHost ext, FakeStore store)> LoadedExtensionAsync(
         LibraryDatabase library, RenamerOptions options, params string[] libraryRoots)
     {
@@ -241,8 +217,7 @@ public sealed class DetachedElevationTests
 
         File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
 
-        // The principal it leaves is present but unprivileged, which is the case the elevation exists
-        // for. An empty accessor would prove the safe case: no principal bypasses the filters anyway.
+        // A principal without permissions, and not none: without a principal Cove's filters are off.
         var (ext, _) = await LoadedExtensionAsync(
             library, new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
 
@@ -251,14 +226,10 @@ public sealed class DetachedElevationTests
         Assert.NotEmpty(library.CommandsExecuted);
         Assert.All(library.CommandsExecuted, c => Assert.Equal(PrincipalKind.System, c.Principal));
 
-        // Elevation is a span, not a mode: the caller's principal is put back afterwards.
         Assert.Equal(PrincipalKind.Anonymous, library.Principals.Current!.Kind);
     }
 
-    // A title-only template so a seeded, height-less row renders a predictable name, and one
-    // same-volume worker because LibraryDatabase hands every scope a context over one SQLite
-    // connection - production draws a connection per scope, so serializing here removes a
-    // harness-only race without changing the path under test.
+    // One worker, because LibraryDatabase gives every scope the same SQLite connection.
     private static RenamerOptions TitleOnlyOptions() =>
         new() { FilenameTemplate = "$title", SameVolumeConcurrency = 1 };
 }

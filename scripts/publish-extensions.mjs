@@ -1,31 +1,19 @@
-// Produces the build output the E2E harness installs, for every catalog entry that has an e2e folder.
-// assemble-package.mjs consumes that output and refuses a missing one.
-//
-// CI downloads the build job's output instead, so without this a fresh clone cannot run the harness.
-// It is wired as tests/e2e's `pretest`.
-//
-// No extension is named below. The selection predicate is the one playwright.config.mjs derives its
-// projects from, so an extension that gains an e2e suite gains its publish step with no edit here.
-// Catalog names given as arguments narrow the run to those entries. deploy-dev.mjs publishes one entry
-// with the function below.
+// Builds what the browser tests install, for every catalog entry with an e2e folder, or for the names given
+// as arguments. It is the `pretest` of tests/e2e. CI downloads the output of its build job instead.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { readCatalog } from "./repo-files.mjs";
 
-// import.meta.dirname, never a filesystem path read off a module URL's path component: on Windows that
-// yields a leading-slash form which resolves to a doubled drive prefix.
+// Not from the path of the module's URL, which starts with a slash on Windows.
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-// Where an extension's build output lands, under its catalog path. The browser test harness
-// (tests/e2e/lib/resolve-extension.mjs) and deploy-dev.mjs read it from here. ci.yml spells the same
-// path itself when it places the downloaded build output, so a change here needs one there.
+// deploy-dev.mjs and tests/e2e/lib/resolve-extension.mjs read this. ci.yml writes the same path itself,
+// so a change here needs one there.
 export const PUBLISH_SEGMENTS = ["artifacts", "publish"];
 
-// No shell, so an argument stays one argv element and never becomes text something else parses. stdio
-// is inherited rather than piped: the child's own output is the log, and a status read off the end of
-// a pipe is the pipe's, not the child's.
+// No shell, so an argument is never parsed again.
 function run(command, args, cwd, label) {
   const result = spawnSync(command, args, { cwd, stdio: "inherit" });
   if (result.error) {
@@ -38,11 +26,8 @@ function run(command, args, cwd, label) {
   return null;
 }
 
-// npm ships as a .cmd shim on Windows and Node refuses to spawn one without a shell, so npm is always
-// run as `node <npm-cli.js>`, which needs no shell and no binary on path. npm_execpath is npm's own
-// answer and is set whenever npm started this process; the two filesystem candidates cover a direct
-// `node scripts/…` invocation and differ only in where each platform's Node puts npm. No candidate
-// resolving is a hard failure naming all of them, never a UI build quietly skipped.
+// Node cannot start npm's .cmd file on Windows without a shell, so npm runs as `node <npm-cli.js>`.
+// npm_execpath is set when npm started this process, and the other two are where Node puts npm.
 function resolveNpmCli() {
   const nodeDir = path.dirname(process.execPath);
   const candidates = [
@@ -55,10 +40,8 @@ function resolveNpmCli() {
 }
 
 /**
- * Publishes `entry` and builds its UI bundle, and returns why that failed or null.
- *
- * CoveSourceMode defaults to `none`, as in ci.yml's build job, so the extension compiles against the
- * published Cove packages users receive. A build that chose for itself would use a local checkout.
+ * Returns why it failed, or null. `none` builds against the published Cove packages, as CI does. Without a
+ * mode the build would use a local checkout.
  */
 export function publishEntry(entry, coveSourceMode = "none") {
   const label = entry.name;
@@ -69,9 +52,7 @@ export function publishEntry(entry, coveSourceMode = "none") {
 
   console.log(`publish-extensions: ${label} -> ${path.relative(repoRoot, publishDir)}`);
 
-  // Emptied before publishing, not merely published into. `dotnet publish` overwrites what it
-  // produces and deletes nothing else, so a file from an earlier build survives - and a stale
-  // manifest is enough to redden a spec that pins what an extension ships.
+  // `dotnet publish` deletes nothing, so a file of an earlier build would stay.
   fs.rmSync(publishDir, { recursive: true, force: true });
 
   const publishFailure = run(
@@ -90,8 +71,6 @@ export function publishEntry(entry, coveSourceMode = "none") {
   );
   if (publishFailure) return publishFailure;
 
-  // The UI bundle is a declared artifact that the package assembler resolves from <uiPath>/dist and the
-  // dotnet publish never produces, so an entry with a uiPath is not publishable without it.
   if (entry.uiPath) {
     const uiDir = path.resolve(repoRoot, entry.uiPath);
     const { cli, candidates } = resolveNpmCli();
@@ -118,14 +97,11 @@ function main() {
     (entry) => entry.e2ePath && (named.length === 0 || named.includes(entry.name)),
   );
 
-  // Printed on every run, pass or fail: a step whose only output is its exit status cannot be told
-  // apart from one that examined nothing.
   console.log(
     `publish-extensions: selected ${selected.length} of ${entries.length} catalog entries.`,
   );
 
-  // The same refusal playwright.config.mjs makes: a publish step that published nothing and exited 0
-  // reads as a satisfied prerequisite while providing none.
+  // Publishing nothing must not look like a success.
   if (selected.length === 0) {
     console.error("publish-extensions: nothing to publish - no selected entry has an e2e folder.");
     return 1;
@@ -133,8 +109,6 @@ function main() {
 
   for (const entry of selected) {
     const label = entry.name;
-    // Stops at the first failure, so the reported outcome describes every extension named above it
-    // and none below.
     const failure = publishEntry(entry);
     if (failure) {
       console.error(`publish-extensions: ${label} FAILED - ${failure}`);

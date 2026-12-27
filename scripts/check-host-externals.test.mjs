@@ -1,6 +1,4 @@
-// Drives the real check-host-externals.mjs as a child process against a fixture externals list and a
-// fixture Cove runtime contract. The script resolves the repository from its own location, so each
-// fixture gets a copy of it under its own `scripts/`.
+// The script finds the repo from its own location, so each fixture has a copy of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -11,7 +9,6 @@ import path from "node:path";
 const SCRIPT = "check-host-externals.mjs";
 const CONTRACT = "ui/scripts/extension-runtime-contract.ts";
 
-// The shape Cove's contract file has: a type declaration naming the fields, then one entry per module.
 function contractSource(modules) {
   return [
     "type Entry = { specifier: string; legacySpecifiers: string[] };",

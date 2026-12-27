@@ -12,17 +12,13 @@ public sealed class ScanPagingEquivalenceTests
     private const int EntitiesPerKind = 40;
     private const int BigEntityFileCount = 5;
 
-    // PathConfinement resolves every destination against a drive-rooted anchor on Windows, where a
-    // driveless root therefore has no POSIX-literal spelling ("/dest/routed" resolves to "C:/dest/routed").
-    // Per-platform roots keep the resolved target equal to the path the route asked for.
+    // On Windows a path without a drive resolves to the current one, so each platform has its own roots.
     private static readonly string LibRoot = OperatingSystem.IsWindows() ? "C:/lib" : "/lib";
     private static readonly string DestRoot = OperatingSystem.IsWindows() ? "C:/dest" : "/dest";
     private static readonly string RoutedDest = $"{DestRoot}/routed";
 
-    // A title-only filename template with a studio-driven folder, so one fixture reaches both an
-    // in-place rename and a folder move. The only-organized gate is on so an unorganized entity
-    // reaches the gate branch - an empty title would not, because FilenameAsTitle falls back to the
-    // basename.
+    // The only-organized gate makes the skipped entity. An empty title would not, because it falls back to the
+    // filename.
     private static readonly RenamerOptions Options = new()
     {
         FilenameTemplate = "$title",
@@ -37,7 +33,6 @@ public sealed class ScanPagingEquivalenceTests
         PathRegexRules: [],
         ExcludeTagIds: new HashSet<int> { 102 });
 
-    // Seeds a fixture that reaches every planner branch, across every renamable kind.
     private static FakeRenamerDataPort BuildFixture()
     {
         var port = new FakeRenamerDataPort();
@@ -45,8 +40,6 @@ public sealed class ScanPagingEquivalenceTests
 
         foreach (var kind in RenamableKinds.All)
         {
-            // A distinct id block per kind, derived from its position so a kind added to the set gets
-            // its own block instead of sharing one and colliding.
             int baseId = (RenamableKinds.All.IndexOf(kind) + 1) * 1000;
             string folder = $"{LibRoot}/{kind.ToString().ToLowerInvariant()}";
             var ids = new List<int>(EntitiesPerKind);
@@ -66,18 +59,18 @@ public sealed class ScanPagingEquivalenceTests
                 switch (i % 9)
                 {
                     case 1:
-                        break;                                        // plain in-place rename
+                        break;
                     case 2:
-                        fileCount = BigEntityFileCount;               // more files than the smallest page
+                        fileCount = BigEntityFileCount; // more than the smallest page
                         break;
                     case 3:
-                        basename = $"Title{id}.mkv";                  // already at its computed destination
+                        basename = $"Title{id}.mkv"; // already has its name
                         break;
                     case 4:
-                        tags.Add((102, "skipme"));                    // excluded
+                        tags.Add((102, "skipme"));
                         break;
                     case 5:
-                        organized = false;                            // fails the only-organized gate
+                        organized = false;
                         break;
                     case 6:
                         port.SeedMissingSource($"{folder}/{basename}");
@@ -86,10 +79,10 @@ public sealed class ScanPagingEquivalenceTests
                         port.SeedOccupied(1, $"Title{id}.mkv", fileId: 999_999);
                         break;
                     case 8:
-                        studio = "Acme";                              // folder template renders a subfolder
+                        studio = "Acme";
                         break;
                     default:
-                        tags.Add((101, "routed"));                    // routed to another root
+                        tags.Add((101, "routed"));
                         break;
                 }
 
@@ -105,8 +98,7 @@ public sealed class ScanPagingEquivalenceTests
                     Performers: [], TagRefs: tags, Files: files));
             }
 
-            // Seeded out of ascending order on purpose: the walk's order must come from the port's
-            // ascending contract, not from the order the fixture happened to insert.
+            // Out of order on purpose: the port must sort.
             port.SeedAllIds(kind, [.. ids.OrderByDescending(x => x)]);
         }
 
@@ -116,9 +108,7 @@ public sealed class ScanPagingEquivalenceTests
     private static ScanRowPager NewPager(FakeRenamerDataPort port)
         => new(new RenamerPlanner(port), port);
 
-    // The reference sequence: one full pass over every kind's ids in ascending order, planned
-    // through the same planner the pager uses - the point of the comparison is the traversal, so
-    // the planner is never doubled.
+    // One pass without pages, through the same planner, so only the walk can differ.
     private static async Task<List<ScanRow>> FullPlanAsync(FakeRenamerDataPort port)
     {
         var planner = new RenamerPlanner(port);
@@ -136,9 +126,6 @@ public sealed class ScanPagingEquivalenceTests
                 {
                     var plan = await planner.PlanLoadedEntity(entity, Options, Lookups, default);
 
-                    // The overflow flag is sourced exactly as the pager sources it: the same
-                    // predicate, the same budget out of the same options, and no mount table on
-                    // either side. A difference between the two sequences can only be the traversal.
                     rows.AddRange(plan.Items.Select(item => ScanRow.From(
                         kind, plan.EntityId, item,
                         BatchPreview.InFlightPathOverflows(item, Options.FullPathMax))));
@@ -169,8 +156,6 @@ public sealed class ScanPagingEquivalenceTests
         return rows;
     }
 
-    // Compared as the serialized sequence, not field by field: a per-field loop would keep passing if a
-    // field were added to the row and populated on only one of the two paths.
     private static string Wire(IEnumerable<ScanRow> rows)
         => JsonSerializer.Serialize(rows.ToArray(), JsonSerializerOptions.Web);
 

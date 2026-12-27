@@ -9,7 +9,6 @@ namespace Renamer.Tests.Concurrency;
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class ParallelBatchTests
 {
-    // Writes each source to disk unless skip names its index.
     private static async Task<IReadOnlyList<int>> SeedVideosAsync(
         SharedCacheSqlite shared, TempDir dir, int count, int? skip = null)
     {
@@ -61,7 +60,7 @@ public sealed class ParallelBatchTests
             Assert.False(string.IsNullOrEmpty(e.OldPath));
         });
 
-        // Planning owns (0, 0.5] of the bar and execution the rest, so each band sees a report.
+        // Planning is the first half of the bar and execution the second.
         Assert.Equal(1d, progress.LastPercent);
         Assert.Contains(progress.Reports, r => r.Percent is > 0d and <= 0.5d);
         Assert.Contains(progress.Reports, r => r.Percent is > 0.5d and < 1d);
@@ -162,8 +161,7 @@ public sealed class ParallelBatchTests
         const int k = 5;
         var ids = await SeedVideosAsync(shared, dir, k);
 
-        // One byte free everywhere is short of the default headroom, so counting these moves would
-        // refuse the batch.
+        // One free byte is less than the default headroom, so counting these moves would refuse the batch.
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
             shared.NewContext, new RenamerOptions { FilenameTemplate = "$title" });
         var progress = new FakeJobProgress();
@@ -195,8 +193,7 @@ public sealed class ParallelBatchTests
         var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(seedDb, srcPathFwd, "raw.mkv", "My Film");
         File.WriteAllText(Path.Combine(srcFolder, "raw.mkv"), "bytes");
 
-        // The guard measures the recorded size, and a seeded row records zero, which no probe
-        // value is short of.
+        // The guard reads the recorded size, and a seeded row records zero.
         var fileRow = await seedDb.Set<VideoFile>().FirstAsync(f => f.Id == fileId);
         fileRow.Size = 4096;
         await seedDb.SaveChangesAsync();
@@ -217,7 +214,7 @@ public sealed class ParallelBatchTests
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
             shared.NewContext, options, [srcPathFwd, destRootFwd]);
 
-        // Ample room at the up-front check, none at the re-check just before the copy.
+        // Room at the first check, none at the one just before the copy.
         int calls = 0;
         long Probe(string vol) => Interlocked.Increment(ref calls) == 1 ? 1L << 40 : 1L;
 
@@ -232,15 +229,9 @@ public sealed class ParallelBatchTests
         Assert.Equal(1d, progress.LastPercent);
     }
 
-    // The bound that makes this execution path its own rather than the host's batch helper. Cove's
-    // RunBatchAsync takes one worker count over a flat list; a cross-volume copy has to be bounded per
-    // (source, destination) pair, because the limit protects a disk's queue and not the process. A
-    // substitution that kept the work and lost the partitioning would still rename every file, so
-    // nothing but a concurrency observation can catch it.
-    //
-    // Observed at the in-flight free-space probe, which each acting unit calls exactly once before its
-    // copy: the probe is this run's own injected delegate, so the count is of units the executor
-    // actually had in flight.
+    // Cove's RunBatchAsync takes one limit for a whole list. A copy between volumes is limited for each pair
+    // of volumes, because the limit protects a disk. The free-space probe runs once for each copy, so it
+    // counts the copies in flight.
     [Fact]
     public async Task CrossVolumeCopies_RunNoMoreThanTheConfiguredPerPairConcurrency()
     {
@@ -273,9 +264,8 @@ public sealed class ParallelBatchTests
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
             shared.NewContext, options, [srcPathFwd, destRootFwd]);
 
-        // A rendezvous of exactly `allowed` participants rather than a wait: units are held until
-        // that many are in flight together, so the overlap is forced rather than hoped for, and a
-        // scheduler that happened to serialize them would time out instead of passing.
+        // Holds the copies until the allowed number run together, so the overlap does not depend on the
+        // scheduler.
         using var rendezvous = new Barrier(allowed);
         int calls = 0;
         int live = 0;
@@ -283,8 +273,7 @@ public sealed class ParallelBatchTests
 
         long Probe(string volume)
         {
-            // The first call is the single-threaded aggregate check before any unit starts. It has
-            // nobody to rendezvous with, and it cannot inflate the peak.
+            // The first call is the check for the whole batch, before any copy starts.
             if (Interlocked.Increment(ref calls) == 1)
             {
                 return 1L << 40;
@@ -303,8 +292,6 @@ public sealed class ParallelBatchTests
             peak <= allowed,
             $"{peak} cross-volume copies were in flight at once, with {allowed} configured over "
                 + $"{files} files - the per-pair bound is not holding");
-        // The rendezvous completing is what says the bound was reached rather than merely not
-        // exceeded: a run that never had two copies in flight would have timed out above.
         Assert.Equal(allowed, peak);
     }
 

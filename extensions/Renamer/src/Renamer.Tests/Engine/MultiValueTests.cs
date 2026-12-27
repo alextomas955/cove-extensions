@@ -31,8 +31,7 @@ public class MultiValueTests
     [Fact]
     public void Resolve_NameOnlyList_IsNotFilteredByTheIdWhitelistOrBlacklist()
     {
-        // A name carries no id, so neither id list can be tested against it. Reading "not in the
-        // whitelist" as a match failure would empty the $tags token of every preview sample.
+        // A sample's name has no id. If that counted as no match, every preview sample would lose its $tags.
         var m = new MultiValueOptions
         {
             Separator = ",",

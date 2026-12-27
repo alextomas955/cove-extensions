@@ -9,7 +9,6 @@ namespace Renamer.Tests.Jobs;
 
 public sealed class AuthorizedPagingTests
 {
-    // The returned entity ids ascend with i, which is the order the walk pages them in.
     private static async Task<IReadOnlyList<int>> SeedVideosAsync(DbContext db, string dirRoot, int count)
     {
         string folderPath = dirRoot.Replace('\\', '/');
@@ -61,7 +60,7 @@ public sealed class AuthorizedPagingTests
 
     [Theory]
     [InlineData(new[] { 0 }, new[] { 1, 2, 3 })]
-    // The whole first page denied: an empty allowed page must not read as the end of the walk.
+    // The whole first page is denied, and an empty page must not end the walk.
     [InlineData(new[] { 0, 1 }, new[] { 2, 3 })]
     public async Task DeniedEntitiesStayAtTheirSource_AndTheWalkRenamesTheRest(
         int[] denied, int[] expectedRenamed)

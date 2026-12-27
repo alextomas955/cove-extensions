@@ -1,8 +1,4 @@
-// Renamer's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension` fixture
-// option with the Renamer's catalog entry, and re-exports the shared helpers.
-//
-// The harness is imported by package name through npm workspaces. A second @playwright/test install
-// under this directory would break Playwright's module singleton, so this must never declare one.
+// This folder must not have its own @playwright/test, because Playwright refuses to run with two copies.
 import { test as baseTest, expect } from "@cove-extensions/e2e";
 import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 
@@ -10,13 +6,11 @@ export const RENAMER_EXTENSION = extensionFromCatalog("Renamer");
 export const { id: EXTENSION_ID, route: ROUTE } = RENAMER_EXTENSION;
 
 export const test = baseTest.extend({
-  // Worker-scoped to match the option the shared fixtures declare. An override at test scope would
-  // not satisfy the worker-scoped `harness` fixture that reads it, and the runner refuses the mix.
+  // The `harness` fixture reads this option once for each worker, so the override needs that scope too.
   extension: [RENAMER_EXTENSION, { scope: "worker", option: true }],
 
-  // A test that saves a setting on the worker's shared instance would change what every later test
-  // in that worker renders with, so the stored document is put back afterwards. The host has no
-  // delete for extension data; an empty document loads as the defaults.
+  // Later tests in the worker use the same Cove. Cove cannot delete an extension's value, and an empty document
+  // loads as the defaults.
   restoredOptions: [
     async ({ api }, use) => {
       const route = `${ROUTE}/data`;
@@ -31,10 +25,7 @@ export const test = baseTest.extend({
 
 export { expect };
 
-/**
- * The extension's stored options blob, parsed, or undefined when the key is absent. The blob is the
- * PascalCase spelling of the C# record, not the camelCase of the wire document.
- */
+/** The stored options, with the PascalCase names of the C# record. */
 export async function storedOptions(api) {
   const all = await api.get(`${ROUTE}/data`);
   expect(all.ok, `reading the extension store answered ${all.status}: ${all.text}`).toBe(true);
@@ -42,7 +33,6 @@ export async function storedOptions(api) {
   return blob ? JSON.parse(blob) : undefined;
 }
 
-/** Runs one SQL statement in the harness's database container and returns its unaligned output. */
 export async function queryDb(harness, sql) {
   const result = await harness.execDb(
     ["sh", "-c", 'psql -v ON_ERROR_STOP=1 -tAX -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$SQL"'],

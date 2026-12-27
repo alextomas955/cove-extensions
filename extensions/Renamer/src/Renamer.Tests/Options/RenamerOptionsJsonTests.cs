@@ -9,15 +9,12 @@ public sealed class RenamerOptionsJsonTests
     [Fact]
     public void DurationFormat_Default_SerializesWithEscapedBackslashes_AndIsValidJson()
     {
-        // The default DurationFormat is a TimeSpan format whose literal value contains backslashes
-        // (hh\-mm\-ss). The serializer escapes each one so the stored blob is valid JSON a strict
-        // reader can parse back; a lone backslash makes the settings panel fail on "Bad escaped
-        // character in JSON".
+        // The default contains backslashes, and an unescaped one makes the settings page fail to parse.
         var json = JsonSerializer.Serialize(new RenamerOptions(), RenamerOptions.JsonOptions);
 
         Assert.Contains(@"""DurationFormat"":""hh\\-mm\\-ss""", json);
 
-        using var parsed = JsonDocument.Parse(json); // throws if the blob is not valid JSON
+        using var parsed = JsonDocument.Parse(json);
         var reloaded = JsonSerializer.Deserialize<RenamerOptions>(json, RenamerOptions.JsonOptions);
         Assert.Equal(@"hh\-mm\-ss", reloaded!.DurationFormat);
     }
@@ -25,11 +22,8 @@ public sealed class RenamerOptionsJsonTests
     [Fact]
     public void PersistedEnums_KeepTheMemberNameSpelling_NotTheWireSpelling()
     {
-        // The enum types carry [JsonConverter(typeof(CamelCaseStringEnumConverter))] so the wire document
-        // describes them as camelCase. RenamerOptions.JsonOptions declares a converter of its own at the
-        // options level, which outranks a type attribute, so the persisted blob keeps the member name.
-        // Asserted as literal text because a round-trip is symmetric: it agrees with itself whichever
-        // spelling is written, and a flipped spelling would silently rewrite every saved setting.
+        // The converter in JsonOptions overrides the camelCase one on the enum types, so the stored value keeps
+        // the member name. Written out, because a round trip succeeds with any spelling.
         var options = new RenamerOptions
         {
             Case = CaseTransform.Title,
@@ -43,7 +37,7 @@ public sealed class RenamerOptionsJsonTests
         Assert.Contains(@"""Sort"":""IdAsc""", json, StringComparison.Ordinal);
     }
 
-    // A changed default changes behavior for every install that never set the member.
+    // A changed default changes every install that never set the member.
     [Fact]
     public void Defaults_AreTheShippedValues()
     {
@@ -82,7 +76,6 @@ public sealed class RenamerOptionsJsonTests
             o.DropOrder);
     }
 
-    // A blob saved before a member existed carries no value for it.
     [Fact]
     public void AnEmptyBlob_LoadsEveryDefault()
     {

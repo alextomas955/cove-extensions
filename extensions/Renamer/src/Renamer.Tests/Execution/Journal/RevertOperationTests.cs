@@ -26,7 +26,6 @@ public sealed class RevertOperationTests
         Assert.Equal(1, summary.Value.UnrestorableCount);
         Assert.Equal(3, summary.Value.Remaining);
 
-        // The moment the user clicked, not the moment the last kind started.
         Assert.Equal(Opened.Ticks, summary.Value.OpenedAtUtcTicks);
     }
 
@@ -44,8 +43,6 @@ public sealed class RevertOperationTests
         long ticks = CoveRevertJournal.FirstBatchTicks;
         string runId = CoveRevertJournal.FirstBatchRunId;
 
-        // Nothing is retired between the reads, so every batch still holds every row it started with -
-        // the state in which a visited-set-free walk would re-offer the same batch forever.
         while (await journal.ReadNextBatchAsync("op", ticks, runId) is { } batch)
         {
             walked.Add(batch.Kind);
@@ -79,7 +76,7 @@ public sealed class RevertOperationTests
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
-        // The state a batch written before the operation column existed is in.
+        // As a batch from before the operation column is stored.
         var journal = new CoveRevertJournal(db);
         await SeedAsync(journal, "legacy", operationId: "", RenamerFileKind.Video, rows: 2, Opened);
 

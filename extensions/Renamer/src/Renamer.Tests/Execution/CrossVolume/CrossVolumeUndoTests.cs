@@ -18,8 +18,6 @@ public sealed class CrossVolumeUndoTests
         using var newDrive = new SecondVolume();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         const string original = "cross-undo bytes that must come back intact";
-        // The file currently lives at new (the renamed location on the second volume); undo moves it
-        // back to old on the temp root.
         string oldFull = Path.Combine(oldDir.Root, "raw.mkv");
         string newFull = Path.Combine(newDrive.Root, "My Film.mkv");
         File.WriteAllText(newFull, original);
@@ -57,9 +55,7 @@ public sealed class CrossVolumeUndoTests
 
         var (port, batch, _) = await SeedReverseBatchAsync(db, oldDir.Root, newDrive.Root, oldFull, newFull);
 
-        // Inject the post-copy fault via the CrossVolumeMover test-only fault-seam ctor: flip one
-        // byte of the copy-back's in-flight file after copy but before verify. Same length, so caught
-        // only by the hash. The seam also records the minted path for the leftover assertion.
+        // One changed byte and the same length, so only the hash finds it.
         var minted = new List<string>();
         var faultMover = new CrossVolumeMover((path, _) =>
         {
@@ -101,8 +97,6 @@ public sealed class CrossVolumeUndoTests
 
         var (_, batch, _) = await SeedReverseBatchAsync(db, oldDir.Root, newDrive.Root, oldFull, newFull);
 
-        // A port whose reverse save throws after the cross copy-back succeeds, so the rollback path runs
-        // through CrossVolumeMover.RollbackAsync (cross-drive matching mover).
         var throwingPort = new ThrowOnSaveDataPort(db);
         var minted = new List<string>();
         var undoBus = new CapturingEventBus();
@@ -154,9 +148,7 @@ public sealed class CrossVolumeUndoTests
         using var newDir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         const string original = "bytes whose OLD drive goes offline before the restore";
-        // The recorded old path lives on the second volume; new lives on the temp root. Disposing
-        // the second volume before the replay takes the restore target away: on Windows it unmaps
-        // the subst drive, elsewhere it removes the directory.
+        // Disposing the second volume before the undo takes the restore target away.
         string oldFull = Path.Combine(oldDrive.Root, "raw.mkv");
         string newFull = Path.Combine(newDir.Root, "My Film.mkv");
         File.WriteAllText(newFull, original);
@@ -169,8 +161,7 @@ public sealed class CrossVolumeUndoTests
         var replayer = new UndoReplayer(port, undoBus, cross: new CrossVolumeMover());
         var result = await replayer.RevertAsync(batch);
 
-        // Directory.Exists answers false on an unmapped drive without throwing, so an offline drive
-        // stops at the missing-directory check before any move is tried.
+        // Directory.Exists answers false for an unmapped drive and does not throw.
         Assert.Equal(0, result.Undone);
         Assert.Empty(result.Failed);
         Assert.Equal(UndoStopReason.OriginalDirectoryUnavailable, Assert.Single(result.Skipped).Stop);
@@ -180,8 +171,6 @@ public sealed class CrossVolumeUndoTests
         Assert.Equal(original, File.ReadAllText(newFull));
     }
 
-    // Seeds the DB so the file currently sits at new ("My Film.mkv" under newRoot) and builds a
-    // RevertBatch whose single row records OldPath under oldRoot.
     private static async Task<(CoveRenamerDataPort Port, RevertBatch Batch, (int VideoId, int FileId) Ids)>
         SeedReverseBatchAsync(DbContext db, string oldRoot, string newRoot, string oldFull, string newFull)
     {
@@ -191,8 +180,7 @@ public sealed class CrossVolumeUndoTests
         Assert.False(VolumeClassifier.SameVolume(oldFull, newFull),
             "precondition: the two roots must be on different volumes");
 
-        // Pre-seed the old folder (the reverse target) so GetOrCreateFolderId resolves it and the
-        // recomputed Path after the reverse save equals the old path.
+        // The save then finds this folder, and the recomputed path equals the old one.
         var oldFolderRow = new Folder { Path = oldFolder, ModTime = DateTime.UtcNow };
         db.Set<Folder>().Add(oldFolderRow);
         await db.SaveChangesAsync();

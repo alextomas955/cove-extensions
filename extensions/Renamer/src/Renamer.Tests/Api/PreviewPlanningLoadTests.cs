@@ -8,8 +8,7 @@ namespace Renamer.Tests.Api;
 
 public sealed class PreviewPlanningLoadTests
 {
-    // Every entity is unorganized under the only-organized gate, so each plans as a skip and the reads
-    // counted are the preview's loading alone.
+    // Every entity is a skip, so only the reads of the loading are counted.
     private static async Task<int> PreviewReadsAsync(int entities)
     {
         using var dir = new TempDir();
