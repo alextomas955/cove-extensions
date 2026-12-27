@@ -24,32 +24,32 @@ Before                              After
                                         └── 2023/2023-08-09 - City at Night.mp4
 ```
 
-- **Names from your metadata.** Pick a preset or write a template such as
-  `{$date - }$title{ [$resolution]}`. Renamer fills it in for each item.
-- **Nothing moves until you say so.** A dry run lists every old name, new name and destination
-  first.
-- **Cove stays in step.** The file on disk and its record in Cove change together, so nothing goes
-  missing from your library.
-- **Undo.** The last rename can be put back for 7 days.
+- **Names come from your metadata.** Select a preset or write a template. The names above come from
+  the filename template `{$date - }$title` and the folder template `$studio/$year`.
+- **You see every change first.** A dry run lists each old name, new name and destination.
+- **Cove knows the new names.** The file and its record in Cove change together.
+- **You can undo the last rename.** This works for 7 days.
 
 Renamer works on videos, images, audio files and text documents.
 
 ## Where to start
 
 - **New to Renamer?** Follow the [Quick start](./renamer/quick-start). It takes about five minutes.
-- **Want something specific?** The how-to guides cover
+- **Do you want something specific?** The how-to guides cover
   [sorting files into folders](./renamer/how-to/sort-into-folders),
   [sending a studio or tag to its own folder](./renamer/how-to/route-by-studio-or-tag),
   [choosing which files get renamed](./renamer/how-to/choose-what-gets-renamed),
   [renaming a few items from a list](./renamer/how-to/rename-selected),
   [renaming automatically](./renamer/how-to/rename-automatically) and
   [undoing a rename](./renamer/how-to/undo).
-- **Something looks wrong?** See [Troubleshooting](./renamer/troubleshooting).
-- **Looking up a detail?** The [Naming templates](./renamer/templates) and
+- **Does something look wrong?** See [Troubleshooting](./renamer/troubleshooting).
+- **Do you need a detail?** The [Naming templates](./renamer/templates) and
   [Settings reference](./renamer/settings) pages list every token and every setting.
 
 ## What you need
 
 - Cove 1.9.0 or later.
-- Write permission in Cove for the kinds of item you want to rename, and read permission to preview
-  them.
+- A Cove account with these permissions:
+  - To open the Renamer page and change its settings: `extensions.configure`.
+  - To preview a kind: `videos.read`, `images.read`, `audios.read` or `texts.read`.
+  - To rename a kind and undo it: `videos.write`, `images.write`, `audios.write` or `texts.write`.

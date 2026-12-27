@@ -2,12 +2,11 @@
 sidebar_position: 5
 ---
 
-# Adding an Extension's E2E Suite
+# Add an end-to-end suite
 
 The shared end-to-end harness lives at [`tests/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/tests/e2e) and is published as the
-npm-workspace package `@cove-extensions/e2e`. Every extension's own E2E suite imports it **by
-name**, so there is no `../../../e2e/...` relative-path archaeology and no hand-rolled repo-root
-math. Adding a new extension's suite is two steps.
+npm-workspace package `@cove-extensions/e2e`. Every extension's suite imports it **by name**, never by
+a relative path. Adding a suite is two steps.
 
 Renamer is the reference implementation - copy its shape from
 [`extensions/Renamer/e2e/`](https://github.com/alextomas955/cove-extensions/tree/main/extensions/Renamer/e2e).
@@ -102,12 +101,17 @@ npm test -- --project=<yourext>
 which publishes every extension whose catalog entry declares an e2e suite. Running `npx playwright
 test` directly skips that hook, so the suite installs whatever publish output is already on disk.
 
-CI runs the same harness against every catalog entry that declares `e2ePath`/`e2eProject` - see
-`.github/workflows/ci.yml`'s `e2e` job. There is no CI-only fork of the harness. CI installs the build
-job's output instead of letting the `pretest` hook publish again, so it runs Playwright directly. The command is not
-byte-identical across legs, though: that job is a matrix over Cove images, and the leg pinned to the
-newest released host runs only the `@smoke`-tagged subset, while the other leg runs the suite
-unfiltered. So a spec left untagged is exercised on one leg, not both.
+CI's `e2e` job in `.github/workflows/ci.yml` runs the same harness for every catalog entry that declares
+`e2ePath` and `e2eProject`. It installs the output of the build job, so it runs Playwright directly.
+
+- A pull request and a push to `main` run the whole suite against the `minCoveVersion` that the
+  extension declares.
+- The daily run and a release tag also test newer Cove releases, if there are any. On the newest stable
+  release they run only the tests tagged `@smoke`. On the newest pre-release they run the whole suite,
+  and a failure there does not block.
+
+Tag one test per core behavior `@smoke`. A suite with no `@smoke` test fails on the newest stable
+release, because Playwright finds no test to run.
 
 See [`tests/e2e/README.md`](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/README.md) for the full harness reference (fixtures,
 parallel execution, cleanup, implementation notes).

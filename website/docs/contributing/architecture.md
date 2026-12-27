@@ -4,211 +4,100 @@ sidebar_position: 6
 
 # Monorepo architecture
 
-This repository holds several independently released Cove extensions plus the first-party code they
-share. This page covers the seams that make that work: where each fact is declared, and which files
-read it, so you can tell what a change touches before you make it. For how a module inside an
-extension is shaped, read [Extension authoring patterns](./authoring-patterns).
+This repo holds several extensions that are released separately, and the code they share. This page
+says where each fact is declared and which files read it. For the shape of the code inside an
+extension, read [Extension authoring patterns](./authoring-patterns).
 
 ## The catalog is the registry
 
-`extensions/catalog.json` is where an extension is declared. Everything else derives from it, so
-adding or changing a capability is normally a catalog edit rather than a change to the machinery that
-reads it.
+Declare an extension in `extensions/catalog.json`. CI builds, tests and releases every entry, so a new
+entry needs no workflow edit. Read the fields from that file and from
+`scripts/validate-extension-repo.mjs`, which enforces them.
 
-Read the field set off the file itself and off `scripts/validate-extension-repo.mjs`, which is what
-enforces it. Do not copy the field list into prose - one such copy has already drifted here, and
-three documents then named a field the build had dropped. The validator checks that every declared
-path exists, that every C# project the catalog implies is in `CoveExtensions.slnx` (the formatting and
-analyzer gates take their subject list from that solution, so a project missing from it is silently
-never compiled), and that the floor an extension advertises agrees with its registry manifest.
+- An entry with `uiPath` gets the frontend steps.
+- An entry with `e2ePath` and `e2eProject` gets the end-to-end job. Without them that job skips every
+  step and still reports success.
+- `artifacts` is the exact file set that ships. The packer copies those files and nothing else, and it
+  fails when one is missing.
+- Every C# project of an entry must also be in `CoveExtensions.slnx`. The format and analyzer checks
+  read that solution, and the validator fails when a project is missing from it.
 
-The worked example is release capability. No job logic in `.github/workflows/ci.yml` names an
-extension; every value it acts on comes from the catalog matrix.
-Its `validate` job reads the catalog and publishes the build matrix as a job output; `build` and the
-end-to-end job consume that output. So a new entry starts building on every pull request the moment it
-exists, and a release for it is cut by pushing a tag matching its own `tagPrefix`. `release.yml` runs
-`ci.yml` on that tag, and the validate job refuses a tag that matches no entry or more than one. No
-workflow logic changes.
-
-Optional catalog fields switch whole groups of steps on. An entry that declares a UI path gets the
-frontend steps; an entry that declares an end-to-end path and project gets the containerized job; an
-entry that declares neither skips them. That is convenient and it has a sharp edge worth knowing: the
-end-to-end job's first step decides it has no suite, every later step skips, and the job still reports
-success. A green aggregate therefore proves the containerized install ran only for an entry that
-declares the path.
-
-Two properties of the workflow come from the absence of something rather than from a line in it. There
-is no `paths:` filtering on the pull-request trigger, so every catalog entry builds on every pull
-request - an extension is never left unbuilt because a change looked unrelated. And the shipped file
-set is declared, not discovered: the assembler copies exactly the entry's `artifacts` list into an
-empty directory, so debug symbols and XML docs the build emits alongside cannot reach a package, and a
-reviewer reads the catalog instead of a build listing.
+CI has no `paths:` filter on pull requests, so every entry builds every time.
 
 ## Cove is wired once, at the root
 
-An extension compiles against the Cove host. Where that host comes from is resolved in exactly one
-place: `Directory.Build.props` computes it, and `Directory.Build.targets` acts on the result.
+`Directory.Build.props` decides where Cove comes from, and `Directory.Build.targets` stops a build it
+cannot satisfy. See [Cove source selection](./configuration#cove-source-selection).
 
-Precedence, highest first:
+The same targets file adds `Cove.Sdk` to every project. `Cove.Sdk` brings `Cove.Plugins` and
+`Cove.Core` with it, so an extension's `.csproj` adds no Cove reference.
 
-1. An explicit mode (`-p:CoveSourceMode` or `COVE_SOURCE_MODE`, one of `source` or `none`).
-2. An explicitly supplied checkout location (`-p:CoveRepoRoot` or `COVE_REPO`), which selects
-   `source`.
-3. A `../cove` sibling checkout, auto-detected - the zero-config default for local work.
-4. Otherwise `none`: the published NuGet packages, which is the clean-clone path.
+Do not add `Cove.Sdk` to a `*.Tests` project either. It gets the SDK through the extension project. A
+second, direct reference removes `Cove.Sdk.dll` from the test output, and the tests then fail with
+"Could not load file or assembly 'Cove.Sdk'".
 
-Explicitness is captured before any defaulting, because the choice turns on how a value arrived rather
-than on whether a path happens to exist. Absence is a legitimate state for auto-detection and an error
-for explicit configuration, and that distinction is the point of the design: a mode that cannot
-deliver what it names stops the build with one plain message instead of falling back, because the
-fallback would not build the projects that mode was chosen for. The gate lives in the targets file
-rather than the props file for a mechanical reason - a property group can only compute, and stopping a
-build needs a target. It prints the resolved absolute path, which is what makes a shell's rewriting of
-a POSIX path into a drive-lettered one visible at all.
-
-The same file wires the reference. Referencing `Cove.Sdk` is sufficient, since it transitively carries
-the plugin-hosting and core-domain assemblies. This is why an individual extension's `.csproj`
-declares neither a Cove reference nor its own relative climb to `../cove`: three files agreeing by
-luck is a worse contract than one file being read. Renamer's project file states the trade explicitly
-and adds only what is genuinely its own - a framework reference, its manifest, its bundled
-dependencies.
-
-One exclusion is easy to trip over. The wiring skips `*.Tests` projects, which already receive the SDK
-transitively through their reference to the extension project. Adding it directly to a test project as
-well makes MSBuild resolve it as non-copy-local, so the assembly drops out of the test project's own
-output and the suite fails at reflection time.
-
-`global.json` pins the .NET SDK band and selects the test runner. Read the version there rather than
-anywhere else.
-
-## One version per package
-
-Every NuGet version lives in the root `Directory.Packages.props` with central package management on,
-so individual project files carry version-less references. The comments there record why a given
-version is held where it is, which is the kind of reasoning that goes stale if it is restated
-elsewhere.
-
-The Cove SDK pin is the deliberate exception. Its version is a property in `Directory.Build.props`,
-derived from the single declared host floor, and the packages file references that property rather
-than a literal. Two things follow. The validator can read one value as the host-SDK floor, and
-Dependabot cannot bump a property indirection - so the host SDK stays hand-bumped in lockstep with the
-local host you build against, which is what you want for a floor that describes a host capability an
-extension relies on.
-
-The properties naming which released Cove the end-to-end suite runs against are separate from that
-floor on purpose. They name a moving upstream build; the floor is what an extension advertises to
-every user. Editing the floor to make a version guard pass would quietly re-advertise a different
-floor, so the two never share a value.
+Package versions are in `Directory.Packages.props`. See
+[Package versions](./configuration#package-versions).
 
 ## Host-provided assemblies
 
-An extension compiles against the Cove contracts and the data infrastructure they expose, but the host
-process already has those assemblies loaded. The extension must not ship them. Read the exact set from
-`Cove.Sdk.targets` in the host SDK, which is the file that both declares and strips it - the reference
-side is marked so it does not copy local, and two targets remove the set from the build output and the
-publish set.
+Never ship an assembly that Cove already loads: `Cove.Core`, `Cove.Plugins`, `Cove.Sdk`, EF Core,
+Npgsql or Pgvector. `Cove.Sdk.targets` in Cove's repo has the exact list and removes those files from the build and publish
+output. Cove normally uses the copy it has, so a bundled one only adds size and a warning at load. If
+the bundled copy does load, its types differ from the host's, and casts and dependency injection fail
+with no error.
 
-Where that stripping comes from depends on how Cove was located, and this is the one asymmetry in the
-build wiring. On the package path the rules are auto-imported from the SDK package's
-`buildTransitive/` folder. On a local project reference nothing imports them, so the root
-`Directory.Build.targets` imports the targets file explicitly and the local publish set is stripped
-identically. Without that import the transitive core assembly leaks into published output on local
-builds only - green everywhere a contributor looks.
+The NuGet package imports `Cove.Sdk.targets` by itself. A local Cove checkout does not, so the root
+`Directory.Build.targets` imports it. Keep that import, or `Cove.Core.dll` leaks into local builds only.
 
-What a leak actually costs is worth stating precisely, because overstating it invites the wrong fix.
-The host prefers the assembly already loaded into its own context, so a shipped copy normally costs
-package weight, not correctness. The correctness failure is the narrower one the SDK's own comments
-name: a bundled copy loaded into the extension's own load context creates a second identity for types
-that cross the host boundary, and then casts and dependency injection break silently. Treat both
-mechanisms as claims and verify the published output.
+A dependency that must ship, such as `System.IO.Hashing` in Renamer, is a normal reference in the
+extension's `.csproj` and a name in the catalog entry's `artifacts`.
 
-First-party bundled dependencies are the mirror case, and Renamer shows the shape: they copy local,
-they are absent from the strip list, and the catalog entry declares them in `artifacts` so the packer
-copies them in. A dependency that must ship is deliberately declared outside the Cove reference wiring,
-so it ships on both the local and the package path.
+## Shared code
 
-## Two levels of shared code
+| Folder                                        | What it holds                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                       |
+| `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, never installed. |
+| `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                   |
+| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source. It has no project file.                     |
+| `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                  |
 
-Repo-level `shared/` is for cross-extension code only, and it has one runtime member per tier:
+[Extension authoring patterns](./authoring-patterns#shared-code) says what belongs in `shared/`.
 
-- `shared/Cove.Extensions.Shared` - C#, consumed as a project reference, copies local, and ships
-  bundled inside each extension's package. It is first-party rather than host-provided, which is why
-  it is not marked non-copy-local and is absent from the strip list.
-- `shared/ui-shared` - TypeScript and React, never installed from a registry.
+Rules for `shared/ui-shared`:
 
-The UI package is resolved from raw source. It ships the Vite library-mode config factory every
-extension UI calls, and that factory aliases the package name and each of its subpaths to the real
-source file, anchored on the factory's own location so no UI bundle restates the climb to `shared/`.
-Subpaths must be listed before the bare entry, because Vite alias matching is prefix-based.
+- It has no `node_modules`. Anything it imports must be a host module or come from the UI that uses it.
+  That is why the Vite config takes the React plugin as a parameter.
+- `vite/host-externals.json` must name every spelling that Cove's import map serves, such as both
+  `react` and `@cove/runtime/react`. A missing spelling is bundled, which ships a second React and
+  breaks hooks at runtime with no build error. `scripts/check-host-externals.mjs` checks the list.
+- In the Vite aliases, list a subpath before the bare package name. Vite matches by prefix.
 
-Two consequences follow from "raw source, no install", and both are load-bearing. The package has no
-`node_modules` of its own, so anything it imports must either be externalized to the host import map
-or pinned to the consuming UI's own copy - which is why the React plugin arrives as a parameter rather
-than being imported there, and why the SDK alias points into the consuming UI's vendored copy. And the
-externals list names every spelling the host import map serves, canonical and bare alike, because an
-external is a name match: a spelling nobody listed is bundled rather than resolved against the host,
-which ships a second React and breaks hook identity at runtime with no build failure.
-`scripts/check-host-externals.mjs` compares the list against Cove's own runtime contract.
+Test projects compile the files in `Cove.Extensions.Shared.Testing.Cove/` directly. Do not turn the
+folder into a project, because that project would then need a Cove checkout too.
 
-Test support sits beside these two and is not part of the shipped layer. Helpers needing no Cove types
-are an ordinary project a test project references.
-The fakes that do need Cove's own types have no project file at all: the test project pulls them in
-as ordinary compile items, unconditionally, rather than as a project reference, because an IDE does
-not fully respect a reference condition. Promoting that directory to a project of its own would give
-it its own dependency on a Cove checkout, one level further down.
-Nothing here decides per mode what compiles. The project simply requires a checkout, and a target in
-it says so as one plain error before the compiler runs.
+## The wire contract
 
-What belongs at repo level is decided by reach, never by a directory name. That rule, and the
-extension-local `common/` layer it implies, is on [Extension authoring
-patterns](./authoring-patterns).
+The C# endpoint handlers are the source of truth for what the UI sends and receives.
 
-## The wire seam
+1. A test builds an OpenAPI document from the extension's registered routes and compares it with the
+   committed `extensions/<Name>/wire/openapi.json`. It fails when they differ.
+2. `scripts/generate-wire-types.mjs` turns that document into the UI's `src/wire/` folder, which is
+   gitignored.
 
-The seam between an extension's C# backend and its TypeScript UI is an HTTP contract, and the C#
-handler signatures are the source of truth for it. Nothing in the chain is hand-written twice.
-
-A committed OpenAPI document lives at a fixed place inside each extension. A test derives that document
-from the extension's own shipped endpoint registrations - mounted in an in-memory app, with no request
-sent and the host never contacted - and fails when the committed copy no longer matches, with an
-environment variable to rewrite it after an intended change. So the document is a drift check rather
-than a mirror someone maintains.
-
-`scripts/generate-wire-types.mjs` then turns that document into the UI's wire types, which are
-gitignored because they are a deterministic function of a committed file. This step is catalog-driven
-and names no extension: an entry that declares a UI is generated from, one that does not is not. Only
-the extension's own directory needs declaring, since the document's location inside it is fixed.
-
-The practical consequence: a fresh clone has no generated types, so generate them before a UI
-typecheck, before the UI tests, and before the root lint - otherwise those report a wall of errors in
-files your change never touched. `README.md` at the repo root has the commands.
-
-Why you must never hand-write one of these types instead, and how request casing differs from response
-casing, is on [Extension authoring patterns](./authoring-patterns).
+Generate the wire types before a UI typecheck, a UI test or the root lint. Without them those commands
+report errors in files you did not change. See
+[Regenerate the wire types after a handler change](./development#regenerate-the-wire-types-after-a-handler-change)
+for the commands, and [The wire contract](./authoring-patterns#the-wire-contract) for the rules.
 
 ## Where documentation lives
 
-The docs site is a standalone package under `website/`, built with Docusaurus. Its default docs
-instance sources `website/docs` at the site root - that is where repo-wide pages like this one live.
-One extra content-docs instance per extension sources that extension's own `docs/` folder at its own
-route prefix, so an extension's pages live with the extension and the site reads them in place. The
-offline search theme takes one entry per instance, as parallel arrays of route prefix and directory.
+The docs site is a Docusaurus package in `website/`. Repo-wide pages are in `website/docs/`. Each
+extension's pages are in `extensions/<Name>/docs/`, and the site reads them from there.
 
-That is why there is no `docs/` folder at the repo root. Both homes already have an owner - the
-extension folder for an extension's pages, the site for repo-wide ones - and a third copy would be a
-home with nothing keeping it honest. GitHub's own root files stay at the repo root for the same
-reason, reached from the site navbar by canonical `github.com` links rather than duplicated into a
-page.
+A new page needs no sidebar edit. A new extension needs a docs plugin instance, a
+`sidebars-<name>.ts` and an entry in both search arrays, all in or beside
+`website/docusaurus.config.ts`.
 
-The sidebar is generated from the folder structure, so adding a page or a whole extension docs folder
-needs no sidebar edit.
-
-Two configuration choices shape what you can write, and both are in `website/docusaurus.config.ts`:
-
-- Broken links throw. A wrong link fails the site build instead of shipping. Link to another site page
-  with a relative doc link and no file extension; refer to a repo file in backticks, or with a full
-  `github.com` URL - never with a markdown relative link, which resolves against routes rather than
-  the filesystem.
-- Markdown format is detected rather than forced. A `.md` file is parsed as CommonMark and MDX is
-  reserved for `.mdx`. That is what lets an extension's changelog stay a file GitHub renders correctly
-  - where an HTML comment is the only way to hide a note - while the site still builds it.
+[Writing docs](./writing-docs) has the link and Markdown rules.

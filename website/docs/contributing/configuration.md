@@ -4,345 +4,196 @@ sidebar_position: 7
 
 # Configuration reference
 
-Every configuration knob in this repo, grouped by the file that owns it, in roughly the order you
-meet them. Each entry says what the knob does and where its value lives. Read the value off the file
-named, because a copy here goes stale without telling anyone.
+The settings of the build and the tooling, grouped by the file that holds them. Read the current value
+from that file. This page says only what each setting does.
 
 ## The .NET SDK pin
 
 `global.json` at the repo root pins the SDK and selects the test runner.
 
-| Key               | What it does                                                                     | Valid values                                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `sdk.version`     | The .NET SDK version every `dotnet` command in this repo resolves to.            | Any installed SDK version. The pinned one is in `global.json`.                                                 |
-| `sdk.rollForward` | How far the installed SDK may exceed the pinned version before `dotnet` refuses. | `disable`, `patch`, `feature`, `minor`, `major`, `latestPatch`, `latestFeature`, `latestMinor`, `latestMajor`. |
-| `test.runner`     | Which test host `dotnet test` drives.                                            | `VSTest` or `Microsoft.Testing.Platform`.                                                                      |
+| Key               | What it does                                                | Valid values                                                                                                   |
+| ----------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `sdk.version`     | The .NET SDK version that every `dotnet` command uses.      | Any SDK version.                                                                                               |
+| `sdk.rollForward` | How much newer than `sdk.version` the installed SDK can be. | `disable`, `patch`, `feature`, `minor`, `major`, `latestPatch`, `latestFeature`, `latestMinor`, `latestMajor`. |
+| `test.runner`     | The test host that `dotnet test` uses.                      | `VSTest` or `Microsoft.Testing.Platform`.                                                                      |
 
-Under `Microsoft.Testing.Platform`, `dotnet test` names a project with `--project <project path>`
-as the workflows in `.github/workflows/` do. A bare project path also works, so treat `--project` as
-the form this repo standardises on rather than the only accepted one.
+With `Microsoft.Testing.Platform`, name a project with `dotnet test --project <path>`.
 
 ## Cove source selection
 
-The extensions build either against a local Cove source checkout or against published NuGet
-packages. `Directory.Build.props` computes which, and `Directory.Build.targets` refuses a selection
-it cannot deliver. Both files sit at the repo root and apply to every project in the monorepo, so an
-extension's own `.csproj` never restates any of this.
+An extension builds against a local Cove checkout or against the published NuGet packages.
+`Directory.Build.props` chooses, and `Directory.Build.targets` stops the build when it cannot do what
+was chosen.
 
-| Knob                 | How you supply it                                                    | What it does                                                                                                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CoveSourceMode`     | `-p:CoveSourceMode=…` or the `COVE_SOURCE_MODE` environment variable | Pins the selection outright. Valid values are `source` and `none`; any other value is a build error.                                                                                                                                                              |
-| `CoveRepoRoot`       | `-p:CoveRepoRoot=…` or the `COVE_REPO` environment variable          | Names the root of a Cove source checkout - the directory holding `src/Cove.Data/Cove.Data.csproj`. Supplying it selects `source`. A relative value resolves against the monorepo root, so it means the same thing whatever directory you launched the build from. |
-| `UseLocalCoveSource` | `-p:UseLocalCoveSource=true\|false`                                  | The older spelling of the same intent as `CoveSourceMode`, still honoured as an input. It is also the property that reports the result - see below.                                                                                                               |
+| Setting              | How to set it                               | What it does                                                                                                                                               |
+| -------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CoveSourceMode`     | `-p:CoveSourceMode=…` or `COVE_SOURCE_MODE` | Forces the choice: `source` or `none`. Any other value is a build error.                                                                                   |
+| `CoveRepoRoot`       | `-p:CoveRepoRoot=…` or `COVE_REPO`          | The root of a Cove checkout, which holds `src/Cove.Data/Cove.Data.csproj`. Setting it selects `source`. A relative path starts from the root of this repo. |
+| `UseLocalCoveSource` | `-p:UseLocalCoveSource=true` or `false`     | An older way to set `CoveSourceMode`. It also reports the result.                                                                                          |
 
 ### Precedence
 
 Highest first:
 
-1. An explicit `-p:CoveSourceMode` (or `COVE_SOURCE_MODE`) wins outright. An explicit
-   `-p:UseLocalCoveSource` is honoured as the older spelling of the same intent.
-2. An explicitly supplied `CoveRepoRoot` (or `COVE_REPO`) selects `source`.
-3. A conventional `../cove` sibling checkout selects `source`. This is the zero-config default.
-4. Otherwise `none`: the published NuGet packages, which is the clean-clone path.
+1. `CoveSourceMode`, then `UseLocalCoveSource`.
+2. `CoveRepoRoot`, which selects `source`.
+3. A checkout at `../cove`, which selects `source`.
+4. Otherwise `none`, the NuGet packages.
 
-The selection turns on how a value _arrived_, not on whether a path happens to exist. Absence is a
-legitimate state for the sibling auto-detect and an error for an explicit configuration, so
-`Directory.Build.targets` fails the build when `source` was selected and no `Cove.Data.csproj` is at
-the resolved location. It refuses to fall back, because the fallback would not build the projects
-that mode was chosen for.
+If you ask for `source` and there is no checkout, the build stops. It does not use the packages
+instead. If you ask for nothing and the checkout is not at `../cove`, the build uses the packages.
 
 ### Check which source was selected
 
-Do not infer the selection from your working directory. The sibling auto-detect resolves `../cove`
-relative to the monorepo root, so a checkout kept anywhere else takes the `none` branch unless you
-name it. Set `COVE_REPO` to that location, or pass `-p:CoveRepoRoot`; either wins over the sibling.
-Under `none`, a project that requires a checkout stops the build by name.
+`dotnet build` prints one line that starts with `Cove:`. It has the mode, and the full path of the
+checkout or the package version. `dotnet test` does not print it.
 
-Two things report the answer:
+To check without a build:
 
-- `dotnet build` prints one line naming the resolved mode and absolute repo root. The absolute form
-  is deliberate: it is what makes a shell's path rewriting of a POSIX `COVE_REPO` into a
-  drive-lettered path visible. `dotnet test` does not show that line, so do not go looking for it on
-  a test run.
-- Query the properties without building:
+```sh
+dotnet msbuild extensions/Renamer/src/Renamer/Renamer.csproj \
+  -getProperty:UseLocalCoveSource \
+  -getProperty:CoveRepoRootResolved
+```
 
-  ```sh
-  dotnet msbuild extensions/Renamer/src/Renamer/Renamer.csproj \
-    -getProperty:UseLocalCoveSource \
-    -getProperty:CoveSourceMode \
-    -getProperty:CoveRepoRootResolved
-  ```
+Read `UseLocalCoveSource`, not the setting you changed. It is `true` when the build uses the checkout.
+Name a `.csproj`. The same query on `CoveExtensions.slnx` fails with `MSB1063`.
 
-The property that reports the result is **`UseLocalCoveSource`**, not the mode switch you set. It is
-derived from `CoveSourceMode` - `true` when the mode is `source`, `false` otherwise - so reading it
-back tells you what the build actually wired up. `CoveRepoRootResolved` holds the absolute root, and
-is empty when none was found.
+### The minimum Cove version
 
-### The host version floor
+| Property         | What it does                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `CoveMinVersion` | The lowest `minCoveVersion` an extension here can declare. A project without an `extension.json` builds against this version.         |
+| `CoveSdkVersion` | The version of the Cove packages a project builds against. It comes from `minCoveVersion` in the `extension.json` beside the project. |
 
-| Property         | What it does                                                                                                                                                                                                      |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CoveMinVersion` | The lowest floor an extension here may declare, and the SDK version for a project with no manifest beside it. `scripts/validate-extension-repo.mjs` compares each `extension.json`'s `minCoveVersion` against it. |
-| `CoveSdkVersion` | The version used for the `Cove.Sdk` and `Cove.Plugins` package references. Read from the `minCoveVersion` in the `extension.json` beside the project, falling back to `CoveMinVersion`.                           |
+Both are in `Directory.Build.props`. Each extension builds against the version it declares, so raising
+one extension's minimum leaves the others alone.
 
-Both live in `Directory.Build.props`. Each extension therefore compiles against the host it
-advertises, and raising one extension's floor leaves every other extension alone. A build that
-resolves an empty version fails at restore with `NU1604` rather than taking whatever the feed offers.
-
-Raise an extension's floor only when it depends on a host capability that requires it. It is what
-users see as the minimum Cove version, so never edit it to make a version comparison pass.
+Raise `minCoveVersion` only when the extension needs something from that Cove version. Users below it
+cannot load the extension. Never change it to make a version check pass.
 
 ### The Cove test image
 
-`CoveTestImageRepository` in `Directory.Build.props` names the registry and repository of the
-released Cove container image. `scripts/cove-versions.mjs` and the end-to-end harness in
-`tests/e2e/lib/harness.mjs` read it.
-
-No property sets the image tag. CI resolves its version legs from each extension's
-`minCoveVersion` and the tags the registry publishes. The harness uses `COVE_E2E_TAG` when set,
-otherwise the highest `minCoveVersion` declared by a catalog entry that has an e2e suite.
+`CoveTestImageRepository` in `Directory.Build.props` names the Cove container image that the end-to-end
+tests use. No property sets the tag. CI works out the tags from each extension's `minCoveVersion`. A
+local run uses `COVE_E2E_TAG`, or the highest `minCoveVersion` of the extensions with a suite.
 
 ### Compiler and analyzer settings
 
-`Directory.Build.props` also sets the compiler posture for every project. The ones a contributor
-meets:
+These are in `Directory.Build.props` and apply to every project.
 
-| Property                    | What it does                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `TargetFramework`           | The single target framework every project in the monorepo compiles for.                                                 |
-| `TreatWarningsAsErrors`     | Zero-warning policy: any compiler or analyzer warning fails the build, locally and in CI.                               |
-| `AnalysisLevel`             | Which .NET analyzer rule set applies. The analyzers ship in the SDK, so do not also add the NetAnalyzers NuGet package. |
-| `EnforceCodeStyleInBuild`   | Makes the IDE-prefixed style rules run in a command-line build, not only in an editor.                                  |
-| `GenerateDocumentationFile` | Enabled so `IDE0005` (dead `using`) is reported on build.                                                               |
-| `NoWarn`                    | Silences `CS1591` (missing XML doc on a public member). Doc comments are earned by judgment here, never mandated.       |
-| `EnableDynamicLoading`      | Required: every extension is loaded dynamically by the host.                                                            |
+| Property                    | What it does                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `TargetFramework`           | The one target framework.                                                                              |
+| `TreatWarningsAsErrors`     | Any compiler or analyzer warning fails the build.                                                      |
+| `AnalysisLevel`             | The .NET analyzer rule set. The analyzers are part of the SDK, so do not add the NetAnalyzers package. |
+| `EnforceCodeStyleInBuild`   | Runs the `IDE` style rules in a command-line build.                                                    |
+| `GenerateDocumentationFile` | On, so that `IDE0005` reports an unused `using`.                                                       |
+| `NoWarn`                    | Turns off `CS1591`, which asks for a doc comment on every public member.                               |
+| `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
 
-`Directory.Build.targets` adds the Sonar C# analyzer to every project, unconditionally on how Cove is
-located. Two things are worth knowing before you read a green result as a clean tree. The pre-commit
-hook runs per file, so it reports on the files you touched and not on their neighbours. And the CI
-legs do not all build the same way: the analyzer gate (`csharp-format` in `ci.yml`) builds the whole
-solution in `source` mode against a checked-out Cove, so it sees what a local source build sees. The
-Windows leg checks Cove out and builds in `source` mode too. The packaging leg builds in `none` mode,
-which is what proves the shipped assembly needs no checkout.
+`Directory.Build.targets` adds the Sonar C# analyzer to every project. The pre-commit hook checks only
+the files you staged, so a clean commit does not mean a clean solution.
 
 ## Package versions
 
-`Directory.Packages.props` sets `ManagePackageVersionsCentrally`, so every NuGet version for the
-whole monorepo is declared there as a `<PackageVersion>` and every `.csproj` carries a version-less
-`<PackageReference>`. If you add a package, add its version to that file and leave the project
-reference bare.
+Add a NuGet version to `Directory.Packages.props`, and leave the version out of the `.csproj`. Read the
+comment on an entry before you change it. Some versions are held back for a reason.
 
-There is one deliberate exception. `Cove.Sdk` and `Cove.Plugins` reference the `$(CoveSdkVersion)`
-property from `Directory.Build.props` instead of a literal, because that property is the single
-source of truth `scripts/validate-extension-repo.mjs` reads as the host-SDK floor. The indirection
-also keeps the host SDK hand-bumped in lockstep with the local Cove host rather than bumped
-automatically, which a literal would invite.
-
-Several entries in that file carry a comment stating why they are held where they are. Read the
-comment before changing a version.
+`Cove.Sdk` and `Cove.Plugins` are the exception. They use `$(CoveSdkVersion)`, so Dependabot does not
+raise them.
 
 ## Node packages and scripts
 
 ### More than one `package.json`
 
-This repo holds several, each owning its own scripts and dependencies:
+- the repo root: the shared tooling
+- `website/`: the docs site
+- `tests/e2e/`: the end-to-end harness
+- `extensions/*/e2e/`: each extension's suite
+- each extension's UI project, such as `extensions/Renamer/src/Renamer.Ui/`
+- `shared/ui-shared/`: no scripts and no dependencies
 
-- the repo root, which holds the monorepo-wide tooling;
-- `website/`, the docs site;
-- `tests/e2e/`, the shared end-to-end harness;
-- `extensions/*/e2e/`, each extension's suite;
-- each extension's UI project, for example `extensions/Renamer/src/Renamer.Ui/`;
-- `shared/ui-shared/`, which declares no scripts and no dependencies.
+`npm run <script>` uses the nearest `package.json`, so **the same script name does different things in
+different directories**:
 
-`npm run <script>` resolves against the nearest `package.json`, so **the same script name can mean
-different things depending on the directory you run it from.** Some worked examples, all read off the
-files:
+| Script          | At the repo root                 | In a UI project                             | Elsewhere                                                               |
+| --------------- | -------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
+| `test`          | Tests the scripts in `scripts/`. | Generates the wire types, then runs Vitest. | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. |
+| `generate:wire` | Generates for every extension.   | Generates for that extension.               | -                                                                       |
+| `build`         | Not defined.                     | Builds the UI bundle.                       | `website/` builds the docs site.                                        |
 
-| Script          | At the repo root                                   | In `extensions/Renamer/src/Renamer.Ui/`                         | Elsewhere                                                                                                                        |
-| --------------- | -------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `test`          | Runs the Node tests for the scripts in `scripts/`. | Generates the wire types, then runs the unit tests with Vitest. | In `tests/e2e/` it runs Playwright; in `extensions/Renamer/e2e/` it delegates to `tests/e2e` scoped to that extension's project. |
-| `generate:wire` | Generates wire types for every catalog entry.      | Generates them for that one extension only.                     | -                                                                                                                                |
-| `build`         | Not defined.                                       | Builds the UI bundle with Vite.                                 | In `website/` it builds the docs site.                                                                                           |
-| `format`        | Formats the whole monorepo with Prettier.          | Formats that package only.                                      | -                                                                                                                                |
+### Installs
 
-When a command in another document or a workflow specifies a working directory, run it there. The
-same words in the wrong directory do something else, or nothing.
+Only `tests/e2e/` and `extensions/*/e2e/` are npm workspaces. The UI projects and `website/` each have
+their own lockfile, so run `npm ci` in each one. Use `cd <dir> && npm ci`, not
+`npm ci --prefix <dir>`.
+
+At the root, use plain `npm ci`. `npm ci --no-workspaces` is smaller and is enough for ESLint and the
+wire types, but `knip` and the Whisparr Sync typecheck fail without the workspaces.
 
 ### The root `package.json`
 
-| Field             | What it does                                                                                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engines.node`    | The minimum Node version the root tooling supports. `website/package.json` declares its own, independently.                                           |
-| `volta.node`      | The exact Node version Volta switches to in this directory. `extensions/Renamer/src/Renamer.Ui/package.json` carries its own pin as well.             |
-| `workspaces`      | Which directories npm treats as workspaces. Only the end-to-end packages are listed - the UI projects and `website/` are not.                         |
-| `overrides`       | Forces a transitive dependency onto the version the root declares.                                                                                    |
-| `devDependencies` | The monorepo-wide tooling: the formatter, the linter and its plugins, the merge-gate tools, the hook runner, TypeScript, and the wire-type generator. |
+| Field             | What it does                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `engines.node`    | The minimum Node version. `website/package.json` has its own.                                        |
+| `volta.node`      | The exact Node version that Volta uses. A UI project can have its own.                               |
+| `workspaces`      | The directories npm treats as workspaces.                                                            |
+| `overrides`       | Forces the version of an indirect dependency.                                                        |
+| `devDependencies` | The shared tooling: formatter, linter, dead-code and copy-paste checks, hook runner, wire generator. |
+| `prepare`         | Installs the pre-commit hook. See [The pre-commit hook](./development#the-pre-commit-hook).          |
 
-Because the UI projects and `website/` are not workspaces, each carries its own lockfile and needs
-its own `npm ci` run in its own directory. Use `cd <dir> && npm ci` rather than `npm ci --prefix
-<dir>`. A root `npm ci --no-workspaces` installs only the root tooling. That is enough for the
-linter and the wire-type generator. The Whisparr Sync typecheck also reads its browser specs, so it
-needs a plain `npm ci` at the root.
+## Style and check configuration
 
-The root scripts a contributor runs are declared in the root `package.json`. `prepare` installs the
-local hook runner; see [Local hooks](#local-hooks) below.
+No extension has a copy of these files. A new extension adds its projects to `CoveExtensions.slnx`, its
+workspaces to `.knip.json` and a class check to `lefthook.yml`. The other files need no edit.
 
-## Style and gate configuration
+| File                          | What it controls                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `.editorconfig`               | Encoding, line endings, indentation, and the C# style and analyzer severities. |
+| `.prettierrc.json`            | Prettier's options.                                                            |
+| `.prettierignore`             | What Prettier skips.                                                           |
+| `eslint.config.mjs`           | ESLint for every UI and every `.mjs` and `.cjs` script.                        |
+| `.knip.json`                  | Dead files, unused exports and unused dependencies in TypeScript and scripts.  |
+| `.jscpd.json`                 | The copy-paste check and its limit.                                            |
+| `.syncpackrc.json`            | Different versions of one dependency across the `package.json` files.          |
+| `.markdownlint-cli2.jsonc`    | The Markdown rules and the files they apply to.                                |
+| `lefthook.yml`                | The pre-commit checks.                                                         |
+| `CoveExtensions.slnx`         | The projects that the C# format and analyzer checks read.                      |
+| `.github/workflows/sonar.yml` | SonarQube Cloud analysis and coverage import. It does not block a merge.       |
 
-Each file below owns one concern, and no extension carries a per-extension copy of any of them -
-adding an extension needs no edit to any of these.
+Before you edit one of them:
 
-| File                       | What it governs                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `.editorconfig`            | Encoding, line endings, indentation per file type, and the C# style and analyzer severities. `dotnet format` reads it.   |
-| `.prettierrc.json`         | Prettier's formatting options for the whole repo.                                                                        |
-| `.prettierignore`          | What Prettier skips.                                                                                                     |
-| `eslint.config.mjs`        | The single ESLint config for every extension's TypeScript and React UI and every first-party `.mjs`/`.cjs` script.       |
-| `.knip.json`               | Dead files, unused exports, and unused dependencies on the TypeScript side, declared per workspace.                      |
-| `.jscpd.json`              | The copy-paste check: the languages measured, what is excluded, and the duplication threshold above which the run fails. |
-| `.syncpackrc.json`         | Dependency-version drift across every `package.json` in the repo.                                                        |
-| `.markdownlint-cli2.jsonc` | The Markdown rules and the file set they apply to.                                                                       |
-| `.sonarcloud.properties`   | The analysis scope for SonarQube Cloud automatic analysis.                                                               |
-| `CoveExtensions.slnx`      | The explicit project list the C# formatting and analyzer gates take as their subject.                                    |
-
-A few of these carry a non-obvious mechanic or a deliberate exclusion. The reasons are in the files;
-the ones worth knowing before you edit are below.
-
-### Dead-code severities are build errors
-
-`.editorconfig` raises `IDE0051` (unused private member), `IDE0052` (unread private member) and
-`IDE0060` (unused parameter) to `error`. They run in a command-line build because
-`EnforceCodeStyleInBuild` is on, so dead C# code fails the build rather than appearing as a
-suggestion in an editor. This is the C# counterpart of what `.knip.json` gates on the TypeScript
-side; dropping either would gate dead code on one tier and not the other.
-
-### Prettier ignores what nested ignore files cannot reach
-
-Prettier reads only the `.gitignore` at its working directory, never a nested one, so a
-root-run pass reaches subjects that a nested ignore file excludes. `.prettierignore` therefore
-repeats each nested entry the root `.gitignore` does not already carry, anchored with `**/` so a
-second package is covered without an edit.
-
-Three exclusions there are about content that must not be rewritten rather than about build output:
-the tracked lockfiles, whose reformatting produces a diff nobody reads; the committed wire document,
-which is written verbatim by its emitter and diffed by CI; and the wire snapshots, which are compared
-byte for byte, so reformatting one rewrites the expectation instead of tidying it.
-
-### ESLint has no per-extension config
-
-There is intentionally no per-extension ESLint config. A new extension's `src/` and scripts are
-linted by path from `eslint.config.mjs`, so the rule set cannot drift between extensions. The
-architectural boundary rules derive their list of UI bundles from `extensions/catalog.json`, so an
-extension that gains a UI is classified with no config edit.
-
-Two exclusions matter. Generated wire types are ignored, because they are a program input rather than
-lint's subject. `website/` is ignored, because the docs site has its own toolchain and its own
-dependency tree. Formatting rules are off across the board - that is Prettier's job.
-
-### Knip's ignored dependencies are host-provided
-
-`.knip.json` declares an entry set and a project set per workspace. Its `ignoreDependencies` lists
-exist because those packages are genuinely used but not resolvable the way knip looks for them: some
-are host import-map externals that the bundle never carries, and some are consumed only by build or
-test configuration. Read the list in the file before adding to it - an entry added to silence a
-finding hides the class of finding the tool exists for.
-
-### Duplication is measured on product code only
-
-`.jscpd.json` is thresholded rather than absolute: it fails above a percentage of duplicated lines
-declared in that file, so the point is to stop new accidental duplication from entering silently
-rather than to demand zero. It honours `.gitignore` and additionally excludes generated and vendored
-code, the docs site, and the end-to-end tier. Its exclusions are narrower than Sonar's on one axis:
-Sonar excludes the C# and TypeScript test files by name, and this one does not, so duplication inside
-a test file still counts here. Read both files rather than assuming they share a list.
-
-`.sonarcloud.properties` excludes the same test-file class from its own duplication metric, and says
-why: a test that legitimately replays the same recorded fixture as its neighbour is not a
-copy-paste defect, and counting it as one produces a number nobody can act on.
-
-### Syncpack's three ignored version groups
-
-`.syncpackrc.json` decides its subject set from its own `source` globs, not from npm workspace
-discovery - discovery would read the root and the two end-to-end workspaces and silently skip every
-UI bundle and the docs site.
-
-Three version groups are deliberately ignored, and each carries its reason as its `label`:
-
-- The end-to-end projects depend on the shared harness package by wildcard, because npm resolves that
-  to the local copy and a fixed range would break workspace resolution the moment the local version
-  bumps.
-- The docs site's React is Docusaurus's own and is independent of an extension UI's, which must match
-  whatever React the Cove host page already loaded. The group is scoped to `website`, so React drift
-  between the root and any extension UI still fails.
-- The Renamer UI package is private and nothing declares a dependency on it, so it carries no version
-  for syncpack to compare dependents against. The group is scoped to the local dependency type, so a
-  dependent declaring a wrong range would still fail.
-
-### Markdownlint's file list lives in its config
-
-`markdownlint-cli2` **appends** its config's globs to the command line, so a glob passed on the
-command line can only widen the set while reading as a narrowing. The file list therefore lives in
-`.markdownlint-cli2.jsonc` and only there, and the CI job passes an explicitly empty `globs` input -
-the one spelling that leaves the config as the single source, since the action's own default is
-non-empty and root-only.
-
-### Sonar's filename and branch traps
-
-Two things about `.sonarcloud.properties` are easy to get wrong, and both fail silently:
-
-- Automatic analysis reads `.sonarcloud.properties` and ignores `sonar-project.properties`, which
-  belongs to the CI-based scanner. The wrong filename gets you silence, not an error.
-- Only the default branch's copy is read. Editing it on a branch changes nothing until the branch
-  merges, so a scope fix cannot be verified on the pull request that makes it.
-
-The supported key set is small - sources, tests, their inclusions and exclusions, duplication
-exclusions, and encoding. Coverage import is not among them.
-
-## Local hooks
-
-`lefthook.yml` at the repo root declares the pre-commit checks: Prettier and ESLint on staged files,
-the Tailwind class check for each UI bundle, the host-import check, and `dotnet format` on staged C#
-files. The formatting and lint entries fix rather than verify and restage what they changed, because the check
-costs the same either way. It is deliberately lightweight - no full build and no test run
-on commit.
-
-The hook runner is installed by the root `prepare` script. Before you rely on it, know that **a local
-hook is advice a contributor can skip, and only a check a CI workflow runs can block a merge.** The
-runner is also silently absent whenever npm withholds its install script, in which case a commit
-passes with no hook having run and git reports nothing. If you need a hook's guarantee on a
-particular commit, run its checks by hand.
-
-That is why the gate tools above are wired into `.github/workflows/ci.yml` as well, and why a check
-you need enforced belongs in a workflow rather than only here.
-
-One hook entry cannot be a gate anywhere: the host-import check reads the Cove host's own generated
-shim out of a local Cove checkout, so with no checkout present it skips loudly rather than passing
-quietly. It honours `COVE_REPO`.
+- **`.editorconfig`** makes `IDE0051`, `IDE0052` and `IDE0060` errors, so an unused private member or
+  parameter fails the build.
+- **`.prettierignore`** repeats entries from nested `.gitignore` files, because Prettier reads only the
+  one in its working directory. It also skips lockfiles, `wire/openapi.json` and the wire snapshots.
+  Tests compare the exact text of the last two.
+- **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
+  types and `website/`.
+- **`.knip.json`** has an `ignoreDependencies` list for packages that Cove provides or only a config
+  file uses. An entry added to hide a finding also hides later findings of that kind.
+- **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
+  the end-to-end suites, but it counts C# and UI unit tests.
+- **`.syncpackrc.json`** lists its files in `source`, because npm's workspace list misses the UI
+  projects. Each ignored group has its reason in `label`.
+- **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
+  does not replace it.
 
 ## The extension registry
 
-`extensions/catalog.json` is the extension registry and the source of truth CI reads to compute its
-build matrix. Each entry declares an extension's identity, the paths CI needs, and the artifact set a
-release ships.
-
-Read the authoritative field set off two places rather than off any prose, including this page:
-
-- the file itself, [`extensions/catalog.json`](https://github.com/alextomas955/cove-extensions/blob/main/extensions/catalog.json);
-- `scripts/validate-extension-repo.mjs`, which is what enforces it.
-
-Adding a new extension's build and release capability is a `catalog.json` edit, not a change to
-workflow logic. The linter, the boundary rules, and the wire-type generator all derive their
-per-extension lists from this file too. For which file reads which field, and what a green result
-does and does not prove, see [Monorepo architecture](./architecture).
+`extensions/catalog.json` lists the extensions and what CI does with each one. See
+[The catalog is the registry](./architecture#the-catalog-is-the-registry).
 
 ## Environment variables
 
-| Variable                  | What it does                                                                                                                                                                                                        | Read by                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `COVE_REPO`               | The root of a local Cove source checkout. Supplying it selects `source` mode and overrides the `../cove` sibling auto-detect.                                                                                       | `Directory.Build.props`, `scripts/check-host-imports.mjs`                |
-| `COVE_SOURCE_MODE`        | Pins the Cove source selection to `source` or `none`, outranking every other input.                                                                                                                                 | `Directory.Build.props`                                                  |
-| `COVE_E2E_IMAGE`          | A complete container image reference for the end-to-end host, which wins over the repository and tag resolution.                                                                                                    | `tests/e2e/lib/harness.mjs`                                              |
-| `COVE_E2E_TAG`            | The tag for the end-to-end host image. When unset, the harness uses the highest `minCoveVersion` among catalog entries with a suite.                                                                                | `tests/e2e/lib/harness.mjs`                                              |
-| `COVE_WIRE_DOC_UPDATE`    | Set to `1` to make the wire-document test write the committed OpenAPI document instead of failing on drift.                                                                                                         | `shared/Cove.Extensions.Shared.Testing/ExtensionOpenApiDocumentTests.cs` |
-| `COVE_TEST_SECOND_VOLUME` | Names an existing directory on a different filesystem volume, for the tests that need a cross-volume move. The tests fail with a clear message when it names a path that does not exist or sits on the same volume. | `extensions/Renamer/src/Renamer.Tests/TestSupport/SecondVolume.cs`       |
-| `CI`                      | Tightens the end-to-end run: longer startup timeout, fewer workers, retries enabled, and `test.only` forbidden.                                                                                                     | `tests/e2e/playwright.config.mjs`, `tests/e2e/lib/harness.mjs`           |
+| Variable                  | What it does                                                                                                                             | Read by                                                                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COVE_REPO`               | The root of a Cove checkout. Selects `source` and wins over `../cove`.                                                                   | `Directory.Build.props`, `scripts/check-host-imports.mjs`, `scripts/check-host-externals.mjs`, `scripts/generate-host-types.mjs`, `extensions/Renamer/scripts/deploy-dev.ps1` |
+| `COVE_SOURCE_MODE`        | Forces `source` or `none`.                                                                                                               | `Directory.Build.props`                                                                                                                                                       |
+| `COVE_HOME`               | The Cove data directory to deploy into. Required on macOS and Linux.                                                                     | `extensions/Renamer/scripts/deploy-dev.ps1`                                                                                                                                   |
+| `COVE_E2E_IMAGE`          | The full image name for the end-to-end Cove. Wins over the repository and the tag.                                                       | `tests/e2e/lib/harness.mjs`                                                                                                                                                   |
+| `COVE_E2E_TAG`            | The tag of the end-to-end Cove image.                                                                                                    | `tests/e2e/lib/harness.mjs`                                                                                                                                                   |
+| `COVE_WIRE_DOC_UPDATE`    | Set to `1` to make the wire-document test write the document instead of comparing it.                                                    | `shared/Cove.Extensions.Shared.Testing/ExtensionOpenApiDocumentTests.cs`                                                                                                      |
+| `COVE_TEST_SECOND_VOLUME` | A folder on another filesystem, for the tests that move a file across drives. They fail when the folder is missing or on the same drive. | `extensions/Renamer/src/Renamer.Tests/TestSupport/SecondVolume.cs`                                                                                                            |
+| `CI`                      | In the end-to-end suite: a longer startup limit, fewer workers, retries, and no `test.only`.                                             | `tests/e2e/playwright.config.mjs`, `tests/e2e/lib/harness.mjs`                                                                                                                |

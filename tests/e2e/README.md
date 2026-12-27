@@ -124,7 +124,7 @@ next run from the same checkout joins them.
 
 ## Writing your first test
 
-[Authoring E2E tests](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e) is
+[Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e) is
 the add-a-suite guide, and the only one - it carries the folder to create and the two catalog fields
 that register it. Start from [`tests/template.spec.mjs`](tests/template.spec.mjs);
 `extensions/Renamer/e2e/` is the reference implementation. What follows here is harness reference:

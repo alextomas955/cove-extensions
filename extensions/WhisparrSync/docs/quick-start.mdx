@@ -1,15 +1,15 @@
 ---
 id: quick-start
 title: Quick start
-sidebar_position: 1
-description: Install Whisparr Sync, connect Whisparr, add your library, monitor a studio and see a download arrive in Cove.
+sidebar_position: 2
+description: Install Whisparr Sync, connect Whisparr, add your library and see a download arrive in Cove.
 ---
 
 Install Whisparr Sync, connect Whisparr, and see a scene that Whisparr downloads arrive in Cove.
 
 ## Before you start
 
-- Cove 1.9.0 or newer.
+- Cove 1.9.0 or later.
 - Whisparr v5, with its first-time setup finished. Whisparr v5 has no release channel yet, so use a
   develop build.
 - A Whisparr root folder that is one of your Cove library paths, or a folder inside one.
@@ -24,14 +24,11 @@ Install Whisparr Sync, connect Whisparr, and see a scene that Whisparr downloads
 
 ## 1. Install Whisparr Sync
 
-1. In Cove, open **Settings**, and under **Extensions** select **Discover**.
-2. Search for **Whisparr Sync**, then select **Install**.
-
-Whisparr Sync then appears under **Extensions** in the settings menu.
+Open **Settings → Extensions → Discover**. Search for **Whisparr Sync**, then select **Install**.
 
 ## 2. Connect Whisparr
 
-1. In **Settings**, under **Extensions**, select **Whisparr Sync**.
+1. Open **Settings → Extensions → Whisparr Sync**.
 2. In **Whisparr address**, enter the address Cove reaches Whisparr on, including the port, such as
    `http://whisparr:6969`. If Cove runs in Docker, `localhost` is Cove's own container, so use
    Whisparr's container name or the computer's IP address. If you enter a container name, also enter
@@ -61,87 +58,71 @@ If step 2 says _Whisparr could not reach Cove at these addresses:_ instead, see
 
 1. At the top of the page, step 3, **Check folders and Whisparr settings**, lists each check left.
 2. Make the change each check names. For two Whisparr settings, a button on the check makes it for you.
+
+   ![Setup step 3 with the File renaming check failed and its Turn it off button.](./img/setup-check-failed.jpg)
+
 3. Select **Check again**.
 
-![The Status card, titled Connected to Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
-
-When no check fails, the steps go away and the **Status** card says _Connected to Whisparr_ and the
-version. A check marked **Warning** blocks nothing. [A setup check
+When no check fails, the steps go away and the **Connected to Whisparr** card takes their place. A
+check marked **Warning** blocks nothing. [A setup check
 fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
-If you use the Renamer extension, Cove also turns Whisparr's own file renaming off. See [Who names a
-new download](./linking#who-names-a-new-download).
+![The Connected to Whisparr card, with the passed checks listed.](./img/setup-checks.jpg)
+
+If you use the Renamer extension, Cove also turns Whisparr's own file renaming off. See [Use Whisparr
+Sync with Renamer](./how-to/use-with-renamer).
 
 ## 5. Add your library to Whisparr
 
-This tells Whisparr which scenes you already own, so it does not treat them as missing. It downloads
-nothing.
+This tells Whisparr which scenes you have, so it does not treat them as missing. It downloads nothing.
 
-Cove adds the scenes with the first quality profile in Whisparr. To use another one, first choose it
-under **Settings**, in **Quality profile**, then select **Save changes**.
+1. Under **Settings**, check **Quality profile**. Cove adds your scenes with it. If you change it,
+   select **Save changes**.
+2. Under **Library sync**, select **Count what would sync**.
 
-1. Under **Library sync**, select **Count what would sync**.
-2. Leave **Also monitor your scenes in Whisparr** off.
-3. Select **Sync library to Whisparr**.
-4. In the confirmation, select **Sync library to Whisparr**.
+   ![The Library sync card after a count, with the scenes not yet in Whisparr, already there and skipped.](./img/library-sync.jpg)
 
-The sync runs in the background. Its progress is in **Settings → Operations → Jobs**. A video with
-no ID from the source Whisparr uses is skipped. A scene whose files are outside every Whisparr root
-folder is not added. See [What the sync result says](./settings#what-the-sync-result-says).
+3. Leave **Also monitor your scenes in Whisparr** off.
+4. Select **Sync library to Whisparr**.
+5. In the confirmation, select **Sync library to Whisparr**.
 
-## 6. Monitor a studio
+The sync runs in the background. Follow it under **Settings → Operations → Jobs**. It skips a video
+with no ID from the source Whisparr uses, and does not add a scene whose files are outside every
+Whisparr root folder. See [What the sync result says](./settings#what-the-sync-result-says).
 
-1. Open a studio's page in Cove.
-2. In the row of buttons beside **Edit**, select the Whisparr button. It carries Whisparr's mark.
+## 6. Download one scene
 
-   ![The Whisparr button's menu open on a studio page, with Monitor new releases at the top and Open in Whisparr at the bottom.](./img/whisparr-menu.jpg)
-
-3. Select **Monitor new releases**.
-4. In the confirmation, select **Monitor new releases**.
-
-The button gains a tick. With Whisparr's **Monitor New Items** on, Whisparr now downloads each new
-scene from this studio when your indexers offer it. Cove also links the files you own for the
-studio. To monitor the back catalog too, or a performer, see [Monitor a studio or a
-performer](./monitoring).
-
-## 7. Download one scene
-
-A studio monitored with **Monitor new releases** has no older scenes to download. To see a download
-now, use a studio Whisparr does not have yet. The library sync in step 5 adds the studio of each
-scene it syncs to Whisparr, so choose a studio none of your synced scenes belong to.
-
-1. Open that studio's page in Cove, and select its **Missing** tab.
-2. Check that the tab says _Whisparr does not have this studio. Add it to see which of its scenes
-   you do not have._ If it shows anything else, open another studio.
+1. Open a studio's page and select its **Missing** tab.
+2. If the tab says that Whisparr does not have the studio, select **Add to Whisparr…**, then **Add
+   without monitoring**. If it says that the list is incomplete, select **Add all scenes to Whisparr**.
 
    ![The Missing tab of a studio Whisparr does not have, with the Add to Whisparr button.](./img/missing-not-in-whisparr.jpg)
 
-3. Select **Add to Whisparr…**.
-4. Select **Add without monitoring**.
-5. Wait while Whisparr adds the studio's scenes. The box at the top of the tab says how far it has got.
+3. Wait for the scenes to appear. This can take several minutes, and the list updates by itself.
 
    ![The Missing tab listing the studio's scenes, each marked Unmonitored, with buttons to monitor it, search for it and open it in Whisparr.](./img/missing-scenes.jpg)
 
-6. At the bottom right of a scene card, select the bookmark icon, **Monitor**.
-7. On the same card, select the magnifying glass, **Search**.
+4. At the bottom right of a scene card, select the bookmark icon, **Monitor**. Then select the
+   magnifying glass, **Search**.
 
-The card says _Whisparr is searching for this scene._ When Whisparr grabs a release, the card shows
-where it is, such as **Downloading 45%**. Select **Refresh** to read it again. See [Browse what you
-do not own](./missing).
+If you already have every scene, open another studio.
 
-## 8. See it in Cove
+The card says _Whisparr is searching for this scene._ When Whisparr finds a release, the card shows
+where it is, such as **Downloading 45%**. Select **Refresh** to read it again.
 
-When Whisparr finishes the import, it calls Cove's webhook and Cove imports the file into your
-library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, the
-**Status** card says _Last import:_ and when the import arrived. For a day it gives an age, such as
-_5 min ago_. After that it gives the date.
+![A scene on the Missing tab is monitored and downloads, then appears in Cove's Videos list.](./img/download-demo.webp)
+
+## 7. See it in Cove
+
+When Whisparr finishes the import, the scene appears on Cove's **Videos** page. On the Whisparr
+Sync page, **Last import** shows when it arrived.
 
 If the scene does not appear, see
 [A download does not appear in Cove](./troubleshooting#a-download-does-not-appear-in-cove).
 
 ## Next steps
 
-- [Link the files you already own](./linking)
-- [Show Whisparr status on library cards](./library-status)
-- [Control one scene, or a selection of scenes](./scenes)
-- [Troubleshooting](./troubleshooting)
+- [Monitor a studio or performer](./how-to/monitor-studio-or-performer)
+- [Get the scenes you are missing](./how-to/get-missing-scenes)
+- [Link the files you have](./how-to/link-your-files)
+- [Show Whisparr status on cards](./how-to/show-status-on-cards)

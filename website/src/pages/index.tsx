@@ -36,15 +36,15 @@ const extensions: Extension[] = [
 const steps = [
   {
     title: "Install from Cove",
-    body: "Open Settings, then Discover under Extensions. Search for an extension and select Install.",
+    body: "Open Settings → Extensions → Discover. Search for an extension, then select Install.",
   },
   {
     title: "Follow its quick start",
-    body: "Each extension has a short guide with a screenshot for every step.",
+    body: "Each extension has a short guide that takes you from install to a first result.",
   },
   {
-    title: "Look things up when you need to",
-    body: "How-to guides, troubleshooting and a full settings reference for each extension.",
+    title: "Find a setting or a fix",
+    body: "Each extension has a troubleshooting page. Extensions with settings also have a full reference.",
   },
 ];
 
@@ -57,8 +57,8 @@ export default function Home(): ReactNode {
     >
       <header className={styles.hero}>
         <div className="container">
-          <p className={styles.eyebrow}>Community extensions for Cove</p>
-          <h1 className={styles.title}>Add more to your Cove library</h1>
+          <p className={styles.eyebrow}>Community project</p>
+          <h1 className={styles.title}>Extensions for Cove</h1>
           <p className={styles.lead}>
             Extensions for the self-hosted <a href="https://yourcove.net">Cove</a> media library.
             Each one installs from Cove&apos;s own Discover page and comes with step-by-step guides.
@@ -108,7 +108,7 @@ export default function Home(): ReactNode {
               </article>
             ))}
             <article className={styles.upcoming}>
-              <h3>More on the way</h3>
+              <h3>Other extensions</h3>
               <p>
                 New extensions are added here as they are released. Watch the{" "}
                 <a href="https://github.com/alextomas955/cove-extensions">repository</a> to hear

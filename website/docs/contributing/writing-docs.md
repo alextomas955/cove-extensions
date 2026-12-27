@@ -24,7 +24,7 @@ Each page does one job. Renamer's docs show the layout.
 | Overview        | What the extension does, a screenshot, a before-and-after example, and where to go next.                       |
 | Quick start     | Install to first result in numbered steps, one screenshot or animation per step that changes the screen.       |
 | How-to guides   | One goal per page: a short intro, numbered steps, a screenshot, then **Good to know** (a few bullets at most). |
-| Troubleshooting | Every badge, message and rare case, with what to do about it. The edge cases live here, not in the guides.     |
+| Troubleshooting | Every badge, each message whose fix needs more than the message says, and the rare cases.                      |
 | Reference       | Every setting or token, in the order the UI shows them. Neutral and complete.                                  |
 | Changelog       | User impact per release. See [Releasing](./releasing).                                                         |
 
@@ -36,13 +36,48 @@ category at the end of the extension's sidebar.
 - Start the page with what the reader gets, in one or two sentences.
 - One action per numbered step. Say where before what: "Under **Run & automation**, select **Dry
   run**."
-- Write UI labels in bold, spelled exactly as the UI shows them.
+- Write UI labels in bold, spelled exactly as the UI shows them. Bold is for a control, field, badge or
+  message heading.
+- Use italics for a sentence the page shows, and for a value such as _Not renamed_.
+- Write a menu path as one bold run with arrows: **Settings → Extensions → Discover**.
 - Include the last click, such as **Save changes**.
 - Say "select", not "click", so the step reads the same with a keyboard or a touch screen.
+- Use full forms: "cannot", "does not". Keep a contraction only inside a quoted UI message.
 - Keep implementation details out of user pages. The reader needs what happens, not how the job
   scheduler or the database does it.
 - Show a template or command next to what it produces.
 - Check every claim against the code or the running app before you write it.
+
+## Write warnings and messages
+
+- Put a `:::warning[Title]` before the steps when they have an effect the reader cannot undo. Use at most
+  one per page. Nothing else is a warning.
+- Give every message table the columns **Message** and **What to do**. Add **What it means** only when the
+  message does not explain itself. Set the message in bold.
+- Leave a message out of troubleshooting when it already tells the reader what to do.
+
+## Use one word for one thing
+
+| Use                                                      | Do not use                                                 |
+| -------------------------------------------------------- | ---------------------------------------------------------- |
+| have                                                     | own, except in a quoted UI message                         |
+| hard link, link                                          | second name                                                |
+| video (in Cove), scene (in Whisparr or StashDB)          | "the scene's page in Cove"                                 |
+| the Whisparr Sync page, the Renamer page                 | the settings tab, this tab                                 |
+| tab, only for a tab on a video, studio or performer page | tab for an extension's own page                            |
+| studio, performer or video                               | entity                                                     |
+| sub-studio                                               | child studio                                               |
+| badge                                                    | pill                                                       |
+| sidecar file                                             | companion file                                             |
+| drive                                                    | volume, except in a setting's label                        |
+| job, and "library sync" for that one action              | run, as a noun in the Whisparr Sync docs                   |
+| older scenes                                             | back catalog                                               |
+| Whisparr's exclusion list                                | Import List Exclusions, except in a menu path or a quote   |
+| unavailable (a control), off (a switch)                  | disabled, turned off, greyed out, except in a quoted label |
+| at the bottom of the page                                | at the foot of the page                                    |
+| Cove 1.9.0 or later                                      | or newer                                                   |
+| **Save changes**                                         | **Save**, for the save bar                                 |
+| URLs, for Cove's field                                   | web addresses                                              |
 
 ## Take screenshots
 
@@ -95,14 +130,17 @@ Then look at every image yourself for names, paths or anything else that is your
 - Write alt text that says what the image shows, in one sentence under about 150 characters.
   Someone reading only the alt text should still follow the page.
 - Put the image right after the step it illustrates.
-- The site adds the frame and shadow. Don't add borders or text inside the image.
+- The site adds the frame and shadow. Do not add borders or text inside the image.
 
 ## Markdown and MDX
 
 - A `.md` page is plain CommonMark. Rename it to `.mdx` to use an admonition or a component.
 - Write an admonition title in brackets: `:::tip[Run a dry run first]`.
-- In `.mdx`, keep `{`, `}` and `<` inside backticks, and don't use `&` in alt text.
+- In `.mdx`, keep `{`, `}` and `<` inside backticks, and do not use `&` in alt text.
 - Link to another page with a relative path and no extension, such as `../settings#where-files-go`.
+- Refer to a repo file in backticks or with a full `github.com` URL.
+- When you rename or remove a page, add an entry to the `plugin-client-redirects` list in
+  `website/docusaurus.config.ts`.
 
 ## Preview the site
 

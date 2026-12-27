@@ -1,15 +1,15 @@
 # Whisparr Sync
 
-Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that connects your library to
+Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to
 Whisparr v5. It shows which scenes you are missing, and adds what Whisparr downloads to your library.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](docs/img/missing-scenes.jpg)
 
-- **See what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
+- **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
   Whisparr has and you do not.
-- **Monitor from Cove.** Monitor a studio, a performer, one scene or a selection.
-- **Get downloads in your library.** When Whisparr imports a file, Cove adds it with its details.
-- **Show Whisparr what you have.** Cove links your files to Whisparr's scenes with hard links, so no
+- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection.
+- **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
+- **Whisparr knows what you have.** Cove links your files to Whisparr's scenes with hard links, so no
   file is moved or copied.
 
 Only the search actions ask Whisparr to search. A monitored scene can also download when Whisparr
@@ -22,13 +22,22 @@ finds a release by itself.
 - A Whisparr root folder that is one of your Cove library paths, or a folder inside one
 - In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB
 
+## Install
+
+Not released yet, so **Discover** does not list it. After the release:
+
+1. In Cove, open **Settings → Extensions → Discover**.
+2. Search for **Whisparr Sync**, then select **Install**.
+
 ## Documentation
 
 - [Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start) - from install to a first download that arrives in Cove.
-- [Monitor a studio or a performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/monitoring), [control scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes) and [browse the Missing tab](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing).
-- [Link the files you have](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking) and [show Whisparr status on cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/library-status).
-- [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting) - what each message means, and the fix.
+- [Get the scenes you are missing](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/get-missing-scenes), [monitor a studio or performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/monitor-studio-or-performer) and [control one or more scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes).
+- [Link the files you have](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/link-your-files) and [use Whisparr Sync with Renamer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/use-with-renamer).
+- [Show Whisparr status on cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/show-status-on-cards).
+- [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting) - what to do when something does not work.
 - [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings) - the setup check and every setting.
+- [Changelog](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/changelog).
 
 The rest of this file is for contributors working on the extension itself.
 
@@ -39,7 +48,7 @@ The rest of this file is for contributors working on the extension itself.
 | `src/WhisparrSync/`                           | The extension class library (`IExtension`) - the load manifest and its API.      |
 | `src/WhisparrSync.Ui/`                        | The UI bundle: every page, tab and button (React/TypeScript → `dist/index.mjs`). |
 | `src/WhisparrSync.Tests/`                     | Unit tests, including the wire-document drift check.                             |
-| `wire/openapi.json`                           | The wire contract, emitted from the shipped registrations - never authored.      |
+| `wire/openapi.json`                           | The OpenAPI document of the routes. A test writes it, so do not edit it by hand. |
 | `e2e/`                                        | This extension's Playwright suite (run through the shared `tests/e2e` harness).  |
 | `registry/com.alextomas955.whisparrsync.json` | The registry manifest for this extension.                                        |
 
@@ -54,8 +63,11 @@ dotnet build CoveExtensions.slnx
 Run this extension's unit tier:
 
 ```sh
-dotnet test --project src/WhisparrSync.Tests/WhisparrSync.Tests.csproj
+dotnet test --project extensions/WhisparrSync/src/WhisparrSync.Tests/WhisparrSync.Tests.csproj
 ```
+
+Both commands need a `../cove` sibling checkout, or `COVE_REPO` pointed at one. Without it the build
+stops with one error rather than running a smaller set.
 
 ## Frontend
 
@@ -76,12 +88,10 @@ npm run verify    # typecheck + check-classes + check-host-imports + tests
 npm run build     # rebuild dist/index.mjs
 ```
 
-`npm run typecheck` and `npm run test` regenerate the wire types themselves, so `verify` works once
-the root install exists.
+`npm run typecheck` and `npm run test` regenerate the wire types themselves. `verify` also needs the
+`../cove` checkout, because it reads the host's component types from there.
 
-`dist/` is build output and is not committed - it is gitignored. CI rebuilds the bundle from source
-with `npm run build` and packages the freshly built `dist/index.mjs` into the release, so you do not
-need to build or commit the bundle for a normal source change.
+Do not commit `dist/`. CI builds the bundle from source.
 
 ## Releasing
 

@@ -5,121 +5,155 @@ sidebar_position: 4
 description: What each dry-run badge and rename message means, and what to do about it.
 ---
 
+Search this page for the first words of the badge or message you see. If a message tells you what to do,
+do that. This page has the badges, and the messages that need more.
+
 ## Dry-run badges
 
-Every row in a dry run says what will happen to that file. A row that will be renamed has no badge,
-unless its name was adjusted. A row that won't be renamed has a badge that gives the reason.
+A row that will be renamed has no badge, unless its name was adjusted. The headings below are the buttons
+above the list.
 
-![A dry run listing six files, each with its current name, new name and destination.](./img/dry-run.jpg)
+![A dry run where some rows have a badge, such as Numbered to avoid a clash and Needs a required field.](./img/dry-run.jpg)
 
-### Rows that will be renamed
+### Will change
 
-| Badge                          | What it means                                                                |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| **Numbered to avoid a clash**  | Another file already has that name, so Renamer adds a number such as `(1)`.  |
-| **Cleaned for the filesystem** | Characters your system doesn't allow in a filename were removed or replaced. |
-| **No change needed** (gray)    | The file already has the name and folder your settings give it.              |
+| Badge                                    | What it means                                                                                                              | What to do                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Numbered to avoid a clash**            | Another file has that name, so Renamer adds a number such as `(1)`. It never overwrites a file.                            | Nothing, or add a token that differs, such as `$date`. |
+| **Cleaned for the filesystem**           | Renamer removed or replaced characters that a filename cannot have.                                                        | Nothing.                                               |
+| **Too long to copy across drives** (red) | This file cannot be moved. Renamer first makes a temporary copy on the other drive, and the path of that copy is too long. | Shorten the folder template or the filename template.  |
 
-### Rows that need attention
+### No change
 
-| Badge                                                  | Why it stopped                                                            | What to do                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **Needs a required field**                             | A token in **Required fields** is empty for this item.                    | Fill in that field in Cove, or remove it from **Required fields**.           |
-| **An exclude rule matched**                            | One of your exclude rules covers this item.                               | Nothing, if that's intended. Otherwise edit **Excludes** under **Advanced**. |
-| **A regex rule timed out**                             | A path pattern took too long on this item's folder, so it was left alone. | Simplify the pattern the reason names.                                       |
-| **Name conflict**                                      | Another file already has the new name, and Renamer never overwrites.      | Rename or remove the other file, or change your template.                    |
-| **File missing on disk**                               | Cove has a record for a file that isn't there.                            | Check where the file went, then rescan the library in Cove.                  |
-| **File in use**                                        | Another program had the file open.                                        | Close that program and run again.                                            |
-| **Permission denied**                                  | Cove isn't allowed to write to the destination, or to move the file.      | Fix the folder permissions for the account Cove runs as.                     |
-| **File is outside your Cove library**                  | The file isn't under any of Cove's library paths.                         | Add its folder to Cove's library paths, or pick a library path in **Under**. |
-| **The rule's destination is no longer a library path** | The library path a rule points at was removed from Cove.                  | Pick another path for the rule, or add the folder back in Cove.              |
-| **Destination outside its own root**                   | The folder template isn't relative, or it climbs out of its destination.  | Make the folder template relative, such as `$studio/$year`.                  |
-| **Path too long**                                      | The full path would be longer than **Full-path max length**.              | Shorten the folder template or the filename template.                        |
-| **Cancelled** (gray)                                   | Cove shut down during the run. Nothing was half-written.                  | Run the rename again. It picks this file up.                                 |
+| Badge                       | What it means                                                        | What to do |
+| --------------------------- | -------------------------------------------------------------------- | ---------- |
+| **No change needed** (gray) | The file already has the name and folder that your settings give it. | Nothing.   |
 
-### Red badges
+### Needs attention
 
-- **Too long to copy across drives.** This file moves to another drive. Renamer first copies it to a
-  temporary name beside the destination, which is slightly longer than the final path, and that
-  temporary path is too long. Shorten the destination folder or the filename template for this file.
-- **Copy did not verify.** The copy to the other drive didn't match the original, so the file was
-  left where it was. Check the destination drive before you try again.
-- **Failed and rolled back.** The rename of this file failed part-way, and Renamer put it back as it
-  was.
+These files are skipped. They keep their name and folder.
+
+| Badge                                                  | What it means                                                                                                                | What to do                                                                                        |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Needs a required field**                             | A token in **Required fields** is empty. Or **Only rename organized items** is on, and the item is not marked **Organized**. | Fill in the field in Cove, or remove it from **Required fields**. Or mark the item **Organized**. |
+| **An exclude rule matched**                            | One of your exclude rules covers this item.                                                                                  | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                        |
+| **A regex rule timed out**                             | A regex took too long on this item's folder.                                                                                 | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**.       |
+| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                                                         | Add a token that differs, such as `$date`.                                                        |
+| **File missing on disk**                               | Cove has a record of a file that is not there.                                                                               | Find where the file went, then scan the library in Cove.                                          |
+| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                                                              | Add its folder to Cove's library paths, or select a library path in **Under**.                    |
+| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                                                          | Select another path in **Under** for that rule, or add the folder back in Cove.                   |
+| **Destination outside its own root**                   | The folder template leads out of the destination.                                                                            | Write only the folders to make, such as `$studio/$year`.                                          |
+| **Path too long**                                      | The full path would be longer than **Full-path max length**.                                                                 | Shorten the folder template or the filename template.                                             |
+| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                                                                | Reload the page.                                                                                  |
 
 ## Rename messages
 
-After a rename from the Renamer page, a message under the buttons tells you how it went.
+A message under the buttons says how a rename from the Renamer page went.
 
-| Message                                                                | What it means                                                                                                                                                                                    |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Rename finished. 412 files renamed, 3 skipped.**                     | The run completed. Skipped files are ones a rule or a check left alone; run a dry run to see why.                                                                                                |
-| **Rename finished. Couldn't read how many files it renamed.**          | The run completed, but its counts weren't available. Run a dry run to see where things stand.                                                                                                    |
-| **Rename stopped early: not enough free space for Videos.**            | A destination drive filled up. That kind stopped and the others carried on. Files renamed before the stop stay renamed, and undo covers them.                                                    |
-| **Couldn't rename: _reason_. Nothing was changed; you can try again.** | Cove refused to start the rename, so nothing was written. Fix the cause it names and run again.                                                                                                  |
-| **The rename stopped before it finished: _reason_.**                   | The rename failed or was cancelled partway. Files renamed before it stopped stay renamed, and undo covers them. Check the undo line and run a dry run before you try again.                      |
-| **Couldn't confirm the rename: _reason_.**                             | Renamer stopped waiting before the job reported back. The job may still be running and may have renamed files. Reload the page and check your library and the undo line before you run it again. |
+| Message                                                      | What to do                                                                                                                                                                                |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rename finished. 412 files renamed, 3 skipped.**           | Run a dry run to see why files were skipped. If a skipped file has no badge there, see [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename). |
+| **Rename finished. 409 files renamed, 3 skipped, 2 failed.** | See [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename) for the failed files.                                                               |
+| **Rename stopped early: not enough free space for Videos.**  | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
+| **Couldn't confirm the rename: _reason_.**                   | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
+
+After every one of these messages, the files that were renamed stay renamed. An undo covers them.
+
+### A file was skipped or failed during the rename
+
+A dry run cannot show these causes. Cove's log gives the reason for each file, under
+**Settings → System Info → Logs**.
+
+| Cause                                                                                    | What to do                                                                                                                                   |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another program had the file open.                                                       | Close that program, then rename again.                                                                                                       |
+| Cove may not write to the new folder, or may not move the file.                          | Give the account that Cove runs as permission to write in both folders.                                                                      |
+| The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                  |
+| The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                 |
+| Cove shut down during the rename. No file is left half-written.                          | Rename again.                                                                                                                                |
+| The rename of a file failed part of the way, and Renamer put the file back.              | Rename again. If the log says _rollback INCOMPLETE_ or _did NOT return to its old path_, first look for the file in its old and new folders. |
+
+### Rename selected fails for a large selection
+
+One selection holds at most 1,000 items. Select 1,000 or fewer, or use **Rename all files**.
 
 ### Two records point at the same file
 
-If two items in Cove point at the same file on disk, Renamer renames neither. It can't tell which one
-owns the file. The run counts these as refused, and Cove's log names the path. Remove the duplicate
-item in Cove and run again.
+If two items in Cove have the same file, Renamer renames neither. The message counts them as skipped, and
+Cove's log gives the path. Remove the duplicate item in Cove, but keep its file. Then rename again.
 
-### The old file is still there after a cross-drive rename
+### The old file is still there after a move to another drive
 
-The file was copied, checked and put in place, so the rename is done. The original couldn't be
-deleted, usually because something had it open. Delete it yourself once it is free.
+The rename is done. Renamer copied and checked the file, but could not delete the original. Another
+program probably had it open. Check that the new file is there, then delete the old one yourself.
+
+### A resolution label in the title is gone
+
+If a title ends with a label such as `[1080p]` and your template has `$resolution` or `$height`, Renamer
+leaves out the label from the title. The name then has it only once.
 
 ## Undo
 
-- **After a partial undo, the line shows what is left.** For example, "37 of 500 restored" and a button
-  offering the remaining 463. Files that can never go back are counted separately.
-- **A file that is no longer in your library can't be restored.** Renamer reads a file's current
-  location from Cove.
-- **If Cove was killed during a rename, the last few hundred files may not be undoable.** Renamer
-  records moves in groups, and a crash loses the group it had not written yet. Those files are renamed
-  correctly and Cove knows where they are. Only the automatic undo is lost for them.
-- **A companion file can stay behind.** The result then reads, for example, "Undone: 40 files moved
-  back to their original names. 2 companion files stayed behind", followed by which ones and why.
-- **Undo doesn't re-create a folder that was deleted.** If **Delete the source folder when a move
-  leaves it empty** removed a folder, undo doesn't bring it back.
-- **Undo survives an update or reinstall of Renamer.** The record lives in Cove's database.
+| Message                                                                                               | What to do                                                                                                          |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Undo finished with problems: _N_ files couldn't be moved back (_reason_). The rest were restored.** | Fix the reason, then select **Undo last rename** again. It moves only the files that are left.                      |
+| **Couldn't undo: _reason_. Nothing was changed.**                                                     | Fix the reason, then try again.                                                                                     |
+| **Couldn't confirm the undo: _reason_.**                                                              | Some files can be back already. Reload the page and read the line beside **Undo last rename** before you try again. |
+
+These are common reasons:
+
+- **original directory no longer exists**: the old folder was deleted, or its drive is not connected. Make
+  the folder again or connect the drive, then undo again. **Delete the source folder when a move leaves
+  it empty** can be the cause.
+- **old location is occupied on disk or in the database**: another file has the old name. Move or rename
+  that file, then undo again.
+- **the renamed file is no longer in the library**: Cove has no record of the file, so Renamer cannot move
+  it back.
+
+### Only some files came back
+
+The line at the bottom of the page shows what is left, such as _37 of 500 restored · 463 remaining_.
+Select **Undo last rename** again to move the rest. Files that can never go back are counted as _could
+not be restored_.
+
+### A sidecar file stayed behind
+
+The message calls it a companion file, and gives the reason. The main file is back at its old name. Move
+the sidecar file yourself.
+
+### Cove stopped suddenly during a rename
+
+The last few hundred files can be missing from the undo. They have their new names, and Cove knows where
+they are.
+
+### Renamer was updated or installed again
+
+The undo is still there. Cove's database holds it.
 
 ## Settings page
 
-### Save is turned off after an upgrade
+### Save changes is unavailable after an upgrade
 
-After upgrading from an older Renamer, the page may say your tag, performer or destination rules are
-waiting for a one-time conversion, and **Save** is turned off. Restart Cove and reload the page.
+The page can say that your tag, performer or destination rules wait for a one-time conversion. Restart
+Cove, then reload the page.
 
-The destination conversion also needs at least one library path in Cove. If you have none, add one,
-then restart Cove and reload the page.
+The conversion of destinations also needs a library path in Cove. If you have none, add one first.
 
 ### Settings saved. The page couldn't read them back, so what's shown is what was sent
 
-Your settings were saved. The page then asked Cove for them again to show you the stored copy, and
-that read failed. A notice at the top of the page names the reason.
-
-The values on screen are the ones that were saved, so there is nothing to save again. Fix the reason
-the notice names, then reload the page to see the stored copy.
+Your settings are saved, and the page shows them. Do not save again. Fix the reason in the notice at the
+top of the page, then reload the page.
 
 ### Couldn't re-read your saved settings
 
-The page already has your settings and could not refresh them. It keeps showing the copy it has,
-including any edits you have not saved. Fix the reason it names, then reload the page.
+The page still shows your settings and the changes you have not saved. Copy any change you want to keep.
+Then fix the reason in the notice and reload the page.
 
 ### Dry run and Rename all files show different results
 
-A dry run uses your current edits, including ones you haven't saved. **Rename all files** uses saved
-settings only, and it is turned off while you have unsaved edits. Save first.
+A dry run also uses the changes you have not saved. **Rename all files** uses only saved settings. Select
+**Save changes** first.
 
 ### The totals are different from what I expected
 
-The totals cover only the items your account can read, so they can be lower than the size of the
-library. They are the totals of the dry run you started, never anyone else's.
-
-### Another library scan finished after this one, so its results replaced yours
-
-Renamer keeps one set of scan results at a time. If someone else runs a dry run while yours is
-open, theirs replaces yours and your totals are no longer available. Run the dry run again.
+The totals cover only the items your account may see. They can be lower than the size of the library.

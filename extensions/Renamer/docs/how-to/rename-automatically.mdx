@@ -5,26 +5,25 @@ sidebar_position: 5
 description: Rename a video or image automatically whenever its metadata changes in Cove.
 ---
 
-Renamer can keep names up to date for you. With auto-rename on, editing a video's or image's
-metadata in Cove renames that item straight away.
+Keep the names of your videos and images up to date. When auto-rename is on and you change an item's
+metadata in Cove, Renamer renames that item at once.
 
 ## Turn on auto-rename
 
 1. On the Renamer page, go to **Run & automation**.
-2. Turn on **Auto-rename on update**.
-3. Select **Save changes**.
+2. Select **Dry run** and check the new names and destinations. Auto-rename uses the same settings.
+3. Select **Close**, then turn on **Auto-rename on update**.
+4. Select **Save changes**.
 
-![The Run and automation card, with the Auto-rename on update switch and the Dry run and Rename all files buttons.](../img/run-automation.jpg)
-
-:::tip[Run a dry run first]
-Auto-rename uses the same settings as a manual rename. Run a **Dry run** before you turn it on, so you
-know what your template does to your library.
-:::
+![The Run and automation card with Auto-rename on update turned on.](../img/auto-rename-on.jpg)
 
 ## Good to know
 
-- **Videos and images only.** Audio files and text documents are never renamed automatically.
-- **Editing several items at once renames each of them.**
-- **One edit, one rename.** A rename also tells Cove the item changed. Renamer ignores that echo, so it
-  never renames the same item twice for one edit.
-- **An item that already has the right name is left alone.**
+- **It covers videos and images only.** Audio files and text documents are never renamed
+  automatically.
+- **It moves files too.** With a folder template or a routing rule, an edit can move the file to
+  another folder or drive.
+- **Each edit is its own rename for undo.** To undo an earlier rename of the whole library, first undo
+  the newer automatic ones.
+- **If you edit several items at once, each of them is renamed.**
+- **An item that already has the right name does not change.**

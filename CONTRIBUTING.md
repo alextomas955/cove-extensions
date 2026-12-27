@@ -1,100 +1,93 @@
 # Contributing
 
-## Branching and CI
+The [contributing guides](https://alextomas955.github.io/cove-extensions/contributing/getting-started)
+on the docs site have the details. This file has the steps every contributor needs.
 
-See [Branching](https://alextomas955.github.io/cove-extensions/contributing/branching) for the
-branch model and what CI runs on a pull request. Open PRs against `main`.
+## Branch and open a pull request
 
-## Building and testing
+Branch from `main` and open the pull request against `main`. See
+[Branching](https://alextomas955.github.io/cove-extensions/contributing/branching) for what CI runs.
+[`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) lists what to check before you
+open it.
 
-From the repo root:
+## Build and test
+
+You need a Cove checkout at `../cove`.
+[Get a first build](https://alextomas955.github.io/cove-extensions/contributing/getting-started) has
+the clone command. Then, from the repo root:
 
 ```sh
 dotnet build CoveExtensions.slnx
-```
-
-An extension's frontend needs its wire types generated first - they are derived from the committed
-OpenAPI document and gitignored, so a fresh clone has none and `npm run verify` fails on a missing
-module. From the repo root, before any per-extension frontend command:
-
-```sh
 npm ci
 npm run generate:wire
 ```
 
-To check the C# formatting without writing, and to fix it:
+Run `generate:wire` before any frontend command. The generated files are gitignored, so a fresh clone
+has none.
+
+Check and fix the C# formatting with the scripts, not with `dotnet format`:
 
 ```sh
 npm run format:cs:check
 npm run format:cs
 ```
 
-Run it through the script rather than calling `dotnet format` directly. Two reasons, both of which
-have bitten here: with a `../cove` sibling checked out, `dotnet format` follows the ProjectReference
-graph into Cove's own source and reports hundreds of issues that are not yours - the script excludes
-it, and that exclude does the same work in CI, which checks Cove out beside this repo. And a folder
-path passed to `--include`/`--exclude` **must end in a separator**: `--include ./src` matches nothing
-and exits 0, while `--include ./src/` works. A scoping typo there does not fail; it silently passes.
+[Format and lint](https://alextomas955.github.io/cove-extensions/contributing/development#format-and-lint)
+says why, and each extension's `README.md` has its own test commands.
 
-Each extension has its own build/test/verify commands - see that extension's own README
-([`extensions/Renamer/README.md`](extensions/Renamer/README.md)) and
-[`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) for what a PR is expected to
-verify before it's opened.
+## Add an extension
 
-## Adding or extending an extension
+1. Copy the layout of an existing extension into `extensions/<Name>/`. Use
+   [Research After Scan](extensions/ResearchAfterScan) for an extension without a UI, and
+   [Renamer](extensions/Renamer) for one with a UI.
+2. `src/<Name>/extension.json`: set `id`, `name`, `version`, `minCoveVersion`, `url`, `categories` and
+   `entryDll`. `entryDll` must equal the built assembly name. Add `jsBundle` if it has a UI.
+3. `CoveExtensions.slnx`: add the extension project and its test project.
+4. `extensions/catalog.json`: add an entry. The other entries show the fields, and
+   `scripts/validate-extension-repo.mjs` enforces them.
+5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
+   `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
+6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script.
+7. `lefthook.yml`: add a `check-classes-<name>` entry if it has a UI.
+8. `e2e/`: see
+   [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
+9. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
+10. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
+    `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
+11. Run `node scripts/validate-extension-repo.mjs`.
 
-Every extension in this monorepo is a dynamically-loaded `Cove.Sdk` plugin. To add a new one (or
-extend an existing one), you work against the same contract:
+CI builds and releases every catalog entry, so no workflow needs an edit.
 
-- Implement `IExtension` from `Cove.Plugins`, typically by subclassing `FullExtensionBase`.
-- Ship an `extension.json` load manifest (`id`, `name`, `entryDll`, `jsBundle`, `minCoveVersion`).
-  Its `entryDll` must match the built assembly name.
-- Do not add your own Cove reference or a per-project `Directory.Build.props`. The `Cove.Sdk`
-  reference and the source-selection math are wired once at the repo root
-  (`Directory.Build.props`/`Directory.Build.targets`); your extension inherits it.
-- Never bundle host-provided assemblies (`Cove.Core`/`Cove.Plugins`/`Cove.Sdk`, EF Core, Npgsql,
-  Pgvector) - `Cove.Sdk.targets` strips them for two reasons the SDK states itself. The host's copy is
-  normally the one that loads, so a leak usually costs only package weight and a warning naming the
-  assembly. But if a bundled copy ever loads into the extension's own load context it creates a second
-  identity for types that cross the host boundary, and casts and dependency injection then break
-  silently. Verify the published output rather than trusting either outcome.
-- Never write to Cove's database directly; go through `CoveContext` and `SaveChangesAsync`.
+## Follow the extension contract
 
-Register the extension in [`extensions/catalog.json`](extensions/catalog.json) so CI can build and
-release it. Read the field set off `extensions/catalog.json` itself and off
-`scripts/validate-extension-repo.mjs`, which is what enforces it - an enumeration copied into this file
-goes stale silently, and one here already had. Every path you declare must exist: the validator fails the build on one that does not,
-rather than letting the typo surface later as an `npm ci` in a missing directory partway through a
-matrix leg. Adding an extension's build and release capability is a catalog edit, not a workflow-logic
-change.
+- Implement `IExtension` from `Cove.Plugins`, normally by subclassing `FullExtensionBase`.
+- Add no Cove reference and no `Directory.Build.props` to an extension. The files at the repo root add
+  `Cove.Sdk` to every project.
+- Never bundle host assemblies (`Cove.Core`, `Cove.Plugins`, `Cove.Sdk`, EF Core, Npgsql, Pgvector). See
+  [Host-provided assemblies](https://alextomas955.github.io/cove-extensions/contributing/architecture#host-provided-assemblies).
+- Never write to Cove's database directly. Use the host-provided `DbContext` and `SaveChangesAsync`.
 
-For the full authoring rules and a real layout to copy (`src/<Name>/`, `src/<Name>.Tests/`,
-`src/<Name>.Ui/`), read the existing extension READMEs above and the Contributing guides on the
-[docs site](https://alextomas955.github.io/cove-extensions/).
+[Extension authoring patterns](https://alextomas955.github.io/cove-extensions/contributing/authoring-patterns)
+has the rest of the rules.
 
-## Documentation
+## Update the docs in the same pull request
 
-Docs are part of "done," not a follow-up. If a change alters an extension's settings,
-configuration options, public API, or user-facing behavior, update that extension's docs in the
-same PR - `extensions/<Name>/docs/`, its `README.md`, and `CHANGELOG.md` as applicable, plus the
-matching page under `website/docs/` (the docs site).
+A change to settings, options, the public API or what the user sees updates
+`extensions/<Name>/docs/`, its `README.md` and its `CHANGELOG.md`. No CI job checks this. If a change
+needs no docs update, say so in the pull request and tick the box.
 
-Nothing enforces this automatically. The pull request template carries a docs checkbox, and that
-checkbox is the whole reminder - no hook and no CI job compares changed source against changed docs.
-If a change genuinely needs no docs update, say so in the PR and check the box anyway.
+## Release
 
-## Releasing
-
-Releases are cut per extension via tags, not from this file's process - see
+A maintainer releases one extension by pushing a tag. See
 [Releasing](https://alextomas955.github.io/cove-extensions/contributing/releasing).
 
-## Reporting a bug or requesting a feature
+## Report a bug or request a feature
 
-Open an issue using the templates under `.github/ISSUE_TEMPLATE/`.
+Open an issue with one of the templates under `.github/ISSUE_TEMPLATE/`.
 
-## Reporting a security issue
+## Report a security issue
 
-Do not open a public issue for a security vulnerability - see [`SECURITY.md`](SECURITY.md).
+Do not open a public issue for a security vulnerability. See [`SECURITY.md`](SECURITY.md).
 
 ## License
 

@@ -1,0 +1,57 @@
+---
+id: use-with-renamer
+title: Use Whisparr Sync with Renamer
+sidebar_position: 5
+description: Let Renamer name your files while Whisparr downloads them, without a second download.
+---
+
+Let the [Renamer extension](/extensions/renamer) name your files while Whisparr downloads them. Whisparr
+keeps track of each file, so it does not download it again.
+
+:::warning[Do not rename linked scenes in Whisparr]
+
+Whisparr's **Rename Files** and **Preview Rename** move the [hard
+link](./link-your-files#what-changes-on-disk) out of the folder Cove keeps for it. The video can then
+show a second file, and Cove does not remove that name. If the scene is not linked yet, they rename your
+own file. Cove cannot block these two actions.
+
+:::
+
+## Who names a new download
+
+- **While Renamer is on, Renamer does.** Cove turns off **Rename Movies** and **Rename Scenes** in
+  Whisparr's **Settings → Media Management**. A download keeps its release name until Renamer renames
+  it.
+- **Without Renamer, Whisparr does.** The two settings are yours. If they are off, a download keeps its
+  release name.
+
+When you turn Renamer off, Cove offers to turn the two settings on again. See [Whisparr's own file
+renaming](../settings#whisparrs-own-file-renaming).
+
+To have Renamer rename each download by itself:
+
+1. Open **Settings → Extensions → Renamer**.
+2. Under **Run & automation**, turn on **Auto-rename on update**. Read [Rename
+   automatically](/extensions/renamer/how-to/rename-automatically) first, because it applies to your
+   other videos and images too.
+3. Select **Save changes**.
+
+## Link new downloads while Renamer is on
+
+You do not have to turn anything on. Cove links each download first, in the job **[Whisparr Sync] Link
+new downloads**. Then Renamer renames it, if **Auto-rename on update** is on.
+
+If Whisparr does not take the file, or you cancel the job, Renamer does not rename the download then.
+Link it before you rename it or change its details in Cove. If it is renamed first, Whisparr loses the
+file and can download it again. To link it:
+
+1. Open the studio's or performer's page in Cove.
+2. Select the button with Whisparr's mark, then **Link my files**.
+
+## Good to know
+
+- **Renamer can rename and move a linked file on the same drive.** The hard link follows it.
+- **A move to another drive breaks the link.** Select **Link my files** on the studio or performer after
+  the move.
+- **Downloads wait while a setup check fails.** Cove links them when the check passes. If Cove restarts
+  before that, select **Link my files**.

@@ -2,34 +2,17 @@
 id: settings
 title: Settings reference
 sidebar_position: 6
+description: Every Renamer setting, what it does and its default, in the order of the page.
 ---
 
-Every Renamer setting, grouped by the card it appears in on the Renamer page (**Settings** →
-**Extensions** → **Renamer**), in page order. Defaults are what a fresh install uses. For a guided
-first run, start with the [Quick start](./quick-start). For the template tokens, see
-[Naming templates](./templates).
+This page lists every setting under **Settings → Extensions → Renamer**, in the order of the page. A
+change counts only after you select **Save changes**. **Discard** takes back the changes you have not
+saved.
 
-Settings are saved as one block when you select **Save changes**; **Discard** reverts unsaved edits.
+## Select a studio, tag or performer
 
-If your tag and performer rules were saved by an older Renamer, the page can say they are waiting for
-a one-time conversion and turn **Save changes** off until it has run. Restart Cove and reload the page. Saving
-before then would replace those rules with the empty ones the page is able to show, so it is refused
-rather than allowed to lose them.
-
-Your destinations are converted by their own one-time conversion, and the page turns **Save changes** off for
-that one too. It needs at least one library path configured in Cove, because that is what a
-destination now measures from; until then your stored folders show as blank and a save would store
-the blanks. Add a library path in Cove if there is none, then restart Cove and reload the page.
-
-## Picking a studio, tag or performer
-
-Several settings below ask you to pick studios, tags or performers. Each one searches your library as
-you type and lists the matches; select a match to add it, and select the **×** on a chip to remove it.
-
-Each pick is stored as that studio, tag or performer's stable id rather than as its name, so renaming
-it in Cove keeps every rule that uses it, and two spellings of one name cannot route to two different
-folders. These pickers never create a new studio, tag or performer - add it in Cove first, then pick
-it here.
+Type in the search box, then select a match. Select **×** to remove one. If you rename one in Cove, its
+rules keep working. To use a new studio, tag or performer, add it in Cove first.
 
 ## Filename & folder
 
@@ -37,235 +20,165 @@ it here.
 
 ![The Filename section, with the preset buttons, the filename template and the token list.](./img/filename.jpg)
 
-| Setting           | What it does                                                                                                 | Default                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| Filename template | The pattern used to build each new filename. Plain text plus `$tokens`. See [Naming templates](./templates). | `{$date - }$title{ [$resolution]}` |
+| Setting               | What it does                                                            | Default                            |
+| --------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
+| **Filename template** | The pattern for each new filename. See [Naming templates](./templates). | `{$date - }$title{ [$resolution]}` |
 
-The **preset** chips set the filename template to a starter pattern; the **live preview** beside the
-card shows the result on sample items as you type.
+A button under **Presets** replaces the filename template. The **Live preview** shows the result on
+sample files.
 
-The token list under this field is the only one on the page. Selecting a token inserts it at the
-cursor of whichever template field you used last - _Filename template_ or _Folder template_. A token
-either template already uses is tinted in that list.
+Select a token in the list to add it to **Filename template** or **Folder template**, whichever you used
+last. A colored token is already in one of them.
 
 ### Where files go
 
 ![The Where files go section, with Under, Folder template and the Per kind list.](./img/where-files-go.jpg)
 
-This is the destination for an item no routing rule matched.
+This is the destination of an item that matches no rule.
 
-| Setting         | What it does                                                                                                             | Default                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| Under           | Which of Cove's library paths the default destination measures from. Also offers _(the file's own library path)_.        | _(the file's own library path)_ |
-| Folder template | The pattern for the folders made under that root (use `/` for sub-folders). **Blank = rename in place, no folder move.** | _(blank)_                       |
+| Setting             | What it does                                                                             | Default                         | Valid values                                |
+| ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
+| **Under**           | The library path that the folders are made in.                                           | _(the file's own library path)_ | That option, or one of Cove's library paths |
+| **Folder template** | The folders to make in that library path. Leave it empty to rename files where they are. | _(empty)_                       | Text and tokens, with `/` between folders   |
 
-#### A destination is a root plus a folder template
+Every other destination on this page has the same two fields.
 
-Every destination in Renamer - the default above, the unorganized route, and each per-studio,
-per-tag and source-path rule - has the same two parts:
-
-- **Under**: one of the library paths you configured in Cove. You pick it from a list; you never type
-  a path. Change that folder in Cove and the rule follows it.
-- **Folder template**: the folders made underneath it, from the same `$tokens` a filename uses. Blank
-  means the root itself.
-
-Leaving **Under** as _(the file's own library path)_ measures the folder template from whichever
-library path already holds the file, so one rule can tidy every library path in place. A file that is
-under none of them has no root to measure from, so it is skipped and the dry run says so; add its
-folder to Cove's library paths, or pick a library path for the destination instead.
-
-If you remove a folder from Cove's library paths, every rule that named it stops and says so rather
-than sending its items somewhere you did not choose. Re-pick a root, or add the folder back in Cove.
+- With _(the file's own library path)_, a file stays inside the library path it is in now. A file outside
+  every library path is skipped.
+- With a library path in **Under** and an empty **Folder template**, the files go directly into that
+  library path.
+- If you remove a library path from Cove, the rules that use it stop and their files are skipped. Select
+  another path in **Under**, or add the folder back in Cove.
 
 ### Per kind
 
-One row per kind Renamer can rename: videos, images, audio and text documents, at the foot of the
-card above. A row starts out reading _Follows the default_, meaning the folder settings above it
-apply. The two buttons on the row change that, and their labels change with it.
+One row each for **Videos**, **Images**, **Audio** and **Text documents**. A new row says _Follows the
+default_.
 
-| Button      | What it does                                                                        |
-| ----------- | ----------------------------------------------------------------------------------- |
-| Own folder  | Gives the kind its own destination, used when no routing rule matches the item.     |
-| Exclude     | Stops Renamer touching items of that kind at all. The row then reads _Not renamed_. |
-| Include     | Renames the kind again, with whatever folder it had before it was excluded.         |
-| Use default | Puts the row back to the folder settings above, clearing any folder of its own.     |
+| Button          | What it does                                                            |
+| --------------- | ----------------------------------------------------------------------- |
+| **Own folder**  | Gives the kind its own destination.                                     |
+| **Use default** | Removes that destination. It is unavailable while the kind is excluded. |
+| **Exclude**     | Stops all renames of that kind. The row then says _Not renamed_.        |
+| **Include**     | Renames the kind again, with the folder it had before.                  |
 
-A kind turned off is dropped from **Dry run** and **Rename all files** before it is read, so it adds
-nothing to the scan counts. Selecting items of that kind and using **Rename selected** reports them
-as skipped, with the kind named in the reason.
-
-A kind's own destination is a default, not an override. An item that matches a tag, studio,
-source-path or unorganized rule still goes where that rule says, so setting one here never redirects
-items you have already routed by hand. An item that matches no rule goes to the kind's destination
-instead of the one in the card above.
-
-**Use default** removes the kind's stored entry, so the saved settings are the same as before you
-touched the row. It is off while a kind is excluded: an excluded kind returns through **Include**,
-which is the only button that starts renaming it again.
+A routing rule wins over the kind's own folder.
 
 ## What gets renamed
 
 ![The What gets renamed card.](./img/what-gets-renamed.jpg)
 
-| Setting                                | What it does                                                                                                                                               | Default |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Only rename organized items            | Skip items whose _Organized_ flag is off, so unorganized items don't get names. (Turning on the _Unorganized destination_ overrides this for those items.) | Off     |
-| Use filename as title when none is set | When an item has no title, derive `$title` from the item's first filename (without extension) instead of skipping it, and record it as the item's title.   | On      |
-| Required fields                        | Token names that must resolve to a non-empty value, or the item is skipped. Empty = no gate.                                                               | `title` |
+| Setting                                    | What it does                                                                                                                  | Default |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Only rename organized items**            | Skips items that are not marked **Organized** in Cove. An [unorganized destination](#unorganized-destination) turns this off. | Off     |
+| **Use filename as title when none is set** | Uses the item's first filename, without its extension, as the title. Renamer saves that title in Cove.                        | On      |
+| **Required fields**                        | Tokens that must have a value. An item missing one is skipped. Empty means no check.                                          | `title` |
 
-Type in the _Required fields_ box to search the token list, then pick one with the arrow keys or the
-mouse. _Drop order_ under [Advanced](#length--collisions) works the same way. The list is a
-suggestion, not a limit: a name outside it is still accepted, and the panel flags it.
-
-_Use filename as title when none is set_ saves the title it takes from the filename onto the item,
-so a second rename of that item changes nothing. It is the only setting that makes Renamer change
-metadata. A title you typed yourself is never overwritten. With the setting off, an item with no
-title is skipped by the default `title` required field.
-
-Undoing a rename puts the file back under its old name; the recorded title stays. A later rename of
-that item therefore renders the same name again rather than deriving a new one from whatever the file
-is called at the time.
+**Use filename as title when none is set** is the only setting that changes metadata. It never replaces a
+title that is there. An undo does not remove the saved title. When it is off, an item with no title is
+skipped, because `title` is a required field.
 
 ## Run & automation
 
 ![The Run & automation card, with Auto-rename on update, Dry run and Rename all files.](./img/run-automation.jpg)
 
-| Setting               | What it does                                                          | Default |
-| --------------------- | --------------------------------------------------------------------- | ------- |
-| Auto-rename on update | Rename a video or image again automatically when you edit it in Cove. | Off     |
+| Setting                   | What it does                                                                                                                                      | Default |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Auto-rename on update** | Renames a video or image when its metadata changes in Cove. It can also move the file. See [Rename automatically](./how-to/rename-automatically). | Off     |
 
-Audio and text documents are never auto-renamed. Editing several items at once renames each of them.
-One edit produces one rename, however your destination rules are set.
-
-This section also holds the **Dry run** and **Rename all files** actions (see the
-[Quick start](./quick-start#4-preview-with-a-dry-run)). Those run a rename; they aren't saved settings.
-**Rename all files** is disabled while you have unsaved edits. A finished run leaves a banner here
-saying whether it succeeded, whether the job reported failure, or whether Renamer stopped watching
-before the job reached a verdict - the outcomes are described under [Rename messages](./troubleshooting#rename-messages).
+**Dry run** also uses the changes you have not saved. **Rename all files** starts at once and does not
+ask you to confirm. It is unavailable while you have unsaved changes. When a rename ends, a message here
+says how it went. See [Rename messages](./troubleshooting#rename-messages).
 
 ## Token settings
 
 ![The Token settings card, showing the Date format option for $date.](./img/token-settings.jpg)
 
-These cards appear only when your template uses the matching token.
+A card appears here only when your templates use its token.
 
-### Performers (`$performers`) and Tags (`$tags`)
+### Performers and Tags
 
-Both are multi-value lists shaped by the same options (a few apply to performers only):
+These cards shape `$performers` and `$tags`.
 
-| Setting                            | What it does                                                                                                                                          | Default         |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Separator                          | Text inserted between joined items.                                                                                                                   | `" "` (a space) |
-| Max count                          | Maximum items to include. Leave the field empty and it reads _No limit_; the stored value is `0`.                                                     | `0`             |
-| On overflow                        | When over the max: _Drop all when over the max_ or _Keep the first N_.                                                                                | Drop all        |
-| Sort                               | Order before joining: Name (A→Z), Keep original order, and - performers only - By internal id.                                                        | Name (A→Z)      |
-| Only include                       | If non-empty, only the performers or tags you pick here are kept. Each is stored as a stable id, so renaming one in Cove keeps the rule.              | _(empty)_       |
-| Never include                      | The performers or tags you pick here are removed. Stored as stable ids, the same way as _Only include_.                                               | _(empty)_       |
-| Ignore genders _(performers only)_ | Genders to drop before the max-count limit. A performer with no gender set is always kept.                                                            | _(empty)_       |
-| Gender order _(performers only)_   | Preferred gender order, most-preferred first; a gender you leave out sorts last rather than being dropped. Controls who survives the max-count limit. | _(empty)_       |
+| Setting                         | What it does                                                                                      | Default                      | Valid values                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
+| **Separator**                   | The text between two names.                                                                       | A space                      | Any text                                                                 |
+| **Max count**                   | The most names to use. Leave empty for no limit.                                                  | _No limit_                   | 1 or more                                                                |
+| **On overflow**                 | What to do when there are more names than **Max count**. The first option leaves the token empty. | _Drop all when over the max_ | _Drop all when over the max_, _Keep the first N_                         |
+| **Sort**                        | The order of the names.                                                                           | _Name (A→Z)_                 | _Name (A→Z)_, _Keep original order_, and for performers _By internal id_ |
+| **Ignore genders** (performers) | Leaves out performers of these genders. A performer with no gender stays.                         | _(empty)_                    | The genders in the list                                                  |
+| **Gender order** (performers)   | Puts these genders first, in this order. All others come last.                                    | _(empty)_                    | The genders in the list                                                  |
+| **Only include**                | Uses only these performers or tags.                                                               | _(empty)_                    | Performers or tags in Cove                                               |
+| **Never include**               | Leaves these performers or tags out.                                                              | _(empty)_                    | Performers or tags in Cove                                               |
 
-### Date & duration format
+**Max count** applies last. The other settings decide which names are left when it does.
 
-| Setting         | What it does                                                                                                                                                                                                                | Default      |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Date format     | .NET date format for `$date`. Options include `yyyy-MM-dd`, `yyyy`, `MM-dd-yyyy`, `dd.MM.yyyy`, `yyyy.MM.dd`.                                                                                                               | `yyyy-MM-dd` |
-| Duration format | .NET duration format for `$duration`: `hh\-mm\-ss`, `hh\.mm\.ss`, `mm\-ss`, or your own. The backslashes escape the separators. A format .NET rejects falls back to the duration in seconds rather than failing the rename. | `hh\-mm\-ss` |
+### Date and duration format
+
+| Setting             | What it does                                                                                                                                                 | Default      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| **Date format**     | How `$date` is written. Select one, or type your own with `yyyy`, `MM` and `dd`. `dd.MM.yyyy` gives `31.03.1999`.                                            | `yyyy-MM-dd` |
+| **Duration format** | How `$duration` is written. `hh\-mm\-ss` gives `02-16-00`. Put a `\` before each separator. If the format is not valid, the name gets the length in seconds. | `hh\-mm\-ss` |
 
 ## Destination routing
 
 ![The Destination routing card, with the unorganized, per-studio, per-tag and source-path sections and the sidecar options.](./img/routing.jpg)
 
-Renamer decides where each item goes by checking rules in a fixed **precedence order**:
+A rule here replaces the destination in **Where files go**. The first kind of rule that matches an item
+decides. [Which rule wins](./how-to/route-by-studio-or-tag#which-rule-wins) gives the order.
 
-> **Excludes → Unorganized → Tag → Studio (including parent studios) → Source path → Per kind →
-> Default**
+### When two rules of one kind match
 
-An item that matches no rule at all takes its kind's own destination when that kind has one, and the
-default destination - the _Under_ and _Folder template_ pair in
-[Where files go](#where-files-go) - when it does not. A rule that does match replaces both outright:
-its own folder template is the only one rendered, never appended to the default's.
-
-Excludes always run first. What decides the winner within a category depends on the category, and
-only one of them uses an order you control:
-
-- **Source-path rules** are a list in _your_ order, and the first one that matches wins. Reordering
-  them changes the result.
-- **Tag rules** have no order of yours. Renamer walks the item's own tags and takes the first one that
-  has a rule, so which rule wins is a property of the item, not of how you arranged the cards.
-- **Studio rules** resolve by relationship, not order: a rule on the item's own studio beats a rule on
-  an ancestor studio, and the nearest ancestor wins among ancestors.
-
-The order of the cards below in the UI is for convenience and does not change any of this.
-
-**Rules match on a tag, a studio or a source path; there is no per-performer destination.**
-`$performers` shapes names and folder templates, and nothing routes on it.
-
-Two consequences of the order that surprise people, both correct:
-
-- **_Unorganized_ outranks everything except excludes**, so an unorganized item goes to the unorganized
-  destination even when a studio or tag rule matches it. Curate the item - or turn the unorganized
-  route off - if you want its other rules to decide.
-- **A token that renders empty does not disqualify a rule.** An unorganized item with no studio and a
-  folder template of `$studio` lands at the root of that destination: an empty level is dropped rather
-  than made as a folder with no name.
+- **Tag rules:** the first tag on the item that has a rule wins.
+- **Studio rules:** the item's own studio wins, then the nearest parent.
+- **Source-path rules:** an exact path wins over a regex, then the top rule wins.
 
 ### Unorganized destination
 
-| Setting                                          | What it does                                                                                                                                                                                   | Default                                |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Route unorganized items to their own destination | Send items whose _Organized_ flag is off here instead of skipping them. Resolved before the tag, studio and source-path rules, and it overrides _Only rename organized items_ for those items. | Off                                    |
-| Under / Folder template                          | The destination those items go to, in the two parts every destination has.                                                                                                                     | _(the file's own library path)_, blank |
+| Setting                                              | What it does                                                                                                                                         | Default |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Route unorganized items to their own destination** | Sends items that are not marked **Organized** here, before any other routing rule. They are renamed even when **Only rename organized items** is on. | Off     |
 
-Turning the toggle **off** is not the same as leaving the destination blank: off means there is no
-unorganized route at all, so _Only rename organized items_ decides what happens to those items.
+When it is on, set **Under** and **Folder template** as in [Where files go](#where-files-go). If you
+leave both as they are, unorganized items are renamed where they are.
 
 ### Per-studio and per-tag destinations
 
-| Setting                 | What it does                                                                                                                                    | Default  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Per-studio destinations | Map a studio → a destination. Keyed on the studio's stable id, so a rename in Cove keeps the rule and never splits one studio across two trees. | _(none)_ |
-| Per-tag destinations    | Map a tag → a destination. Keyed on the tag's stable id, the same way as a studio rule.                                                         | _(none)_ |
+| Setting                     | What it does                                                                                                          | Default  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Per-studio destinations** | Sends one studio's items to their own destination. The rule also covers every sub-studio that has no rule of its own. | _(none)_ |
+| **Per-tag destinations**    | Sends one tag's items to their own destination.                                                                       | _(none)_ |
 
-These two cards and [Source-path destinations](#source-path-destinations) each have a header switch
-that shows or hides their rules. The switch controls the panel only - it is not a setting the rename
-engine reads, so hiding a card does not stop its rules applying. A card whose rules are non-empty
-opens on its own when you load the page.
-
-#### A studio rule reaches that studio's children
-
-A per-studio rule applies to the studio you set it on **and to every child studio under it that has
-no rule of its own**. A child's own rule always wins over an inherited one, and the nearest ancestor
-with a rule wins over a more distant one. So a rule on a parent studio can move files belonging to
-children you were not thinking about, including across drives.
-
-Before you save a rule on a parent studio, check which children sit under it, then run a dry run and
-read the destination column. To keep one child where it is, give that child its own rule.
-
-_Exclude by studio_ reads the same ancestry: an item is excluded when its own studio or any studio
-above it is on the exclude list.
+Each of these cards, and **Source-path destinations**, has a switch in its header. It only shows or hides
+the rules. Hidden rules still apply. To stop a rule, remove it.
 
 ### Source-path destinations
 
-| Setting                  | What it does                                                                                                            | Default  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------- | -------- |
-| Source-path destinations | Ordered rules matching an item's source path (exact, or a regex) → a destination. Exact matches are tried before regex. | _(none)_ |
+| Setting              | What it does                                                            | Default  |
+| -------------------- | ----------------------------------------------------------------------- | -------- |
+| **Source path**      | The folder that the item's first file is in now.                        | _(none)_ |
+| **Match as a regex** | Reads **Source path** as a regular expression, which is case-sensitive. | Off      |
 
-A rule matches the folder an item's first file sits in, not the file itself.
+- `/data/incoming` covers the files directly in that folder.
+- `^/data/incoming(/|$)` with **Match as a regex** covers that folder and everything below it.
 
-A source-path rule matches on where a file **is**, so it stops matching once it has moved the item.
-On the next run that item matches no rule and takes the default destination instead, which moves it a
-second time whenever that default resolves somewhere other than where the rule put it.
+Use `/` between folders on Windows too, such as `D:/incoming`.
+
+A rule stops matching after it has moved a file. The next rename then moves that file to the default
+destination. To keep the file there, add a second rule for the new folder with the same destination.
 
 ### Sidecar files and empty folders
 
-| Setting                                              | What it does                                                                                                                                            | Default   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| Also move sidecar files with these extensions        | Extensions whose same-name neighbor file moves alongside the primary (e.g. `srt` for subtitles). An [undo](./how-to/undo) brings them back with it.     | _(empty)_ |
-| Delete the source folder when a move leaves it empty | After a move empties the source folder, delete it (only-if-empty, non-recursive). A folder that is a symlink is left alone. Undo will not re-create it. | Off       |
+| Setting                                                  | What it does                                                                                                                                             | Default   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Also move sidecar files with these extensions**        | Moves and renames files that have the same name and one of these extensions, such as `srt`. A file that is already at the new name is never overwritten. | _(empty)_ |
+| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty. Undo does not bring it back.                                                                                    | Off       |
 
-An extension is matched ignoring case, so `srt`, `.srt` and `SRT` all take the same file, and a moved
-sidecar keeps the extension casing it had on disk. An existing file at the sidecar's target name is
-never overwritten. The captions Cove tracks for an item always move, whatever this list holds.
+Captions that Cove lists for a video always move with it. Other files with the same name stay behind
+unless you add their extension. An [undo](./how-to/undo) also moves the sidecar files back.
+
+If you undo a rename after its source folder was deleted, the files stay in their new place. See
+[Undo](./troubleshooting#undo).
 
 ## Advanced
 
@@ -273,54 +186,49 @@ never overwritten. The captions Cove tracks for an item always move, whatever th
 
 ### Clean up the name
 
-| Setting                        | What it does                                                                                                                                                                                               | Default |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Illegal characters             | What to do with characters the OS forbids in a filename: **strip** them, or **replace** each with a string you provide.                                                                                    | Strip   |
-| Space replacement              | **Keep** spaces, or **replace** each space with a string (e.g. `.` or `_`).                                                                                                                                | Keep    |
-| Remove characters              | Literal characters deleted from the name outright (not a regex).                                                                                                                                           | `,#`    |
-| Case                           | Case transform applied to the whole name: None, lowercase, or Title Case.                                                                                                                                  | None    |
-| Convert accents to plain ASCII | Convert accented characters to their ASCII equivalents (e.g. `é` → `e`).                                                                                                                                   | Off     |
-| Normalize punctuation to ASCII | Fold typographic punctuation to plain ASCII: curly quotes → straight quotes, en/em dashes → a hyphen, ellipsis → three dots. Letters and accents are untouched (that is _Convert accents to plain ASCII_). | On      |
+| Setting                            | What it does                                                                               | Default         | Valid values                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ | --------------- | --------------------------------- |
+| **Illegal characters**             | What to do with characters that a filename cannot have.                                    | **Strip**       | **Strip**, **Replace with**       |
+| **Space replacement**              | What to do with spaces, such as putting `.` or `_` in their place.                         | **Keep spaces** | **Keep spaces**, **Replace with** |
+| **Remove characters**              | Deletes each of these characters from the name.                                            | `,#`            | Any characters                    |
+| **Case**                           | Changes the whole name to one case.                                                        | _None_          | _None_, _lowercase_, _Title Case_ |
+| **Convert accents to plain ASCII** | Writes `é` as `e`, for example.                                                            | Off             | On, off                           |
+| **Normalize punctuation to ASCII** | Writes curly quotes as straight quotes, long dashes as `-`, and an ellipsis as three dots. | On              | On, off                           |
 
 ### Length & collisions
 
-| Setting                 | What it does                                                                                                                                                                                                                                                                                                      | Default                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Filename max length     | Maximum length of the filename.                                                                                                                                                                                                                                                                                   | `255`                                                                                       |
-| Full-path max length    | Maximum length of the full path. Measured against the name the template renders; a name that then gains a duplicate suffix is not re-measured. A move to another drive needs slightly more than this, so a row within a few characters of the limit is flagged **Too long to copy across drives** in the dry run. | `259`                                                                                       |
-| Drop order              | When a name is too long, the order in which fields are dropped to fit (first listed dropped first).                                                                                                                                                                                                               | `videoCodec, audioCodec, frameRate, resolution, tags, studioCode, studio, performers, date` |
-| Duplicate suffix format | Suffix added before the extension when the target name is taken; `{n}` is the collision counter.                                                                                                                                                                                                                  | `" ({n})"` → `name (1).mp4`                                                                 |
+| Setting                     | What it does                                                                                                                                                       | Default                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Filename max length**     | The most characters in a filename.                                                                                                                                 | `255`                                                                                                       |
+| **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy across drives**. | `259`                                                                                                       |
+| **Drop order**              | The tokens to leave out when a name is too long, top first. If the name is still too long, Renamer cuts its end.                                                   | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
+| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`.                                                               | `" ({n})"`                                                                                                  |
 
 ### Cross-drive concurrency
 
-| Setting                  | What it does                                                                                                                                                                                                         | Default |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Cross-volume concurrency | How many files to copy across drives at once. Leave at 2 for regular hard drives; raise to 4–8 if both drives are SSDs. Higher is not always faster - on spinning disks it can be slower. Clamped to 1–16 in the UI. | `2`     |
-| Same-volume concurrency  | How many same-drive renames to run at once (these are instant; the default is fine). Clamped to 1–16 in the UI.                                                                                                      | `8`     |
+| Setting                      | What it does                                                                                               | Default | Valid values |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ------- | ------------ |
+| **Cross-volume concurrency** | How many files to copy between drives at once. Use 2 for hard drives, or 4 to 8 when both drives are SSDs. | `2`     | From 1 to 16 |
+| **Same-volume concurrency**  | How many files to rename on one drive at once.                                                             | `8`     | From 1 to 16 |
 
 ### Excludes
 
-| Setting                | What it does                                                                                                        | Default   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------- | --------- |
-| Exclude by tag         | Items carrying any of these tags are excluded from renaming/moving (evaluated first). Keyed on the tag's stable id. | _(empty)_ |
-| Exclude by studio      | Items whose studio (or a parent studio) matches are excluded. Keyed on the studio's stable id.                      | _(empty)_ |
-| Exclude by source path | Ordered exact-or-regex source-path rules; a match excludes the item.                                                | _(empty)_ |
+An excluded item is never renamed or moved, whatever other rules match it.
+
+| Setting                    | What it does                                                                                                                          | Default   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Exclude by tag**         | Skips items with any of these tags.                                                                                                   | _(empty)_ |
+| **Exclude by studio**      | Skips items of these studios and of their sub-studios.                                                                                | _(empty)_ |
+| **Exclude by source path** | Skips items by folder. It works as in [Source-path destinations](#source-path-destinations): an exact path does not cover subfolders. | _(empty)_ |
+
+[Choose which files get renamed](./how-to/choose-what-gets-renamed#skip-a-folder) has the steps.
 
 ### Field rewriting & name shaping
 
-| Setting                                | What it does                                                                                       | Default      |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------ |
-| Per-token replacements                 | Literal find/replace rules applied to a specific token's value before other shaping (not a regex). | _(none)_     |
-| Strip a leading article from the title | Remove one leading article from `$title` (`The Matrix` → `Matrix`).                                | Off          |
-| Articles                               | The articles eligible for stripping. The list sits under the toggle, with no label of its own.     | `The, A, An` |
-| Remove spaces from studio names        | `Studio Ghibli` → `StudioGhibli`, wherever `$studio` renders - the filename as well as the folder. | Off          |
-| Drop a performer already in the title  | Drop a performer whose name appears as a whole word in `$title`.                                   | Off          |
-| Collapse repeated folder segments      | Collapse consecutive duplicate folder segments (`/Foo/Foo/Bar` → `/Foo/Bar`). Folder path only.    | On           |
-
-## Advanced settings not shown in the UI
-
-This setting has no control on the page. Leave it at its default.
-
-| Setting             | What it does                                                                                                   | Default |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------- |
-| Free-space headroom | Bytes kept free on each destination volume before a cross-drive batch proceeds (gates cross-drive moves only). | 1 GiB   |
+| Setting                                    | What it does                                                                                                                   | Default                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| **Per-token replacements**                 | Finds text in the value of one token and replaces it. The text is not a regex.                                                 | _(none)_                      |
+| **Strip a leading article from the title** | Removes one article from the start of `$title`, so `The Matrix` gives `Matrix`. The articles are in the list below the switch. | Off, with `The`, `A` and `An` |
+| **Remove spaces from studio names**        | Writes `Studio Ghibli` as `StudioGhibli`, in filenames and in folders.                                                         | Off                           |
+| **Drop a performer already in the title**  | Leaves a performer out of `$performers` when `$title` has the full name.                                                       | Off                           |
+| **Collapse repeated folder segments**      | Writes `/Foo/Foo/Bar` as `/Foo/Bar`. It does not change the filename.                                                          | On                            |

@@ -1,0 +1,97 @@
+---
+id: quick-start
+title: Quick start
+sidebar_position: 2
+description: Install Research After Scan, run a scan, check the matches, and stop or undo it.
+---
+
+Make a backup, install Research After Scan, run a scan and check the matches it finds.
+
+:::warning[The first scan takes your older videos too]
+The first scan after you install Research After Scan researches
+[every unmatched video in your library](../research-after-scan#which-videos-it-takes), not only the new
+ones. Cove has no undo for Research. To leave a video out, mark it **Organized** before that
+scan.
+:::
+
+## Before you start
+
+You need Cove 1.9.0 or later. On a large library, expect this:
+
+- **It can take days.** Cove makes a perceptual hash (phash) for each video that has none. That takes
+  several seconds per video.
+- **New videos come first.** It starts with the video you added last. Videos that failed before come
+  last.
+- **Your own scans can wait.** Cove makes the hashes for up to 250 videos at a time, and a scan starts
+  after that group. This can take half an hour on a slow computer.
+- **It asks your metadata servers about every one of these videos.** Cove sends the hashes. When a
+  server does not know them, Cove also sends the title and the file name as search words.
+
+To check the matches first, select some videos on the **Videos** page and run **Research** on them
+yourself. Then install the extension.
+
+## 1. Make a backup
+
+1. Open **Settings → Operations → Backup & Restore**.
+2. Beside **Backup Database**, select **Run**.
+
+A backup is the only way to take back the changes to many videos at once.
+
+## 2. Check your metadata servers
+
+1. Open **Settings → Data Sources & Data → Metadata Servers**. Make sure that at least one server is
+   there.
+2. Open **Settings → Data Sources & Data → Research & Batch Defaults**.
+3. Under **Research Defaults**, check **Apply matches that are at least this sure (%)**. Also check
+   whether Research may create new performers, studios and tags.
+
+## 3. Install Research After Scan
+
+Open **Settings → Extensions → Discover**. Search for **Research After Scan**, then select **Install**.
+
+## 4. Run a scan
+
+Open **Settings → Operations → Scan & Generate** and run a scan.
+
+When the scan ends, the job **Research unmatched videos** starts. You can close the browser. Follow it
+under **Settings → Operations → Jobs**. It ends with a line that says how many videos were matched:
+
+![The finished job Research unmatched videos, with the line Researched 3 videos: 3 matched, 0 not matched.](./img/job-finished.jpg)
+
+If no job starts, see [Troubleshooting](./troubleshooting#no-job-starts-after-a-scan).
+
+## 5. Look at the results
+
+1. Open the **Videos** page and select **Filters**.
+2. Select **Research Result**, choose a result from the list, then select **Apply**.
+
+   ![The Filters dialog with Research Result set to Applied, which matches 2 videos.](./img/research-result-filter.jpg)
+
+3. Do what the table says for that result:
+
+   | Research Result           | What it means                                                               | What to do                                |
+   | ------------------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
+   | **Applied**               | The video was matched.                                                      | Open some of them and check the match.    |
+   | **Below confidence**      | A server has candidates, but none is certain.                               | Switch to **Tagger** view and choose one. |
+   | **No candidates**         | No server knows the video.                                                  | Fill in the details yourself, or scrape.  |
+   | **Failed**                | A server did not answer.                                                    | Nothing. The next scan tries again.       |
+   | **Would apply (dry run)** | You tested Research on this video, so Research After Scan does not take it. | Run **Research** on it yourself.          |
+
+**Link in question** is for a video that already had a link to a metadata server. Research After Scan does
+not take these videos.
+
+## Stop it
+
+- **Stop this job.** Open **Settings → Operations → Jobs** and cancel **Research unmatched videos**. The
+  next scan continues with the videos that are left.
+- **Stop it for good.** Open **Settings → Extensions → Installed Extensions**. Beside Research After
+  Scan, select **Enabled**, so that it says **Disabled**. A job that is running stops.
+
+## Undo it
+
+1. [Disable Research After Scan](#stop-it) first. If you do not, the next scan can change more videos.
+2. For a few videos, use the **Research Result** filter with **Applied** to find them. Correct each one
+   on its **Edit** tab, and remove its entry under **Remote IDs** when the scene is wrong. A later scan
+   does not research these videos again.
+3. For many videos, restore a backup from before the scan under **Settings → Operations → Backup &
+   Restore**. This also takes back every other change you made since that backup.
