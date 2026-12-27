@@ -75,7 +75,7 @@ test("a profile read that established nothing keeps the named fact and says so",
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
-// A run is followed until it ends, also after the test that started it.
+// A run is still followed after the test that started it.
 async function endLinkRun(): Promise<void> {
   onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   expect(await screen.findByText(LINK_RESULT, {}, RUN_BUDGET)).toBeTruthy();

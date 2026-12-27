@@ -1,9 +1,3 @@
-/**
- * One entity's monitoring data layer: the only place that reads or changes what Whisparr monitors.
- *
- * Loading, answered and failed stay distinct all the way through, because a control that is still
- * reading must never paint the state it does not have yet.
- */
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,25 +34,13 @@ import {
 
 export interface Monitoring {
   readonly read: AsyncRead;
-  /** The last read failed because Cove refused the caller, which a new read would meet again. */
+  /** A new read would be refused again. */
   readonly readRefused: boolean;
-  /** Null before any read has answered. */
   readonly view: EntityMonitoringView | null;
-  /**
-   * The last action. Held apart from the view, whose read composes no add: a refusal for want of an
-   * add default is in this answer alone, and the read that follows every action answers with no
-   * refusal.
-   */
+  /** Held apart from the view: the read that follows every action answers with no refusal. */
   readonly press: MonitorPress;
-  /** The background run the last action started, or null where it started none. */
   readonly run: Run | null;
-  /**
-   * Carries out one verb for this entity and then reads the state back.
-   *
-   * @param scope the scope the route is sent, or null where the verb names none
-   */
   readonly act: (verb: MonitorActionRoute, scope: MonitorScope | null) => void;
-  /** Reads the entity and the setup again, after a read that did not reach Whisparr. */
   readonly readAgain: () => void;
 }
 
@@ -94,8 +76,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   });
   const rereadSetup = useRereadSetupOnRefusal();
 
-  // The Missing tab beside this control lists what the reader does not own, and a verb here changes
-  // that list too. It also changes videos listed under the control, and no answer says which ones.
+  // A verb here changes the Missing tab's list, and it changes videos that no answer names.
   const markStale = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
@@ -110,8 +91,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
       (await ROUTE_REQUEST[verb]({ kind, coveId }, { scope })).data,
     meta: OWN_FEEDBACK,
-    // The run changes what the entity's read and its Missing tab answer, and it ends long after the
-    // answer that started it.
+    // The run ends long after the answer that started it.
     onSuccess: (answer, sent) => {
       runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale);
     },

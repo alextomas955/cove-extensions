@@ -1,4 +1,3 @@
-/** The sentences of the scene tab and of a selection of videos. */
 import type { SceneBatchVerb } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { VERB_LABEL, counted, groupThousands } from "../common/ui/copy.ts";
@@ -30,15 +29,10 @@ export const SCENE_FACT_QUALITY = "File quality";
 
 export const SCENE_FACT_PROFILE = "Quality profile";
 
-/** The quality a profile stops upgrading at, in Whisparr's words. */
 export const SCENE_FACT_UPGRADES = "Upgrades until";
 
 export const SCENE_PROFILE_NOT_READ = "Cove could not read the quality profile from Whisparr.";
 
-/**
- * What a press on the scene tab can download: the scene again where Cove has a file Whisparr lacks,
- * the scene for the first time where neither has one, or a better file.
- */
 export const SCENE_CAN_DOWNLOAD = {
   monitored: {
     again: "Search can download this scene again.",

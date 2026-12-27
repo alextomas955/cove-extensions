@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// A DOM is needed because the overlay is mounted imperatively into the document rather than
-// returned as a value.
 import { test, expect, afterEach, beforeEach } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -40,7 +38,6 @@ function batchPosts(): HostCall[] {
   return callsTo("POST", BATCH);
 }
 
-// The rows' names, copied from the copy table.
 const ADD = "Add";
 const SEARCH = "Search";
 
@@ -59,8 +56,8 @@ async function open(entityIds: number[]): Promise<{ running: Promise<unknown> }>
   return pressed;
 }
 
-// Each test has its own page. A run an earlier test started is still followed after that test ends,
-// and states its result only on the page it was started from.
+// A run an earlier test started is still followed, and states its result only on the page it was
+// started from.
 let testIndex = 0;
 
 beforeEach(() => {
@@ -373,7 +370,6 @@ test.each([
   expect(linksInTheBox()).toBe(links);
   await chooseRow(BULK_CLOSE);
 
-  // Once for each press.
   expect(callsTo("GET", "access")).toHaveLength(3);
 });
 
@@ -390,7 +386,7 @@ test("a sentence over the selection links nowhere when the access read fails", a
   await running;
 });
 
-// Each run has its own id, so no run an earlier test started reads this one's status.
+// Each run has its own id, so no earlier run reads this one's status.
 let runs = 0;
 
 function answerRun(status: BulkJobStatus): string {
@@ -401,7 +397,6 @@ function answerRun(status: BulkJobStatus): string {
   return jobId;
 }
 
-// The cards say which scene, so the line names none.
 test.each<[string, string, string, BulkJobStatus]>([
   [
     "left part of the selection unchanged",

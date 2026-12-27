@@ -1,9 +1,6 @@
 /**
- * The scene tab, mounted on the video detail page.
- *
- * No outer padding and no max-width wrapper: the host already pads the tab panel. Every visual is
- * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
- * onto every host page.
+ * The scene tab of the video page. No outer padding and no width limit, because Cove pads the tab
+ * panel already.
  */
 import { useEffect, useRef, type RefObject } from "react";
 
@@ -46,7 +43,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         if (document.activeElement !== event.target) focused.current = null;
       }}
     >
-      {/* Cove keeps this tab when the reader goes to another video, and a press is about one. */}
+      {/* Cove keeps this tab when the user goes to another video, and a press is about one. */}
       <Scene key={entityId} coveId={entityId} focused={focused} />
     </div>
   );
@@ -64,9 +61,9 @@ function Scene({
   const { canChange, canOpenSettings } = useAccess();
   const heading = useRef<HTMLFieldSetElement>(null);
 
-  // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
-  // the heading, which names the new state. Another video's button is never the focused one, even
-  // where it has the same name: Cove's queue moves on by itself, and a key press would act on it.
+  // The browser drops focus to the top of the page when the focused button goes away. Another
+  // video's button is never the focused one, even where it has the same name: Cove's queue moves on
+  // by itself, and a key press would act on it.
   useEffect(() => {
     if (focused.current?.isConnected !== false || document.activeElement !== document.body) return;
     heading.current?.focus();
@@ -127,7 +124,6 @@ function SceneSurface({
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
-  /** False for an account that cannot change Whisparr. */
   canChange: boolean;
 }>) {
   const setup = useSetup().state;
@@ -135,7 +131,6 @@ function SceneSurface({
   const refusal =
     keyRefused ??
     describeRefusal({ kind: view.refusal }, { kind: "scene", source: view.source }, "read");
-  // Reading again needs the same permission the refused read needed.
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
     : READ_IS_STALE;

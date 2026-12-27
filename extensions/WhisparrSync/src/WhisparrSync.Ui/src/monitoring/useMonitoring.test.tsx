@@ -211,7 +211,6 @@ test.each(PAGES)(
     await pressLinkFiles(user);
     rerender(withQueryClient(page(42), client));
 
-    // The second entity's own read, and its control pressable although the first one's action is out.
     await waitFor(() => {
       expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1);
     });
@@ -230,7 +229,6 @@ test.each(PAGES)(
   },
 );
 
-// The Missing tab beside the control lists what the reader does not own, which every verb changes.
 test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -256,7 +254,8 @@ test("an action that was carried out has the Missing tab of that entity alone re
   expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
 });
 
-// The follow of a run outlasts the control that started it, so a job of another test is still read here.
+// The follow of a run outlasts the control that started it, so another test's job is still read
+// here.
 test("a run that ends after its page closed has the entity and its Missing tab read again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });

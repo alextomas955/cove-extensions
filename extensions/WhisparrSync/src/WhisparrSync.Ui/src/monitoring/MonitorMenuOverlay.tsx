@@ -21,11 +21,6 @@ import {
 } from "./monitorMenuLogic";
 import type { useMonitoring } from "./useMonitoring";
 
-/**
- * The glyph each item draws, read from the shared verb it carries out, so one verb keeps one glyph
- * wherever it is offered. Total by type, so an item added later fails the build rather than drawing
- * no glyph.
- */
 export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
   monitorNewReleases: VERB_GLYPH.monitorNewReleases,
   monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
@@ -36,7 +31,6 @@ export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
   searchAllMonitored: VERB_GLYPH.search,
 };
 
-/** One row of the menu, which carries its item out against the entity. */
 type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
 function choiceOf(item: MonitorMenuItem): MenuChoice {
@@ -48,7 +42,6 @@ function choiceOf(item: MonitorMenuItem): MenuChoice {
     detail,
     reason: item.reason,
     checked: item.selected,
-    // The first of the actions on what the reader owns, below the ones that change monitoring.
     startsGroup: item.id === "addMyScenes",
     item,
   };
@@ -61,9 +54,8 @@ function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
 }
 
 /**
- * What stands in the panel, above the rows it is about. A problem that takes the rows away outranks
- * the last gesture's answer, because its box holds the way out. The menu's own reason is stated here
- * only, rather than beside the control on every entity page.
+ * A problem that takes the rows away outranks the last press's answer, because its box holds the
+ * way out.
  */
 function menuNotice(reason: MenuReason | null, outcome: Outcome | null): ChoiceNotice | null {
   if (reason !== null && (reason.kind !== "busy" || outcome === null)) return noticeOf(reason);
@@ -85,7 +77,6 @@ export function MonitorMenuOverlay({
   monitoring: ReturnType<typeof useMonitoring>;
   /** The read failed with no answer before it. */
   readFailed: boolean;
-  /** What the last press came to, or null when there is nothing to say. */
   outcome: Outcome | null;
   canChange: boolean;
   anchor: ComponentProps<typeof ChoiceOverlay>["anchor"];

@@ -52,9 +52,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The host passes its whole entity object, which carries the library's own identity rows. Asserted
-// over everything that left rather than over one forbidden name, so a field nobody thought to
-// forbid fails here too.
+// The payload is Cove's whole entity object. Asserted over everything sent, so any extra field
+// fails.
 test("nothing but the Cove id off the host object reaches the instance", async () => {
   const carried = { id: 42, stashId: "9f3c", tvdbId: 551, name: "Some Studio", foreignId: "abc" };
   render(withQueryClient(<WhisparrStudioActions studio={carried} />, createSetupQueryClient()));
@@ -106,8 +105,7 @@ test.each([
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(control());
 
-    // The mount read, then one more after the action settled: what the entity now is comes from the
-    // instance, never from what the browser asked for.
+    // The mount read, then one more after the action: Whisparr says what the entity now is.
     await waitFor(() => {
       expect(reads()).toBe(2);
     });
@@ -208,9 +206,7 @@ test("each verb posts its own route rather than the monitor one", async () => {
   render(studio(1));
   await openMenu(user);
 
-  // A scope change on a monitored entity must not share the monitor route: posting that route here
-  // would re-add an entity the instance already holds. All Scenes asks for the back catalogue, so it
-  // asks before it sends.
+  // The monitor route would add an entity again that Whisparr already has.
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),

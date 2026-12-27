@@ -168,7 +168,6 @@ test("a failed setup check disables every row and states the reason above them",
   );
   await openMenu(user);
 
-  // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
   const reason =
     "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   const menu = within(screen.getByRole("menu"));
@@ -240,8 +239,7 @@ test("an account that cannot configure extensions reads the scope and is offered
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Close"]);
 });
 
-// The menu is available, so nothing is stated in the control's own name. Beneath the control the
-// sentence would stand on the page with no gesture behind it.
+// Beneath the control the sentence would stand on the page before the user did anything.
 test("a read answering that the instance declined states that in the panel only", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringRefused("instanceRefused");

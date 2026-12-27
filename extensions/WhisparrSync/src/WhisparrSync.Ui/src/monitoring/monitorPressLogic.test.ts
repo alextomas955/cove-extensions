@@ -7,7 +7,6 @@ import type { MonitorActionRoute } from "./monitorActionsLogic";
 import { controlNotice, type MonitorActionAnswer, type MonitorPress } from "./monitorPressLogic";
 import type { Run } from "../common/lib/run";
 
-/** What the control states of `press`, by default for a studio with no read behind it. */
 function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlNotice>[1]> = {}) {
   return controlNotice(press, {
     kind: "studio",
@@ -18,7 +17,6 @@ function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlN
   });
 }
 
-/** What it states once the server answered a press on `verb`. */
 function noticeAfter(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
@@ -30,7 +28,7 @@ function noticeAfter(
   );
 }
 
-// An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
+// Whisparr has every entity it monitors.
 function view(
   over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
 ): EntityMonitoringView {
@@ -57,7 +55,6 @@ describe("what a press that brought no answer states", () => {
     });
   });
 
-  // Cove did not take it, so the reading behind the menu says why.
   it.each([
     ["problem", "problem"],
     ["permission", "problem"],
@@ -157,7 +154,6 @@ describe("what the control says about a run the last action started", () => {
   });
 });
 
-// The change and the job it starts have one line between them: the change until the job fails.
 describe("what the control says about a change that started a run", () => {
   const changed = { refusal: { kind: "none" }, monitored: true, scope: "allScenes" } as const;
 
@@ -187,7 +183,6 @@ describe("what the control says about a change that started no run", () => {
   it.each([
     ["studio", "monitor", { monitored: true, scope: "futureScenes" }, "Monitored: new releases."],
     ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
-    // A performer has no narrower scope, so its answer names none.
     ["performer", "monitor", { monitored: true, scope: null }, "Monitored: all scenes."],
     [
       "studio",

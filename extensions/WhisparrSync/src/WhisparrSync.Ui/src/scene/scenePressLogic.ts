@@ -1,4 +1,3 @@
-/** Pure rules for what a press on the scene tab came to, and what its run is doing. */
 import type {
   MetadataSource,
   SceneActionResult,
@@ -23,7 +22,6 @@ import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { SCENE_LINK_MY_FILE, SCENE_LINKING } from "./sceneCopy";
 
-/** A press on one verb of the tab, which sends the verb alone. */
 export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
 
 export type LinkFilePress = Press<void, SceneLinkEnqueued>;
@@ -41,9 +39,8 @@ const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> =
 const NOT_FINISHED: Outcome = { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" };
 
 /**
- * What the last press on a verb did, or null where the tab already shows it.
- *
  * @param view the scene as it was read again after the press
+ * @returns null where the tab already shows what the press did
  */
 export function actionLine(
   press: ScenePress,
@@ -86,15 +83,12 @@ function answeredLine(
     : null;
 }
 
-/** How the tab reads while a Link my file run has not ended. */
 export interface LinkUnderWay {
   readonly sentence: string;
   readonly controlName: string;
-  /** Why the control cannot be pressed. */
   readonly reason: string;
 }
 
-/** What a Link my file run is doing, or null where none is under way. */
 export function linkUnderWay(run: Run | null): LinkUnderWay | null {
   if (run?.kind !== "underWay") return null;
   return run.queued
@@ -110,11 +104,6 @@ export function linkUnderWay(run: Run | null): LinkUnderWay | null {
       };
 }
 
-/**
- * What the last Link my file press produced. Its result stays once the notice is gone.
- *
- * @param run the run that press started, or null where it started none
- */
 export function fileLinkLine(
   press: LinkFilePress,
   run: Run | null,

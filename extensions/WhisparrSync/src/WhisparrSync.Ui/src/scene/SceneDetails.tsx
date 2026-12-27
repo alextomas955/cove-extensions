@@ -1,4 +1,3 @@
-/** What Whisparr says of a scene's download and of its file. */
 import { ProgressBar } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, SceneDownload } from "../wire";
@@ -45,8 +44,7 @@ export function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
       {facts.map((fact) => (
         <div key={fact.label} className="flex items-center gap-3 text-sm">
           <dt className="text-secondary">{fact.label}</dt>
-          {/* An instance-supplied name has no length bound, so it truncates and carries the whole
-              of itself in the title. */}
+          {/* A name from Whisparr has no length bound. */}
           <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={fact.named}>
             {fact.named}
           </dd>

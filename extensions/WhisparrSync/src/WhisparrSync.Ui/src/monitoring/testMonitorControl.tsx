@@ -1,4 +1,4 @@
-/** The Whisparr control of a studio or performer page over a host that answers its routes. */
+/** The Whisparr control of a studio or performer page over scripted answers. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
@@ -11,8 +11,7 @@ import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
 
-// Each answer is a function called at request time, not a promise created ahead of one. A promise
-// that settles before anything reads it is reported as unhandled.
+// Called at request time. A promise that settles before anything reads it is reported as unhandled.
 type Answer<Given> = () => Given | Promise<Given>;
 interface EntityAnswers {
   read: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
@@ -20,7 +19,6 @@ interface EntityAnswers {
   job: Answer<RouteAnswer<"POST", "entity/studio/1/add-my-scenes">>;
 }
 
-/** What the routes of every mounted entity answer. A test sets the ones it is about. */
 export const answers: EntityAnswers = {
   read: () => monitoringView(),
   change: () => monitoringView(),
@@ -88,8 +86,7 @@ export async function answered(): Promise<void> {
   });
 }
 
-// What each live region states. The regions stay mounted while they have nothing to say. A box reads
-// as its heading and its body, joined as the two sentences they are.
+// The regions stay mounted while they have nothing to say.
 export function notices(): string[] {
   return screen
     .queryAllByRole("status")
@@ -103,7 +100,6 @@ export function notices(): string[] {
     .filter((text) => text !== "");
 }
 
-// The panel of a problem that can be asked again, which holds no menu.
 export function askAgainPanel(): HTMLElement {
   return screen.getByRole("group", { name: "Whisparr: Unknown" });
 }
@@ -147,7 +143,7 @@ export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): 
 export const NEEDS_CONFIGURE =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
 
-// Cove mounts its studio and performer pages under a key with the id.
+// Cove mounts these pages under a key with the id.
 export const PAGES = [
   ["studio", (id: number) => <WhisparrStudioActions key={id} studio={{ id }} />],
   ["performer", (id: number) => <WhisparrPerformerActions key={id} performer={{ id }} />],

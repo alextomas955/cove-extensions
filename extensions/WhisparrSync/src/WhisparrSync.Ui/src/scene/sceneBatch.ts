@@ -1,4 +1,4 @@
-/** The action handler behind the videos selection bar, which offers the six scene verbs. */
+/** The action handler behind the videos selection bar. */
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
@@ -14,14 +14,11 @@ import {
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
-// The host's selection bar normalizes only the two media plurals, so a studio or performer
-// selection arrives plural while a video selection arrives singular. The route names the same
-// singular.
+// Cove sends a video selection singular, and a studio or performer selection plural.
 const VIDEOS_SELECTION_TYPE = "video";
 
-// The order is the invariant, in three groups: adding and monitoring, then the search, the only row
-// that downloads at once, then the two rows that change what Whisparr accepts in future, the undo
-// after the verb it undoes.
+// Adding and monitoring first, then the search, the only row that downloads at once, then the rows
+// that change what Whisparr accepts in future.
 const VERBS = [
   { verb: "add", startsGroup: false },
   { verb: "monitor", startsGroup: false },
@@ -31,8 +28,7 @@ const VERBS = [
   { verb: "removeExclusion", startsGroup: false },
 ] as const;
 
-// Monitor and search download, and an exclusion changes what Whisparr accepts, so all three are
-// confirmed. Unmonitor and removing an exclusion are the undo, so they are not confirmed.
+// Unmonitor and removing an exclusion are the undo, so they are not confirmed.
 const CONFIRMATION: Partial<Record<SceneBatchVerb, (count: number) => string>> = {
   monitor: sceneBatchMonitorConfirmation,
   search: sceneSearchConfirmation,
@@ -60,7 +56,6 @@ export async function sceneBatchSelected(
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));
 
-  // The search stays in its place over a selection larger than one search may hold, and says so.
   return runOverSelection("video", coveIds, (maxSearched) => {
     if (maxSearched === null || count <= maxSearched) return rows;
     const reason = searchLimitReason(maxSearched);

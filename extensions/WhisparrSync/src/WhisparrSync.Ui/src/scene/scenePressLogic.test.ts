@@ -20,7 +20,6 @@ function view(
   return sceneDetail({ ...over, state });
 }
 
-/** A press on `verb` that the server answered. */
 function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): ScenePress {
   return {
     kind: "answered",
@@ -32,7 +31,6 @@ function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): 
 const NOT_FINISHED = { sentence: "Cove could not finish the change. Try again.", mark: "problem" };
 
 describe("the line after a press", () => {
-  // The reading that follows a refused press says why it was refused.
   it.each<ScenePress>([
     { kind: "atRest" },
     { kind: "inFlight", sent: "exclude" },
@@ -119,7 +117,6 @@ describe("the line after Link my file", () => {
       "Cove could not finish the change. Try again.",
     ],
     ["a refused press", linked("notConfigured"), null, "problem", NO_INSTANCE_CONNECTED],
-    // The notice over the control says it.
     ["a run still going", linked(), { kind: "underWay", queued: false }, null, null],
     [
       "a run that linked the file",

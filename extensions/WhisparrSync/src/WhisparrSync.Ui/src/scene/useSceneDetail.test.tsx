@@ -22,8 +22,7 @@ import {
   NOT_REACHED,
 } from "./testSceneTab";
 
-// The run completes at once, and the read made as it ends still finds no file, because Whisparr
-// has not yet run its import. Answers when the run was reported ended.
+// The read made as the run ends still finds no file, because Whisparr has not yet run its import.
 async function linkBeforeWhisparrImports(): Promise<number> {
   let runEndedAt = 0;
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
@@ -160,7 +159,6 @@ test("a press on one video states nothing on another, and its answer has the fir
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
-// The run goes on without the page that started it, and the video it is for has changed once it ends.
 test.each([
   ["another video", (page: ReactElement) => page],
   ["a page with no Whisparr tab", () => <p>Studios</p>],

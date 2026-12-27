@@ -1,4 +1,3 @@
-/** The scene tab for a scene whose read answered: its notices, its controls and its lines. */
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
@@ -157,13 +156,11 @@ function SceneFooter({
   );
 }
 
-// What a search can download is not drawn over the line that says a search started.
 function captionsFor(offered: SceneControls, verbLine: Outcome | null): string[] {
   const download = verbLine === null || verbLine.mark === "problem" ? offered.caption : null;
   return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
 }
 
-/** The part of Whisparr's answer that did not arrive, or null where all of it did. */
 function partNotRead(view: SceneDetailView): string | null {
   if (view.state === "statusUnknown") return statusNotRead("scene");
   return view.profileReadDidNotComplete ? SCENE_PROFILE_NOT_READ : null;
