@@ -1,0 +1,19 @@
+/* As wide as the picture, so the empty space beside a small one does not open it. */
+.link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  cursor: zoom-in;
+}
+
+.toggle {
+  font-family: inherit;
+}
+
+/* The page arrives with the animation in it, before the script can stop it. Without a script nothing
+   replaces the picture, so it stays visible. */
+@media (prefers-reduced-motion: reduce) and (scripting: enabled) {
+  .unchecked {
+    opacity: 0;
+  }
+}

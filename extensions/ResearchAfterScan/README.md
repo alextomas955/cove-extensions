@@ -1,14 +1,16 @@
 # Research After Scan
 
 Research After Scan is a Cove extension (`com.alextomas955.researchafterscan`) that finds the title, date,
-studio, performers and tags of your unmatched videos each time a scan ends. It fills empty fields and adds
-performers, tags and URLs. It does not replace what is already there.
+studio, performers and tags of your unmatched videos each time a scan ends. An unmatched video is one that has no link to a scene
+on a metadata server. The extension fills empty fields and adds performers, tags and URLs. It does not
+replace what is already there.
 
 ![The same video before and after a scan. Before, it has only its file name. After, it has a title, date, studio, performers and cover.](docs/img/before-after.jpg)
 
 - **It starts by itself.** Scan as you always do. The job **Research unmatched videos** then starts, and
   you can close the browser.
-- **It has no settings.** It uses the metadata servers and the Research Defaults you have in Cove.
+- **It has no settings of its own.** It uses the metadata servers and the Research Defaults you have in
+  Cove.
 - **It takes your older videos too.** The first scan researches every unmatched video in your library. On
   a large library that can take days.
 - **Cove has no undo for Research.** Make a backup before the first scan.
@@ -22,7 +24,7 @@ performers, tags and URLs. It does not replace what is already there.
 
 Not released yet, so **Discover** does not list it. After the release:
 
-1. In Cove, open **Settings → Extensions → Discover**.
+1. Select the gear icon at the top right of Cove, then **Extensions → Discover**.
 2. Search for **Research After Scan**, then select **Install**.
 
 ## Documentation

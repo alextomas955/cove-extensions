@@ -19,14 +19,14 @@ reader who has never opened the extension's settings and wants one thing done.
 
 Each page does one job. Renamer's docs show the layout.
 
-| Page            | What it is for                                                                                                 |
-| --------------- | -------------------------------------------------------------------------------------------------------------- |
-| Overview        | What the extension does, a screenshot, a before-and-after example, and where to go next.                       |
-| Quick start     | Install to first result in numbered steps, one screenshot or animation per step that changes the screen.       |
-| How-to guides   | One goal per page: a short intro, numbered steps, a screenshot, then **Good to know** (a few bullets at most). |
-| Troubleshooting | Every badge, each message whose fix needs more than the message says, and the rare cases.                      |
-| Reference       | Every setting or token, in the order the UI shows them. Neutral and complete.                                  |
-| Changelog       | User impact per release. See [Releasing](./releasing).                                                         |
+| Page            | What it is for                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Overview        | What the extension does, a screenshot, a before-and-after example, and where to go next.                                            |
+| Quick start     | Install to first result in numbered steps, with a picture where [Choose a picture](#choose-a-picture) says so.                      |
+| How-to guides   | One goal per page: a short intro, numbered steps with [pictures](#choose-a-picture), then **Good to know** (a few bullets at most). |
+| Troubleshooting | Every badge, each message whose fix needs more than the message says, and the rare cases.                                           |
+| Reference       | Every setting or token, in the order the UI shows them. Neutral and complete.                                                       |
+| Changelog       | User impact per release. See [Releasing](./releasing).                                                                              |
 
 A page for contributors, such as how an extension works inside, goes under a **For contributors**
 category at the end of the extension's sidebar.
@@ -58,26 +58,42 @@ category at the end of the extension's sidebar.
 
 ## Use one word for one thing
 
-| Use                                                      | Do not use                                                 |
-| -------------------------------------------------------- | ---------------------------------------------------------- |
-| have                                                     | own, except in a quoted UI message                         |
-| hard link, link                                          | second name                                                |
-| video (in Cove), scene (in Whisparr or StashDB)          | "the scene's page in Cove"                                 |
-| the Whisparr Sync page, the Renamer page                 | the settings tab, this tab                                 |
-| tab, only for a tab on a video, studio or performer page | tab for an extension's own page                            |
-| studio, performer or video                               | entity                                                     |
-| sub-studio                                               | child studio                                               |
-| badge                                                    | pill                                                       |
-| sidecar file                                             | companion file                                             |
-| drive                                                    | volume, except in a setting's label                        |
-| job, and "library sync" for that one action              | run, as a noun in the Whisparr Sync docs                   |
-| older scenes                                             | back catalog                                               |
-| Whisparr's exclusion list                                | Import List Exclusions, except in a menu path or a quote   |
-| unavailable (a control), off (a switch)                  | disabled, turned off, greyed out, except in a quoted label |
-| at the bottom of the page                                | at the foot of the page                                    |
-| Cove 1.9.0 or later                                      | or newer                                                   |
-| **Save changes**                                         | **Save**, for the save bar                                 |
-| URLs, for Cove's field                                   | web addresses                                              |
+| Use                                                                         | Do not use                                                 |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| have                                                                        | own, except in a quoted UI message                         |
+| hard link, link                                                             | second name                                                |
+| video (in Cove), scene (in Whisparr or StashDB)                             | "the scene's page in Cove"                                 |
+| the Whisparr Sync page, the Renamer page                                    | the settings tab, this tab                                 |
+| tab, only for a tab on a video, studio or performer page                    | tab for an extension's own page                            |
+| studio, performer or video                                                  | entity                                                     |
+| sub-studio                                                                  | child studio                                               |
+| badge                                                                       | pill                                                       |
+| Move the pointer over a card and select the checkbox in its top left corner | tick a card, select a card                                 |
+| sidecar file                                                                | companion file                                             |
+| drive                                                                       | volume, except in a setting's label                        |
+| job, and "library sync" for that one action                                 | run, as a noun in the Whisparr Sync docs                   |
+| older scenes                                                                | back catalog                                               |
+| Whisparr's exclusion list                                                   | Import List Exclusions, except in a menu path or a quote   |
+| unavailable (a control), off (a switch)                                     | disabled, turned off, greyed out, except in a quoted label |
+| at the bottom of the page                                                   | at the foot of the page                                    |
+| Cove 1.9.0 or later                                                         | or newer                                                   |
+| **Save changes**                                                            | **Save**, for the save bar                                 |
+| URLs, for Cove's field                                                      | web addresses                                              |
+
+## Choose a picture
+
+A picture shows where a control is, not only the control. Someone who has never opened the page must
+recognize the window around it.
+
+| The step                                                                        | Use                                                                    |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The reader must find a place, such as a tab, an icon or a page in the settings. | An animation from a page they know, such as **Videos**, to that place. |
+| The point is a change, such as a preview that updates as you type.              | An animation.                                                          |
+| The reader is already on the page and must recognize or read something.         | A still.                                                               |
+| The text says enough, such as **Save changes** at the bottom of the page.       | No picture.                                                            |
+
+Show each way once per page. If a control is an icon, also name the icon in the step and let its
+tooltip show in the animation.
 
 ## Take screenshots
 
@@ -87,26 +103,37 @@ account names and titles end up on a public site.
 1. Start a disposable Cove with the extension installed. `startHarness()` in
    `tests/e2e/lib/harness.mjs` does this in Docker, and `tests/e2e/lib/seed-media.mjs` adds media. Give
    the items made-up titles, studios and dates.
-2. Drive it with Playwright at a 1440 × 1000 viewport with `deviceScaleFactor: 2` and
-   `colorScheme: "dark"`, so every image is sharp and matches Cove's default look.
+2. Drive it with Playwright at a viewport about 1040 px wide, with `deviceScaleFactor: 2` and
+   `colorScheme: "dark"`. Cove draws its phone layout below 1024 px. If a page looks cramped, use a
+   wider window.
 3. Wait until what you are showing has finished loading, such as every row of a table.
-4. Crop a card with about 16 px of padding on every side, using its bounding box as the clip. Crop a
-   dialog to its own border instead: padding around a modal shows fragments of the dimmed page
-   behind it. Avoid full-window shots except on an overview page.
+4. Crop to about 800 px of the window, the width of the text column on this site, so text in the
+   picture stays as large as text on the page. When the way there is already shown, crop to the card
+   with about 16 px of padding, or to a dialog's own border.
 5. Save as JPEG at quality 88. A card is usually 30 to 150 KB.
 6. Open every image, and every frame of an animation, and check nothing is cut off. Extract frames
    with `magick demo.webp -coalesce frame-%02d.png`.
 
-For something that moves, such as a preview updating as you type, capture one frame per state and
-join them into an animated WebP with ImageMagick:
+Capture every image at 2x. The site draws a picture at half its pixels, so a small card keeps the size
+it has in Cove.
+
+## Make an animation
+
+Start on a page the reader knows, with Cove's top menu in the frame. Show the pointer going to each
+control and a ring at each click. You may draw the pointer and the ring, but nothing else.
+
+Capture one frame per state and join them into an animated WebP with ImageMagick:
 
 ```sh
 magick -loop 0 -delay 150 f000.png f001.png -delay 300 f002.png \
-  -resize 1400x -strip -quality 82 -define webp:method=6 demo.webp
+  -strip -quality 90 -define webp:method=6 demo.webp
 ```
 
-`-delay` is in hundredths of a second and applies to the frames after it. Keep an animation under
-about 300 KB and a few seconds long.
+`-delay` is in hundredths of a second and applies to the frames after it. Aim for 4 to 12 seconds and
+under 600 KB, and hold the last frame for about 2 seconds.
+
+Save animations as `.webp` and stills as `.jpg`. The site puts a **Stop animation** button under every
+`.webp`, and shows only the first frame to a reader whose system asks for reduced motion.
 
 ## Strip metadata before you commit
 
@@ -130,7 +157,8 @@ Then look at every image yourself for names, paths or anything else that is your
 - Write alt text that says what the image shows, in one sentence under about 150 characters.
   Someone reading only the alt text should still follow the page.
 - Put the image right after the step it illustrates.
-- The site adds the frame and shadow. Do not add borders or text inside the image.
+- The site adds the frame, the shadow and a link that opens the picture at full size. Do not add
+  borders or text inside the image.
 
 ## Markdown and MDX
 

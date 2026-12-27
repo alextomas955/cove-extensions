@@ -4,6 +4,8 @@ import useBaseUrl from "@docusaurus/useBaseUrl";
 import Heading from "@theme/Heading";
 import Layout from "@theme/Layout";
 import renamerShot from "../../../extensions/Renamer/docs/img/live-preview.jpg";
+import researchShot from "../../../extensions/ResearchAfterScan/docs/img/before-after.jpg";
+import whisparrShot from "../../../extensions/WhisparrSync/docs/img/missing-scenes.jpg";
 import styles from "./index.module.css";
 
 type Extension = {
@@ -15,9 +17,10 @@ type Extension = {
   imageAlt: string;
   docs: string;
   quickStart: string;
+  released: boolean;
 };
 
-// One entry per published extension, in the order the home page lists them.
+// One entry per extension, in the order the home page lists them.
 const extensions: Extension[] = [
   {
     name: "Renamer",
@@ -30,21 +33,47 @@ const extensions: Extension[] = [
       "Renamer's live preview: a file's old name crossed out above the new name built from its metadata.",
     docs: "/extensions/renamer",
     quickStart: "/extensions/renamer/quick-start",
+    released: true,
+  },
+  {
+    name: "Whisparr Sync",
+    summary:
+      "Use Whisparr from inside Cove: monitor studios, performers and scenes, find the scenes you are missing, and get the downloads added to your library.",
+    facts: ["Works with Whisparr v5", "Your own files stay where they are"],
+    logo: "img/whisparr-sync.svg",
+    image: whisparrShot,
+    imageAlt: "The Missing tab of a studio in Cove, with a card for each scene the library lacks.",
+    docs: "/extensions/whisparr-sync",
+    quickStart: "/extensions/whisparr-sync/quick-start",
+    released: false,
+  },
+  {
+    name: "Research After Scan",
+    summary:
+      "Each time a scan ends, looks in an online catalog for the videos Cove has not identified yet, and fills in their title, date, studio, performers and tags.",
+    facts: ["Starts by itself, with no settings", "Does not replace what is already there"],
+    logo: "img/research-after-scan.svg",
+    image: researchShot,
+    imageAlt:
+      "The same video before and after a scan: first only a file name, then a title, date, studio, performers and cover.",
+    docs: "/extensions/research-after-scan",
+    quickStart: "/extensions/research-after-scan/quick-start",
+    released: false,
   },
 ];
 
 const steps = [
   {
     title: "Install from Cove",
-    body: "Open Settings → Extensions → Discover. Search for an extension, then select Install.",
+    body: "Select the gear icon at the top right of Cove, then Extensions → Discover. Search for the extension and select Install.",
   },
   {
     title: "Follow its quick start",
-    body: "Each extension has a short guide that takes you from install to a first result.",
+    body: "Select Quick start on the extension's card above. It takes you from install to a first result.",
   },
   {
     title: "Find a setting or a fix",
-    body: "Each extension has a troubleshooting page. Extensions with settings also have a full reference.",
+    body: "Each extension has a troubleshooting page, and a list of its settings when it has any.",
   },
 ];
 
@@ -61,7 +90,8 @@ export default function Home(): ReactNode {
           <h1 className={styles.title}>Extensions for Cove</h1>
           <p className={styles.lead}>
             Extensions for the self-hosted <a href="https://yourcove.net">Cove</a> media library.
-            Each one installs from Cove&apos;s own Discover page and comes with step-by-step guides.
+            Each one has step-by-step guides. A released extension installs from Cove&apos;s own
+            Discover page.
           </p>
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" href="#extensions">
@@ -89,6 +119,9 @@ export default function Home(): ReactNode {
                   <h3 className={styles.extensionName}>
                     <img src={baseUrl + extension.logo} alt="" />
                     {extension.name}
+                    <span className={styles.status}>
+                      {extension.released ? "Available now" : "Not released yet"}
+                    </span>
                   </h3>
                   <p>{extension.summary}</p>
                   <ul className={styles.facts}>
@@ -107,14 +140,6 @@ export default function Home(): ReactNode {
                 </div>
               </article>
             ))}
-            <article className={styles.upcoming}>
-              <h3>Other extensions</h3>
-              <p>
-                New extensions are added here as they are released. Watch the{" "}
-                <a href="https://github.com/alextomas955/cove-extensions">repository</a> to hear
-                about them.
-              </p>
-            </article>
           </div>
         </section>
 

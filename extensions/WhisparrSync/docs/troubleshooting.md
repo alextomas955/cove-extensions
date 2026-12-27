@@ -5,55 +5,227 @@ sidebar_position: 4
 description: What to do when a Whisparr Sync message does not say enough, or when something does not work and there is no message.
 ---
 
-Find the place where you saw the message, or search this page for its first words. If a message tells
-you what to do, do that. This page has the messages that need more.
+If you saw a message, search this page for its first words. If the message tells you what to do, do that.
+This page has the messages that need more. With no message, start at [Something is wrong and there is no
+message](#something-is-wrong-and-there-is-no-message).
 
 The messages here name StashDB. If Whisparr uses ThePornDB, yours name ThePornDB. Messages about a
 performer say "this performer" where these say "this studio".
 
-## Messages on any page
+## Something is wrong and there is no message
 
-| Message                                                                                          | What to do                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Cove could not reach Whisparr. Check that Whisparr is running.**                               | Start Whisparr, then select **Try again** or **Refresh**. Wait 10 seconds between tries, because Cove keeps the result that long. After an action: start Whisparr, then reload the page. Unless the message starts with _Nothing was changed._, Whisparr can have made the change already. |
-| **Whisparr refused the API key. …**                                                              | Copy the key again, into **Connection** on the Whisparr Sync page. The address is correct.                                                                                                                                                                                                 |
-| **Whisparr Sync setup is not finished. The \<check\> check failed. …**                           | Fix the check it names. See [A setup check fails](#a-setup-check-fails). A job checks the setup again when it starts, so a job can say this too. That job sent nothing to Whisparr.                                                                                                        |
-| **Your Cove account cannot read Whisparr status. It needs the Videos view permission.**          | Ask an administrator to add the **Videos** view permission (`videos.read`) to your role, then reload the page.                                                                                                                                                                             |
-| **Your Cove account cannot change Whisparr. It needs permission to configure extensions.**       | Ask an administrator to add that permission (`extensions.configure`) to your role, then reload the page.                                                                                                                                                                                   |
-| **Cove could not confirm that the job started. Check Settings → Operations → Jobs.**             | Look there before you select the button again, because the job can be running.                                                                                                                                                                                                             |
-| **Your Cove account does not have access to this studio.**                                       | Ask an administrator for access to it.                                                                                                                                                                                                                                                     |
-| **Whisparr has no root folder for \<path\>. Add one in Whisparr's Settings → Media Management.** | Add the folder that holds the files as a root folder in Whisparr, then try again. To keep those files out of Whisparr, do nothing.                                                                                                                                                         |
-| **Cove could not read which metadata source Whisparr uses.**                                     | Open Whisparr and finish its first-time setup, which asks for the source.                                                                                                                                                                                                                  |
-| **Whisparr's answer is too large for Cove to read.**                                             | Make the change in Whisparr.                                                                                                                                                                                                                                                               |
+### You cannot find a Whisparr tab or icon
 
-### A studio, performer or video has no ID, or the wrong one
+- **The Whisparr tab of a video.** Open the video. In the column of icons at the left, select the puzzle
+  piece. Move the pointer over an icon to read its name. [Control one
+  scene](./how-to/control-scenes#control-one-scene) shows it.
+- **The Missing tab.** It is the last tab under the details of a studio or performer.
+- **The round Whisparr icon.** On a studio or performer page, it is directly left of **Edit**. On the
+  **Videos**, **Studios** and **Performers** pages, it is directly left of **+ New**.
 
-Whisparr finds a studio, performer or scene by its ID from one metadata source, StashDB or ThePornDB.
-An ID from the other source does not count. A card in this state has the badge **No usable ID**. Hover
-over it to see which source the ID must come from.
+If they are not there:
 
-The IDs are under **Remote IDs**, in the **Edit** dialog of a studio or performer, or on the **Edit**
-tab of a video.
+1. Go to **Settings → Extensions → Installed Extensions**. The button beside Whisparr Sync must say
+   **Enabled**. **Settings** is the gear icon at the top right of Cove.
+2. Reload the page.
+3. Ask an administrator if your role has the permissions `extensions.read` and `extensions.configure`.
 
-- **No ID.** Add the ID from the source Whisparr uses.
-- **More than one ID.** Remove the wrong ones.
-- **A wrong ID.** Correct it, then select **Refresh** on the **Missing** tab.
+### A search finds nothing
 
-### Videos with no ID
+_Whisparr is searching for this scene._ means only that the search started. If the badge does not change
+after a few minutes and a **Refresh**, look in Whisparr:
+
+1. **Settings → Indexers** has at least one indexer, a site that Whisparr searches.
+2. **Settings → Download Clients** has a download client, the program that downloads.
+3. **Activity → Queue** shows the download, if Whisparr found one.
+
+If all this is correct, no indexer offers the scene now. Try a newer scene to test the search. When you
+select several videos, **Search** acts only on the monitored ones.
+
+### A scene you have shows as missing {#videos-with-no-id}
 
 Cove finds the scenes you have by the ID on each video. A video with no ID can show on the **Missing**
 tab as a scene you do not have, and Whisparr can then download it again. A line above the cards counts
 these videos, such as _40 of your 153 videos have no StashDB ID._
 
-1. Select **Show these videos**. The **Videos** tab opens with only those videos.
-2. Add the ID under **Remote IDs** on a video's **Edit** tab. To match many videos, use the
-   **Tagger** view of the Videos page.
+1. On that line, select **Show these videos**. The **Videos** tab opens with only those videos.
+2. [Add the ID](#add-an-id) to each video.
 3. Back on the **Missing** tab, select **Refresh**.
 
-### A selection is refused
+### Cove asks you to sign in after you connect {#connecting-signs-you-out}
 
-- **Too many studios, performers or scenes.** Select 1,000 or fewer, then repeat for the rest.
-- **Too many scenes to search.** Select 100 or fewer.
+When Whisparr calls Cove at some addresses, such as `host.docker.internal`, Cove turns its sign-in on
+and refuses the call. The page warns you before you connect: _Connecting Whisparr to Cove can turn on
+Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none._
+
+1. Sign in with your Cove owner account. If it has no password yet, Cove shows **Owner setup**: enter a
+   username and a password, then select **Set owner sign-in**.
+2. Select **Connect Whisparr to Cove** again.
+
+An IP address on your network, such as `192.168.1.10`, or a container name does not turn sign-in on.
+
+### A download does not appear in Cove
+
+Check these in order:
+
+1. On the Whisparr Sync page, the **Import webhook** check passes. If not, select **Connect Whisparr to
+   Cove**.
+2. Whisparr has finished. If the video's **Whisparr** tab, or the card on the **Missing** tab, says
+   **Waiting to import** or **Unable to import automatically**, look in Whisparr, under **Activity →
+   Queue**.
+3. The Whisparr Sync page has no card **Cove did not import these files from Whisparr**. If it has, see
+   [Files that did not reach your library](#files-that-did-not-reach-your-library).
+4. The page does not say _No import yet._ If it does, and Whisparr has imported a file since you
+   connected it, the webhook address can be wrong. Under **Connection**, select **Change** beside
+   **Import webhook**, check the address and select **Try this address**.
+
+Every 15 minutes, Cove also imports the files that the webhook missed. It does not import what Whisparr
+imported more than 5 minutes before you connected it.
+
+### The old file stays after an upgrade
+
+When Whisparr replaces a file that Cove linked, the old file stays in your library folder. Neither
+Whisparr nor Cove deletes it. If both files would have the same name, the new one has a code in
+brackets, such as `Scene (38-100).mp4`. What to do depends on [When Whisparr replaces a
+file](./settings#when-whisparr-replaces-a-file).
+
+With **Keep both files**:
+
+1. Open the video, then its **File Info** tab in the column of icons at the left.
+2. On the new file, select **Set as primary**, then select **Set as primary** in the dialog. If the
+   scene has segments or clips and the files do not have the same timeline, the dialog shows **Use
+   automated matching** and **Remove all timed content** instead. Select one and follow the steps.
+3. On the old file, select **Delete video file**.
+4. Select **Delete from disk**. Only an account that may delete video files sees this button.
+
+With **Keep only the new file**:
+
+1. Delete the old file from your library folder yourself.
+2. In Cove, go to **Settings → Operations → Maintenance**. Beside **Clean**, select **Run**. Clean
+   removes Cove's record of the old file.
+
+Delete the file first. If you do not, a later scan can add it again as a separate video.
+
+### Whisparr shows the wrong quality for a linked file
+
+**Analyze video files** is off in Whisparr's **Settings → Media Management**. Whisparr then shows a low
+quality, such as WEBDL-480p, and can download the scene again. Turn the setting on before you link
+files. For a file that is already linked, change its quality on the scene's page in Whisparr.
+
+### Whisparr cannot import an upgrade of a linked file
+
+Whisparr's queue says _Access to the path … is denied_ and names a folder in `.wsync`. Cove and
+Whisparr run as different users, and Whisparr's user cannot write in that folder.
+
+Give both users a group that can write in the library path, and set the folders so that new ones keep
+that group. On Linux:
+
+```bash
+chgrp -R media /path/to/library
+chmod -R g+rwX /path/to/library
+find /path/to/library -type d -exec chmod g+s {} +
+```
+
+Replace `media` with your group. Whisparr imports the download the next time it checks its queue.
+
+### Whisparr does not replace a file with a better one
+
+The scene's quality profile does not allow upgrades, or the file already has the quality shown as
+**Upgrades until** on the video's **Whisparr** tab. Change the profile in Whisparr, under **Settings →
+Profiles**.
+
+### Older scenes of a studio do not appear
+
+At **Monitor new releases**, Whisparr puts the studio's older scenes on its exclusion list. They stay
+there when you change to **Monitor all scenes**. To get them:
+
+1. On the studio's page, select the round Whisparr icon, directly left of **Edit**.
+2. Select **Monitor all scenes**, then select **Monitor all scenes** in the confirmation.
+3. In Whisparr, go to **Settings → Import Lists → Import List Exclusions** and remove the studio's
+   scenes.
+4. In Whisparr, open the studio and select **Refresh & Scan**.
+5. Back on the **Missing** tab, select **Refresh**.
+
+### Unmonitor did not stop a download
+
+**Unmonitor** on a studio or performer stops new scenes only. A scene that is already monitored can
+still download. To stop those too, open the **Missing** tab and select **Unmonitor all listed**. See
+[Turn monitoring off](./how-to/monitor-studio-or-performer#turn-monitoring-off).
+
+### A deleted file still takes space
+
+Cove keeps a [hard link](./how-to/link-your-files#what-changes-on-disk) for each linked file. When you
+delete the file, or move it to another drive, the hard link keeps the old space until the next library
+sync.
+
+To free the space now, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what
+would sync**, then **Sync library to Whisparr**. A link that changed in the last hour waits for a later
+sync.
+
+If Whisparr downloaded the file into `.wsync` itself, delete the file in Whisparr too.
+
+### Renamer does not rename a download
+
+Cove links a download before Renamer renames it. If Cove cannot link it, Renamer does not rename it.
+
+1. On the Whisparr Sync page, correct each setup check that fails. Cove then links the waiting downloads.
+2. Under **Settings → Operations → Jobs**, read the result of **[Whisparr Sync] Link new downloads**.
+3. If the file is still not linked, open its studio's page, select the round Whisparr icon, then **Link
+   my files**.
+
+Do this before you rename the file or change the video's details. If the file is renamed first, Whisparr
+loses it and can download it again.
+
+## Messages on any page
+
+| Message                                                                              | What to do                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cove could not reach Whisparr. Check that Whisparr is running.**                   | Start Whisparr, wait 10 seconds, then select **Try again** or **Refresh**. After an action: start Whisparr, then reload the page. Unless the message starts with _Nothing was changed._, Whisparr can have made the change already. |
+| **Whisparr refused the API key. …**                                                  | Copy the key again, into **Connection** on the Whisparr Sync page. The address is correct.                                                                                                                                          |
+| **Whisparr Sync setup is not finished. The \<check\> check failed. …**               | Fix the check it names. See [A setup check fails](#a-setup-check-fails).                                                                                                                                                            |
+| **Your Cove account cannot …**                                                       | Ask an administrator to add the permission that the message names to your role, then reload the page. The Videos view permission is `videos.read`. The permission to configure extensions is `extensions.configure`.                |
+| **Cove could not confirm that the job started. Check Settings → Operations → Jobs.** | Look there before you select the button again, because the job can be running. **Settings** is the gear icon at the top right of Cove.                                                                                              |
+| **Cove could not read which metadata source Whisparr uses.**                         | Open Whisparr and finish its first-time setup, which asks for the source.                                                                                                                                                           |
+| **Whisparr's answer is too large for Cove to read.**                                 | Make the change in Whisparr.                                                                                                                                                                                                        |
+
+### A studio, performer or video has no ID, or the wrong one
+
+Whisparr finds a studio, performer or scene by its ID from one metadata source, StashDB or ThePornDB.
+An ID from the other source does not count. A card in this state has the badge **No usable ID**. Move
+the pointer over it to see which source the ID must come from.
+
+- **No ID.** [Add the ID](#add-an-id) from the source Whisparr uses.
+- **More than one ID.** Remove the wrong ones, in the same place.
+- **A wrong ID.** Correct it in the same place, then select **Refresh** on the **Missing** tab. For a
+  video, also [link its file](./how-to/link-your-files#link-the-file-of-one-scene).
+
+### Add an ID
+
+These steps are for StashDB. If Whisparr uses ThePornDB, use the [Tagger](#add-ids-with-the-tagger), which
+adds the ID for you.
+
+1. Open the scene on StashDB. Its ID is the last part of the page's address:
+   `https://stashdb.org/scenes/<ID>`. Copy it.
+2. In Cove, open the video. In the column of icons at the left, select the pencil, **Edit**.
+3. Go down to **Remote IDs**. In the list, select StashDB. In **Remote ID**, paste the ID.
+   If there is no empty row, select **+ Add remote ID** first.
+4. Select **Save**.
+
+   ![On a video page, the pencil opens the Edit tab. At its end, a server and an ID are entered under Remote IDs.](./img/add-remote-id.webp)
+
+For a studio or performer, select **Edit** at the top right of its page. **Remote IDs** is in the dialog.
+
+### Add IDs with the Tagger
+
+The Tagger finds the scene for you, for one video or for many.
+
+1. Open the **Videos** page and select **Tagger**, the tag icon in the toolbar.
+2. In **Source**, select the one Whisparr uses, StashDB or ThePornDB.
+3. Select **Search all**. The scenes it finds show below each video.
+4. Compare the title, the cover and the length. When the scene is the right one, select **Apply _N_
+   changes** below it.
+
+The **Studios** and **Performers** pages have a Tagger too.
 
 ## The Whisparr Sync page
 
@@ -68,7 +240,7 @@ these videos, such as _40 of your 153 videos have no StashDB ID._
 ### A setup check fails
 
 The setup steps at the top of the Whisparr Sync page list each check that fails. After you change
-something, select **Check again**.
+something in Whisparr, select **Check again**.
 
 | Check                    | What to do                                                                                                                                                                                                                                                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,7 +251,7 @@ something, select **Check again**.
 | **File renaming**        | Select **Turn it off** on the check. If Whisparr refuses, go to its **Settings → Media Management** and select **Show Advanced**. In **File Management**, turn **Automatically Rename Folders and Files** off, then save. If the check only warns, see [File renaming warns while Renamer is on](#file-renaming-warns-while-renamer-is-on). |
 | **Hard links**           | Select **Turn it on** on the check. If Whisparr refuses, go to its **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save.                                                                                                                                                                 |
 | **Library write access** | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                                          |
-| **Import webhook**       | In the second setup step, select **Connect Whisparr to Cove**.                                                                                                                                                                                                                                                                              |
+| **Import webhook**       | The webhook is how Whisparr tells Cove that a download is finished. In the second setup step, select **Connect Whisparr to Cove**.                                                                                                                                                                                                          |
 | **Monitor New Items**    | This check only warns. In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr does not download the new scenes of a studio or performer you monitor.                                                                                                                                 |
 
 When Cove cannot read a Whisparr setting, the check says so. Check that Whisparr is running.
@@ -92,7 +264,7 @@ Each Whisparr root folder must be one of Cove's library paths, or a folder insid
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Add a root folder in Whisparr's Settings → Media Management.**                         | Whisparr has none. Add the folder that holds your videos, at the path Whisparr has for it.                                                                         |
 | **Cove does not know which of its library paths this is. Enter the missing path below.** | Under **Library paths that need a path in Whisparr**, enter the path in **Path in Whisparr**, then select **Save**. See [Library paths](./settings#library-paths). |
-| **Cove needs one scanned video to find this folder. See Library paths below.**           | Add one video to the folder and scan the library, then select **Check again**.                                                                                     |
+| **Cove needs one scanned video to find this folder. See Library paths below.**           | Add one video to the folder. In Cove, scan the library under **Settings → Operations → Scan & Generate**. Then select **Check again**.                             |
 
 ### File renaming warns while Renamer is on
 
@@ -151,8 +323,6 @@ To give Whisparr an address yourself:
 
 If that fails too, open **Add the webhook in Whisparr yourself** and follow the steps there. See
 [Import webhook](./settings#import-webhook).
-
-If Cove's container gets a new IP address after a restart, Cove gives Whisparr the new one by itself.
 
 ### Whisparr refused the webhook
 
@@ -213,7 +383,7 @@ Whisparr, check that Whisparr is running.
 | Message                                                                                                                                                      | What to do                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Some files were not linked. Whisparr does not have their scenes.**                                                                                         | Usually these are older scenes of a studio at **Monitor new releases**. To add them, select [**Add my scenes**](./how-to/link-your-files#link-the-files-of-a-studio-or-performer).                                                                                                                                     |
-| **Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.**                                                              | Add the ID to each video. See [Videos with no ID](#videos-with-no-id).                                                                                                                                                                                                                                                 |
+| **Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.**                                                              | [Add the ID](#add-an-id) to each video.                                                                                                                                                                                                                                                                                |
 | **Nothing was linked: These folders are not in a Cove library path.**                                                                                        | Add the folder that holds the files as a library path in Cove.                                                                                                                                                                                                                                                         |
 | **Nothing under \<folder\> was linked: Whisparr has no file of the right size at …** or **Whisparr has a file of that size at more than one of the paths …** | Cove could not find this library path in Whisparr. Enter its path under [Library paths](./settings#library-paths).                                                                                                                                                                                                     |
 | **Nothing under \<folder\> was linked: Cove cannot write inside that library path.**                                                                         | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                     |
@@ -224,7 +394,7 @@ Whisparr, check that Whisparr is running.
 | **Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.**                                                        | Whisparr downloaded a file into a `.wsync` folder, and Cove could not put it in your library. Cove never deletes it. Copy it into a library path yourself, then scan the library.                                                                                                                                      |
 | **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. For a studio, select **Monitor all scenes** again. For a performer, select **Monitor all listed** on its **Missing** tab.                                                                                                    |
 | **Some scene lists could not be read.**                                                                                                                      | Select the same row again.                                                                                                                                                                                                                                                                                             |
-| **Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next scan tries their files again.**                          | Do nothing. After three scans, the job skips a scene that still stops it, and Cove's log names the scene. Select **Link my file** on it. If Whisparr does not answer about a whole library path, the third job skips its new files. Select **Link my files** on their studios.                                         |
+| **Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next scan tries their files again.**                          | Do nothing. If the message comes back after three scans, select **Link my file** on the scene that Cove's log names, and **Link my files** on the studios of your new files.                                                                                                                                           |
 
 ### Link the files a first sync missed
 
@@ -255,19 +425,20 @@ The search can be running or finished. Before you search again, look in Whisparr
 Tasks** for a running search, and under **Activity → Queue** and **Activity → History** for a
 download. If there is nothing, select **Search** again.
 
-## The Whisparr button, the scene tab and library cards
+## The Whisparr icon, the Whisparr tab and library cards
 
-| Message                                                                     | What to do                                                                                                                                          |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unable to import automatically**                                          | The download finished, and Whisparr needs you to import it. Do that in Whisparr, under **Activity → Queue**.                                        |
-| **Import failed**, **Download failed** or **Download warning**              | Read the reason in Whisparr, under **Activity → Queue**.                                                                                            |
-| **Pending**                                                                 | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**. |
-| **Whisparr does not have your file**                                        | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                        |
-| **Cove could not read this again. …**                                       | The page shows older values. Select **Try again**.                                                                                                  |
-| **Whisparr accepted the change but does not show it yet. Reload the page.** | After the reload, select **Link my files**, or **Monitor all scenes** again if you chose that.                                                      |
-| **Unknown** on a card                                                       | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                            |
+| Message                                                                     | What to do                                                                                                                                            |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nothing was monitored. \<number\> scenes skipped.**                       | Whisparr does not have these scenes, or they have no ID. Select **Add** first, then **Monitor**. If they are skipped again, [add the ID](#add-an-id). |
+| **Unable to import automatically**                                          | The download finished, and Whisparr needs you to import it. Do that in Whisparr, under **Activity → Queue**.                                          |
+| **Import failed**, **Download failed** or **Download warning**              | Read the reason in Whisparr, under **Activity → Queue**.                                                                                              |
+| **Pending**                                                                 | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.   |
+| **Whisparr does not have your file**                                        | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                          |
+| **Cove could not read this again. …**                                       | The page shows older values. Select **Try again**.                                                                                                    |
+| **Whisparr accepted the change but does not show it yet. Reload the page.** | After the reload, select **Link my files**, or **Monitor all scenes** again if you chose that.                                                        |
+| **Unknown** on a card                                                       | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                              |
 
-A scene tab with no **Search** button is normal when the scene is in the download queue, is not in
+A **Whisparr** tab with no **Search** button is normal when the scene is in the download queue, is not in
 Whisparr yet, or is excluded.
 
 ### Library cards show no status
@@ -288,118 +459,15 @@ reason when no card has a badge.
 | **Whisparr monitors only new releases for this studio. …**                                                | See [Older scenes of a studio do not appear](#older-scenes-of-a-studio-do-not-appear).                                                                                                                                 |
 | **You own every scene Whisparr has for this studio.**                                                     | Whisparr can have fewer scenes than StashDB. If you expected more, see [The list is incomplete or stops growing](#the-list-is-incomplete-or-stops-growing).                                                            |
 | **This scene is excluded in Whisparr. Remove its exclusion there first.**                                 | In Whisparr, go to **Settings → Import Lists → Import List Exclusions** and remove the scene.                                                                                                                          |
-| **Whisparr accepted the change, but Cove could not confirm it. Reload the page.**                         | After the reload, if Whisparr has the studio, select **Link my files** in the menu of the Whisparr button.                                                                                                             |
+| **Whisparr accepted the change, but Cove could not confirm it. Reload the page.**                         | After the reload, if Whisparr has the studio, select **Link my files** in the menu of the round Whisparr icon.                                                                                                         |
 
 ### The list is incomplete or stops growing
 
 - **The box says _This list is incomplete_ or _This list can be incomplete_.** Whisparr added the studio
   or performer because of one scene, and does not add the others. Select **Add all scenes to
   Whisparr**. Nothing is monitored or downloaded.
-- **The list is still growing.** It updates by itself. Cove stops looking when no scene was added for
-  two minutes. Select **Refresh** later to look again.
+- **The list is still growing.** It updates by itself. If it stops, select **Refresh** later.
 - **The count stops below the count of StashDB.** Whisparr does not add a scene on its exclusion list.
   The line above the cards then ends with _It does not add scenes that are on its Import List
   Exclusions._ To list such a scene, remove it in Whisparr, under **Settings → Import Lists → Import
   List Exclusions**, then select **Refresh & Scan** on the studio.
-
-## Something is wrong and there is no message
-
-### Connecting signs you out
-
-When Whisparr calls Cove at some addresses, such as `host.docker.internal`, Cove turns its sign-in on
-and refuses the call. The page warns you before you connect: _Connecting Whisparr to Cove can turn on
-Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none._
-
-1. Sign in with your Cove owner account. If it has no password yet, Cove shows **Owner setup**: enter a
-   username and a password, then select **Set owner sign-in**.
-2. Select **Connect Whisparr to Cove** again.
-
-An IP address on your network, such as `192.168.1.10`, or a container name does not turn sign-in on.
-
-### A download does not appear in Cove
-
-Check these in order:
-
-1. On the Whisparr Sync page, the **Import webhook** check passes. If not, select **Connect Whisparr to
-   Cove**.
-2. Whisparr has finished. If the video's **Whisparr** tab, or the card on the **Missing** tab, says
-   **Waiting to import** or **Unable to import automatically**, look in Whisparr, under **Activity →
-   Queue**.
-3. The Whisparr Sync page has no card **Cove did not import these files from Whisparr**. If it has, see
-   [Files that did not reach your library](#files-that-did-not-reach-your-library).
-4. The page does not say _No import yet._ If it does, and Whisparr has imported a file since you
-   connected it, the webhook address can be wrong. Under **Connection**, select **Change** beside
-   **Import webhook**, check the address and select **Try this address**.
-
-Every 15 minutes, Cove also imports the files that the webhook missed. It does not import what Whisparr
-imported more than 5 minutes before you connected it.
-
-### The old file stays after an upgrade
-
-When Whisparr replaces a file that Cove linked, the old file stays in your library folder. Neither
-Whisparr nor Cove deletes it. If both files would have the same name, the new one has a code in
-brackets, such as `Scene (38-100).mp4`. What to do depends on [When Whisparr replaces a
-file](./settings#when-whisparr-replaces-a-file).
-
-With **Keep both files**:
-
-1. Open the scene, then its **File Info** tab.
-2. On the new file, select **Set as primary**, then select **Set as primary** in the dialog. If the
-   scene has segments or clips and the files do not have the same timeline, the dialog shows **Use
-   automated matching** and **Remove all timed content** instead. Select one and follow the steps.
-3. On the old file, select **Delete video file**.
-4. Select **Delete from disk**. Only an account that may delete video files sees this button.
-
-With **Keep only the new file**:
-
-1. Delete the old file from your library folder yourself.
-2. In Cove, go to **Settings → Operations → Maintenance**. Beside **Clean**, select **Run**. Clean
-   removes Cove's record of the old file.
-
-Delete the file first. If you do not, a later scan can add it again as a separate video.
-
-### Whisparr shows the wrong quality for a linked file
-
-**Analyze video files** is off in Whisparr's **Settings → Media Management**. Whisparr then shows a low
-quality, such as WEBDL-480p, and can download the scene again. Turn the setting on before you link
-files. For a file that is already linked, change its quality on the scene's page in Whisparr.
-
-### Whisparr cannot import an upgrade of a linked file
-
-Whisparr's queue says _Access to the path … is denied_ and names a folder in `.wsync`. Cove and
-Whisparr run as different users, and Whisparr's user cannot write in that folder.
-
-Give both users a group that can write in the library path, and set the folders so that new ones keep
-that group. On Linux:
-
-```bash
-chgrp -R media /path/to/library
-chmod -R g+rwX /path/to/library
-find /path/to/library -type d -exec chmod g+s {} +
-```
-
-Replace `media` with your group. Whisparr imports the download the next time it checks its queue.
-
-### Whisparr does not replace a file with a better one
-
-The scene's quality profile does not allow upgrades, or the file already has the quality shown as
-**Upgrades until** on the video's **Whisparr** tab. Change the profile in Whisparr, under **Settings →
-Profiles**.
-
-### Older scenes of a studio do not appear
-
-At **Monitor new releases**, Whisparr puts the studio's older scenes on its exclusion list. They stay
-there when you change to **Monitor all scenes**. To get them:
-
-1. On the studio's page, select the Whisparr button.
-2. Select **Monitor all scenes**, then select **Monitor all scenes** in the confirmation.
-3. In Whisparr, go to **Settings → Import Lists → Import List Exclusions** and remove the studio's
-   scenes.
-4. In Whisparr, open the studio and select **Refresh & Scan**.
-5. Back on the **Missing** tab, select **Refresh**.
-
-### Unmonitor did not stop a download
-
-**Unmonitor** on a studio or performer stops new scenes only. A scene that is already monitored can
-still download. To stop those too, open the **Missing** tab and select **Unmonitor all listed**. See
-[Turn monitoring off](./how-to/monitor-studio-or-performer#turn-monitoring-off).

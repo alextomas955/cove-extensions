@@ -24,7 +24,7 @@ Follow Renamer's layout in `extensions/Renamer/docs/`:
 
 - `index.md`: what it does, one screenshot, a before-and-after example, links onward.
 - `quick-start.mdx`: install to first result in numbered steps.
-- `how-to/*.md`: one goal per page. Short intro, numbered steps, one screenshot, then a **Good to
+- `how-to/*.md`: one goal per page. Short intro, numbered steps with pictures as in "Screenshots and animations", then a **Good to
   know** list of at most five bullets.
 - `troubleshooting.md`: every badge, each message whose fix needs more than the message says, and the
   edge cases. The rare cases live here so the guides stay short.
@@ -58,12 +58,25 @@ refactors and test changes do not require user documentation or changelog entrie
 
 ## Screenshots and animations
 
-- Add a screenshot for every step that changes what the screen shows. Add an animated WebP when
-  movement is the point, such as a preview updating as you type.
+- A picture shows where a control is, not only the control. Keep enough of the window around it to
+  recognize the page.
+- Use an animation when the reader must find a place (a tab, an icon, a settings page) or see a
+  change. Start it on a page they know, such as **Videos**, with the top menu in the frame. Show each
+  way once per page.
+- Use a still when the reader is already on the page and must recognize or read something. Use no
+  picture when the text says enough.
+- An animation shows the pointer going to each control and a ring at each click. Those two may be
+  drawn on the frames.
 - Capture from a disposable Cove (the e2e harness in Docker) with invented data. Never from a real
   library: paths, account names and titles would be published.
-- 2x device scale, dark scheme. Crop a card with about 16 px padding on every side, and a dialog to
-  its own border, since padding around a modal shows fragments of the dimmed page. JPEG at quality 88. Animations as WebP under about 300 KB.
+- 2x device scale, dark scheme, a window about 1040 px wide (Cove's phone layout starts below 1024),
+  cropped to about 800 px, the width of the site's text column. Use a wider window for a page that
+  looks cramped. Once the way is shown, crop to the card with about 16 px padding, or to a dialog's own
+  border.
+- Stills are JPEG at quality 88. Animations are WebP, 4 to 12 seconds, under 600 KB, with the last
+  frame held about 2 seconds. The site treats every `.webp` as an animation and adds its stop button.
+- `website/src/theme/MDXComponents/Img` draws a picture at half its pixels, so a 1x capture shows at
+  half size. It also links each picture to its own file.
 - Wait for the state you are showing to finish loading before capturing. A dialog captured while its
   rows load measures a fraction of its real size.
 - Open every final image, and every frame of an animation, before committing. A crop that cuts off

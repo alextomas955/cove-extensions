@@ -5,58 +5,69 @@ sidebar_position: 4
 description: Tell Whisparr which scenes you already have, so it does not download them again.
 ---
 
-Tell Whisparr which scenes you already have, so that it does not download them again. Linking moves,
-copies, renames and downloads nothing.
+Tell Whisparr which scenes you already have, so that it does not download them again. This is called
+linking. Your files stay where they are and keep their names. Linking downloads nothing and takes no
+extra disk space.
 
-To link your whole library, use [Library sync](../settings#library-sync). Nothing is linked while a [setup
+A [library sync](../settings#library-sync) links your whole library. Use this page for files you added
+later, or when Whisparr does not have one of your files. Nothing is linked while a [setup
 check](../settings#setup-check) fails.
 
 ## Link the files of a studio or performer
 
 1. Open the studio's or performer's page in Cove.
-2. In the row of buttons beside **Edit**, select the button with Whisparr's mark.
+2. At the top right, select the round Whisparr icon, directly left of **Edit**.
+3. In the menu, select **Add my scenes**. It links your files, and adds the scenes that Whisparr does
+   not have. It monitors and downloads nothing.
 
-   ![The Whisparr button's menu open on a studio page, with Add my scenes and Link my files in the list.](../img/whisparr-menu.jpg)
+   ![On a studio page, the round icon left of Edit opens the Whisparr menu. Add my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
 
-3. Select **Link my files**. It covers the scenes Whisparr already has. To also add the scenes it does
-   not have, select **Add my scenes** instead. They are added unmonitored.
+4. Read the result under the icon. It worked when **files linked** and **imported by Whisparr** are the
+   same number, and no sentence after the figures says that something was not linked.
 
-A line under the button shows the result. See [What the linking figures
-mean](../settings#what-the-linking-figures-mean).
+_Nothing was added_ is normal when Whisparr already has the scenes. Cove still links your files.
 
-The two rows show only when Whisparr has the studio or performer. If it does not, [add it on the
-**Missing** tab](./get-missing-scenes#open-the-missing-tab), which links your files too.
+_Imported by Whisparr_ means that Whisparr accepted your file. It is not a download. If that number is
+lower, see [A job says some files were not
+linked](../troubleshooting#a-job-says-some-files-were-not-linked). The other figures are in [What the
+linking figures mean](../settings#what-the-linking-figures-mean).
+
+To link files without adding scenes, select **Link my files** instead.
+
+The menu has these two rows only when Whisparr has the studio or performer. If it does not, [add it on
+the **Missing** tab](./get-missing-scenes#open-the-missing-tab), which links your files too.
 
 ## Link the file of one scene
 
-When the video's **Whisparr** tab says **Whisparr does not have your file**, Whisparr can download a
-monitored scene again. Link the file to stop that.
+When a video's **Whisparr** tab says **Whisparr does not have your file**, Whisparr can download the
+scene again. Link the file to stop that.
 
-1. Open the video in Cove and select its **Whisparr** tab.
-2. In the box, select **Link my file**.
+1. Open the video in Cove.
+2. In the column of icons at the left, select the puzzle piece, **Whisparr**. Move the pointer over an icon to
+   read its name. In a narrow window, the tabs are in a row under the player.
+3. In the box, select **Link my file**.
 
-   ![The box Whisparr does not have your file, with the Link my file button.](../img/file-not-linked.jpg)
+   ![A video is opened, its Whisparr tab is selected in the icon column at the left, then Link my file.](../img/link-my-file.webp)
 
-3. Wait for the box to go away. If it is still there after two minutes, open the tab again later.
-
-If the result says that the file was not linked, see [A job says some files were not
-linked](../troubleshooting#a-job-says-some-files-were-not-linked).
+The box goes away and the tab shows **File quality**. If the box is still there after two minutes, open
+the tab again later. If the result says that the file was not linked or not imported, see [A job says
+some files were not linked](../troubleshooting#a-job-says-some-files-were-not-linked).
 
 ## Link new files after each Cove scan
 
-1. Open **Settings → Extensions → Whisparr Sync**.
-2. Under **Settings**, turn on **Link new files after each Cove scan**.
+1. Open **Settings → Extensions → Whisparr Sync**. **Settings** is the gear icon at the top right of
+   Cove.
+2. On the **Settings** card, turn on **Link new files after each Cove scan**.
 3. Select **Save changes**.
 
 After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
-already has. If you identify a scene later, the job links its file then. One job takes
-at most 1,000 new files, and the job after the next scan takes the rest. If you correct an ID that was
-already there, select **Link my file** on the video's **Whisparr** tab.
+already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
 
 ## What changes on disk
 
-Cove gives each file a hard link: a second name for the same file, which takes no extra space. The hard
-links are in one folder, `.wsync`, at the top of each library path:
+Cove makes a hard link for each file. A hard link puts the same file in a second folder and uses no
+extra space. The hard links are in one folder, `.wsync`, at the top of each library path (a folder that
+Cove scans):
 
 ```text
 /data/
@@ -67,17 +78,14 @@ links are in one folder, `.wsync`, at the top of each library path:
         └── 38-200000007e4de.mp4
 ```
 
-Cove's library scan skips `.wsync`. Do not delete it while you use Whisparr with this library, because
-Whisparr reads your files through it. When you delete a linked file in Whisparr, only the hard link
-goes. Your own file stays.
+Do not delete `.wsync` while you use Whisparr with this library, because Whisparr reads your files
+through it. When you delete a linked file in Whisparr, only the hard link goes. Your own file stays.
 
 ## Good to know
 
 - **You can rename a file, or move it on the same drive.** The hard link follows it.
 - **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again.
-- **A file you delete, or move to another drive, keeps its old space until the next library sync.** The
-  sync removes the old hard link. **Link my files** does not.
-- **Cove does not remove a file that Whisparr downloaded into `.wsync`.** To get the space back, delete
-  the file in Whisparr too.
+- **Deleted files can keep their disk space for a while.** See [A deleted file still takes
+  space](../troubleshooting#a-deleted-file-still-takes-space).
 - **You need permission to configure extensions, `extensions.configure`.** Without it these actions do
   not appear.

@@ -81,7 +81,8 @@
 }
 
 /* Screenshots: a hairline frame so a dark capture sits cleanly on the light theme too. */
-.markdown img {
+.markdown img,
+.markdown canvas {
   display: block;
   max-width: 100%;
   height: auto;

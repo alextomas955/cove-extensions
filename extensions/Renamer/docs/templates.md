@@ -5,10 +5,12 @@ sidebar_position: 5
 description: Every token, preset and rule for a filename or folder template.
 ---
 
-A naming template is the pattern for each new filename or folder. It is plain text with `$tokens` that
-Renamer fills in from each item's metadata.
+A naming template is the pattern for each new filename or folder. It is plain text with tokens. A token,
+such as `$title`, is a placeholder: Renamer puts the item's own title there.
 
-The **Live preview** on the Renamer page shows the result on three sample files as you type.
+Type a template under **Settings → Extensions → Renamer**, in **Filename template** or **Folder
+template**. You can also select a token in the list below the field to add it. The **Live preview** shows
+the result on three sample files as you type.
 
 ![Selecting presets and typing a template, with the live preview updating to match.](./img/live-preview-demo.webp)
 
@@ -40,7 +42,8 @@ Renamer always adds the file extension at the end.
 
 - **Tokens** start with `$`, such as `$title`. For a literal dollar sign, type `$$`.
 - **Groups** are inside `{ }`. When every token in a group is empty, the whole group is left out. Put
-  the dash inside the group: `$title{ - $studio}`.
+  the dash inside the group. For an item without a date, `{$date - }$title` gives `The Matrix`, but
+  `$date - $title` gives a name that starts with a dash.
 - **Folders** are separated by `/`, such as `$studio/$year`. Do not use `\`, and do not type a full
   path, because each part of it becomes a new folder. A folder whose tokens are all empty is left out.
 
@@ -56,8 +59,6 @@ does not change.
 | Studio – Title [Res]                  | `{$studio - }$title{ [$resolution]}` |
 | Date – Title                          | `{$date - }$title`                   |
 | Performers – Title                    | `{$performers - }$title`             |
-
-When the studio, date or performers are empty, the name starts with the title.
 
 ## Token reference
 
@@ -96,10 +97,10 @@ A token with no value is left out. An image has no codec, for example.
 | `$resolution` | The resolution label. See [below](#resolution-labels). | `1080p` |
 | `$height`     | The exact height. See [below](#height-labels).         | `1080p` |
 | `$width`      | The width in pixels.                                   | `1920`  |
-| `$videoCodec` | The video codec.                                       | `h264`  |
-| `$audioCodec` | The audio codec.                                       | `aac`   |
+| `$videoCodec` | The video format.                                      | `h264`  |
+| `$audioCodec` | The audio format.                                      | `aac`   |
 | `$frameRate`  | The frame rate, to two decimals.                       | `23.98` |
-| `$bitrate`    | The bitrate in kbps.                                   | `4500`  |
+| `$bitrate`    | The amount of data per second, in kbps.                | `4500`  |
 
 #### Resolution labels
 

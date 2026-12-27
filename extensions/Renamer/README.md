@@ -16,7 +16,8 @@ holds, and can sort them into folders.
 
 ## Install
 
-1. In Cove, open **Settings → Extensions → Discover**.
+1. In Cove, open **Settings → Extensions → Discover**. **Settings** is the gear icon at the top
+   right of Cove.
 2. Search for **Renamer**, then select **Install**.
 
 To install a specific release, download its ZIP from
