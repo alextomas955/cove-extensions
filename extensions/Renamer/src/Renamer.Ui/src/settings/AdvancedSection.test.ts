@@ -99,3 +99,14 @@ test("a field's helper describes its control rather than joining its name", asyn
   expect(describedBy, "the helper reaches the control as nothing at all").not.toBeNull();
   expect(document.getElementById(describedBy ?? "")?.textContent).toBe("Deleted from the name.");
 });
+
+test("a block of several controls is a group with its heading as the name", async () => {
+  await renderAdvanced();
+
+  for (const name of ["Drop order", "Exclude by source path", "Per-token replacements"]) {
+    expect(screen.queryAllByRole("group", { name }), name).toHaveLength(1);
+  }
+  expect(
+    screen.queryAllByRole("group", { name: "Drop order", description: DROP_ORDER_EXPLANATION }),
+  ).toHaveLength(1);
+});

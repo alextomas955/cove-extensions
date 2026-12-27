@@ -91,8 +91,8 @@ export function Field({
 }
 
 /**
- * Heading + a set of controls + optional helper, laid out exactly as {@link Field} but headed by a
- * plain element rather than a label.
+ * Heading + a set of controls + optional helper, laid out as {@link Field} but headed by a plain
+ * element rather than a label. `helperPosition` puts the helper above the controls, for a tall block.
  *
  * For anything that is not one labelable control: a chip row, a segmented control, a chips-plus
  * input editor, the host's entity selector. A `<label>` forwards a click anywhere inside it to its
@@ -105,16 +105,26 @@ export function Field({
 export function FieldGroup({
   label,
   helper,
+  helperPosition = "below",
   labelStyle = "micro",
   children,
 }: {
   label: string;
   helper?: string;
+  helperPosition?: "above" | "below";
   labelStyle?: FieldLabelStyle;
   children: ReactNode;
 }) {
   const labelId = useId();
   const helperId = useId();
+  const helperLine = helper ? (
+    <span
+      id={helperId}
+      className={`${helperPosition === "above" ? "mb-2" : "mt-1"} block ${HELPER_CLASS}`}
+    >
+      {helper}
+    </span>
+  ) : null;
   return (
     <fieldset
       className="block min-w-0 text-sm"
@@ -126,12 +136,9 @@ export function FieldGroup({
           {label}
         </span>
       ) : null}
+      {helperPosition === "above" ? helperLine : null}
       {children}
-      {helper ? (
-        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
-          {helper}
-        </span>
-      ) : null}
+      {helperPosition === "below" ? helperLine : null}
     </fieldset>
   );
 }

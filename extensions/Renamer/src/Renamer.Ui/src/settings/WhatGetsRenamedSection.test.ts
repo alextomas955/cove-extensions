@@ -39,3 +39,9 @@ test("the control is named by its heading and nothing else", () => {
   screen.getByText(HEADING);
   screen.getByRole("combobox", { name: HEADING });
 });
+
+test("the block is a group with its heading as the name and its explanation as the description", () => {
+  renderSection();
+
+  screen.getByRole("group", { name: HEADING, description: HELPER });
+});

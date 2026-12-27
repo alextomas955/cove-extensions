@@ -5,7 +5,6 @@
  * through `set`.
  */
 import type { SetOption } from "./useRenamerOptions";
-import { type ReactNode } from "react";
 
 import {
   optionsFor,
@@ -53,30 +52,6 @@ const SUFFIX_FORMAT_OPTIONS: readonly ExampleOption[] = [
   { value: "_{n}", example: "name_1.mp4" },
   { value: " - {n}", example: "name - 1.mp4" },
 ];
-
-// A named block inside an Advanced panel, for a block that is not one labelable control. The
-// heading is a plain element, not a label: a label forwards a click on its text to the first
-// control it wraps, which for a chip list is a chip's Remove button. `FieldGroup` is the shared
-// primitive for that, and this block still hand-rolls its heading, because its DOM and classes
-// differ from `FieldGroup`'s and the e2e field selector reads that DOM.
-
-function SubBlock({
-  heading,
-  description,
-  children,
-}: Readonly<{
-  heading: string;
-  description?: string;
-  children: ReactNode;
-}>) {
-  return (
-    <div>
-      <h4 className="text-sm text-secondary">{heading}</h4>
-      {description ? <p className="mt-1 text-xs text-secondary">{description}</p> : null}
-      <div className="mt-2 space-y-2">{children}</div>
-    </div>
-  );
-}
 
 interface AdvancedSectionProps {
   options: RenamerOptions;
@@ -192,13 +167,11 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
             )}
           </Field>
         </div>
-        <div>
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">
-            Drop order
-          </span>
-          <p className="mb-2 text-xs text-secondary">
-            Fields dropped (top first) when the name is too long.
-          </p>
+        <FieldGroup
+          label="Drop order"
+          helper="Fields dropped (top first) when the name is too long."
+          helperPosition="above"
+        >
           <div className="space-y-2">
             <TagListInput
               values={options.dropOrder}
@@ -212,7 +185,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
             />
             <TokenAdvisory values={options.dropOrder} />
           </div>
-        </div>
+        </FieldGroup>
         <FieldGroup
           label="Duplicate suffix format"
           helper="{n} is added only when a name already exists."
@@ -301,7 +274,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           placeholder="Search studios…"
         />
 
-        <SubBlock heading="Exclude by source path">
+        <FieldGroup label="Exclude by source path" labelStyle="group">
           <ObjectArrayEditor<ExcludeRule>
             rows={options.excludePaths}
             onChange={(rows) => {
@@ -313,7 +286,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
             )}
             addLabel="Add exclude rule"
           />
-        </SubBlock>
+        </FieldGroup>
       </CollapsibleSection>
 
       {/* Field rewriting - shapes a token's value BEFORE the template renders (mirroring the
@@ -324,9 +297,11 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         title="Field rewriting & name shaping"
         summary="Literal token replacements, article stripping, and name shaping"
       >
-        <SubBlock
-          heading="Per-token replacements"
-          description="Find and replace inside a single token's value."
+        <FieldGroup
+          label="Per-token replacements"
+          labelStyle="group"
+          helper="Find and replace inside a single token's value."
+          helperPosition="above"
         >
           <ObjectArrayEditor<FieldReplaceRule>
             rows={options.fieldReplacers}
@@ -387,7 +362,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
             }}
             addLabel="Add replacement"
           />
-        </SubBlock>
+        </FieldGroup>
 
         <div>
           <Toggle
