@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;

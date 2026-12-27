@@ -12,9 +12,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Callback;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;

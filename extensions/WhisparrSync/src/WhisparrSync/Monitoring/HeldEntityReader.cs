@@ -1,3 +1,4 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
@@ -20,7 +21,7 @@ internal sealed class HeldEntityReader(EntityIdentityPort identities)
         WhisparrTarget target,
         CancellationToken ct)
     {
-        var identity = await identities.ResolveAsync(kind, coveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, kind, coveId, ct)
             .ConfigureAwait(false);
 
         if (identity.Value is not { } named)

@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>Answers the Whisparr that the stored connection names. The only maker of a client.</summary>
 /// <remarks>

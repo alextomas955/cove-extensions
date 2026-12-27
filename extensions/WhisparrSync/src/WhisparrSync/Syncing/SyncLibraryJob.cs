@@ -2,9 +2,10 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Jobs;
-using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
+
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;

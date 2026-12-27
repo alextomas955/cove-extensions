@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 

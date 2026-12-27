@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;

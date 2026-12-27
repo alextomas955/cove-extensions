@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
 

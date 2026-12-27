@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 

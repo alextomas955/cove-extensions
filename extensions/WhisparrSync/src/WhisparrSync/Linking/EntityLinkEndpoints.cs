@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
@@ -59,7 +59,7 @@ internal static class EntityLinkEndpoints
             return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
         }
 
-        var identity = await identities.ResolveAsync(entityKind, coveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, entityKind, coveId, ct)
             .ConfigureAwait(false);
         if (identity.Value is null)
         {

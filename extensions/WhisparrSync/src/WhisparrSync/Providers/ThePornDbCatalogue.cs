@@ -5,7 +5,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
 

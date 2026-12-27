@@ -1,4 +1,5 @@
 using WhisparrSync.Adding;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;

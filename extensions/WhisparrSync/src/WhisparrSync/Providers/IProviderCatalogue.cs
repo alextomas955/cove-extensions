@@ -1,5 +1,4 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
 

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Whisparr5.Net.Client;
 using Whisparr5.Net.Model;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;

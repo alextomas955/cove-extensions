@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;

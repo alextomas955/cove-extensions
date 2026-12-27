@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;

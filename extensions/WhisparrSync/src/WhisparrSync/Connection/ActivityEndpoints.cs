@@ -9,7 +9,7 @@ using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>The route that reads Whisparr's queue and history.</summary>
 internal static class ActivityEndpoints

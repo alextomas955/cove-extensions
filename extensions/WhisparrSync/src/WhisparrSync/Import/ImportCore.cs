@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;

@@ -15,7 +15,6 @@ using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Syncing;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 

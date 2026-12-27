@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 

@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 

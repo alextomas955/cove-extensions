@@ -1,3 +1,4 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;

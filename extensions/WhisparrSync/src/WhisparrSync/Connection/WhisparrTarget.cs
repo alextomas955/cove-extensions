@@ -2,8 +2,9 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Refusals;
+using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 // The Whisparr one request or one run acts on. SourceRead is the read of the metadata source that
 // Whisparr identifies scenes by, taken once when the target is resolved. Source is null where it named
@@ -28,6 +29,13 @@ internal sealed record WhisparrTarget(
     // Why a verb refuses where Source is null.
     internal MonitorRefusalKind SourceRefusal
         => SourceRead.Taken ? MonitorRefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
+
+    // What a studio or performer of the library is known as in the source this Whisparr reads.
+    internal async Task<Resolved<string>> IdentityOfAsync(
+        EntityIdentityPort identities, WhisparrEntityKind kind, int coveId, CancellationToken ct)
+        => Source is { } source
+            ? await identities.ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
+            : SourceRefusal;
 
     internal TAnswer Counted<TAnswer>(TAnswer answer)
         where TAnswer : WhisparrAnswer
@@ -87,4 +95,12 @@ internal sealed class UnansweredRequests
             throw new WhisparrStoppedAnsweringException();
         }
     }
+}
+
+/// <summary>Whisparr gave no answer to several requests in a row, so a run sent it nothing more.</summary>
+internal sealed class WhisparrStoppedAnsweringException() : Exception(Reason)
+{
+    internal const string Reason =
+        "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
+            + "this again.";
 }

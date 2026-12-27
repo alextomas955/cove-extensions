@@ -1,3 +1,4 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;

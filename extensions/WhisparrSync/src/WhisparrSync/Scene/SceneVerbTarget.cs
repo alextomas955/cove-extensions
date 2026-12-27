@@ -1,3 +1,4 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 

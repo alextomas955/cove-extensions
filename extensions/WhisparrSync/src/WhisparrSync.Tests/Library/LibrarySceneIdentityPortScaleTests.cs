@@ -3,7 +3,7 @@ using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
 

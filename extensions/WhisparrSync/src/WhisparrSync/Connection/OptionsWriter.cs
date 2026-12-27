@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Options;
+namespace WhisparrSync.Connection;
 
 /// <summary>
 /// Reads the stored options, and serialises every mutation of the one stored blob, across the request

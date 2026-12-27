@@ -1,3 +1,5 @@
+using WhisparrSync.Contracts;
+
 namespace WhisparrSync.Identity;
 
 // Which endpoint spelling an identity row is written under. The host dedupes those rows by exact

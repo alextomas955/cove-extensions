@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Connection;
 
 /// <summary>The route that reads Whisparr's own health.</summary>
 internal static class HealthEndpoints

@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
-using WhisparrSync.Identity;
 using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Contracts;

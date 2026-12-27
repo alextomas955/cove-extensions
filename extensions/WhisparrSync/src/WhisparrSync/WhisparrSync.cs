@@ -64,7 +64,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddRenaming();
         services.AddScene();
         services.AddSetup();
-        services.AddStoredOptions();
         services.AddSyncing();
         services.AddWhisparr();
     }

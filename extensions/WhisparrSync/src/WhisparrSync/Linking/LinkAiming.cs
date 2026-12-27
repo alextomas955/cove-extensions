@@ -1,5 +1,6 @@
 using WhisparrSync.Addressing;
-using WhisparrSync.Identity;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Paths;
 using WhisparrSync.Refusals;

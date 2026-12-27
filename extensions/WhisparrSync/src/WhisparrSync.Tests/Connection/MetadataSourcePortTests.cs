@@ -1,7 +1,7 @@
 using System.Net;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Whisparr;
+namespace WhisparrSync.Tests.Connection;
 
 // How often Whisparr is asked which metadata source it takes its scenes from. Each case changes the
 // source between two reads, so a held answer and a new one differ.

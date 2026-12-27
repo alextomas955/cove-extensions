@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 
 namespace WhisparrSync.Diagnostics;
 
@@ -59,16 +58,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void ImportEventTypeIgnored(
         ILogger logger,
         string eventType);
-
-    // Warning for the pass that starts a refusal, Debug for each pass that repeats it.
-    [LoggerMessage(
-        EventId = 2107,
-        Message = "[WhisparrSync] a backstop pass over Whisparr at {Host} did not finish and kept its place ({Outcome})")]
-    internal static partial void BackstopPassRefused(
-        ILogger logger,
-        LogLevel level,
-        BackstopPassOutcome outcome,
-        string host);
 
     [LoggerMessage(
         EventId = 2151, Level = LogLevel.Information,

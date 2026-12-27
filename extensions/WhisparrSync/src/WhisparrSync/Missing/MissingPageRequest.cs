@@ -1,5 +1,5 @@
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 

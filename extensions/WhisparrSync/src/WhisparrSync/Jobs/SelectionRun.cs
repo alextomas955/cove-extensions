@@ -3,7 +3,8 @@ using System.Globalization;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using WhisparrSync.Whisparr;
+using WhisparrSync.Connection;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
