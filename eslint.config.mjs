@@ -28,19 +28,9 @@ const scriptRules = {
 const noRawHtml =
   "Raw-HTML rendering is banned: filenames, diffs and flags must render as escaped text nodes, never as parsed HTML.";
 
-// Classes that a Cove stylesheet has lacked, so that an element had no style. Set the style inline
+// Classes that Cove's stylesheet lacks, so that an element had no style. Set the style inline
 // from Cove's custom property. `bg-red-400/80` is another class, and Cove has it.
-const absentClasses = [
-  "focus-visible:ring-1",
-  "focus-visible:ring-accent",
-  "lg:top-4",
-  "bg-amber-400/10",
-  "border-amber-400/40",
-  "bg-red-950/40",
-  "bg-green-500/10",
-  "border-green-500/40",
-  "bg-red-400",
-];
+const absentClasses = ["lg:top-4", "bg-red-400"];
 const absentClass = new RegExp(`(?<![\\w-])(?:${absentClasses.join("|")})(?![\\w/-])`);
 
 // Cove's Tailwind build reads only Cove's own source, so an arbitrary-value class such as
