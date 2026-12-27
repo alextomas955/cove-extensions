@@ -7,20 +7,15 @@
 //   release-notes <ref>    prints the changelog section of the version the tag releases
 //   legs <ref> <file>      filters the Cove version legs in <file> to the entries `matrix` selects
 //   e2e-legs <ref> <file>  the same legs, one per shard of the browser suite
-//   list <field>           one line per entry declaring the field, failing when none does
+//   list <field>           one line per entry that has the field, failing when none does
 import path from "node:path";
 import process from "node:process";
 import fs from "node:fs";
-import { readJson } from "./repo-files.mjs";
+import { readCatalog, readJson } from "./repo-files.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const TAG_REF_PREFIX = "refs/tags/";
 const RELEASE_VERSION = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-
-function readEntries(root) {
-  const catalog = readJson(path.join(root, "extensions", "catalog.json"));
-  return Array.isArray(catalog.extensions) ? catalog.extensions : [];
-}
 
 /** The entries a run builds: all of them, or on a release tag only the one whose prefix it carries. */
 export function selectEntries(entries, ref) {
@@ -32,7 +27,7 @@ export function selectEntries(entries, ref) {
 /** The one entry a release tag names, and the version it releases. */
 function readReleaseTag(root, ref) {
   const tag = ref.slice(TAG_REF_PREFIX.length);
-  const matches = selectEntries(readEntries(root), ref);
+  const matches = selectEntries(readCatalog(root), ref);
   if (!ref.startsWith(TAG_REF_PREFIX) || matches.length !== 1) {
     throw new Error(
       `Tag ${tag} must match exactly one catalog tagPrefix, matched ${matches.length}.`,
@@ -69,7 +64,7 @@ export function releaseNotes(root, ref) {
 export function checkReleaseTag(root, ref) {
   const { tag, entry, version } = readReleaseTag(root, ref);
 
-  const manifestPath = entry.manifestPath ?? path.posix.join(entry.path, "extension.json");
+  const { manifestPath, registryManifestPath: registryPath } = entry;
   const manifest = readJson(path.join(root, manifestPath));
   if (manifest.version !== version) {
     throw new Error(
@@ -80,8 +75,6 @@ export function checkReleaseTag(root, ref) {
   releaseNotes(root, ref);
 
   // An extension not yet published to the store has no registry manifest, and that is not a defect.
-  const registryPath =
-    entry.registryManifestPath ?? path.posix.join(entry.path, "extensions", `${entry.id}.json`);
   if (!fs.existsSync(path.join(root, registryPath))) {
     return `Tag ${tag} releases ${entry.id} ${version}; ${manifestPath} agrees; no registry manifest at ${registryPath}, so no versions[] row was checked.`;
   }
@@ -132,13 +125,11 @@ export function shardLegs(legs) {
   };
 }
 
-/** Each entry's value for `field`, skipping entries that do not declare it, refusing an empty result. */
+/** Each entry's value for `field`, skipping entries without one, refusing an empty result. */
 export function listField(entries, field) {
   const values = entries.map((entry) => entry[field]).filter(Boolean);
   if (values.length === 0) {
-    throw new Error(
-      `No catalog entry declares ${field}, so the caller would iterate over nothing.`,
-    );
+    throw new Error(`No catalog entry has ${field}, so the caller would iterate over nothing.`);
   }
   return values;
 }
@@ -150,7 +141,7 @@ export function main(argv, root = repoRoot) {
   const [command, argument, ...rest] = argv;
   const arity = command === "legs" || command === "e2e-legs" ? 1 : 0;
   if (argument === undefined || rest.length !== arity) throw new Error(USAGE);
-  const entries = readEntries(root);
+  const entries = readCatalog(root);
   switch (command) {
     case "matrix":
       process.stdout.write(`${JSON.stringify({ extension: selectEntries(entries, argument) })}\n`);

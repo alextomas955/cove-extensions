@@ -41,7 +41,7 @@ dotnet build CoveExtensions.slnx                   # every project; warnings are
 npm ci && npm run generate:wire                    # before any UI typecheck, UI test or root lint
 npm run format:cs                                  # not raw `dotnet format`, which also formats ../cove
 npm run lint && npm run knip && npm run jscpd && npm run syncpack && npm run format:check
-node scripts/validate-extension-repo.mjs           # catalog paths, solution membership, host floor
+node scripts/validate-extension-repo.mjs           # project paths, solution membership, host floor
 npm test                                           # tests for scripts/
 ```
 
@@ -58,8 +58,8 @@ npm test                                           # tests for scripts/
   on every PR and every push to `main`. Its `required-checks` job gates on every other job, so a new
   job must be added to that job's `needs`. Pushing a tag `<tagPrefix>v<semver>` releases that one
   extension. Adding an extension's release is a catalog edit, not a workflow change.
-- Read the catalog's field set from the file and from `scripts/validate-extension-repo.mjs`. Do not
-  copy the field list into prose. A copy goes stale.
+- The catalog declares only what the layout does not say. `readCatalog` in `scripts/repo-files.mjs`
+  derives the project, manifest, UI and e2e paths, so read the catalog through it.
 - Only a check that a CI workflow runs can block a merge. A lefthook entry is advice. lefthook is
   absent, with no warning, when npm withholds install scripts.
 

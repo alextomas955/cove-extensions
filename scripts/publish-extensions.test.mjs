@@ -15,136 +15,75 @@ import path from "node:path";
 
 const SCRIPT = "publish-extensions.mjs";
 
-const e2eEntry = {
+const renamer = {
   name: "Renamer",
   id: "com.example.renamer",
   path: "extensions/Renamer",
-  projectPath: "extensions/Renamer/src/Renamer/Renamer.csproj",
-  e2ePath: "extensions/Renamer/e2e",
-  e2eProject: "renamer",
+  tagPrefix: "renamer/",
+};
+const other = {
+  name: "Other",
+  id: "com.example.other",
+  path: "extensions/Other",
+  tagPrefix: "other/",
 };
 
-function fixture(entries) {
+function write(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+}
+
+// Plants a file at the exact place the entry's recursive delete is aimed at, runs the script, and
+// reports whether the file survived.
+function run(entries, { names = [], withSuite = [] } = {}) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "publish-extensions-"));
-  const repo = path.join(parent, "repo");
-  fs.mkdirSync(path.join(repo, "scripts"), { recursive: true });
-  for (const module of [SCRIPT, "repo-files.mjs"]) {
-    fs.copyFileSync(path.join(import.meta.dirname, module), path.join(repo, "scripts", module));
-  }
-  fs.mkdirSync(path.join(repo, "extensions"), { recursive: true });
-  fs.writeFileSync(
-    path.join(repo, "extensions", "catalog.json"),
-    JSON.stringify({ schemaVersion: 1, extensions: entries }),
-  );
-  return { parent, repo };
-}
-
-function run({ repo }, names) {
-  return spawnSync(process.execPath, [path.join(repo, "scripts", SCRIPT), ...names], {
-    encoding: "utf8",
-  });
-}
-
-// `arrange` runs against the fixture before the script does, so anything it plants is in place for
-// the run to act on.
-function check(entries, assertions, { arrange, names = [] } = {}) {
-  const f = fixture(entries);
   try {
-    arrange?.(f);
-    assertions(run(f, names), f);
+    const repo = path.join(parent, "repo");
+    for (const module of [SCRIPT, "repo-files.mjs"]) {
+      write(
+        path.join(repo, "scripts", module),
+        fs.readFileSync(path.join(import.meta.dirname, module)),
+      );
+    }
+    write(path.join(repo, "extensions", "catalog.json"), JSON.stringify({ extensions: entries }));
+    for (const entry of entries) {
+      write(path.join(repo, entry.path, "src", entry.name, "extension.json"), "{}");
+      write(path.join(repo, entry.path, "artifacts", "publish", "keep.txt"), "");
+      if (withSuite.includes(entry))
+        write(path.join(repo, entry.path, "e2e", "package.json"), "{}");
+    }
+    const result = spawnSync(process.execPath, [path.join(repo, "scripts", SCRIPT), ...names], {
+      encoding: "utf8",
+    });
+    const kept = entries.every((entry) =>
+      fs.existsSync(path.join(repo, entry.path, "artifacts", "publish", "keep.txt")),
+    );
+    return { ...result, kept };
   } finally {
-    fs.rmSync(f.parent, { recursive: true, force: true });
+    fs.rmSync(parent, { recursive: true, force: true });
   }
 }
 
-test("a catalog whose entries declare no e2e suite fails rather than reporting a satisfied publish", () => {
+test("a run that selects no entry with an e2e folder fails rather than reporting a publish", () => {
   // The harness reads what this step produced. Exiting 0 having published nothing reads as a
   // satisfied prerequisite while providing none, and the install then fails far from the cause.
-  check([{ name: "Renamer", id: "com.example.renamer", path: "extensions/Renamer" }], (result) => {
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /nothing to publish/);
-    assert.match(result.stderr, /examined 1 catalog entries, of which 0 declared both/);
-  });
-});
-
-test("an entry declaring only one half of the e2e pair is not selected", () => {
-  // playwright.config.mjs derives its projects from both fields, so an entry carrying one of them
-  // has no suite to run and must not be counted as publishable.
-  check([{ ...e2eEntry, e2eProject: undefined }], (result) => {
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /of which 0 declared both/);
-  });
-});
-
-test("the examined and selected counts are printed on every run, pass or fail", () => {
-  // A step whose only output is its exit status cannot be told apart from one that examined nothing.
-  // The selected entry carries a bad projectPath, so the line is printed on a run that then fails.
-  check(
-    [
-      { ...e2eEntry, projectPath: "/etc/passwd" },
-      { name: "Other", id: "com.example.other", path: "extensions/Other" },
-    ],
-    (result) => {
-      assert.equal(result.status, 1, result.stdout + result.stderr);
-      assert.match(result.stdout, /examined 2 catalog entries, of which 1 declared both/);
-    },
-  );
+  const result = run([renamer, other]);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /selected 0 of 2 catalog entries/);
+  assert.match(result.stderr, /nothing to publish/);
 });
 
 test("a named run leaves every other entry alone", () => {
-  // A run stops at its first failure, so the first entry's refusal would be the one reported.
-  check(
-    [
-      { ...e2eEntry, name: "Other", projectPath: "/etc/passwd" },
-      { ...e2eEntry, projectPath: "/etc/group" },
-    ],
-    (result) => {
-      assert.equal(result.status, 1, result.stdout + result.stderr);
-      assert.match(result.stderr, /Renamer FAILED/);
-    },
-    { names: ["Renamer"] },
-  );
+  const result = run([renamer, other], { names: ["Other"], withSuite: [renamer] });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /nothing to publish/);
+  assert.ok(result.kept, "the publish emptied an entry the run did not name");
 });
 
 test("a catalog path climbing out of the repository is refused before anything is deleted", () => {
-  // The selected entry's publish directory is emptied with a recursive delete before the publish
-  // runs, so a path that escapes the repository has to be refused in front of it.
-  const outside = "../outside-the-repo";
-  const planted = (f) =>
-    path.join(path.resolve(f.repo, outside), "artifacts", "publish", "keep.txt");
-
-  check(
-    [{ ...e2eEntry, path: outside }],
-    (result, f) => {
-      assert.equal(result.status, 1, result.stdout + result.stderr);
-      assert.match(result.stderr, /Renamer FAILED/);
-      assert.match(result.stderr, /path must contain no "\.\." segment/);
-
-      // Planted before the run, at the exact path the recursive delete would have been aimed at.
-      assert.ok(
-        fs.existsSync(planted(f)),
-        "the publish emptied a directory outside the repository",
-      );
-    },
-    {
-      arrange: (f) => {
-        fs.mkdirSync(path.dirname(planted(f)), { recursive: true });
-        fs.writeFileSync(planted(f), "a file the publish has no claim on");
-      },
-    },
-  );
-});
-
-test("an absolute projectPath is refused, naming the field rather than the first one checked", () => {
-  check([{ ...e2eEntry, projectPath: "/etc/passwd" }], (result) => {
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /projectPath must be repo-relative/);
-  });
-});
-
-test("a uiPath is checked when declared and skipped when absent", () => {
-  check([{ ...e2eEntry, uiPath: "../elsewhere/ui" }], (result) => {
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stderr, /uiPath must contain no "\.\." segment/);
-  });
+  const outside = { ...renamer, path: "../outside-the-repo" };
+  const result = run([outside], { withSuite: [outside] });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /path must be repo-relative/);
+  assert.ok(result.kept, "the publish emptied a directory outside the repository");
 });

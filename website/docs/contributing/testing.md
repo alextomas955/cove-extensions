@@ -62,8 +62,8 @@ npm test
 
 That runs Node's own test runner over every `scripts/*.test.mjs`. The subjects are the scripts CI
 calls: the catalog validator, the catalog queries the workflow runs (`ci-catalog.mjs`), the package
-assembler, the wire-type generator, the Cove version resolver, the coverage path rewriter, the two
-host-import checks, and the shared file readers in `repo-files.mjs`. They are fixture-driven, so this
+assembler, the wire-type generator, the Cove version resolver, the two host-import checks, and
+the shared file readers in `repo-files.mjs`. They are fixture-driven, so this
 tier needs nothing but Node and a root install.
 
 CI globs the same pattern rather than naming files, so a new test file under `scripts/` is covered as
@@ -171,8 +171,8 @@ This tier needs Docker running. From `tests/e2e`:
 npm test -- --project=<e2eProject>
 ```
 
-`<e2eProject>` is the value the extension's `extensions/catalog.json` entry declares in its
-`e2eProject` field. For Renamer that is `--project=renamer`. Omit `--project` to run every registered
+`<e2eProject>` is the `tagPrefix` of the extension's `extensions/catalog.json` entry without the slash.
+For Renamer that is `--project=renamer`. Omit `--project` to run every registered
 suite.
 
 Each Playwright worker brings up its own released Cove container and Postgres, installs the exact

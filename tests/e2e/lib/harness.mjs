@@ -59,19 +59,18 @@ export function resolveCoveImage(image) {
  */
 function highestDeclaredFloor() {
   let highest = null;
-  const withSuite = (entry) => Boolean(entry.e2ePath && entry.e2eProject);
-  for (const { entry, floor, manifestPath } of readExtensionFloors(withSuite)) {
+  for (const { entry, floor } of readExtensionFloors((candidate) => candidate.e2ePath)) {
     const parsed = parseSemver(floor);
     if (parsed === null) {
       throw new Error(
-        `${manifestPath} declares minCoveVersion '${floor}' for '${entry.id ?? entry.name}', which is not a strict X.Y.Z semver version, so no Cove image can be resolved from it.`,
+        `${entry.manifestPath} declares minCoveVersion '${floor}', which is not a strict X.Y.Z semver version, so no Cove image can be resolved from it.`,
       );
     }
     if (highest === null || compareSemver(parsed, highest) > 0) highest = parsed;
   }
   if (highest === null) {
     throw new Error(
-      "No catalog entry declares both e2ePath and e2eProject, so no Cove image can be resolved from a floor. Name one in COVE_E2E_IMAGE, or register the suite in extensions/catalog.json.",
+      "No extension in extensions/catalog.json has an e2e folder, so no Cove image can be resolved from a floor. Name one in COVE_E2E_IMAGE.",
     );
   }
   return highest.tag;

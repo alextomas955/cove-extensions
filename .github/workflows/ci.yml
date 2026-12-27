@@ -203,8 +203,8 @@ jobs:
           path: ${{ matrix.extension.id }}-${{ steps.check.outputs.version }}.zip
 
   # Installs the build job's package into a containerized Cove through tests/e2e's harness and runs the
-  # extension's Playwright suite, or one shard of it when the entry declares e2eShards. An entry
-  # declaring no e2ePath/e2eProject skips every step.
+  # extension's Playwright suite, or one shard of it when the entry declares e2eShards. An
+  # extension without an e2e folder skips every step.
   e2e:
     name: e2e (${{ matrix.extension.name }}, ${{ matrix.cove.tag }}, ${{ matrix.shard.index }}/${{ matrix.shard.total }})
     needs: [validate, build]
@@ -222,16 +222,15 @@ jobs:
       - name: Check for an e2e suite
         id: check
         run: |
-          if [[ -n "$E2E_PATH" && -d "$E2E_PATH" && -n "$E2E_PROJECT" ]]; then
+          if [[ -n "$E2E_PATH" ]]; then
             echo "has_suite=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_suite=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$EXTENSION_NAME declares no e2e suite, so this leg runs nothing."
+            echo "::notice::$EXTENSION_NAME has no e2e suite, so this leg runs nothing."
           fi
         env:
           EXTENSION_NAME: ${{ matrix.extension.name }}
           E2E_PATH: ${{ matrix.extension.e2ePath }}
-          E2E_PROJECT: ${{ matrix.extension.e2eProject }}
 
       # Docker Hub limits anonymous pulls per address, and hosted runners share addresses, so a refused
       # pull fails every spec. The daemon falls back to Docker Hub for an image the mirror lacks.
@@ -433,33 +432,17 @@ jobs:
         with:
           path: extensions
 
-      - name: Check for a test project
-        id: check
-        run: |
-          if [[ -z "$TEST_PROJECT_PATH" ]]; then
-            echo "has_tier=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$EXTENSION_NAME declares no testProjectPath, so this leg runs nothing."
-          else
-            echo "has_tier=true" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          EXTENSION_NAME: ${{ matrix.extension.name }}
-          TEST_PROJECT_PATH: ${{ matrix.extension.testProjectPath }}
-
       - name: Check out Cove at the version under test
-        if: steps.check.outputs.has_tier == 'true'
         uses: ./extensions/.github/actions/checkout-cove
         with:
           version: ${{ matrix.cove.tag }}
 
       - uses: actions/setup-dotnet@v6
-        if: steps.check.outputs.has_tier == 'true'
         with:
           global-json-file: extensions/global.json
 
       # The testing platform exits 8 on zero tests, so a run that executed nothing fails.
       - name: Test
-        if: steps.check.outputs.has_tier == 'true'
         working-directory: extensions
         run: dotnet test --project "$TEST_PROJECT_PATH" -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
         env:

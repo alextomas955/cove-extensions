@@ -146,7 +146,7 @@ change to the root tooling.
 | knip               | Dead files, unused exports and unused dependencies                          | `npm run knip`                                                         | repo root |
 | jscpd              | Copied code above the limit                                                 | `npm run jscpd`                                                        | repo root |
 | markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root |
-| Catalog validator  | A missing path, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root |
+| Catalog validator  | A missing file, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root |
 | Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website` |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root |
 | Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root |

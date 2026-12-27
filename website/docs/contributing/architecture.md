@@ -11,11 +11,12 @@ extension, read [Extension authoring patterns](./authoring-patterns).
 ## The catalog is the registry
 
 Declare an extension in `extensions/catalog.json`. CI builds, tests and releases every entry, so a new
-entry needs no workflow edit. Read the fields from that file and from
-`scripts/validate-extension-repo.mjs`, which enforces them.
+entry needs no workflow edit. The paths of an extension's projects, manifest, UI and tests are not in
+that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry's `path`, `name` and
+`id`, and `scripts/validate-extension-repo.mjs` fails when a project or the UI folder is missing.
 
-- An entry with `uiPath` gets the frontend steps.
-- An entry with `e2ePath` and `e2eProject` gets the end-to-end job. Without them that job skips every
+- An extension whose `extension.json` declares a `jsBundle` gets the frontend steps.
+- An extension with an `e2e` folder gets the end-to-end job. Without that folder the job skips every
   step and still reports success.
 - `artifacts` is the exact file set that ships. The packer copies those files and nothing else, and it
   fails when one is missing.

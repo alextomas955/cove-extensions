@@ -41,7 +41,7 @@ worker provisioning and tearing down its own isolated Cove instance.
 
 `npm test` also builds what it installs: a `pretest` hook runs
 [`scripts/publish-extensions.mjs`](../../scripts/publish-extensions.mjs), which publishes every
-extension whose catalog entry declares an e2e suite. Do not add a manual publish step back - the one
+extension that has an `e2e` folder. Do not add a manual publish step back - the one
 non-obvious cost of not having one is that a first run is slow, because it also installs and builds
 each extension's UI bundle.
 
@@ -52,8 +52,8 @@ harness lives at `tests/e2e/` and is published as the npm-workspace package `@co
 a root `npm install` hoists the single `@playwright/test` to the repo-root `node_modules` and
 symlinks the harness there by name. Each extension's E2E suite runs as a Playwright **project** that
 [`playwright.config.mjs`](playwright.config.mjs) derives from `extensions/catalog.json` - one per
-entry declaring both `e2ePath` and `e2eProject`, with `testDir` at `<e2ePath>/tests` (e.g.
-`extensions/Renamer/e2e/tests/`). The test _files_ live next to the extension they test, and each
+extension that has an `e2e` folder, named by the entry's `tagPrefix` without the slash, with `testDir`
+at that folder's `tests` (e.g. `extensions/Renamer/e2e/tests/`). The test _files_ live next to the extension they test, and each
 imports the harness **by name** (`@cove-extensions/e2e`), never by a relative `../../../e2e/...`
 path.
 
@@ -62,7 +62,7 @@ process break Playwright's internal module singleton (`Requiring @playwright/tes
 moment one test file imports a fixture module from the other install. Because the extension's own
 `e2e/package.json` depends on `@cove-extensions/e2e` (and never on `@playwright/test` directly),
 workspace hoisting enforces the single install structurally - adding a new extension's suite means
-declaring it in the catalog, not running `npm install`/`npx playwright install` inside the
+adding its `e2e` folder, not running `npm install`/`npx playwright install` inside the
 extension's folder.
 
 Run a single extension's suite with `--project`:
@@ -124,8 +124,7 @@ next run from the same checkout joins them.
 ## Writing your first test
 
 [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e) is
-the add-a-suite guide, and the only one - it carries the folder to create and the two catalog fields
-that register it. Start from [`tests/template.spec.mjs`](tests/template.spec.mjs);
+the add-a-suite guide, and the only one - it carries the folder to create. Start from [`tests/template.spec.mjs`](tests/template.spec.mjs);
 `extensions/Renamer/e2e/` is the reference implementation. What follows here is harness reference:
 what the fixtures give a test once the suite exists.
 
@@ -211,7 +210,7 @@ Locally: `npm test` (runs every project, 6 parallel workers) or `npm test -- --p
 one extension - see Quick start and "One Playwright install, many extensions" above.
 
 CI: the `.github/workflows/ci.yml` `e2e` job runs `playwright test --project=<name>` for each
-catalog entry that declares an `e2ePath`/`e2eProject`, against the publish output the `build` job
+extension that has an `e2e` folder, against the publish output the `build` job
 produced, which the harness assembles as above. It skips `npm test` because the `pretest` hook would
 publish the extension again. It runs that command once per
 Cove version the workflow's axis resolves, passing the image tag in `COVE_E2E_TAG` - so which Cove a

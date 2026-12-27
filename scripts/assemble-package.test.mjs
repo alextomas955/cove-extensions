@@ -59,8 +59,6 @@ function fixtureRoot({
     id: ID,
     path: extPath,
     tagPrefix: "fixture/",
-    manifestPath: extPath + "/src/" + NAME + "/extension.json",
-    uiPath: extPath + "/src/" + NAME + ".Ui",
     ...(artifacts === null ? {} : { artifacts }),
     ...entry,
   };
@@ -78,8 +76,12 @@ function fixtureRoot({
     jsBundle: "bundle.mjs",
     ...manifest,
   };
-  write(root, catalogEntry.manifestPath, JSON.stringify(sourceManifest, null, 2) + "\n");
-  write(root, catalogEntry.uiPath + "/dist/bundle.mjs", "export const fixture = 1;\n");
+  write(
+    root,
+    extPath + "/src/" + NAME + "/extension.json",
+    JSON.stringify(sourceManifest, null, 2) + "\n",
+  );
+  write(root, extPath + "/src/" + NAME + ".Ui/dist/bundle.mjs", "export const fixture = 1;\n");
   write(root, extPath + "/README.md", "# Fixture\n");
   write(root, "LICENSE", "AGPL-3.0\n");
 

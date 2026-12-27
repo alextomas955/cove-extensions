@@ -30,10 +30,9 @@ workflow every pull request runs, which reads `extensions/catalog.json` to compu
   every extension's build is exercised on every PR regardless of which extension the PR actually
   touched). Those pull-request builds carry a placeholder version, because no tag names one. On a tag
   push the matrix narrows to the tagged extension alone - no other extension builds on that run.
-  - Packaging paths are driven entirely by each catalog entry's fields - `projectPath`,
-    `manifestPath`, and `uiPath` (only present when the extension ships a frontend) - not hardcoded
-    to one extension. Adding a new extension's release capability requires only a correct
-    `catalog.json` entry; the workflow logic itself does not need editing.
+  - Packaging paths follow from each catalog entry's `path`, `name` and `id`, so a new extension that
+    keeps the shared folder layout needs only a `catalog.json` entry. The workflow itself does not need
+    editing.
   - Packaging is one `Assemble package` step. The job publishes into a throwaway directory, then that
     step copies the file set the entry's `artifacts` array declares into a clean package directory,
     stamping the release version into the packaged `extension.json` as it copies - so the shipped

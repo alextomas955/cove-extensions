@@ -44,7 +44,7 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
   }
 
   // The manifest read above names the staged directory and stamps the version, while assemblePackage
-  // resolves the manifest to ship independently, from the catalog entry's own manifestPath. Should
+  // resolves the manifest to ship independently, from the catalog entry. Should
   // those two diverge, Cove receives a package that holds the other manifest, and nothing fails.
   const packagedManifestPath = resolveEntryManifestPath(repoRoot, manifest.id);
   if (packagedManifestPath === null) {

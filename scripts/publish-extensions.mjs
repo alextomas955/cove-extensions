@@ -1,5 +1,5 @@
-// Produces the build output the E2E harness installs, for every extension whose catalog entry
-// declares an e2e suite. assemble-package.mjs consumes that output and refuses a missing one.
+// Produces the build output the E2E harness installs, for every catalog entry that has an e2e folder.
+// assemble-package.mjs consumes that output and refuses a missing one.
 //
 // CI downloads the build job's output instead, so without this a fresh clone cannot run the harness.
 // It is wired as tests/e2e's `pretest`.
@@ -11,22 +11,16 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-import { checkRelativePath, readJson } from "./repo-files.mjs";
+import { readCatalog } from "./repo-files.mjs";
 
 // import.meta.dirname, never a filesystem path read off a module URL's path component: on Windows that
 // yields a leading-slash form which resolves to a doubled drive prefix.
 const repoRoot = path.resolve(import.meta.dirname, "..");
-const catalogPath = path.join(repoRoot, "extensions", "catalog.json");
 
 // Where the output lands is not this script's choice: tests/e2e/lib/resolve-extension.mjs derives
 // <extension>/artifacts/publish from an extension's own fixtures module, and the harness looks
 // nowhere else.
 const PUBLISH_SEGMENTS = ["artifacts", "publish"];
-
-function readCatalogEntries() {
-  const catalog = readJson(catalogPath);
-  return Array.isArray(catalog.extensions) ? catalog.extensions : [];
-}
 
 // No shell, so an argument stays one argv element and never becomes text something else parses. stdio
 // is inherited rather than piped: the child's own output is the log, and a status read off the end of
@@ -60,13 +54,6 @@ function resolveNpmCli() {
 }
 
 function publishEntry(entry, label) {
-  const shapeErrors = [
-    checkRelativePath("path", entry.path),
-    checkRelativePath("projectPath", entry.projectPath),
-    entry.uiPath == null ? null : checkRelativePath("uiPath", entry.uiPath),
-  ].filter(Boolean);
-  if (shapeErrors.length > 0) return shapeErrors.join("; ");
-
   const publishDir = path.resolve(repoRoot, entry.path, ...PUBLISH_SEGMENTS);
   if (!publishDir.startsWith(repoRoot + path.sep)) {
     return `the derived publish directory is outside this repository: ${publishDir}`;
@@ -99,7 +86,7 @@ function publishEntry(entry, label) {
   if (publishFailure) return publishFailure;
 
   // The UI bundle is a declared artifact that the package assembler resolves from <uiPath>/dist and the
-  // dotnet publish never produces, so an entry declaring a uiPath is not publishable without it.
+  // dotnet publish never produces, so an entry with a uiPath is not publishable without it.
   if (entry.uiPath) {
     const uiDir = path.resolve(repoRoot, entry.uiPath);
     const { cli, candidates } = resolveNpmCli();
@@ -132,30 +119,27 @@ function publishEntry(entry, label) {
 }
 
 function main() {
-  const entries = readCatalogEntries();
+  const entries = readCatalog(repoRoot);
   const named = process.argv.slice(2);
   const selected = entries.filter(
-    (entry) =>
-      entry.e2ePath && entry.e2eProject && (named.length === 0 || named.includes(entry.name)),
+    (entry) => entry.e2ePath && (named.length === 0 || named.includes(entry.name)),
   );
 
   // Printed on every run, pass or fail: a step whose only output is its exit status cannot be told
   // apart from one that examined nothing.
   console.log(
-    `publish-extensions: examined ${entries.length} catalog entries, of which ${selected.length} declared both e2ePath and e2eProject.`,
+    `publish-extensions: selected ${selected.length} of ${entries.length} catalog entries.`,
   );
 
   // The same refusal playwright.config.mjs makes: a publish step that published nothing and exited 0
   // reads as a satisfied prerequisite while providing none.
   if (selected.length === 0) {
-    console.error(
-      `publish-extensions: nothing to publish - examined ${entries.length} catalog entries, of which 0 declared both e2ePath and e2eProject.`,
-    );
+    console.error("publish-extensions: nothing to publish - no selected entry has an e2e folder.");
     return 1;
   }
 
   for (const entry of selected) {
-    const label = entry.name ?? entry.id ?? "(catalog entry with no name or id)";
+    const label = entry.name;
     // Stops at the first failure, so the reported outcome describes every extension named above it
     // and none below.
     const failure = publishEntry(entry, label);

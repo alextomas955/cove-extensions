@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { defineConfig } from "eslint/config";
 import js from "@eslint/js";
 import globals from "globals";
@@ -8,6 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import prettier from "eslint-config-prettier";
 import importX from "eslint-plugin-import-x";
 import boundaries from "eslint-plugin-boundaries";
+import { readCatalog } from "./scripts/repo-files.mjs";
 
 // The single ESLint config for the whole monorepo - every extension's React/TS UI bundle and every
 // first-party .mjs/.cjs helper/build/test script. There is intentionally no per-extension ESLint
@@ -39,12 +38,9 @@ const noRawHtml =
   "Raw-HTML rendering is banned: filenames, diffs and flags must render as escaped text nodes, never as parsed HTML.";
 
 // Every catalog UI bundle's tsconfig, for the boundaries block's TypeScript resolver below. The list
-// comes from extensions/catalog.json, so an extension that gains a UI is classified without an edit
-// here; an entry that declares no `uiPath` contributes nothing.
-const uiTsconfigProjects = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, "extensions", "catalog.json"), "utf8"),
-)
-  .extensions.filter((entry) => entry.uiPath)
+// comes from the catalog, so an extension that gains a UI is classified without an edit here.
+const uiTsconfigProjects = readCatalog(import.meta.dirname)
+  .filter((entry) => entry.uiPath)
   .map((entry) => `${entry.uiPath}/tsconfig.json`);
 
 export default defineConfig(

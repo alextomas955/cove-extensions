@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { readJson } from "./repo-files.mjs";
+import { readCatalog, readJson } from "./repo-files.mjs";
 
 // import.meta.dirname, never a filesystem path read off a module URL's path component: on Windows
 // that yields a leading-slash form which resolves to a doubled drive prefix.
@@ -52,8 +52,6 @@ const ABSOLUTE_PATH_MARKERS = [
 const PATH_ESCAPE_PREFIX = new RegExp("^([A-Za-z]:|[/" + BACKSLASH + BACKSLASH + "])");
 const PATH_SEPARATORS = new RegExp("[/" + BACKSLASH + BACKSLASH + "]");
 
-const MANIFEST_BY_CONVENTION = "extension.json";
-
 // The only names the repository root may supply: files a repository carries once at its root by
 // convention, so the package's copy and the repository's are the same document. Any other name
 // belongs to an extension. Keep this list generic, or the packer stops being catalog-driven.
@@ -76,22 +74,15 @@ const REPO_ROOT_FALLBACK_NAMES = new Set([
 // claim.
 const MANIFEST_FILE_FIELDS = ["entryDll", "jsBundle", "cssBundle"];
 
-function resolveEntry(catalog, idOrName) {
-  return catalog.extensions.find((entry) => entry.id === idOrName || entry.name === idOrName);
-}
-
-function entryManifestPath(absoluteRoot, entry) {
-  return entry.manifestPath
-    ? path.join(absoluteRoot, entry.manifestPath)
-    : path.join(absoluteRoot, entry.path, MANIFEST_BY_CONVENTION);
+function resolveEntry(entries, idOrName) {
+  return entries.find((entry) => entry.id === idOrName || entry.name === idOrName);
 }
 
 /** The manifest file `assemblePackage` would ship for `idOrName`, or null when no entry matches. */
 export function resolveEntryManifestPath(root, idOrName) {
   const absoluteRoot = path.resolve(root);
-  const catalog = readJson(path.join(absoluteRoot, "extensions", "catalog.json"));
-  const entry = resolveEntry(catalog, idOrName);
-  return entry ? entryManifestPath(absoluteRoot, entry) : null;
+  const entry = resolveEntry(readCatalog(absoluteRoot), idOrName);
+  return entry ? path.join(absoluteRoot, entry.manifestPath) : null;
 }
 
 function checkArtifactName(name, failures) {
@@ -194,8 +185,7 @@ export function assemblePackage({ root, publishDir, packageDir, idOrName, versio
   const absolutePublishDir = path.resolve(publishDir);
   const absolutePackageDir = path.resolve(packageDir);
 
-  const catalog = readJson(path.join(absoluteRoot, "extensions", "catalog.json"));
-  const entry = resolveEntry(catalog, idOrName);
+  const entry = resolveEntry(readCatalog(absoluteRoot), idOrName);
   if (!entry) {
     failures.push("INVALID: no catalog entry matches id/name: " + idOrName);
     return done();
@@ -224,10 +214,10 @@ export function assemblePackage({ root, publishDir, packageDir, idOrName, versio
     return done();
   }
 
-  // The packaged manifest is sourced from the entry's declared manifestPath, not from the publish
+  // The packaged manifest is sourced from the entry's own source tree, not from the publish
   // output: the manifest the host reads at install time must be the one under source control,
   // stamped with this release.
-  const manifestSource = entryManifestPath(absoluteRoot, entry);
+  const manifestSource = path.join(absoluteRoot, entry.manifestPath);
   const manifestName = path.basename(manifestSource);
   const sourceManifest = readSourceManifest(absoluteRoot, manifestSource, failures);
   if (sourceManifest === null) return done();

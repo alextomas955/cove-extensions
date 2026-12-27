@@ -316,12 +316,11 @@ test("an unrecognised argument is refused with the usage line rather than ignore
 function committedFloors() {
   const catalogPath = path.join(repoRoot, "extensions", "catalog.json");
   const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
-  return catalog.extensions.map((entry) => ({
-    entry,
-    manifestPath: entry.manifestPath,
-    floor: JSON.parse(fs.readFileSync(path.join(repoRoot, entry.manifestPath), "utf8"))
-      .minCoveVersion,
-  }));
+  return catalog.extensions.map((entry) => {
+    const manifestPath = `${entry.path}/src/${entry.name}/extension.json`;
+    const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, manifestPath), "utf8"));
+    return { entry, manifestPath, floor: manifest.minCoveVersion };
+  });
 }
 
 test("the offline modes print exactly what the workflows read off stdout", () => {

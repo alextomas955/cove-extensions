@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { checkRelativePath, readJson } from "../../scripts/repo-files.mjs";
+import { readCatalog } from "../../scripts/repo-files.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..", "..");
@@ -14,25 +14,13 @@ const repoRoot = join(__dirname, "..", "..");
 // This harness's own `tests/` directory is deliberately not a catalog entry. `template.spec.mjs`
 // there resolves extension paths self-relatively, so it addresses a real extension only once it has
 // been copied into one.
-const catalog = readJson(join(repoRoot, "extensions", "catalog.json"));
-const catalogEntries = Array.isArray(catalog.extensions) ? catalog.extensions : [];
-const e2eProjects = catalogEntries
-  .filter((entry) => entry.e2ePath && entry.e2eProject)
-  .map((entry) => {
-    // Validated before the join: an absolute or `..`-bearing value relocates testDir outside the
-    // checkout, where the run collects either specs nobody reviewed or nothing at all - and
-    // collecting nothing still passes the guard below, because the entry itself resolved.
-    const reason = checkRelativePath(`catalog entry ${entry.e2eProject}'s e2ePath`, entry.e2ePath);
-    if (reason) throw new Error(`Refusing to derive a Playwright project: ${reason}`);
-    return { name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") };
-  });
+const e2eProjects = readCatalog(repoRoot)
+  .filter((entry) => entry.e2ePath)
+  .map((entry) => ({ name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") }));
 
-// A runner configured with no projects collects nothing and still exits 0, so a mis-shaped catalog
-// would read as a green E2E tier that inspected nothing.
+// A runner configured with no projects collects nothing and still exits 0.
 if (e2eProjects.length === 0) {
-  throw new Error(
-    `No E2E project resolved: examined ${catalogEntries.length} catalog entries, of which 0 declared both e2ePath and e2eProject.`,
-  );
+  throw new Error("No extension in extensions/catalog.json has an e2e folder.");
 }
 
 export default defineConfig({

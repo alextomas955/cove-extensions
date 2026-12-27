@@ -18,10 +18,7 @@ const renamer = {
   id: "com.example.renamer",
   path: "extensions/Renamer",
   tagPrefix: "renamer/",
-  manifestPath: "extensions/Renamer/extension.json",
-  registryManifestPath: "extensions/Renamer/registry.json",
-  uiPath: "extensions/Renamer/ui",
-  testProjectPath: "extensions/Renamer/Renamer.Tests.csproj",
+  uiPath: "extensions/Renamer/src/Renamer.Ui",
 };
 const other = {
   name: "Other",
@@ -60,10 +57,14 @@ function fixture({
     fs.writeFileSync(path.join(root, relative), JSON.stringify(value));
   };
   write("extensions/catalog.json", { schemaVersion: 1, extensions: [renamer, other] });
-  write(renamer.manifestPath, { id: renamer.id, version: manifestVersion });
+  write("extensions/Renamer/src/Renamer/extension.json", {
+    id: renamer.id,
+    version: manifestVersion,
+  });
+  write("extensions/Other/src/Other/extension.json", { id: other.id });
   fs.writeFileSync(path.join(root, renamer.path, "CHANGELOG.md"), changelog);
   if (registryVersions !== null) {
-    write(renamer.registryManifestPath, {
+    write(`extensions/Renamer/registry/${renamer.id}.json`, {
       versions: registryVersions.map((version) => ({ version })),
     });
   }
@@ -173,7 +174,7 @@ test("a shard count that would drop the browser tests is refused", () => {
   assert.throws(() => shardLegs(legs), /Renamer declares e2eShards 0/);
 });
 
-test("a field list skips entries that do not declare the field and refuses an empty list", () => {
+test("a field list skips entries without the field and refuses an empty list", () => {
   assert.deepEqual(listField([renamer, other], "uiPath"), [renamer.uiPath]);
-  assert.throws(() => listField([other], "uiPath"), /No catalog entry declares uiPath/);
+  assert.throws(() => listField([other], "uiPath"), /No catalog entry has uiPath/);
 });

@@ -8,12 +8,11 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { parseMsBuildProperties, readJson } from "./repo-files.mjs";
+import { parseMsBuildProperties, readCatalog, readJson } from "./repo-files.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
 const DEFAULT_PROPS_PATH = path.join(repoRoot, "Directory.Build.props");
-const DEFAULT_CATALOG_PATH = path.join(repoRoot, "extensions", "catalog.json");
 
 /**
  * Splits `ghcr.io/yourcove/cove-app` into its registry host and repository path.
@@ -224,47 +223,25 @@ export function highestDeclaredFloor(declared) {
 }
 
 /**
- * Reads each catalog entry's declared floor, reaching it through that entry's own manifest.
+ * Reads the floor each catalog entry's manifest declares.
  *
- * `minCoveVersion` is not a catalog field - it lives in the manifest the catalog's `manifestPath`
- * points at.
- *
- * `select` narrows which entries are read at all, not which results come back: a manifest that is
- * absent or declares no floor throws, so an entry a caller does not care about could otherwise fail
- * that caller. Omitted, every entry is read.
+ * `select` narrows which entries are read, so an entry a caller does not care about cannot fail that
+ * caller by declaring no floor.
  *
  * @param {(entry: object) => boolean} [select]
- * @param {string} [catalogPath]
  */
-export function readExtensionFloors(select, catalogPath = DEFAULT_CATALOG_PATH) {
-  if (!fs.existsSync(catalogPath)) {
-    throw new Error(`${catalogPath} does not exist, so no extension floor can be read.`);
-  }
-  const catalog = readJson(catalogPath);
-  const entries = Array.isArray(catalog.extensions) ? catalog.extensions : [];
-  if (entries.length === 0) {
-    throw new Error(`${catalogPath} declares no extensions, so there is no floor to resolve.`);
-  }
-
-  const catalogDir = path.dirname(catalogPath);
-  const selected = select ? entries.filter(select) : entries;
-  return selected.map((entry) => {
-    const manifestPath = entry.manifestPath ?? path.posix.join(entry.path ?? "", "extension.json");
-    const absolute = path.resolve(catalogDir, "..", manifestPath);
-    if (!fs.existsSync(absolute)) {
-      throw new Error(
-        `${catalogPath} entry '${entry.id ?? entry.name}' points at manifest '${manifestPath}', which does not exist at ${absolute}.`,
-      );
-    }
-    const manifest = readJson(absolute);
-    const floor = manifest.minCoveVersion ?? "";
-    if (floor === "") {
-      throw new Error(
-        `${manifestPath} declares no minCoveVersion, so the floor leg for '${entry.id ?? entry.name}' has no version to resolve against.`,
-      );
-    }
-    return { entry, floor, manifestPath };
-  });
+export function readExtensionFloors(select = () => true) {
+  return readCatalog(repoRoot)
+    .filter(select)
+    .map((entry) => {
+      const floor = readJson(path.join(repoRoot, entry.manifestPath)).minCoveVersion;
+      if (!floor) {
+        throw new Error(
+          `${entry.manifestPath} declares no minCoveVersion, so the floor leg for '${entry.id}' has no version to resolve against.`,
+        );
+      }
+      return { entry, floor };
+    });
 }
 
 // ---- Registry reads. ----
@@ -336,10 +313,10 @@ function resolveTags({ report }) {
   const lines = [`${source} lists ${tags.length} tag(s)`];
   const include = [];
 
-  for (const { entry, floor, manifestPath } of floors) {
+  for (const { entry, floor } of floors) {
     const resolved = resolveCoveLegs({ floor, tags, source });
     lines.push(
-      `${entry.name}: floor ${floor} (from ${manifestPath}); of ${resolved.examined.tags} tag(s) ${resolved.examined.parsed} parse as strict semver (${resolved.examined.ga} GA, ${resolved.examined.prerelease} pre-release)`,
+      `${entry.name}: floor ${floor} (from ${entry.manifestPath}); of ${resolved.examined.tags} tag(s) ${resolved.examined.parsed} parse as strict semver (${resolved.examined.ga} GA, ${resolved.examined.prerelease} pre-release)`,
     );
     for (const leg of resolved.legs) {
       const merged = leg.role.split("+");
@@ -368,8 +345,8 @@ function resolveTags({ report }) {
  */
 function floorLegs() {
   const include = [];
-  for (const { entry, floor, manifestPath } of readExtensionFloors()) {
-    console.error(`floor leg: ${entry.name} ${floor} (from ${manifestPath})`);
+  for (const { entry, floor } of readExtensionFloors()) {
+    console.error(`floor leg: ${entry.name} ${floor} (from ${entry.manifestPath})`);
     include.push({ extension: entry, cove: { tag: floor, role: "floor", advisory: false } });
   }
   process.stdout.write(`${JSON.stringify({ include })}\n`);
@@ -383,8 +360,8 @@ function floorLegs() {
 function coveRef() {
   const declared = readExtensionFloors();
   const highest = highestDeclaredFloor(declared);
-  for (const { entry, floor, manifestPath } of declared) {
-    console.error(`${entry.name} declares floor ${floor} (from ${manifestPath})`);
+  for (const { entry, floor } of declared) {
+    console.error(`${entry.name} declares floor ${floor} (from ${entry.manifestPath})`);
   }
   const distinct = new Set(declared.map((d) => d.floor));
   if (distinct.size > 1) {

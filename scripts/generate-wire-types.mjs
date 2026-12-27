@@ -1,7 +1,7 @@
 // Generates each catalog entry's UI wire types from the OpenAPI document its backend emits.
 //
-// Catalog-driven with no extension named here: an entry declaring a uiPath is generated from, one
-// without is not. The document sits at a fixed place inside the extension, so only the extension's
+// Catalog-driven with no extension named here: an entry with a UI is generated from, one without is
+// not. The document sits at a fixed place inside the extension, so only the extension's
 // own directory has to be declared.
 //
 // The output is gitignored - it is a deterministic function of a committed document - which makes
@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { readJson } from "./repo-files.mjs";
+import { readCatalog } from "./repo-files.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
 
@@ -78,7 +78,7 @@ async function generateWithHeyApi({ documentPath, outputPath, plugins }) {
 }
 
 /**
- * Generates the wire types for every catalog entry that declares a UI.
+ * Generates the wire types for every catalog entry that has a UI.
  *
  * @param {object} opts
  * @param {string} [opts.root] - the repo root holding `extensions/catalog.json`.
@@ -99,8 +99,7 @@ export async function generateWireTypes({
   const generated = [];
 
   const absoluteRoot = path.resolve(root);
-  const catalog = readJson(path.join(absoluteRoot, "extensions", "catalog.json"));
-  const all = Array.isArray(catalog.extensions) ? catalog.extensions : [];
+  const all = readCatalog(absoluteRoot);
 
   const selected =
     extension == null
@@ -112,9 +111,9 @@ export async function generateWireTypes({
     return { ok: false, failures, generated, examined: 0 };
   }
 
-  const declaring = selected.filter((entry) => entry.uiPath);
+  const withUi = selected.filter((entry) => entry.uiPath);
 
-  for (const entry of declaring) {
+  for (const entry of withUi) {
     const documentPath = path.join(absoluteRoot, entry.path, DOCUMENT_SUBPATH);
     const outputPath = path.join(absoluteRoot, entry.uiPath, OUTPUT_SUBPATH);
 
@@ -122,7 +121,7 @@ export async function generateWireTypes({
     // module, so a run that generated nothing leaves the next step failing with no cause attached.
     if (!fs.existsSync(documentPath)) {
       failures.push(
-        `MISSING: ${entry.id} declares a uiPath, so ${entry.path}/${DOCUMENT_SUBPATH} must exist; it does not.`,
+        `MISSING: ${entry.id} has a UI, so ${entry.path}/${DOCUMENT_SUBPATH} must exist; it does not.`,
       );
       continue;
     }
@@ -131,7 +130,7 @@ export async function generateWireTypes({
     const clientConfigPath = path.join(absoluteRoot, entry.uiPath, CLIENT_CONFIG_SUBPATH);
     if (!fs.existsSync(clientConfigPath)) {
       failures.push(
-        `MISSING: ${entry.id} declares a uiPath, so ${entry.uiPath}/${CLIENT_CONFIG_SUBPATH} must exist; it does not. Without it the generated client calls fetch directly and every request answers 401.`,
+        `MISSING: ${entry.id} has a UI, so ${entry.uiPath}/${CLIENT_CONFIG_SUBPATH} must exist; it does not. Without it the generated client calls fetch directly and every request answers 401.`,
       );
       continue;
     }
@@ -152,9 +151,9 @@ export async function generateWireTypes({
   // otherwise reads like a run that generated everything asked of it.
   log(
     `Examined ${selected.length} catalog entr${selected.length === 1 ? "y" : "ies"}; ` +
-      (declaring.length === 0
-        ? "no entry declares a uiPath, so nothing was generated."
-        : `generated from ${generated.length} of ${declaring.length} declared wire document(s).`),
+      (withUi.length === 0
+        ? "no entry has a UI, so nothing was generated."
+        : `generated from ${generated.length} of ${withUi.length} declared wire document(s).`),
   );
   for (const item of generated) {
     log(`  ${item.id}: ${path.relative(absoluteRoot, item.outputPath)}`);

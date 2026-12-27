@@ -18,20 +18,16 @@ const UI_PATH = EXT_PATH + "/src/" + NAME + ".Ui";
 const DOC_PATH = EXT_PATH + "/wire/openapi.json"; // derived, never declared in the catalog
 
 function fixtureRoot({
-  entry = {},
+  manifest = { jsBundle: "index.mjs" },
   writeDocument = true,
   paths = {},
   writeClientConfig = true,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "generate-wire-types-"));
-  const catalogEntry = {
-    name: NAME,
-    id: ID,
-    path: EXT_PATH,
-    uiPath: UI_PATH,
-    ...entry,
-  };
-  fs.mkdirSync(path.join(root, "extensions"), { recursive: true });
+  const catalogEntry = { name: NAME, id: ID, path: EXT_PATH, tagPrefix: "fixture/" };
+  const manifestDir = path.join(root, EXT_PATH, "src", NAME);
+  fs.mkdirSync(manifestDir, { recursive: true });
+  fs.writeFileSync(path.join(manifestDir, "extension.json"), JSON.stringify(manifest));
   fs.writeFileSync(
     path.join(root, "extensions", "catalog.json"),
     JSON.stringify({ schemaVersion: 1, extensions: [catalogEntry] }, null, 2),
@@ -67,7 +63,7 @@ function silent() {
   return { lines, log: (line) => lines.push(line) };
 }
 
-test("a declaring entry is generated from, with the document as input and the UI's wire module as output", async () => {
+test("an entry with a UI is generated from, with the document as input and the UI's wire module as output", async () => {
   const root = fixtureRoot();
   try {
     const { calls, generate } = recordingGenerate();
@@ -107,8 +103,8 @@ test("a declaring entry is generated from, with the document as input and the UI
   }
 });
 
-test("a catalog whose entries declare no uiPath says so rather than exiting quietly", async () => {
-  const root = fixtureRoot({ entry: { uiPath: undefined } });
+test("a catalog whose entries have no UI says so rather than exiting quietly", async () => {
+  const root = fixtureRoot({ manifest: {} });
   try {
     const { calls, generate } = recordingGenerate();
     const { lines, log } = silent();
@@ -117,7 +113,7 @@ test("a catalog whose entries declare no uiPath says so rather than exiting quie
 
     assert.equal(result.ok, true);
     assert.equal(calls.length, 0);
-    assert.match(lines.join("\n"), /no entry declares a uiPath/);
+    assert.match(lines.join("\n"), /no entry has a UI/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

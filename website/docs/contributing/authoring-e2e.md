@@ -68,24 +68,16 @@ export { expect };
 `../lib/...` to `@cove-extensions/e2e` when you copy it out of the harness), or import your own
 `../lib/<yourext>-fixtures.mjs` for the pre-wired `test`.
 
-## Step 2 - Register the suite in the catalog
+## Step 2 - Link the suite into the workspace
 
-Add `e2ePath` and `e2eProject` to your extension's entry in
-[`extensions/catalog.json`](https://github.com/alextomas955/cove-extensions/blob/main/extensions/catalog.json):
-
-```json
-"e2ePath": "extensions/YourExt/e2e",
-"e2eProject": "<yourext>"
-```
-
-Those two fields are the whole registration.
+An extension in
+[`extensions/catalog.json`](https://github.com/alextomas955/cove-extensions/blob/main/extensions/catalog.json)
+needs no registration.
 [`tests/e2e/playwright.config.mjs`](https://github.com/alextomas955/cove-extensions/blob/main/tests/e2e/playwright.config.mjs)
-derives its `projects` from the catalog - one project per entry declaring both fields, named
-`e2eProject` with `testDir` at `<e2ePath>/tests` - so there is no Playwright config to edit, and CI
-reads the same two fields to decide which `--project` to run. An entry declaring only one of them
-gets no project at all.
+makes one Playwright project for each extension that has an `e2e` folder. The project's name is the
+entry's `tagPrefix` without the slash, and it runs the specs in `e2e/tests`. CI uses the same name.
 
-Then run `npm install` **at the repo root** once. The root `package.json`'s `extensions/*/e2e`
+Run `npm install` **at the repo root** once. The root `package.json`'s `extensions/*/e2e`
 workspace glob picks up the new `e2e` folder automatically - no root-config edit is needed, and the
 harness is symlinked into `node_modules` so `@cove-extensions/e2e` resolves by name.
 
@@ -98,11 +90,11 @@ npm test -- --project=<yourext>
 
 `npm test` builds what it installs: a `pretest` hook runs
 [`scripts/publish-extensions.mjs`](https://github.com/alextomas955/cove-extensions/blob/main/scripts/publish-extensions.mjs),
-which publishes every extension whose catalog entry declares an e2e suite. Running `npx playwright
+which publishes every extension that has an `e2e` folder. Running `npx playwright
 test` directly skips that hook, so the suite installs whatever publish output is already on disk.
 
-CI's `e2e` job in `.github/workflows/ci.yml` runs the same harness for every catalog entry that declares
-`e2ePath` and `e2eProject`. It installs the output of the build job, so it runs Playwright directly.
+CI's `e2e` job in `.github/workflows/ci.yml` runs the same harness for every extension that has an
+`e2e` folder. It installs the output of the build job, so it runs Playwright directly.
 
 - A pull request and a push to `main` run the whole suite against the `minCoveVersion` that the
   extension declares.

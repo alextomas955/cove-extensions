@@ -11,4 +11,4 @@ The repo-root `CLAUDE.md` rules apply here. This file adds only what the code do
   `UnmatchedVideos.cs` against each new Cove version.
 - `IIdentifyService` and `IGenerateService` check no permission, and both take an empty id list as the
   whole library.
-- There is no UI bundle, so the catalog entry has no `uiPath`.
+- There is no UI bundle, so `extension.json` declares no `jsBundle`.

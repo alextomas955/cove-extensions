@@ -43,8 +43,8 @@ says why, and each extension's `README.md` has its own test commands.
 2. `src/<Name>/extension.json`: set `id`, `name`, `version`, `minCoveVersion`, `url`, `categories` and
    `entryDll`. `entryDll` must equal the built assembly name. Add `jsBundle` if it has a UI.
 3. `CoveExtensions.slnx`: add the extension project and its test project.
-4. `extensions/catalog.json`: add an entry. The other entries show the fields, and
-   `scripts/validate-extension-repo.mjs` enforces them.
+4. `extensions/catalog.json`: add an entry. The other entries show the fields. Every other path follows
+   from the name and the id, so keep the layout you copied.
 5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
    `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
 6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script.
