@@ -1,6 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Core.Events;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,7 @@ public sealed partial class Renamer : FullExtensionBase
 
     // Assigned in InitializeAsync, not the constructor, hence nullable. The guarded accessors below
     // throw rather than hand out a null seam.
-    private IServiceScopeFactory? _scopeFactory;
+    private IExtensionServiceScopeFactory? _scopeFactory;
     private IEventBus? _eventBus;
     private CoveConfiguration? _coveConfig;
 
@@ -31,9 +32,9 @@ public sealed partial class Renamer : FullExtensionBase
     // never blocks a rename. The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
 
-    private IServiceScopeFactory ScopeFactory =>
+    private IExtensionServiceScopeFactory ScopeFactory =>
         _scopeFactory ?? throw new InvalidOperationException(
-            "Renamer extension used before InitializeAsync ran (IServiceScopeFactory not captured).");
+            "Renamer extension used before InitializeAsync ran (IExtensionServiceScopeFactory not captured).");
 
     private IEventBus EventBus =>
         _eventBus ?? throw new InvalidOperationException(
@@ -46,7 +47,7 @@ public sealed partial class Renamer : FullExtensionBase
     {
         // GetRequiredService so a missing host registration fails at load, not as a
         // NullReferenceException at first use.
-        _scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
+        _scopeFactory = services.GetRequiredService<IExtensionServiceScopeFactory>();
         _eventBus = services.GetRequiredService<IEventBus>();
         // Logging is optional; a rename must still run without it.
         _log = services.GetService<ILogger<Renamer>>() ?? _log;
@@ -145,10 +146,9 @@ public sealed partial class Renamer : FullExtensionBase
         var legacy = OptionsMigration.Scan(stored);
         if (legacy.Any)
         {
-            await using var scope = ScopeFactory.CreateAsyncScope();
-            var resolved = await RunAsSystem.RunAsSystemAsync(scope.ServiceProvider, async () =>
+            var resolved = await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, async services =>
             {
-                var port = new CoveRenamerDataPort(scope.ServiceProvider.GetRequiredService<DbContext>());
+                var port = new CoveRenamerDataPort(services.GetRequiredService<DbContext>());
                 var tags = await port.ResolveNamesAsync(RenamerEntityKind.Tag, legacy.Tags, ct);
                 var performers = await port.ResolveNamesAsync(RenamerEntityKind.Performer, legacy.Performers, ct);
                 return (tags, performers);
@@ -235,15 +235,10 @@ public sealed partial class Renamer : FullExtensionBase
     {
         try
         {
-            await using var scope = ScopeFactory.CreateAsyncScope();
-
             // An unelevated read returns zero rows with no error, which is the failure this check
             // exists to catch.
-            await RunAsSystem.RunAsSystemAsync(scope.ServiceProvider, () =>
-            {
-                var db = scope.ServiceProvider.GetRequiredService<DbContext>();
-                return db.Set<RevertBatchEntity>().AsNoTracking().AnyAsync(ct);
-            });
+            await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, services =>
+                services.GetRequiredService<DbContext>().Set<RevertBatchEntity>().AsNoTracking().AnyAsync(ct));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

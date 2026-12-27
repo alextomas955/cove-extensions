@@ -45,6 +45,7 @@ internal static class ExtensionHarness
                 .AddSingleton(db)
                 .AddSingleton(bus)
                 .AddLibraryPaths(libraryPaths)
+                .AddExtensionScopes()
                 .BuildServiceProvider(),
             options);
 
@@ -62,7 +63,8 @@ internal static class ExtensionHarness
         var services = new ServiceCollection()
             .AddScoped(_ => newContext())
             .AddSingleton(bus ?? new CapturingEventBus())
-            .AddLibraryPaths(libraryPaths ?? []);
+            .AddLibraryPaths(libraryPaths ?? [])
+            .AddExtensionScopes();
         if (authorization is not null)
         {
             services.AddSingleton(authorization);

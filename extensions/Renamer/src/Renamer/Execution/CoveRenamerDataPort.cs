@@ -21,8 +21,7 @@ namespace Renamer.Execution;
 // with it ComputeFilePaths, still runs because the runtime instance is the real CoveContext.
 //
 // One instance wraps one scope's context, and a DbContext is not thread-safe. In production the
-// executor opens a scope per run with IServiceScopeFactory.CreateAsyncScope and constructs this over
-// that scoped context.
+// caller opens a scope per run and constructs this over that scoped context.
 public class CoveRenamerDataPort : IRenamerDataPort
 {
     private readonly DbContext _db;

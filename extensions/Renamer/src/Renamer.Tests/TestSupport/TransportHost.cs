@@ -65,6 +65,7 @@ public sealed class TransportHost : IAsyncDisposable
         builder.Services.AddSingleton<IJobService>(jobs);
         builder.Services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
         builder.Services.AddSingleton<IEventBus>(new CapturingEventBus());
+        builder.Services.AddExtensionScopes();
         builder.Services.AddRouting();
 
         var ext = RenamerFixture.Create();

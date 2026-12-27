@@ -72,6 +72,7 @@ public sealed class AutoRenamerFailureContainmentTests
 
         var log = new CapturingLogger<Renamer>();
         var services = new ServiceCollection()
+            .AddExtensionScopes()
             .AddSingleton(db)
             .AddSingleton<IEventBus>(new CapturingEventBus())
             .AddSingleton<ILogger<Renamer>>(log);

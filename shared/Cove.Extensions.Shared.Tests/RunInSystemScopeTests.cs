@@ -14,6 +14,7 @@ public sealed class RunInSystemScopeTests
         new ServiceCollection()
             .AddSingleton(accessor)
             .AddScoped<ScopedMarker>()
+            .AddExtensionScopes()
             .BuildServiceProvider();
 
     private sealed class ScopedMarker : IDisposable
@@ -21,13 +22,6 @@ public sealed class RunInSystemScopeTests
         public bool Disposed { get; private set; }
 
         public void Dispose() => Disposed = true;
-    }
-
-    private sealed class HostScopes(IServiceScopeFactory scopes) : IExtensionServiceScopeFactory
-    {
-        public IServiceScope CreateScope() => scopes.CreateScope();
-
-        public AsyncServiceScope CreateAsyncScope() => scopes.CreateAsyncScope();
     }
 
     [Fact]
@@ -41,7 +35,7 @@ public sealed class RunInSystemScopeTests
         IServiceProvider? handed = null;
 
         int returned = await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 seenInside = accessor.Current?.Kind;
@@ -68,7 +62,7 @@ public sealed class RunInSystemScopeTests
 
         PrincipalKind? seenInside = null;
         await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 seenInside = accessor.Current?.Kind;
@@ -87,7 +81,7 @@ public sealed class RunInSystemScopeTests
 
         ScopedMarker? resolved = null;
         await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 resolved = services.GetRequiredService<ScopedMarker>();
@@ -111,7 +105,7 @@ public sealed class RunInSystemScopeTests
         ScopedMarker? resolved = null;
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
             () => RunAsSystem.RunInSystemScopeAsync(
-                provider.GetRequiredService<IServiceScopeFactory>(),
+                provider.GetRequiredService<IExtensionServiceScopeFactory>(),
                 services =>
                 {
                     resolved = services.GetRequiredService<ScopedMarker>();
@@ -122,46 +116,5 @@ public sealed class RunInSystemScopeTests
         Assert.Same(caller, accessor.Current);
         Assert.NotNull(resolved);
         Assert.True(resolved!.Disposed);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TheHostsOwnFactory_GivesAnElevatedScopeThatEndsWithTheBody(bool returnsAValue)
-    {
-        var accessor = FakePrincipalAccessor.WithPermissions();
-        var caller = accessor.Current;
-        await using var provider = ProviderWith(accessor);
-        var scopes = new HostScopes(provider.GetRequiredService<IServiceScopeFactory>());
-
-        PrincipalKind? seenInside = null;
-        ScopedMarker? resolved = null;
-        if (returnsAValue)
-        {
-            Assert.Equal(5, await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
-            {
-                Look(services);
-                return Task.FromResult(5);
-            }));
-        }
-        else
-        {
-            await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
-            {
-                Look(services);
-                return Task.CompletedTask;
-            });
-        }
-
-        Assert.Equal(PrincipalKind.System, seenInside);
-        Assert.Same(caller, accessor.Current);
-        Assert.True(resolved!.Disposed);
-
-        void Look(IServiceProvider services)
-        {
-            seenInside = accessor.Current?.Kind;
-            resolved = services.GetRequiredService<ScopedMarker>();
-            Assert.False(resolved.Disposed);
-        }
     }
 }

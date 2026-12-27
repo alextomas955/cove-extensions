@@ -58,6 +58,7 @@ internal sealed class LibraryDatabase : IAsyncDisposable
     public ServiceProvider BuildProvider(params string[] libraryPaths)
     {
         var services = new ServiceCollection();
+        services.AddExtensionScopes();
         services.AddSingleton<ICurrentPrincipalAccessor>(Principals);
         services.AddSingleton<IAuthorizationService>(Authorization);
         services.AddScoped<DbContext>(_ => NewContext());

@@ -25,6 +25,7 @@ internal sealed class JournalOnlyDatabase : IAsyncDisposable
     public ServiceProvider BuildProvider(ILogger<Renamer>? log = null)
     {
         var services = new ServiceCollection();
+        services.AddExtensionScopes();
         services.AddScoped<DbContext>(_ => CoveContextFactory.NewContextBeside(_db));
         services.AddSingleton<IEventBus>(new CapturingEventBus());
         if (log is not null)
