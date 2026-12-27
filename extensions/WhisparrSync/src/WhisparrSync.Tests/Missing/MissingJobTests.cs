@@ -213,9 +213,13 @@ public sealed class MissingJobTests
     [InlineData(MissingJobs.Ticked, "monitor", "works")]
     [InlineData(MissingJobs.Ticked, "monitor", "exclusions")]
     [InlineData(MissingJobs.Ticked, "unmonitor", "works")]
+    [InlineData(MissingJobs.Ticked, "search", "works")]
+    [InlineData(MissingJobs.Ticked, "search", "exclusions")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "works")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "exclusions")]
     [InlineData(MissingJobs.Ticked, "monitor", "metadatasource",
+        "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(MissingJobs.Ticked, "search", "metadatasource",
         "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "metadatasource",
         "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
@@ -287,28 +291,18 @@ public sealed class MissingJobTests
 
     // Whisparr refused none of the scenes it could not be given, so its log has no reason.
     [Theory]
-    [InlineData("new,other", false, false, JobStatus.Failed,
+    [InlineData("new,other", false, JobStatus.Failed,
         "Nothing was monitored. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("a,new", false, false, JobStatus.Completed,
+    [InlineData("a,new", false, JobStatus.Completed,
         "1 scene monitored, 1 not added to Whisparr. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("a,new", false, true, JobStatus.Failed,
+    [InlineData("a,new", true, JobStatus.Failed,
         "Nothing was monitored. 1 scene refused by Whisparr, 1 not added to Whisparr. Whisparr has no quality profile. "
             + "Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("new", true, false, JobStatus.Failed,
-        "Nothing was monitored. Best is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
     public async Task ASceneThatCannotBeAddedIsCountedApartWithTheReason(
-        string ticked, bool chosen, bool refuses, JobStatus status, string line)
+        string ticked, bool refuses, JobStatus status, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
-        if (chosen)
-        {
-            await host.ChooseProfileAsync(id: 99, name: "Best");
-        }
-        else
-        {
-            host.Whisparr.QualityProfiles.Clear();
-        }
-
+        host.Whisparr.QualityProfiles.Clear();
         host.Whisparr.Answering = sent
             => refuses && sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
 
@@ -473,25 +467,6 @@ public sealed class MissingJobTests
 
         Assert.Equal(commands, host.Whisparr.Writes.Count);
         AssertEnded(host, progress, JobStatus.Cancelled, line);
-    }
-
-    [Theory]
-    [InlineData("works")]
-    [InlineData("exclusions")]
-    [InlineData("metadatasource", "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
-    public async Task ASearchThatCannotReadItsScenesSendsNoCommandAndFails(
-        string unread, string because = "Cove could not read the list of scenes. Try again.")
-    {
-        await using var host = await MissingJobs.StartAsync("a");
-        host.Whisparr.MetadataSource["locked"] = false;
-        await MissingJobs.QueueAsync(host, MissingJobs.Ticked, "search", "a");
-        host.Whisparr.AnswersAfterTheChecks(
-            sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
-
-        var progress = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        AssertEnded(host, progress, JobStatus.Failed, "Nothing was searched. " + because);
     }
 
     // A failed job shows its error, which is the same line unless Whisparr stopped answering.

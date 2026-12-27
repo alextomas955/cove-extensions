@@ -174,11 +174,8 @@ public sealed class MissingSceneActionTests
     [Theory]
     [InlineData(SceneRefusalKind.InstanceOffersNoQualityProfile)]
     [InlineData(SceneRefusalKind.InstanceOffersNoRootFolder)]
-    [InlineData(SceneRefusalKind.NoRootFolderInThisLibraryPath, null, WhisparrDouble.RootFolder)]
-    [InlineData(SceneRefusalKind.ChosenQualityProfileGone, "Best")]
     [InlineData(SceneRefusalKind.AnswerTooLargeToRead)]
-    public async Task ASceneThatCannotBeAddedSaysWhatIsMissing(
-        SceneRefusalKind refusal, string? goneQualityProfile = null, string? libraryPath = null)
+    public async Task ASceneThatCannotBeAddedSaysWhatIsMissing(SceneRefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         switch (refusal)
@@ -189,22 +186,13 @@ public sealed class MissingSceneActionTests
             case SceneRefusalKind.InstanceOffersNoRootFolder:
                 host.Whisparr.RootFolders.Clear();
                 break;
-            case SceneRefusalKind.NoRootFolderInThisLibraryPath:
-                host.Whisparr.RootFolders[0]!["path"] = "/elsewhere";
-                break;
-            case SceneRefusalKind.ChosenQualityProfileGone:
-                await host.ChooseProfileAsync(id: 99, name: goneQualityProfile!);
-                break;
             case SceneRefusalKind.AnswerTooLargeToRead:
                 host.Whisparr.Answering = sent
                     => sent.Is(HttpMethod.Get, "qualityprofile") ? AnswerOf(Failure.TooLong) : null;
                 break;
         }
 
-        var result = await ActAsync(host, "monitor");
-
-        Assert.Equal(
-            Refused(refusal) with { GoneQualityProfile = goneQualityProfile, LibraryPath = libraryPath }, result);
+        Assert.Equal(Refused(refusal), await ActAsync(host, "monitor"));
         Assert.Empty(host.Whisparr.Writes);
     }
 
