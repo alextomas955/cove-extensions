@@ -4,13 +4,13 @@ using Cove.Sdk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Execution;
 using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 
 using CoveConfiguration = Cove.Core.Interfaces.CoveConfiguration;
+using IJobService = Cove.Core.Interfaces.IJobService;
 
 namespace Renamer;
 
@@ -20,16 +20,11 @@ public sealed partial class Renamer : FullExtensionBase
     // IManifestAware.ApplyManifest before reading any of them. The host reads each value straight off
     // the property, so an override declared here overrides the manifest silently.
 
-    // Assigned in InitializeAsync, not the constructor, hence nullable. The guarded accessors below
-    // throw rather than hand out a null seam.
-    private IExtensionServiceScopeFactory? _scopeFactory;
-    private AutoRenamer? _autoRenamer;
-    private CoveConfiguration? _coveConfig;
+    // Keys that only older versions wrote. The first held one scan row per file, and the other two held
+    // the undo journal before it had its own tables.
+    private static readonly string[] ObsoleteStoreKeys = ["last-scan-result", "revertlog", "journal-schema"];
 
-    // Defaults to a no-op logger and is replaced in InitializeAsync when the host supplies one, so
-    // the source-generated [LoggerMessage] methods never dereference null and a missing host logger
-    // never blocks a rename. The generator binds to this field by its ILogger type.
-    private ILogger _log = NullLogger.Instance;
+    private AutoRenamer? _autoRenamer;
 
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
@@ -40,6 +35,11 @@ public sealed partial class Renamer : FullExtensionBase
         services.AddSingleton(services => new OptionsStore(
             Store, services.GetRequiredService<ILogger<OptionsStore>>()));
         services.AddSingleton(_ => new RunSummaryStore(Store));
+        services.AddScoped(services => new StoredOptionsConversion(
+            Store,
+            services.GetRequiredService<IRenamerDataPort>(),
+            services.GetRequiredService<ILogger<StoredOptionsConversion>>()));
+        services.AddSingleton(services => new JobQueue(services.GetRequiredService<IJobService>(), Id, Name));
 
         // A run outlives the request that starts it, so it opens its own scopes.
         services.AddSingleton<RenameRunner>();
@@ -55,33 +55,23 @@ public sealed partial class Renamer : FullExtensionBase
         services.AddScoped<UndoRun>();
     }
 
-    private IExtensionServiceScopeFactory ScopeFactory =>
-        _scopeFactory ?? throw new InvalidOperationException(
-            "Renamer extension used before InitializeAsync ran (IExtensionServiceScopeFactory not captured).");
-
-    // Cove's configured library paths, the list every destination root is chosen from.
-    private IReadOnlyList<string> LibraryRoots => CoveRenamerDataPort.ReadLibraryRoots(_coveConfig);
-
     public override async Task InitializeAsync(IServiceProvider services, CancellationToken ct = default)
     {
-        // GetRequiredService so a missing host registration fails at load, not as a
-        // NullReferenceException at first use.
-        _scopeFactory = services.GetRequiredService<IExtensionServiceScopeFactory>();
+        var scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
+        var log = services.GetRequiredService<ILogger<Renamer>>();
         _autoRenamer = services.GetRequiredService<AutoRenamer>();
-        // Logging is optional; a rename must still run without it.
-        _log = services.GetService<ILogger<Renamer>>() ?? _log;
-        // Also optional. With no library paths an item carrying a folder template plans as
-        // SkipUnanchored and says so, so the cost is visible.
-        _coveConfig = services.GetService<CoveConfiguration>();
-        if (_coveConfig is null)
+
+        // Optional. With no library paths an item carrying a folder template plans as SkipUnanchored
+        // and says so, so the cost is visible.
+        if (services.GetService<CoveConfiguration>() is null)
         {
-            LogNoCoveConfiguration();
+            LogNoCoveConfiguration(log);
         }
 
         // Stays the first database touch: the host has already had its chance to apply this
         // extension's schema migration on every load path, so by here the journal exists or never
         // will.
-        await AssertJournalIsReachableAsync(ct);
+        await AssertJournalIsReachableAsync(scopes, log, ct);
 
         // Deleted unconditionally and never read. Cove's bulk extension-data read serializes every value
         // an extension owns into one response, so one oversized value fails every settings read this
@@ -98,7 +88,7 @@ public sealed partial class Renamer : FullExtensionBase
         {
             // A load that refuses to complete because the cleanup failed leaves the user worse off
             // than the oversized value does. Cancellation is not a purge failure and propagates.
-            LogObsoleteValuePurgeFailed(ex);
+            LogObsoleteValuePurgeFailed(log, ex);
         }
 
         // A stored blob keyed by tag or performer name does not bind to the current model, and the
@@ -107,140 +97,15 @@ public sealed partial class Renamer : FullExtensionBase
         // above: every path that could fix a failure is behind a panel this extension serves.
         try
         {
-            await MigrateStoredOptionsAsync(ct);
+            await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
+                services.GetRequiredService<StoredOptionsConversion>().RunAsync(ct));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogOptionsMigrationFailed(ex);
+            LogOptionsMigrationFailed(log, ex);
         }
 
         await base.InitializeAsync(services, ct);
-    }
-
-    // Rewrites the stored options blob into the current model's shape exactly once: name-keyed
-    // entity rules become stable ids, typed destination roots become a library path plus a
-    // relative template, a sort naming a member the enum no longer declares becomes the default, and
-    // settings for a kind the enum no longer declares are removed.
-    //
-    // Defers when a name still needing resolution belongs to an entity table holding no rows: that is
-    // a library the extension cannot read yet, and converting against it resolves every name to
-    // nothing and writes the user's whole rule set away. Deferring costs one pass on the next load;
-    // converting early is unrecoverable, because the names are gone from the blob afterwards. The
-    // stamp is written on the no-work path too, so an install with nothing to convert stops
-    // re-scanning its blob every load.
-    private async Task MigrateStoredOptionsAsync(CancellationToken ct)
-    {
-        if (await Store.GetAsync(OptionsMigration.SchemaKey, ct) == OptionsMigration.CurrentSchema)
-        {
-            return;
-        }
-
-        var stored = await Store.GetAsync(OptionsStore.Key, ct);
-        if (string.IsNullOrWhiteSpace(stored))
-        {
-            // An install that never saved options has nothing to convert and nothing to stamp.
-            return;
-        }
-
-        bool rewrote = false;
-
-        var sorts = OptionsMigration.ConvertDroppedSorts(stored);
-        if (sorts.Groups.Count > 0)
-        {
-            stored = sorts.Json;
-            rewrote = true;
-            foreach (string group in sorts.Groups)
-            {
-                LogOptionsSortReset(group);
-            }
-        }
-
-        var withoutDroppedKind = OptionsMigration.RemoveDroppedKind(stored);
-        if (withoutDroppedKind != stored)
-        {
-            stored = withoutDroppedKind;
-            rewrote = true;
-        }
-
-        var legacy = OptionsMigration.Scan(stored);
-        if (legacy.Any)
-        {
-            var resolved = await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, async services =>
-            {
-                var port = new CoveRenamerDataPort(services.GetRequiredService<DbContext>());
-                var tags = await port.ResolveNamesAsync(RenamerEntityKind.Tag, legacy.Tags, ct);
-                var performers = await port.ResolveNamesAsync(RenamerEntityKind.Performer, legacy.Performers, ct);
-                return (tags, performers);
-            });
-
-            if ((legacy.Tags.Count > 0 && !resolved.tags.TableHasRows)
-                || (legacy.Performers.Count > 0 && !resolved.performers.TableHasRows))
-            {
-                LogOptionsMigrationDeferred(legacy.Tags.Count, legacy.Performers.Count);
-                return;
-            }
-
-            var conversion = OptionsMigration.Convert(
-                stored, resolved.tags.Matches, resolved.performers.Matches);
-            stored = conversion.Json;
-            rewrote = true;
-            LogRuleConversion(conversion);
-        }
-
-        var destinations = OptionsMigration.ConvertDestinationsToRoots(stored, LibraryRoots);
-        if (destinations.Deferred)
-        {
-            // Unstamped for the reason the half above defers: a destination can only be placed under
-            // a library path Cove supplies, and an empty list cannot be told from a host that has not
-            // supplied one yet. Converting anyway drops every rule the user has.
-            LogOptionsDestinationMigrationDeferred();
-            return;
-        }
-
-        if (destinations.Changed)
-        {
-            stored = destinations.Json;
-            rewrote = true;
-            LogDestinationConversion(destinations);
-        }
-
-        if (rewrote)
-        {
-            await Store.SetAsync(OptionsStore.Key, stored, ct);
-        }
-
-        await Store.SetAsync(OptionsMigration.SchemaKey, OptionsMigration.CurrentSchema, ct);
-    }
-
-    private void LogRuleConversion(OptionsMigration.Conversion conversion)
-    {
-        foreach (var name in conversion.DroppedNames)
-        {
-            LogOptionsRuleDropped(name);
-        }
-
-        foreach (var collapse in conversion.CaseCollapses)
-        {
-            LogOptionsRuleCaseCollapsed(collapse.Name, collapse.MatchedId, collapse.AlsoMatchedIds.Count);
-        }
-
-        foreach (var discard in conversion.DiscardedDestinations)
-        {
-            LogOptionsDestinationDiscarded(discard.Key, discard.Id, discard.ClaimedBy);
-        }
-    }
-
-    private void LogDestinationConversion(OptionsMigration.DestinationConversion destinations)
-    {
-        foreach (var rule in destinations.Rewritten)
-        {
-            LogOptionsDestinationRewritten(rule.Rule, rule.From, rule.ToRoot, rule.ToTemplate);
-        }
-
-        foreach (var rule in destinations.Dropped)
-        {
-            LogOptionsDestinationDropped(rule.Rule, rule.Stored);
-        }
     }
 
     // Refuses to load when the undo journal cannot be read. The host logs a failed migration, stops
@@ -250,18 +115,19 @@ public sealed partial class Renamer : FullExtensionBase
     //
     // Creates no table: the host owns applying and receipting migrations, and a bootstrap here would
     // write no receipt.
-    private async Task AssertJournalIsReachableAsync(CancellationToken ct)
+    private static async Task AssertJournalIsReachableAsync(
+        IExtensionServiceScopeFactory scopes, ILogger log, CancellationToken ct)
     {
         try
         {
             // An unelevated read returns zero rows with no error, which is the failure this check
             // exists to catch.
-            await RunAsSystem.RunInSystemScopeAsync(ScopeFactory, services =>
+            await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
                 services.GetRequiredService<DbContext>().Set<RevertBatchEntity>().AsNoTracking().AnyAsync(ct));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogJournalUnreachable(ex, RevertJournalSchema.BatchTable);
+            LogJournalUnreachable(log, ex, RevertJournalSchema.BatchTable);
             throw new InvalidOperationException(
                 $"The undo journal table '{RevertJournalSchema.BatchTable}' could not be read, so a rename would "
                     + "move files with no record of where they came from and no way to undo it. The "
@@ -270,25 +136,27 @@ public sealed partial class Renamer : FullExtensionBase
         }
     }
 
-    private OptionsStore StoredOptions => new(Store, _log);
+    [LoggerMessage(
+        EventId = 1053, Level = LogLevel.Warning,
+        Message = "[Renamer] could not delete a value that an older version stored; the settings page may stay unreadable")]
+    private static partial void LogObsoleteValuePurgeFailed(ILogger log, Exception ex);
 
-    // Maps a Cove entity-type string to a RenamerFileKind, case-insensitively. Gallery and unknown
-    // types return false with the kind defaulted. Hand-written, not Enum.Parse: Cove's type strings
-    // do not map one to one onto the enum names.
-    //
-    // The plural spellings are accepted because the host singularizes only two of its own: its
-    // selection-action normalizer rewrites videos and images and passes every other list's entity
-    // type through unchanged, so a bulk action on the texts or audios list arrives here as texts or
-    // audios.
-    internal static bool TryParseKind(string? entityType, out RenamerFileKind kind)
-    {
-        switch (entityType?.ToLowerInvariant())
-        {
-            case "video" or "videos": kind = RenamerFileKind.Video; return true;
-            case "image" or "images": kind = RenamerFileKind.Image; return true;
-            case "audio" or "audios": kind = RenamerFileKind.Audio; return true;
-            case "text" or "texts": kind = RenamerFileKind.Text; return true;
-            default: kind = default; return false;
-        }
-    }
+    // Written before the throw that refuses the load, because the host reports that throw as a
+    // disable with no table named.
+    [LoggerMessage(
+        EventId = 1063, Level = LogLevel.Error,
+        Message = "[Renamer] the undo journal table '{Table}' cannot be read; refusing to load rather than rename unjournalled")]
+    private static partial void LogJournalUnreachable(ILogger log, Exception ex, string table);
+
+    [LoggerMessage(
+        EventId = 1066, Level = LogLevel.Warning,
+        Message = "[Renamer] could not convert the stored options to stable entity ids; the settings page may stay unreadable until the next load retries")]
+    private static partial void LogOptionsMigrationFailed(ILogger log, Exception ex);
+
+    // The library anchor is unavailable for the whole load, so every destination measured from a file's
+    // own library path plans as SkipUnanchored until the host supplies its configuration.
+    [LoggerMessage(
+        EventId = 1074, Level = LogLevel.Warning,
+        Message = "[Renamer] the host supplied no Cove configuration; destinations measured from a file's own library path cannot be resolved")]
+    private static partial void LogNoCoveConfiguration(ILogger log);
 }

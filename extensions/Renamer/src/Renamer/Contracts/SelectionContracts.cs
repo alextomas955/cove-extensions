@@ -1,4 +1,4 @@
-namespace Renamer.Api;
+namespace Renamer.Contracts;
 
 /// <summary>
 /// The body for both the dry-run <c>/preview</c> and the enqueue <c>/renamer</c> endpoints.
@@ -9,3 +9,6 @@ namespace Renamer.Api;
 /// <c>RenamerOptions</c>.
 /// </remarks>
 public sealed record RenamerRequest(string EntityType, int[] EntityIds);
+
+/// <summary>The job id a caller polls after an enqueue route accepts the work.</summary>
+public sealed record JobEnqueued(string JobId);

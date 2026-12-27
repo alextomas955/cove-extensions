@@ -5,7 +5,6 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Jobs;
 using Renamer.Options;

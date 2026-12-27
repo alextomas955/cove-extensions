@@ -12,3 +12,12 @@ namespace Renamer.Contracts;
 public sealed record OrphanedRulesView(
     IReadOnlyList<int> Studios,
     IReadOnlyList<int> Tags);
+
+/// <summary>
+/// Cove's configured library paths, the list every destination root is chosen from.
+/// </summary>
+/// <remarks>
+/// A record, not a bare array, so the panel can tell "the host declares no library path" from a
+/// response it failed to read. The paths are absolute and forward-slash, in configuration order.
+/// </remarks>
+public sealed record LibraryPathsView(IReadOnlyList<string> Paths);

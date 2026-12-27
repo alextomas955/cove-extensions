@@ -35,7 +35,7 @@ Renamer has two halves:
 
 - `RenamerOptions.cs`: the settings and their defaults.
 - `OptionsStore.cs`: loads and saves them as one value in Cove's extension store.
-- `OptionsMigration.cs`: converts settings that an older version saved, once.
+- `StoredOptionsConversion.cs` and `OptionsMigration.cs`: convert settings that an older version saved, once.
 
 The UI reads and writes settings only through `GET` and `PUT /options`. The stored value uses the
 PascalCase names of the C# record, and the endpoint answers in camelCase. `PUT` replaces the whole value.
@@ -67,10 +67,8 @@ only copy of the old rules with blanks.
 - `IRenamerDataPort.cs`: the interface to Cove's data. The planner sees no Cove type.
 - `VolumeClassifier.cs`: decides whether two paths are on the same drive or mount.
 - `BatchPreview.cs`: the totals that the confirmation shows.
-- `ScanAggregator.cs`: counts a dry run of the whole library. It stores totals and no rows.
-- `ScanRowPager.cs`: plans one page of dry-run rows when the UI asks for it.
 
-A page of rows matches the full scan, because a dry run plans each item on its own. The table has no
+A page of dry-run rows matches the full scan, because a dry run plans each item on its own. The table has no
 column sort for the same reason: a sort would have to plan the whole library to answer one page.
 
 A rename plans up to 1,000 items together, and so does the **Rename selected** confirmation. The items
@@ -107,16 +105,21 @@ file, its old path and what moved with it. The current path is not there, becaus
 
 ### API and jobs
 
-`wire/openapi.json` lists every route. The routes are in `Renamer.Api.cs`, and the shapes in
-`Contracts/`. These files do the work:
+`wire/openapi.json` lists every route. The routes are in the `*Endpoints.cs` files of `Api/`, and the
+shapes in `Contracts/`. `Renamer.cs` registers the services and checks the journal at load. These files do
+the work:
 
-| File                 | What it runs                                                                     |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `Renamer.Batch.cs`   | The **Rename selected** job                                                      |
-| `Renamer.Library.cs` | The dry run and the rename of the whole library                                  |
-| `Renamer.Undo.cs`    | Undo                                                                             |
-| `Renamer.Events.cs`  | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save. |
-| `Renamer.Data.cs`    | The journal tables that Cove adds to its database                                |
+| File                       | What it runs                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename             |
+| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                  |
+| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                 |
+| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                        |
+| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                        |
+| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                 |
+| `Execution/UndoRun.cs`     | Undo                                                                             |
+| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save. |
+| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                |
 
 The document cannot show these permission rules:
 
@@ -138,7 +141,7 @@ Not every surface reaches every kind:
 
 | Surface                               | Kinds                     | Where               |
 | ------------------------------------- | ------------------------- | ------------------- |
-| Endpoints and their permission checks | video, image, audio, text | `Renamer.Api.cs`    |
+| Endpoints and their permission checks | video, image, audio, text | `Api/`              |
 | **Rename selected**                   | video, image, text        | `GetUIManifest`     |
 | Auto-rename                           | video, image              | `Renamer.Events.cs` |
 
@@ -194,5 +197,5 @@ Keep these true when you change the code.
 ## Where to start reading
 
 - A rename: `RenamerPlanner.cs`, then `RenamerExecutor.cs`.
-- The live preview: `TemplateEngine.cs`, then `PreviewSampleAsync` in `Renamer.Api.cs`.
+- The live preview: `TemplateEngine.cs`, then `PreviewSampleAsync` in `Api/PreviewEndpoints.cs`.
 - The UI: `settings/RenamePage.tsx`, then `rename-action/renameSelected.ts`.

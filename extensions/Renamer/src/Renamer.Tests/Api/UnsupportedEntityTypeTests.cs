@@ -1,6 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Renamer.Api;
+using Renamer.Contracts;
 using Renamer.Tests.TestSupport;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 

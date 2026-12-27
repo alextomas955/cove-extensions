@@ -25,6 +25,7 @@ public sealed class RenamerOpenApiDocumentTests : ExtensionOpenApiDocumentTests
         services.AddSingleton<ICurrentPrincipalAccessor>(_ => null!);
         services.AddSingleton<IJobService>(_ => null!);
         services.AddSingleton<IAuthorizationService>(_ => null!);
+        services.AddSingleton<IExtensionServiceScopeFactory>(_ => null!);
         services.AddShipped(RenamerFixture.Create());
     }
 }

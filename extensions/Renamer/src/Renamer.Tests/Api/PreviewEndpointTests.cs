@@ -2,7 +2,6 @@ using System.Text.Json;
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
-using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Planner;

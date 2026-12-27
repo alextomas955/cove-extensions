@@ -82,6 +82,78 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.renamer/preview-sample": {
+      "post": {
+        "tags": [
+          "Renamer"
+        ],
+        "summary": "Preview sample names for unsaved settings",
+        "description": "Renders the sample set against settings that have not been saved, which is what the settings page shows as the user types. An empty body, or one naming no settings, previews the defaults rather than what is stored.",
+        "operationId": "RenamerPreviewSample",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewSampleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreviewSampleResult"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.renamer/renamer": {
       "post": {
         "tags": [
@@ -152,43 +224,21 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.renamer/preview-sample": {
+    "/api/extensions/com.alextomas955.renamer/renamer-library": {
       "post": {
         "tags": [
           "Renamer"
         ],
-        "summary": "Preview sample names for unsaved settings",
-        "description": "Renders the sample set against settings that have not been saved, which is what the settings page shows as the user types. An empty body, or one naming no settings, previews the defaults rather than what is stored.",
-        "operationId": "RenamerPreviewSample",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreviewSampleRequest"
-              }
-            }
-          }
-        },
+        "summary": "Rename the whole library",
+        "description": "Enqueues the rename of every entity the caller may write and returns the job to poll.",
+        "operationId": "RenamerRenameLibrary",
         "responses": {
-          "200": {
-            "description": "OK",
+          "202": {
+            "description": "Accepted",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PreviewSampleResult"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                  "$ref": "#/components/schemas/LibraryRenameEnqueued"
                 }
               }
             }
@@ -217,9 +267,66 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.renamer/last-library-rename/{runId}": {
+      "get": {
+        "tags": [
+          "Renamer"
+        ],
+        "summary": "Read a finished library rename's counts",
+        "description": "Only the most recent run's counts are kept, so a run replaced by a later rename answers 404.",
+        "operationId": "RenamerGetLibraryRenameResult",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRenameSummaryView"
+                }
+              }
+            }
           },
-          "415": {
-            "description": "The request declared a content type the route does not accept. Written with no body."
+          "404": {
+            "description": "Not Found"
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
           }
         }
       }
@@ -523,17 +630,17 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.renamer/last-library-rename/{runId}": {
+    "/api/extensions/com.alextomas955.renamer/job-status/{jobId}": {
       "get": {
         "tags": [
           "Renamer"
         ],
-        "summary": "Read a finished library rename's counts",
-        "description": "Only the most recent run's counts are kept, so a run replaced by a later rename answers 404.",
-        "operationId": "RenamerGetLibraryRenameResult",
+        "summary": "Read the status of a job this extension started",
+        "description": "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The extension answers this itself because the host's own job route requires unrestricted read, which a scoped account does not have.",
+        "operationId": "RenamerGetJobStatus",
         "parameters": [
           {
-            "name": "runId",
+            "name": "jobId",
             "in": "path",
             "required": true,
             "schema": {
@@ -547,60 +654,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LibraryRenameSummaryView"
+                  "$ref": "#/components/schemas/RenamerJobStatus"
                 }
               }
             }
           },
           "404": {
             "description": "Not Found"
-          },
-          "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/extensions/com.alextomas955.renamer/renamer-library": {
-      "post": {
-        "tags": [
-          "Renamer"
-        ],
-        "summary": "Rename the whole library",
-        "description": "Enqueues the rename of every entity the caller may write and returns the job to poll.",
-        "operationId": "RenamerRenameLibrary",
-        "responses": {
-          "202": {
-            "description": "Accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LibraryRenameEnqueued"
-                }
-              }
-            }
           },
           "403": {
             "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
@@ -648,66 +708,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/extensions/com.alextomas955.renamer/job-status/{jobId}": {
-      "get": {
-        "tags": [
-          "Renamer"
-        ],
-        "summary": "Read the status of a job this extension started",
-        "description": "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The extension answers this itself because the host's own job route requires unrestricted read, which a scoped account does not have.",
-        "operationId": "RenamerGetJobStatus",
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenamerJobStatus"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
           },
           "403": {
             "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",

@@ -1,5 +1,5 @@
 using Cove.Core.Auth;
-using Renamer.Api;
+using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;

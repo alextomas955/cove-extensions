@@ -157,9 +157,9 @@ const SCAN_ROW_CARRIES: Record<RenamerStatus, boolean> = {
   skipVerifyFailed: false,
   // Execution/RenamerExecutor.cs, after a disk move whose DB save was rolled back
   failed: false,
-  // Renamer.Batch.cs, reported through the run log and never becoming an item result
+  // Jobs/RenameRunner.cs, reported through the run log and never becoming an item result
   skipNoSpace: false,
-  // Renamer.Api.cs drops a disabled kind before the walk, so only a selection meets it
+  // Api/ScanEndpoints.cs drops a disabled kind before the walk, so only a selection meets it
   skipKindOff: false,
 };
 

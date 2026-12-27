@@ -13,6 +13,17 @@ public sealed record ScanStatusCount(RenamerStatus Status, int Count);
 /// </remarks>
 public sealed record ScanKindSummary(RenamerFileKind Kind, IReadOnlyList<ScanStatusCount> StatusCounts);
 
+/// <summary>
+/// Optional body for the whole-library <c>/scan-library</c> dry-run enqueue, carrying the caller's
+/// current and possibly unsaved options.
+/// </summary>
+/// <remarks>
+/// The options travel as a JSON string in the stored blob's spelling, parsed and repaired the way a
+/// saved load is, so a dry run on unsaved edits reads them exactly as a rename would. Null or blank
+/// means scan with the saved options.
+/// </remarks>
+public sealed record ScanLibraryRequest(string? Options);
+
 /// <summary>What <c>POST /scan-library</c> returns: the job to poll and the run to read back.</summary>
 /// <remarks>
 /// <c>RunId</c> is what <c>/last-scan/{runId}</c> takes, so a caller reads its own scan's figures and
@@ -157,12 +168,3 @@ public sealed record ScanRowsRequest(
     int? Take,
     string? Query,
     string? Bucket);
-
-/// <summary>
-/// Cove's configured library paths, the list every destination root is chosen from.
-/// </summary>
-/// <remarks>
-/// A record, not a bare array, so the panel can tell "the host declares no library path" from a
-/// response it failed to read. The paths are absolute and forward-slash, in configuration order.
-/// </remarks>
-public sealed record LibraryPathsView(IReadOnlyList<string> Paths);
