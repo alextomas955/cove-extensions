@@ -26,7 +26,8 @@ public sealed class MonitorPathTests
     public async Task MonitorAddsWhatWhisparrDoesNotHoldAndReadsItBack(
         string kind, string foreignId, MonitorScope? scope)
     {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(
+            held: false, clock: new MovableClock(new DateTimeOffset(2026, 9, 2, 14, 30, 5, TimeSpan.Zero)));
         var offeredFirst = host.Whisparr.HoldsQualityProfile("Offered first");
         host.Whisparr.QualityProfiles.Remove(offeredFirst);
         host.Whisparr.QualityProfiles.Insert(0, offeredFirst);
@@ -65,7 +66,8 @@ public sealed class MonitorPathTests
         Assert.Empty(add["tags"]!.AsArray());
         Assert.True(add["monitored"]!.GetValue<bool>());
         Assert.False(add["searchOnAdd"]!.GetValue<bool>());
-        Assert.Equal(kind == "studio", add.ContainsKey("afterDate"));
+        Assert.Equal(
+            kind == "studio" ? "2026-09-02T14:30:05Z" : null, add["afterDate"]?.GetValue<string>());
 
         // Neither resource has this member, so Whisparr would take no notice of a search turned off in it.
         Assert.False(add.ContainsKey("addOptions"));

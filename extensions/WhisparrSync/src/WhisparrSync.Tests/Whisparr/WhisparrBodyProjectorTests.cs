@@ -165,7 +165,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, unusable, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, unusable)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable, folder: null)));
     }
@@ -174,7 +174,7 @@ public sealed class WhisparrBodyProjectorTests
     [Fact]
     public void ThePerformerAddComposesNoDateGate()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults));
 
         Assert.False(body.ContainsKey("afterDate"));
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
@@ -260,9 +260,9 @@ public sealed class WhisparrBodyProjectorTests
     [
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
-        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults)),
-        ComposedBody.Of(WhisparrBodyProjector.TrackStudio(StudioForeignId, Defaults)),
-        ComposedBody.Of(WhisparrBodyProjector.TrackPerformer(PerformerForeignId, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, scope: null, Defaults, Now)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: true, Defaults)),
     ];
 
     private static void AssertSuppressedWhereTheResourceDeclaresIt(JsonObject body)

@@ -17,6 +17,7 @@ internal sealed class WhisparrTargets(
     WhisparrTransport transport,
     MetadataSourcePort sources,
     SetupReadingHold setup,
+    TimeProvider clock,
     ILogger<WhisparrTargets> log)
 {
     private string? _checkedAddress;
@@ -94,7 +95,7 @@ internal sealed class WhisparrTargets(
         return instance;
     }
 
-    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, log);
+    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, clock, log);
 
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAsync(WhisparrInstance instance, CancellationToken ct)
         => sources.ReadAsync(instance, ct);
