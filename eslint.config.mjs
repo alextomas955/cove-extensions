@@ -4,7 +4,6 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import prettier from "eslint-config-prettier";
-import importX from "eslint-plugin-import-x";
 import boundaries from "eslint-plugin-boundaries";
 import { readCatalog } from "./scripts/repo-files.mjs";
 
@@ -138,23 +137,27 @@ export default defineConfig(
   },
 
   // --- Import enforcement (both UI surfaces: extensions + the shared package) ---
-  // Named exports only, no internal barrels. Uses eslint-plugin-import-x (the maintained fork;
-  // eslint-plugin-import is peer-disqualified at ESLint 10).
+  // Named exports only, no internal barrels.
   {
     files: ["extensions/*/src/**/*.{ts,tsx}", "shared/ui-shared/**/*.{ts,tsx}"],
-    plugins: { "import-x": importX },
     rules: {
       // Named exports only, so every import follows one uniform, greppable pattern. Each extension
       // entry and each vite config legitimately default-exports (the bundle entry object / Vite's
       // config contract) and is exempted in the override block below.
-      "import-x/no-default-export": "error",
-      // One import statement per module. Two statements for the same specifier type-check and run
-      // fine, so nothing else reports them. Under the default options the rule groups by resolved
-      // path AND by kind, where a statement carrying an inline `type` specifier counts as its own
-      // kind, so a mixed pair - one value import with an inline `type`, one plain value import -
-      // goes unreported. Closing that needs `prefer-inline`, which also bans the standalone
-      // `import type { … }` statement this tree mostly uses.
-      "import-x/no-duplicates": "error",
+      "no-restricted-exports": [
+        "error",
+        {
+          restrictDefaultExports: {
+            direct: true,
+            named: true,
+            defaultFrom: true,
+            namedFrom: true,
+            namespaceFrom: true,
+          },
+        },
+      ],
+      // One import statement per module, with a separate `import type` allowed beside it.
+      "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
       // No internal barrels: import the concrete module, not an index re-export. The pattern matches
       // only index-file names - deliberately not ".", "./", ".." (a group containing those degenerates
       // via minimatch into match-everything, 127 false positives). The alias
@@ -178,7 +181,7 @@ export default defineConfig(
   // and each Vite config (Vite requires a default export). Everything else is named-export-only above.
   {
     files: ["extensions/*/src/**/index.ts", "extensions/*/src/**/vite.config.ts"],
-    rules: { "import-x/no-default-export": "off" },
+    rules: { "no-restricted-exports": "off" },
   },
 
   // --- The raw-HTML ban (both UI surfaces) ---
