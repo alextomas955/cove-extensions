@@ -21,8 +21,8 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 
 /// <summary>The identifiers the library's own scenes are known by, across the whole library.</summary>
 /// <remarks>
-/// Streamed, never answered as a collection: libraries reach millions of files, so a materialized
-/// answer would grow with the library.
+/// The database projects and de-duplicates the rows, and EF Core holds all of them until the read ends.
+/// A read of the whole library therefore costs memory for one short row per identified scene.
 /// <para>
 /// A video carrying a link only in the other source's namespace is not an identified scene here and
 /// is not answered.
@@ -40,12 +40,9 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 /// </remarks>
 // Binds the base DbContext: this extension compiles against the host's entity assembly but not
 // against the assembly its context lives in, and the host registers the context as the base type.
-// The de-duplication and the ordering are the database's and nothing here collects. A set assembled
-// in memory would cost one loaded row per identified scene, so it would grow with the library.
 // The host's context retries failed commands, and EF Core buffers a query's whole result under a
-// retrying strategy, so a streamed read here still holds its projected rows until it ends. Reading the
-// identifiers in pages would sort every one of them again for each page, because the host indexes them by
-// video alone.
+// retrying strategy, so AsAsyncEnumerable holds every projected row. Reading the identifiers in pages
+// would sort every one of them again for each page, because the host indexes them by video alone.
 // The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
 // that a video the host treats as identified carries no identity.
 internal sealed class LibrarySceneIdentityPort(DbContext db)
@@ -125,7 +122,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, in path order.
     /// </summary>
     /// <remarks>
-    /// One row per file of that one scene, streamed, so nothing here grows with the library. A
+    /// One row per file of that one scene, so nothing here grows with the library. A
     /// scene the library holds several files for answers all of them: they are one scene's files
     /// and belong in one folder.
     /// </remarks>
@@ -170,8 +167,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// Ordered by that and then by folder, so a caller walking this stream
     /// reaches a folder's identifiers together and knows the folder is finished when the next one
     /// arrives. A caller that puts the roots its instance can reach first therefore reaches
-    /// something it can act on early. Streamed one row at a time for the reason
-    /// <see cref="SceneIdentities"/> is.
+    /// something it can act on early.
     /// </para>
     /// <para>
     /// An identifier whose files sit in several folders is carried under the first of them in path

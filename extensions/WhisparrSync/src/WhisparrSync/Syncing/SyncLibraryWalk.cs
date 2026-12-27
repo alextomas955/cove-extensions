@@ -14,9 +14,12 @@ namespace WhisparrSync.Syncing;
 
 /// <summary>Offers every scene of the library to Whisparr and links its files.</summary>
 /// <remarks>
-/// Each scene is read, offered, counted and dropped, so nothing here grows with the library. Whether
-/// Whisparr has a scene already is its own answer for that scene, so a second sync adds nothing twice. A
-/// refusal never ends the sync.
+/// What is kept about a scene is its place in a count. The rows of the library read are held until the
+/// sync ends. <see cref="LibrarySceneIdentityPort"/> says why.
+/// <para>
+/// Whether Whisparr has a scene already is its own answer for that scene, so a second sync adds nothing
+/// twice. A refusal never ends the sync.
+/// </para>
 /// </remarks>
 internal sealed class SyncLibraryWalk(
     LibrarySceneIdentityPort library,
