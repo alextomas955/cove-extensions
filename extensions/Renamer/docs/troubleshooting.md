@@ -5,8 +5,8 @@ sidebar_position: 4
 description: What each dry-run badge and rename message means, and what to do about it.
 ---
 
-Search this page for the first words of the badge or message you see. If a message tells you what to do,
-do that. This page has the badges, and the messages that need more.
+Press Ctrl+F (Cmd+F on a Mac) and type the first words of the badge or message you see. If a message tells
+you what to do, do that. This page has the badges, and the messages that need more.
 
 ## Dry-run badges
 
@@ -33,23 +33,24 @@ above the list.
 
 These files are skipped. They keep their name and folder.
 
-| Badge                                                  | What it means                                                                            | What to do                                                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **Needs a required field**                             | A token in **Required fields** is empty.                                                 | Fill in the field in Cove, or remove it from **Required fields**.                           |
-| **Not organized**                                      | **Only rename organized items** is on, and the item is not marked **Organized** in Cove. | Mark the item **Organized**, or turn off **Only rename organized items**.                   |
-| **An exclude rule matched**                            | One of your exclude rules covers this item.                                              | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                  |
-| **A regex rule timed out**                             | A regex took too long on this item's folder.                                             | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**. |
-| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                     | Add a token that differs, such as `$date`.                                                  |
-| **File missing on disk**                               | Cove has a record of a file that is not there.                                           | Find where the file went, then scan the library in Cove.                                    |
-| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                          | Add its folder to Cove's library paths, or select a library path in **Under**.              |
-| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                      | Select another path in **Under** for that rule, or add the folder back in Cove.             |
-| **Destination outside its own root**                   | The folder template leads out of the destination.                                        | Write only the folders to make, such as `$studio/$year`.                                    |
-| **Path too long**                                      | The full path would be longer than **Full-path max length**.                             | Shorten the folder template or the filename template.                                       |
-| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                            | Reload the page.                                                                            |
+| Badge                                                  | What it means                                                                            | What to do                                                                                                                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Needs a required field**                             | A token in **Required fields** is empty.                                                 | Select the current name in the list to open the item. Select **Edit**, the pencil icon, and fill in the field. You can also remove the token from **Required fields**. |
+| **Not organized**                                      | **Only rename organized items** is on, and the item is not marked **Organized** in Cove. | Open the item and select **Mark organized**, the check mark icon, or turn off **Only rename organized items**.                                                         |
+| **An exclude rule matched**                            | One of your exclude rules covers this item.                                              | Nothing, if you want that. If not, change **Excludes** under **Advanced**.                                                                                             |
+| **A regex rule timed out**                             | A regex took too long on this item's folder.                                             | Simplify the regex rules under **Source-path destinations** and **Exclude by source path**.                                                                            |
+| **Name conflict**                                      | So many files would get this name that Renamer found no free number.                     | Add a token that differs, such as `$date`.                                                                                                                             |
+| **File missing on disk**                               | Cove has a record of a file that is not there.                                           | Find where the file went. Then open **Settings → Operations → Scan & Generate** and select **Run** in the **Scan** box.                                                |
+| **File is outside your Cove library**                  | The file is not in any of Cove's library paths.                                          | Add its folder under **Settings → Library → Paths & Storage**, or select a library path in **Under**.                                                                  |
+| **The rule's destination is no longer a library path** | The library path in the rule was removed from Cove.                                      | Select another path in **Under** for that rule, or add the folder back in Cove.                                                                                        |
+| **Destination outside its own root**                   | The folder template leads out of the destination.                                        | Write only the folders to make, such as `$studio/$year`.                                                                                                               |
+| **Path too long**                                      | The full path would be longer than **Full-path max length**.                             | Shorten the folder template or the filename template.                                                                                                                  |
+| **Unrecognised status**                                | The page in your browser is older than the installed Renamer.                            | Reload the page.                                                                                                                                                       |
 
 ## Rename messages
 
-A message under the buttons says how a rename from the Renamer page went.
+A message under **Dry run** and **Rename all files** says how a rename from the Renamer page went. After
+**Rename selected** in a list there is no message. Look for the job under **Settings → Operations → Jobs**.
 
 | Message                                                      | What to do                                                                                                                                                                                |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,7 +59,7 @@ A message under the buttons says how a rename from the Renamer page went.
 | **Rename stopped early: not enough free space for Videos.**  | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
 | **Couldn't confirm the rename: _reason_.**                   | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
 
-After every one of these messages, the files that were renamed stay renamed. An undo covers them.
+Files that were renamed stay renamed. You can [undo](./how-to/undo) them.
 
 ### A file was skipped or failed during the rename
 
@@ -77,6 +78,12 @@ A dry run cannot show these causes. Cove's log gives the reason for each file, u
 ### Rename selected fails for a large selection
 
 One selection holds at most 1,000 items. Select 1,000 or fewer, or use **Rename all files**.
+
+### Rename selected says "this kind is excluded in Renamer's settings"
+
+You excluded all videos, all images or all text documents, so Renamer skips every item you selected. To
+rename them, open the Renamer page and find **Per kind** under **Where files go**. Select **Include** on
+the row for that kind, then **Save changes**. A dry run leaves out an excluded kind and shows no badge.
 
 ### Two records point at the same file
 
@@ -129,7 +136,7 @@ they are.
 
 ### Renamer was updated or installed again
 
-The undo is still there. Cove's database holds it.
+The undo is still there.
 
 ## Settings page
 

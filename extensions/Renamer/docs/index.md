@@ -3,11 +3,12 @@ id: index
 title: Renamer
 slug: /
 sidebar_position: 1
-description: Rename your Cove library to a naming pattern you choose, file it into folders, preview every change first, and undo it afterwards.
+description: Rename your Cove library to a naming pattern you choose, file it into folders, preview every change first, and undo a rename for 7 days.
 ---
 
-Renamer gives the files in your Cove library tidy, consistent names built from the metadata Cove
-already has. It can also sort them into folders, such as one folder per studio and year.
+Renamer gives the files in your Cove library tidy names. It works on videos, images, audio files and
+text documents. It builds each name from the item's metadata: the title, date, studio, performers and
+tags that you see in Cove. It can also sort files into folders, such as one folder per studio and year.
 
 ![The Renamer settings page, with the filename template on the left and a live preview of the new names on the right.](./img/settings-overview.jpg)
 
@@ -24,24 +25,20 @@ Before                              After
                                         └── 2023/2023-08-09 - City at Night.mp4
 ```
 
-- **Names come from your metadata.** Select a preset or write a template. The names above come from
-  the filename template `{$date - }$title` and the folder template `$studio/$year`.
+- **You choose the pattern.** Select a ready-made pattern or write your own, called a template. In a
+  template, a word with `$`, such as `$title`, is a token. Renamer replaces it with the item's own
+  title. The names above come from the filename template `{$date - }$title` and the folder template
+  `$studio/$year`.
 - **You see every change first.** A dry run lists each old name, new name and destination.
 - **Cove knows the new names.** The file and its record in Cove change together.
-- **You can undo the last rename.** This works for 7 days.
-
-Renamer works on videos, images, audio files and text documents.
+- **You can undo a rename for 7 days.** Undo starts with the newest rename.
 
 ## Where to start
 
 - **New to Renamer?** Follow the [Quick start](./renamer/quick-start). It takes about five minutes.
-- **Do you want something specific?** The how-to guides cover
-  [sorting files into folders](./renamer/how-to/sort-into-folders),
-  [sending a studio or tag to its own folder](./renamer/how-to/route-by-studio-or-tag),
-  [choosing which files get renamed](./renamer/how-to/choose-what-gets-renamed),
-  [renaming a few items from a list](./renamer/how-to/rename-selected),
-  [renaming automatically](./renamer/how-to/rename-automatically) and
-  [undoing a rename](./renamer/how-to/undo).
+- **Do you want one thing done?** See [Sort files into folders](./renamer/how-to/sort-into-folders),
+  [Rename a few items from a list](./renamer/how-to/rename-selected) or
+  [Undo a rename](./renamer/how-to/undo). The menu lists the other guides.
 - **Does something look wrong?** See [Troubleshooting](./renamer/troubleshooting).
 - **Do you need a detail?** The [Naming templates](./renamer/templates) and
   [Settings reference](./renamer/settings) pages list every token and every setting.
@@ -49,7 +46,8 @@ Renamer works on videos, images, audio files and text documents.
 ## What you need
 
 - Cove 1.9.0 or later.
-- A Cove account with these permissions:
+- A Cove account that may change settings and edit your items. If you set up this Cove yourself, your
+  account can do everything. Any other account needs these permissions:
   - To open the Renamer page and change its settings: `extensions.configure`.
   - To preview a kind: `videos.read`, `images.read`, `audios.read` or `texts.read`.
   - To rename a kind and undo it: `videos.write`, `images.write`, `audios.write` or `texts.write`.

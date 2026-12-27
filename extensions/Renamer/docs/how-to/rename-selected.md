@@ -5,17 +5,20 @@ sidebar_position: 4
 description: Select items in a Cove list and rename only those, with a confirmation first.
 ---
 
-Select items in a Cove list and rename only those, with your saved Renamer settings.
-
-![The Videos list with two items selected and Rename selected in the selection bar.](../img/rename-selected.jpg)
+Select items in a Cove list and rename only those. Renamer uses the settings you saved on its page.
 
 ## Rename selected items
 
 1. Open **Videos**, **Images** or **Texts** in Cove.
-2. Select the items you want to rename. The selection bar appears above the list.
-3. Select **Rename selected**.
-4. Read the confirmation. It says how many items will be renamed, shows up to five examples of old
-   and new names, and warns about any that will be skipped or moved to another drive.
+2. Move the pointer over a card and select the checkbox in its top left corner.
+   Do the same for each item you want.
+3. A bar appears above the list. Near its right end, select **Rename selected**. Your browser then asks
+   you to confirm.
+
+   ![Selecting the checkboxes of two videos, then Rename selected near the right end of the bar above them.](../img/rename-selected.webp)
+
+4. Read the confirmation. It lists up to five old and new names, and warns about items that will be
+   skipped or moved to another drive.
 
    ```text
    Rename 2 of 3 selected items?
@@ -31,7 +34,16 @@ Select items in a Cove list and rename only those, with your saved Renamer setti
 
 5. Select **OK** to rename, or **Cancel** to stop.
 
-The rename runs in the background. Follow it under **Settings → Operations → Jobs**.
+The list shows no message and looks the same as before, because it shows titles and not filenames. The
+rename is under **Settings → Operations → Jobs** as _[Renamer] Rename selected_. It is done when it says
+_completed_.
+
+## See the new filename
+
+Open the video, then select the **File Info** tab. It is the sheet of paper in the column of icons at the
+left. **Path** shows the folder and the filename.
+
+![The File Info tab of Harbour Lights. Path shows a studio folder, a year folder and the new filename.](../img/file-info-path.jpg)
 
 ## Good to know
 
@@ -39,7 +51,6 @@ The rename runs in the background. Follow it under **Settings → Operations →
   Renamer page.
 - **The button needs permission to edit the kind, such as `videos.write`.** Without it the button does
   not appear. Select 1,000 or fewer items at a time.
-- **A kind you excluded is skipped.** The confirmation says _this kind is excluded in Renamer's
-  settings_. To rename it, select **Include** under **Per kind** on the Renamer page.
-- **The confirmation uses your saved settings.** Select **Save changes** on the Renamer page first.
+- **If you never saved any settings, Renamer uses its default pattern.** It is
+  `{$date - }$title{ [$resolution]}`, and files stay in their folder.
 - **You can undo this rename from the Renamer page.** See [Undo a rename](./undo).

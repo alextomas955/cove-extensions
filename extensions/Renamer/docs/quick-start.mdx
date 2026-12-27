@@ -10,24 +10,31 @@ changes until step 5, and you can undo that step.
 
 ## Before you start
 
-You need Cove 1.9.0 or later, and an account that may configure extensions and edit the items you
-rename. See [What you need](../renamer#what-you-need).
+You need Cove 1.9.0 or later. If someone else set up your Cove, check
+[the permissions you need](../renamer#what-you-need).
 
 ## 1. Install Renamer
 
-Open **Settings → Extensions → Discover**. Search for **Renamer**, then select **Install**.
+1. Select the gear icon at the top right of Cove. This opens **Settings**, with a menu at the left.
+2. In that menu, select **Extensions**, then **Discover**. If you do not see **Extensions**, scroll the
+   menu.
+3. Search for **Renamer**, then select **Install**.
 
-Renamer then has its own page under **Extensions** in the settings menu.
+![From the Videos page: the gear icon, Extensions, Discover, a search for Renamer, then Install. Renamer appears in the menu.](./img/install.webp)
+
+After a few seconds, a green **Installed** badge appears beside the name. You do not have to restart
+Cove.
 
 :::tip[Install a specific release]
 To install a release from [GitHub](https://github.com/alextomas955/cove-extensions/releases), select
 the **⋯** button at the end of the search row on the **Discover** page. Then select **Install from
-ZIP...** for a downloaded file, or **Install from URL...** for its download link.
+ZIP...** for a downloaded file, or **Install from URL...** for its download link. Cove asks you to
+confirm, because it cannot verify a file from outside its own list.
 :::
 
 ## 2. Open the Renamer page
 
-Open **Settings → Extensions → Renamer**.
+In the settings menu, select **Renamer** under **Extensions**.
 
 The page opens on the **Filename & folder** card. The **Live preview** beside it shows three sample
 files. The crossed-out line is the name a file has now, and the line below it is the name it would
@@ -36,30 +43,32 @@ get.
 ## 3. Choose a naming pattern
 
 Select one of the **Presets**, or type your own pattern in **Filename template**. The preview updates
-as you type.
+as you type. To add a token without typing, select it in the list under the box.
 
-![Selecting presets and typing a template, with the live preview updating to match.](./img/live-preview-demo.webp)
+A pattern is plain text plus tokens. A token is a word with `$`, such as `$title`, `$studio` or
+`$year`, that Renamer replaces with the item's own value. Anything inside `{ }` disappears when its
+token is empty, so `{$date - }$title` leaves no dash when the date is missing.
+[Naming templates](./templates) lists every token.
 
-A pattern is plain text plus `$tokens` that Renamer fills in from each item, such as `$title`,
-`$studio` or `$year`. Anything inside `{ }` disappears when its token is empty, so
-`{$date - }$title` leaves no dash when the date is missing. [Naming templates](./templates) lists
-every token.
+To sort files into folders as well, type a **Folder template** under **Where files go**, for example
+`$studio/$year`. The gray text in the empty box is only an example. Leave the box empty to rename files
+where they are.
 
-To sort files into folders as well, fill in **Folder template** under **Where files go**, for example
-`$studio/$year`. Leave it blank to rename files where they are.
+When the preview looks right, select **Save changes** in the bar at the bottom of the window. If you
+changed nothing, there is no bar and nothing to save.
 
-When the preview looks right, select **Save changes** at the bottom of the page.
+![Selecting two presets, typing $studio/$year as the folder template and saving. The live preview changes each time.](./img/live-preview-demo.webp)
 
 ## 4. Preview with a dry run
 
-Under **Run & automation**, select **Dry run**. Renamer scans your library and lists what it would do.
-It changes nothing.
+Scroll down to **Run & automation** and select **Dry run**. Renamer lists what it would do. It changes
+nothing.
 
-![A dry run lists six files with a folder for each studio and year. Then the page says Rename finished. 6 files renamed.](./img/dry-run-demo.webp)
+![Scrolling to Run and automation and selecting Dry run. A list shows six files with their new names and folders.](./img/dry-run-demo.webp)
 
-Each row shows a file's current name, its new name and the folder it would move to. Use the buttons
-at the top to show only the rows that need attention. A badge tells you why a file is skipped, or how
-its name was adjusted. [Troubleshooting](./troubleshooting#dry-run-badges) explains each badge.
+Each row shows a file's current name, its new name and the folder it would move to. If some files have a
+problem, select **Needs attention** at the top to see only those.
+[Troubleshooting](./troubleshooting#dry-run-badges) explains the badge on each one.
 
 If something looks wrong, select **Close**, change the template, select **Save changes**, then run the
 dry run again.
@@ -67,19 +76,20 @@ dry run again.
 ## 5. Rename
 
 When the list looks right, select **Rename _N_ files** at the bottom of the dry run. The rename starts at
-once.
+once. If the button is unavailable, your settings are not saved: select **Close**, then **Save changes**,
+and do the dry run again.
 
-**Rename all files** on the page does the same without a list, so it asks you to confirm first.
+When the rename finishes, the list closes and a green line says how many files were renamed.
 
-When the rename finishes, a green line under the buttons says how many files it renamed and how
-many it skipped.
+![Selecting Rename 6 files under the dry-run list. The list closes and a green line says 6 files renamed.](./img/rename-files.webp)
 
-![The Run and automation card after a rename, showing the "Rename finished" message.](./img/run-automation.jpg)
+The lists in Cove show titles, so they look the same as before. To see a new filename, open a video and
+look at [**Path** on its File Info tab](./how-to/rename-selected#see-the-new-filename).
 
 ## Undo it if you change your mind
 
-The line at the bottom of the Renamer page shows your last rename. Select **Undo last rename** and
-confirm, and Renamer moves the files back. See [Undo a rename](./how-to/undo) for what undo covers.
+Select **Undo** in the green line, then **Undo last rename**, and confirm. Renamer moves the files back.
+See [Undo a rename](./how-to/undo).
 
 ## Next steps
 

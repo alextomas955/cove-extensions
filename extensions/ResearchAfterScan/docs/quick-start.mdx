@@ -5,8 +5,6 @@ sidebar_position: 2
 description: Install Research After Scan, run a scan, check the matches, and stop or undo it.
 ---
 
-Make a backup, install Research After Scan, run a scan and check the matches it finds.
-
 :::warning[The first scan takes your older videos too]
 The first scan after you install Research After Scan researches
 [every unmatched video in your library](../research-after-scan#which-videos-it-takes), not only the new
@@ -16,69 +14,104 @@ scan.
 
 ## Before you start
 
-You need Cove 1.9.0 or later. On a large library, expect this:
+You need Cove 1.9.0 or later. On a large library, the first scan can take days. See
+[It takes very long](./troubleshooting#it-takes-very-long).
 
-- **It can take days.** Cove makes a perceptual hash (phash) for each video that has none. That takes
-  several seconds per video.
-- **New videos come first.** It starts with the video you added last. Videos that failed before come
-  last.
-- **Your own scans can wait.** Cove makes the hashes for up to 250 videos at a time, and a scan starts
-  after that group. This can take half an hour on a slow computer.
-- **It asks your metadata servers about every one of these videos.** Cove sends the hashes. When a
-  server does not know them, Cove also sends the title and the file name as search words.
-
-To check the matches first, select some videos on the **Videos** page and run **Research** on them
-yourself. Then install the extension.
+To try Research on a few videos first, open the **Videos** page. Move the pointer over a card and select
+the checkbox in its top left corner. Then select **Research** in the bar above the videos.
 
 ## 1. Make a backup
 
-1. Open **Settings → Operations → Backup & Restore**.
-2. Beside **Backup Database**, select **Run**.
-
 A backup is the only way to take back the changes to many videos at once.
+
+1. Select the gear icon at the top right of Cove. This opens **Settings**.
+2. In the menu at the left, open **Operations → Backup & Restore**.
+3. In the **Backup Database** box, select **Run**. When it is ready, a green line shows where the backup
+   is. Write down the file name. You need it to restore the backup.
+
+   ![The Backup and Restore page. Below Backup Database, a green line says where the backup was saved.](./img/backup-saved.jpg)
 
 ## 2. Check your metadata servers
 
-1. Open **Settings → Data Sources & Data → Metadata Servers**. Make sure that at least one server is
-   there.
-2. Open **Settings → Data Sources & Data → Research & Batch Defaults**.
-3. Under **Research Defaults**, check **Apply matches that are at least this sure (%)**. Also check
-   whether Research may create new performers, studios and tags.
+1. Open **Settings → Data Sources & Data → Metadata Servers**.
+2. If no server is there, select **Add MetadataServer instance**. Fill in **Name**, **Endpoint** and
+   **API key**. You get the endpoint and the key from your account on the server's website.
+3. Select **Validate**. A green line that starts with _Successfully authenticated_ means that it works.
+
+   ![The Metadata Servers page with one server. Below Validate, a green line says Successfully authenticated as demo.](./img/metadata-server.jpg)
+
+4. Open **Settings → Data Sources & Data → Research & Batch Defaults** and scroll down to **Research
+   Defaults**.
+5. Look at **Apply matches that are at least this sure (%)**. If you are not sure, leave it at 95.
+6. Look at the checkboxes that start with **Allow Research to create new**. They say whether Research may
+   add performers, studios and tags that you do not have yet.
+
+These two pages have no save button. Cove saves each change by itself.
 
 ## 3. Install Research After Scan
 
-Open **Settings → Extensions → Discover**. Search for **Research After Scan**, then select **Install**.
+Research After Scan is not released yet, so **Discover** does not list it. After the release:
+
+1. Open **Settings → Extensions → Discover**.
+2. Search for **Research After Scan**, then select **Install**. The green word **Installed** then shows
+   beside its name.
+
+   ![From the Videos page, the gear icon, Extensions and Discover. Research After Scan is found and installed.](./img/install.webp)
+
+It adds no page to the menu.
 
 ## 4. Run a scan
 
-Open **Settings → Operations → Scan & Generate** and run a scan.
+1. Open **Settings → Operations → Scan & Generate**.
+2. In the **Scan** box, select **Run**. While a job runs, Cove shows an icon with a number at the top
+   right.
+3. Open **Jobs** in the same menu. When the scan ends, the job **Research unmatched videos** starts. You
+   can close the browser.
 
-When the scan ends, the job **Research unmatched videos** starts. You can close the browser. Follow it
-under **Settings → Operations → Jobs**. It ends with a line that says how many videos were matched:
+   ![Run is selected in the Scan box. The Jobs page then shows Research unmatched videos, which ends with 2 matched, 2 not matched.](./img/scan-to-result.webp)
 
-![The finished job Research unmatched videos, with the line Researched 3 videos: 3 matched, 0 not matched.](./img/job-finished.jpg)
+The jobs **Generating content** and **Researching videos** are part of it. When **Research unmatched
+videos** ends, it says how many videos were matched. The next step shows why the others were not.
 
 If no job starts, see [Troubleshooting](./troubleshooting#no-job-starts-after-a-scan).
 
 ## 5. Look at the results
 
 1. Open the **Videos** page and select **Filters**.
-2. Select **Research Result**, choose a result from the list, then select **Apply**.
+2. Type _research_ in the search field, then select **Research Result**.
+3. Choose a result from the list, then select **Apply**. The page shows only the videos with that result.
 
-   ![The Filters dialog with Research Result set to Applied, which matches 2 videos.](./img/research-result-filter.jpg)
+   ![On the Videos page, Filters is opened, Research Result is set to Below confidence and applied. Two of the four videos are left.](./img/filter-research-result.webp)
 
-3. Do what the table says for that result:
+4. Do what the table says for that result:
 
-   | Research Result           | What it means                                                               | What to do                                |
-   | ------------------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
-   | **Applied**               | The video was matched.                                                      | Open some of them and check the match.    |
-   | **Below confidence**      | A server has candidates, but none is certain.                               | Switch to **Tagger** view and choose one. |
-   | **No candidates**         | No server knows the video.                                                  | Fill in the details yourself, or scrape.  |
-   | **Failed**                | A server did not answer.                                                    | Nothing. The next scan tries again.       |
-   | **Would apply (dry run)** | You tested Research on this video, so Research After Scan does not take it. | Run **Research** on it yourself.          |
+   | Research Result           | What it means                                                                                           | What to do                                    |
+   | ------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+   | **Applied**               | The video was matched.                                                                                  | Open some of them and check the match.        |
+   | **Below confidence**      | A server has scenes that can be right, but none is certain.                                             | [Choose the scene yourself](#choose-a-scene). |
+   | **Link in question**      | You ran Research on a video that already had a link. Another scene fits it better. Nothing was changed. | [Choose the scene yourself](#choose-a-scene). |
+   | **No candidates**         | No server knows the video.                                                                              | Fill in the details yourself.                 |
+   | **Failed**                | A server did not answer.                                                                                | Nothing. The next scan tries again.           |
+   | **Would apply (dry run)** | You tested Research on this video, so Research After Scan does not take it.                             | Run **Research** on it yourself.              |
 
-**Link in question** is for a video that already had a link to a metadata server. Research After Scan does
-not take these videos.
+5. To see all videos again, select **Clear all** above the videos.
+
+### Choose a scene
+
+For a video with the result **Below confidence** or **Link in question**:
+
+1. With the filter on, select **Tagger**. It is the tag icon, the fourth icon at the right of
+   **Filters**.
+2. Select **Search all**. The scenes that a server suggests show below each video.
+3. Compare the scene with your video: the title, the cover, the date and the length. The word _exact_
+   beside the length means that both are equally long.
+4. Look for _not in your library_ at the right. Cove does not add that studio, performer or tag. To add
+   it, select **Adjust…**. Then select **Create** below the studio, or the plus icon in the name of the
+   performer or tag.
+5. When the scene is the right one, select the green **Apply _N_ changes** button below it. The video then
+   leaves the list.
+
+![The Tagger icon and Search all are selected. The scene has the same cover and length as the video. It is applied, and one video is left.](./img/choose-scene.webp)
 
 ## Stop it
 
@@ -89,9 +122,27 @@ not take these videos.
 
 ## Undo it
 
-1. [Disable Research After Scan](#stop-it) first. If you do not, the next scan can change more videos.
-2. For a few videos, use the **Research Result** filter with **Applied** to find them. Correct each one
-   on its **Edit** tab, and remove its entry under **Remote IDs** when the scene is wrong. A later scan
-   does not research these videos again.
-3. For many videos, restore a backup from before the scan under **Settings → Operations → Backup &
-   Restore**. This also takes back every other change you made since that backup.
+[Disable Research After Scan](#stop-it) first. If you do not, the next scan can change more videos.
+
+### Undo a few videos
+
+Use the **Research Result** filter with **Applied** to find them. A later scan does not research these
+videos again.
+
+1. Open the video and select the **Edit** tab. It is the pencil icon in the column of icons at the left.
+2. Correct the fields.
+3. When the scene is wrong, scroll down to **Remote IDs** and select the **x** beside its entry.
+4. Select **Save**.
+
+![A video is opened, its Edit tab is selected, the entry under Remote IDs is removed and Save is selected.](./img/remove-match.webp)
+
+### Undo all videos
+
+Restore the backup from [before the scan](#1-make-a-backup). This also takes back every other change you
+made since that backup.
+
+1. Open **Settings → Operations → Backup & Restore**.
+2. In the **Restore Backup** box, fill in **Backup file path**. **Use latest backup** can fill in a newer
+   one, so check the date in the name.
+3. Select the checkbox _I understand this will replace the current database with the selected backup_, then
+   select **Run**. Cove loads again when it is done.

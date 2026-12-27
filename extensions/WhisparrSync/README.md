@@ -1,32 +1,29 @@
 # Whisparr Sync
 
 Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to
-Whisparr v5. It shows which scenes you are missing, and adds what Whisparr downloads to your library.
+Whisparr v5, so that you can use Whisparr from inside Cove. Monitor studios, performers and scenes, find
+the scenes you are missing, and get the downloads added to your library.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](docs/img/missing-scenes.jpg)
 
+- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection.
 - **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
   Whisparr has and you do not.
-- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
-- **Whisparr knows what you have.** Cove links your files to Whisparr's scenes with hard links, so no
-  file is moved or copied.
-
-Only the search actions ask Whisparr to search. A monitored scene can also download when Whisparr
-finds a release by itself.
+- **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or renamed.
 
 ## Requirements
 
 - Cove 1.9.0 or later
-- Whisparr v5, and its API key
-- A Whisparr root folder that is one of your Cove library paths, or a folder inside one
+- Whisparr v5, and its API key. To download, Whisparr needs an indexer and a download client
+- The folder where Whisparr keeps its files (its root folder) must be a Cove library path, or a folder inside one
 - In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB
 
 ## Install
 
 Not released yet, so **Discover** does not list it. After the release:
 
-1. In Cove, open **Settings → Extensions → Discover**.
+1. Select the gear icon at the top right of Cove, then **Extensions → Discover**.
 2. Search for **Whisparr Sync**, then select **Install**.
 
 ## Documentation

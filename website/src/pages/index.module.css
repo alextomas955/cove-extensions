@@ -51,8 +51,7 @@
   gap: 1.25rem;
 }
 
-.extension,
-.upcoming {
+.extension {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -88,6 +87,7 @@
 
 .extensionName {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
 }
@@ -95,6 +95,15 @@
 .extensionName img {
   width: 2rem;
   height: 2rem;
+}
+
+.status {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--cove-border);
+  border-radius: 0.4rem;
+  color: var(--ifm-color-emphasis-800);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .facts {
@@ -124,18 +133,6 @@
   flex-wrap: wrap;
   gap: 0.6rem;
   margin-top: auto;
-}
-
-.upcoming {
-  justify-content: center;
-  padding: 2rem 1.6rem;
-  border-style: dashed;
-  background: transparent;
-}
-
-.upcoming p {
-  margin: 0;
-  color: var(--ifm-color-emphasis-800);
 }
 
 .steps {

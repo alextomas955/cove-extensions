@@ -5,17 +5,33 @@ sidebar_position: 5
 description: Rename a video or image automatically whenever its metadata changes in Cove.
 ---
 
-Keep the names of your videos and images up to date. When auto-rename is on and you change an item's
-metadata in Cove, Renamer renames that item at once.
+Keep the names of your videos and images up to date. When auto-rename is on, Renamer renames an item each
+time its metadata changes, such as its title, date or studio. The change can come from you, from Cove or
+from another extension. Turning it on renames nothing by itself.
 
 ## Turn on auto-rename
 
-1. On the Renamer page, go to **Run & automation**.
-2. Select **Dry run** and check the new names and destinations. Auto-rename uses the same settings.
-3. Select **Close**, then turn on **Auto-rename on update**.
-4. Select **Save changes**.
+1. Open **Settings → Extensions → Renamer**. **Settings** is the gear icon at the top right of Cove.
+2. Scroll down to **Run & automation** and select **Dry run**.
+3. Check the new names and destinations. Auto-rename uses the same settings.
+4. Select **Close**, then turn on **Auto-rename on update**.
+5. Select **Save changes** in the bar at the bottom of the window.
 
 ![The Run and automation card with Auto-rename on update turned on.](../img/auto-rename-on.jpg)
+
+## See it work
+
+1. Open a video and select its **Edit** tab, the pencil in the column of icons at the left.
+2. Change the title, then select **Save** at the bottom of the form.
+
+   ![Opening Morning Market, then its Edit tab. Adding Reopens to the title and saving changes the title on the page.](../img/auto-rename-demo.webp)
+
+3. Reload the page in your browser. Until you do, **File Info** shows the old filename.
+4. Select the **File Info** tab, the sheet of paper in the same column. **Path** shows the new filename.
+
+   ![The File Info tab. Path ends in 2022-03-02 - Morning Market Reopens.mp4, the new title.](../img/auto-rename-path.jpg)
+
+There is no message, and no job in Cove's job list.
 
 ## Good to know
 
@@ -25,5 +41,3 @@ metadata in Cove, Renamer renames that item at once.
   another folder or drive.
 - **Each edit is its own rename for undo.** To undo an earlier rename of the whole library, first undo
   the newer automatic ones.
-- **If you edit several items at once, each of them is renamed.**
-- **An item that already has the right name does not change.**

@@ -5,9 +5,13 @@ sidebar_position: 6
 description: Every Renamer setting, what it does and its default, in the order of the page.
 ---
 
-This page lists every setting under **Settings → Extensions → Renamer**, in the order of the page. A
-change counts only after you select **Save changes**. **Discard** takes back the changes you have not
-saved.
+This page lists every setting under **Settings → Extensions → Renamer**. **Settings** is the gear icon at
+the top right of Cove. The cards on the page are, from top to bottom: **Filename & folder**, **What gets
+renamed**, **Run & automation**, **Token settings**, **Destination routing** and **Advanced**. The line
+with **Undo last rename** is below them.
+
+After a change, a bar with **Save changes** and **Discard** shows at the bottom of the window. A change
+counts only after you select **Save changes**. **Discard** takes back the changes you have not saved.
 
 ## Select a studio, tag or performer
 
@@ -41,7 +45,8 @@ This is the destination of an item that matches no rule.
 | **Under**           | The library path that the folders are made in.                                           | _(the file's own library path)_ | That option, or one of Cove's library paths |
 | **Folder template** | The folders to make in that library path. Leave it empty to rename files where they are. | _(empty)_                       | Text and tokens, with `/` between folders   |
 
-Every other destination on this page has the same two fields.
+A library path is a folder that Cove looks in for files. The gray text in an empty **Folder template** is
+only an example.
 
 - With _(the file's own library path)_, a file stays inside the library path it is in now. A file outside
   every library path is skipped.
@@ -87,8 +92,8 @@ skipped, because `title` is a required field.
 | **Auto-rename on update** | Renames a video or image when its metadata changes in Cove. It can also move the file. See [Rename automatically](./how-to/rename-automatically). | Off     |
 
 **Dry run** also uses the changes you have not saved. **Rename all files** asks you to confirm, then uses
-your saved settings. It is unavailable while you have unsaved changes. When a rename ends, a message here
-says how it went. See [Rename messages](./troubleshooting#rename-messages).
+your saved settings. It is unavailable while you have unsaved changes. See
+[Rename messages](./troubleshooting#rename-messages).
 
 ## Token settings
 
@@ -168,6 +173,8 @@ A rule stops matching after it has moved a file. The next rename then moves that
 destination. To keep the file there, add a second rule for the new folder with the same destination.
 
 ### Sidecar files and empty folders
+
+A sidecar file is a second file with the same name as the video, such as a `.srt` subtitle.
 
 | Setting                                                  | What it does                                                                                                                                             | Default   |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |

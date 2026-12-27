@@ -5,49 +5,56 @@ sidebar_position: 2
 description: Have Whisparr download the scenes of a studio or performer when your indexers offer them.
 ---
 
-Have Whisparr download the scenes of a studio or performer when your indexers offer them. The Whisparr
-button is on the studio's or performer's page in Cove.
+Have Whisparr download the scenes of a studio or performer by itself, when one of your indexers offers
+them. An indexer is a site that Whisparr searches.
 
-:::warning[Monitor new releases excludes older scenes]
+:::warning[If you want older scenes too, do not select Monitor new releases]
 
-Older scenes that Whisparr does not have go on its exclusion list, and **Monitor all scenes** does not
-bring them back. Older scenes it already monitors can still download.
+**Monitor new releases** puts the older scenes that Whisparr does not have on its exclusion list, the
+list of scenes it never adds. **Monitor all scenes** does not bring them back. You must remove them from
+that list by hand, in Whisparr.
 
 :::
 
 ## Monitor a studio
 
 1. Open the studio's page in Cove.
-2. In the row of buttons beside **Edit**, select the button with Whisparr's mark.
-
-   ![The Whisparr button's menu open on a studio page, with Monitor new releases at the top and Open in Whisparr at the bottom.](../img/whisparr-menu.jpg)
-
-3. Select **Monitor new releases** to get only the scenes released from now on. Select **Monitor all
-   scenes** to get the older scenes too.
+2. At the top right, select the round Whisparr icon, directly left of **Edit**.
+3. Select **Monitor all scenes** to get new and older scenes. Select **Monitor new releases** to get
+   only the scenes released from now on.
 4. Read the confirmation, then select the same label again.
 
-The button gains a tick. Cove also starts a job that [links the files you have](./link-your-files) for
-the studio. To change what is monitored, select the other row in the same menu.
+   ![On a studio's page, the round icon left of Edit opens a menu. Monitor all scenes is selected and confirmed.](../img/monitor-studio.webp)
 
-To get older scenes back from the exclusion list, see [Older scenes of a studio do not
-appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
+The icon gets a small tick, and a line under it says _Monitored: all scenes._ or _Monitored: new
+releases._ Cove then [links the files you have](./link-your-files), and the line can change to the
+[result](../settings#what-the-linking-figures-mean).
+
+Monitoring does not search. The first download can take days. To get scenes now, [search for
+them](#search-for-the-monitored-scenes-now). To change your choice, open the menu again.
+
+If you selected **Monitor new releases** and now want the older scenes, see [Older scenes of a studio do
+not appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
 ## Monitor a performer
 
 1. Open the performer's page in Cove.
-2. In the row of buttons beside **Edit**, select the button with Whisparr's mark.
+2. At the top right, select the round Whisparr icon, directly left of **Edit**.
 3. Select **Monitor**. This covers every scene of the performer, new and older.
 4. Read the confirmation, then select **Monitor**.
 
 ## Monitor several at once
 
-1. On the **Studios** or **Performers** page, select 1,000 or fewer.
-2. In the selection bar, select **Whisparr**.
-3. Select a row. If a confirmation opens, read it, then confirm. **Unmonitor** starts at once, without a
+1. Open the **Studios** or **Performers** page.
+2. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
+   other cards, 1,000 at most.
+3. In the bar above the cards, select **Whisparr**, near the right end. [Control several
+   scenes](./control-scenes#control-several-scenes) shows the same steps for videos.
+4. Select a row. If a confirmation opens, read it, then confirm. **Unmonitor** starts at once, without a
    confirmation.
 
-Follow the job under **Settings → Operations → Jobs**. For studios that are new to Whisparr, it can take
-hours.
+To see the result, go to **Settings → Operations → Jobs**. **Settings** is the gear icon at the top right
+of Cove. For studios that are new to Whisparr, the job can take hours.
 
 ## Search for the monitored scenes now
 
@@ -66,10 +73,6 @@ files for scenes you have.
 
 ## Good to know
 
-- **Monitoring does not search.** Older scenes seldom come up by themselves. To get them now, use
-  **Search all monitored**.
-- **Unmonitor leaves monitored scenes monitored.** They can still download. Use **Unmonitor all
-  listed** too.
 - **Monitor all scenes can download many scenes.** If you select **Monitor new releases** later, the
   older ones do not stop.
 - **New scenes need Monitor New Items.** If the setup check warns about it, turn it on in Whisparr's

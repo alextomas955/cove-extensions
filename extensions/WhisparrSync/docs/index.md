@@ -3,32 +3,46 @@ id: index
 title: Whisparr Sync
 slug: /
 sidebar_position: 1
-description: See which scenes your library is missing, have Whisparr download them, and get the downloads into Cove.
+description: Use Whisparr from inside Cove. Monitor studios, performers and scenes, find missing scenes, and get the downloads into your library.
 ---
 
-Whisparr Sync connects Cove to Whisparr v5. It shows which scenes you are missing, and adds what
-Whisparr downloads to your library.
+Whisparr Sync connects Cove to Whisparr v5, so that you can use Whisparr from inside Cove. Monitor
+studios, performers and scenes, find the scenes you are missing, and get the downloads added to your
+library.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](./img/missing-scenes.jpg)
 
 ## What it does
 
-- **You see what you are missing.** A **Missing** tab on each studio and performer page lists the
-  scenes Whisparr has and you do not.
 - **You control Whisparr from Cove.** Monitor a studio, a performer or one scene, search for scenes, or
   exclude them.
+- **You see what you are missing.** A **Missing** tab on each studio and performer page lists the
+  scenes Whisparr has and you do not.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with
   its details.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or
   renamed.
 
+## Words used here
+
+| Word            | What it means                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| Scene           | What Cove calls a video. Whisparr and StashDB call it a scene.                                    |
+| StashDB ID      | The code that says which scene a video is. Cove and Whisparr match by it. ThePornDB has IDs too.  |
+| Monitor         | Whisparr downloads the scene by itself when an indexer offers it.                                 |
+| Search          | Whisparr looks for the scene now, and downloads it if it finds it.                                |
+| Indexer         | A site that Whisparr searches for downloads.                                                      |
+| Root folder     | The folder where Whisparr keeps its files.                                                        |
+| Library path    | A folder that Cove scans. The list is in Cove, under **Settings → Library → Paths & Storage**.    |
+| Quality profile | The file qualities that Whisparr accepts.                                                         |
+| Exclusion list  | The scenes that Whisparr must not add.                                                            |
+| Import webhook  | The message Whisparr sends to Cove when a download is finished. Whisparr Sync sets it up for you. |
+
 ## What can download
 
-- **A search downloads what it finds.** Only the search actions make Whisparr search at once.
-- **A monitored scene can download at any time.** Whisparr gets it when your indexers offer it. If you
-  monitor all scenes of a studio, that includes the older ones.
-
-Adding scenes, linking files and showing status download nothing.
+Only two things download: a **search**, and a scene that is **monitored**. If you monitor all scenes of
+a studio, that includes the older ones. Adding scenes, linking files and showing status download
+nothing.
 
 ## Where to start
 
@@ -46,7 +60,9 @@ Adding scenes, linking files and showing status download nothing.
 ## What you need
 
 - Cove 1.9.0 or later.
-- Whisparr v5. Older versions do not work.
+- Whisparr v5. Older versions do not work. To download, it needs an indexer and a download client.
 - A StashDB or ThePornDB account with an API key.
+- An ID on each of your videos, studios and performers. A video with no ID is skipped and can [show as
+  missing](./whisparr-sync/troubleshooting#videos-with-no-id).
 
 The [Quick start](./whisparr-sync/quick-start#before-you-start) lists the rest.

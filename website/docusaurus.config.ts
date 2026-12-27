@@ -164,6 +164,18 @@ const config: Config = {
               sidebarId: "renamerSidebar",
               label: "Renamer",
             },
+            {
+              type: "docSidebar",
+              docsPluginId: "whisparr-sync",
+              sidebarId: "whisparrSyncSidebar",
+              label: "Whisparr Sync",
+            },
+            {
+              type: "docSidebar",
+              docsPluginId: "research-after-scan",
+              sidebarId: "researchAfterScanSidebar",
+              label: "Research After Scan",
+            },
           ],
         },
         {
@@ -187,6 +199,8 @@ const config: Config = {
           items: [
             { label: "All extensions", to: "/#extensions" },
             { label: "Renamer", to: "/extensions/renamer" },
+            { label: "Whisparr Sync", to: "/extensions/whisparr-sync" },
+            { label: "Research After Scan", to: "/extensions/research-after-scan" },
           ],
         },
         {
