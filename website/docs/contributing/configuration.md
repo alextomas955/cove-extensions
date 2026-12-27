@@ -174,7 +174,7 @@ Before you edit one of them:
 - **`.knip.json`** has an `ignoreDependencies` list for packages that Cove provides or only a config
   file uses. An entry added to hide a finding also hides later findings of that kind.
 - **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
-  the end-to-end suites, but it counts C# and UI unit tests.
+  C# `using` lines, but it counts every test.
 - **`.syncpackrc.json`** lists its files in `source`, because npm's workspace list misses the UI
   projects. Each ignored group has its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and

@@ -1,7 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/kucherenko/jscpd/master/packages/jscpd/schema.json",
-  "threshold": 5,
+  "threshold": 2,
   "minTokens": 50,
+  "ignorePattern": ["using [A-Za-z0-9_.]+;"],
   "format": ["csharp", "typescript", "tsx", "javascript"],
   "gitignore": true,
   "ignore": [
@@ -12,8 +13,6 @@
     "**/vendor/**",
     "**/*.g.cs",
     "**/src/wire/**",
-    "**/e2e/**",
-    "**/*.test.mjs",
     "website/**",
     ".planning/**"
   ],
