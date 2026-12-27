@@ -18,11 +18,28 @@ const FOCUSABLE =
 
 const DEFAULT_MENU_ITEM_SELECTOR = '[role^="menuitem"]';
 
+/**
+ * The rows under `root` matching `selector` that can take focus.
+ *
+ * The exclusion belongs to the focus logic rather than to the selector, so a caller supplying its
+ * own `itemSelector` gets it too. A disabled button matches a role selector and ignores `focus()`,
+ * so `document.activeElement` never changes, `indexOf` reads the same index back on the next press,
+ * and the roving focus is pinned on that row with no error. An `aria-disabled` row stays in, as the
+ * WAI-ARIA menu pattern asks, so a reader reaches it and hears why it is unavailable.
+ */
+function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLElement[] {
+  return Array.from(root?.querySelectorAll<HTMLElement>(selector) ?? []).filter(
+    (item) => !item.hasAttribute("disabled"),
+  );
+}
+
 export interface OverlayKeysOptions {
   onClose: () => void;
   /**
    * "menu": ArrowUp/Down roving focus over `itemSelector`, capture-phase Escape that stops
-   * propagation, so no other handler on the page sees the key.
+   * propagation, so no other handler on the page sees the key, and Tab closes the menu. The rows are
+   * one Tab stop, and a control in the ref that is not a row, such as a link in a notice, is
+   * another. Tab moves between them first.
    * "dialog": Tab focus-trap over the focusable set, bubble-phase Escape marked with
    * `preventDefault`. The mark does not contain the key: it still reaches every other document and
    * window handler, and only one that reads `defaultPrevented` leaves it alone. Cove's bulk-edit
@@ -30,7 +47,10 @@ export interface OverlayKeysOptions {
    * either of those closes both on one Escape.
    */
   nav: "menu" | "dialog";
-  /** menu mode; default `[role^="menuitem"]` - the prefix form also catches menuitemcheckbox/radio. */
+  /**
+   * menu mode; default `[role^="menuitem"]` - the prefix form also catches menuitemcheckbox/radio.
+   * A matching row that is disabled is skipped by the roving focus.
+   */
   itemSelector?: string;
   /** default true → a capture-phase document pointerdown outside the ref closes the overlay. */
   closeOnOutsideClick?: boolean;
@@ -76,8 +96,11 @@ export function useOverlayKeys(
   // Runs once per open: re-running on an option change would steal focus back mid-interaction.
   useLayoutEffect(() => {
     const opener = restoreFocus ? (document.activeElement as HTMLElement | null) : null;
-    const sel = nav === "menu" ? itemSelector : FOCUSABLE;
-    ref.current?.querySelector<HTMLElement>(sel)?.focus();
+    if (nav === "menu") {
+      focusableMenuItems(ref.current, itemSelector).at(0)?.focus();
+    } else {
+      ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    }
     return () => {
       opener?.focus();
     };
@@ -88,7 +111,7 @@ export function useOverlayKeys(
     const capture = nav === "menu";
 
     function menuItems(): HTMLElement[] {
-      return Array.from(ref.current?.querySelectorAll<HTMLElement>(itemSelector) ?? []);
+      return focusableMenuItems(ref.current, itemSelector);
     }
 
     function closeOnEscape(e: KeyboardEvent) {
@@ -109,12 +132,18 @@ export function useOverlayKeys(
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const list = menuItems();
+      // Empty is every row disabled, which is what an action in flight leaves. Returning leaves
+      // the focus where it is, because there is nothing to move it to.
       if (list.length === 0) return;
+      const down = e.key === "ArrowDown";
       const current = list.indexOf(document.activeElement as HTMLElement);
-      const next =
-        e.key === "ArrowDown"
-          ? (current + 1) % list.length
-          : (current - 1 + list.length) % list.length;
+      // -1 is focus on nothing in the list, which is the state a settled press leaves: the
+      // pressed row is disabled while its action runs, the browser moves focus off it, and the
+      // rows re-enable. An arrow press from there enters the list at the end it points at, in
+      // both directions; a wrap from inside the list is the modulus.
+      const entering = down ? 0 : list.length - 1;
+      const step = down ? 1 : list.length - 1;
+      const next = current < 0 ? entering : (current + step) % list.length;
       list[next]?.focus();
     }
 
@@ -135,8 +164,37 @@ export function useOverlayKeys(
       }
     }
 
+    // Where Tab goes from the focused control while the overlay still has a stop on that side: a
+    // control outside the rows, or the rows, entered at the first one.
+    function nextTabStop(back: boolean): HTMLElement | undefined {
+      const rows = menuItems();
+      const active = document.activeElement as HTMLElement;
+      const row = rows.includes(active) ? active : rows.at(0);
+      const stops = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+        (el) => el === row || !rows.includes(el),
+      );
+      const at = stops.indexOf(active);
+      if (at < 0) return undefined;
+      return stops[back ? at - 1 : at + 1];
+    }
+
+    // Tab leaves a menu, as in the WAI-ARIA menu button pattern. The browser moves the focus after
+    // this listener's microtasks have run, so where the close hands focus back to the opener the
+    // Tab lands on the control after the opener rather than past the end of the page.
+    function leaveMenuOnTab(e: KeyboardEvent) {
+      if (optsRef.current.enabled === false) return;
+      const next = nextTabStop(e.shiftKey);
+      if (next !== undefined) {
+        e.preventDefault();
+        next.focus();
+        return;
+      }
+      optsRef.current.onClose();
+    }
+
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") closeOnEscape(e);
+      else if (nav === "menu" && e.key === "Tab") leaveMenuOnTab(e);
       else if (nav === "menu") moveMenuFocus(e);
       else if (e.key === "Tab") trapTab(e);
     }
@@ -162,16 +220,33 @@ export function useOverlayKeys(
   }, [ref, nav, itemSelector, closeOnOutsideClick]);
 }
 
+// Cove disables the selection-bar control that ran a bulk-action handler until the handler
+// settles, and a disabled control ignores focus(), so the hand-back to it waits until the host
+// enables it again. Focus the reader has moved elsewhere in the meantime stays where it is.
+function returnFocusOnceEnabled(opener: Element | null): void {
+  if (!(opener instanceof HTMLElement) || !opener.matches(":disabled")) return;
+  const observer = new MutationObserver(() => {
+    if (opener.matches(":disabled")) return;
+    observer.disconnect();
+    if (document.activeElement === null || document.activeElement === document.body) {
+      opener.focus();
+    }
+  });
+  observer.observe(opener, { attributes: true, attributeFilter: ["disabled"] });
+}
+
 /**
  * Imperatively mount an overlay outside any React tree, for a bulk-action handler that owns no tree
  * of its own. `finish` is single-shot: it unmounts the root, removes the container and resolves the
- * promise. `null` is the cancel value.
+ * promise. `null` is the cancel value. Where the control that held focus when the overlay opened is
+ * disabled at the close, focus goes back to it once it is enabled again.
  *
  * @public
  */
 export function presentOverlay<T>(
   render: (finish: (result: T | null) => void) => ReactElement,
 ): Promise<T | null> {
+  const opener = document.activeElement;
   return new Promise<T | null>((resolve) => {
     const container = document.createElement("div");
     document.body.appendChild(container);
@@ -183,6 +258,7 @@ export function presentOverlay<T>(
       settled = true;
       root.unmount();
       container.remove();
+      returnFocusOnceEnabled(opener);
       resolve(result);
     }
 

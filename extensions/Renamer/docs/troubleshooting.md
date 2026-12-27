@@ -101,8 +101,8 @@ then restart Cove and reload the page.
 Your settings were saved. The page then asked Cove for them again to show you the stored copy, and
 that read failed. A notice at the top of the page names the reason.
 
-The values on screen are the ones that were saved. Select **Save changes** again, or reload the
-page, once the reason is fixed.
+The values on screen are the ones that were saved, so there is nothing to save again. Fix the reason
+the notice names, then reload the page to see the stored copy.
 
 ### Couldn't re-read your saved settings
 

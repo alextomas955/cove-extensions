@@ -1,0 +1,59 @@
+using System.Net;
+using WhisparrSync.Contracts;
+using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Callback;
+
+/// <summary>Moves the import webhook when the address Whisparr holds for Cove stopped being Cove's.</summary>
+/// <remarks>
+/// A container can come back from a restart with another address. Whisparr then calls the old one,
+/// and neither side reports it.
+/// </remarks>
+internal sealed class CallbackRepair(
+    OptionsStore options,
+    WhisparrTargets targets,
+    ImportWebhook webhook,
+    CallbackRegistrar registrar,
+    MachineAddressSource machineAddresses,
+    ExtensionIdentity extension)
+{
+    /// <summary>
+    /// Where the stored address is a private one this machine does not have, has Whisparr test it
+    /// and this machine's own addresses, and registers the first it reaches.
+    /// </summary>
+    /// <remarks>
+    /// The stored address is tested first and stays where Whisparr reaches it: a published container
+    /// port answers on an address of the Docker host. A webhook that was removed or readdressed in
+    /// Whisparr is left as it is.
+    /// </remarks>
+    /// <returns>True where Whisparr reached the stored address, so there is no need to ask again.</returns>
+    public async Task<bool> RunAsync(CancellationToken ct)
+    {
+        var stored = (await options.LoadAsync(ct).ConfigureAwait(false)).CallbackHost;
+        var machine = machineAddresses();
+        if (!Uri.TryCreate(stored, UriKind.Absolute, out var held)
+            || !IPAddress.TryParse(held.Host, out var address)
+            || !CallbackCandidates.IsPrivateIPv4(address)
+            || machine.Contains(address))
+        {
+            return false;
+        }
+
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        {
+            return false;
+        }
+
+        var registered = await webhook.ReadAsync(instance, ct).ConfigureAwait(false);
+        if (registered.Status is not RegistrationStatus.Registered
+            || CallbackAddress.HostPartOf(registered.StoredAddress, extension.Id) != stored)
+        {
+            return false;
+        }
+
+        var registration = await registrar.RegisterAsync(
+            instance, CallbackCandidates.For(stored, held.Scheme, held.Port, machine), ct).ConfigureAwait(false);
+        return registration.Reached == stored;
+    }
+}

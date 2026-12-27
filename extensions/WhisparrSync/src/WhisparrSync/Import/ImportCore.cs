@@ -1,0 +1,390 @@
+using System.Diagnostics;
+using Cove.Core.Common;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
+using WhisparrSync.Options;
+using WhisparrSync.Paths;
+
+namespace WhisparrSync.Import;
+
+// Both ingest channels enter here, and this is the only place a file becomes a library item, so the
+// classification, the refusals and the bookkeeping have one writer.
+internal sealed class ImportCore(
+    ArrivedFiles files,
+    CoveLibraryPort library,
+    OptionsWriter options,
+    ImportFollowUp followUp,
+    DeliveredIdentities identities,
+    SerialGate<ImportCore> gate,
+    ILogger<ImportCore> log)
+{
+    // One at a time, because both channels can bring one file at the same moment. The second one has
+    // to read the library after the first has added the file, or it adds the file again once Renamer
+    // has moved it.
+    public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
+        => gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
+
+    // Scans what the ingests since the last scan imported. With Renamer active the batch waits its
+    // quiet period instead, so the renames those imports caused run before the scan reads where the
+    // files are.
+    public Task ScanImportedAsync(CancellationToken ct)
+        => followUp.RenamerPresence.IsActive()
+            ? followUp.Scan.FlushIfQuietAsync(library, ct)
+            : followUp.Scan.FlushAsync(library, ct);
+
+    private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
+    {
+        // Before anything is read or recorded.
+        if (identities.HasNoMetadataServer(candidate.Source))
+        {
+            return ImportOutcome.HeldForMetadataServer;
+        }
+
+        var (reading, rootsRead) = await files.ReadAsync(candidate.ReportedPath, ct).ConfigureAwait(false);
+
+        if (reading.Refusal is { } refusal)
+        {
+            return await RefusedAsync(
+                candidate,
+                reading,
+                CauseOf(refusal, rootsRead),
+                ct).ConfigureAwait(false);
+        }
+
+        // One is the file the delivery named. None and more than one are separate refusals, because a
+        // misconfigured root and one absent file are different things to act on.
+        var verified = PathCandidateGuard.Verified(
+            [.. reading.Candidates.Select(path => new ProbedCandidate(path, FilePathPort.Probe(path)))],
+            candidate.ReportedSize);
+        if (verified is not [var path])
+        {
+            var unresolved = verified.Count == 0
+                ? ImportRefusalCause.NotFoundUnderAnyRoot
+                : ImportRefusalCause.AmbiguousCandidates;
+            return await HeldUnderAnotherNameAsync(candidate, reading, unresolved, ct).ConfigureAwait(false)
+                ?? await RefusedAsync(candidate, reading, unresolved, ct).ConfigureAwait(false);
+        }
+
+        // Before the identity read and before the placement, because neither has anything to settle
+        // here. The instance is reporting back a name this extension gave it for a file the library
+        // already holds, so there is nothing to place and nothing to register: the reader's own row
+        // for those bytes is already there, under the name they know it by.
+        //
+        // The root is cleared rather than left alone. It named a path this product could read and
+        // account for, which is the same evidence a working root gives on any other delivery.
+        if (files.IsALinkComposedHere(path))
+        {
+            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+            return ImportOutcome.InLibrary;
+        }
+
+        var identity = await identities.ReadAsync(candidate, ct).ConfigureAwait(false);
+        if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
+        {
+            return await RefusedAsync(
+                    candidate,
+                    reading,
+                    ImportRefusalCause.AmbiguousIdentity,
+                    ct)
+                .ConfigureAwait(false);
+        }
+
+        // The dedupe that makes the two channels ingest one file once between them, derived on
+        // every delivery: nothing per file, per scene or per delivery is kept, so no state of this
+        // extension's can disagree with the library.
+        //
+        // Move detection is off on the host's import path, so a byte-identical file at a new path
+        // creates a second item unless the item the identifier named is passed here deliberately.
+        var repointedTo = identity?.Video.Value;
+
+        // Before the already-held reading, because that reading asks about the path the library
+        // will hold, which for a file the instance downloaded into the tree is the placed one. It
+        // also keeps the dedupe that makes the two ingest channels register one file once.
+        var held = await files.HeldFileOfAsync(candidate, path, repointedTo, ct).ConfigureAwait(false);
+        if ((held.Same?.Path ?? files.Placed(path, held.Beside, ct))
+            is not { } libraryPath)
+        {
+            return await RefusedAsync(
+                candidate,
+                reading,
+                ImportRefusalCause.NotPlacedInLibrary,
+                ct).ConfigureAwait(false);
+        }
+
+        // The row found above is used as it was read, because a rename can change its path meanwhile.
+        var row = held.Same is { } same
+            ? new HeldFile(same.FileId, repointedTo)
+            : await library.HeldFileAtAsync(libraryPath, ct).ConfigureAwait(false);
+        if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, ct)
+                .ConfigureAwait(false) is { } settled)
+        {
+            return settled;
+        }
+
+        // Before the import. The host announces it, and Renamer can then be moving the item's other
+        // files, which are at neither path for a moment.
+        var deleted = await DeletedBesideAsync(libraryPath, repointedTo, ct).ConfigureAwait(false);
+        if (await library.ImportVideoAsync(libraryPath, repointedTo, ct).ConfigureAwait(false)
+            is not { } imported)
+        {
+            return await RefusedAsync(
+                candidate,
+                reading,
+                ImportRefusalCause.Unreadable,
+                ct).ConfigureAwait(false);
+        }
+
+        await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
+        await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+        return ImportOutcome.InLibrary;
+    }
+
+    // A file renamed or moved since it was imported leaves nothing at the path the delivery names. It
+    // is in the library where the scene's video holds a file of the same size, so there is nothing to
+    // list. Its success says nothing about its root: no file was found there.
+    private async Task<ImportOutcome?> HeldUnderAnotherNameAsync(
+        ImportCandidate candidate,
+        PathCandidateReading reading,
+        ImportRefusalCause cause,
+        CancellationToken ct)
+    {
+        if (cause is ImportRefusalCause.AmbiguousCandidates
+            || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
+            || await identities.ReadAsync(candidate, ct).ConfigureAwait(false)
+                is not { Video.Value: { } video } identity)
+        {
+            return null;
+        }
+
+        var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
+        return held.FirstOrDefault(name => ArrivedFiles.SizeAt(name.Path) == size) is { } sameFile
+            ? await AlreadyHeldAsync(
+                    candidate with { FollowsANewerRefusal = true },
+                    reading,
+                    new HeldFile(sameFile.FileId, video),
+                    identity,
+                    video,
+                    ct)
+                .ConfigureAwait(false)
+            : null;
+    }
+
+    private async Task SettleAsync(
+        PathCandidateReading reading,
+        LibraryImport imported,
+        int? repointedTo,
+        IReadOnlyList<int> deleted,
+        DeliveredIdentity? identity,
+        CancellationToken ct)
+    {
+        if (repointedTo is { } upgraded)
+        {
+            await DetachSupersededAsync(upgraded, imported.HeldBefore, deleted, ct).ConfigureAwait(false);
+        }
+
+        var detailsSaved = identity is { } named
+            && await identities.StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
+
+        if (imported.FileId is { } added)
+        {
+            await followUp.StartAsync(
+                    new TakenFile(
+                        imported.VideoId,
+                        added,
+                        identity?.RemoteId,
+                        InATree: reading.Candidates.Any(files.IsInsideATree),
+                        MayBeNew: repointedTo is null,
+                        detailsSaved),
+                    library,
+                    ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    // Whisparr deletes the file it replaces. That is only a name in the tree for a file Cove linked, and
+    // the library's own file where Whisparr downloaded into the library. Left on the item, the deleted
+    // file is still the one Cove plays.
+    //
+    // A drive that is not connected gives the same answer as a deleted file. The new file was read in
+    // its folder, so a file missing from that folder is gone.
+    private async Task<IReadOnlyList<int>> DeletedBesideAsync(
+        string arrived, int? repointedTo, CancellationToken ct)
+        => repointedTo is { } item
+            ? [.. (await library.HeldNamesOfAsync(item, ct).ConfigureAwait(false))
+                .Where(name => string.Equals(
+                        Path.GetDirectoryName(name.Path),
+                        Path.GetDirectoryName(arrived),
+                        FilesystemPaths.PathComparison)
+                    && !FilePathPort.Probe(name.Path).Exists)
+                .Select(name => name.FileId)]
+            : [];
+
+    // Only the row's video key is cleared, and no file is deleted here.
+    private async Task DetachSupersededAsync(
+        int videoId, IReadOnlyList<int> heldBefore, IReadOnlyList<int> deleted, CancellationToken ct)
+    {
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+        var superseded = stored.UpgradeBehavior == UpgradeBehavior.Replace ? heldBefore : deleted;
+        if (superseded.Count > 0)
+        {
+            await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static ImportRefusalCause CauseOf(PathCandidateRefusal refusal, bool rootsRead)
+        => refusal switch
+        {
+            PathCandidateRefusal.NoReportedRoots => rootsRead
+                ? ImportRefusalCause.NoWhisparrRootFolders
+                : ImportRefusalCause.WhisparrRootFoldersNotRead,
+            PathCandidateRefusal.PathOutsideEveryReportedRoot
+                => ImportRefusalCause.OutsideWhisparrRootFolders,
+            PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,
+            PathCandidateRefusal.EveryCandidateEscapedItsRoot
+                => ImportRefusalCause.NotFoundUnderAnyRoot,
+            _ => throw new UnreachableException(),
+        };
+
+    // Null where the library holds no file for this delivery and the ingest carries on.
+    private async Task<ImportOutcome?> AlreadyHeldAsync(
+        ImportCandidate candidate,
+        PathCandidateReading reading,
+        HeldFile? held,
+        DeliveredIdentity? identity,
+        int? repointedTo,
+        CancellationToken ct)
+    {
+        if (held is not { } row)
+        {
+            return null;
+        }
+
+        if (row.VideoId is { } holder)
+        {
+            // Stamped as well, this item would be the second to carry the identifier, and every later
+            // delivery of the scene would be refused as ambiguous.
+            if (repointedTo is { } named && named != holder)
+            {
+                return await RefusedAsync(
+                        candidate,
+                        reading,
+                        ImportRefusalCause.HeldByAnotherVideo,
+                        ct)
+                    .ConfigureAwait(false);
+            }
+
+            // The identity is still written where the item carries none: the channel that arrives
+            // first may be the one that reads no identifier.
+            var detailsSaved = identity is { } carried
+                && await identities.StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
+
+            // The file came from this root and is in the library, so the root is working. The
+            // follow-up covers the item in case the delivery that registered it was interrupted
+            // after the host committed and before it could be noted. An earlier pass that read the
+            // same record has covered it, except for what waited on the item's details.
+            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.RenamerPresence.IsActive()))
+            {
+                await followUp.StartAsync(
+                        new TakenFile(
+                            holder,
+                            row.FileId,
+                            identity?.RemoteId,
+                            InATree: reading.Candidates.Any(files.IsInsideATree),
+                            MayBeNew: true,
+                            detailsSaved),
+                        library,
+                        ct)
+                    .ConfigureAwait(false);
+            }
+
+            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+            return ImportOutcome.InLibrary;
+        }
+
+        // A row the Replace behaviour left behind. The host attaches the row to the item it is
+        // handed; handed none it leaves the key unset and raises, so a delivery with no resolved
+        // identity is refused here.
+        return repointedTo is null
+            ? await RefusedAsync(
+                    candidate,
+                    reading,
+                    ImportRefusalCause.HeldWithoutScene,
+                    ct)
+                .ConfigureAwait(false)
+            : null;
+    }
+
+    // Logged where the outcome is decided rather than at each return, so every refusal is reported
+    // once. The root is logged and not the offending path, which is a caller-supplied string.
+    private async Task<ImportOutcome> RefusedAsync(
+        ImportCandidate candidate,
+        PathCandidateReading reading,
+        ImportRefusalCause cause,
+        CancellationToken ct)
+    {
+        WhisparrSyncLog.ImportRefused(log, cause, reading.RefusalRoot);
+        await RecordAsync(reading.RefusalRoot, candidate, cause, ct).ConfigureAwait(false);
+
+        return cause is ImportRefusalCause.WhisparrRootFoldersNotRead
+            ? ImportOutcome.RootFoldersNotRead
+            : ImportOutcome.Refused;
+    }
+
+    private async Task RecordAsync(
+        string root,
+        ImportCandidate candidate,
+        ImportRefusalCause cause,
+        CancellationToken ct)
+        => await options.MutateAsync(
+            stored => WithRefusals(
+                stored,
+                ImportRefusalProjector.Refuse(
+                    stored.InstanceSettings.ImportRefusals,
+                    root,
+                    candidate.ReportedPath,
+                    cause,
+                    KeptDeliveryOf(candidate),
+                    onlyIfListed: candidate.ReadByAnEarlierPass)),
+            ct).ConfigureAwait(false);
+
+    // Null where the path or the identifier is past its stored bound: run again from a shortened
+    // value, the import would look for a different file or scene.
+    private static ImportRefusalDelivery? KeptDeliveryOf(ImportCandidate candidate)
+        => candidate.ReportedPath.Length > ImportRefusalEntry.PathMaxLength
+            || candidate.RemoteId?.Length > ImportRefusalDelivery.RemoteIdMaxLength
+                ? null
+                : new ImportRefusalDelivery
+                {
+                    Source = candidate.Source,
+                    RemoteId = candidate.RemoteId,
+                    ReportedSize = candidate.ReportedSize,
+                };
+
+    // A file that is now taken, by an import or because it was already there.
+    private async Task TakenAsync(
+        ImportCandidate candidate, PathCandidateReading reading, CancellationToken ct)
+    {
+        await options.MutateAsync(
+            stored => WithRefusals(
+                stored,
+                ImportRefusalProjector.Succeed(
+                    stored.InstanceSettings.ImportRefusals,
+                    reading.RefusalRoot,
+                    candidate.ReportedPath,
+                    clearsItsRoot: !candidate.FollowsANewerRefusal)),
+            ct).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(candidate.RemoteId))
+        {
+            followUp.Arrived.Note(candidate.RemoteId);
+        }
+    }
+
+    private static WhisparrSyncOptions WithRefusals(
+        WhisparrSyncOptions stored, List<ImportRootRefusals> refusals)
+        => stored with
+        {
+            InstanceSettings = stored.InstanceSettings with { ImportRefusals = refusals },
+        };
+}

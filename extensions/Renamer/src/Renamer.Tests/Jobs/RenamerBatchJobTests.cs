@@ -5,6 +5,7 @@ using Cove.Plugins;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -33,7 +34,7 @@ public sealed class RenamerBatchJobTests
         // "$title" keeps the seed videos, which have no height, from gaining a resolution suffix.
         // SameVolumeConcurrency=1 because every DI scope here shares one in-memory SQLite connection,
         // and two DbContexts racing on one connection throw inside EF.
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(provider);

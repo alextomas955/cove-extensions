@@ -294,7 +294,7 @@ Each of these is stated symptom first, because the symptom is what you arrive wi
 
 - **The UI typecheck fails on a missing module, or the root ESLint or knip pass reports errors across
   files you never touched.** The generated wire types are absent. They are gitignored, so a fresh
-  clone and a new worktree both start without them. Run `npm ci --no-workspaces` and then
+  clone and a new worktree both start without them. Run `npm ci` and then
   `npm run generate:wire` at the repo root.
 - **The UI typecheck stops with `generate-host-types: no Cove checkout`.** Cove ships no types for
   the `@cove/runtime/*` modules, so the typecheck emits them from a checkout and refuses to run

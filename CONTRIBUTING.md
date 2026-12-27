@@ -18,7 +18,7 @@ OpenAPI document and gitignored, so a fresh clone has none and `npm run verify` 
 module. From the repo root, before any per-extension frontend command:
 
 ```sh
-npm ci --no-workspaces
+npm ci
 npm run generate:wire
 ```
 

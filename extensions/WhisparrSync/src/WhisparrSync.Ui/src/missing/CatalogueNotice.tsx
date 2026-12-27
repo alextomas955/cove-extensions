@@ -1,0 +1,104 @@
+/**
+ * The notice above a list that holds only some of the entity's scenes: what is absent, the control
+ * that asks Whisparr for it, and how far Whisparr has got once it was asked.
+ *
+ * One element across both, so its live region is mounted before the words in it change.
+ */
+import { useId } from "react";
+import { Spinner } from "@cove-extensions/ui-shared";
+
+import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import type { OpenGap } from "./catalogueGapLogic";
+import {
+  ADD_ALL_SCENES_TO_WHISPARR,
+  ADD_THEM_ALL,
+  ADDING_SCENES_DOWNLOADS_NOTHING,
+  ADDING_TO_WHISPARR,
+  catalogueAddProgress,
+  catalogueShortfall,
+  LIST_CAN_BE_INCOMPLETE,
+  LIST_IS_INCOMPLETE,
+  WHISPARR_IS_ADDING_SCENES,
+  whisparrDoesNotAddEveryScene,
+} from "./missingCopy";
+
+export function CatalogueNotice({
+  gap,
+  entityName,
+  canChange,
+  setupReason,
+  coveLinks,
+  inFlight,
+  failure,
+  onAdd,
+}: Readonly<{
+  gap: OpenGap;
+  entityName: string;
+  /** False for an account that cannot change Whisparr, which is offered no control. */
+  canChange: boolean;
+  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
+  /** Whether an add waits for its answer. */
+  inFlight: boolean;
+  /** Why the last add did not take, or null. */
+  failure: string | null;
+  onAdd: () => void;
+}>) {
+  const titleId = useId();
+  const adding = gap.cause === "adding";
+  const offersAdd = !adding && canChange;
+  const { title, body } = wordsFor(gap, entityName);
+
+  return (
+    <div className="mb-3">
+      <NoticeBox
+        titleId={titleId}
+        text={
+          <>
+            <div role="status" aria-live="polite" className="space-y-1">
+              <h2 id={titleId} className={`flex items-center gap-2 ${NOTICE_TITLE_CLASS}`}>
+                {adding ? <Spinner className="h-4 w-4 text-accent" /> : null}
+                {title}
+              </h2>
+              <p>{offersAdd ? `${body} ${ADD_THEM_ALL}` : body}</p>
+            </div>
+            {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
+            {offersAdd ? (
+              <OutcomeLine kind="error" sentence={failure} coveLinks={coveLinks} />
+            ) : null}
+          </>
+        }
+      >
+        {offersAdd ? (
+          <DisabledControl
+            name={inFlight ? ADDING_TO_WHISPARR : ADD_ALL_SCENES_TO_WHISPARR}
+            busy={inFlight}
+            reason={setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null)}
+            className="min-h-10 shrink-0 justify-center"
+            onClick={onAdd}
+          />
+        ) : null}
+      </NoticeBox>
+    </div>
+  );
+}
+
+function wordsFor(
+  { cause, listed, counted }: OpenGap,
+  entityName: string,
+): { title: string; body: string } {
+  if (cause === "adding") {
+    return {
+      title: WHISPARR_IS_ADDING_SCENES,
+      body: catalogueAddProgress(listed, counted, entityName),
+    };
+  }
+  return counted === null
+    ? { title: LIST_CAN_BE_INCOMPLETE, body: whisparrDoesNotAddEveryScene(entityName) }
+    : { title: LIST_IS_INCOMPLETE, body: catalogueShortfall({ listed, counted }, entityName) };
+}

@@ -6,6 +6,7 @@ using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Api;
 using Renamer.Contracts;
 using Renamer.Options;
@@ -105,7 +106,7 @@ public sealed class EntityAuthorizationTests
         LibraryDatabase library)
     {
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);

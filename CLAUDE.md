@@ -2,15 +2,14 @@
 
 One git repo holding several Cove extensions plus the first-party code they share.
 `extensions/catalog.json` lists the extensions. `shared/` holds the cross-extension C# and UI
-packages. `README.md` and the docs site under `website/docs/contributing/` explain the repo for
-people.
+packages. `README.md` and `website/docs/contributing/` explain the repo for people.
 
 Launch Claude Code at this root, never inside an extension's folder. With a sibling `../cove`
 checkout, add `--add-dir ../cove` so SDK source is readable.
 
 This file holds only what Claude cannot read from the code. Keep it under 200 lines. Path-specific
-guidance (comment policy, docs style) lives in `.claude/rules/` and loads only when matching files
-are touched. When a change makes a rule here false, rewrite or delete the rule in the same change.
+guidance lives in `.claude/rules/` and loads only when matching files are touched. When a change
+makes a rule here false, rewrite or delete the rule in the same change.
 
 ## Writing style
 
@@ -39,9 +38,9 @@ every `.ps1` in this repo with `pwsh`, never Windows PowerShell 5.1.
 
 ```sh
 dotnet build CoveExtensions.slnx                   # every project; warnings are errors
-npm ci --no-workspaces && npm run generate:wire    # before any UI typecheck, UI test or root lint
+npm ci && npm run generate:wire                    # before any UI typecheck, UI test or root lint
 npm run format:cs                                  # not raw `dotnet format`, which also formats ../cove
-npm run lint && npm run knip && npm run jscpd && npm run syncpack && npm run format:check  # knip first needs a plain `npm ci`: it reads the e2e workspaces' configs
+npm run lint && npm run knip && npm run jscpd && npm run syncpack && npm run format:check
 node scripts/validate-extension-repo.mjs           # catalog paths, solution membership, host floor
 npm test                                           # tests for scripts/
 ```
@@ -57,7 +56,7 @@ npm test                                           # tests for scripts/
 
 - `extensions/catalog.json` is the registry. CI (`.github/workflows/ci.yml`) builds every entry
   on every PR and every push to `main`. Its `required-checks` job gates on every other job, so a new
-  job must be added to that job's `needs`. Pushing a tag `<tagPrefix>v<semver>`, for example `renamer/v1.0.0`, releases that one
+  job must be added to that job's `needs`. Pushing a tag `<tagPrefix>v<semver>` releases that one
   extension. Adding an extension's release is a catalog edit, not a workflow change.
 - Read the catalog's field set from the file and from `scripts/validate-extension-repo.mjs`. Do not
   copy the field list into prose. A copy goes stale.
@@ -197,6 +196,4 @@ the extension's troubleshooting page.
 
 ## Adding an extension
 
-Register it in `catalog.json`. Ship a manifest and a `FullExtensionBase` subclass. Follow the shape
-rules above. Add docs: README, site page, CHANGELOG, and a short `CLAUDE.md` holding only what is
-specific to it. `README.md` has the human-facing steps.
+Follow `CONTRIBUTING.md`. Add a README, docs pages, a CHANGELOG and a short `CLAUDE.md`.

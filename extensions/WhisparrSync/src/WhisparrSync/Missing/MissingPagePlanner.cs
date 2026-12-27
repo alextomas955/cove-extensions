@@ -1,0 +1,164 @@
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Library;
+using WhisparrSync.Providers;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Missing;
+
+/// <summary>Composes one page of the Missing tab: its cards with their covers and links.</summary>
+internal sealed class MissingPagePlanner(
+    MissingSetReader sets,
+    ProviderCatalogueSource catalogues,
+    LibrarySceneIdentityPort library,
+    InstanceCatalogueCache cache)
+{
+    // The source holds every caller to a number of requests a minute and each cover is one request,
+    // so a page past this many bare cards leaves the rest of them without a cover.
+    private const int MaxCoverReads = 40;
+
+    internal async Task<MissingPageView> PlanAsync(
+        MissingPageRequest request, MissingPageContext context, CancellationToken ct)
+    {
+        // Chosen once for the whole plan. A page composed against two catalogues would carry one
+        // source's scenes under the other's orderings.
+        var catalogue = catalogues(context.Source);
+
+        if (request.Fresh)
+        {
+            cache.Forget();
+        }
+
+        var derived = await sets.ReadAsync(request, context, ct).ConfigureAwait(false);
+        if (derived is not
+            {
+                Remaining: { } remaining,
+                ProviderEntityId: { } providerEntityId,
+                Provider: { } provider,
+            })
+        {
+            return Refused(derived.Refusal, catalogue);
+        }
+
+        var counted = await catalogue
+            .ReadCatalogueSizeAsync(new ProviderCatalogueRequest(request.Kind, providerEntityId), ct)
+            .ConfigureAwait(false);
+
+        var page = InstanceCatalogueLogic.PageOf(
+            remaining,
+            request.Page,
+            request.PerPage,
+            request.Sort,
+            request.TitleSearch,
+            request.Filters);
+
+        var menus = InstanceCatalogueLogic.FacetsOf(remaining);
+
+        // Asked for the page's own scenes after the slice, so the read is bounded by one page whatever
+        // the catalogue holds. The catalogue itself may be held from an earlier page, and the queue
+        // is read fresh on every page.
+        // An answer that names no stage states no download, and the page stands without it.
+        var downloads = (await context.Instance
+                .ReadDownloadsAsync([.. page.Scenes.Select(scene => scene.InstanceSceneId).OfType<int>()], ct)
+                .ConfigureAwait(false))
+            .Value;
+
+        List<MissingCard> cards =
+        [
+            .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
+            {
+                Download = scene.InstanceSceneId is { } sceneId ? downloads?.GetValueOrDefault(sceneId) : null,
+                WhisparrUrl = scene.InstanceSceneId is null
+                    ? null
+                    : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),
+            }),
+        ];
+        await FillCoversAsync(cards, catalogue, ct).ConfigureAwait(false);
+
+        return new MissingPageView(
+            cards,
+            page.CatalogueSize,
+            derived.Listed,
+            counted,
+            derived.Excluded,
+            cards.Count == 0
+                ? null
+                : await UnmatchedVideosAsync(request, context.Source, provider.IdentityEndpoint, ct)
+                    .ConfigureAwait(false),
+            derived.Refusal,
+            menus,
+            catalogue.ProviderName);
+    }
+
+    private async Task<MissingUnmatchedVideos?> UnmatchedVideosAsync(
+        MissingPageRequest request, MetadataSource source, string identityEndpoint, CancellationToken ct)
+    {
+        var videos = await library
+            .CountWithoutSourceIdAsync(source, new MonitoredEntity(request.Kind, request.CoveId), ct)
+            .ConfigureAwait(false);
+
+        return videos.Count == 0
+            ? null
+            : new MissingUnmatchedVideos(
+                videos.Count, videos.Total, EndpointMatchGuard.RegistrableDomain(identityEndpoint));
+    }
+
+    // A card the instance named no cover for takes the source's own picture. The shared pacer holds
+    // the minute's total. A source holding no cover role leaves the list as composed.
+    private static async Task FillCoversAsync(
+        List<MissingCard> cards, IProviderCatalogue catalogue, CancellationToken ct)
+    {
+        if (catalogue is not IReadsSceneCover reading)
+        {
+            return;
+        }
+
+        var bare = Enumerable.Range(0, cards.Count)
+            .Where(at => cards[at].CoverUrl is null)
+            .Take(MaxCoverReads)
+            .ToArray();
+        if (bare.Length == 0)
+        {
+            return;
+        }
+
+        var covers = await Task.WhenAll(
+                bare.Select(at => reading.ReadSceneCoverAsync(cards[at].ProviderSceneId, ct)))
+            .ConfigureAwait(false);
+
+        for (var at = 0; at < bare.Length; at++)
+        {
+            if (covers[at] is { Length: > 0 } cover)
+            {
+                cards[bare[at]] = cards[bare[at]] with { CoverUrl = cover };
+            }
+        }
+    }
+
+    // Every card came off an entry the instance holds, so its state is the row's own monitored flag
+    // and never a status asked for afterwards.
+    private static MissingCard CardFor(WhisparrCatalogueScene scene, IProviderCatalogue catalogue)
+        => new(
+            scene.ProviderSceneId,
+            scene.Title,
+            scene.ReleaseDate,
+            scene.CoverUrl,
+            catalogue.SceneAddress(scene.ProviderSceneId),
+            scene.StudioName,
+            scene.Description,
+            [.. scene.Performers.Select(
+                performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
+            scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
+
+    private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
+        => new(
+            [],
+            0,
+            InstanceCatalogueCount: 0,
+            ProviderCatalogueCount: null,
+            ExcludedCount: 0,
+            UnmatchedVideos: null,
+            refusal,
+            [],
+            catalogue.ProviderName);
+}

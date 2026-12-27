@@ -1,0 +1,22 @@
+{
+  "id": "com.alextomas955.whisparrsync",
+  "name": "Whisparr Sync",
+  "version": "1.4.0",
+  "description": "Shows which scenes Whisparr has and which you are missing, monitors studios and performers, and adds what Whisparr downloads to your library. Works with Whisparr v5.",
+  "author": "alextomas955",
+  "url": "https://github.com/alextomas955/cove-extensions",
+  "iconUrl": "https://alextomas955.github.io/cove-extensions/img/whisparr-sync.svg",
+  "icons": {
+    "default": "whisparr.svg"
+  },
+  "categories": ["automation", "tools"],
+  "minCoveVersion": "1.9.0",
+  "entryDll": "WhisparrSync.dll",
+  "jsBundle": "index.mjs",
+  "permissions": {
+    "network": ["*"],
+    "scraperRuntime": [],
+    "downloaderRuntime": []
+  },
+  "dependencies": {}
+}

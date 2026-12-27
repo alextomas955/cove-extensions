@@ -39,17 +39,19 @@ function fixture(entries) {
   return { parent, repo };
 }
 
-function run({ repo }) {
-  return spawnSync(process.execPath, [path.join(repo, "scripts", SCRIPT)], { encoding: "utf8" });
+function run({ repo }, names) {
+  return spawnSync(process.execPath, [path.join(repo, "scripts", SCRIPT), ...names], {
+    encoding: "utf8",
+  });
 }
 
 // `arrange` runs against the fixture before the script does, so anything it plants is in place for
 // the run to act on.
-function check(entries, assertions, arrange) {
+function check(entries, assertions, { arrange, names = [] } = {}) {
   const f = fixture(entries);
   try {
     arrange?.(f);
-    assertions(run(f), f);
+    assertions(run(f, names), f);
   } finally {
     fs.rmSync(f.parent, { recursive: true, force: true });
   }
@@ -89,6 +91,21 @@ test("the examined and selected counts are printed on every run, pass or fail", 
   );
 });
 
+test("a named run leaves every other entry alone", () => {
+  // A run stops at its first failure, so the first entry's refusal would be the one reported.
+  check(
+    [
+      { ...e2eEntry, name: "Other", projectPath: "/etc/passwd" },
+      { ...e2eEntry, projectPath: "/etc/group" },
+    ],
+    (result) => {
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, /Renamer FAILED/);
+    },
+    { names: ["Renamer"] },
+  );
+});
+
 test("a catalog path climbing out of the repository is refused before anything is deleted", () => {
   // The selected entry's publish directory is emptied with a recursive delete before the publish
   // runs, so a path that escapes the repository has to be refused in front of it.
@@ -109,9 +126,11 @@ test("a catalog path climbing out of the repository is refused before anything i
         "the publish emptied a directory outside the repository",
       );
     },
-    (f) => {
-      fs.mkdirSync(path.dirname(planted(f)), { recursive: true });
-      fs.writeFileSync(planted(f), "a file the publish has no claim on");
+    {
+      arrange: (f) => {
+        fs.mkdirSync(path.dirname(planted(f)), { recursive: true });
+        fs.writeFileSync(planted(f), "a file the publish has no claim on");
+      },
     },
   );
 });

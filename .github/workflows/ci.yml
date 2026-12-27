@@ -208,7 +208,7 @@ jobs:
   e2e:
     needs: [validate, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.validate.outputs.coveMatrix) }}
@@ -232,9 +232,19 @@ jobs:
           E2E_PATH: ${{ matrix.extension.e2ePath }}
           E2E_PROJECT: ${{ matrix.extension.e2eProject }}
 
+      # Docker Hub limits anonymous pulls per address, and hosted runners share addresses, so a refused
+      # pull fails every spec. The daemon falls back to Docker Hub for an image the mirror lacks.
+      - name: Pull Docker Hub images through a mirror
+        if: steps.check.outputs.has_suite == 'true'
+        run: |
+          config=$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')
+          jq '."registry-mirrors" = ["https://mirror.gcr.io"]' <<< "$config" | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format 'mirrors: {{.RegistryConfig.Mirrors}}'
+
       # Chromium aborts in-flight requests when a host IP address appears, which drops the app's script
       # chunks. `default` applies to interfaces created after it is set, so each new container veth gets
-      # no IPv6 address. The harness puts every stack on one shared network for the IPv4 side
+      # no IPv6 address. The harness creates its networks before any browser starts for the IPv4 side
       # (tests/e2e/lib/global-setup.mjs). The values are printed so a refused write is visible.
       - name: Keep new container interfaces from disturbing the browser's network
         if: steps.check.outputs.has_suite == 'true'
@@ -278,6 +288,38 @@ jobs:
           npm ci --ignore-scripts
           npm run install:browsers --workspace @cove-extensions/e2e
 
+      # Some Whisparr Sync specs run the Renamer in the same Cove. A release tag builds only its own
+      # extension, so there can be no build output of the Renamer to download.
+      - uses: actions/setup-dotnet@v6
+        if: matrix.extension.e2eProject == 'whisparr-sync'
+        with:
+          global-json-file: global.json
+      - name: Build the Renamer for the specs that run both extensions
+        if: matrix.extension.e2eProject == 'whisparr-sync'
+        run: |
+          node scripts/generate-wire-types.mjs --extension com.alextomas955.renamer
+          node scripts/publish-extensions.mjs Renamer
+
+      # Testcontainers does not report a failed pull. It fails later with "No such image", which names
+      # no cause.
+      - name: Pull the ghcr.io images
+        if: steps.check.outputs.has_suite == 'true'
+        working-directory: tests/e2e
+        run: |
+          images=$(node -e 'import("./lib/harness.mjs").then((m) => console.log(m.resolveCoveImage()))')
+          if [[ "$E2E_PROJECT" == "whisparr-sync" ]]; then
+            images+=" $(node -e 'import("./lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
+            images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/qbittorrent-container.mjs").then((m) => console.log(m.QBITTORRENT_IMAGE))')"
+          fi
+          for image in $images; do
+            docker pull --quiet "$image" ||
+              { sleep 15 && docker pull --quiet "$image"; } ||
+              { sleep 60 && docker pull --quiet "$image"; }
+          done
+        env:
+          E2E_PROJECT: ${{ matrix.extension.e2eProject }}
+          COVE_E2E_TAG: ${{ matrix.cove.tag }}
+
       # `npm exec --no` rather than `npm test`: the test script's pretest publishes the extension again,
       # which would replace the build job's output with a local build. `--no` refuses to download a
       # Playwright the lockfile did not install.
@@ -299,8 +341,8 @@ jobs:
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
           COVE_ROLE: ${{ matrix.cove.role }}
 
-      # always(): a retry-rescued flake leaves the job green, and its error context is the only record
-      # of it. Playwright writes one error-context.md per failed attempt.
+      # always(): the step also runs after a failed suite. Playwright writes one error-context.md per
+      # failed attempt.
       - name: Dump E2E failure context
         if: always() && steps.check.outputs.has_suite == 'true'
         working-directory: tests/e2e
@@ -310,7 +352,7 @@ jobs:
             echo "No failed attempts: no error-context.md written."
             exit 0
           fi
-          echo "::warning::$(echo "$contexts" | wc -l) failed attempt(s) recorded; a green job here means retries rescued them."
+          echo "::warning::$(echo "$contexts" | wc -l) failed attempt(s) recorded."
           while IFS= read -r f; do
             echo "::group::$f"
             cat "$f"
@@ -534,6 +576,13 @@ jobs:
         working-directory: extensions
         run: npm ci --ignore-scripts
 
+      # The harness's own tests. They need no browser and no container, so
+      # they belong here rather than in `e2e`: that job starts a Cove per leg and skips entirely for
+      # an extension declaring no suite, which would leave these running nowhere.
+      - name: Test the e2e harness
+        working-directory: extensions/tests/e2e
+        run: npm run test:unit
+
       - name: knip (dead files, exports and dependencies)
         working-directory: extensions
         run: npm run knip
@@ -568,9 +617,11 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm run generate:extension-runtime
 
-      - name: Install root tooling (wire-type generator)
+      # With the workspaces, because the Whisparr Sync typecheck reads browser specs, whose types come
+      # from the e2e harness and from Playwright.
+      - name: Install root tooling and workspaces
         working-directory: extensions
-        run: npm ci --no-workspaces --ignore-scripts
+        run: npm ci --ignore-scripts
 
       - name: Install each extension's UI deps
         working-directory: extensions

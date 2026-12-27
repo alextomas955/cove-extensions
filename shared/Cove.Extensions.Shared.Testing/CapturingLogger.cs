@@ -4,7 +4,7 @@ namespace Cove.Extensions.Shared.Testing;
 
 public sealed class CapturingLogger<T> : ILogger<T>
 {
-    public List<(LogLevel Level, int EventId, Exception? Error)> Entries { get; } = [];
+    public List<(LogLevel Level, int EventId, Exception? Error, string Message)> Entries { get; } = [];
 
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
@@ -16,5 +16,6 @@ public sealed class CapturingLogger<T> : ILogger<T>
         EventId eventId,
         TState state,
         Exception? exception,
-        Func<TState, Exception?, string> formatter) => Entries.Add((logLevel, eventId.Id, exception));
+        Func<TState, Exception?, string> formatter)
+        => Entries.Add((logLevel, eventId.Id, exception, formatter(state, exception)));
 }

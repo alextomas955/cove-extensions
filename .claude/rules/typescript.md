@@ -49,7 +49,7 @@ does not serve ships inside the bundle, so it needs a stated benefit.
   or `model/` folder inside a slice.
 - The filename suffix tells the kind: `*Logic.ts` pure, `*Store.ts` infrastructure, `use*.ts` data
   hook, `*.tsx` view. Add a suffix only for a kind the set lacks.
-- A `*Logic.ts` module imports only its relative siblings, so it runs with no environment and no
+- A `*Logic.ts` module imports only relative paths, so it runs with no environment and no
   mocks. ESLint enforces this.
 
 ## Overlays
@@ -59,6 +59,15 @@ The focus, keyboard and outside-click hook in `shared/ui-shared` is for an overl
 component for: a menu, or a modal with a body of its own. No overlay library, and no native
 `<dialog>`: `showModal()` makes the host page inert, covers the host's own overlays, and can let a
 repeated Escape close it while the page is blocking a close.
+
+## Host runtime types
+
+- Cove publishes no types for `@cove/runtime/components` and `@cove/runtime/api`.
+  `npm run generate:host-types` emits them from a Cove checkout into the gitignored `.host-types/`.
+  `typecheck` runs it first, and fails when neither `COVE_REPO` nor `../cove` holds a checkout.
+- Do not point a tsconfig at Cove's source instead. Its `.ts` files then join this program, and this
+  repo's `noUnusedLocals` and `verbatimModuleSyntax` report inside them. `skipLibCheck` covers a
+  `.d.ts`.
 
 ## Types tell the truth
 

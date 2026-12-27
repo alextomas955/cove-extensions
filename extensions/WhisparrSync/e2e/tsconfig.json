@@ -1,0 +1,9 @@
+{
+  "extends": "../src/WhisparrSync.Ui/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "types": ["node"]
+  },
+  // Only a file that opens with `@ts-check` is checked. The others are read for their types.
+  "include": ["tests/**/*.ui.spec.mjs"]
+}

@@ -16,7 +16,7 @@ import {
   suggestionOptions,
   type ValueOption,
 } from "./primitivesLogic";
-import { INPUT_CLASS, TextInput } from "./fields";
+import { HELPER_CLASS, INPUT_CLASS, TextInput } from "./fields";
 
 /**
  * Selectable chip styling. Host-compiled classes only - no arbitrary `[…]` values, because the
@@ -222,12 +222,12 @@ export function SegmentedReplace({
             mono
           />
           {replaceHelper ? (
-            <span className="mt-1 block text-xs text-secondary">{replaceHelper}</span>
+            <span className={`mt-1 block ${HELPER_CLASS}`}>{replaceHelper}</span>
           ) : null}
         </div>
       ) : null}
       {!replaceActive && stripHelper ? (
-        <span className="mt-1 block text-xs text-secondary">{stripHelper}</span>
+        <span className={`mt-1 block ${HELPER_CLASS}`}>{stripHelper}</span>
       ) : null}
     </div>
   );

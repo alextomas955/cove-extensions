@@ -58,7 +58,7 @@ export const YOUREXT_EXTENSION = resolveExtensionPaths(import.meta.url, {
 });
 
 export const test = baseTest.extend({
-  extension: [YOUREXT_EXTENSION, { option: true }],
+  extension: [YOUREXT_EXTENSION, { scope: "worker", option: true }],
 });
 
 export { expect };
