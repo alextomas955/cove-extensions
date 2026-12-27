@@ -75,11 +75,11 @@ public sealed class UndoOperationTests
     }
 
     [Fact]
-    public async Task OneUndo_RestoresEveryKindTheRunRenamed()
+    public async Task OneUndo_RestoresEveryKindTheRunRenamed_AfterAskingAboutEveryEntity()
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (_, _, videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
+        var (videoId, imageId, videoFileId, imageFileId) = await SeedVideoAndImageAsync(db, dir);
         var authz = new RecordingAuthorizationService();
         var ext = await NewExtensionAsync(db, authz);
 
@@ -88,6 +88,9 @@ public sealed class UndoOperationTests
             [RenamerFileKind.Video, RenamerFileKind.Image], new FakeJobProgress(), default);
         Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
         Assert.True(File.Exists(Path.Combine(dir.Root, "images", "Pic.jpg")));
+
+        // The forward run asks about the same entities, so only what the undo asks is recorded.
+        authz.Asked.Clear();
 
         var undo = ValueOf<UndoResult>(await ext.UndoAsync(WritesBoth, authz, default));
 
@@ -99,6 +102,11 @@ public sealed class UndoOperationTests
         var (imageBasename, _) = await ExecutorTestSeed.ReadFileAsync(db, imageFileId);
         Assert.Equal("raw.mkv", videoBasename);
         Assert.Equal("raw.jpg", imageBasename);
+
+        Assert.Contains((Permissions.VideosRead, EntityKinds.Video, videoId), authz.Asked);
+        Assert.Contains((Permissions.VideosWrite, EntityKinds.Video, videoId), authz.Asked);
+        Assert.Contains((Permissions.ImagesRead, EntityKinds.Image, imageId), authz.Asked);
+        Assert.Contains((Permissions.ImagesWrite, EntityKinds.Image, imageId), authz.Asked);
     }
 
     [Fact]
@@ -225,32 +233,5 @@ public sealed class UndoOperationTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "images", "Pic.jpg")));
         Assert.False(File.Exists(Path.Combine(dir.Root, "videos", "raw.mkv")));
         Assert.False(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
-    }
-
-    [Fact]
-    public async Task ACallerDeniedNothing_UndoesTheOperation_AfterAskingAboutEveryEntity()
-    {
-        using var dir = new TempDir();
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (videoId, imageId, _, _) = await SeedVideoAndImageAsync(db, dir);
-        var authz = new RecordingAuthorizationService();
-        var ext = await NewExtensionAsync(db, authz);
-
-        await ext.RunRenamerLibraryJobAsync(
-            Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
-            [RenamerFileKind.Video, RenamerFileKind.Image], new FakeJobProgress(), default);
-
-        // The forward run asks about the same entities, so only what the undo asks is recorded.
-        authz.Asked.Clear();
-
-        Assert.Equal(200, StatusOf(await ext.UndoAsync(WritesBoth, authz, default)));
-
-        Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "raw.mkv")));
-        Assert.True(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
-
-        Assert.Contains((Permissions.VideosRead, EntityKinds.Video, videoId), authz.Asked);
-        Assert.Contains((Permissions.VideosWrite, EntityKinds.Video, videoId), authz.Asked);
-        Assert.Contains((Permissions.ImagesRead, EntityKinds.Image, imageId), authz.Asked);
-        Assert.Contains((Permissions.ImagesWrite, EntityKinds.Image, imageId), authz.Asked);
     }
 }

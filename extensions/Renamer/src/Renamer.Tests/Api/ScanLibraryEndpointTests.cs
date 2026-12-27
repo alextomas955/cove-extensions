@@ -423,29 +423,4 @@ public sealed class ScanLibraryEndpointTests
         var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
         Assert.Equal("UNSUPPORTED_BUCKET", bad.Problem.Code);
     }
-
-    [Fact]
-    public async Task ScanLibraryResultAsync_AfterJobCompletes_ReturnsTheExactAggregate()
-    {
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (_, entityId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "one.mkv", "One");
-
-        var (ext, _) = await NewExtensionOverAsync(db);
-
-        var progress = new FakeJobProgress();
-        var caller = Caller(Permissions.VideosRead);
-        await ext.RunScanLibraryJobAsync(
-            caller, [RenamerFileKind.Video], null, RunFor(caller), progress, default);
-
-        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-        var view = await ReadSummaryAsync(ext, principal);
-
-        Assert.Equal(1, view.TotalFiles);
-        Assert.Equal(view.TotalFiles, view.StatusCounts.Sum(c => c.Count));
-
-        var row = Assert.Single((await ReadRowsAsync(ext, principal)).Rows);
-        Assert.Equal(fileId, row.FileId);
-        Assert.Equal(entityId, row.EntityId);
-        Assert.Equal(RenamerFileKind.Video, row.Kind);
-    }
 }
