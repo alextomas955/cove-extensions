@@ -1,6 +1,5 @@
-// The setup check against a live instance whose own settings are changed under it. The fixture
-// starts from an instance that passes every check, and each step breaks one setting, so the check
-// that reads it is the only one that fails.
+// The fixture starts from a Whisparr that passes every check, and each step breaks one setting, so
+// the check that reads it is the only one that fails.
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
@@ -38,8 +37,8 @@ const CONTROL_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-// Cove needs a metadata server for the instance's source, or that check warns and a
-// reading never holds the broken check alone.
+// Cove needs a metadata server for Whisparr's source, or that check warns and a reading never holds
+// the broken check alone.
 test.use({ stashdbStub: true });
 
 /** Runs the check again and asserts that only the named check fails, and that the current step lists it. */
@@ -61,7 +60,6 @@ async function expectOnlyFailing(page, baseUrl, kind, { reason, why }) {
   ).toContainText(why);
 }
 
-/** Presses the failed check's own button, and waits for the reading that passes. */
 async function fixIt(page, { button, done }) {
   await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.getByText(done, { exact: true })).toBeVisible({ timeout: CONTROL_BUDGET_MS });
@@ -103,8 +101,8 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await expect(
     menu.getByRole("menuitem", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
   ).toBeDisabled();
-  // The host clips its entity hero, where the control sits. The panel around the menu is what must
-  // be on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
+  // Cove clips its entity hero, where the control sits. The panel around the menu is what must be
+  // on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
   // fractional pixel.
   await expect(menu.locator("xpath=ancestor::*[parent::body]")).toBeInViewport({ ratio: 0.99 });
   // The box states the first sentence as its heading, apart from the rest.

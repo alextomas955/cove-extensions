@@ -1,6 +1,5 @@
-// The status the library pages draw on their cards and above them, in a real Cove against a real
-// Whisparr. The host resolves each surface by exact string and renders nothing, with no error, when
-// a name differs, so only a browser reports one that never appears.
+// Cove resolves each surface by exact string and renders nothing, with no error, when a name
+// differs, so only a browser reports one that never appears.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -21,7 +20,7 @@ import {
   seedScene,
 } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The shipped sentences, typed by hand because their wording is asserted here.
+// Typed by hand, because the wording is asserted.
 const HIDE_STATUS = "Hide Whisparr status";
 const NO_PLACE_FOR_A_BADGE = "Select Grid to see Whisparr status on the cards.";
 const ON_THIS_PAGE = "On this page";
@@ -34,7 +33,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 const statusRow = (page) =>
   page.locator(`span:text-is("${ON_THIS_PAGE}")`).locator("xpath=ancestor::div[1]");
 
-/** Asserts that the card named `name` reads `state`, with a mark so it does not rest on colour. */
 async function expectState(cards, name, state) {
   const chip = cardBadges(cards.filter({ hasText: name })).getByText(state, { exact: true });
   await expect(chip, `"${name}" does not read "${state}"`).toBeVisible({

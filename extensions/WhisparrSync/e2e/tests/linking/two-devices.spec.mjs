@@ -1,7 +1,8 @@
-// A library file that changes drive. A hard link cannot cross a filesystem, so the link made before
-// the move keeps the old bytes on the first drive until the next run takes that name back.
+// A hard link cannot cross a filesystem, so the link made before a file changes drive keeps the old
+// bytes on the first drive until the next run takes that name back.
 //
-// Only Cove mounts the other drive, so Whisparr agrees no root there and no tree is built on it.
+// Only Cove mounts the other drive, so no root there matches one of Whisparr's and no tree is built
+// on it.
 import { expect } from "@cove-extensions/e2e";
 import { fileOf } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";

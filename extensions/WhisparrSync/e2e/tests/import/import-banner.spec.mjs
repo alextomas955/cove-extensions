@@ -24,8 +24,8 @@ const BANNER_HEADING = "Cove did not import these files from Whisparr";
 const BANNER_READ_BUDGET_MS = 90_000;
 
 /**
- * Opens the settings panel and answers the roots the page was told of. The page reads them once per
- * load, and an absent banner proves nothing until that read has landed.
+ * The page reads the roots once per load, and an absent banner proves nothing until that read has
+ * landed.
  */
 async function rootsAfterOpening(page, baseUrl) {
   const [read] = await Promise.all([

@@ -1,9 +1,8 @@
-// The host enforces the permission this extension's routes declare, and gives no stored secret to a
-// caller those permissions admit. Only a real host shows that: the route tests run the handlers without
-// the host's middleware.
+// Only a real Cove shows that it enforces the permissions this extension's routes declare: the
+// route tests run the handlers without Cove's middleware.
 //
-// Authentication is on. With it off the host gives every request a principal holding every
-// permission, and no refusal below could fail. The tests share the one Cove that has it on.
+// Authentication is on. With it off Cove gives every request a principal holding every permission,
+// and no refusal below could fail. The tests share the one Cove that has it on.
 import { expect, createApiClient } from "@cove-extensions/e2e";
 import { ACCESS_ROUTE, DATA_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { callbackSecret } from "../../lib/delivery-steps.mjs";
@@ -20,11 +19,9 @@ test.use({ coveEnv: { COVE_E2E_AUTH_ENABLED: "true" } });
 // Keeps the file on one worker, and so on one Cove.
 test.describe.configure({ mode: "default" });
 
-// `@smoke` marks one test per host contract this extension rests on: the host enforces the declared
-// permissions, builds the tables the extension owns, runs its worker and cancels it, mounts its
-// bundle, never serves a stored secret on its bulk data route, and takes a delivery through the
-// callback into the library. `ci.yml` selects them with `--grep @smoke` on the newest-GA leg, where
-// the subject is the host. A test whose answer comes from Whisparr does not belong in the selection.
+// `@smoke` marks one test per contract with Cove that this extension rests on. `ci.yml` selects
+// them on the leg that runs the newest Cove. A test whose answer comes from Whisparr does not
+// belong here.
 test(
   "the host admits a caller to the tier its permission names and refuses it the other",
   { tag: "@smoke" },
@@ -53,10 +50,10 @@ test(
   },
 );
 
-// Cove's bulk data route returns an extension's stored values whole to any caller its permission filter
-// admits, so a secret withheld by the settings route and left in the store would still be readable. The
-// address and the key live in a table this extension owns, so reading them back also shows that the host
-// applied the extension's migrations.
+// Cove's bulk data route returns an extension's stored values whole to any caller its permission
+// filter admits, so a secret left in the store would be readable there. The address and the key
+// live in a table this extension owns, so reading them back also shows that Cove applied its
+// migrations.
 test(
   "a saved key reaches neither the settings response nor the host's bulk data route, and the callback secret does not reach that route",
   { tag: "@smoke" },

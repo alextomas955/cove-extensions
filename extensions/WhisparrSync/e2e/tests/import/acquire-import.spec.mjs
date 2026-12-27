@@ -1,15 +1,12 @@
-// The whole acquire chain with real products: an indexer answers, qBittorrent downloads, Whisparr
-// imports the download and reports it, and Cove opens the file that report named.
+// The whole chain with real products: an indexer answers, qBittorrent downloads, Whisparr imports
+// the download and reports it, and Cove opens the file that report named.
 //
 // A download client is used because Whisparr raises no `Download` event for a file it finds already
 // on disk, and that event is the only one the extension acts on.
 //
-// Whisparr and qBittorrent mount the shared volume at /data and Cove mounts it at /shared, so a
-// reported path resolves only if the extension re-roots it.
-//
-// Whisparr imports into the folder the extension keeps for the scene, which is inside the tree and
-// hidden from Cove's scan. The extension has to give the file a second name under the library root
-// and register that one.
+// Whisparr imports into the folder the extension keeps for the scene, which Cove's scan does not
+// see. The extension has to give the file a second name under the library root and register that
+// one.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -35,7 +32,7 @@ const SPEC_BUDGET_MS = 600_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-/** The one directory of Whisparr's root folder, as each product spells it. */
+/** As each product spells it. */
 const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 
@@ -45,8 +42,8 @@ const IMPORT_BUDGET_MS = 300_000;
 test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false, stashdbStub: true });
 
 /**
- * Prints what each product holds. One timeout here can stand for an indexer that serves nothing, a
- * release or a download Whisparr dropped, a report that never left it, and a file Cove refused.
+ * One timeout here can stand for an indexer that serves nothing, a release or a download Whisparr
+ * dropped, a report that never left it, and a file Cove refused.
  */
 async function printWhereItStopped({ api, cove, indexer, instance, target, whisparr }) {
   const inWhisparr = async (line) =>
@@ -121,8 +118,8 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       user: "root",
     });
 
-    // An entry under a folder that no declared root holds is recomposed under the root it came from,
-    // and its completed download is then imported outside that folder.
+    // An entry under a folder that no declared root holds is moved under the root it came from, and
+    // its completed download is then imported outside that folder.
     const declared = await instance.post("/api/v5/rootfolder", { path: treeRoot });
     expect(declared.ok, `Whisparr refused the root folder: ${declared.text}`).toBe(true);
     const target = await seedSiteScene(whisparr, {
@@ -136,7 +133,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     await container.exec(["chown", "-R", WHISPARR_APP_USER, WHISPARR_DATA_MOUNT], {
       user: "root",
     });
-    // After the ownership pass, which would otherwise take the root back off Cove.
+    // After the ownership pass, which would otherwise take the root back from Cove.
     await sharedBetweenBothProducts(cove, COVE_MEDIA_ROOT);
 
     expect(

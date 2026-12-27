@@ -29,7 +29,7 @@ import { entryPath } from "../../lib/whisparr-instance.mjs";
 
 const TREE_ROOT = `${COVE_SHARED}/${TREE_FOLDER}`;
 
-/** The one folder every file below sits in. It is Whisparr's only root folder, so the tree is outside it. */
+/** This is Whisparr's only root folder, so the tree is outside it. */
 const FOLDER = `${COVE_SHARED}/media`;
 
 /** The names of each scene's files. Neither a studio nor a date can be parsed out of any of them. */
@@ -46,7 +46,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ instanceMount: COVE_SHARED, setupReady: false });
 
-/** Seeds one scene on Whisparr per entry of FILES_PER_SCENE, and its files in Cove. */
 async function seedLayout({ api, connected, isolatedCove }) {
   const { run, studio, whisparr } = connected;
   const scenes = [];

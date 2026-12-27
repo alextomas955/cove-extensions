@@ -1,9 +1,5 @@
-// A file Cove finds in a scan before anyone identifies its scene, with the setting that links new
-// files turned on.
-//
-// The backend suite hands the extension the host's event itself. This establishes that Cove raises
-// one when its Tagger saves a scene, that the event finds the saved identifier, and that the job it
-// starts ends with Whisparr holding the file.
+// The backend suite hands the extension Cove's event itself. This shows that Cove raises one when
+// its Tagger saves a scene, and that the event finds the saved identifier.
 import { expect } from "@cove-extensions/e2e";
 import { hostJobs, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";

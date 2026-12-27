@@ -1,5 +1,3 @@
-// The entity control on Cove's studio and performer pages, against a real Whisparr: where the host
-// draws it, what a press leaves on the instance, and that only the search row starts a search.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -33,7 +31,7 @@ import {
   seedCoveVideo,
 } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// Typed by hand, because its wording is asserted.
+// Typed by hand, because the wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
 const HOW_TO_LINK_THIS_STUDIO =
   'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
@@ -45,11 +43,10 @@ const GESTURE_BUDGET_MS = 60_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
 
-/** The extension's control while it reports `status`, which leads its accessible name. */
+/** The status leads the control's accessible name. */
 const controlReading = (page, status) =>
   page.getByRole("button", { name: new RegExp(`^${status}`) });
 
-/** Opens an entity's page and insists the host drew the control to the left of its own Edit. */
 async function expectControlLeftOfEdit(page, baseUrl, path) {
   await visit(page, `${baseUrl}${path}`, hostEditButton(page), path);
   const control = controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED);
@@ -91,7 +88,6 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
 
   await expectControlLeftOfEdit(page, baseUrl, `/performer/${String(performer.id)}`);
 
-  // A studio with no StashDB ID. Its press states the reason and offers nothing to choose.
   await visit(
     page,
     `${baseUrl}/studio/${String(unlinkedStudio.id)}`,
@@ -179,7 +175,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   );
   await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
   await searched;
-  // Read off the instance, because the route answers whether or not a command was started.
+  // Read from Whisparr, because the route answers whether or not a command was started.
   expect(
     searching(await commandNamesWhenIdle(instance)),
     "one press did not start exactly one search",

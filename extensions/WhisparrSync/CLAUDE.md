@@ -117,5 +117,7 @@ library. Everything else stays in the one fixed-size options blob.
 
 ## Docs
 
+In comments and documents, the person who uses Cove is "the user" and this code is "this extension".
+
 Every user-facing document, including the manifest description, describes only what exists. A
 capability described before it ships is a defect.

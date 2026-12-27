@@ -1,6 +1,5 @@
-// The bulk button on Cove's studios and performers selection bars, and one run over two studios of a
-// real Whisparr. The host matches an action's declared entity types by exact string against its own
-// plural, and draws no button and no error where they differ.
+// Cove matches an action's declared entity types by exact string against its own plural, and draws
+// no button and no error where they differ.
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
@@ -38,7 +37,6 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
 
   expect(await whisparrAcquisitionSurface(instance)).toEqual({ indexers: 0, downloadClients: 0 });
 
-  // The fixture's own studio and a second one.
   const studioForeignIds = [remoteId, `cove-e2e-bulk-studio-${run}`];
   await whisparr.seedEntity({
     kind: "studio",
@@ -67,7 +65,7 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   await selectFirstCards(page, studioForeignIds.length, "the studios page", { onlyCards: true });
   await bulkButton(page).click({ timeout: BULK_BUTTON_BUDGET_MS });
 
-  // The host calls the handler with no event, so the panel finds the pressed button by its focus.
+  // Cove calls the handler with no event, so the panel finds the pressed button by its focus.
   const chooser = chooserPanel(page, studioForeignIds.length);
   await expect(chooser).toBeVisible();
   const pressed = await bulkButton(page).boundingBox();

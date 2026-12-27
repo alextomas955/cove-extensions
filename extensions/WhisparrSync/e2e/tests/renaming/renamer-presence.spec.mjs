@@ -1,5 +1,3 @@
-// What the Renamer beside Whisparr Sync does to Whisparr's own rename settings, one of which fails the
-// setup check without it.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
@@ -39,7 +37,7 @@ const renamingTurnedOff = (instance) =>
     },
   );
 
-/** Whether a fresh setup check is ready with Whisparr's Automatically Rename Folders as given. */
+/** @param on Whisparr's Automatically Rename Folders */
 async function readyWithFolderRenaming(api, instance, on) {
   await changeMediaManagement(instance, { autoRenameFolders: on });
   return (await api.post(SETUP_CHECK_ROUTE, {})).json?.ready;

@@ -1,6 +1,5 @@
-// A library without the Renamer, where Whisparr's own renaming is on. Whisparr's root folder is the
-// library folder, so a first download lands in the library itself and an upgrade of a linked scene
-// lands in the tree.
+// Whisparr's root folder is the library folder, so a first download lands in the library itself and
+// an upgrade of a linked scene lands in the tree.
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";

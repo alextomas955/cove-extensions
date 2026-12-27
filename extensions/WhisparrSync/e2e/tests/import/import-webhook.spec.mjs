@@ -1,8 +1,8 @@
-// Every claim is read back from Cove. The callback answers the same for a delivery that imported
-// nothing, so its status proves only that the delivery was accepted.
+// The callback answers the same for a delivery that imported nothing, so every claim is read back
+// from Cove.
 //
 // Whisparr runs here because a delivery names no root folder, and the extension reads the roots
-// from the instance that reported it.
+// from Whisparr.
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 

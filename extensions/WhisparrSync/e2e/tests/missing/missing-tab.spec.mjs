@@ -1,5 +1,3 @@
-// The Missing tab in a real Cove over a real Whisparr: the pages that carry it, and what each of its
-// requests leaves on the instance.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -19,7 +17,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // counts more than Whisparr has.
 test.use({ stashdbStub: true });
 
-/** Whether the instance monitors each of `scenes`, in their order. */
 async function monitoredOnInstance(instance, scenes) {
   const { json } = await instance.get("/api/v5/movie");
   return scenes.map(({ foreignId }) => json.find((held) => held.stashId === foreignId)?.monitored);
@@ -62,7 +59,6 @@ test("the tab is on the studio and performer pages, and its presses reach the in
     await expect(cardOf(scene).getByText("Unmonitored", { exact: true })).toBeVisible();
   }
 
-  // One card.
   const [pressed, ...others] = catalogue;
   await cardOf(pressed)
     .getByRole("button", { name: /^Monitor / })
@@ -72,7 +68,6 @@ test("the tab is on the studio and performer pages, and its presses reach the in
     .toEqual([true, false, false]);
   await expect(cardOf(pressed).getByText("Monitored", { exact: true })).toBeVisible();
 
-  // The other two, as one run.
   for (const scene of others) {
     await cardOf(scene)
       .getByRole("button", { name: `Select ${scene.title}` })
@@ -85,7 +80,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
     .toEqual([true, true, true]);
   await expect(page.getByText(/^\d+ selected$/)).toHaveCount(0);
 
-  // Every scene of the studio. The second flag is what keeps Whisparr from wanting them all.
+  // The second flag is what keeps Whisparr from wanting every scene of the studio.
   const studioFlags = async () => {
     const held = await whisparrEntity(instance, "studio", remoteId);
     return { monitored: held?.monitored, newItems: held?.whisparrMonitorNewItems };

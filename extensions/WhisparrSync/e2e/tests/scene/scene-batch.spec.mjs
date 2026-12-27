@@ -1,8 +1,6 @@
-// The Whisparr button on the videos selection bar, in a real Cove against a real Whisparr.
-//
-// The host matches an action's declared entity types against the spelling its own selection bar
-// passes, which is singular for videos, and resolves the action's handler by exact string. It draws
-// or does nothing, with no error, when either differs.
+// Cove matches an action's declared entity types against the spelling its own selection bar passes,
+// which is singular for videos, and resolves the handler by exact string. It does nothing, with no
+// error, when either differs.
 import { expect } from "@cove-extensions/e2e";
 import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
@@ -19,7 +17,7 @@ import {
 import { commandNamesWhenIdle, sceneResource, searching } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The shipped wording, typed by hand because it is asserted here.
+// Typed by hand, because the wording is asserted.
 const BATCH_BUTTON_LABEL = "Whisparr";
 const MONITOR = "Monitor";
 

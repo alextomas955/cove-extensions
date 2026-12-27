@@ -1,6 +1,5 @@
-// The scene tab on a video detail page, in a real Cove against a real Whisparr. Each state is
-// checked on the instance as well as on the tab, so a tab that only paints what a press asked for
-// fails.
+// Each state is checked in Whisparr as well as on the tab, so a tab that only draws what a press
+// asked for fails.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -20,7 +19,7 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The shipped wording, typed by hand because it is asserted here.
+// Typed by hand, because the wording is asserted.
 const MONITORED = "Monitored";
 const UNMONITORED = "Unmonitored";
 const NOT_ADDED = "Not added";
@@ -48,7 +47,7 @@ const REREAD_BUDGET_MS = 30_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
-// because the host's header has a Search button of its own on every page.
+// because Cove's header has a Search button of its own on every page.
 const sceneControl = (page, name) =>
   page.getByTestId("media-detail-layout-sidebar").getByRole("button", { name, exact: true });
 
@@ -60,7 +59,6 @@ async function openSceneTab(page, baseUrl, videoId) {
   await whisparrTab(page).click();
 }
 
-/** Asserts that the instance and the tab both put the scene in `state`. */
 async function expectState(page, api, remoteId, state) {
   const exclusions = await api.get("/api/v5/exclusions");
   expect(exclusions.status, `the instance answered: ${exclusions.text}`).toBe(200);
@@ -76,7 +74,6 @@ async function expectState(page, api, remoteId, state) {
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
 }
 
-/** Waits for a line that holds `text` in the instance's own log. */
 async function instanceLogged(api, text) {
   await pollUntil(
     () =>
@@ -108,11 +105,11 @@ function differingPaths(before, after, path = "") {
 }
 
 /**
- * Keeps the instance busy with another file until the answered function is called.
- *
- * The instance runs one command that needs the disk at a time, so an import queued behind this scan
+ * Whisparr runs one command that needs the disk at a time, so an import queued behind this scan
  * waits for it. The file scanned is a named pipe, and opening one blocks until something writes to
  * it. The pipe is named for a scene of its own, because the scan opens only a file it can match.
+ *
+ * @returns ends the scan
  */
 async function occupyDiskQueue(whisparr) {
   const title = "Harbour";

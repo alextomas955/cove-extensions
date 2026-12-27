@@ -1,6 +1,5 @@
-// Downloads into a library where the Renamer names every file by itself. Whisparr's root folder is
-// the library folder, so a first download lands in the library, where the Renamer takes the name
-// Whisparr recorded, and an upgrade of a linked scene lands in the tree.
+// Whisparr's root folder is the library folder, so a first download lands in the library, where
+// Renamer takes the name Whisparr recorded, and an upgrade of a linked scene lands in the tree.
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
@@ -26,7 +25,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ stashdbStub: true, renamer: "enabled" });
 
-/** Makes the Renamer name every updated video after its title, in `folderRoot` where one is given. */
 async function renameAutomatically(api, folderRoot = "") {
   const saved = await api.put(
     `${RENAMER_ROUTE}/data/options`,
@@ -40,10 +38,8 @@ async function renameAutomatically(api, folderRoot = "") {
 }
 
 /**
- * Makes the extension read the newest import in Whisparr's history again.
- *
- * A pass starts from its mark, which is not past that import. The mark reaching a record written now
- * shows that a pass has read the import since.
+ * A pass starts from its mark, which is not past the newest import. The mark reaching a record
+ * written now shows that a pass has read the import since.
  */
 async function anotherHistoryPass({ api, instance, whisparr }) {
   const { historyRecords } = await instanceState(instance);
@@ -143,7 +139,7 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
       identity: { endpoint: STASHDB_ENDPOINT, remoteId },
     });
     await linkMyFiles(api, studio, "the linking run");
-    // After the linking run, or the Renamer has moved the file where Whisparr cannot follow.
+    // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
     await renameAutomatically(api, OTHER_DRIVE);
     await download(instance, scene.id);
 
