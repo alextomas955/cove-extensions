@@ -67,9 +67,6 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * `network` is one of the started Cove container's own networks, read off it with
  * `harness.container.getNetworkNames()[0]`.
  *
- * `seedHistory` asks for an instance that already has an import past. Against an empty instance, "it
- * imported nothing" and "it did nothing" are the same observation.
- *
  * `rootFolder` declares the library root the instance reports. A path under it is accepted only when
  * the file is really present at a matching path inside a Cove library root, so a caller also places
  * one with `seed-media.mjs`'s `placeVideoUnregistered`.
@@ -77,13 +74,12 @@ const newAlias = () => `whisparr-${randomUUID().slice(0, 8)}`;
  * `metadataUrl` is the address Whisparr reads scenes from in place of its own service, with `{route}`
  * where the route goes. Without it the instance refuses every add.
  *
- * @param {{network: string, metadataUrl?: string, seedHistory?: boolean|{count?: number},
- *          rootFolder?: string, dataVolume?: string, dataMount?: string}} options
+ * @param {{network: string, metadataUrl?: string, rootFolder?: string, dataVolume?: string,
+ *          dataMount?: string}} options
  */
 export async function startWhisparr({
   network,
   metadataUrl,
-  seedHistory: history = false,
   rootFolder,
   dataVolume,
   dataMount = WHISPARR_DATA_MOUNT,
@@ -117,7 +113,6 @@ export async function startWhisparr({
     },
     /** The raw Testcontainers container, for helpers needing exec or copy directly. */
     container,
-    alias,
     apiKey: FIXTURE_API_KEY,
     api,
     /** What `seedHistory` last observed on this instance; undefined until something seeds it. */
@@ -127,11 +122,10 @@ export async function startWhisparr({
 
     /**
      * Gives the instance an import past, and records what it rendered for each event type it now
-     * holds, also reachable afterwards as `handle.history`.
+     * holds, reachable afterwards as `handle.history`.
      */
     async seedHistory(options = {}) {
       handle.history = await seedHistory({ container, api, ...options });
-      return handle.history;
     },
 
     /** {@link seedEntity} on this instance, under the root folder this start registered. */
@@ -154,9 +148,6 @@ export async function startWhisparr({
     await lockSceneSource(api);
     if (rootFolder) {
       handle.rootFolder = await registerRootFolder(container, api, rootFolder);
-    }
-    if (history) {
-      await handle.seedHistory(history === true ? {} : history);
     }
   } catch (cause) {
     await handle.stop().catch(() => {});

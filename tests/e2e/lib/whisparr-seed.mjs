@@ -34,8 +34,7 @@ const READ_BACK_TIMEOUT_MS = 30_000;
 
 /**
  * Writes `count` rows of import history into the instance's own database and reads them back through
- * its history API. Returns the written row count, the integer-to-name rendering of every event type
- * written, and the records themselves.
+ * its history API. Returns the integer-to-name rendering of every event type written.
  *
  * The read-back is needed because the history reader inner-joins to the parent library row and drops
  * a history row whose parent is missing, with no error.
@@ -92,12 +91,7 @@ export async function seedHistory({
     );
   }
 
-  return {
-    count,
-    totalRecords: expectedTotal,
-    eventTypeNames: renderedEventTypes(written, readBack.json.records),
-    readBack,
-  };
+  return { eventTypeNames: renderedEventTypes(written, readBack.json.records) };
 }
 
 /**
@@ -109,7 +103,7 @@ export async function seedHistory({
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
  *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
- *          rootFolderPath: string, qualityProfileId?: number, monitored?: boolean,
+ *          rootFolderPath: string, monitored?: boolean,
  *          studioForeignId?: string, studioTitle?: string, releaseDate?: string,
  *          visibility?: "hidden"|"visible"}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
@@ -150,8 +144,8 @@ export async function seedEntity({ container, api, kind, foreignId, title, ...sh
  *          scenes: {foreignId: string, title: string,
  *                   performers?: {foreignId: string, name: string}[]}[],
  *          rootFolderPath: string,
- *          qualityProfileId?: number, monitored?: boolean, studioForeignId?: string,
- *          studioTitle?: string, releaseDate?: string}} options
+ *          monitored?: boolean, studioForeignId?: string, studioTitle?: string,
+ *          releaseDate?: string}} options
  */
 export async function seedScenes({ container, api, scenes, ...shared }) {
   await runEntitySeeder(container, api, shared, [
@@ -165,15 +159,7 @@ export async function seedScenes({ container, api, scenes, ...shared }) {
 async function runEntitySeeder(
   container,
   api,
-  {
-    rootFolderPath,
-    qualityProfileId,
-    monitored = false,
-    studioForeignId,
-    studioTitle,
-    releaseDate,
-    visibility,
-  },
+  { rootFolderPath, monitored = false, studioForeignId, studioTitle, releaseDate, visibility },
   subject,
 ) {
   if (!rootFolderPath) {
@@ -181,7 +167,7 @@ async function runEntitySeeder(
       "whisparr-seed: no rootFolderPath given; the column is NOT NULL and a registered root is the only value the instance accepts.",
     );
   }
-  const profileId = qualityProfileId ?? (await firstQualityProfileId(api));
+  const profileId = await firstQualityProfileId(api);
 
   await container.copyFilesToContainer([
     { source: ENTITY_SEEDER_SOURCE, target: ENTITY_SEEDER_TARGET },

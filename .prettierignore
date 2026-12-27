@@ -9,10 +9,9 @@
 **/.cache-loader/
 **/.mypy_cache/
 
-# Test-runner output and staging.
+# Test-runner output.
 **/test-results/
 **/playwright-report/
-**/.staged-extensions/
 
 # Local environment files and debug logs.
 **/.env.local

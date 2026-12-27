@@ -9,7 +9,7 @@ import { GenericContainer, Wait } from "testcontainers";
  *
  * @public
  */
-export const QBITTORRENT_IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
+export const QBITTORRENT_IMAGE = "ghcr.io/linuxserver/qbittorrent:5.3.1";
 const PORT = 8080;
 const HOST = "qbittorrent";
 

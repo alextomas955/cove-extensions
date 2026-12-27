@@ -36,7 +36,7 @@ export function isolatedHarnessFixture(extension, env) {
       // the one that actually broke.
       const isolatedHarness = await startHarness({ env });
       try {
-        isolatedHarness.owner = await isolatedHarness.bootstrapOwner();
+        await isolatedHarness.bootstrapOwner();
         await isolatedHarness.installExtension(extension);
         await use(isolatedHarness);
       } finally {
@@ -94,7 +94,7 @@ export const test = base.extend({
     async ({ extension, coveEnv }, use) => {
       const harness = await startHarness({ env: coveEnv });
       try {
-        harness.owner = await harness.bootstrapOwner();
+        await harness.bootstrapOwner();
         // A spec that adds or removes an install takes `isolatedHarnessFixtures` and a container of its
         // own instead.
         if (extension) {

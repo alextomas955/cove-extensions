@@ -274,7 +274,7 @@ Each file under `lib/` states its own contract. These are the facts that span mo
 
 - **The stack.** [`docker/docker-compose.yml`](docker/docker-compose.yml) starts the official
   `ghcr.io/yourcove/cove-app` image and a `pgvector/pgvector` Postgres container with ephemeral state,
-  on a free host port that Docker assigns (`COVE_E2E_PORT` overrides it). `startHarness()` in
+  on a free host port that Docker assigns. `startHarness()` in
   [`lib/harness.mjs`](lib/harness.mjs) drives it through
   [Testcontainers](https://node.testcontainers.org/) and returns the handle the fixtures use.
 - **The package.** [`lib/stage-extension.mjs`](lib/stage-extension.mjs) runs the same packer a release

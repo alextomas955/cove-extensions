@@ -7,7 +7,7 @@
 import { GenericContainer, Wait } from "testcontainers";
 import { join } from "node:path";
 
-const IMAGE = process.env.PROVIDER_STUB_IMAGE ?? "node:22-alpine";
+const IMAGE = "node:22-alpine";
 
 /** The name the service answers to, which this container also takes on the network. */
 const STASHDB_HOST = "stashdb.org";

@@ -12,7 +12,7 @@ import { GenericContainer, Wait } from "testcontainers";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-const IMAGE = process.env.FAKE_INDEXER_IMAGE ?? "node:22-alpine";
+const IMAGE = "node:22-alpine";
 const ALIAS = "fake-indexer";
 const PORT = 9898;
 const MEDIA_IN_CONTAINER = "/fixture/media.mp4";

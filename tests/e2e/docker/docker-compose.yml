@@ -65,7 +65,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${COVE_E2E_PORT:-0}:5073"
+      - "0:5073"
     environment:
       COVE__Postgres__Managed: "false"
       COVE__Postgres__ConnectionString: "Host=db-${COVE_E2E_STACK};Port=5432;Database=cove;Username=cove;Password=cove"
