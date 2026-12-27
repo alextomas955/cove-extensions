@@ -1,43 +1,34 @@
 version: 2
 updates:
-  # All C# NuGet versions live in the single root Directory.Packages.props (Central Package
-  # Management), so one root-scoped block watches the whole solution and a new extension needs no
-  # edit here. The same block watches the .NET tools in .config/dotnet-tools.json.
+  # Every NuGet version is in the root Directory.Packages.props. This block also covers
+  # .config/dotnet-tools.json.
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
       interval: "weekly"
-    # Dependabot has no unlimited setting, and omitting the key means 5. A high value means updates
-    # are never held back waiting for an open pull request to close.
+    # Without this the limit is 5, and it cannot be switched off.
     open-pull-requests-limit: 50
-    # A cooldown holds a version update until the release has been public for a while, so a malicious
-    # release is usually pulled before it reaches a pull request. Security updates ignore it.
+    # A malicious release is usually pulled within days. Security updates do not wait.
     cooldown:
       default-days: 5
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
-    # Packages that must match the Cove host, bumped by hand in lockstep with it, never by Dependabot.
-    # Cove.Sdk, Cove.Plugins and Cove.Core are the host SDK, versioned by $(CoveSdkVersion) from each
-    # extension's minCoveVersion; Dependabot ignores that indirection and rewrote the property instead
-    # (#62, #82, #83). EF Core is Private=false, so the host's copy is what loads and an API compiled
-    # against a newer version is missing at run time.
+    # Raised by hand together with the Cove version. Dependabot does not follow $(CoveSdkVersion) and rewrites the
+    # property instead. Cove loads its own EF Core, so code compiled against a newer one fails at run time.
     ignore:
       - dependency-name: "Cove.Sdk"
       - dependency-name: "Cove.Plugins"
       - dependency-name: "Cove.Core"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
-    # An update joins the first group it matches. In every block, the groups of packages that must
-    # move together come first and take every update to their members, of any type. Placed after
-    # minor-and-patch, a family splits whenever its members' updates differ in type, and each half
-    # fails without the other. minor-and-patch then takes every other minor and patch update in one
-    # pull request per block, and the rest are major updates.
+    # An update joins the first group it matches, so the groups of packages that must move together come first.
+    # After minor-and-patch such a group would split when its updates differ in type, and each half fails.
     groups:
-      # xunit.analyzers is held at the version xunit.v3 resolves.
+      # xunit.analyzers must have the version that xunit.v3 resolves.
       test-analysis:
         patterns:
           - "xunit*"
-      # These ship together on the monthly .NET servicing release.
+      # Released together each month.
       dotnet-servicing:
         patterns:
           - "Microsoft.AspNetCore.*"
@@ -47,7 +38,6 @@ updates:
           - "minor"
           - "patch"
 
-  # The .NET SDK that global.json pins.
   - package-ecosystem: "dotnet-sdk"
     directory: "/"
     schedule:
@@ -59,7 +49,6 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 7
 
-  # Every npm workspace: the root tooling, the UI packages and the e2e packages, under one lockfile.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -74,7 +63,6 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-    # Group order follows the rule in the NuGet block.
     groups:
       react:
         patterns:
@@ -82,8 +70,7 @@ updates:
           - "react-dom"
           - "@types/react*"
           - "@tanstack/*"
-      # A coverage provider declares a peer dependency on the exact vitest version it ships with, so
-      # the two only install together.
+      # A coverage provider needs the exact vitest version it was released with.
       vitest:
         patterns:
           - "vitest"
@@ -93,8 +80,7 @@ updates:
           - "minor"
           - "patch"
 
-  # Docs site (Docusaurus), with its own lockfile. The co-versioned @docusaurus/* and @mdx-js/*
-  # packages arrive as one pull request per release.
+  # The docs site has its own lockfile.
   - package-ecosystem: "npm"
     directory: "/website"
     schedule:
@@ -115,8 +101,7 @@ updates:
           - "minor"
           - "patch"
 
-  # With "/" alone Dependabot reads only .github/workflows and a root action.yml, so the composite
-  # actions under .github/actions are listed too.
+  # With "/" alone Dependabot does not read the actions under .github/actions.
   - package-ecosystem: "github-actions"
     directories:
       - "/"
@@ -132,12 +117,8 @@ updates:
           - "minor"
           - "patch"
 
-  # The e2e harness's Postgres image. Compose is its own ecosystem, not part of "docker", and it
-  # carries version updates only: an image tag has no advisory feed to raise a security update from.
-  # The Cove service in the same file names a variable the harness fills from the catalog floor, so
-  # there is no version to read there and none to write.
-  # The per-semver cooldown keys are rejected for this ecosystem: an image tag is not required to be
-  # semver, so there is no major, minor or patch for them to apply to. Only default-days is accepted.
+  # The Postgres image of the browser tests. The Cove image has no version in that file. This ecosystem accepts
+  # only `default-days`, because an image tag need not be semver.
   - package-ecosystem: "docker-compose"
     directory: "/tests/e2e/docker"
     schedule:

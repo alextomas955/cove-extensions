@@ -1,9 +1,7 @@
-// Builds one extension against a Cove checkout and installs it into a local Cove.
+// Builds one extension against a Cove checkout (COVE_REPO or ../cove) and installs it into
+// <COVE_HOME>/extensions/<id>. Restart Cove afterwards, because it loads an extension only at startup.
 //
 //   node scripts/deploy-dev.mjs <Name>
-//
-// The checkout is COVE_REPO or ../cove, so the extension matches a Cove built from the same source. The
-// target is <COVE_HOME>/extensions/<id>. Cove loads an extension only at startup, so restart it after.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -13,7 +11,7 @@ import { readCatalog, readJson } from "./repo-files.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-/** Cove's extensions folder. A guess could name a folder that is not Cove's, and this script empties one. */
+/** Never guessed, because this script empties a folder in it. */
 function extensionsDir() {
   const { COVE_HOME, LOCALAPPDATA } = process.env;
   if (!COVE_HOME && process.platform !== "win32") {

@@ -1,7 +1,5 @@
-# Checks Cove's source out at ./cove, beside this repository, which the caller has checked out at
-# ./extensions. Siblings, never nested: Cove carries no Directory.Packages.props, so a clone inside this
-# repository inherits its central package management and every versioned PackageReference in Cove
-# fails NU1008.
+# Puts Cove's source at ./cove, beside this repository at ./extensions. Inside this repository Cove would
+# inherit its Directory.Packages.props, and every package reference in Cove would fail with NU1008.
 name: Check out Cove
 description: Check Cove out at a release version, or at the highest floor the extensions declare.
 inputs:

@@ -1,5 +1,3 @@
-// Checks what no build reports: that the catalog, each extension.json, the solution and the registry
-// manifests agree with each other.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -50,10 +48,7 @@ export function checkManifest(entry, manifest, coveMinVersion) {
   return errors.map((error) => `${entry.id}: ${error}`);
 }
 
-/**
- * Only the row for the version extension.json declares is compared. An older row describes a
- * published zip, so its floor is that zip's. No row yet is an ordinary state between two releases.
- */
+/** An older row describes a published zip and has that zip's floor. No row yet is normal before a release. */
 export function checkRegistry(entry, manifest, registry) {
   return registry.versions
     .filter((row) => row.version === manifest.version)
@@ -64,7 +59,7 @@ export function checkRegistry(entry, manifest, registry) {
     );
 }
 
-/** The format and analyzer checks read their projects from the solution, so one missing there is never compiled. */
+/** The format and analyzer checks take their projects from the solution. */
 export function checkSolution(entries, solution) {
   const declared = new Set(
     [...solution.matchAll(/<Project\b[^>]*\bPath\s*=\s*"([^"]*)"/g)].map((match) =>

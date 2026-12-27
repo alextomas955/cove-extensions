@@ -1,10 +1,6 @@
-# Publishes the Docusaurus docs site (website/) to GitHub Pages from main. ci.yml's docs job is the check
-# that a pull request builds it.
-
 name: Docs site
 
-# No path filter: the site also reads each extension's docs/ folder and changelog, and a filter that
-# missed a file would leave the published site stale.
+# No path filter, because the site also reads each extension's docs/ folder and changelog.
 on:
   push:
     branches: [main]
@@ -13,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# Never cancelled, because a cancelled deploy can leave the site half-published.
+# Never cancelled, because a cancelled deploy can leave the site half published.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -39,8 +35,8 @@ jobs:
         with:
           path: website/build
 
-  # The only job that can publish, so the job that runs the site's dependencies holds no write grant.
-  # deploy-pages authenticates with an OIDC token, which needs id-token: write.
+  # The only job that can publish. The one that runs the site's dependencies cannot. deploy-pages needs
+  # `id-token: write`.
   deploy:
     needs: build
     runs-on: ubuntu-latest

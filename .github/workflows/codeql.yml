@@ -1,29 +1,14 @@
-# CodeQL security analysis.
-#
-# C# is built on a bare runner with no Cove monorepo, so the build leg uses the same NuGet path the
-# main build uses (CoveSourceMode=none): Cove.Sdk (and its transitive Cove.Plugins/Cove.Core)
-# restore from nuget.org. The `source` mode is deliberately NOT used here - it needs a Cove
-# checkout the runner does not have.
-#
-# The C# leg builds every catalog extension's project, reading the project paths from
-# extensions/catalog.json, so CodeQL's manual build traces each extension's
-# compilation. Adding an extension is a catalog edit - no change here.
+# C# is built against the published Cove packages, because this runner has no Cove checkout. The projects come
+# from extensions/catalog.json.
 
 name: CodeQL
 
-# Analysis runs on proposals, on what lands, and on a clock. The pull-request leg is the one that
-# pays: a finding it reports can still be edited out of an unmerged branch, where the same finding
-# on `main` costs a follow-up commit and stays in history either way. It is kept even though this
-# repo is single-maintainer, because analysing a proposal mostly catches the author's own mistakes
-# rather than a hostile fork's. A merge requires its C# and JavaScript results. The push leg then
-# covers anything reaching `main` by another route, and the weekly cron re-analyses unchanged code
-# against updated queries.
+# A merge requires the C# and JavaScript results. The weekly run checks unchanged code with newer queries.
 on:
   pull_request:
   push:
     branches: [main]
   schedule:
-    # Weekly, so analysis runs even when no new commits land.
     - cron: "23 4 * * 1"
 
 permissions:
@@ -50,9 +35,8 @@ jobs:
             build-mode: manual
           - language: javascript-typescript
             build-mode: none
-          # The workflows themselves: script injection from untrusted event fields, and permissions
-          # broader than a job needs. Runs on fork and Dependabot pull requests too, which the Sonar
-          # workflow cannot, and those are where workflow injection matters.
+          # The workflows themselves. This also runs for pull requests from forks and Dependabot, where the Sonar
+          # workflow cannot.
           - language: actions
             build-mode: none
     steps:
@@ -64,8 +48,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The project list below comes from a Node script, which needs the pinned Node rather than the
-      # runner's default.
       - name: Setup Node
         if: matrix.language == 'csharp'
         uses: actions/setup-node@v7

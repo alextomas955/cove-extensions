@@ -1,13 +1,8 @@
-# Every check a change has to pass, in one workflow, so one aggregate job can gate them all.
+# A pull request and a push to main run the same jobs against the same Cove versions. The nightly run and a
+# release tag add the newest Cove releases. release.yml calls this workflow.
 #
-# A pull request and a push to main run the same jobs against the same Cove versions, so nothing
-# reaches main that its pull request did not already check. The nightly schedule adds the newest
-# Cove releases to the version axis. release.yml calls this workflow on a release tag, so a release
-# clears exactly the checks a merge does.
-#
-# Every catalog- or version-derived value reaches a shell body through the step's environment, never
-# spliced into the body text: extensions/catalog.json is editable by a pull request from a fork, and a
-# value in the body is code the shell runs.
+# Pass a value from the catalog to a script through `env`, never by writing it into the script. A pull
+# request from a fork can change the catalog, and text in the script is run.
 
 name: CI
 
@@ -15,8 +10,8 @@ on:
   pull_request:
   push:
     branches: [main]
-  # 06:00 UTC, before a working session. The upstream images move too, so a red that recurs at this
-  # hour and passes on re-run is an upstream rebuild window, not this repository.
+  # Cove's images change too, so a failure at this hour that passes when repeated can be an image being
+  # rebuilt.
   schedule:
     - cron: "0 6 * * *"
   workflow_call:
@@ -28,10 +23,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# An explicit bash shell runs with -eo pipefail; the implicit default omits pipefail.
-#
-# Neither option sees a failure inside `< <(...)`, so a step that loops over a command's output
-# captures it in a variable first.
+# Named, because only a named bash gets `pipefail`. Even that does not see a failure inside `< <(...)`, so a
+# loop over a command's output first stores it in a variable.
 defaults:
   run:
     shell: bash
@@ -42,9 +35,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
-      # Separate from `matrix` so the version axis multiplies only the jobs that run against a host.
       coveMatrix: ${{ steps.coveMatrix.outputs.coveMatrix }}
-      # Separate from `coveMatrix` so the browser-test shards do not multiply the C# test jobs.
       e2eMatrix: ${{ steps.coveMatrix.outputs.e2eMatrix }}
     steps:
       - uses: actions/checkout@v7
@@ -68,9 +59,7 @@ jobs:
           matrix=$(node scripts/ci-catalog.mjs matrix "$GITHUB_REF")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
-      # A pull request and a push to main test each extension's declared floor alone, so a re-run of
-      # the same commit examines the same hosts. The schedule and a release tag also resolve the newest
-      # GA and pre-release from the registry.
+      # A pull request does not ask the registry, so a second run of one commit tests the same versions.
       - name: Resolve the Cove version axis
         id: coveMatrix
         run: |
@@ -112,13 +101,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # Unconditional: the package assembler below is a Node script whatever the extension ships.
+      # For every extension, because the package is assembled by a Node script.
       - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
 
-      # CoveSourceMode=none compiles against the published Cove packages users receive. This job runs
-      # no tests: the suite needs Cove's source, which test-cove-present supplies.
+      # `none` compiles against the published Cove packages that users receive. The tests need Cove's source, so
+      # they run in test-cove-present.
       - name: Build
         run: |
           dotnet restore "$PROJECT_PATH" -p:CoveSourceMode=none
@@ -126,42 +115,32 @@ jobs:
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
-      # Into a throwaway directory: the package receives only what the assemble step copies, so nothing
-      # the build emits alongside the shipped files reaches a release undeclared.
       - name: Publish
         run: dotnet publish "$PROJECT_PATH" -c Release -o "artifacts/publish/$EXTENSION_NAME" --no-build -p:CoveSourceMode=none "-p:Version=$EXTENSION_VERSION" -p:ContinuousIntegrationBuild=true
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
-      # No package here needs a lifecycle script on Linux: they are the macOS-only fsevents, git hooks,
-      # and native speed-ups with a JS fallback.
       - name: Install frontend deps
         if: matrix.extension.uiPath != ''
         run: npm ci --ignore-scripts
 
-      # No frontend verify here. Its typecheck resolves `@cove/runtime/*` through declarations emitted
-      # from a Cove checkout, which this job deliberately does without. ui-verify owns that run.
+      # The typecheck needs a Cove checkout, so it runs in ui-verify.
       - name: Build frontend bundle
         if: matrix.extension.uiPath != ''
         working-directory: ${{ matrix.extension.uiPath }}
         run: npm run build
 
-      # Every pull request rehearses the release: the same script assembles the same declared set a
-      # tag push ships.
       - name: Assemble package
         run: node scripts/assemble-package.mjs --publish-dir "artifacts/publish/$EXTENSION_NAME" --package-dir "artifacts/$EXTENSION_NAME" --extension "$EXTENSION_ID" --version "$EXTENSION_VERSION"
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
-      # The e2e job installs this exact output rather than building its own, so the package it tests is
-      # the package a release ships.
+      # The e2e job installs this output, so it tests what a release ships.
       #
-      # The artifact keeps paths relative to the folder that holds every path below, and the e2e job
-      # expects them relative to the repository root. So the second path stays inside the repository for
-      # an extension without a UI, where it matches nothing.
+      # The artifact's paths start at the lowest folder that holds every path below. That must be the repository
+      # root, so an extension without a UI names a path that matches nothing.
       #
-      # "Re-run failed jobs" does not repeat this job when it passed, so the artifact is kept for later
-      # re-runs of the e2e jobs that download it.
+      # Kept, because "Re-run failed jobs" does not repeat this job.
       - name: Upload build output for e2e
         uses: actions/upload-artifact@v7
         with:
@@ -180,8 +159,7 @@ jobs:
         env:
           EXTENSION_VERSION: ${{ steps.check.outputs.version }}
 
-      # The `package-` prefix is what release.yml downloads by, so only an artifact named this way can
-      # reach a published release.
+      # release.yml publishes every artifact whose name starts with `package-`.
       - name: Upload release package
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7
@@ -189,8 +167,6 @@ jobs:
           name: package-${{ matrix.extension.id }}-${{ steps.check.outputs.version }}
           path: ${{ matrix.extension.id }}-${{ steps.check.outputs.version }}.zip
 
-  # Installs the build job's package into a containerized Cove through tests/e2e's harness and runs the
-  # extension's Playwright suite, or one shard of it when the entry declares e2eShards.
   e2e:
     name: e2e (${{ matrix.extension.name }}, ${{ matrix.cove.tag }}, ${{ matrix.shard.index }}/${{ matrix.shard.total }})
     needs: [validate, build]
@@ -199,14 +175,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.validate.outputs.e2eMatrix) }}
-    # A regression in an unreleased Cove is not this change's defect, so the pre-release leg reports
-    # rather than blocks.
+    # A defect in an unreleased Cove must not block a merge here.
     continue-on-error: ${{ matrix.cove.advisory }}
     steps:
       - uses: actions/checkout@v7
 
-      # Docker Hub limits anonymous pulls per address, and hosted runners share addresses, so a refused
-      # pull fails every spec. The daemon falls back to Docker Hub for an image the mirror lacks.
+      # Docker Hub limits pulls for each address, and the runners share addresses. An image that the mirror lacks
+      # still comes from Docker Hub.
       - name: Pull Docker Hub images through a mirror
         run: |
           config=$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')
@@ -214,17 +189,15 @@ jobs:
           sudo systemctl restart docker
           docker info --format 'mirrors: {{.RegistryConfig.Mirrors}}'
 
-      # Chromium aborts in-flight requests when a host IP address appears, which drops the app's script
-      # chunks. `default` applies to interfaces created after it is set, so each new container veth gets
-      # no IPv6 address. The harness creates its networks before any browser starts for the IPv4 side
-      # (tests/e2e/lib/global-setup.mjs). The values are printed so a refused write is visible.
+      # Chromium drops running requests when the computer gets a new IP address. `default` covers interfaces made
+      # after it is set, so a new container adds no IPv6 address. tests/e2e/lib/global-setup.mjs does the same for
+      # IPv4. The values are printed, so a refused change is visible.
       - name: Keep new container interfaces from disturbing the browser's network
         run: |
           echo "before: $(sysctl -n net.ipv6.conf.default.disable_ipv6 2>&1)"
           sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
           echo "after:  $(sysctl -n net.ipv6.conf.default.disable_ipv6 2>&1)"
 
-      # Lands where the harness looks: <extension>/artifacts/publish and <uiPath>/dist.
       - name: Download the build output
         uses: actions/download-artifact@v8
         with:
@@ -247,17 +220,12 @@ jobs:
         with:
           node-version-file: package.json
 
-      # At the repo root, so the workspace links and the single hoisted @playwright/test exist.
       - name: Install harness dependencies
         run: npm ci --ignore-scripts
 
-      # Testcontainers does not report a failed pull. It fails later with "No such image", which names
-      # no cause. So every image is pulled here, while the steps below run.
+      # Testcontainers does not report a failed pull, so every image is pulled here.
       #
-      # Each name is read from the file that defines it: the compose file for Cove and Postgres,
-      # Testcontainers for its cleanup container, and the suite's own lib/images.mjs for the rest.
-      # Compose refuses its file while a required variable is empty, and the "unused" values reach no
-      # container.
+      # Compose refuses its file while a required variable is empty. The "unused" values reach no container.
       - name: Pull the container images
         id: images
         background: true
@@ -294,12 +262,10 @@ jobs:
           E2E_PATH: ${{ matrix.extension.e2ePath }}
           COVE_E2E_TAG: ${{ matrix.cove.tag }}
 
-      # Through the harness's own script: "npx playwright" silently fetches an unpinned copy when the
-      # local one is missing. The suite runs headless, so it needs only the headless shell.
+      # Not `npx playwright`, which downloads another version when the local one is missing.
       - name: Install the browser
         run: npm run install:browsers --workspace @cove-extensions/e2e -- --only-shell
 
-      # Some Whisparr Sync specs run the Renamer in the same Cove.
       - name: Download the Renamer for the specs that run both extensions
         if: matrix.extension.e2eProject == 'whisparr-sync' && !startsWith(github.ref, 'refs/tags/')
         uses: actions/download-artifact@v8
@@ -313,8 +279,7 @@ jobs:
           mv "$RUNNER_TEMP/renamer/artifacts/publish/Renamer" extensions/Renamer/artifacts/publish
           mv "$RUNNER_TEMP/renamer/extensions/Renamer/src/Renamer.Ui/dist" extensions/Renamer/src/Renamer.Ui/dist
 
-      # A release tag builds only its own extension, so there is no build output of the Renamer to
-      # download.
+      # A release tag builds only its own extension, so there is no build of the Renamer to download.
       - uses: actions/setup-dotnet@v6
         if: matrix.extension.e2eProject == 'whisparr-sync' && startsWith(github.ref, 'refs/tags/')
         with:
@@ -326,13 +291,11 @@ jobs:
       - name: Wait for the container images
         wait: images
 
-      # `npm exec --no` rather than `npm test`: the test script's pretest publishes the extension again,
-      # which would replace the build job's output with a local build. `--no` refuses to download a
-      # Playwright the lockfile did not install.
+      # Not `npm test`, whose pretest would replace the build job's output. `--no` refuses to download another
+      # Playwright.
       #
-      # A leg whose role is exactly newest-ga runs the @smoke selection: the floor leg already ran every
-      # spec. A merged `floor+newest-ga` role fails the match and runs everything, so a misread role name
-      # only ever adds coverage. Playwright exits non-zero when --grep matches nothing.
+      # The floor leg runs every test, so a separate newest-ga leg runs only the @smoke ones. A merged
+      # `floor+newest-ga` leg runs everything.
       - name: Run E2E suite
         working-directory: tests/e2e
         run: |
@@ -347,8 +310,6 @@ jobs:
           COVE_ROLE: ${{ matrix.cove.role }}
           SHARD: ${{ matrix.shard.index }}/${{ matrix.shard.total }}
 
-      # always(): the step also runs after a failed suite. Playwright writes one error-context.md per
-      # failed attempt.
       - name: Dump E2E failure context
         if: always()
         working-directory: tests/e2e
@@ -374,9 +335,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # The C# suite against Cove's own source, once per version on the axis. The mode is declared with
-  # -p:CoveSourceMode=source: inferred from whether a checkout landed, a failed clone would build the
-  # cove-absent branch and report a smaller run as a pass.
+  # The mode is named, because a build that found no checkout would run fewer tests and pass.
   test-cove-present:
     needs: validate
     runs-on: ubuntu-latest
@@ -399,7 +358,7 @@ jobs:
         with:
           global-json-file: extensions/global.json
 
-      # The testing platform exits 8 on zero tests, so a run that executed nothing fails.
+      # `dotnet test` fails when it runs no test.
       - name: Test
         working-directory: extensions
         run: dotnet test --project "$TEST_PROJECT_PATH" -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
@@ -407,9 +366,7 @@ jobs:
           TEST_PROJECT_PATH: ${{ matrix.extension.testProjectPath }}
           COVE_REPO_ROOT: ${{ github.workspace }}/cove
 
-  # The shared C# package's own suite, which belongs to no catalog entry. It runs with
-  # CoveSourceMode=none, against the published Cove packages an extension ships the package with. It
-  # needs no checkout because nothing it tests touches Cove.Data, which only a checkout supplies.
+  # Against the published Cove packages, which an extension also ships with.
   test-shared:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -418,13 +375,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      # The testing platform exits 8 on zero tests, so a run that executed nothing fails.
       - name: Test
         run: dotnet test --project shared/Cove.Extensions.Shared.Tests/Cove.Extensions.Shared.Tests.csproj -c Release -p:CoveSourceMode=none
 
-  # The same suite on Windows at the highest declared floor, which is what puts the path and
-  # filesystem cases on Windows. No E2E here: hosted Windows runners run Windows containers only, so
-  # the Cove and Postgres images cannot start.
+  # No browser tests, because a hosted Windows runner cannot run Cove's Linux image.
   windows-build-test:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -449,8 +403,6 @@ jobs:
             echo "::endgroup::"
           done
 
-  # dotnet format and the analyzer build over the whole solution, which holds a test project that needs
-  # Cove's source.
   csharp-format:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -462,23 +414,21 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: extensions/global.json
-      # Same invocation as `npm run format:cs:check`. dotnet format takes no -p:, so the mode travels as
-      # COVE_SOURCE_MODE, and --exclude keeps it out of Cove's own source.
+      # dotnet format takes no -p:, so the mode is an environment variable.
       - name: dotnet format (verify)
         working-directory: extensions
         run: dotnet format CoveExtensions.slnx --verify-no-changes --severity warn --exclude ../cove/
         env:
           COVE_SOURCE_MODE: source
           COVE_REPO: ${{ github.workspace }}/cove
-      # TreatWarningsAsErrors is on in Directory.Build.props, so any analyzer warning fails this.
       - name: Build with analyzers
         working-directory: extensions
         run: dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
         env:
           COVE_REPO_ROOT: ${{ github.workspace }}/cove
 
-  # The file list lives in .markdownlint-cli2.jsonc only. The action's `globs` default is non-empty and
-  # the tool appends config globs to it, so an empty value is what leaves the config as the one source.
+  # The empty `globs` leaves .markdownlint-cli2.jsonc as the only list of files. The action's default would be
+  # added to it.
   markdown-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -488,8 +438,7 @@ jobs:
         with:
           globs: ""
 
-  # The docs site, which docs.yml publishes from main. It reads each extension's docs/ folder and
-  # changelog as well as website/, so it builds on every run rather than behind a path filter.
+  # No path filter, because the site also reads each extension's docs/ folder and changelog.
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -502,12 +451,8 @@ jobs:
         working-directory: website
         run: npm ci && npm run typecheck && npm run build
 
-  # Prettier, ESLint, syncpack, knip and jscpd from the repo root. ESLint is type-aware, so it needs
-  # the UI dependencies, the generated wire types and the host declarations under `.host-types/` to
-  # build the TypeScript program. Without those declarations `@cove/runtime/*` resolves to `error`:
-  # some rules then report, and the rules that need a real type, such as no-floating-promises, stop
-  # evaluating and leave the job green on checks it did not run. So this job checks this repository
-  # out at ./extensions with Cove beside it, exactly as ui-verify does.
+  # ESLint needs the types that a Cove checkout gives. Without them rules such as no-floating-promises stop
+  # checking and report nothing.
   js-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -520,8 +465,7 @@ jobs:
         with:
           node-version-file: extensions/package.json
 
-      # The declarations name types from react, lucide-react and react-query, so the host's own
-      # dependencies have to be present for the emit to resolve them.
+      # The declarations use types from Cove's own dependencies.
       - name: Install Cove UI deps and generate the host runtime shims
         working-directory: cove/ui
         run: |
@@ -550,7 +494,7 @@ jobs:
         working-directory: extensions
         run: npm run lint
 
-      # Here and not in `validate`, which installs no packages.
+      # Not in `validate`, which installs no packages.
       - name: Test the ESLint configuration
         working-directory: extensions
         run: node --test eslint.config.test.mjs
@@ -559,8 +503,6 @@ jobs:
         working-directory: extensions
         run: npm run syncpack
 
-      # The harness's own tests. They need no browser and no container, so they run here once and not in
-      # each leg of `e2e`.
       - name: Test the e2e harness
         working-directory: extensions/tests/e2e
         run: npm run test:unit
@@ -573,11 +515,7 @@ jobs:
         working-directory: extensions
         run: npm run jscpd
 
-  # The suite of each UI bundle and of the shared UI package: typecheck, host imports and vitest. It
-  # sits apart from `build` because the typecheck resolves `@cove/runtime/*` through
-  # declarations emitted from a Cove checkout, and `build` proves the opposite property - that the
-  # shipped artifact needs no Cove source. Without the checkout the typecheck fails rather than
-  # checking a smaller set, which is how the C# suite already treats a missing Cove.
+  # Apart from `build`, because the typecheck needs a Cove checkout and `build` shows that the package does not.
   ui-verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -590,9 +528,7 @@ jobs:
         with:
           node-version-file: extensions/package.json
 
-      # The emitted declarations name types from react, lucide-react and react-query, so the host's own
-      # dependencies have to be present for the emit to resolve them. The runtime shims are what
-      # check-host-imports reads, and COVE_REPO below makes a missing one a failure rather than a skip.
+      # The declarations use types from Cove's own dependencies, and check-host-imports reads the generated files.
       - name: Install Cove UI deps and generate the host runtime shims
         working-directory: cove/ui
         run: |
@@ -603,7 +539,6 @@ jobs:
         working-directory: extensions
         run: npm ci --ignore-scripts
 
-      # One list for the whole repo, so this runs once rather than per bundle.
       - name: Check the host import-map externals
         working-directory: extensions
         env:
@@ -623,9 +558,8 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The one status check branch protection needs. Every job above is in `needs`, and every result is
-  # asserted, so a job gates merges by being listed here. An advisory leg that fails still reports
-  # success to this job through its continue-on-error.
+  # The one check that branch protection requires. A job blocks a merge only when `needs` lists it. An advisory
+  # leg that fails counts as a success here.
   required-checks:
     needs:
       [

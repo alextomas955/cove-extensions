@@ -1,9 +1,5 @@
-// Resolves which Cove versions each extension is tested against, from the floor its manifest declares
-// and the tags the released `cove-app` image publishes. CI fans the result out as its version matrix
-// and checks Cove's source out at the highest declared floor; the e2e harness imports the floor and
-// semver helpers.
-//
-// The image repository comes from Directory.Build.props and is never a literal here.
+// The Cove versions each extension is tested against, from the floor in its manifest and the tags of the
+// released image.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,11 +10,7 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 
 const DEFAULT_PROPS_PATH = path.join(repoRoot, "Directory.Build.props");
 
-/**
- * Splits `ghcr.io/yourcove/cove-app` into its registry host and repository path.
- *
- * A reference with no host component throws rather than defaulting to Docker Hub.
- */
+/** Throws when the reference names no registry, instead of taking Docker Hub. */
 export function splitImageReference(reference) {
   const value = String(reference ?? "").trim();
   if (value === "") throw new Error("The Cove test image repository is empty.");
@@ -43,16 +35,12 @@ export function splitImageReference(reference) {
   return { registry, repository };
 }
 
-// ---- Tag resolution. ----
-
-// The identifier grammar of strict X.Y.Z[-pre][+build]. The parser below is the only filter on the
-// registry's tag list: `latest`, `nightly`, `sha-<hex>` digests and truncated `X.Y` aliases fall out
-// by not parsing, so no denylist has to track upstream's tag conventions.
+// Tags such as `latest`, `nightly` and `1.9` do not parse, so nothing has to list them.
 const CORE_NUMBER = /^(?:0|[1-9]\d*)$/;
 const PRERELEASE_IDENTIFIER = /^(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)$/;
 const BUILD_IDENTIFIER = /^[0-9A-Za-z-]+$/;
 
-/** Parses a strict semver tag, or returns null for anything that is not one. */
+/** Null for a tag that is not strict semver. */
 export function parseSemver(tag) {
   const text = String(tag ?? "");
   const plus = text.indexOf("+");
@@ -60,7 +48,7 @@ export function parseSemver(tag) {
   const build = plus === -1 ? [] : text.slice(plus + 1).split(".");
   if (!build.every((id) => BUILD_IDENTIFIER.test(id))) return null;
 
-  // The first hyphen ends the core: a pre-release identifier may itself contain hyphens.
+  // A pre-release identifier can itself contain hyphens.
   const hyphen = withoutBuild.indexOf("-");
   const core = hyphen === -1 ? withoutBuild : withoutBuild.slice(0, hyphen);
   const prerelease = hyphen === -1 ? [] : withoutBuild.slice(hyphen + 1).split(".");
@@ -72,13 +60,7 @@ export function parseSemver(tag) {
   return { tag, major, minor, patch, prerelease };
 }
 
-/**
- * Orders two parsed versions by semver precedence, ascending.
- *
- * Build metadata is ignored, a release outranks any pre-release of the same version, a numeric
- * identifier ranks below an alphanumeric one, and a longer pre-release outranks a shorter prefix of
- * itself.
- */
+/** Ascending, by the precedence rules of semver. */
 export function compareSemver(a, b) {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
@@ -104,7 +86,7 @@ function comparePrereleaseIdentifier(left, right) {
   return left < right ? -1 : 1;
 }
 
-/** Splits parsed versions into GA and pre-release, each ascending so the newest is last. */
+/** Each list ascending, so the newest is last. */
 export function splitReleaseChannels(parsed) {
   const sorted = [...parsed].sort(compareSemver);
   return {
@@ -113,12 +95,7 @@ export function splitReleaseChannels(parsed) {
   };
 }
 
-/**
- * Resolves one extension's version legs from a registry tag list and the floor it declares.
- *
- * Every failure is a throw naming the value read, never a fallback: a defaulted floor would test an
- * image nobody chose and report green.
- */
+/** Throws on a bad value. A default would test a version that nobody chose. */
 export function resolveCoveLegs({ floor, tags, source = "the registry tag list" }) {
   const parsedFloor = parseSemver(floor);
   if (parsedFloor === null) {
@@ -146,12 +123,11 @@ export function resolveCoveLegs({ floor, tags, source = "the registry tag list" 
   }
 
   const { ga, prerelease } = splitReleaseChannels(parsed);
-  // The newest GA at or above the floor, never the newest published: a leg below the declared floor
-  // boots a host that declines to load the extension, so every route 404s with nothing naming a
-  // version. When no GA reaches the floor the role is omitted rather than pointed at the nearest tag.
+  // Below the floor Cove refuses to load the extension, and every route answers 404. So with no release at or
+  // above the floor there is no such leg.
   const newestGa = ga.findLast((version) => compareSemver(version, parsedFloor) >= 0);
-  // Upstream numbers a dev build after the release before it, so the newest pre-release published can
-  // sort below the newest GA, and below the floor.
+  // A dev build is numbered after the release before it, so the newest one can be older than the newest
+  // release.
   const candidate = prerelease.at(-1);
   const newestPrerelease =
     candidate !== undefined && (newestGa === undefined || compareSemver(candidate, newestGa) > 0)
@@ -162,15 +138,12 @@ export function resolveCoveLegs({ floor, tags, source = "the registry tag list" 
   if (newestGa !== undefined) {
     roles.push({ tag: newestGa.tag, role: "newest-ga", advisory: false });
   }
-  // The pre-release role is advisory: an upstream release-candidate regression must not gate a merge
-  // here.
+  // Advisory, because a defect in an unreleased Cove must not block a merge here.
   if (newestPrerelease !== undefined) {
     roles.push({ tag: newestPrerelease.tag, role: "newest-prerelease", advisory: true });
   }
 
-  // Deduped by resolved tag, so the leg count equals the distinct-image count and a duplicate leg
-  // cannot read as coverage it does not provide. A merged leg is advisory only when every role on it
-  // is.
+  // Two roles on one tag make one leg. It is advisory only when both roles are.
   const legs = [];
   for (const candidate of roles) {
     const existing = legs.find((leg) => leg.tag === candidate.tag);
@@ -194,19 +167,12 @@ export function resolveCoveLegs({ floor, tags, source = "the registry tag list" 
   };
 }
 
-/**
- * Picks the highest floor from what `readExtensionFloors` returned, by semver precedence.
- *
- * Throws on an empty list, and on a floor that does not parse, rather than returning a default: the
- * caller's next act is to check out a ref, and a silent fallback builds against a version nothing
- * declared.
- */
+/** Throws on an empty list or a bad floor. A default would check out a version that nothing declares. */
 export function highestDeclaredFloor(declared) {
   if (!Array.isArray(declared) || declared.length === 0) {
     throw new Error("No extension floor was declared, so there is no Cove ref to resolve.");
   }
-  // Parsed up front rather than inside the reduce: a single-entry list never invokes the callback, so
-  // a lone unparseable floor would otherwise be returned unchecked.
+  // Parsed before the reduce, which never calls back for a list of one.
   const parsed = declared.map((candidate) => {
     const version = parseSemver(candidate.floor);
     if (version === null) {
@@ -222,14 +188,7 @@ export function highestDeclaredFloor(declared) {
   ).candidate;
 }
 
-/**
- * Reads the floor each catalog entry's manifest declares.
- *
- * `select` narrows which entries are read, so an entry a caller does not care about cannot fail that
- * caller by declaring no floor.
- *
- * @param {(entry: object) => boolean} [select]
- */
+/** @param {(entry: object) => boolean} [select] Leaves out entries whose floor must not be required. */
 export function readExtensionFloors(select = () => true) {
   return readCatalog(repoRoot)
     .filter(select)
@@ -244,9 +203,6 @@ export function readExtensionFloors(select = () => true) {
     });
 }
 
-// ---- Registry reads. ----
-
-/** Reads the declared Cove test image repository out of Directory.Build.props. */
 export function readCoveImageReference(propsPath = DEFAULT_PROPS_PATH) {
   if (!fs.existsSync(propsPath)) {
     throw new Error(
@@ -261,7 +217,7 @@ export function readCoveImageReference(propsPath = DEFAULT_PROPS_PATH) {
   return splitImageReference(repository);
 }
 
-/** Runs skopeo, which GitHub's Ubuntu runners preinstall, and returns what it printed. */
+/** GitHub's Ubuntu runners have skopeo. */
 function skopeo(args) {
   return execFileSync("skopeo", args, {
     encoding: "utf8",
@@ -272,10 +228,8 @@ function skopeo(args) {
 const REVISION_LABEL = "org.opencontainers.image.revision";
 
 /**
- * The Cove commit an image tag was built from, read from the image's OCI revision label.
- *
- * A dev pre-release is an image tag with no git tag of the same name, so `v<tag>` names nothing to
- * check out. The platform is named because skopeo otherwise asks for the caller's own.
+ * The Cove commit an image was built from. A dev build has an image tag and no git tag. The platform is
+ * named, because skopeo otherwise asks for the one it runs on.
  */
 export function readImageRevision(image, tag, run = skopeo) {
   const revision = run([
@@ -297,12 +251,7 @@ export function readImageRevision(image, tag, run = skopeo) {
   return revision;
 }
 
-/**
- * Resolves each catalog entry's version legs and writes them as one flat matrix on stdout.
- *
- * stdout carries only the JSON, so a report line cannot corrupt what a workflow parses. The report
- * goes to stderr.
- */
+/** Only the JSON goes to stdout, because a workflow parses it. */
 function resolveTags({ report }) {
   const image = readCoveImageReference();
   const floors = readExtensionFloors();
@@ -339,10 +288,7 @@ function resolveTags({ report }) {
   return 0;
 }
 
-/**
- * The version matrix built from the declared floors alone, one floor leg per extension, with no
- * registry read. A pull request uses it so a re-run of the same commit examines the same hosts.
- */
+/** Reads no registry, so a pull request tests the same versions on every run. */
 function floorLegs() {
   const include = [];
   for (const { entry, floor } of readExtensionFloors()) {
@@ -353,10 +299,7 @@ function floorLegs() {
   return 0;
 }
 
-/**
- * The Cove git ref a job checks out: the highest floor any extension declares, printed as a
- * `ref=v<floor>` line for $GITHUB_OUTPUT. Every floor it saw goes to stderr.
- */
+/** The highest floor, as a `ref=v<floor>` line for $GITHUB_OUTPUT. */
 function coveRef() {
   const declared = readExtensionFloors();
   const highest = highestDeclaredFloor(declared);
@@ -373,10 +316,7 @@ function coveRef() {
   return 0;
 }
 
-/**
- * The Cove git ref holding one version's source, as a `ref=` line for $GITHUB_OUTPUT. A release is its
- * `v<version>` tag. A pre-release is the commit its image was built from.
- */
+/** A `ref=` line for $GITHUB_OUTPUT: the tag of a release, or the commit a pre-release was built from. */
 function sourceRef(version) {
   const parsed = parseSemver(version);
   if (parsed === null) {

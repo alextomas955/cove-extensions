@@ -1,11 +1,5 @@
-// Drives the real publish-extensions.mjs as a child process against a fixture repository. The script
-// resolves the repository from its own location, so each fixture gets a copy of it, and of the module
-// it imports, under its own `scripts/`.
-//
-// Every case here stops before `dotnet publish` is reached, so the suite stays offline and needs no
-// SDK. What a publish does once it starts is the end-to-end tier's subject; what is only checkable
-// here is the selection it makes and the refusals it makes first - one of which stands in front of a
-// recursive delete.
+// The script finds the repo from its own location, so each fixture has a copy of it. Every case stops before
+// `dotnet publish`. One of the refusals protects a recursive delete.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -33,8 +27,7 @@ function write(file, content) {
   fs.writeFileSync(file, content);
 }
 
-// Plants a file at the exact place the entry's recursive delete is aimed at, runs the script, and
-// reports whether the file survived.
+// Puts a file where the delete would hit it, and reports whether it is still there.
 function run(entries, { names = [], withSuite = [] } = {}) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "publish-extensions-"));
   try {
@@ -65,8 +58,6 @@ function run(entries, { names = [], withSuite = [] } = {}) {
 }
 
 test("a run that selects no entry with an e2e folder fails rather than reporting a publish", () => {
-  // The harness reads what this step produced. Exiting 0 having published nothing reads as a
-  // satisfied prerequisite while providing none, and the install then fails far from the cause.
   const result = run([renamer, other]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /selected 0 of 2 catalog entries/);

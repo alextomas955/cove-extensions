@@ -92,7 +92,7 @@ test("a project missing from the solution is refused, whichever separator the so
   assert.deepEqual(checkSolution([entry], SOLUTION.replace("Foo.Tests.csproj", "Bar.csproj")), [
     "com.example.foo: extensions/Foo/src/Foo.Tests/Foo.Tests.csproj is not declared in CoveExtensions.slnx",
   ]);
-  // A path the reader cannot find must not read as a confirmed one.
+  // The attribute is not `Path`, so neither project may count as found.
   assert.equal(checkSolution([entry], SOLUTION.replaceAll("Path=", "Include=")).length, 2);
 });
 

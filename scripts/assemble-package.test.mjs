@@ -1,5 +1,3 @@
-// The fixture's file names differ from any real extension's, so a passing case proves the resolution
-// came from the catalog rather than from a name baked into the packer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -84,7 +82,7 @@ test("the packaged manifest is the source one with the release version", () => {
 });
 
 test("every declared file that is missing is named, and nothing is written", () => {
-  // No other file may come from the repo root, or an unrelated one there would ship.
+  // Any other file from the repo root must not ship.
   const dirs = fixture({ artifacts: [...DECLARED, "Absent.dll", "settings.json"] });
   write(path.join(dirs.root, "settings.json"), "{}");
   assert.throws(() => assemble(dirs), /not found: Absent\.dll .*; settings\.json /);
@@ -107,7 +105,7 @@ test("a package directory that is not empty is refused and left as it was", () =
 
 test("the command line assembles a package, and fails without its arguments", () => {
   const dirs = fixture();
-  // The script takes the repo from its own location.
+  // The script finds the repo from its own location.
   for (const module of ["assemble-package.mjs", "repo-files.mjs"]) {
     write(
       path.join(dirs.root, "scripts", module),

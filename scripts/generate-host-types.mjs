@@ -1,18 +1,9 @@
 #!/usr/bin/env node
-// Emits TypeScript declarations for the host runtime modules into `.host-types/`, from a Cove checkout.
+// Writes type declarations for `@cove/runtime/components` and `@cove/runtime/api` into `.host-types/`, from a
+// Cove checkout. Cove ships no types for them.
 //
-// Cove serves `@cove/runtime/components` and `@cove/runtime/api` through its import map and ships no
-// types for them. Each UI tsconfig maps those two specifiers into the directory this script writes, so
-// a call site is checked against the host's real component props rather than against a transcription.
-//
-// The declarations are emitted rather than read from Cove's source directly. Pointing a tsconfig at
-// `extension-shared.ts` pulls Cove's .ts files into this repo's program, where this repo's stricter
-// options apply to them: `noUnusedLocals` and `verbatimModuleSyntax` both report inside Cove's own
-// files, and there is no per-file escape. `skipLibCheck` covers a .d.ts, so the emitted form checks
-// call sites here without auditing Cove's source.
-//
-// The output is gitignored and rebuilt on demand. Nothing here is committed, so no machine's checkout
-// path reaches the repo: the tsconfigs name `.host-types/`, and only this script resolves Cove.
+// They are generated because Cove's own .ts files do not pass this repo's stricter compiler options.
+// `skipLibCheck` covers a .d.ts and not those.
 
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -24,8 +15,6 @@ const coveRepo = process.env.COVE_REPO ?? path.resolve(repoRoot, "../cove");
 const coveUi = path.join(coveRepo, "ui");
 const barrel = path.join(coveUi, "src/components/extension-shared.ts");
 
-// Fails rather than emitting a smaller set: a missing checkout makes the host's real props
-// unreachable.
 if (!existsSync(barrel)) {
   console.error(
     `generate-host-types: no Cove checkout at ${coveRepo} (looked for ${barrel}). ` +
@@ -46,14 +35,10 @@ if (!existsSync(tsc)) {
 const outDir = path.join(repoRoot, ".host-types");
 const posix = (p) => p.replaceAll("\\", "/");
 
-// Extends Cove's own tsconfig so its `paths`, jsx mode and module settings apply, and narrows `include`
-// to the two entry points. Cove's generated runtime shims are left out: they re-export whole packages
-// and cannot emit declarations without naming types from inside those packages' own bundles, which
-// fails the emit for modules nothing here imports. `vite-env.d.ts` comes in because Cove's components
-// read `import.meta.glob` and `import.meta.env`.
+// Extends Cove's own tsconfig, limited to the two entry points. Cove's generated runtime files re-export
+// whole packages and cannot be emitted. `vite-env.d.ts` is there because Cove's components use `import.meta`.
 //
-// `types: []` because a type library resolves against this file's own directory, which is a temp dir
-// with no node_modules. The reference inside vite-env.d.ts resolves from Cove's tree instead.
+// `types` is empty because type packages are looked up from this file's own folder, which is a temp folder.
 const emitConfig = {
   extends: posix(path.join(coveUi, "tsconfig.json")),
   compilerOptions: {
@@ -80,8 +65,7 @@ try {
   rmSync(outDir, { recursive: true, force: true });
   writeFileSync(configPath, JSON.stringify(emitConfig, null, 2));
 
-  // Cove's own TypeScript, invoked through node rather than a shell: the emit then matches what Cove
-  // compiles with, and no argument reaches a command line for the shell to re-split.
+  // Cove's own TypeScript, started through node, so no shell splits an argument.
   const result = spawnSync(process.execPath, [tsc, "-p", configPath], {
     cwd: coveUi,
     stdio: "inherit",
@@ -95,8 +79,7 @@ try {
   rmSync(configDir, { recursive: true, force: true });
 }
 
-// The emit reports success for a run that wrote nothing an extension can import, so the two specifiers
-// the tsconfigs map are checked by name.
+// The emit also succeeds when it wrote neither of these.
 for (const required of ["components/extension-shared.d.ts", "extensions/extension-api.d.ts"]) {
   if (!existsSync(path.join(outDir, required))) {
     console.error(`generate-host-types: the emit produced no ${required} under ${outDir}.`);
