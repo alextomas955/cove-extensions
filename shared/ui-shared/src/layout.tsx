@@ -108,8 +108,7 @@ export function SectionCard({
       // A card with no title has no name to expose, and an unnamed section is no landmark at all.
       aria-labelledby={title ? headingId : undefined}
       className="rounded-2xl border border-border bg-surface p-5"
-      // Cove's `SettingsSection` shadow, inline: as an arbitrary-value class it fails check-classes
-      // in every bundle that does not allow-list it.
+      // Cove's `SettingsSection` shadow.
       style={{ boxShadow: "0 12px 30px -20px rgba(0,0,0,0.7)" }}
     >
       {hasHeader ? (

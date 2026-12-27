@@ -17,21 +17,11 @@ pre-commit:
       run: npx prettier --write {staged_files}
       stage_fixed: true
 
-    check-classes-renamer:
-      root: extensions/Renamer/src/Renamer.Ui/
-      glob: "*.tsx"
-      run: npm run check-classes
-
-    check-classes-whisparr-sync:
-      root: extensions/WhisparrSync/src/WhisparrSync.Ui/
-      glob: "*.tsx"
-      run: npm run check-classes
-
     # Every host import-map external (lucide-react) resolved against the module the HOST actually
     # serves, not the one in node_modules. Those differ: a name can typecheck, build and pass every
     # other check while the shipped bundle fails to load in the browser and every surface renders
     # "Extension component not found". It reads the host's generated shim, so it skips with a notice
-    # when no ../cove sibling is present. ci.yml's host-imports job is the gate.
+    # when no ../cove sibling is present. ci.yml's ui-verify job is the gate.
     check-host-imports:
       glob: "*.{ts,tsx}"
       run: node scripts/check-host-imports.mjs

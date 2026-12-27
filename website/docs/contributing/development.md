@@ -38,7 +38,7 @@ From the UI directory, such as `extensions/Renamer/src/Renamer.Ui/`:
 ```sh
 npm run typecheck   # generates the wire and host types, then runs tsc
 npm run test        # generates the wire types, then runs Vitest once
-npm run verify      # typecheck, class check, host import check, tests
+npm run verify      # typecheck, host import check, tests
 npm run build       # writes dist/index.mjs
 ```
 
@@ -48,8 +48,6 @@ builds the bundle from source.
 - **`typecheck` needs a Cove checkout** with its `ui/` packages installed. Cove publishes no types for
   the `@cove/runtime/*` modules, so `generate-host-types.mjs` makes them from the checkout, in
   `.host-types/`.
-- **`check-classes` fails on a Tailwind class that Cove does not emit.** Cove's Tailwind build does not
-  read your bundle, so such a class has no effect in the browser.
 - **`check-host-imports` fails on a name that Cove's copy of a library does not export.** Such an import
   compiles, but the whole bundle then fails to load in the browser. Without a `../cove` checkout the
   check prints that it skipped, and passes.
@@ -117,6 +115,9 @@ node scripts/generate-host-types.mjs
 Without the host types some rules do not run, and lint still passes. CI then fails on what you did not
 see.
 
+ESLint also refuses a Tailwind class that Cove has no style for. Cove's Tailwind build does not read your
+bundle, so such a class has no effect in the browser.
+
 ### C# formatting
 
 From the repo root:
@@ -151,7 +152,7 @@ change to the root tooling.
 | Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website`          |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root          |
 | Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root          |
-| UI verify          | Types, classes, host imports and unit tests of one UI                       | `npm run verify`                                                       | the UI             |
+| UI verify          | Types, host imports and unit tests of one UI                                | `npm run verify`                                                       | the UI             |
 | Shared UI verify   | Types and unit tests of the shared UI package                               | `npm run verify`                                                       | `shared/ui-shared` |
 
 - C# analyzers and both UI checks stop without a Cove checkout. Host externals and the host import
@@ -175,8 +176,8 @@ Only a check that a CI workflow runs can block a merge. Every check in the table
 
 ## The pre-commit hook
 
-`lefthook.yml` runs on each commit: Prettier and ESLint on staged files, the class check of each UI, the
-host import and host externals checks, and `dotnet format` on staged C# files. Prettier, ESLint and
+`lefthook.yml` runs on each commit: Prettier and ESLint on staged files, the host import
+and host externals checks, and `dotnet format` on staged C# files. Prettier, ESLint and
 `dotnet format` fix the files and stage them again. The hook runs no build and no tests.
 
 `npm ci` at the root installs the hook. If npm blocks install scripts, the hook is missing or cannot

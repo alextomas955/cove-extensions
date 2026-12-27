@@ -10,10 +10,9 @@
     "generate:host-types": "node ../../../../scripts/generate-host-types.mjs",
     "build": "npm run generate:wire && vite build",
     "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit",
-    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"shadow-[0_12px_30px_-20px_rgba(0,0,0,0.7)]\"",
     "test": "npm run generate:wire && vitest run",
     "test:coverage": "npm run generate:wire && vitest run --coverage",
-    "verify": "npm run typecheck && npm run check-classes && npm run check-host-imports && npm run test",
+    "verify": "npm run typecheck && npm run check-host-imports && npm run test",
     "check-host-imports": "node ../../../../scripts/check-host-imports.mjs"
   },
   "dependencies": {

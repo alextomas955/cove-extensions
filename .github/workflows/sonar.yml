@@ -147,7 +147,7 @@ jobs:
             /d:sonar.scanner.scanAll=true \
             /d:sonar.test.inclusions="tests/**,extensions/*/e2e/**" \
             /d:sonar.exclusions="**/node_modules/**,**/dist/**,**/bin/**,**/obj/**,**/vendor/**,**/artifacts/**,**/coverage/**,**/src/wire/**,website/build/**,website/.docusaurus/**" \
-            /d:sonar.coverage.exclusions="scripts/**,tests/**,**/e2e/**,website/**,**/*.config.*,shared/ui-shared/vite/**,shared/ui-shared/scripts/**,**/src/**/test*.ts,**/src/**/test*.tsx,**/*.d.ts" \
+            /d:sonar.coverage.exclusions="scripts/**,tests/**,**/e2e/**,website/**,**/*.config.*,shared/ui-shared/vite/**,**/src/**/test*.ts,**/src/**/test*.tsx,**/*.d.ts" \
             /d:sonar.cpd.exclusions="**/*.test.ts,**/*.test.tsx,**/*.test.mjs,**/*.spec.mjs,**/*.spec.ts,**/*Tests.cs" \
             /d:sonar.cs.vscoveragexml.reportsPaths="$CS_PATHS" \
             /d:sonar.javascript.lcov.reportPaths="$LCOV_PATHS"

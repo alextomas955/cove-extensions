@@ -598,8 +598,8 @@ jobs:
         working-directory: extensions
         run: npm run jscpd
 
-  # The suite of each UI bundle and of the shared UI package: typecheck, class discipline, host imports
-  # and vitest. It sits apart from `build` because the typecheck resolves `@cove/runtime/*` through
+  # The suite of each UI bundle and of the shared UI package: typecheck, host imports and vitest. It
+  # sits apart from `build` because the typecheck resolves `@cove/runtime/*` through
   # declarations emitted from a Cove checkout, and `build` proves the opposite property - that the
   # shipped artifact needs no Cove source. Without the checkout the typecheck fails rather than
   # checking a smaller set, which is how the C# suite already treats a missing Cove.

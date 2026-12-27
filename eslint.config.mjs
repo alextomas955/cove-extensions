@@ -36,6 +36,29 @@ const scriptRules = {
 const noRawHtml =
   "Raw-HTML rendering is banned: filenames, diffs and flags must render as escaped text nodes, never as parsed HTML.";
 
+// Classes that some Cove version the extensions support does not have in its stylesheet, such as an
+// alpha border or fill that Cove's own source never uses. The element renders without the style, so set
+// it inline from Cove's custom property. `bg-red-400/80` is another class, and Cove has it.
+const absentClasses = [
+  "focus-visible:ring-1",
+  "focus-visible:ring-accent",
+  "lg:top-4",
+  "bg-amber-400/10",
+  "border-amber-400/40",
+  "bg-red-950/40",
+  "bg-green-500/10",
+  "border-green-500/40",
+  "bg-red-400",
+];
+const absentClass = new RegExp(`(?<![\\w-])(?:${absentClasses.join("|")})(?![\\w/-])`);
+
+// An arbitrary-value class, such as `w-[123px]`. Cove's Tailwind build reads only Cove's own source, so
+// the class has no style unless Cove uses the same one. The names in the lookahead are those.
+const arbitraryClass =
+  /(?<![\w-])(?!(?:[a-z-]+:)*(?:text-\[1[01]px\]|min-h-\[(?:2\.375|1\.875)rem\]|shadow-\[0_12px_30px_-20px_rgba\(0,0,0,0\.7\)\])(?![\w-]))[a-z][a-z0-9:-]*-\[/;
+
+const inAnyString = (pattern) => `Literal[value=${pattern}], TemplateElement[value.raw=${pattern}]`;
+
 // Every catalog UI bundle's tsconfig, for the boundaries block's TypeScript resolver below. The list
 // comes from the catalog, so an extension that gains a UI is classified without an edit here.
 const uiTsconfigProjects = readCatalog(import.meta.dirname)
@@ -160,7 +183,7 @@ export default defineConfig(
     rules: { "no-restricted-exports": "off" },
   },
 
-  // --- The raw-HTML ban (both UI surfaces) ---
+  // --- The bans on raw HTML and on classes without a style (both UI surfaces) ---
   {
     files: ["extensions/*/src/**/*.{ts,tsx}", "shared/ui-shared/**/*.{ts,tsx}"],
     rules: {
@@ -181,6 +204,16 @@ export default defineConfig(
         {
           selector: 'Property[key.value="dangerouslySetInnerHTML"]',
           message: noRawHtml,
+        },
+        {
+          selector: inAnyString(absentClass),
+          message:
+            "A Cove version that the extensions support has no style for this class. Set the style inline from Cove's custom property.",
+        },
+        {
+          selector: inAnyString(arbitraryClass),
+          message:
+            "Cove has no style for an arbitrary-value class that its own source does not use. Use a standard class, or an inline style.",
         },
       ],
     },
