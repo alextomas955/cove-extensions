@@ -136,7 +136,8 @@ they are.
 
 ### Renamer was updated or installed again
 
-The undo is still there.
+The undo is still there, unless you updated from Renamer 0.3.0 or older. Newer versions cannot read the
+undo record that those versions saved.
 
 ## Settings page
 

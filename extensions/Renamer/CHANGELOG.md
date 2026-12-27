@@ -10,8 +10,7 @@ User-facing changes, newest first.
 (CVE-2026-128145), and Renamer is now built and tested against it.
 
 **If you use Renamer 0.3.0 or older and still want to undo your last rename, undo it before you
-update.** This version cannot read the undo record that those versions saved, and removes it. Your
-files and settings are not affected.
+update.** This version cannot read the undo record that those versions saved, and removes it.
 
 ## 0.6.0 - Resolution labels that match Cove, and a settings page you can scan
 
