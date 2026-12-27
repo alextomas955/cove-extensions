@@ -1,33 +1,20 @@
-// The one JSON-over-HTTP client every caller in the harness uses to talk to a Cove instance. It is
-// its own module because fixtures.mjs imports harness.mjs, which needs the client too, so owning it
-// in either would close an import cycle.
+// A module of its own because fixtures.mjs imports harness.mjs, and both need the client.
 
 /**
  * A `{get,post,put,delete}` JSON client over one Cove instance.
  *
- * Both `baseUrl` and `token` accept a value or a getter. A restart re-mints the access token and may
- * republish the container on a new ephemeral host port, so a client that captured either one goes on
- * addressing the old port or presenting a credential the instance no longer accepts. Anything that
- * outlives a restart must pass `() => harness.baseUrl` and
- * `() => harness.token`.
+ * It never throws on an HTTP status. Only a transport failure or an abort through `signal` rejects.
  *
- * A token is applied only when one is present. An auth-enabled instance answers 401 on every route
- * without it; under the auth-off default the host's bypass principal ignores it.
+ * `baseUrl` and `token` accept a value or a getter. A restart replaces the token and can change the
+ * port, so a client that outlives one takes `() => harness.baseUrl` and `() => harness.token`.
  *
- * A body is sent whenever the caller supplies one, including `""`, `0` and `false`. Bodies are
- * JSON-encoded, so a caller sending an already-stringified value (the extension data store takes its
- * blob as a string) gets the second encoding that endpoint expects.
+ * Every body is JSON-encoded, also one that is already a JSON string. The extension data store expects
+ * that second encoding.
  *
- * Never throws on an HTTP status; the status is returned for the caller to judge. Only a transport
- * failure, or an abort via `signal`, rejects.
+ * `headers` go on every request and win over the client's own.
  *
- * `headers` (a value or a getter, like the two above) is merged into every request, for an instance
- * that authenticates with something other than a bearer token. It is applied last, so it can also
- * displace what this client would otherwise send.
- *
- * `contentType` on the returned record carries the response's raw `content-type`, or `""`. A status
- * alone does not say what answered: an app that serves a single-page frontend answers an unmatched
- * path with its index and a 200, so a status-only assertion reports every route as present.
+ * The answer carries `contentType` because a status alone does not show that a route exists: an app
+ * with a single-page frontend answers an unknown path with its index and a 200.
  *
  * @param {string|(() => string)} baseUrl
  * @param {string|undefined|(() => string|undefined)} [token]

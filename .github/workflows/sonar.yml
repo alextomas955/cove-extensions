@@ -1,17 +1,8 @@
-# SonarQube Cloud analysis with imported test coverage.
+# SonarQube Cloud analysis with imported test coverage. It is separate from ci.yml because it needs a
+# token, which GitHub gives to no pull request from a fork or from Dependabot. No merge waits on it.
 #
-# Separate from ci.yml on purpose: this needs a token, and a token is what GitHub withholds from a
-# pull request opened from a fork or by Dependabot. Run inside ci.yml it would either fail those
-# pull requests or have to be excused from the required-check aggregate; run here it simply does not
-# start, and no merge waits on it.
-#
-# The analysis is CI-based rather than SonarQube Cloud's Automatic Analysis, because Automatic
-# Analysis cannot import coverage in any configuration. The two are mutually exclusive: this workflow
-# does nothing until Automatic Analysis is turned off for the project.
-#
-# The .NET scanner rather than the CLI one: it is the only scanner that reads the MSBuild graph, which
-# is what C# analysis and C# coverage import both need. It takes its settings from the /d: arguments
-# below rather than from a properties file, which the .NET scanner does not read.
+# Automatic Analysis cannot import coverage, and it must be off in SonarQube Cloud for this to work.
+# The .NET scanner is the only one that analyzes C#. It ignores a sonar-project.properties file.
 
 name: Sonar
 
@@ -19,15 +10,12 @@ on:
   push:
     branches: [main]
   pull_request:
-  # An analysis is also worth running on demand: after a SonarQube Cloud setting changes, the stored
-  # result is stale until something re-analyses, and nothing in the repository has to change for that.
+  # To analyze again after a setting changes in SonarQube Cloud.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One analysis per branch at a time. A superseded pull-request run only submits a result the next one
-# overwrites, and the scanner spends a full build and test run to produce it.
 concurrency:
   group: sonar-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -36,20 +24,9 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Every arm below means "the scanner has nothing to authenticate with", and each skips rather
-    # than fails: a run that could not analyse must not read as a run that analysed and found nothing.
-    #
-    # SONAR_PROJECT_KEY is the switch. Until it is set as a repository variable this workflow does
-    # nothing, which is what keeps it inert while the SonarQube Cloud project is still to be set up.
-    # It is a variable and not the secret because the `secrets` context is not readable in a job-level
-    # `if:`, and the two are set together.
-    #
-    # A pull request from a fork carries no secret at all, whatever is configured here. A manual run
-    # is dispatched by someone with write access, in this repository, so it does.
-    #
-    # Dependabot needs naming separately, and it is the arm easiest to leave out: its branch lives in
-    # this repository, so it satisfies the fork test above, while GitHub still withholds the secret
-    # from it. Without this every dependency pull request would reach the scanner with an empty token.
+    # Skips when there is no token, because a run without one cannot analyze. The secrets context is not
+    # readable here, so the project key variable, which is set together with the token, stands for it.
+    # A Dependabot branch is in this repository, so the fork test does not exclude it.
     if: >-
       vars.SONAR_PROJECT_KEY != ''
       && github.actor != 'dependabot[bot]'
@@ -61,8 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Sonar reads the history to attribute new code to the commit that introduced it. A shallow
-          # clone leaves every line looking new, which is what makes a New Code condition meaningless.
+          # In a shallow clone every line looks new, so the New Code conditions mean nothing.
           fetch-depth: 0
           path: extensions
 
@@ -82,9 +58,7 @@ jobs:
         working-directory: extensions
         run: dotnet tool restore
 
-      # The subjects come from extensions/catalog.json, so an extension reaches this job by being in the
-      # catalog. Each C# suite writes its own coverage report: one shared name would leave only the last
-      # run measured.
+      # Each C# suite writes its own report. With one shared name only the last run would count.
       - name: Resolve the catalog's coverage subjects
         id: subjects
         working-directory: extensions
@@ -102,15 +76,10 @@ jobs:
           echo "frontends: $lcov"
           echo "test reports: $cs"
 
-      # --ignore-scripts: this job only needs each package's test run, which the platform binaries in
-      # the lockfile serve without a lifecycle hook. Nothing here builds or publishes a bundle, so no
-      # install hook has output this job reads.
       - name: Install the workspaces
         working-directory: extensions
         run: npm ci --ignore-scripts
 
-      # Generated before the scanner starts, because `begin` records the report paths and each file
-      # has to exist by the time `end` reads it.
       - name: Collect frontend coverage
         working-directory: extensions
         shell: bash
@@ -121,17 +90,10 @@ jobs:
             echo "::endgroup::"
           done < "$RUNNER_TEMP/ui-paths.txt"
 
-      # scanAll is on because this repository is not only C#: left at the .NET scanner's default the
-      # analysis covers the MSBuild graph alone and no TypeScript is examined at all, which reads as a
-      # clean frontend rather than an unanalysed one.
+      # Without scanAll the .NET scanner analyzes only the MSBuild projects, and no TypeScript.
       #
-      # sonar.test.inclusions, and NOT sonar.sources or sonar.tests: the Scanner for .NET computes
-      # those two itself and prints a warning that it ignores them, so naming them here decided
-      # nothing while reading as though it did. Without this the e2e harness is
-      # measured as shipped code. That is wrong about what it is, and wrong in what it reports:
-      # most rules are scoped to main code, so a seeder writing into a throwaway container's
-      # database was judged as if it were a production database call. The .NET test projects need
-      # no pattern here, the scanner reads those off the MSBuild graph.
+      # sonar.test.inclusions keeps the e2e code out of the rules for shipped code. The scanner ignores
+      # sonar.sources and sonar.tests, and finds the .NET test projects by itself.
       - name: Begin analysis
         working-directory: extensions
         env:
@@ -158,8 +120,7 @@ jobs:
           COVE_REPO_ROOT: ${{ github.workspace }}/cove
         run: dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
 
-      # Visual Studio coverage XML, which is the format Sonar's C# analyzer reads; it accepts no
-      # Cobertura. --no-build so the assemblies the scanner just observed are the ones measured.
+      # Sonar's C# analyzer reads Visual Studio coverage XML and not Cobertura.
       - name: Test with coverage
         working-directory: extensions
         shell: bash
