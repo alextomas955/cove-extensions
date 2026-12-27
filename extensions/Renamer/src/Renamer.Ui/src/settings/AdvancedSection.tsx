@@ -25,12 +25,12 @@ import {
   CollapsibleSection,
   SectionCard,
   ObjectArrayEditor,
-  RegexValidity,
   SegmentedReplace,
   ExampleSelect,
   type ExampleOption,
 } from "@cove-extensions/ui-shared";
 import { EntitySelectField } from "./EntitySelectField";
+import { PathPatternFields } from "./PathPatternFields";
 import { BARE_TOKENS } from "./templateLogic";
 import { TokenAdvisory } from "./templateAdvisories";
 
@@ -310,29 +310,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
             }}
             makeRow={() => ({ pattern: "", isRegex: false })}
             renderRow={(row, _i, update) => (
-              <>
-                <Field label="Source path">
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      value={row.pattern}
-                      onChange={(v) => {
-                        update({ pattern: v });
-                      }}
-                      mono
-                      placeholder="Exact path or regex"
-                    />
-                  )}
-                </Field>
-                <Toggle
-                  label="Match as a regex"
-                  checked={row.isRegex}
-                  onChange={(v) => {
-                    update({ isRegex: v });
-                  }}
-                />
-                <RegexValidity pattern={row.pattern} isRegex={row.isRegex} />
-              </>
+              <PathPatternFields pattern={row.pattern} isRegex={row.isRegex} onChange={update} />
             )}
             addLabel="Add exclude rule"
           />
