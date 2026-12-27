@@ -7,7 +7,7 @@ import type {
 } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { membersOf } from "../../common/lib/totalTableLogic";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { CHANGE_NOT_TAKEN, hasFailed, requestFailure } from "../changeFailureLogic";
 import { SETTING_FIX } from "./setupCopy";
 
@@ -31,19 +31,19 @@ export function checkStateOf(
 export function fixOutcome(
   press: FixPress,
   items: readonly SetupCheckItem[],
-): (StatusOutcome & { readonly stillFails: boolean }) | null {
+): (Outcome & { readonly stillFails: boolean }) | null {
   if (press.kind === "atRest" || press.kind === "inFlight") return null;
   const { setting } = press.sent.body;
   const { done } = SETTING_FIX[setting];
   const stillFails = items.some((item) => fixableSetting(item) === setting);
   const state = checkStateOf(setting, items);
   const passes = state === "passed" || state === "warning";
-  const landed = { kind: "success", sentence: done, stillFails } as const;
+  const landed = { mark: "done", sentence: done, stillFails } as const;
   if (hasFailed(press)) {
-    return passes ? landed : { kind: "error", sentence: requestFailure(press), stillFails };
+    return passes ? landed : { mark: "problem", sentence: requestFailure(press), stillFails };
   }
   const { outcome } = press.answer;
   if (outcome === "refused" && passes) return null;
   if (outcome === "done" || passes) return landed;
-  return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome], stillFails };
+  return { mark: "problem", sentence: CHANGE_NOT_TAKEN[outcome], stillFails };
 }

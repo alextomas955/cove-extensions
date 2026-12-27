@@ -67,7 +67,10 @@ test.each([
   expect(document.activeElement?.contains(screen.getByText("Path removed."))).toBe(true);
 });
 
-test("a save that did not resolve leaves the prompt standing and says what was tried, as an error", async () => {
+const markColor = (answer: HTMLElement) =>
+  answer.closest("[role='status']")?.querySelector("svg")?.style.color;
+
+test("a save that did not resolve leaves the prompt standing and says what was tried, as a problem", async () => {
   answerReads(viewOf(lineFor("/media")));
   answerSaves({
     "/media": { outcome: "refused", refusal: "nothingResolved" },
@@ -80,7 +83,7 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   const answer = await screen.findByText(
     "Whisparr does not have this folder's files at /wrong. Check the path and save again.",
   );
-  expect(answer.style.color).toBe("var(--color-red-400)");
+  expect(markColor(answer)).toBe("var(--color-amber-400)");
   expect(page.prompts().length).toBe(1);
 });
 
@@ -112,7 +115,7 @@ test("a stored path reads as a success, and Change then opens the field holding 
   await press(page.user, page.saveFor("/media"));
 
   const answer = await screen.findByText(FOLDER_SAVE_STORED);
-  expect(answer.style.color).toBe("var(--color-green-400)");
+  expect(markColor(answer)).toBe("var(--color-green-400)");
   await waitFor(() => expect(page.changeFor("/media")).not.toBeNull());
   expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 

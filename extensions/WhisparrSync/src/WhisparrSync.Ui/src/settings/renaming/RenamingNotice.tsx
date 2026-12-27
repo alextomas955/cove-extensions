@@ -92,8 +92,7 @@ export function RenamingNotice({
         </NoticeBox>
       )}
       <OutcomeLine
-        kind={said?.kind ?? "muted"}
-        sentence={said?.sentence ?? null}
+        outcome={said}
         whisparrBase={whisparrBase}
         className={notice === null || said === null ? undefined : "mt-2"}
       />

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
-import { OutcomeLine } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import {
   NOTHING_TO_COPY,
@@ -97,12 +97,15 @@ function CopyOutcome({
   result,
   target,
 }: Readonly<{ result: CopyResult | null; target: CopyResult["target"] }>) {
-  let sentence: string | null = null;
+  let outcome: Outcome | null = null;
   if (result?.target === target) {
-    if (result.copied) sentence = WEBHOOK_COPIED;
+    if (result.copied) outcome = { mark: "done", sentence: WEBHOOK_COPIED };
     else
-      sentence =
-        target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
+      outcome = {
+        mark: "problem",
+        sentence:
+          target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
+      };
   }
-  return <OutcomeLine kind={result?.copied === true ? "success" : "error"} sentence={sentence} />;
+  return <OutcomeLine outcome={outcome} />;
 }

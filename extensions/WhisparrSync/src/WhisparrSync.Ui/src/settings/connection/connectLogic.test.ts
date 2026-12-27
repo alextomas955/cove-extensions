@@ -55,7 +55,7 @@ test.each<
       },
       "",
     ),
-  ).toEqual({ kind: "error", sentence }),
+  ).toEqual({ mark: "problem", sentence }),
 );
 
 describe("a test that runs", () =>
@@ -68,7 +68,7 @@ describe("a test that runs", () =>
         { kind: "inFlight", sent: { body: { address, apiKey: null } } },
         "http://stored:6969",
       ),
-    ).toEqual({ kind: "muted", sentence }),
+    ).toEqual({ mark: "busy", sentence }),
   ));
 
 describe("why Test cannot be pressed", () => {

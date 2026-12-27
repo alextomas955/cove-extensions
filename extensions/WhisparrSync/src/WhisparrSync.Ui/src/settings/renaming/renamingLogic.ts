@@ -5,7 +5,7 @@ import type {
   WhisparrRenamingView,
 } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { CHANGE_NOT_TAKEN, hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   RENAMER_IS_ON_AGAIN,
@@ -34,28 +34,28 @@ export function renamingNotice(
   return naming ? "offer" : null;
 }
 
-const DONE: Record<RenamingAction, StatusOutcome> = {
-  acknowledge: { kind: "muted", sentence: RENAMING_DISMISSED },
-  leaveOff: { kind: "muted", sentence: RENAMING_STAYS_OFF },
-  turnBackOn: { kind: "success", sentence: RENAMING_IS_ON_AGAIN },
+const DONE: Record<RenamingAction, Outcome> = {
+  acknowledge: { mark: "info", sentence: RENAMING_DISMISSED },
+  leaveOff: { mark: "info", sentence: RENAMING_STAYS_OFF },
+  turnBackOn: { mark: "done", sentence: RENAMING_IS_ON_AGAIN },
 };
 
 export function renamingOutcome(
   press: RenamingPress,
   notice: ReturnType<typeof renamingNotice>,
-): StatusOutcome | null {
-  if (hasFailed(press)) return { kind: "error", sentence: requestFailure(press) };
+): Outcome | null {
+  if (hasFailed(press)) return { mark: "problem", sentence: requestFailure(press) };
   if (press.kind !== "answered") return null;
   const { action } = press.sent.body;
   const { outcome } = press.answer;
   switch (outcome) {
     case "renamerActive":
-      return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
+      return { mark: "problem", sentence: RENAMER_IS_ON_AGAIN };
     case "nothingTurnedOff":
-      return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
+      return { mark: "problem", sentence: RENAMING_ALREADY_DECIDED };
     case "notAnswered":
     case "refused":
-      return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome] };
+      return { mark: "problem", sentence: CHANGE_NOT_TAKEN[outcome] };
     case "done":
       // Under a later offer it would seem to be about that one.
       return action === "acknowledge" && notice !== null ? null : DONE[action];

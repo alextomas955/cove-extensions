@@ -60,11 +60,7 @@ export function SettingFix({
         </div>
       ) : null}
       <div ref={line} tabIndex={-1} className="outline-none">
-        <OutcomeLine
-          kind={said?.kind ?? "muted"}
-          sentence={said?.sentence ?? null}
-          whisparrBase={whisparrBase}
-        />
+        <OutcomeLine outcome={said} whisparrBase={whisparrBase} />
       </div>
     </>
   );

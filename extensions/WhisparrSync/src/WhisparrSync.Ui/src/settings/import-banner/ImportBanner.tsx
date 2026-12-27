@@ -10,7 +10,7 @@ import type { ImportRetryRequest } from "../../wire";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../../common/ui/Notice";
 import { NOTICE_TITLE_CLASS } from "../../common/ui/NoticeBox";
-import { MarkedOutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
@@ -54,7 +54,7 @@ export function ImportBanner({
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {onCard !== null && <MarkedOutcomeLine outcome={onCard} size="xs" />}
+        {onCard !== null && <OutcomeLine outcome={onCard} />}
         {(state.status === "failed" || state.outage) && (
           <Notice tone="problem" text={{ title: IMPORT_NOT_CHECKED, body: null }} heading="h3">
             <Button variant="ghost" onClick={readAgain}>
@@ -86,7 +86,7 @@ export function ImportBanner({
       {/* One block, so the empty live region adds no gap of its own. */}
       <div>
         <div className={said === null ? undefined : "pb-4"}>
-          <MarkedOutcomeLine outcome={said} size="xs" />
+          <OutcomeLine outcome={said} />
         </div>
         <div className="space-y-4">
           {state.outage && (
@@ -172,7 +172,7 @@ function ImportFileRow({
         <p className="break-words font-mono text-sm text-foreground">{file.path}</p>
         {file.canRetry ? (
           <div className={outcome === null ? undefined : "mt-1"}>
-            <MarkedOutcomeLine outcome={outcome} size="xs" />
+            <OutcomeLine outcome={outcome} />
           </div>
         ) : (
           <p className={`mt-1 ${HELPER_CLASS}`}>{IMPORT_CANNOT_TRY_AGAIN}</p>

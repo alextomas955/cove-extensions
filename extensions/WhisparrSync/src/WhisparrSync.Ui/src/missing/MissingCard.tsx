@@ -193,11 +193,7 @@ export function MissingCard({
           </a>
         )}
       </div>
-      <OutcomeLine
-        kind={line?.kind ?? "muted"}
-        sentence={line?.sentence ?? null}
-        className={line === null ? undefined : "px-2.5 pb-2"}
-      />
+      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
     </article>
   );
 }

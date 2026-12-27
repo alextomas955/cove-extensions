@@ -66,8 +66,7 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
       <Card {...props} fix={fix} />
       <div ref={line} tabIndex={-1} className="outline-none">
         <OutcomeLine
-          kind={said?.kind ?? "muted"}
-          sentence={said?.sentence ?? null}
+          outcome={said}
           whisparrBase={props.whisparrBase}
           className={said === null ? undefined : "mt-2"}
         />

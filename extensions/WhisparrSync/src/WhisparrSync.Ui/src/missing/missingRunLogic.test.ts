@@ -79,7 +79,7 @@ test.each<
     null,
     null,
     true,
-    { kind: "warning", sentence: RUN_START_NOT_CONFIRMED },
+    { mark: "problem", sentence: RUN_START_NOT_CONFIRMED },
   ],
   [
     "a press Cove did not take",
@@ -87,7 +87,7 @@ test.each<
     null,
     null,
     true,
-    { kind: "error", sentence: RUN_WAS_NOT_STARTED },
+    { mark: "problem", sentence: RUN_WAS_NOT_STARTED },
   ],
   [
     "a press Cove's setup stopped",
@@ -95,7 +95,7 @@ test.each<
     null,
     null,
     true,
-    { kind: "error", sentence: SETUP_INCOMPLETE_REFUSED },
+    { mark: "problem", sentence: SETUP_INCOMPLETE_REFUSED },
   ],
   [
     "a press the account may not make",
@@ -103,7 +103,7 @@ test.each<
     null,
     null,
     true,
-    { kind: "error", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
+    { mark: "problem", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
   ],
   ["a job under way", answered(), UNDER_WAY, TICKED, false, null],
   ["a job that changed every scene", answered(), DONE, null, false, null],
@@ -113,7 +113,7 @@ test.each<
     PARTLY,
     null,
     false,
-    { kind: "warning", sentence: "1 scene monitored, 1 refused." },
+    { mark: "problem", sentence: "1 scene monitored, 1 refused." },
   ],
   [
     "a job that skipped a scene",
@@ -121,7 +121,7 @@ test.each<
     SKIPPED,
     null,
     false,
-    { kind: "muted", sentence: "1 scene monitored, 1 excluded." },
+    { mark: "info", sentence: "1 scene monitored, 1 excluded." },
   ],
   [
     "a search, whose result no card shows",
@@ -129,7 +129,7 @@ test.each<
     { kind: "done", line: "Whisparr is searching for 2 scenes." },
     null,
     false,
-    { kind: "muted", sentence: "Whisparr is searching for 2 scenes." },
+    { mark: "info", sentence: "Whisparr is searching for 2 scenes." },
   ],
 ])("%s", (_, press, run, running, nothing, outcome) => {
   expect(runningOf(press, run)).toEqual(running);

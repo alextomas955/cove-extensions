@@ -2,7 +2,7 @@ import type { CallbackView, RegisterCallbackRequest, RegistrationRefusal } from 
 import type { Press } from "../../common/lib/pressLogic";
 import type { AsyncRead } from "../../common/ui/asyncRegionLogic";
 import { CHANGE_DID_NOT_FINISH } from "../../common/ui/copy";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { describeInstant } from "../relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -43,14 +43,9 @@ export function describeRegistration(
 
 type RegistrationPress = Press<{ readonly body: RegisterCallbackRequest }, CallbackView>;
 
-function refusalOutcome({
-  kind,
-  whisparrSaid,
-  keepsEarlierWebhook,
-}: RegistrationRefusal): StatusOutcome {
+function refusalOutcome({ kind, whisparrSaid, keepsEarlierWebhook }: RegistrationRefusal): Outcome {
   return {
-    // The webhook can be in place.
-    kind: kind === "notConfirmed" ? "warning" : "error",
+    mark: "problem",
     sentence:
       kind === "refused"
         ? webhookRefusedSentence(whisparrSaid, keepsEarlierWebhook)
@@ -66,13 +61,13 @@ export function registrationOutcome(
   press: RegistrationPress,
   answer: CallbackView | null,
   reached: string | null,
-): StatusOutcome | null {
-  if (press.kind === "refused") return { kind: "error", sentence: WEBHOOK_REGISTRATION_FAILED };
+): Outcome | null {
+  if (press.kind === "refused") return { mark: "problem", sentence: WEBHOOK_REGISTRATION_FAILED };
   // Whisparr can still have taken the webhook.
-  if (press.kind === "unanswered") return { kind: "error", sentence: CHANGE_DID_NOT_FINISH };
+  if (press.kind === "unanswered") return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
   const refusal = answer?.refusal ?? null;
   if (refusal !== null) return refusalOutcome(refusal);
-  return reached === null ? null : { kind: "success", sentence: webhookReachedSentence(reached) };
+  return reached === null ? null : { mark: "done", sentence: webhookReachedSentence(reached) };
 }
 
 /**

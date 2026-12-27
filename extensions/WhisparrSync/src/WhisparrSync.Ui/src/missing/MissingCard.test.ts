@@ -222,7 +222,9 @@ test("a refusal that names the settings path is drawn as an error and links to t
   expect(link.parentElement?.textContent).toBe(
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
   );
-  expect(link.parentElement?.style.color).toBe("var(--color-red-400)");
+  expect(link.closest("[role='status']")?.querySelector("svg")?.style.color).toBe(
+    "var(--color-amber-400)",
+  );
 });
 
 test("a description from the source is drawn as text, never as markup", () => {

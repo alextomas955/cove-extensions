@@ -73,20 +73,15 @@ export function WebhookForm({
             <DisabledControl
               name={connecting ? WEBHOOK_CONNECTING : WEBHOOK_CONNECT}
               reason={registerRefusal({ connectionReason, registering, address: null })}
-              busy={connecting}
-              showReason
+              showReason={!connecting}
               onClick={registration.connect}
             />
           </div>
-          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} />
+          <OutcomeLine outcome={connecting ? { mark: "busy", sentence: WEBHOOK_TRYING } : null} />
         </div>
       )}
 
-      <OutcomeLine
-        kind={said?.kind ?? "muted"}
-        sentence={said?.sentence ?? null}
-        whisparrBase={whisparrBase}
-      />
+      <OutcomeLine outcome={said} whisparrBase={whisparrBase} />
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">

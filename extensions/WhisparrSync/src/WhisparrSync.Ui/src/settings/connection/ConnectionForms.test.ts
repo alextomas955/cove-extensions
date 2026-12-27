@@ -38,4 +38,5 @@ test("a pressed control reads as busy and cannot be pressed again", () => {
     pressed?.getAttribute("aria-disabled"),
     "the control could be pressed a second time while in flight",
   ).toBe("true");
+  expect(host.querySelectorAll("svg.animate-spin")).toHaveLength(1);
 });

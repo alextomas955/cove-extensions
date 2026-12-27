@@ -6,7 +6,7 @@ import type { SceneDetailView } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
-import { MarkedOutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   OPEN_IN_WHISPARR,
@@ -107,7 +107,7 @@ export function ReadScene({
             underWay !== null && <span className="sr-only">{underWay.sentence}</span>
           )}
         </p>
-        <MarkedOutcomeLine outcome={line} />
+        <OutcomeLine outcome={line} size="sm" />
       </div>
       <SceneFooter
         whisparrUrl={view.whisparrUrl}

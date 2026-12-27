@@ -50,10 +50,12 @@ test("a run that was not started says why in the selection bar, and above the ca
   expect(screen.getByText(reason)).toBeDefined();
 });
 
-const RED = "var(--color-red-400)";
 const AMBER = "var(--color-amber-400)";
-/** The muted line takes its colour from a class. */
+/** The info mark takes the colour of the text. */
 const NEUTRAL = "";
+
+const markColor = (line: HTMLElement) =>
+  line.closest("[role='status']")?.querySelector("svg")?.style.color;
 
 test.each<[string, BulkJobStatus, string, string]>([
   [
@@ -72,13 +74,13 @@ test.each<[string, BulkJobStatus, string, string]>([
       summary: "Nothing was changed. Whisparr is not connected.",
     }),
     "Nothing was changed. Whisparr is not connected.",
-    RED,
+    AMBER,
   ],
   [
     "failed with no summary",
     jobStatus("failed", { error: "Whisparr stopped answering." }),
     "Whisparr stopped answering.",
-    RED,
+    AMBER,
   ],
   [
     "was cancelled",
@@ -107,7 +109,7 @@ test.each<[string, BulkJobStatus, string, string]>([
 
     await monitorTheSelection(user);
 
-    expect((await screen.findByText(line)).style.color).toBe(color);
+    expect(markColor(await screen.findByText(line))).toBe(color);
     // The list is read again after the run, and the bar outlasts that.
     await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
     await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
@@ -136,7 +138,7 @@ test("a search of every ticked scene says that it started, and keeps the ticks",
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
 
   const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
-  expect(line.style.color).toBe(NEUTRAL);
+  expect(markColor(line)).toBe(NEUTRAL);
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {
@@ -277,15 +279,13 @@ test.each([
     "whose start got no answer",
     errorAnswer(500),
     "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
-    AMBER,
   ],
   [
     "the account may not start",
     errorAnswer(403, permissionDenial("extensions.configure")),
     "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-    RED,
   ],
-])("a run %s says so in the selection bar", async (_named, answer, sentence, color) => {
+])("a run %s says so in the selection bar", async (_named, answer, sentence) => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, answer);
 
@@ -298,7 +298,7 @@ test.each([
     },
   );
   expect(line.textContent).toBe(sentence);
-  expect(line.style.color).toBe(color);
+  expect(markColor(line)).toBe(AMBER);
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.

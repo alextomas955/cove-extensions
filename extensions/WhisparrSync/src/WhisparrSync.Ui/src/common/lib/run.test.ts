@@ -82,10 +82,10 @@ it.each<[string, EndedRun, ReturnType<typeof problemIn>]>([
   ["no problem in a run that did it all", { kind: "done", line: "" }, null],
   ["no problem in a run with nothing to do", { kind: "nothingToDo", line: "" }, null],
   ["no problem in a skipped item", { kind: "partly", failed: false, line: "" }, null],
-  ["a warning in a failed item", { kind: "partly", failed: true, line: "" }, "warning"],
-  ["a warning in a cancelled run", { kind: "stopped", cancelled: true, line: "" }, "warning"],
-  ["an error in a failed run", { kind: "stopped", cancelled: false, line: "" }, "error"],
-  ["a warning in an unknown end", { kind: "unknown", line: "" }, "warning"],
+  ["a problem in a failed item", { kind: "partly", failed: true, line: "" }, "problem"],
+  ["a problem in a cancelled run", { kind: "stopped", cancelled: true, line: "" }, "problem"],
+  ["a problem in a failed run", { kind: "stopped", cancelled: false, line: "" }, "problem"],
+  ["a problem in an unknown end", { kind: "unknown", line: "" }, "problem"],
 ])("there is %s", (_named, run, expected) => expect(problemIn(run)).toBe(expected));
 
 describe("what a run over the cards on screen has to say", () => {

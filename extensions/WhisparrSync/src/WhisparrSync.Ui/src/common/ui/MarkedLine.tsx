@@ -18,12 +18,15 @@ const MARK_CLASS: Record<LineSize, string> = {
 export function MarkedLine({
   mark,
   sentence,
+  whisparrBase,
   onFollow,
   size = "xs",
 }: Readonly<{
   /** Null draws the sentence alone. */
   mark: LineMark | null;
   sentence: string;
+  /** Known on the settings page only. */
+  whisparrBase?: string;
   /** Called once a Cove place's page opens. */
   onFollow?: () => void;
   size?: LineSize;
@@ -32,7 +35,7 @@ export function MarkedLine({
     <span className={`flex items-start gap-2 text-secondary ${TEXT_CLASS[size]}`}>
       {mark === null ? null : <Mark mark={mark} className={MARK_CLASS[size]} />}
       <span className="min-w-0">
-        <PlaceSentence sentence={sentence} onFollow={onFollow} />
+        <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} onFollow={onFollow} />
       </span>
     </span>
   );

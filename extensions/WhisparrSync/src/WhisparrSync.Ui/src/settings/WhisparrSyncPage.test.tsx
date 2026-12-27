@@ -622,6 +622,7 @@ test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is tryi
   expect(
     screen.getByText("Whisparr is trying the addresses of the computer Cove runs on."),
   ).toBeDefined();
+  expect(document.querySelectorAll("svg.animate-spin")).toHaveLength(1);
   expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
     { callbackAddress: null },
   ]);

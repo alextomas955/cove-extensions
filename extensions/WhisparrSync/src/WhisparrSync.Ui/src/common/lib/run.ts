@@ -10,16 +10,15 @@ import {
   RUN_WAS_CANCELLED,
   RUN_WAS_NOT_STARTED,
 } from "../ui/copy";
+import type { Outcome } from "../ui/OutcomeLine";
 import type { FailedPress } from "./pressLogic";
 
-export function startFailure(press: FailedPress<unknown>): {
-  readonly kind: "error" | "warning";
-  readonly sentence: string;
-} {
-  if (press.kind === "refused") return { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] };
-  return press.notTaken
-    ? { kind: "error", sentence: RUN_WAS_NOT_STARTED }
-    : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
+export function startFailure(press: FailedPress<unknown>): Outcome {
+  if (press.kind === "refused") return { mark: "problem", sentence: PRESS_WAS_REFUSED[press.by] };
+  return {
+    mark: "problem",
+    sentence: press.notTaken ? RUN_WAS_NOT_STARTED : RUN_START_NOT_CONFIRMED,
+  };
 }
 
 /** Its line is the job's own, or ours where the job wrote none. */
@@ -85,18 +84,16 @@ export function followedRun(
   return data === undefined ? { kind: "underWay", queued: false } : runOf(data);
 }
 
-/** Red is for a run that failed alone. */
-export function problemIn(run: EndedRun): "error" | "warning" | null {
+export function problemIn(run: EndedRun): "problem" | null {
   switch (run.kind) {
     case "done":
     case "nothingToDo":
       return null;
     case "partly":
-      return run.failed ? "warning" : null;
+      return run.failed ? "problem" : null;
     case "stopped":
-      return run.cancelled ? "warning" : "error";
     case "unknown":
-      return "warning";
+      return "problem";
   }
 }
 

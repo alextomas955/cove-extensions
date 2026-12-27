@@ -1,7 +1,7 @@
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { KEY_REFUSED } from "../../common/ui/copy";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import {
   connectionFailure,
   fullAddressNeeded,
@@ -76,24 +76,24 @@ export function invalidFieldOf(test: TestPress): "address" | "key" | null {
   }
 }
 
-export function testOutcome(test: TestPress, address: string): StatusOutcome | null {
+export function testOutcome(test: TestPress, address: string): Outcome | null {
   switch (test.kind) {
     case "atRest":
       return null;
     case "inFlight":
       return {
-        kind: "muted",
+        mark: "busy",
         sentence: connectTestingSentence(test.sent.body.address ?? address),
       };
     case "unanswered":
     case "refused":
-      return { kind: "error", sentence: CONNECT_TEST_DID_NOT_RUN };
+      return { mark: "problem", sentence: CONNECT_TEST_DID_NOT_RUN };
     case "answered": {
       const { kind } = test.answer;
       return kind === "connected"
-        ? { kind: "success", sentence: connectedSentence(test.answer.version) }
+        ? { mark: "done", sentence: connectedSentence(test.answer.version) }
         : {
-            kind: "error",
+            mark: "problem",
             sentence: sentenceForKind(kind, test.answer, test.answer.address ?? address),
           };
     }

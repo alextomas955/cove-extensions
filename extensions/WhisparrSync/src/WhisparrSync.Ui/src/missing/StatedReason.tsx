@@ -65,7 +65,11 @@ export function StatedReason({
           <PlaceSentence sentence={sentence} />
         </p>
       )}
-      {addIsOffered && <OutcomeLine kind="error" sentence={add.failure} />}
+      {addIsOffered && (
+        <OutcomeLine
+          outcome={add.failure === null ? null : { mark: "problem", sentence: add.failure }}
+        />
+      )}
       <div className="flex items-center gap-2">
         {clearingIsOffered && onClearFilters !== null && (
           <DisabledControl

@@ -106,45 +106,48 @@ describe("performer chips are capped and the rest become a count", () => {
 });
 
 describe("what is stated beneath the action row", () => {
-  const EXPECTED: Record<RefusalKind, { sentence: string; kind: string } | null> = {
+  const EXPECTED: Record<RefusalKind, { sentence: string; mark: string } | null> = {
     none: null,
     notConfigured: {
       sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-      kind: "error",
+      mark: "problem",
     },
     callerMayNotReachThisEntity: {
       sentence: "Your Cove account does not have access to this scene. Nothing was changed.",
-      kind: "error",
+      mark: "problem",
     },
-    noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
-    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
+    noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    instanceRefused: { sentence: INSTANCE_REFUSED, mark: "problem" },
+    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, mark: "problem" },
     noQualityProfile: {
       sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-      kind: "error",
+      mark: "problem",
     },
-    noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
-    noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, mark: "problem" },
+    noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, mark: "problem" },
     noRootFolderInThisLibraryPath: {
       sentence:
         "Whisparr has no root folder for /archive/$&. Add one in Whisparr's Settings → Media Management.",
-      kind: "error",
+      mark: "problem",
     },
     chosenQualityProfileGone: {
       sentence:
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-      kind: "error",
+      mark: "problem",
     },
     // No card is answered these three, which are about a studio or performer.
-    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, kind: "error" },
-    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, kind: "error" },
-    instanceDidNotReportTheChange: { sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE, kind: "error" },
-    whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
+    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, mark: "problem" },
+    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, mark: "problem" },
+    instanceDidNotReportTheChange: {
+      sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
+      mark: "problem",
+    },
+    whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, mark: "info" },
     whisparrAlreadyHoldsThisScene: null,
     whisparrIsNotMonitoringThisScene: null,
-    sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
+    sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, mark: "problem" },
     sceneIsNotExcluded: null,
     sceneIsAlreadyExcluded: null,
     sceneIsAlreadyInThatState: null,
@@ -171,17 +174,17 @@ describe("what is stated beneath the action row", () => {
     [
       "that a press with no answer did not finish",
       UNANSWERED,
-      { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+      { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
     ],
     [
       "a search Whisparr took, also once the page was read again",
       answered("search", { searchIsWithWhisparr: true }, true),
-      { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" },
+      { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" },
     ],
     [
-      "a warning of a search Cove could not confirm",
+      "a problem with a search Cove could not confirm",
       answered("search"),
-      { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
+      { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" },
     ],
   ])("states %s", (_, press, line) => expect(cardPressLine(press, "notAdded")).toEqual(line));
 });

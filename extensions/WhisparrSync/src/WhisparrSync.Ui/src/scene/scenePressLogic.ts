@@ -119,5 +119,5 @@ export function fileLinkLine(
   if (refused !== null) return { sentence: refused, mark: "problem" };
   return run === null || run.kind === "underWay"
     ? null
-    : { sentence: run.line, mark: problemIn(run) === null ? "done" : "problem" };
+    : { sentence: run.line, mark: problemIn(run) ?? "done" };
 }

@@ -60,7 +60,11 @@ export function CatalogueNotice({
               <p>{offersAdd ? `${body} ${ADD_THEM_ALL}` : body}</p>
             </div>
             {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
-            {offersAdd ? <OutcomeLine kind="error" sentence={failure} /> : null}
+            {offersAdd ? (
+              <OutcomeLine
+                outcome={failure === null ? null : { mark: "problem", sentence: failure }}
+              />
+            ) : null}
           </>
         }
       >

@@ -59,11 +59,7 @@ function AnswerLine({
   const said = answer === undefined ? null : folderSaveOutcome(answer, checkAgainOffered);
   return (
     <div id={id} ref={place} tabIndex={-1} className="outline-none">
-      <OutcomeLine
-        kind={said?.kind ?? "muted"}
-        sentence={said?.sentence ?? null}
-        className={said === null ? undefined : "pt-2"}
-      />
+      <OutcomeLine outcome={said} className={said === null ? undefined : "pt-2"} />
     </div>
   );
 }

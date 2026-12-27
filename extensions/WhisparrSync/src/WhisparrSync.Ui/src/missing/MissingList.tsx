@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ListPage } from "@cove/runtime/components";
 
-import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import type { CatalogueGap } from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
@@ -51,7 +51,7 @@ export function MissingList({
   onChangeView: (change: Partial<MissingView>) => void;
   ticks: Ticks;
   running: MissingRun | null;
-  outcome: StatusOutcome | null;
+  outcome: Outcome | null;
   onSend: (run: MissingRun) => void;
   toolbar: ReactNode;
   setupReason: string | null;
@@ -95,9 +95,7 @@ export function MissingList({
       onSelectAll={ticks.selectShown}
       onInvertSelection={ticks.invert}
       onSelectNone={ticks.selectNone}
-      selectionMetadata={
-        <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
-      }
+      selectionMetadata={<OutcomeLine outcome={outcome} />}
       selectionActions={
         <MissingSelectionActions
           selectedCount={selectedIds.size}
@@ -108,11 +106,7 @@ export function MissingList({
       }
       renderOperations={() => toolbar}
     >
-      <OutcomeLine
-        kind={outcomeAbove?.kind ?? "muted"}
-        sentence={outcomeAbove?.sentence ?? null}
-        className={outcomeAbove === null ? undefined : "mb-2"}
-      />
+      <OutcomeLine outcome={outcomeAbove} className={outcomeAbove === null ? undefined : "mb-2"} />
       {aboveTheCards !== null && (
         <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
           {aboveTheCards}

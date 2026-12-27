@@ -6,7 +6,7 @@ import type {
 } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../../common/ui/copy";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   FOLDER_AGREEMENT_NO_PATH,
@@ -144,23 +144,20 @@ export function summaryOf(
   return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));
 }
 
-export function folderSaveOutcome(
-  press: FolderPress,
-  checkAgainOffered: boolean,
-): StatusOutcome | null {
-  if (hasFailed(press)) return { kind: "error", sentence: requestFailure(press) };
+export function folderSaveOutcome(press: FolderPress, checkAgainOffered: boolean): Outcome | null {
+  if (hasFailed(press)) return { mark: "problem", sentence: requestFailure(press) };
   if (press.kind !== "answered") return null;
 
   const { outcome, refusal } = press.answer;
   switch (outcome) {
     case "stored":
-      return { kind: "success", sentence: FOLDER_SAVE_STORED };
+      return { mark: "done", sentence: FOLDER_SAVE_STORED };
     case "removed":
-      return { kind: "success", sentence: FOLDER_SAVE_REMOVED };
+      return { mark: "done", sentence: FOLDER_SAVE_REMOVED };
     case "notALibraryRoot":
-      return { kind: "error", sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT };
+      return { mark: "problem", sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT };
     case "notConfigured":
-      return { kind: "error", sentence: FOLDER_SAVE_NOT_CONFIGURED };
+      return { mark: "problem", sentence: FOLDER_SAVE_NOT_CONFIGURED };
     case "refused": {
       // The server names a reason on every refusal. The wire type is nullable for the settled
       // outcomes.
@@ -168,7 +165,7 @@ export function folderSaveOutcome(
         refusal === null || refusal === "nothingResolved"
           ? folderNotAtPath(press.sent.body.instancePath)
           : refusalSentence(refusal, checkAgainOffered);
-      return { kind: "error", sentence };
+      return { mark: "problem", sentence };
     }
   }
 }

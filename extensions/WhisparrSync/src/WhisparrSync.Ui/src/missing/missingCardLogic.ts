@@ -6,7 +6,7 @@ import {
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
 import { describeRefusal } from "../common/lib/refusalLogic";
-import type { StatusOutcome } from "../common/ui/OutcomeLine";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import type {
   MissingBulkVerb,
   MissingCard,
@@ -44,15 +44,15 @@ const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
   search: null,
 };
 
-const problem = (sentence: string): StatusOutcome => ({ sentence, kind: "error" });
+const problem = (sentence: string): Outcome => ({ sentence, mark: "problem" });
 
 // A card names its scene by the source's own ID, so a refusal over the IDs of a video in the
 // library does not apply here.
-function refusedLine(refusal: Refusal): StatusOutcome | null {
+function refusedLine(refusal: Refusal): Outcome | null {
   switch (refusal.kind) {
     // An absence, not Whisparr declining.
     case "whisparrHasNoEntryForScene":
-      return { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" };
+      return { sentence: SEARCH_WITH_NO_ENTRY, mark: "info" };
     case "sceneIsExcluded":
       return problem(MISSING_SCENE_IS_EXCLUDED);
     case "noIdentityInThisNamespace":
@@ -72,7 +72,7 @@ function refusedLine(refusal: Refusal): StatusOutcome | null {
 export function cardPressLine(
   card: CardPress | undefined,
   onPage: WhisparrEntityState,
-): StatusOutcome | null {
+): Outcome | null {
   switch (card?.press.kind) {
     case undefined:
     case "atRest":
@@ -91,13 +91,13 @@ function answeredLine(
   verb: MissingBulkVerb,
   answer: MissingSceneActionResult,
   onPage: WhisparrEntityState,
-): StatusOutcome | null {
+): Outcome | null {
   if (answer.refusal.kind === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
   if (answer.refusal.kind !== "none") return refusedLine(answer.refusal);
   if (verb !== "search") return null;
   return answer.searchIsWithWhisparr
-    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" }
-    : { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" };
+    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }
+    : { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" };
 }
 
 /**

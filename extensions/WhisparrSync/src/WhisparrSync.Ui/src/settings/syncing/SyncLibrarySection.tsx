@@ -6,7 +6,7 @@ import type { SyncPreviewView } from "../../wire";
 import { problemIn, startFailure } from "../../common/lib/run";
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
-import { OutcomeLine, type StatusOutcome } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { InAppLink, PlaceSentence } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { groupThousands } from "../../common/ui/copy";
@@ -159,7 +159,7 @@ export function SyncLibrarySection({
             </span>
           )}
         </div>
-        <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
+        <OutcomeLine outcome={outcome} />
       </div>
 
       {confirming && counts !== null && (
@@ -179,11 +179,11 @@ export function SyncLibrarySection({
   );
 }
 
-function syncOutcome({ press, run }: UseSyncLibrary): StatusOutcome | null {
+function syncOutcome({ press, run }: UseSyncLibrary): Outcome | null {
   if (hasFailed(press)) return startFailure(press);
   return run === null || run.kind === "underWay"
     ? null
-    : { kind: problemIn(run) ?? "success", sentence: syncResultSentence(run.line) };
+    : { mark: problemIn(run) ?? "done", sentence: syncResultSentence(run.line) };
 }
 
 function AlsoMonitor({

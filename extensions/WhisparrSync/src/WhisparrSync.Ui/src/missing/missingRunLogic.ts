@@ -1,7 +1,7 @@
 import type { JobEnqueued, MissingBulkVerb } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import { problemIn, startFailure, unshownResult, type Run } from "../common/lib/run";
-import type { StatusOutcome } from "../common/ui/OutcomeLine";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import type { MissingView } from "./missingUrlLogic";
 
 export type RunNarrowing = Pick<MissingView, "q" | "filters">;
@@ -41,7 +41,7 @@ export function runningOf(press: RunPress, run: Run | null): MissingRun | null {
   return press.kind === "answered" && run?.kind === "underWay" ? press.sent : null;
 }
 
-export function runOutcome(press: RunPress, run: Run | null): StatusOutcome | null {
+export function runOutcome(press: RunPress, run: Run | null): Outcome | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
@@ -51,7 +51,7 @@ export function runOutcome(press: RunPress, run: Run | null): StatusOutcome | nu
       return startFailure(press);
     case "answered": {
       const result = unshownResult(run, press.sent.verb === "search");
-      return result === null ? null : { kind: problemIn(result) ?? "muted", sentence: result.line };
+      return result === null ? null : { mark: problemIn(result) ?? "info", sentence: result.line };
     }
   }
 }

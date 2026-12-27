@@ -150,6 +150,9 @@ function isRunning(): boolean {
   return statusLines().includes(SYNC_ALREADY_RUNNING);
 }
 
+const markColor = (line: HTMLElement) =>
+  line.closest("[role='status']")?.querySelector("svg")?.style.color;
+
 function spinners(): Element[] {
   return [...document.body.querySelectorAll("svg.animate-spin")];
 }
@@ -607,21 +610,18 @@ describe("the run the section enqueues", () => {
       "that got no answer",
       errorAnswer(500),
       "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
-      "amber",
     ],
     [
       "the account may not make",
       errorAnswer(403, permissionDenial("extensions.configure")),
       "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-      "red",
     ],
     [
       "refused for the setup",
       errorAnswer(409, setupIncomplete("File renaming")),
       "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
-      "red",
     ],
-  ])("a start %s says so", async (_named, answer, sentence, hue) => {
+  ])("a start %s says so", async (_named, answer, sentence) => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
     onRoute("POST", RUN, answer);
@@ -632,7 +632,7 @@ describe("the run the section enqueues", () => {
       exact: false,
     });
     expect(line.textContent).toBe(sentence);
-    expect(line.style.color).toContain(hue);
+    expect(markColor(line)).toBe("var(--color-amber-400)");
   });
 
   test("a start refused for the setup has the page name the check that failed", async () => {
@@ -767,13 +767,13 @@ test.each<[string, EndedRun, string]>([
   [
     "failed",
     { kind: "stopped", cancelled: false, line: "Nothing was added. Whisparr is not connected." },
-    "red",
+    "amber",
   ],
-])("a sync that %s states its own line in its own colour", (_named, run, hue) => {
+])("a sync that %s states its own line behind its own mark", (_named, run, hue) => {
   render(section({ counts: COUNTS, preview: CONTENT, run }));
 
   expect(statusLines()).toEqual([run.line]);
-  expect(screen.getByText(run.line).style.color).toContain(hue);
+  expect(markColor(screen.getByText(run.line))).toBe(`var(--color-${hue}-400)`);
 });
 
 test("a sync whose status cannot be read any more is no longer shown as running", async () => {
