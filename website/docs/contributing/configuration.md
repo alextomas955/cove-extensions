@@ -89,7 +89,7 @@ These are in `Directory.Build.props` and apply to every project.
 | `AnalysisLevel`             | The .NET analyzer rule set. The analyzers are part of the SDK, so do not add the NetAnalyzers package. |
 | `EnforceCodeStyleInBuild`   | Runs the `IDE` style rules in a command-line build.                                                    |
 | `GenerateDocumentationFile` | On, so that `IDE0005` reports an unused `using`.                                                       |
-| `NoWarn`                    | Turns off `CS1591`, which asks for a doc comment on every public member.                               |
+| `NoWarn`                    | Turns off `CS1591` and `CS1573`, which ask for a doc comment on every public member and parameter.     |
 | `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
 
 `Directory.Build.targets` adds the Sonar C# analyzer to every project. The pre-commit hook checks only

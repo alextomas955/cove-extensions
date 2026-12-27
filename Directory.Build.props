@@ -112,10 +112,10 @@
     <!-- Zero-warning policy: any analyzer/compiler warning fails the build (locally + CI). -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
-    <!-- Needed so IDE0005 (dead usings) is reported on build. CS1591 (missing XML doc) is silenced:
-         we want dead-using detection, not a doc-comment mandate. Docs are earned by judgment, not
-         forced - see the "Comments and doc tags" policy in CLAUDE.md. -->
+    <!-- Needed so IDE0005 (dead usings) is reported on build. CS1591 (missing XML doc) and
+         CS1573 (a param tag on some parameters only) are silenced: we want dead-using detection, not
+         a doc-comment mandate. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 </Project>
