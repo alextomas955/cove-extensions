@@ -5,50 +5,52 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>One part of the setup every Whisparr-changing action needs.</summary>
-/// <remarks>The members are in the order the checks run and the checklist lists them.</remarks>
+/// <summary>The members are in the order the checks run and the checklist lists them.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupCheckKind
 {
-    /// <summary>An address and key are stored, and a Whisparr v5 instance accepts the key.</summary>
+    /// <summary>An address and key are stored, and a Whisparr v5 accepts the key.</summary>
     Connection,
 
-    /// <summary>The instance's scene metadata source reads as StashDB or ThePornDB.</summary>
+    /// <summary>Whisparr's scene metadata source reads as StashDB or ThePornDB.</summary>
     MetadataSource,
 
-    /// <summary>Cove has a metadata server, with an API key, for the instance's metadata source.</summary>
-    /// <remarks>Warns rather than fails: nothing sent to Whisparr depends on it.</remarks>
+    /// <summary>
+    /// Cove has a metadata server, with an API key, for Whisparr's metadata source. Warns rather
+    /// than fails: nothing sent to Whisparr depends on it.
+    /// </summary>
     MetadataServer,
 
-    /// <summary>Every root folder the instance declares is one of Cove's library paths.</summary>
+    /// <summary>Every root folder Whisparr declares is one of Cove's library paths.</summary>
     RootFolders,
 
-    /// <summary>The instance moves no file on its own, and does not name files beside Renamer.</summary>
-    /// <remarks>
+    /// <summary>
     /// Fails on the setting that moves files. Warns on the settings that name them, and only while
     /// the Renamer extension is active.
-    /// </remarks>
+    /// </summary>
     Renaming,
 
-    /// <summary>The instance links imported files rather than copying them.</summary>
+    /// <summary>Whisparr links imported files rather than copying them.</summary>
     HardLinks,
 
-    /// <summary>Cove can make a folder, write a file and give it a second name in a library path.</summary>
+    /// <summary>
+    /// Cove can make a folder, write a file and give it a second name in a library path.
+    /// </summary>
     LibraryWritable,
 
-    /// <summary>The instance holds this extension's import callback.</summary>
     Callback,
 
-    /// <summary>The instance's Monitor New Items setting is on.</summary>
-    /// <remarks>Warns rather than fails: nothing sent to Whisparr depends on it.</remarks>
+    /// <summary>
+    /// Whisparr's Monitor New Items setting is on. Warns rather than fails: nothing sent to
+    /// Whisparr depends on it.
+    /// </summary>
     MonitorNewItems,
 }
 
-/// <summary>What one check came to.</summary>
-/// <remarks>
-/// <see cref="NotRun"/> is a check that depends on an earlier one that failed, so nothing it would
-/// read could be asked. <see cref="Warning"/> is a check that did not pass and blocks nothing.
-/// </remarks>
+/// <summary>
+/// <see cref="NotRun"/> depends on an earlier check that failed. <see cref="Warning"/> did not pass
+/// and blocks nothing.
+/// </summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupCheckState
 {
@@ -58,93 +60,81 @@ public enum SetupCheckState
     Warning,
 }
 
-/// <summary>Why one check failed or warned.</summary>
-/// <remarks>
-/// Each member belongs to one <see cref="SetupCheckKind"/>. A setting a blocking check depends on
-/// fails that check when the instance did not answer for it: acting on a setting nobody read is how
-/// a silent full copy happens. A reason that only warns says so.
-/// </remarks>
+/// <summary>
+/// A blocking check also fails where its setting could not be read, because acting on an unread
+/// setting can copy whole files instead of linking them.
+/// </summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupFailureReason
 {
-    /// <summary>No address, or no key, is stored.</summary>
     NotConfigured,
 
-    /// <summary>Nothing answered at the stored address.</summary>
     Unreachable,
 
-    /// <summary>The instance turned the stored key down.</summary>
     KeyRejected,
 
-    /// <summary>Something answered that is not the Whisparr API.</summary>
     NotWhisparr,
 
-    /// <summary>The instance is not Whisparr v5, or is another application.</summary>
+    /// <summary>Not Whisparr v5, or another application.</summary>
     VersionNotManaged,
 
-    /// <summary>The metadata source could not be read, or is neither StashDB nor ThePornDB.</summary>
+    /// <summary>
+    /// The metadata source could not be read, or is neither StashDB nor ThePornDB.
+    /// </summary>
     SourceUnread,
 
-    /// <summary>The instance's root folder list could not be read.</summary>
     RootsUnreadable,
 
-    /// <summary>The instance declares no root folder.</summary>
     NoRootFolders,
 
-    /// <summary>No Cove library path agrees with this root folder.</summary>
     RootNotInCoveLibrary,
 
-    /// <summary>The instance moves the files it holds to folders of its own on each refresh.</summary>
+    /// <summary>Whisparr moves the files it holds to folders of its own on each refresh.</summary>
     RenameFoldersOn,
 
-    /// <summary>The instance's automatic folder rename setting could not be read.</summary>
     RenameFoldersUnreadable,
 
-    /// <summary>The instance names the files it downloads, and so does Renamer. Warns.</summary>
+    /// <summary>Whisparr names the files it downloads, and so does Renamer. Warns.</summary>
     RenamingOn,
 
-    /// <summary>
-    /// The instance's naming settings could not be read, and Renamer is active. Warns.
-    /// </summary>
+    /// <summary>Renamer is active. Warns.</summary>
     RenamingUnreadable,
 
-    /// <summary>The instance copies imported files rather than linking them.</summary>
+    /// <summary>Whisparr copies imported files.</summary>
     HardLinksOff,
 
-    /// <summary>The instance's hard-link setting could not be read.</summary>
     HardLinksUnreadable,
 
-    /// <summary>Cove could not make its folder, or write the file in it, under this library path.</summary>
+    /// <summary>
+    /// Cove could not make its folder, or write the file in it, under this library path.
+    /// </summary>
     NotWritable,
 
-    /// <summary>The filesystem gave Cove no second name for a file under this library path.</summary>
+    /// <summary>
+    /// The file system gave Cove no second name for a file under this library path.
+    /// </summary>
     LinkRefused,
 
-    /// <summary>The instance holds no import callback for this extension.</summary>
     NotRegistered,
 
-    /// <summary>The instance's connection list could not be read.</summary>
+    /// <summary>Whisparr's connection list could not be read.</summary>
     RegistrationUnreadable,
 
-    /// <summary>
-    /// Cove has no metadata server with an API key for the instance's metadata source. Warns.
-    /// </summary>
+    /// <summary>Warns.</summary>
     NoMetadataServer,
 
-    /// <summary>The instance adds the new scenes it finds unmonitored. Warns.</summary>
+    /// <summary>Whisparr adds the new scenes it finds unmonitored. Warns.</summary>
     MonitorNewItemsOff,
 
-    /// <summary>The instance's Monitor New Items setting could not be read. Warns.</summary>
+    /// <summary>Warns.</summary>
     MonitorNewItemsUnreadable,
 }
 
-/// <summary>One line of the setup checklist.</summary>
-/// <remarks>
-/// <c>Subject</c> names the root folder or library path the line is about, and is null for a check
-/// about the instance as a whole. <c>Reason</c> is null unless <c>State</c> is failed or warning.
-/// <c>Agreement</c> carries why a root folder agreed with no library path, where a library path's
-/// probe established it, and is null otherwise.
-/// </remarks>
+/// <summary>
+/// <c>Subject</c> is the root folder or library path the line is about, and null for a check about
+/// Whisparr as a whole. <c>Agreement</c> is why a root folder agreed with no library path, where a
+/// probe established it.
+/// </summary>
 public sealed record SetupCheckItem(
     SetupCheckKind Kind,
     SetupCheckState State,
@@ -152,14 +142,11 @@ public sealed record SetupCheckItem(
     SetupFailureReason? Reason,
     FolderAgreementRefusal? Agreement);
 
-/// <summary>Whether Whisparr Sync is set up well enough to change Whisparr, and every check behind it.</summary>
-/// <remarks>
-/// <c>Ready</c> is true only where every item passed or warned. The items hold one line per root folder the
-/// instance declares and one per Cove library path, both created by hand, so the list does not grow
-/// with the library. <c>MaxSearched</c> is how many scenes one selection may search for, and
-/// <c>MaxSelected</c> how many entities any other action on a selection may name, so the selection
-/// panel can state the limit before a press.
-/// </remarks>
+/// <summary>
+/// <c>Ready</c> is true where every item passed or warned. <c>MaxSearched</c> is how many scenes
+/// one selection may search for, and <c>MaxSelected</c> how many entities any other action on a
+/// selection may name.
+/// </summary>
 public sealed record SetupCheckView(
     bool Ready,
     DateTimeOffset CheckedAtUtc,
@@ -168,13 +155,12 @@ public sealed record SetupCheckView(
     int MaxSelected,
     int MaxSearched);
 
-/// <summary>What Cove did about Whisparr's own file naming, and whether the person has seen it.</summary>
-/// <remarks>
-/// While <c>RenamerActive</c> is true, the settings named here were turned off for Renamer. Once it is
-/// not, the person may turn the movie and scene settings back
-/// on or leave them off, and a change they acknowledged earlier reads as not acknowledged so that it
-/// is offered. The folder setting is not offered, because setup fails while it is on.
-/// </remarks>
+/// <summary>
+/// While <c>RenamerActive</c> is true, the settings named here were turned off for Renamer. After
+/// that the user may turn the movie and scene settings back on or leave them off, and a change they
+/// acknowledged earlier reads as not acknowledged so that it is offered. The folder setting is not
+/// offered, because setup fails while it is on.
+/// </summary>
 public sealed record WhisparrRenamingView(
     bool RenamerActive,
     bool RenameMoviesTurnedOff,
@@ -182,8 +168,7 @@ public sealed record WhisparrRenamingView(
     bool RenameFoldersTurnedOff,
     bool Acknowledged)
 {
-    // A setting the instance states as on is left out, so a record the person has made moot is not
-    // offered before the next write clears it.
+    // A setting that Whisparr states as on is left out, because the user already turned it back on.
     internal static WhisparrRenamingView From(
         bool renamerActive, RenamingTurnedOff? recorded, RenamingFlags? naming, bool foldersOn)
     {
@@ -197,11 +182,10 @@ public sealed record WhisparrRenamingView(
     }
 }
 
-/// <summary>What the person decided about the rename settings Cove turned off.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum RenamingAction
 {
-    /// <summary>The person has seen which settings Cove turned off. Changes nothing else.</summary>
+    /// <summary>The user has seen which settings Cove turned off. Changes nothing else.</summary>
     Acknowledge,
 
     /// <summary>Leave the settings off for good, once Renamer is not active.</summary>
@@ -211,17 +195,18 @@ public enum RenamingAction
     TurnBackOn,
 }
 
-/// <summary>What came of a <see cref="RenamingAction"/>.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum RenamingActionOutcome
 {
     Done,
 
-    /// <summary>Renamer is active, so the settings stay off and Cove keeps its record of them.</summary>
+    /// <summary>
+    /// Renamer is active, so the settings stay off and Cove keeps its record of them.
+    /// </summary>
     RenamerActive,
 
     /// <summary>
-    /// Cove has no record of a movie or scene setting it turned off, so nothing was sent. The person
+    /// Cove has no record of a movie or scene setting it turned off, so nothing was sent. The user
     /// decided in another window, or connected another Whisparr.
     /// </summary>
     NothingTurnedOff,
@@ -231,28 +216,25 @@ public enum RenamingActionOutcome
     /// </summary>
     NotAnswered,
 
-    /// <summary>Whisparr answered and did not take the change.</summary>
     Refused,
 }
 
 public sealed record RenamingActionRequest([property: JsonRequired] RenamingAction Action);
 
-/// <summary>The outcome, and what Cove records about Whisparr's naming after it.</summary>
+/// <summary><c>Renaming</c> is read after the action.</summary>
 public sealed record RenamingActionResult(
     RenamingActionOutcome Outcome, WhisparrRenamingView Renaming);
 
-/// <summary>A Whisparr setting that fails a setup check and that Cove can change.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupSetting
 {
-    /// <summary>The automatic rename of folders and files, which setup needs off.</summary>
+    /// <summary>Setup needs this off.</summary>
     RenameFolders,
 
-    /// <summary>Hard links instead of copies, which setup needs on.</summary>
+    /// <summary>Setup needs this on.</summary>
     HardLinks,
 }
 
-/// <summary>What came of one change to a Whisparr setting.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SettingChangeOutcome
 {
@@ -263,7 +245,6 @@ public enum SettingChangeOutcome
     /// </summary>
     NotAnswered,
 
-    /// <summary>Whisparr answered and did not take the change.</summary>
     Refused,
 }
 

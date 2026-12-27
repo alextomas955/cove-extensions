@@ -3,76 +3,48 @@ using Cove.Extensions.Shared;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>What one selection of scenes is asked to do.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SceneBatchVerb
 {
-    /// <summary>Add each scene the instance holds no entry for.</summary>
     Add,
 
-    /// <summary>Ask the instance to want each scene it holds.</summary>
     Monitor,
 
-    /// <summary>Ask the instance to stop wanting each scene it holds.</summary>
     Unmonitor,
 
-    /// <summary>Ask the instance to look for each scene it holds and monitors.</summary>
+    /// <summary>Looks only for the scenes Whisparr holds and monitors.</summary>
     Search,
 
-    /// <summary>Stop the instance wanting each scene, and put it on the instance's own exclusion list.</summary>
+    /// <summary>Stops monitoring each scene too.</summary>
     Exclude,
 
-    /// <summary>Take each scene off the instance's own exclusion list.</summary>
     RemoveExclusion,
 }
 
-/// <summary>What a caller may say when it asks for a selection of scenes to be acted on.</summary>
-/// <remarks>
-/// Every member is nullable, so a body naming none is a refusal this product writes with a code the
-/// browser can read rather than a bind failure whose shape it does not choose. <c>EntityType</c>
-/// arrives in the spelling the host's bar passed. The verb decides which bound applies, and
-/// <c>CoveIds</c> arrives with repeats and all.
-/// </remarks>
+/// <summary>
+/// Every member is nullable, so a body that names none gets this extension's own refusal, with a
+/// code the browser can read, instead of a bind failure. <c>CoveIds</c> can repeat an id.
+/// </summary>
 public sealed record SceneBatchRequest(
     string? EntityType, SceneBatchVerb? Verb, int[]? CoveIds);
 
-/// <summary>What one of the scene tab's own verbs produced.</summary>
-/// <remarks>
-/// It carries no state. The browser re-reads the scene's facts after every verb, so what a reader
-/// sees is read off the instance rather than painted from what the browser asked for.
-/// <para>
-/// <c>SearchIsWithWhisparr</c> means the instance holds the search command, read back off it by the
-/// command's own id. False beside no refusal, a search is one the instance accepted and that read
-/// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
-/// queue.
-/// </para>
-/// </remarks>
+/// <summary>
+/// <c>SearchIsWithWhisparr</c> says that Whisparr holds the search command, read back by its id.
+/// False with no refusal is a search Whisparr accepted and that read did not confirm. It says
+/// nothing about a download.
+/// </summary>
 public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr);
 
-/// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
+/// <summary>What Whisparr holds for one scene, as the scene tab reads it. The tab draws no row for
+/// a null.</summary>
 /// <remarks>
-/// Every named value is nullable, and the tab draws no row for a null.
-/// <c>CutoffName</c> is the quality the profile stops taking better files at. It is null where the
-/// profile does not allow upgrades, and where the profile resolves its own cutoff to nothing.
-/// <c>ProfileReadDidNotComplete</c> says the profile read answered nothing while the scene read
-/// succeeded, so the two profile-derived values are absent for a reason that is not about the scene.
+/// <c>CutoffName</c> is the quality the profile stops taking better files at, and null where the
+/// profile allows no upgrades. <c>ProfileReadDidNotComplete</c> says that the profile was not read,
+/// so the two values taken from it are missing for that reason.
 /// <para>
-/// <c>Source</c> is the metadata source the instance identifies scenes by. It is carried with a
-/// refusal about the scene's own links, so the sentence can name the source a link is missing from,
-/// and is null on every other answer.
-/// </para>
-/// <para>
-/// <c>CoveFileNotInWhisparr</c> says the library holds a file for the scene while the instance
-/// holds the scene's entry with no file. A monitored entry in that state is one the instance
-/// downloads again.
-/// </para>
-/// <para>
-/// <c>Download</c> is where the scene stands in the instance's queue, and null where the queue names
-/// no stage for it, the instance holds no entry for it, or the queue did not answer.
-/// </para>
-/// <para>
-/// <c>WhisparrUrl</c> is the scene's page in Whisparr's own web interface, and null where the
-/// instance holds no entry for it.
+/// <c>CoveFileNotInWhisparr</c> says that the library holds a file and Whisparr's entry has none.
+/// Whisparr downloads a monitored scene in that state again. <c>Source</c> comes only with a
+/// refusal about the scene's own links.
 /// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
@@ -88,10 +60,8 @@ public sealed record SceneDetailView(
     [property: JsonRequired] SceneDownload? Download = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 
-/// <summary>What starting the scene's file link produced.</summary>
-/// <remarks>
-/// <c>JobId</c> names the background run the press started, and is null where it was refused. The
-/// run reads the scene's entry itself, so an instance holding no entry for the scene is reported
-/// in the run's own line rather than here.
-/// </remarks>
+/// <summary>
+/// Either a refusal, or the id of the run that started. The run reads the scene's entry itself, so
+/// a scene Whisparr does not hold is reported in the run's summary, not here.
+/// </summary>
 public sealed record SceneLinkEnqueued(string? JobId, RefusalKind Refusal);

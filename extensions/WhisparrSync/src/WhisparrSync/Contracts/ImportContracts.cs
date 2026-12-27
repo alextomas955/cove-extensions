@@ -4,68 +4,51 @@ using WhisparrSync.Options;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>What the inbound callback did with one delivery, as the delivery is told.</summary>
-/// <remarks>
-/// Two values, and deliberately coarse. Whether a file was found, which candidate verified, and
-/// whether anything reached the library are all withheld: the caller is anonymous, and an answer
-/// that varied with what is on disk would turn this route into a filesystem probe.
-/// </remarks>
+/// <summary>
+/// Deliberately coarse. The caller is anonymous, so an answer that varied with what is on disk
+/// would let it probe the file system.
+/// </summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ImportEventOutcome
 {
     /// <summary>
-    /// The delivery named an event this product acts on, and it was acted on. It does not say a file
-    /// was imported.
+    /// The delivery named an event this extension acts on. It does not say that a file was
+    /// imported.
     /// </summary>
     Accepted,
 
-    /// <summary>The delivery named an event this product does not act on, and nothing was done.</summary>
     Ignored,
 }
 
-/// <summary>What the inbound callback answers a delivery it authenticated with.</summary>
-/// <remarks>The answer does not vary with the contents of the filesystem.</remarks>
 public sealed record ImportAcknowledgement(ImportEventOutcome Outcome);
 
-/// <summary>Why a reported file was not imported.</summary>
-/// <remarks>
-/// The wire spelling is declared on the type. An equivalent converter in a serializer options
-/// collection would outrank it rather than duplicate it.
-/// </remarks>
+// Stored in the options blob. Renaming a member makes the whole stored blob load as defaults, and
+// the extension then refuses every write until the blob is repaired. The converter is declared on
+// the type, because one on a serializer options object would override it.
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ImportRefusalCause
 {
-    /// <summary>The reported file was found under no Cove library root.</summary>
     NotFoundUnderAnyRoot,
 
     /// <summary>Two or more candidates verified, so none was chosen.</summary>
     AmbiguousCandidates,
 
-    /// <summary>The host was asked to take the verified file and would not.</summary>
-    /// <remarks>
-    /// This spelling is persisted in the stored options blob, so it must not change: a value a
-    /// later model cannot bind makes the whole blob load as defaults, and the extension runs on
-    /// them, refusing every write, until the stored blob is repaired. A member is added here; none
-    /// is renamed.
-    /// </remarks>
+    /// <summary>Cove was asked to take the verified file and would not.</summary>
     Unreadable,
 
     /// <summary>
-    /// The downloaded file arrived in the folder this extension keeps for the entity and could not
-    /// be given a name in the library.
+    /// The file arrived in the folder this extension keeps for the entity and could not be given a
+    /// name in the library.
     /// </summary>
     NotPlacedInLibrary,
 
-    /// <summary>The reported path lies under none of the root folders the instance declares.</summary>
+    /// <summary>The reported path is under none of the root folders Whisparr declares.</summary>
     OutsideWhisparrRootFolders,
 
-    /// <summary>The instance declares no root folder.</summary>
     NoWhisparrRootFolders,
 
-    /// <summary>The instance's root folders could not be read, so nothing is known about them.</summary>
     WhisparrRootFoldersNotRead,
 
-    /// <summary>Cove declares no library folder to look under.</summary>
     NoLibraryFolders,
 
     /// <summary>More than one library item carries the identifier the delivery named.</summary>
@@ -73,7 +56,7 @@ public enum ImportRefusalCause
 
     /// <summary>
     /// The library holds the file with no item, and no item carries an identifier the delivery
-    /// named, either because it named none or because none matches.
+    /// named.
     /// </summary>
     HeldWithoutScene,
 
@@ -84,78 +67,58 @@ public enum ImportRefusalCause
     HeldByAnotherVideo,
 }
 
-/// <summary>One offending path, and why it was not imported.</summary>
-/// <remarks>
-/// The cause is named per path rather than per root, so a misconfigured root and one unreadable
-/// file do not read identically. The import can run again only for a delivery that was kept, and one
-/// with a path or an identifier that is too long is not kept. The scene ID is the one the kept
-/// delivery named, so it is false for such a path too.
-/// </remarks>
+/// <summary>
+/// The import can run again only for a delivery that was kept. One with a path or an identifier
+/// that is too long is not kept.
+/// </summary>
 public sealed record ImportBannerPathLine(
     string Path, ImportRefusalCause Cause, bool CanRetry, bool HasSceneId);
 
-/// <summary>Names one listed path to run the import for again.</summary>
-/// <remarks>
-/// The root is the line's root as the banner spells it, blank for the line no root is at fault
-/// for. The path is spelled as the banner lists it.
-/// </remarks>
+/// <summary>
+/// <c>Root</c> and <c>Path</c> are spelled as the banner lists them. <c>Root</c> is blank for the
+/// line that no root is at fault for.
+/// </summary>
 public sealed record ImportRetryRequest(string Root, string Path);
 
-/// <summary>What running the import again for one listed path did.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ImportRetryOutcome
 {
-    /// <summary>The file is in the library now, imported or found already there.</summary>
     InLibrary,
 
     /// <summary>The import refused the file again. The banner names the cause.</summary>
     Refused,
 
-    /// <summary>
-    /// The banner lists no such path, or lists it with no delivery to run again. Nothing was run.
-    /// </summary>
+    /// <summary>The banner lists no such path, or lists it with no delivery to run again.</summary>
     NotRetryable,
 
     /// <summary>
-    /// Cove has no metadata server for the source the delivery names, so the import is on hold.
-    /// Nothing was run and the path stays listed.
+    /// Cove has no metadata server for the source the delivery names. Nothing was run and the path
+    /// stays listed.
     /// </summary>
     Held,
 }
 
-/// <summary>What running the import again did, and the banner as it reads afterwards.</summary>
+/// <summary><c>Banner</c> is read after the run.</summary>
 public sealed record ImportRetryResult(ImportRetryOutcome Outcome, ImportBannerView Banner);
 
-/// <summary>One Whisparr root's outstanding refusals, as the settings page reads them.</summary>
-/// <remarks>
-/// The root is spelled as the reporting instance spells it, and is blank for the line that holds
-/// every refusal no Whisparr root is at fault for. The count is the stored one. The
-/// paths are newest first, at most <see cref="ImportRootRefusals.NewestPathsKept"/> of them.
-/// </remarks>
+/// <summary>
+/// <c>Root</c> is spelled as Whisparr spells it, and is blank for the refusals no root is at fault
+/// for. The paths are newest first, at most <see cref="ImportRootRefusals.NewestPathsKept"/> of
+/// them.
+/// </summary>
 public sealed record ImportBannerRootLine(
     string Root,
     int CountSinceLastSuccess,
     IReadOnlyList<ImportBannerPathLine> NewestPaths);
 
 /// <summary>
-/// What Whisparr reported and Cove's library does not hold: the refusals outstanding, one line per
-/// Whisparr root that has any, and the records the backstop could not take at all.
+/// What Whisparr reported and Cove's library does not hold. The contained count is of the records
+/// the backstop could not take: it never offers them again, so only a dismiss clears the count.
 /// </summary>
-/// <remarks>
-/// A projection of the stored aggregates, never a live options type. Its size is the Whisparr root
-/// count times <see cref="ImportRootRefusals.NewestPathsKept"/> plus one scalar, which is a
-/// property of what is stored rather than of a truncation applied here. Roots come in the order
-/// they are stored.
-/// <para>
-/// The contained count is a running total over every pass: the mark moved past each of those
-/// records, so this channel never offers them again and only a dismiss clears the count.
-/// </para>
-/// </remarks>
 public sealed record ImportBannerView(
     IReadOnlyList<ImportBannerRootLine> Roots,
     int RecordsContained)
 {
-    /// <summary>What the stored refusals and the stored count read as.</summary>
     internal static ImportBannerView From(
         IReadOnlyList<ImportRootRefusals> refusals, int recordsContained)
         => new(
