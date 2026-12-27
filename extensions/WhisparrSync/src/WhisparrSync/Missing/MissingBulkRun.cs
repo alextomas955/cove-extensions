@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WhisparrSync.Adding;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
@@ -7,7 +6,8 @@ namespace WhisparrSync.Missing;
 
 internal enum MissingBulkRunOutcome
 {
-    Completed,
+    // Nothing kept the run from its scenes. Its ending says whether it reached the last one.
+    ScenesOffered,
 
     NothingToMark,
 
@@ -17,14 +17,8 @@ internal enum MissingBulkRunOutcome
     // The run was refused before its first scene, so it offered none.
     NotStarted,
 
-    // A stop part way. What was marked before it stays marked.
-    Cancelled,
-
     // The list of scenes the run works from could not be read whole, so it offered nothing.
     ScenesNotRead,
-
-    // Whisparr stopped answering part way, so the scenes after it were not offered.
-    StoppedAnswering,
 }
 
 // Counts only: a member listing the identifiers would grow with the selection. Refusal is why the run
@@ -35,18 +29,7 @@ internal sealed record MissingBulkRun(MissingBulkRunOutcome Outcome, Refusal Ref
     // A scene counted as registered is one the run marked.
     internal RegistrationTally Scenes { get; init; } = new();
 
-    internal RunEnding Ending
-        => Outcome switch
-        {
-            MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
-            MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            MissingBulkRunOutcome.Completed
-                or MissingBulkRunOutcome.NothingToMark
-                or MissingBulkRunOutcome.EverySceneFailed
-                or MissingBulkRunOutcome.NotStarted
-                or MissingBulkRunOutcome.ScenesNotRead => RunEnding.Reached,
-            _ => throw new UnreachableException(),
-        };
+    internal RunEnding Ending { get; init; }
 
     // No scene was marked, because each one failed or because the run was kept from starting.
     internal bool NothingWorked

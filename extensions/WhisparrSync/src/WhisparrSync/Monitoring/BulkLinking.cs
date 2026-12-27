@@ -187,11 +187,12 @@ internal sealed class BulkLinking(
 
             ListsNotRead |= run.Outcome
                 is MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted;
-            var outcome = run.Ending is RunEnding.Reached
-                ? MissingBulkRunOutcome.Completed
-                : run.Outcome;
             Marking = Marking is { } before
-                ? new MissingBulkRun(outcome, ReasonFor(before, run)) { Scenes = before.Scenes.Plus(run.Scenes) }
+                ? new MissingBulkRun(MissingBulkRunOutcome.ScenesOffered, ReasonFor(before, run))
+                {
+                    Ending = run.Ending,
+                    Scenes = before.Scenes.Plus(run.Scenes),
+                }
                 : run;
 
             if (run.Ending is not RunEnding.Reached)

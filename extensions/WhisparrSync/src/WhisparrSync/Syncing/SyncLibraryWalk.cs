@@ -7,7 +7,6 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.LinkTree;
-using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
@@ -41,19 +40,8 @@ internal sealed class SyncLibraryWalk(
         }
 
         var walked = new Walked(aim, pass, Links: instanceRoots is not null);
-        var ending = RunEnding.Reached;
-        try
-        {
-            await OfferEachAsync(walked, progress, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            ending = RunEnding.Cancelled;
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            ending = RunEnding.StoppedAnswering;
-        }
+        var ending = await RunReport.EndingOfAsync(() => OfferEachAsync(walked, progress, ct), ct)
+            .ConfigureAwait(false);
 
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)

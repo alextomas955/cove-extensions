@@ -2,6 +2,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
@@ -63,7 +64,7 @@ internal sealed class SceneMarker(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+            return new MissingBulkRun(MissingBulkRunOutcome.ScenesOffered) { Ending = RunEnding.Cancelled };
         }
         finally
         {
@@ -93,8 +94,13 @@ internal sealed class SceneMarker(
         }
 
         var tally = new RegistrationTally();
+        var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
+        var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
+            ? MissingBulkRunOutcome.EverySceneFailed
+            : MissingBulkRunOutcome.ScenesOffered;
+        return new MissingBulkRun(outcome, addRefusal) { Ending = ending, Scenes = tally };
 
-        try
+        async Task MarkEachAsync()
         {
             progress?.DeclareUnitCount(scenes.Count);
             foreach (var providerSceneId in scenes)
@@ -106,20 +112,6 @@ internal sealed class SceneMarker(
                 unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return Ended(MissingBulkRunOutcome.Cancelled);
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            return Ended(MissingBulkRunOutcome.StoppedAnswering);
-        }
-
-        return Ended(tally.EveryOneFailed
-            ? MissingBulkRunOutcome.EverySceneFailed
-            : MissingBulkRunOutcome.Completed);
-
-        MissingBulkRun Ended(MissingBulkRunOutcome outcome) => new(outcome, addRefusal) { Scenes = tally };
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run

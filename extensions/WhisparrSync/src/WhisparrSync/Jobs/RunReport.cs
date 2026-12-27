@@ -50,6 +50,25 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         }
     }
 
+    /// <summary>Does <paramref name="work"/>, and answers how it came to its end.</summary>
+    /// <remarks>What was done before a stop stands, so the caller keeps its counts outside the work.</remarks>
+    internal static async Task<RunEnding> EndingOfAsync(Func<Task> work, CancellationToken ct)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+            return RunEnding.Reached;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return RunEnding.Cancelled;
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return RunEnding.StoppedAnswering;
+        }
+    }
+
     // The units are the one place where a completed job can say that it left something undone.
     internal static void ReportLinking(IJobProgress progress, JobUnitOutcome outcome)
     {

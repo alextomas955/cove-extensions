@@ -94,37 +94,26 @@ internal sealed class AddMyScenesJob(
     {
         var registrar = new SceneRegistrar(target);
         var tally = new RegistrationTally();
-        var offered = false;
+        var ending = await RunReport.EndingOfAsync(OfferEachAsync, ct).ConfigureAwait(false);
+        return new AddMyScenesRun(ending, tally);
 
-        try
+        async Task OfferEachAsync()
         {
             ct.ThrowIfCancellationRequested();
             await foreach (var foreignId in library.SceneIdentities(aim.Source, entity, ct).ConfigureAwait(false))
             {
                 ct.ThrowIfCancellationRequested();
                 target.Unanswered.ThrowIfStopped();
-                offered = true;
-
                 tally.Record((await registrar
                     .AddOwnedAsync(foreignId, aim.Defaults, folder: null, ct).ConfigureAwait(false)).Registration);
             }
 
-            if (offered)
+            if (tally.Offered > 0)
             {
                 target.Counted(
                     await target.Instance.RefreshCatalogueAsync(entity.Kind, aim.EntityId, ct).ConfigureAwait(false));
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return new AddMyScenesRun(RunEnding.Cancelled, tally);
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            return new AddMyScenesRun(RunEnding.StoppedAnswering, tally);
-        }
-
-        return new AddMyScenesRun(RunEnding.Reached, tally);
     }
 
     private async Task<RunReport> LinkAsync(
