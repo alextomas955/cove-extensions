@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -24,7 +25,6 @@ namespace WhisparrSync.Syncing;
 internal sealed class SyncLibraryWalk(
     LibrarySceneIdentityPort library,
     SceneTreeLinking scenes,
-    FolderAddressPort addressing,
     ReportedRootPort reportedRoots,
     TreeSweepStep sweep)
 {
@@ -94,26 +94,19 @@ internal sealed class SyncLibraryWalk(
         // The linking has the last unit.
         progress.DeclareUnitCount(total + 1);
 
-        // The files of a folder are attached when the walk leaves it, so their scenes are registered by
-        // then. A stop keeps the folders before it.
-        string? inside = null;
         await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
-            if (inside is not null
-                && scene.Folder is not null
-                && !string.Equals(inside, scene.Folder, StringComparison.Ordinal))
-            {
-                await LinkFolderAsync(walked, inside, ct).ConfigureAwait(false);
-            }
-
-            inside = scene.Folder ?? inside;
             walked.Offered++;
             var line = string.Create(
                 CultureInfo.InvariantCulture, $"Scene {walked.Offered:N0} of {total:N0}");
             using var unit = progress.StartUnit(scene.RemoteId, line);
 
-            var answered = await RegisterAsync(walked, scene, ct).ConfigureAwait(false);
+            var placed = walked.Links && scene.Folder is { } folder
+                ? await scenes.PlaceAsync(walked.Pass, folder, scene.RemoteId, onlyFile: null, ct)
+                    .ConfigureAwait(false)
+                : SceneInTree.Nowhere;
+            var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
             walked.Scenes.Record(answered.Registration);
 
             // The others have no entry in Whisparr that is known to be there.
@@ -122,19 +115,24 @@ internal sealed class SyncLibraryWalk(
                     is SceneRegistration.Registered or SceneRegistration.AlreadyHeld or SceneRegistration.Moved)
             {
                 walked.Monitoring = walked.Monitoring.Plus(
-                    await OwnedSceneOffer.MonitorAsync(
-                            walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
-                        .ConfigureAwait(false));
+                    WouldDownloadAFileTheLibraryHas(scene, placed, answered)
+                        ? SceneMonitorTally.NotMonitored
+                        : await OwnedSceneOffer.MonitorAsync(
+                                walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
+                            .ConfigureAwait(false));
             }
 
             unit.Complete(RegistrationTally.UnitOutcomeOf(answered.Registration), line);
         }
-
-        if (inside is not null)
-        {
-            await LinkFolderAsync(walked, inside, ct).ConfigureAwait(false);
-        }
     }
+
+    // Whisparr downloads a monitored scene that has no file. A scene with no folder for its links gets
+    // none in this run, so a later sync monitors it.
+    private static bool WouldDownloadAFileTheLibraryHas(
+        LibrarySceneInFolder scene, SceneInTree placed, SyncRegistration answered)
+        => scene.Folder is not null
+            && placed.Addressed is null
+            && answered.Held is not ({ HasFile: true } or { State: MissingSceneState.Monitored });
 
     // The library paths Whisparr reaches come first, so a library it reaches only in part still links
     // something early.
@@ -142,13 +140,9 @@ internal sealed class SyncLibraryWalk(
         => library.SceneIdentitiesByFolder(aim.Target.Source, aim.RootOrder, within: null, ct);
 
     private async Task<SyncRegistration> RegisterAsync(
-        Walked walked, LibrarySceneInFolder scene, CancellationToken ct)
+        Walked walked, string remoteId, SceneInTree placed, CancellationToken ct)
     {
-        var (aim, pass, links) = walked;
-        var remoteId = scene.RemoteId;
-        var placed = links && scene.Folder is { } folder
-            ? await scenes.PlaceAsync(pass, folder, remoteId, onlyFile: null, ct).ConfigureAwait(false)
-            : SceneInTree.Nowhere;
+        var (aim, pass, _) = walked;
 
         // Whisparr copies a file it cannot link, so a scene in this library path is not added.
         if (placed.LibraryPathWithNoRootFolder is { } libraryPath)
@@ -161,19 +155,9 @@ internal sealed class SyncLibraryWalk(
         var answered = await OwnedSceneOffer.OfferAsync(
             pass.Whisparr, aim.RunWide, remoteId, placed.Placement, ct).ConfigureAwait(false);
 
-        // A scene with no folder of its own waits for the walk to leave its library folder.
-        if (placed.Addressed is not { } addressed)
-        {
-            if (links && scene.Folder is not null && EntryToAttachTo(answered) is { } outside)
-            {
-                walked.RegisteredHere[remoteId] = outside;
-            }
-
-            return answered;
-        }
-
-        // Whisparr deletes its record of a file when the folder it is told to use holds none.
-        if (!addressed.HoldsALink)
+        // A scene with no folder of its own gets its file from a later sync. Whisparr deletes its record of
+        // a file when the folder it is told to use holds none.
+        if (placed.Addressed is not { HoldsALink: true } addressed)
         {
             return answered;
         }
@@ -185,9 +169,9 @@ internal sealed class SyncLibraryWalk(
 
         // An entry that did not move can still be at another folder, so it gets no file from this one.
         if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
-            && EntryToAttachTo(answered) is { } entry)
+            && EntryToAttachTo(answered) is { } entityId)
         {
-            await FolderImport.SceneFolderAsync(pass, addressed, entry.EntityId, heldFile: null, onlyFile: null, ct)
+            await FolderImport.SceneFolderAsync(pass, addressed, entityId, heldFile: null, onlyFile: null, ct)
                 .ConfigureAwait(false);
         }
 
@@ -240,41 +224,13 @@ internal sealed class SyncLibraryWalk(
 
     // The entry that a scene's files go to, by Whisparr's own number for it. A scene Whisparr had already
     // is named by its row, and only where that row records no file.
-    private static RegisteredScene? EntryToAttachTo(SyncRegistration answered)
+    private static int? EntryToAttachTo(SyncRegistration answered)
         => answered switch
         {
-            { Entry: { } entry } => entry,
-            { Held: { HasFile: false, InstanceId: { } heldId } held } => new RegisteredScene(heldId, held.Path),
+            { Entry: { } entry } => entry.EntityId,
+            { Held: { HasFile: false, InstanceId: { } heldId } } => heldId,
             _ => null,
         };
-
-    // The files the library has in one folder, given to the entries registered while the walk was in it.
-    // Paired by name, because Whisparr attaches nothing from a library whose file names it cannot parse. A
-    // folder with no path in Whisparr adds no reason here: the placing of its scenes gave one already.
-    private async Task LinkFolderAsync(Walked walked, string folder, CancellationToken ct)
-    {
-        var (aim, pass, links) = walked;
-        if (links
-            && walked.RegisteredHere.Count > 0
-            && (await addressing.AddressAsync(pass.Whisparr.Instance, folder, ct).ConfigureAwait(false))
-                .InstancePath is { } onInstance)
-        {
-            var byName = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-            await foreach (var file in library.FileIdentitiesIn(folder, aim.Target.Source, ct)
-                .WithCancellation(ct)
-                .ConfigureAwait(false))
-            {
-                if (walked.RegisteredHere.TryGetValue(file.RemoteId, out var entry))
-                {
-                    byName[file.FileName] = entry;
-                }
-            }
-
-            await FolderImport.FilesAsync(pass, onInstance, byName, ct).ConfigureAwait(false);
-        }
-
-        walked.RegisteredHere.Clear();
-    }
 
     private LinkRun LinksTakenBack(CancellationToken ct)
     {
@@ -287,7 +243,7 @@ internal sealed class SyncLibraryWalk(
         };
     }
 
-    // What one walk has done so far. RegisteredHere holds the entries of the folder the walk is in.
+    // What one walk has done so far.
     private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, bool Links)
     {
         internal int Offered { get; set; }
@@ -295,8 +251,6 @@ internal sealed class SyncLibraryWalk(
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
-
-        internal Dictionary<string, RegisteredScene> RegisteredHere { get; } = new(StringComparer.Ordinal);
 
         internal SyncLibraryRun Ended(RunEnding ending)
             => new(ending, Offered, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);

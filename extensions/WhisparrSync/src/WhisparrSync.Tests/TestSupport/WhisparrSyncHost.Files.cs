@@ -158,6 +158,8 @@ internal sealed partial class WhisparrSyncHost
         File.WriteAllText(TreeIn(libraryFolder), "in the way");
     }
 
+    public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
+
     private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
 
     private void RemoveFolders()

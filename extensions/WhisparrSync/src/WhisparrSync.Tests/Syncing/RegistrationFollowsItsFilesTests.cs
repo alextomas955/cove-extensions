@@ -178,50 +178,49 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
     }
 
-    // Cove cannot write in the library folder, so the file is handed over where it is. The setup check
-    // passes before that, because a folder can be closed at any time.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WhereNoFolderCanBeMadeOnlyASceneWithNoFileGetsItsOwn(bool hasFile)
+    // A folder can be closed at any time, so the setup check passes before that. The file is not handed over
+    // where it is: Whisparr would record it under the library's own name, and lose it at the next rename.
+    [Fact]
+    public async Task WhereNoFolderCanBeMadeASceneGetsItsFileFromTheNextSync()
     {
         await using var host = await SyncedAsync();
-        var file = Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>();
-        if (!hasFile)
-        {
-            ForgetTheFile(host);
-        }
-
+        ForgetTheFile(host);
         BlockLinksAfterTheSetupCheck(host);
 
         await host.SyncLibraryAsync();
 
-        Assert.Equal(hasFile ? [] : ["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.Empty(host.Whisparr.Writes);
+
+        host.Whisparr.Arriving = _ => Task.CompletedTask;
+        WhisparrSyncHost.AllowLinksIn(host.LibraryFolder);
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+        var link = Assert.Single(LinksIn(host, 0));
         Assert.Equal(
-            hasFile ? file : WhisparrDouble.RootFolder + "/owned/scene.mp4",
+            WhisparrDouble.RootFolder + link[host.LibraryFolder.Length..],
             Text(host.Whisparr.Scenes[0]["movieFile"]!, "path"));
     }
 
-    // Whisparr records one file for a scene, so a second import would replace the first.
+    // Whisparr downloads a monitored scene that has no file, and the library has the file of this one.
     [Fact]
-    public async Task WhereNoFolderCanBeMadeASceneGetsTheFileOfItsFirstFolderOnly()
+    public async Task WhereNoFolderCanBeMadeOnlyASceneWhisparrHasTheFileOfIsMonitored()
     {
         await using var host = await SyncedAsync();
-        ForgetTheFile(host);
-        await host.AddFileAsync(host.LibraryFolder + "/second/scene.mp4", videoId: 1);
         host.Whisparr.Knows(ExampleLibrary.OtherScene);
         await host.AddFileAsync(
             host.LibraryFolder + "/second/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
         BlockLinksAfterTheSetupCheck(host);
 
-        await host.SyncLibraryAsync();
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.Equal(
-            [WhisparrDouble.RootFolder + "/owned/scene.mp4", WhisparrDouble.RootFolder + "/second/other.mp4"],
-            host.Whisparr.Writes
-                .Where(sent => sent.Route == "command")
-                .SelectMany(sent => sent.Json!["files"]!.AsArray())
-                .Select(file => Text(file!, "path")));
+            [(ExampleLibrary.OwnedScene, true), (ExampleLibrary.OtherScene, false)],
+            host.Whisparr.Scenes.Select(scene => (Text(scene, "foreignId"), scene["monitored"]!.GetValue<bool>())));
+        Assert.Equal(
+            "1 scene added, 1 already in Whisparr, 1 monitored, 1 not monitored. "
+                + $"Nothing under {host.LibraryFolder} was linked: Cove cannot write inside that library path.",
+            said);
     }
 
     // The reason that keeps the file from its folder is the one to say. The reader meets the other after it.

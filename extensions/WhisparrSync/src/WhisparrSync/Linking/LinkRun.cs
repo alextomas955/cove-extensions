@@ -18,8 +18,6 @@ internal sealed record LinkRun
     // One line for each library path whose folders have no known path in Whisparr.
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals { get; init; } = [];
 
-    internal int EntriesLeftUnderAnotherRoot { get; init; }
-
     // Whisparr's root folders could not be read. An import made without comparing them can copy a file
     // in full, so nothing was handed over and every other count is zero.
     internal bool RootsCouldNotBeRead { get; init; }
@@ -81,7 +79,6 @@ internal sealed record LinkRun
             || AddressRefusals.Count > 0
             || RootsWithNoTree.Count > 0
             || LibraryPathsWithNoRootFolder.Count > 0
-            || EntriesLeftUnderAnotherRoot > 0
             || LinksOnAnotherDevice > 0
             || LinksRefused > 0
             || FilesRefused > 0
@@ -99,7 +96,6 @@ internal sealed record LinkRun
             ScenesRefused = ScenesRefused + other.ScenesRefused,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
-            EntriesLeftUnderAnotherRoot = EntriesLeftUnderAnotherRoot + other.EntriesLeftUnderAnotherRoot,
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,

@@ -13,10 +13,6 @@ namespace WhisparrSync.Linking;
 /// </remarks>
 internal static class LinkSummary
 {
-    private const string LeftUnderAnotherRootSentence =
-        "Some files were not linked: Whisparr has their scene under a different root folder from "
-        + "the files. Nothing was copied.";
-
     private const string RootsNotReadSentence = "Cove could not read Whisparr's root folders.";
 
     // A scope of new releases only leaves this true of every older scene. The run never adds the entry
@@ -140,7 +136,6 @@ internal static class LinkSummary
                         MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
         }
 
-        reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
         reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);

@@ -2,16 +2,12 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One scene the instance holds an entry for: its own id for it, and the path it gave it.</summary>
-/// <remarks>
-/// The path is carried so a file can be compared against where its entry will be written before
-/// anything is sent. A null path is one the instance answered without one.
-/// </remarks>
-internal sealed record RegisteredScene(int EntityId, string? Path)
+/// <summary>One scene the instance holds an entry for, by its own id for it.</summary>
+internal sealed record RegisteredScene(int EntityId)
 {
     internal static RegisteredScene? In(string body)
         => ObjectIn(body) is { } scene && PositiveId(scene) is { } entityId
-            ? new RegisteredScene(entityId, NonBlankText(scene, "path"))
+            ? new RegisteredScene(entityId)
             : null;
 }
 

@@ -49,13 +49,8 @@ public sealed class LinkSummaryTests
                 AddressRefusals = [new("", FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])],
             },
         ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
-            + "/data/Blue Harbor/scene 1.mp4. Some files were not linked: Whisparr has their scene under a "
-            + "different root folder from the files. Nothing was copied. The job was cancelled."]
-            = Refused(FolderAgreementRefusal.NothingResolved) with
-            {
-                Ending = RunEnding.Cancelled,
-                EntriesLeftUnderAnotherRoot = 2,
-            },
+            + "/data/Blue Harbor/scene 1.mp4. The job was cancelled."]
+            = Refused(FolderAgreementRefusal.NothingResolved) with { Ending = RunEnding.Cancelled },
         ["Nothing under /data was linked: Cove cannot write inside that library path. Nothing under /data2 was "
             + "linked: Cove cannot write inside that library path."]
             = new LinkRun { RootsWithNoTree = ["/data", "/data2"] },
