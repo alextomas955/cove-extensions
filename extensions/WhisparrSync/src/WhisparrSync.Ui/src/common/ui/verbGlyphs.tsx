@@ -26,7 +26,7 @@ export type WhisparrVerb =
   | "exclude"
   | "removeExclusion"
   | "refresh"
-  | "reflectOwned"
+  | "linkFiles"
   | "monitorNewReleases"
   | "monitorBackCatalogue";
 
@@ -60,7 +60,7 @@ export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   exclude: stateMark("excluded"),
   removeExclusion: decorative(Undo2),
   refresh: decorative(RefreshCw),
-  reflectOwned: decorative(FileCheck2),
+  linkFiles: decorative(FileCheck2),
   monitorNewReleases: decorative(CalendarClock),
   monitorBackCatalogue: decorative(Library),
 };

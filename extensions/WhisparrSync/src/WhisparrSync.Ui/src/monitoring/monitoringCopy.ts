@@ -74,9 +74,9 @@ export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
 /** The result line after Whisparr took a search for everything it monitors for one entity. */
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 
-export const ACTION_ADD_ALL_MISSING = "Add my scenes";
+export const ACTION_ADD_MY_SCENES = "Add my scenes";
 
-export const ACTION_REFLECT_OWNED = "Link my files";
+export const ACTION_LINK_MY_FILES = "Link my files";
 
 export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
 

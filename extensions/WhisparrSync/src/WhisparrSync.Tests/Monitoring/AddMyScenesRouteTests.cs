@@ -10,7 +10,7 @@ namespace WhisparrSync.Tests.Monitoring;
 
 // "Add my scenes": the press, the job it starts, what Whisparr holds afterwards and what the reader is
 // told. The studio and the performer are in Whisparr, and the scenes in Cove are not.
-public sealed class AddAllMissingRouteTests
+public sealed class AddMyScenesRouteTests
 {
     private const string SceneIds = "33333333-3333-4333-8333-3333333333";
 
@@ -35,7 +35,7 @@ public sealed class AddAllMissingRouteTests
         await host.Library.SceneAsync(Scene(6), kind == "studio" ? null : 1, kind == "studio" ? 1 : null);
 
         var pressed = await host.PostRawAsync(
-            $"entity/{kind}/1/add-all-missing", new { foreignId = Scene(9), entityId = 4242 });
+            $"entity/{kind}/1/add-my-scenes", new { foreignId = Scene(9), entityId = 4242 });
         var job = Assert.Single(host.Jobs.Enqueued);
         var progress = await host.RunJobsAsync();
 
@@ -81,7 +81,7 @@ public sealed class AddAllMissingRouteTests
             return Task.CompletedTask;
         };
 
-        await host.PostRawAsync("entity/studio/1/add-all-missing", new { });
+        await host.PostRawAsync("entity/studio/1/add-my-scenes", new { });
         await host.RunJobsAsync();
 
         Assert.Equal([1, 1], open);
@@ -108,8 +108,8 @@ public sealed class AddAllMissingRouteTests
         }
 
         Assert.Equal(
-            new AddAllMissingEnqueued(null, refusal),
-            await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing"));
+            new AddMyScenesEnqueued(null, refusal),
+            await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes"));
         Assert.Empty(host.Jobs.Enqueued);
         Assert.Empty(host.Whisparr.Writes);
     }
@@ -274,7 +274,7 @@ public sealed class AddAllMissingRouteTests
             ? stopping.CancelAsync()
             : Task.CompletedTask;
 
-        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
         var progress = await host.RunJobsAsync(stopping);
 
         Assert.Equal("1 scene added, then cancelled.", progress.Summaries[^1]);
@@ -368,7 +368,7 @@ public sealed class AddAllMissingRouteTests
     public async Task WhatWentWhileTheJobWaitedStopsItBeforeTheFirstAdd(string gone, string said)
     {
         await using var host = await HeldAsync();
-        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
         switch (gone)
         {
             case "setup":
@@ -434,7 +434,7 @@ public sealed class AddAllMissingRouteTests
     private static async Task<RecordingJobProgress> RunAsync(WhisparrSyncHost host, int studio = 1)
     {
         Assert.NotNull(
-            (await host.PostAsync<AddAllMissingEnqueued>($"entity/studio/{studio}/add-all-missing")).JobId);
+            (await host.PostAsync<AddMyScenesEnqueued>($"entity/studio/{studio}/add-my-scenes")).JobId);
         return await host.RunJobsAsync();
     }
 

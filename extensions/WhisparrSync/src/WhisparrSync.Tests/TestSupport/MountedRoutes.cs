@@ -99,11 +99,11 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "entities/bulk-monitor", Entities("unmonitor")),
         new(RouteTier.Configure, "POST", "entities/bulk-monitor", Entities("searchAllMonitored"), Searches: true),
 
-        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/add-all-missing"),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/add-my-scenes"),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/monitor", FutureScenes),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/monitor", new { scope = "allScenes" }),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/unmonitor"),
-        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/reflect-owned"),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/link-files"),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/scope", FutureScenes),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
 

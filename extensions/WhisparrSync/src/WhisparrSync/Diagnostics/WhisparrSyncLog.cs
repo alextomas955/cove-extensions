@@ -210,7 +210,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
-        Message = "[WhisparrSync] Reflect owned for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
+        Message = "[WhisparrSync] Link my files for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
     internal static partial void LinkingEnded(
         ILogger logger,
         WhisparrEntityKind kind,

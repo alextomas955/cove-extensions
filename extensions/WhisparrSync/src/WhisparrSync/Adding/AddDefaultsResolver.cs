@@ -28,7 +28,7 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
         => ForRequestAsync(scopes, target, held => held.FilesOf(videoId), ct);
 
     // For a run, whose services are System already. It records no library root that Whisparr does not
-    // reach: an add-all-missing run's root was read and recorded when the route enqueued it, and a bulk
+    // reach: the root of an "Add my scenes" run was read and recorded when the route enqueued it, and a bulk
     // monitor records what its own linking pass reads. A selection's run and a whole-catalogue run
     // record none.
     internal async Task<Resolved<AddDefaults>> ForEntityInRunAsync(

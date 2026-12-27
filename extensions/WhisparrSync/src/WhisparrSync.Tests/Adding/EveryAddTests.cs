@@ -274,7 +274,7 @@ public sealed class EveryAddTests
             Adder.MissingSelection => (
                 "entity/studio/1/missing/bulk-monitor",
                 new { providerSceneIds = new[] { ExampleLibrary.OtherScene }, verb = "monitor" }),
-            Adder.AddAllMyScenes => ("entity/studio/1/add-all-missing", null),
+            Adder.AddAllMyScenes => ("entity/studio/1/add-my-scenes", null),
             Adder.SceneTab => ("scene/1/add", null),
             Adder.SceneSelection
                 => ("scenes/batch", new { entityType = "video", verb = "add", coveIds = new[] { 1 } }),

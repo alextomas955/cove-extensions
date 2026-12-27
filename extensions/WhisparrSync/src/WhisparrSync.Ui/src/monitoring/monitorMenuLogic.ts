@@ -25,9 +25,9 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import {
-  ACTION_ADD_ALL_MISSING,
+  ACTION_ADD_MY_SCENES,
   ADD_MY_SCENES_DETAIL,
-  ACTION_REFLECT_OWNED,
+  ACTION_LINK_MY_FILES,
   ACTION_SEARCH_ALL_MONITORED,
   LINK_MY_FILES_DETAIL,
   UNMONITOR_KEEPS_MONITORED_SCENES,
@@ -44,7 +44,7 @@ import { membersOf } from "../common/lib/totalTableLogic";
  * An action added here has to be classified in every table keyed by this type before the build
  * passes.
  */
-export type SecondaryAction = "addAllMissing" | "reflectOwned" | "searchAllMonitored";
+export type SecondaryAction = "addMyScenes" | "linkFiles" | "searchAllMonitored";
 
 /**
  * What every row carries, however it is pressed.
@@ -152,26 +152,26 @@ export const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
 
 /** What each secondary action is called. */
 export const SECONDARY_LABEL: Record<SecondaryAction, string> = {
-  addAllMissing: ACTION_ADD_ALL_MISSING,
-  reflectOwned: ACTION_REFLECT_OWNED,
+  addMyScenes: ACTION_ADD_MY_SCENES,
+  linkFiles: ACTION_LINK_MY_FILES,
   searchAllMonitored: ACTION_SEARCH_ALL_MONITORED,
 };
 
 // The two that both read as "put what I own into Whisparr" say which they are.
 export const SECONDARY_DETAIL: Record<SecondaryAction, string | null> = {
-  addAllMissing: ADD_MY_SCENES_DETAIL,
-  reflectOwned: LINK_MY_FILES_DETAIL,
+  addMyScenes: ADD_MY_SCENES_DETAIL,
+  linkFiles: LINK_MY_FILES_DETAIL,
   searchAllMonitored: SEARCH_ALL_MONITORED_DETAIL,
 };
 
 /** One route an action is carried out at, off the entity's own base. */
 export type MonitorActionRoute =
-  "monitor" | "unmonitor" | "scope" | "search-all-monitored" | "reflect-owned" | "add-all-missing";
+  "monitor" | "unmonitor" | "scope" | "search-all-monitored" | "link-files" | "add-my-scenes";
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
-  addAllMissing: "add-all-missing",
-  reflectOwned: "reflect-owned",
+  addMyScenes: "add-my-scenes",
+  linkFiles: "link-files",
   searchAllMonitored: "search-all-monitored",
 };
 

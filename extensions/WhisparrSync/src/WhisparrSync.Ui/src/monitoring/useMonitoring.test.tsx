@@ -14,14 +14,14 @@ import {
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { SCOPE_ALL_SCENES } from "../common/ui/copy";
 import {
-  ACTION_REFLECT_OWNED,
+  ACTION_LINK_MY_FILES,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "./monitoringCopy";
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
-  type AddAllMissingEnqueued,
+  type AddMyScenesEnqueued,
   type BulkJobStatus,
 } from "../wire";
 import {
@@ -39,7 +39,7 @@ import {
   confirm,
   reads,
   openMenu,
-  pressReflectOwned,
+  pressLinkFiles,
   PAGES,
 } from "./testMonitorControl";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
@@ -137,7 +137,7 @@ test("a run is followed to its end through a status read that got no answer", as
   );
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
   await waitFor(() => {
@@ -153,7 +153,7 @@ test("a run whose status cannot be read any more says so and has the entity read
   onRoute("GET", "job-status/job-1", () => gone.promise);
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await screen.findByText(/^The job is running\./);
   gone.resolve(errorAnswer(404));
 
@@ -222,7 +222,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   await openMenu(user);
 
   answers.read = () => Promise.reject(new Error("nothing answered"));
-  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
   // The read back, and the one retry Cove's client makes of a failed read.
   await waitFor(() => {
     expect(reads()).toBe(3);
@@ -237,13 +237,13 @@ test.each(PAGES)(
   "a press for one %s states nothing on another, and its answer has the first one read again",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<AddAllMissingEnqueued>();
+    const answer = Promise.withResolvers<AddMyScenesEnqueued>();
     answers.job = () => answer.promise;
     answers.read = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();
     const { rerender } = render(withQueryClient(page(1), client));
 
-    await pressReflectOwned(user);
+    await pressLinkFiles(user);
     rerender(withQueryClient(page(42), client));
 
     // The second entity's own read, and its control pressable although the first one's action is out.
@@ -283,7 +283,7 @@ test("an action that was carried out has the Missing tab of that entity alone re
   client.setQueryData(otherPage, missingPage());
   render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   await waitFor(() => {
     expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true);
@@ -305,7 +305,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
     query: { page: 1 },
   });
   const { unmount } = render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await waitFor(() => {
     expect(callsTo("GET", "job-status/job-of-a-closed-page")).toHaveLength(1);
   });

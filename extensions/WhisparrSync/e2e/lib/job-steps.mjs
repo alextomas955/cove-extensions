@@ -56,9 +56,7 @@ export async function followJob(
 
 /** Starts Link my files on one studio and follows it to a completed state. */
 export async function linkMyFiles(api, studio, label) {
-  const started = await api.post(
-    extensionRoute(`entity/studio/${String(studio.id)}/reflect-owned`),
-  );
+  const started = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/link-files`));
   expect(
     started.json?.refusal ?? "absent",
     `${label} refused before it started: ${String(started.text).slice(0, 300)}`,

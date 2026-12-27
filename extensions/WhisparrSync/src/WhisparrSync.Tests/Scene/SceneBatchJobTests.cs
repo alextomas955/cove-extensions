@@ -268,7 +268,7 @@ public sealed class SceneBatchJobTests
         host.Whisparr.Excludes(ExampleLibrary.OwnedScene, "studioAfterDate");
 
         var excluding = await RunAsync(host, "exclude", [1]);
-        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
         var adding = await host.RunJobsAsync();
 
         Assert.Equal("1 scene excluded.", Assert.Single(excluding.Summaries));

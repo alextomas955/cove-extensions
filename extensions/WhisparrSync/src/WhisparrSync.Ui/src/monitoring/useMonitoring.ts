@@ -7,12 +7,12 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  whisparrSyncAddAllMissing,
+  whisparrSyncAddMyScenes,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitor,
-  whisparrSyncReflectOwned,
+  whisparrSyncLinkFiles,
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
@@ -66,8 +66,8 @@ const MONITOR_ACTIONS = {
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
   scope: (path, body) => whisparrSyncSetMonitorScope({ path, body, throwOnError: true }),
   "search-all-monitored": (path) => whisparrSyncSearchAllMonitored({ path, throwOnError: true }),
-  "reflect-owned": (path) => whisparrSyncReflectOwned({ path, throwOnError: true }),
-  "add-all-missing": (path) => whisparrSyncAddAllMissing({ path, throwOnError: true }),
+  "link-files": (path) => whisparrSyncLinkFiles({ path, throwOnError: true }),
+  "add-my-scenes": (path) => whisparrSyncAddMyScenes({ path, throwOnError: true }),
 } satisfies Record<
   MonitorActionRoute,
   (

@@ -111,7 +111,7 @@ internal sealed partial class WhisparrSyncHost
     public async Task<RecordingJobProgress> LinkEntityAsync(
         string kind = "studio", int coveId = 1, CancellationTokenSource? stopping = null)
     {
-        Assert.NotNull((await PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/{coveId}/reflect-owned")).JobId);
+        Assert.NotNull((await PostAsync<LinkFilesEnqueued>($"entity/{kind}/{coveId}/link-files")).JobId);
         return await RunJobsAsync(stopping);
     }
 

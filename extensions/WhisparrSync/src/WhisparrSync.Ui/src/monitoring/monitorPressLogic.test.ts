@@ -40,7 +40,7 @@ function view(
 it("states a refused action as a problem, against the entity the action was for", () => {
   const answer = { refusal: "callerMayNotReachThisEntity" } as const;
 
-  expect(noticeAfter("add-all-missing", answer, { kind: "performer" })).toEqual({
+  expect(noticeAfter("add-my-scenes", answer, { kind: "performer" })).toEqual({
     mark: "problem",
     sentence: "Your Cove account does not have access to this performer. Nothing was changed.",
   });
@@ -142,7 +142,7 @@ describe("what the control says about a run the last action started", () => {
       { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
-    expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);
+    expect(noticeAfter("link-files", { refusal: "none" }, { run })).toEqual(expected);
   });
 });
 

@@ -20,7 +20,7 @@ internal sealed class LinkEntityFilesJob(
     ILogger<LinkEntityFilesJob> log)
 {
     // Also the id of the job that links one scene.
-    internal const string JobId = "reflect-owned";
+    internal const string JobId = "link-files";
 
     // markListed also monitors the scenes the instance lists that the library does not hold, after
     // the files are linked.

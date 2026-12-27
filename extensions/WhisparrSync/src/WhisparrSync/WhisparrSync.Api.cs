@@ -42,7 +42,7 @@ public sealed partial class WhisparrSync
         ActivityEndpoints.Map(Slice());
         MonitoringEndpoints.Map(Slice());
         EntityLinkEndpoints.Map(Slice());
-        AddAllMissingEndpoints.Map(Slice());
+        AddMyScenesEndpoints.Map(Slice());
         MonitoringBulkEndpoints.Map(Slice());
         JobStatusEndpoints.Map(Slice());
         MissingEndpoints.Map(Slice());

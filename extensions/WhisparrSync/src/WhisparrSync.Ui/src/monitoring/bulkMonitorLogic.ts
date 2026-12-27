@@ -34,8 +34,8 @@ export interface BulkMonitorAction {
  * none. Total by type.
  */
 const SECONDARY_BULK_VERB: Record<SecondaryAction, MonitorBulkVerb | null> = {
-  addAllMissing: null,
-  reflectOwned: null,
+  addMyScenes: null,
+  linkFiles: null,
   searchAllMonitored: "searchAllMonitored",
 };
 

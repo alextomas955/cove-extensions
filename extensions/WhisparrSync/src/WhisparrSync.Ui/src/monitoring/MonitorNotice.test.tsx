@@ -22,7 +22,7 @@ import {
   confirm,
   posted,
   openMenu,
-  pressReflectOwned,
+  pressLinkFiles,
 } from "./testMonitorControl";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -41,7 +41,7 @@ test("while Whisparr has not answered a press, a line under the closed menu says
   answers.job = neverAnswers;
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   expect(screen.queryByRole("menu")).toBeNull();
   expect(notices()).toEqual(["Cove is waiting for Whisparr."]);
@@ -53,16 +53,16 @@ test("an action the server answered and refused states the reason, until the nex
   answers.job = () => DECLINED;
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   await waitFor(() => {
     expect(notices()).toEqual([REFUSED]);
   });
-  expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
+  expect(posted()).toEqual(["entity/studio/1/link-files"]);
 
   answers.job = () => STARTED;
   onRoute("GET", "job-status/job-1", jobStatus("running"));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   await waitFor(() => {
     expect(notices()).toEqual([
@@ -96,7 +96,7 @@ test.each([
   answers.job = answer;
   render(studio(1));
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await waitFor(() => {
     expect(notices()).toEqual([sentence]);
   });
@@ -131,7 +131,7 @@ test.each([
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => DECLINED;
   render(studio(1));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await waitFor(() => {
     expect(notices()).toEqual([REFUSED]);
   });
@@ -146,7 +146,7 @@ test("a press on the notice keeps it, so the link in it can be followed", async 
   answers.read = () => monitoringView({ monitored: true });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   render(studio(1));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
   await waitFor(() => {
     expect(notices()).toEqual([sentence]);
@@ -162,14 +162,14 @@ test("a dismissed notice stands again when a later press comes to the same sente
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => DECLINED;
   render(studio(1));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await waitFor(() => {
     expect(notices()).toEqual([REFUSED]);
   });
   await user.click(document.body);
   expect(notices()).toEqual([]);
 
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
 
   await waitFor(() => {
     expect(notices()).toEqual([REFUSED]);
@@ -183,7 +183,7 @@ test("a job that stops after its running notice was dismissed still says so", as
   let state: BulkJobState = "running";
   onRoute("GET", "job-status/job-1", () => jobStatus(state));
   render(studio(1));
-  await pressReflectOwned(user);
+  await pressLinkFiles(user);
   await waitFor(() => {
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",

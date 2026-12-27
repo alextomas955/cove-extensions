@@ -45,7 +45,7 @@ public sealed class SetupGateTests
     // card verb, the library run and a selection job.
     [Theory]
     [InlineData("entity/studio/1/monitor")]
-    [InlineData("entity/studio/1/reflect-owned")]
+    [InlineData("entity/studio/1/link-files")]
     [InlineData("scene/1/add")]
     [InlineData("entity/studio/1/missing/" + ExampleLibrary.OtherScene + "/search")]
     [InlineData("sync/run")]

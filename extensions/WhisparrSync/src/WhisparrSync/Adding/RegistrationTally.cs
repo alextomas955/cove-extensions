@@ -9,8 +9,8 @@ internal enum SceneRegistration
 
     AlreadyHeld,
 
-    // A scene the instance already held, moved to the folder the library run built for it. The
-    // add-all-missing run never answers this.
+    // A scene the instance already held, moved to the folder the library run built for it. An
+    // "Add my scenes" run never answers this.
     Moved,
 
     // On the instance's exclusion list, so it was sent no request that would take it off.

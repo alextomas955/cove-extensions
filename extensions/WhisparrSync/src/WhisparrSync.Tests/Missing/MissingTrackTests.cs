@@ -37,7 +37,7 @@ public sealed class MissingTrackTests
         Assert.Equal(
             kind == "studio" ? "RefreshStudios" : "RefreshPerformers",
             host.Whisparr.Writes[^1].Json!["name"]!.GetValue<string>());
-        Assert.Equal($"ext:{host.Extension.Id}:reflect-owned", Assert.Single(host.Jobs.Enqueued).Type);
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", Assert.Single(host.Jobs.Enqueued).Type);
     }
 
     [Theory]

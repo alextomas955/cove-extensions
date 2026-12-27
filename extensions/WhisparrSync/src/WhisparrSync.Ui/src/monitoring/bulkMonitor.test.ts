@@ -152,8 +152,8 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-// Add all missing and reflect owned reach no bulk verb, so the overlay offers neither. The search reaches one, and reads last because it is the only row here
-// that downloads.
+// Add my scenes and Link my files reach no bulk verb, so the overlay offers neither. The search
+// reaches one, and reads last because it is the only row here that downloads.
 test("offers the search row last and neither of the other two secondary actions", async () => {
   answerSetup(SETUP_READY);
 
