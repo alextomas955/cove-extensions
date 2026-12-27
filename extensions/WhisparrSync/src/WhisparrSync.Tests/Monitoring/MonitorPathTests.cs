@@ -202,6 +202,7 @@ public sealed class MonitorPathTests
     }
 
     // Whisparr adds the performers of a scene itself, unmonitored, and reads their scenes only when asked.
+    // One added in Whisparr can hold searchOnAdd true, so the body turns it off.
     [Fact]
     public async Task MonitorTurnsAHeldPerformerOnAndAsksForItsScenes()
     {
@@ -213,11 +214,13 @@ public sealed class MonitorPathTests
         Assert.Equal(
             [ReadPerformer, "PUT performer/editor", ReadPerformer, "POST command"],
             Sent(host));
+        var id = host.Whisparr.Performers[0]["id"]!.GetValue<int>();
+        Assert.Equal(
+            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false}""",
+            host.Whisparr.Writes[0].Body);
         var refresh = host.Whisparr.Writes[^1].Json!;
         Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
-        Assert.Equal(
-            [host.Whisparr.Performers[0]["id"]!.GetValue<int>()],
-            refresh["performerIds"]!.AsArray().Select(id => id!.GetValue<int>()));
+        Assert.Equal([id], refresh["performerIds"]!.AsArray().Select(one => one!.GetValue<int>()));
     }
 
     [Fact]

@@ -54,6 +54,7 @@ public sealed class SceneAddAndMonitorRouteTests
         Assert.Single(host.Whisparr.Writes);
     }
 
+    // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
     [Theory]
     [InlineData("monitor", true)]
     [InlineData("unmonitor", false)]
@@ -65,7 +66,10 @@ public sealed class SceneAddAndMonitorRouteTests
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
         Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
-        Assert.Equal([$"PATCH movie/{scene["id"]}"], Sent(host));
+        var patch = Assert.Single(host.Whisparr.Writes);
+        Assert.Equal(
+            ($"PATCH movie/{scene["id"]}", $$"""{"monitored":{{(monitored ? "true" : "false")}}}"""),
+            (patch.ToString(), patch.Body));
         Assert.Equal(
             [monitored, !monitored], host.Whisparr.Scenes.Select(row => row["monitored"]!.GetValue<bool>()));
     }
