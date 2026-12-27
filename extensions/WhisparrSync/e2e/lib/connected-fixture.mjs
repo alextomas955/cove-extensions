@@ -3,12 +3,9 @@
 import { randomUUID } from "node:crypto";
 
 import { setMetadataServers } from "@cove-extensions/e2e/cove-api";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 
-import {
-  EXTENSION_ID as RENAMER_ID,
-  RENAMER_EXTENSION,
-} from "../../../Renamer/e2e/lib/renamer-fixtures.mjs";
 import { startProviderStub, STASHDB_STUB_SERVER, WHISPARR_METADATA_URL } from "./provider-stub.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
@@ -26,6 +23,9 @@ import {
   test as base,
   isolatedCoveFixture,
 } from "./whisparr-sync-fixtures.mjs";
+
+const RENAMER = extensionFromCatalog("Renamer");
+export const RENAMER_ROUTE = RENAMER.route;
 
 /**
  * The budget a spec taking these fixtures runs under. Configured per describe, because a budget
@@ -302,7 +302,7 @@ const connectedTest = base.extend({
 
 /** Turns the installed Renamer on or off, as its switch on the extensions page does. */
 export async function switchRenamer(api, state) {
-  const route = `/api/extensions/${RENAMER_ID}/${state === "enabled" ? "enable" : "disable"}`;
+  const route = `${RENAMER_ROUTE}/${state === "enabled" ? "enable" : "disable"}`;
   const switched = await api.post(route);
   if (switched.status !== 200) {
     throw new Error(
@@ -315,7 +315,7 @@ export async function switchRenamer(api, state) {
 export const test = connectedTest.extend({
   isolatedCove: async ({ isolatedCove, renamer }, use) => {
     if (renamer !== null) {
-      await isolatedCove.installExtension(RENAMER_EXTENSION);
+      await isolatedCove.installExtension(RENAMER);
       await switchRenamer(isolatedCove.api, renamer);
     }
     await use(isolatedCove);

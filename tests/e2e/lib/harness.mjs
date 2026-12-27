@@ -11,8 +11,7 @@ import { createApiClient } from "./apiClient.mjs";
 import { networkForSlot } from "./global-setup.mjs";
 import { attemptUntil } from "./poll.mjs";
 import {
-  compareSemver,
-  parseSemver,
+  highestDeclaredFloor,
   readCoveImageReference,
   readExtensionFloors,
 } from "../../../scripts/cove-versions.mjs";
@@ -47,31 +46,11 @@ export function resolveCoveImage() {
   // reference missing its registry host resolves to Docker Hub - a real image, from a registry nobody
   // named.
   const { registry, repository } = readCoveImageReference();
-  return `${registry}/${repository}:${process.env.COVE_E2E_TAG || highestDeclaredFloor()}`;
-}
-
-/**
- * The highest `minCoveVersion` declared by a catalog entry that has an e2e suite. One instance
- * serves whichever extensions a run installs into it. An entry without a suite would otherwise
- * raise the host every suite runs against, or fail the whole tier over a manifest no spec reads.
- */
-function highestDeclaredFloor() {
-  let highest = null;
-  for (const { entry, floor } of readExtensionFloors((candidate) => candidate.e2ePath)) {
-    const parsed = parseSemver(floor);
-    if (parsed === null) {
-      throw new Error(
-        `${entry.manifestPath} declares minCoveVersion '${floor}', which is not a strict X.Y.Z semver version, so no Cove image can be resolved from it.`,
-      );
-    }
-    if (highest === null || compareSemver(parsed, highest) > 0) highest = parsed;
-  }
-  if (highest === null) {
-    throw new Error(
-      "No extension in extensions/catalog.json has an e2e folder, so no Cove image can be resolved from a floor. Name one in COVE_E2E_IMAGE.",
-    );
-  }
-  return highest.tag;
+  // An entry without a suite must not raise the host that every suite runs against.
+  const tag =
+    process.env.COVE_E2E_TAG ||
+    highestDeclaredFloor(readExtensionFloors((entry) => entry.e2ePath)).floor;
+  return `${registry}/${repository}:${tag}`;
 }
 
 /** Removes a stack whose bring-up threw, so there is no started environment to take down. */
@@ -169,13 +148,11 @@ export async function startHarness({ env } = {}) {
     },
 
     /** Installs an extension into the running Cove. Needs the token `bootstrapOwner()` gives. */
-    async installExtension({ repoRoot, publishDir, manifestPath }) {
+    async installExtension(extension) {
       return await installFromZip({
         baseUrl: handle.baseUrl,
         token: handle.token,
-        repoRoot,
-        publishDir,
-        manifestPath,
+        extension,
         timeoutMs: STARTUP_TIMEOUT_MS,
       });
     },

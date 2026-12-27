@@ -1,8 +1,5 @@
-// Research After Scan's wiring on top of the shared harness at tests/e2e/: the extension's own build
-// paths, a metadata server for Cove to ask, and the steps every spec takes.
-//
-// This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
-// caller's own module URL.
+// Research After Scan's wiring on top of the shared harness at tests/e2e/: the extension's
+// catalog entry, a metadata server for Cove to ask, and the steps every spec takes.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
@@ -15,7 +12,7 @@ import {
   videosIn,
 } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 import { startNodeStub } from "@cove-extensions/e2e/stub-container";
 
 export { expect };
@@ -29,10 +26,7 @@ export const METADATA_SERVER = `http://${SERVER_HOST}:${String(SERVER_PORT)}/gra
 export const SILENT_METADATA_SERVER = `http://${SERVER_HOST}:${String(SERVER_PORT)}/silent`;
 
 export const test = baseTest.extend({
-  extension: [
-    resolveExtensionPaths(import.meta.url, { srcProject: "ResearchAfterScan" }),
-    { scope: "worker", option: true },
-  ],
+  extension: [extensionFromCatalog("ResearchAfterScan"), { scope: "worker", option: true }],
   metadataServer: [
     async ({ harness }, use) => {
       const container = await startNodeStub({

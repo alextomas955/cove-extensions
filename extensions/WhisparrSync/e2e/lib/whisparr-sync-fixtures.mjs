@@ -1,13 +1,10 @@
 // Whisparr Sync's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension`
-// fixture option with this extension's own build paths, connects a Whisparr, and seeds what a spec
+// fixture option with this extension's catalog entry, connects a Whisparr, and seeds what a spec
 // needs in Cove and in that Whisparr.
-//
-// This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
-// caller's own module URL.
 import { randomUUID } from "node:crypto";
 
 import { isolatedHarnessFixture, test as baseTest } from "@cove-extensions/e2e";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 
 import {
   extensionRoute,
@@ -18,9 +15,7 @@ import {
 
 /** @import { ApiClient } from "@cove-extensions/e2e" */
 
-const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
-  srcProject: "WhisparrSync",
-});
+const WHISPARR_SYNC_EXTENSION = extensionFromCatalog("WhisparrSync");
 
 /**
  * An isolated Cove with this extension installed and its worker waking often. A spec taking the

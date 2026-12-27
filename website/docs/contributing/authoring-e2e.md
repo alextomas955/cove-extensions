@@ -44,15 +44,14 @@ install in one process breaks the run with `Requiring @playwright/test second ti
 ```
 
 **`lib/<yourext>-fixtures.mjs`**. This sets the `extension` option once for all your specs.
-`resolveExtensionPaths` finds the build output from the location of this file.
+`extensionFromCatalog` takes the `name` of your `catalog.json` entry. It returns the extension's `id`, its
+`route` in Cove, and the build output that the harness installs.
 
 ```js
 import { test as baseTest, expect } from "@cove-extensions/e2e";
-import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 
-export const YOUREXT_EXTENSION = resolveExtensionPaths(import.meta.url, {
-  srcProject: "YourProject", // → src/YourProject/extension.json
-});
+export const YOUREXT_EXTENSION = extensionFromCatalog("YourExt");
 
 export const test = baseTest.extend({
   extension: [YOUREXT_EXTENSION, { scope: "worker", option: true }],

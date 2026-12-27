@@ -1,24 +1,28 @@
-// Resolves an extension's build outputs from the calling fixture's own module URL. This is the one
-// place that encodes the `extensions/<Ext>/e2e/lib/…` layout, so a per-extension fixture never
-// hand-rolls a fixed-distance-to-repo-root path.
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+// Finds an extension's id, route and build output through extensions/catalog.json.
+import { join } from "node:path";
+import { PUBLISH_SEGMENTS } from "../../../scripts/publish-extensions.mjs";
+import { readCatalog } from "../../../scripts/repo-files.mjs";
+
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
 
 /**
- * @param {string} callerUrl - `import.meta.url` of an extension's fixtures file, which must live at
- *   `…/extensions/<Ext>/e2e/lib/<name>.mjs` for the hops below to land.
- * @param {{ srcProject: string }} opts - the extension's .NET project name
- *   (→ `src/<srcProject>/extension.json`).
- * @returns {{ repoRoot: string, publishDir: string, manifestPath: string }} `repoRoot` is where the
- *   package assembler reads `extensions/catalog.json`, which declares the shipped set - so the UI
- *   bundle has no path here.
+ * What the harness installs for the catalog entry `name`, and where Cove then mounts its routes.
+ *
+ * @param {string} name - the entry's `name` in extensions/catalog.json.
+ * @returns {{ id: string, route: string, repoRoot: string, publishDir: string, manifestPath: string }}
  */
-export function resolveExtensionPaths(callerUrl, { srcProject }) {
-  const here = dirname(fileURLToPath(callerUrl)); // …/extensions/<Ext>/e2e/lib
-  const extRoot = join(here, "..", ".."); // …/extensions/<Ext>
+export function extensionFromCatalog(name) {
+  const entries = readCatalog(repoRoot);
+  const entry = entries.find((candidate) => candidate.name === name);
+  if (!entry) {
+    const names = entries.map((candidate) => candidate.name).join(", ");
+    throw new Error(`extensions/catalog.json has no entry named ${name}, only ${names}`);
+  }
   return {
-    repoRoot: join(extRoot, "..", ".."),
-    publishDir: join(extRoot, "artifacts", "publish"),
-    manifestPath: join(extRoot, "src", srcProject, "extension.json"),
+    id: entry.id,
+    route: `/api/extensions/${entry.id}`,
+    repoRoot,
+    publishDir: join(repoRoot, entry.path, ...PUBLISH_SEGMENTS),
+    manifestPath: join(repoRoot, entry.manifestPath),
   };
 }

@@ -27,18 +27,12 @@ function newestSource(dir) {
   return newest;
 }
 
-export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot }) {
+export function stageExtension({ id, repoRoot, publishDir, manifestPath }, stagingRoot) {
   if (!existsSync(publishDir)) {
     throw new Error(`stageExtension: publishDir does not exist: ${publishDir}`);
   }
-  if (!existsSync(manifestPath)) {
-    throw new Error(`stageExtension: manifestPath does not exist: ${manifestPath}`);
-  }
 
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  if (!manifest.id) {
-    throw new Error(`stageExtension: manifest at ${manifestPath} has no "id" field`);
-  }
   if (!manifest.version) {
     throw new Error(`stageExtension: manifest at ${manifestPath} has no "version" field`);
   }
@@ -62,14 +56,14 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
     );
   }
 
-  const target = join(stagingRoot, manifest.id);
+  const target = join(stagingRoot, id);
   assemblePackage({
     root: repoRoot,
     publishDir,
     packageDir: target,
-    id: manifest.id,
+    id,
     version: manifest.version,
   });
 
-  return { id: manifest.id, path: target };
+  return target;
 }
