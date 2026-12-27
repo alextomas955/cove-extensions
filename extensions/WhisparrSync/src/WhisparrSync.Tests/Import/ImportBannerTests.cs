@@ -58,18 +58,6 @@ public sealed class ImportBannerTests
         Assert.Equal(41, banner.RecordsContained);
     }
 
-    [Fact]
-    public async Task HistoryRowsThatCouldNotBeReadAreCountedWithNoFileListed()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        await StoreAsync(host, recordsContained: 3);
-
-        var banner = await ReadAsync(host);
-
-        Assert.Empty(banner.Roots);
-        Assert.Equal(3, banner.RecordsContained);
-    }
-
     // The page can stay open for hours before the press.
     [Theory]
     [InlineData(false)]

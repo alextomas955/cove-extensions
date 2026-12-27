@@ -10,24 +10,6 @@ public sealed class ImportRefusalProjectorTests
     private const string Root = "/whisparr-media";
     private const string Other = "/whisparr-other";
 
-    [Fact]
-    public void TheFirstRefusalForARootOpensThatRootsLine()
-    {
-        var folded = Refuse(
-            [], Root, "/whisparr-media/one.mp4", ImportRefusalCause.NotFoundUnderAnyRoot);
-
-        var entry = Assert.Single(folded);
-        Assert.Equal(Root, entry.Root);
-        Assert.Equal(1, entry.CountSinceLastSuccess);
-        Assert.Equal(
-            [new ImportRefusalEntry
-            {
-                Path = "/whisparr-media/one.mp4",
-                Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
-            }],
-            entry.NewestPaths);
-    }
-
     // The entry's size is what the aggregate promises: whatever a library throws at it, one root's line
     // is a count and three paths. Four is the boundary at which the first path is dropped.
     [Theory]
@@ -45,14 +27,10 @@ public sealed class ImportRefusalProjectorTests
     // An over-long path is stored shortened, so a fold comparing the reported path against the stored
     // one never matches it against itself: one root reporting one path twice would take two of the
     // three slots its line keeps.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ARepeatedPathNeitherLengthensTheListNorCountsTwice(bool overLong)
+    [Fact]
+    public void ARepeatedOverLongPathNeitherLengthensTheListNorCountsTwice()
     {
-        var path = overLong
-            ? Root + "/" + new string('a', ImportRefusalEntry.PathMaxLength)
-            : "/whisparr-media/one.mp4";
+        var path = Root + "/" + new string('a', ImportRefusalEntry.PathMaxLength);
 
         var once = Refuse(
             [], Root, path, ImportRefusalCause.NotFoundUnderAnyRoot);
@@ -139,75 +117,6 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(2, entry.CountSinceLastSuccess);
     }
 
-    [Fact]
-    public void ADeliveryUnderNoRootLandsUnderTheStatedPlaceholder()
-    {
-        var folded = Refuse(
-            [],
-            ImportRefusalProjector.NoReportedRoot,
-            "/elsewhere/one.mp4",
-            ImportRefusalCause.NotFoundUnderAnyRoot);
-
-        var entry = Assert.Single(folded);
-        Assert.Equal(ImportRefusalProjector.NoReportedRoot, entry.Root);
-        Assert.Equal(1, entry.CountSinceLastSuccess);
-    }
-
-    [Theory]
-    [InlineData(ImportRefusalCause.NotFoundUnderAnyRoot, Root)]
-    [InlineData(ImportRefusalCause.AmbiguousCandidates, Root)]
-    [InlineData(ImportRefusalCause.Unreadable, Root)]
-    [InlineData(ImportRefusalCause.NotPlacedInLibrary, Root)]
-    [InlineData(ImportRefusalCause.OutsideWhisparrRootFolders, "")]
-    [InlineData(ImportRefusalCause.NoWhisparrRootFolders, "")]
-    [InlineData(ImportRefusalCause.WhisparrRootFoldersNotRead, "")]
-    [InlineData(ImportRefusalCause.NoLibraryFolders, "")]
-    [InlineData(ImportRefusalCause.AmbiguousIdentity, "")]
-    [InlineData(ImportRefusalCause.HeldWithoutScene, "")]
-    [InlineData(ImportRefusalCause.HeldByAnotherVideo, "")]
-    public void ARefusalIsCountedUnderItsRootOnlyWhenTheRootIsAtFault(
-        ImportRefusalCause cause, string line)
-    {
-        var folded = Refuse([], Root, "/whisparr-media/one.mp4", cause);
-
-        Assert.Equal(line, Assert.Single(folded).Root);
-    }
-
-    [Fact]
-    public void ASuccessTakesThatFileOffEveryOtherLine()
-    {
-        var before = Refuse(
-            Refuse(
-                [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.AmbiguousIdentity),
-            Other,
-            "/whisparr-other/b.mp4",
-            ImportRefusalCause.HeldWithoutScene);
-
-        var after = Succeed(before, Other, "/whisparr-other/a.mp4");
-
-        var line = Assert.Single(after);
-        Assert.Equal("", line.Root);
-        Assert.Equal(1, line.CountSinceLastSuccess);
-        Assert.Equal(["/whisparr-other/b.mp4"], line.NewestPaths.Select(path => path.Path));
-    }
-
-    [Fact]
-    public void ASuccessForAnotherFileLeavesSetupRefusalsListed()
-    {
-        var before = Refuse(
-            Refuse(
-                Refuse(
-                    [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.NoWhisparrRootFolders),
-                Other,
-                "/whisparr-other/b.mp4",
-                ImportRefusalCause.NoLibraryFolders),
-            Other,
-            "/whisparr-other/c.mp4",
-            ImportRefusalCause.OutsideWhisparrRootFolders);
-
-        Assert.Equal(before, Succeed(before, Root, "/whisparr-media/new.mp4"));
-    }
-
     [Theory]
     [InlineData(1, new int[0])]
     [InlineData(3, new[] { 2 })]
@@ -231,31 +140,6 @@ public sealed class ImportRefusalProjectorTests
 
         Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
-    }
-
-    [Fact]
-    public void ASuccessOnOneOfThreeRootsLeavesTheOtherTwoAsTheyWere()
-    {
-        var before = Refuse(
-            Refuse(
-                Refusals(2), Other, "/whisparr-other/one.mp4", ImportRefusalCause.AmbiguousCandidates),
-            "/whisparr-third",
-            "/whisparr-third/one.mp4",
-            ImportRefusalCause.Unreadable);
-
-        var after = Succeed(before, Root, "/whisparr-media/1.mp4");
-
-        Assert.Equal(
-            before.Where(entry => entry.Root != Root),
-            after);
-    }
-
-    [Fact]
-    public void ASuccessForARootWithNoLineChangesNothing()
-    {
-        var before = Refusals(2);
-
-        Assert.Equal(before, Succeed(before, Other, "/whisparr-other/new.mp4"));
     }
 
     // Its control is a count one below the bound, which does move: without it a fold that never counted

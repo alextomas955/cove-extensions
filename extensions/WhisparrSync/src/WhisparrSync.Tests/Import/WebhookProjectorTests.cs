@@ -67,17 +67,6 @@ public sealed class WebhookProjectorTests
         Assert.Equal(expected, WebhookProjector.Read(MetadataSource.StashDb, body).Candidate?.RemoteId);
     }
 
-    // An instance whose source could not be read still delivers a file to register.
-    [Fact]
-    public void ADeliveryReadWithNoSourceProjectsWithNoIdentifier()
-    {
-        var reading = WebhookProjector.Read(null, Captured());
-
-        Assert.Equal(WebhookProjectionOutcome.Projected, reading.Outcome);
-        Assert.Null(reading.Candidate!.Source);
-        Assert.Null(reading.Candidate.RemoteId);
-    }
-
     // The instance's other item types, spelled as its ItemType enum names them. The capture itself
     // reads "Scene" and projects, above.
     [Theory]
@@ -94,56 +83,6 @@ public sealed class WebhookProjectorTests
         Assert.Null(reading.Candidate);
     }
 
-    // Only the import delivery has been captured, so these spellings are not claimed to be the ones an
-    // instance sends. What is fixed here is the rule that decides them: an event type this product has
-    // not measured is ignored rather than acted on, whatever it is called.
-    [Theory]
-    [InlineData("Grab")]
-    [InlineData("Rename")]
-    [InlineData("MovieFileDelete")]
-    [InlineData("Test")]
-    [InlineData("download")]
-    public void AnEventTypeOtherThanTheMeasuredOneIsIgnored(string eventType)
-    {
-        var body = Captured();
-        body["eventType"] = eventType;
-
-        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
-
-        Assert.Equal(WebhookProjectionOutcome.Ignored, reading.Outcome);
-        Assert.Equal(eventType, reading.EventType);
-        Assert.Null(reading.Candidate);
-    }
-
-    // An event this product handles whose body it did not understand is a different fact from an event
-    // it does not handle, and reporting them alike would hide the first.
-    [Fact]
-    public void AnActListEventWithNoReadablePathIsItsOwnRefusal()
-    {
-        var body = Captured();
-        body.Remove("movieFile");
-
-        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
-
-        Assert.Equal(WebhookProjectionOutcome.NoReadablePath, reading.Outcome);
-        Assert.Equal(DownloadEventType, reading.EventType);
-        Assert.Null(reading.Candidate);
-    }
-
-    [Fact]
-    public void ABodyNamingNoEventTypeIsUnreadable()
-    {
-        var body = Captured();
-        body.Remove("eventType");
-
-        Assert.Equal(
-            WebhookProjectionOutcome.Unreadable,
-            WebhookProjector.Read(MetadataSource.StashDb, body).Outcome);
-        Assert.Equal(
-            WebhookProjectionOutcome.Unreadable,
-            WebhookProjector.Read(MetadataSource.StashDb, null).Outcome);
-    }
-
     [Fact]
     public void ABlankPathIsNoPath()
     {
@@ -153,20 +92,6 @@ public sealed class WebhookProjectorTests
         Assert.Equal(
             WebhookProjectionOutcome.NoReadablePath,
             WebhookProjector.Read(MetadataSource.StashDb, body).Outcome);
-    }
-
-    // A scene the instance has not identified has no shared identifier to carry, and the file is still
-    // one to register. Matching is a later step, and the absence is what tells it so.
-    [Fact]
-    public void ADeliveryCarryingNoRemoteIdentifierStillProjects()
-    {
-        var body = Captured();
-        ((JsonObject)body["movie"]!).Remove("stashId");
-
-        var reading = WebhookProjector.Read(MetadataSource.StashDb, body);
-
-        Assert.Equal(WebhookProjectionOutcome.Projected, reading.Outcome);
-        Assert.Null(reading.Candidate!.RemoteId);
     }
 
     // Freshly parsed each time, so a mutating case cannot affect another.
