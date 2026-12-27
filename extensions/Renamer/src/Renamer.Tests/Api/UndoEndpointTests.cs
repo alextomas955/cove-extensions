@@ -46,7 +46,7 @@ public sealed class UndoEndpointTests
             Assert.False(File.Exists(oldFull));
             bus.Published.Clear(); // drop the forward event; we assert only the undo event below.
 
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
+            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
             var result = await ext.UndoAsync(principal, new RecordingAuthorizationService(), default);
 
             Assert.Equal(200, StatusOf(result));
@@ -112,10 +112,10 @@ public sealed class UndoEndpointTests
             Assert.True(File.Exists(newFull));
             bus.Published.Clear();
 
-            // The batch header carries the kind, so images.write alone admits undoing an image batch.
+            // The batch header carries the kind, so the image permissions alone admit undoing an image batch.
             // The refusal side is UndoOperationTests' missing-kind case.
             var result = await ext.UndoAsync(
-                FakePrincipalAccessor.WithPermissions(Permissions.ImagesWrite),
+                FakePrincipalAccessor.WithPermissions(Permissions.ImagesRead, Permissions.ImagesWrite),
                 new RecordingAuthorizationService(), default);
             Assert.Equal(1, ValueOf<UndoResult>(result).Undone);
 
@@ -143,7 +143,7 @@ public sealed class UndoEndpointTests
             var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions());
 
             var result = await ext.UndoAsync(
-                FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite),
+                FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
                 new RecordingAuthorizationService(), default);
 
             Assert.Equal(200, StatusOf(result));
@@ -189,7 +189,7 @@ public sealed class UndoEndpointTests
             await db.SaveChangesAsync();
 
             var result = await ext.UndoAsync(
-                FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite),
+                FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
                 new RecordingAuthorizationService(), default);
 
             Assert.Equal(200, StatusOf(result));
@@ -238,7 +238,7 @@ public sealed class UndoEndpointTests
             Assert.True(summary.WrittenAtUtcTicks > 0);
 
             await ext.UndoAsync(
-                FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite),
+                FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
                 new RecordingAuthorizationService(), default);
             var consumed = ValueOf<LastBatchSummary>(await ext.LastBatchAsync(read, default));
             Assert.True(consumed.HasBatch);
@@ -292,7 +292,7 @@ public sealed class UndoEndpointTests
     }
 
     [Fact]
-    public async Task Undo_OfATextBatch_IsAllowedForACallerHoldingOnlyTextsWrite()
+    public async Task Undo_OfATextBatch_IsAllowedForACallerHoldingOnlyTheTextPermissions()
     {
         // The coarse gate that runs before the journal is read admits a caller holding any renamer
         // write permission. It has to be read off the same array every other path reads, because a
@@ -316,7 +316,7 @@ public sealed class UndoEndpointTests
             await ext.RunRenamerBatchAsync(RenamerFileKind.Text, [textId], new FakeJobProgress(), default);
             Assert.True(File.Exists(newFull));
 
-            var textsOnly = FakePrincipalAccessor.WithPermissions(Permissions.TextsWrite);
+            var textsOnly = FakePrincipalAccessor.WithPermissions(Permissions.TextsRead, Permissions.TextsWrite);
             var result = await ext.UndoAsync(textsOnly, new RecordingAuthorizationService(), default);
 
             Assert.Equal(1, ValueOf<UndoResult>(result).Undone);

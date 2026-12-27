@@ -65,7 +65,8 @@ public sealed class UndoOperationTests
     }
 
     private static FakePrincipalAccessor WritesBoth =>
-        FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite, Permissions.ImagesWrite);
+        FakePrincipalAccessor.WithPermissions(
+            Permissions.VideosRead, Permissions.VideosWrite, Permissions.ImagesRead, Permissions.ImagesWrite);
 
     [Fact]
     public async Task TheSummary_IsTheOperationsTotals_AndItsEarliestTimestamp()
@@ -216,13 +217,41 @@ public sealed class UndoOperationTests
                 Caller(Permissions.VideosWrite, Permissions.ImagesWrite),
                 [RenamerFileKind.Video, RenamerFileKind.Image], new FakeJobProgress(), default);
 
-            var videosOnly = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
+            var videosOnly = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
             Assert.Equal(403, StatusOf(await ext.UndoAsync(
                 videosOnly, new RecordingAuthorizationService(), default)));
 
             // Refusing the whole operation is the claim, so the video half must be untouched too.
             Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
             Assert.True(File.Exists(Path.Combine(dir.Root, "images", "Pic.jpg")));
+        }
+        finally
+        {
+            await db.DisposeAsync();
+            await conn.DisposeAsync();
+        }
+    }
+
+    // Cove hides an unreadable item, and undo deletes the record of an item it cannot find. So a caller
+    // who may write but not read must be refused before the records are touched.
+    [Fact]
+    public async Task ACallerWhoCannotReadTheKind_Undoes403_AndTheUndoRecordSurvives()
+    {
+        using var dir = new TempDir();
+        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
+        try
+        {
+            await SeedVideoAndImageAsync(db, dir);
+            var authz = new RecordingAuthorizationService();
+            var ext = await NewExtensionAsync(conn, authz);
+            await ext.RunRenamerLibraryJobAsync(
+                Caller(Permissions.VideosWrite), [RenamerFileKind.Video], new FakeJobProgress(), default);
+
+            Assert.Equal(403, StatusOf(await ext.UndoAsync(
+                FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite), authz, default)));
+
+            Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "Film.mkv")));
+            Assert.Equal(1, await db.Set<RevertRowEntity>().CountAsync());
         }
         finally
         {
@@ -290,7 +319,9 @@ public sealed class UndoOperationTests
             Assert.True(File.Exists(Path.Combine(dir.Root, "videos", "raw.mkv")));
             Assert.True(File.Exists(Path.Combine(dir.Root, "images", "raw.jpg")));
 
+            Assert.Contains((Permissions.VideosRead, EntityKinds.Video, videoId), authz.Asked);
             Assert.Contains((Permissions.VideosWrite, EntityKinds.Video, videoId), authz.Asked);
+            Assert.Contains((Permissions.ImagesRead, EntityKinds.Image, imageId), authz.Asked);
             Assert.Contains((Permissions.ImagesWrite, EntityKinds.Image, imageId), authz.Asked);
         }
         finally

@@ -185,7 +185,8 @@ public sealed class UndoRetryTests
             summary.OriginalCount,
             summary.RestoredCount + summary.UnrestorableCount + summary.Remaining);
 
-    private static FakePrincipalAccessor Write => FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
+    private static FakePrincipalAccessor Write =>
+        FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
 
     private static async Task<(Renamer ext, Renamed first, Renamed second)> RenameTwoAsync(
         DbContext db, TempDir dir)

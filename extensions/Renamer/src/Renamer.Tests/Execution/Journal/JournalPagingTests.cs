@@ -236,7 +236,8 @@ public sealed class JournalPagingTests
     // that re-reads the same page.
     private const int MaxUndoCommands = 5_000;
 
-    private static FakePrincipalAccessor Write => FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
+    private static FakePrincipalAccessor Write =>
+        FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
 
     private static async Task<(DbContext db, SqliteConnection conn)> ContextWithBudgetAsync(CommandBudget budget)
     {

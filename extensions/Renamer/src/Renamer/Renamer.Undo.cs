@@ -61,17 +61,19 @@ public sealed partial class Renamer
         // Still before any disk touch, so an under-permissioned caller mutates nothing.
         foreach (var operationKind in await journal.ReadOperationKindsAsync(operationId, ct))
         {
-            var (_, undoWritePermission) = PermissionsFor(operationKind);
-            if (Forbidden(principal, undoWritePermission) is { } denied)
+            var (read, write) = PermissionsFor(operationKind);
+            if ((Forbidden(principal, read) ?? Forbidden(principal, write)) is { } denied)
             {
                 return denied;
             }
         }
 
-        // Holding a kind's write permission is not access to every entity of that kind, and the read
-        // scope a journal walk satisfies is evaluated apart from the write scope, so a caller can read
-        // a recorded row and still be denied the file it would move back. Every entity the operation
-        // would restore is authorized here, before the replayer exists, so a refusal has moved nothing.
+        // Holding a kind's permissions is not access to every entity of that kind, and Cove evaluates the
+        // read and the write scope apart, so both are asked. A caller who can read an entity may be
+        // denied the file it would move back. One who can write but not read it sees no entity at all,
+        // which the replay takes for a file that left the library and answers by deleting its row. Every
+        // entity the operation would restore is authorized here, before the replayer exists, so a refusal
+        // has moved nothing.
         // One denied entity refuses the whole undo: restoring the rest leaves one user action half
         // reversed. The refusal names nothing, so it discloses no id.
         if (!await AuthorizeOperationEntitiesAsync(
@@ -105,7 +107,7 @@ public sealed partial class Renamer
         while (authorizing is not null)
         {
             var current = authorizing.Value;
-            var (_, entityWritePermission) = PermissionsFor(current.Kind);
+            var (read, write) = PermissionsFor(current.Kind);
 
             var page = await journal.ReadBatchPageAsync(
                 current.RunId, belowSeq: long.MaxValue, pageSize, ct);
@@ -120,11 +122,14 @@ public sealed partial class Renamer
                     pageIds.Add(row.EntityId);
                 }
 
-                var allowed = await EntityAccessGuard.AllowedOnlyAsync(
-                    authz, principal.Current, current.Kind, entityWritePermission, pageIds, ct);
-                if (allowed.Count != pageIds.Count)
+                foreach (string permission in new[] { read, write })
                 {
-                    return false;
+                    var allowed = await EntityAccessGuard.AllowedOnlyAsync(
+                        authz, principal.Current, current.Kind, permission, pageIds, ct);
+                    if (allowed.Count != pageIds.Count)
+                    {
+                        return false;
+                    }
                 }
 
                 page = await journal.ReadBatchPageAsync(

@@ -129,7 +129,7 @@ The document cannot show these permission rules:
 - Permission for a kind does not give access to every item of that kind. A request with selected items is
   refused with `403` if the caller cannot write one of them. The response does not name the item.
 - A whole-library job gets a copy of the caller, and skips the kinds and items that caller cannot reach.
-- Undo refuses as a whole. If the caller cannot write one item, no file moves.
+- Undo refuses as a whole. If the caller cannot read and write every item, no file moves.
 - The result of a whole-library run is readable only by the caller who started it. Only the latest run is
   kept, so any other run answers `404`.
 - The job bodies, the migrations and auto-rename read Cove's database as System, through
