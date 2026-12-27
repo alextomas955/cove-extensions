@@ -5,10 +5,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-// Page is counted from one. Sort, TitleSearch and the filter keys and values are opaque strings the
-// provider itself issued. MenusAlreadyHeld skips the facet menu read, which costs one provider call
-// per menu and answers the same between pages. Fresh reads the instance's catalogue again rather
-// than the copy held from an earlier page.
+// Page is counted from one. Fresh reads the instance's catalogue again rather than the copy held from
+// an earlier page.
 internal sealed record MissingPageRequest(
     WhisparrEntityKind Kind,
     int CoveId,
@@ -17,7 +15,6 @@ internal sealed record MissingPageRequest(
     string? Sort,
     string? TitleSearch,
     IReadOnlyDictionary<string, string> Filters,
-    bool MenusAlreadyHeld,
     bool Fresh = false);
 
 // Source is the metadata source the instance identifies scenes by, read once for the operation.

@@ -67,7 +67,7 @@ public sealed class MissingPageQueryTests
     }
 
     [Fact]
-    public async Task TheMenusOfferWhatTheWholeListHasAndAreLeftOutWhereTheBrowserHasThem()
+    public async Task TheMenusOfferWhatTheWholeListHas()
     {
         await using var host = await StartMixedAsync();
 
@@ -83,7 +83,6 @@ public sealed class MissingPageQueryTests
                 menu.Key,
                 string.Join(',', menu.Values.Select(value => value.Value)),
                 string.Join(',', menu.Values.Select(value => value.Label)))));
-        Assert.Empty((await host.MissingPageAsync(query: "?menusHeld=true")).Facets);
     }
 
     // A filter that every scene passes, or that none has a value for, narrows nothing.

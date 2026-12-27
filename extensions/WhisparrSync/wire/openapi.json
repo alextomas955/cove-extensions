@@ -1658,13 +1658,6 @@
             }
           },
           {
-            "name": "menusHeld",
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
             "name": "fresh",
             "in": "query",
             "schema": {
