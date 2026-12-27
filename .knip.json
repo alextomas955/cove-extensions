@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip/schema.json",
+  "ignoreBinaries": ["skopeo"],
   "workspaces": {
     ".": {
       "entry": ["scripts/*.{mjs,cjs}"],
