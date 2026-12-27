@@ -119,7 +119,7 @@ public sealed class RenamerPlanner
         // Membership follows the platform's own case rule, because what it decides is whether two
         // planned paths name one file on disk.
         claimedTargets ??= new HashSet<string>(PathComparer);
-        var context = new EntityPlanContext(entity, effective, route, destination, derivedTitle);
+        var context = new EntityPlanContext(entity, effective, destination, derivedTitle);
 
         var items = new List<RenamerPlanItem>(entity.Files.Count);
         foreach (var file in entity.Files)
@@ -197,7 +197,7 @@ public sealed class RenamerPlanner
     private async Task<RenamerPlanItem> PlanFileAsync(
         EntityPlanContext context, RenamerFile file, HashSet<string> claimedTargets, CancellationToken ct)
     {
-        var (entity, options, route, destination, derivedTitle) = context;
+        var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
 
         // The performer records and tag pairs ride alongside the name side-input so the engine can
@@ -335,23 +335,10 @@ public sealed class RenamerPlanner
         bool suffixed = attempt > 0;
         bool sanitized = TemplateEngine.WouldSanitizeFilename(tokens, multi, options, entity.Performers, entity.TagRefs);
 
-        // The resolved root is the library path the destination was measured from; null when the item
-        // does not move and so is anchored on nothing.
-        string? resolvedRoot = isMove ? NormalizeSlash(libraryRoot!) : null;
-
-        // TargetVolume feeds the free-space sum and the cross-drive preview flag, so it is derived only
-        // where a cross-volume move is possible: a chosen root can be a library path on another drive.
-        // An item measured from its own library path stays on the volume it is already on, and reporting
-        // one would put same-volume bytes into a cross-drive total. It comes from the library anchor;
-        // confined.TargetFolderPath is resolved against the synthetic confinement anchor and would yield
-        // a fictitious volume.
-        string targetVolume = chosenRoot ? Path.GetPathRoot(ToNative(relTargetFolder)) ?? "" : "";
-
         return new RenamerPlanItem(
             file.FileId, oldFullPath, newFullPath,
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
-            candidate, relTargetFolder, null, suffixed, sanitized,
-            resolvedRoot, route.MatchedRule, targetVolume, derivedTitle,
+            candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
             rendered.Filename + rendered.Ext);
     }
 
@@ -404,8 +391,7 @@ public sealed class RenamerPlanner
     // The entity-level values every file of one entity plans against. Options carries the resolved
     // destination's folder template.
     private readonly record struct EntityPlanContext(
-        RenamerEntity Entity, RenamerOptions Options, RouteResult Route, Destination Destination,
-        string? DerivedTitle);
+        RenamerEntity Entity, RenamerOptions Options, Destination Destination, string? DerivedTitle);
 
     // A skip item keeps the file at its current path.
     private static RenamerPlanItem SkipItem(RenamerFile file, RenamerStatus status, string reason)

@@ -113,8 +113,7 @@ public sealed class GatingTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(unorgRoot.Replace('\\', '/'), item.ResolvedDestinationRoot);
-        Assert.Equal("Unorganized", item.MatchedRule);
+        Assert.Equal(unorgRoot.Replace('\\', '/') + "/Sorted/My Film.mkv", item.NewFullPath);
     }
 
     [Fact]

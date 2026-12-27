@@ -6,9 +6,8 @@ namespace Renamer.Tests.Planner;
 public sealed class BatchPreviewTests
 {
     private static RenamerPlanItem Item(
-        int fileId, string oldPath, string newPath, RenamerStatus status, string targetVolume) =>
-        new(fileId, oldPath, newPath, status, NewBasename: "x", TargetFolderPath: "x",
-            TargetVolume: targetVolume);
+        int fileId, string oldPath, string newPath, RenamerStatus status) =>
+        new(fileId, oldPath, newPath, status, NewBasename: "x", TargetFolderPath: "x");
 
     [Fact]
     public void Empty_YieldsNoPairs_AndLightConfirm()
@@ -24,9 +23,9 @@ public sealed class BatchPreviewTests
     {
         var items = new[]
         {
-            Item(1, OnVol("C", "a.mkv"), OnVol("C", "a.mkv"), RenamerStatus.NoOp, ""),
-            Item(2, OnVol("C", "b.mkv"), OnVol("D", "b.mkv"), RenamerStatus.SkipGated, RootOf("D")),
-            Item(3, OnVol("C", "c.mkv"), OnVol("D", "c.mkv"), RenamerStatus.SkipCollision, RootOf("D")),
+            Item(1, OnVol("C", "a.mkv"), OnVol("C", "a.mkv"), RenamerStatus.NoOp),
+            Item(2, OnVol("C", "b.mkv"), OnVol("D", "b.mkv"), RenamerStatus.SkipGated),
+            Item(3, OnVol("C", "c.mkv"), OnVol("D", "c.mkv"), RenamerStatus.SkipCollision),
         };
 
         var summary = BatchPreview.Summarize(items, new Dictionary<int, long>(), Budget, Mounts);
@@ -40,9 +39,9 @@ public sealed class BatchPreviewTests
     {
         var items = new[]
         {
-            Item(1, OnVol("C", "a.mkv"), OnVol("C", "an.mkv"), RenamerStatus.Rename, RootOf("C")),
-            Item(2, OnVol("C", "b.mkv"), OnVol("C", "bn.mkv"), RenamerStatus.Rename, RootOf("C")),
-            Item(3, OnVol("C", "c.mkv"), OnVol("C", "cn.mkv"), RenamerStatus.Move, RootOf("C")),
+            Item(1, OnVol("C", "a.mkv"), OnVol("C", "an.mkv"), RenamerStatus.Rename),
+            Item(2, OnVol("C", "b.mkv"), OnVol("C", "bn.mkv"), RenamerStatus.Rename),
+            Item(3, OnVol("C", "c.mkv"), OnVol("C", "cn.mkv"), RenamerStatus.Move),
         };
         var sizes = new Dictionary<int, long> { [1] = 5L << 30, [2] = 5L << 30, [3] = 5L << 30 };
 
@@ -58,9 +57,9 @@ public sealed class BatchPreviewTests
     {
         var items = new[]
         {
-            Item(1, OnVol("C", "a.mkv"), OnVol("D", "a.mkv"), RenamerStatus.Move, RootOf("D")),
-            Item(2, OnVol("C", "b.mkv"), OnVol("D", "b.mkv"), RenamerStatus.Move, RootOf("D")),
-            Item(3, OnVol("C", "c.mkv"), OnVol("E", "c.mkv"), RenamerStatus.Move, RootOf("E")),
+            Item(1, OnVol("C", "a.mkv"), OnVol("D", "a.mkv"), RenamerStatus.Move),
+            Item(2, OnVol("C", "b.mkv"), OnVol("D", "b.mkv"), RenamerStatus.Move),
+            Item(3, OnVol("C", "c.mkv"), OnVol("E", "c.mkv"), RenamerStatus.Move),
         };
         var sizes = new Dictionary<int, long> { [1] = 1L << 30, [2] = 2L << 30, [3] = 4L << 30 };
 
@@ -80,8 +79,8 @@ public sealed class BatchPreviewTests
     {
         var items = new[]
         {
-            Item(1, OnVol("C", "stay.mkv"), OnVol("C", "stayn.mkv"), RenamerStatus.Rename, RootOf("C")),
-            Item(2, OnVol("C", "go.mkv"), OnVol("D", "go.mkv"), RenamerStatus.Move, RootOf("D")),
+            Item(1, OnVol("C", "stay.mkv"), OnVol("C", "stayn.mkv"), RenamerStatus.Rename),
+            Item(2, OnVol("C", "go.mkv"), OnVol("D", "go.mkv"), RenamerStatus.Move),
         };
         var sizes = new Dictionary<int, long> { [1] = 9L << 30, [2] = 1L << 30 };
 
@@ -103,7 +102,7 @@ public sealed class BatchPreviewTests
             {
                 var dest = destVolumes[(i - 1) % destVolumes.Length];
                 return Item(
-                    i, OnVol("C", $"f{i}.mkv"), OnVol(dest, $"f{i}.mkv"), RenamerStatus.Move, RootOf(dest));
+                    i, OnVol("C", $"f{i}.mkv"), OnVol(dest, $"f{i}.mkv"), RenamerStatus.Move);
             })
             .ToArray();
         var sizes = items.ToDictionary(i => i.FileId, _ => bytesPerItem);
@@ -140,10 +139,10 @@ public sealed class BatchPreviewTests
 
         var fits = Item(
             1, OnVol("C", "a.mkv"), OnVol("D", NameForPathLength(longestThatFits)),
-            RenamerStatus.Move, RootOf("D"));
+            RenamerStatus.Move);
         var overflows = Item(
             2, OnVol("C", "b.mkv"), OnVol("D", NameForPathLength(longestThatFits + 1)),
-            RenamerStatus.Move, RootOf("D"));
+            RenamerStatus.Move);
 
         // The lengths the two cases claim to have, so a slip in the path arithmetic fails here rather than
         // silently moving both items to the same side of the boundary.
@@ -167,9 +166,9 @@ public sealed class BatchPreviewTests
         string overLength = NameForPathLength(Budget - PathOps.InFlightSuffixLength + 1);
 
         var sameVolume = Item(
-            1, OnVol("C", "a.mkv"), OnVol("C", overLength), RenamerStatus.Rename, RootOf("C"));
+            1, OnVol("C", "a.mkv"), OnVol("C", overLength), RenamerStatus.Rename);
         var crossVolume = Item(
-            2, OnVol("C", "b.mkv"), OnVol("D", overLength), RenamerStatus.Move, RootOf("D"));
+            2, OnVol("C", "b.mkv"), OnVol("D", overLength), RenamerStatus.Move);
 
         // The two destinations are the same length, so the only difference between them is the volume.
         Assert.Equal(crossVolume.NewFullPath.Length, sameVolume.NewFullPath.Length);
@@ -192,8 +191,7 @@ public sealed class BatchPreviewTests
             1,
             OnVol("C", "a.mkv"),
             OnVol("D", NameForPathLength(Budget - PathOps.InFlightSuffixLength + 1)),
-            RenamerStatus.SkipCollision,
-            RootOf("D"));
+            RenamerStatus.SkipCollision);
 
         Assert.False(BatchPreview.InFlightPathOverflows(skipped, Budget, Mounts));
 

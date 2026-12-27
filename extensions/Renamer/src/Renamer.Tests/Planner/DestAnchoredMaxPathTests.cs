@@ -88,7 +88,7 @@ public sealed class DestAnchoredMaxPathTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(ShortSource), item.ResolvedDestinationRoot);
+        Assert.Equal(Fwd(ShortSource) + "/Sorted", item.TargetFolderPath);
     }
 
     // The planned basename does not move when the in-flight overflow warning is added.

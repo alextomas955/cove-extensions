@@ -197,8 +197,7 @@ public sealed class PreviewEndpointTests
             var item = Assert.Single(response.Items);
 
             Assert.Equal(RenamerStatus.Move, item.Status);
-            Assert.Equal(Fwd(destDir.Root), item.ResolvedDestinationRoot);
-            Assert.Equal("SourcePath:exact", item.MatchedRule);
+            Assert.Equal(Fwd(destDir.Root) + "/Sorted/My Film.mkv", item.NewFullPath);
 
             await AssertFileUnchangedAsync(db, fileId, before);
         }
@@ -259,9 +258,6 @@ public sealed class PreviewEndpointTests
             Assert.Contains("\"items\":", json);
             Assert.Contains("\"summary\":", json);
             Assert.Contains("\"status\":\"move\"", json);
-            Assert.Contains("\"resolvedDestinationRoot\":", json);
-            Assert.Contains("\"matchedRule\":", json);
-            Assert.Contains("\"targetVolume\":", json);
             Assert.Contains("\"confirmLevel\":\"standard\"", json);
             Assert.Contains("\"volumePairs\":", json);
             Assert.Contains("\"from\":", json);

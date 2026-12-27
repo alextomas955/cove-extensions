@@ -92,7 +92,7 @@ public sealed class PerKindOptionsTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(TextRoot), item.ResolvedDestinationRoot);
+        Assert.Equal(Fwd(TextRoot) + "/Manuals", item.TargetFolderPath);
     }
 
     [Fact]
@@ -120,7 +120,6 @@ public sealed class PerKindOptionsTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(TagRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("Tag:manual", item.MatchedRule);
+        Assert.Equal(Fwd(TagRoot) + "/Manuals", item.TargetFolderPath);
     }
 }

@@ -1290,14 +1290,10 @@
           "newFullPath",
           "status",
           "newBasename",
-          "targetFolderPath",
           "reason",
           "suffixed",
           "sanitized",
-          "inFlightPathOverflow",
-          "resolvedDestinationRoot",
-          "matchedRule",
-          "targetVolume"
+          "inFlightPathOverflow"
         ],
         "type": "object",
         "properties": {
@@ -1317,9 +1313,6 @@
           "newBasename": {
             "type": "string"
           },
-          "targetFolderPath": {
-            "type": "string"
-          },
           "reason": {
             "type": [
               "null",
@@ -1334,18 +1327,6 @@
           },
           "inFlightPathOverflow": {
             "type": "boolean"
-          },
-          "resolvedDestinationRoot": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "matchedRule": {
-            "type": "string"
-          },
-          "targetVolume": {
-            "type": "string"
           }
         }
       },

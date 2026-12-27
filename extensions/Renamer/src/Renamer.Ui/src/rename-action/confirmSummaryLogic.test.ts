@@ -12,14 +12,10 @@ const RENAME_ITEM: PreviewItemView = {
   newFullPath: "/lib/Film.mkv",
   status: "rename",
   newBasename: "Film.mkv",
-  targetFolderPath: "/lib",
   reason: null,
   suffixed: false,
   sanitized: false,
   inFlightPathOverflow: false,
-  resolvedDestinationRoot: null,
-  matchedRule: "InPlace",
-  targetVolume: "/",
 };
 
 function summary(overrides: Partial<PreviewSummary> = {}): PreviewSummary {

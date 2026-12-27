@@ -7,8 +7,7 @@ namespace Renamer.Contracts;
 /// <remarks>
 /// The property names are the wire contract the UI reads, serialized camelCase, and <see cref="From"/>
 /// is the only mapping from the domain item. Paths are forward-slash, <c>NewFullPath</c> repeats the
-/// old path for a no-op or skip, <c>Reason</c> is null for a plain rename or move, and
-/// <c>ResolvedDestinationRoot</c> is null for a source-confined or in-place item.
+/// old path for a no-op or skip, and <c>Reason</c> is null for a plain rename or move.
 /// <c>InFlightPathOverflow</c> says the item crosses volumes and its in-flight copy would overrun the
 /// path budget, so the move cannot complete even though the planned path fits.
 /// </remarks>
@@ -18,14 +17,10 @@ public sealed record PreviewItemView(
     string NewFullPath,
     RenamerStatus Status,
     string NewBasename,
-    string TargetFolderPath,
     string? Reason,
     bool Suffixed,
     bool Sanitized,
-    bool InFlightPathOverflow,
-    string? ResolvedDestinationRoot,
-    string MatchedRule,
-    string TargetVolume)
+    bool InFlightPathOverflow)
 {
     /// <summary>Projects a planned item onto its wire shape.</summary>
     /// <remarks>
@@ -40,14 +35,10 @@ public sealed record PreviewItemView(
         item.NewFullPath,
         item.Status,
         item.NewBasename,
-        item.TargetFolderPath,
         item.Reason,
         item.Suffixed,
         item.Sanitized,
-        inFlightPathOverflow,
-        item.ResolvedDestinationRoot,
-        item.MatchedRule,
-        item.TargetVolume);
+        inFlightPathOverflow);
 }
 
 /// <summary>The <c>/preview</c> response body: the per-item plan and the whole-batch blast radius.</summary>

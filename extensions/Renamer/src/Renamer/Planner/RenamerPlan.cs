@@ -90,9 +90,8 @@ public enum RenamerStatus
 // perform the move. Paths are forward-slash. NewFullPath is the old path for a no-op or a skip, and
 // Reason is null for a plain rename or move.
 //
-// Suffixed and Sanitized are UI badge signals, ResolvedDestinationRoot, MatchedRule and TargetVolume
-// carry the routing facts, and DerivedTitle is the filename-derived title the executor records on the
-// entity in the same save as the rename. All of them are set only on a final acting item, because a
+// Suffixed and Sanitized are UI badge signals, and DerivedTitle is the filename-derived title the
+// executor records on the entity in the same save as the rename. All of them are set only on a final acting item, because a
 // plan that changes nothing must write nothing. DerivedTitle is also null when the item keeps a stored
 // title or the fallback is off; see MetadataProjector.DerivedTitle. UnnumberedBasename is the
 // name before any number, so that an executor that needs another number does not add it to the first.
@@ -106,9 +105,6 @@ public sealed record RenamerPlanItem(
     string? Reason = null,
     bool Suffixed = false,
     bool Sanitized = false,
-    string? ResolvedDestinationRoot = null,
-    string MatchedRule = "",
-    string TargetVolume = "",
     string? DerivedTitle = null,
     string? UnnumberedBasename = null);
 

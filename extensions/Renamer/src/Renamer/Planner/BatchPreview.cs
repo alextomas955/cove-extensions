@@ -31,8 +31,8 @@ public sealed record PreviewSummary(
     int InFlightPathOverflowCount);
 
 // Pure whole-batch blast-radius aggregate over a planned item set - the preview's counterpart to
-// FreeSpaceGuard's disk-space decision. Touches no disk and no DB: it reads the plan items' paths,
-// status and target volume plus an injected FileId-to-size map, because bytes live on the loaded
+// FreeSpaceGuard's disk-space decision. Touches no disk and no DB: it reads the plan items' paths
+// and status plus an injected FileId-to-size map, because bytes live on the loaded
 // entity's RenamerFile.SizeBytes and not on the plan item.
 //
 // The same/cross split and the volume grouping read VolumeClassifier, the same source of truth
