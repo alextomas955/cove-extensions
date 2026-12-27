@@ -33,7 +33,7 @@ internal sealed record LinkRun
     // Names in the folders Cove keeps links in that Cove did not put there. They are left alone.
     internal int NamesNotComposedHere { get; init; }
 
-    // Links whose file left the library, taken back.
+    // Links taken back: their file left the library, or is linked under another library path now.
     internal int LinksRemoved { get; init; }
 
     // Links whose file changed too recently to decide about.

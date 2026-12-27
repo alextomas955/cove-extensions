@@ -312,7 +312,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | not confirmed by Whisparr     | Changes for which Whisparr gave no clear answer. It can have made them.                                                                   |
 | skipped                       | Cove sent nothing. For example, there is no usable ID, Whisparr does not have the scene or does not monitor it, or the scene is excluded. |
 | not imported                  | Files Whisparr did not take.                                                                                                              |
-| links removed                 | Hard links a library sync removed, because you deleted the file or moved it to another drive.                                             |
+| links removed                 | Hard links Cove removed, because you deleted the file, or moved it to another drive or library path.                                      |
 | waiting for a later job       | Hard links of deleted files that changed in the last hour. A later library sync removes them.                                             |
 | performers listed in Whisparr | Performers Cove made visible in Whisparr. See [Performers shown in Whisparr](#performers-shown-in-whisparr).                              |
 

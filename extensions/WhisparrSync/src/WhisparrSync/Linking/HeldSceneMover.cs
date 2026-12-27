@@ -1,3 +1,4 @@
+using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
@@ -37,7 +38,7 @@ internal sealed record TreeRelocation(RelocationAct Act, WhisparrAnswer<Register
 /// <remarks>
 /// Sent only once the folder and its links exist. Whisparr rewrites its records of the files to the new
 /// folder without a look at it, so a move sent earlier leaves it with files at paths where nothing is.
-/// The links left in the old folder are taken back at the end of a library sync.
+/// A link left in the old folder is taken back after the move, by <see cref="TreeSweepStep"/>.
 /// </remarks>
 internal static class HeldSceneMover
 {

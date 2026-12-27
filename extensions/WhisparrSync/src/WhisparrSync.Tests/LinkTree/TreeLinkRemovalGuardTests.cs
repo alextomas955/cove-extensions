@@ -102,6 +102,25 @@ public sealed class TreeLinkRemovalGuardTests
         Assert.Equal(TreeNameKept.WaitingToSettle, verdict);
     }
 
+    [Theory]
+    [InlineData(3, true, true)]
+    [InlineData(2, true, false)]
+    [InlineData(3, false, false)]
+    public void ASecondLinkIsLeftBehindOnlyBesideTheLinkInUseAndTheNameInTheLibrary(
+        int names, bool linkedNow, bool leftBehind)
+        => Assert.Equal(leftBehind, IsLeftBehind(ComposedName, names, linkedNow));
+
+    [Theory]
+    [InlineData("/data/.wsync/tt1234567/Studio.Name.-.2025-01-01.-.Scene.XXX.1080p.WEBDL.mp4")]
+    [InlineData("/data/.wsync/tt7654321/72-85087.mp4")]
+    [InlineData("/data/Blue Harbor/72-85087.mp4")]
+    public void AnotherNameOfThatFileIsNotOneLeftBehind(string path)
+        => Assert.False(IsLeftBehind(path, names: 3, linkedNow: true));
+
+    private static bool IsLeftBehind(string path, int names, bool linkedNow)
+        => TreeLinkRemovalGuard.IsLeftBehind(
+            EntityFolder, path, Read(names), linkedNow ? new HashSet<FileIdentity> { Identity } : []);
+
     private static string EntityFolder
         => TreePathGuard.EntityFolderIn(
             TreePathGuard.TreeRootUnder(CoveRoot)!, RemoteId)!;

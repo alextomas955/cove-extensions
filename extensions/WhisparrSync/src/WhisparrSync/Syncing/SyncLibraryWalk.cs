@@ -180,7 +180,7 @@ internal sealed class SyncLibraryWalk(
 
         if (answered.Registration is SceneRegistration.AlreadyHeld)
         {
-            answered = await MovedAsync(pass.Whisparr, remoteId, answered, addressed, ct).ConfigureAwait(false);
+            answered = await MovedAsync(pass, remoteId, answered, addressed, ct).ConfigureAwait(false);
         }
 
         // An entry that did not move can still be at another folder, so it gets no file from this one.
@@ -197,13 +197,14 @@ internal sealed class SyncLibraryWalk(
     // Where the add's own refusal said that Whisparr has the scene, one read answers the folder it is
     // recorded at. A move that did not happen is a failure of the scene: Whisparr has it where none of its
     // files are, until a later sync moves it.
-    private static async Task<SyncRegistration> MovedAsync(
-        WhisparrTarget target,
+    private async Task<SyncRegistration> MovedAsync(
+        LinkPass pass,
         string remoteId,
         SyncRegistration answered,
         AddressedTree addressed,
         CancellationToken ct)
     {
+        var target = pass.Whisparr;
         var held = answered.Held ?? target.Counted(
             await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false)).Value;
         if (held is null)
@@ -212,6 +213,14 @@ internal sealed class SyncLibraryWalk(
         }
 
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
+        if (relocated.Act is RelocationAct.Moved or RelocationAct.AlreadyThere)
+        {
+            pass.Tally.Add(new LinkRun
+            {
+                LinksRemoved = sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots),
+            });
+        }
+
         return relocated.Act switch
         {
             RelocationAct.Moved => answered with

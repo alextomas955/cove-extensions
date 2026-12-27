@@ -51,6 +51,75 @@ public sealed class RegistrationFollowsItsFilesTests
             said);
     }
 
+    // Two library folders on one drive. The moved file keeps its link in the first and gets one in the
+    // second. Each of the two links would keep the other, and the space of the file, after its delete.
+    [Fact]
+    public async Task ASceneWhoseFileMovedOnOneDriveKeepsOneLinkAndItsFileCanBeDeleted()
+    {
+        await using var host = await SyncedAsync();
+        var file = await MoveTheFileOnItsDriveAsync(host);
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Empty(LinksIn(host, 0));
+        Assert.True(WhisparrSyncHost.IsOneFile(file, Assert.Single(LinksIn(host, 1))));
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", said, StringComparison.Ordinal);
+
+        File.Delete(file);
+        await host.Library.ForgetFileAsync(file);
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(LinksIn(host, 1));
+    }
+
+    // Whisparr still records the scene's file at the link in the first folder.
+    [Fact]
+    public async Task TheLinkInTheOldFolderIsKeptUntilWhisparrTookTheMove()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileOnItsDriveAsync(host);
+        var refuses = true;
+        host.Whisparr.Answering = sent => refuses && sent.Method == HttpMethod.Put
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        await host.SyncLibraryAsync();
+
+        Assert.Single(LinksIn(host, 0));
+
+        refuses = false;
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(LinksIn(host, 0));
+    }
+
+    [Fact]
+    public async Task ALinkAnEarlierSyncLeftInTheOldFolderIsTakenBack()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host, 0));
+        await MoveTheFileOnItsDriveAsync(host);
+        await host.SyncLibraryAsync();
+        WhisparrSyncHost.LinkAgain(Assert.Single(LinksIn(host, 1)), old);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
+    }
+
+    // The folder of the scene under the second spelling is the one its links are in.
+    [Fact]
+    public async Task ALibraryFolderCoveHasTwiceKeepsItsLinks()
+    {
+        await using var host = await SyncedAsync();
+        host.NameTwice(host.LibraryFolder);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Single(LinksIn(host, 0));
+    }
+
     // Whisparr made a folder of its own for the scene before Cove added anything.
     [Fact]
     public async Task ASceneInAnotherFolderOfTheSameRootFolderIsMovedAndIsNotSaidToChangeRootFolder()
@@ -241,6 +310,18 @@ public sealed class RegistrationFollowsItsFilesTests
 
         File.Delete(host.LibraryFolder + "/owned/scene.mp4");
         return await host.AddFileAsync(host.Configuration.CovePaths[1].Path + "/owned/scene.mp4", videoId: 1);
+    }
+
+    // To the second library folder, as a move on one drive does: the file stays the one it was.
+    private static async Task<string> MoveTheFileOnItsDriveAsync(WhisparrSyncHost host)
+    {
+        var from = host.LibraryFolder + "/owned/scene.mp4";
+        var to = host.Configuration.CovePaths[1].Path + "/owned/scene.mp4";
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Move(from, to);
+        await host.Library.ForgetFileAsync(from);
+        await host.Library.FileAsync(to, videoId: 1, new FileInfo(to).Length);
+        return to;
     }
 
     private static void ForgetTheFile(WhisparrSyncHost host)

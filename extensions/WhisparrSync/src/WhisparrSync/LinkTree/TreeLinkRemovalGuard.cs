@@ -8,7 +8,7 @@ internal enum TreeNameKept
     /// <summary>This extension did not compose the name, so the file is somebody else's.</summary>
     NotComposedHere,
 
-    /// <summary>The file still answers to another name, so the library has not let go of it.</summary>
+    /// <summary>The file still answers to another name, so removing this one would free nothing.</summary>
     StillNamedElsewhere,
 
     /// <summary>The file was written more recently than the settle window.</summary>
@@ -94,8 +94,8 @@ internal static class TreeLinkRemovalGuard
             return TreeNameKept.NotComposedHere;
         }
 
-        // More than one name is the library's own name still there, which is what a rename on
-        // either side and a move within one drive both leave behind.
+        // Another name is the library's own, which a rename on either side and a move within one drive
+        // both leave behind, or a link in another folder. IsLeftBehind decides about the second.
         if (file.Names > 1)
         {
             return TreeNameKept.StillNamedElsewhere;
@@ -104,6 +104,28 @@ internal static class TreeLinkRemovalGuard
         return now - file.Changed < SettleWindow
             ? TreeNameKept.WaitingToSettle
             : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="namePath"/> in <paramref name="oldFolder"/>, a folder the scene is no longer
+    /// linked in, is a second link to a file that has one where the scene is linked now.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="linkedNow"/> is the files with a link in the folder the scene is linked in now.
+    /// Three names are that link, this one and the library's own. With two, both paths can lead to one
+    /// folder, and the name would be the link itself.
+    /// </remarks>
+    /// <exception cref="ArgumentException">Either path argument is blank.</exception>
+    internal static bool IsLeftBehind(
+        string oldFolder, string namePath, ProbedLink? read, IReadOnlySet<FileIdentity> linkedNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldFolder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(namePath);
+
+        return NameDirectlyIn(oldFolder, namePath) is { } name
+            && read is { Names: > 2 } file
+            && TreePathGuard.IsComposedName(name, file.Identity)
+            && linkedNow.Contains(file.Identity);
     }
 
     // The scene's folder itself, the tree root above it, another scene's folder and anything nested

@@ -29,6 +29,29 @@ public sealed class SceneLinkRouteTests
         Assert.DoesNotContain(host.Whisparr.Scenes, other => other != scene && other["hasFile"]!.GetValue<bool>());
     }
 
+    // Both library folders are on one drive, so the file is still the one the first link names.
+    [Fact]
+    public async Task AFileThatMovedToAnotherLibraryFolderIsLinkedThereAlone()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var other = host.AddLibraryFolder("/data2");
+        host.Whisparr.HoldsRootFolder("/data2");
+        await host.AddFileAsync(other + "/other/film.mp4");
+        await PressAndRunAsync(host);
+        var library = host.LibraryFolder;
+        Assert.Single(WhisparrSyncHost.LinksIn(library));
+        File.Move(library + "/owned/scene.mp4", other + "/scene.mp4");
+        await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
+        await host.Library.FileAsync(other + "/scene.mp4", videoId: 1, size: 1);
+
+        await PressAsync(host);
+        var ran = await host.RunJobsAsync();
+
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", Assert.Single(ran.Summaries), StringComparison.Ordinal);
+        Assert.Empty(WhisparrSyncHost.LinksIn(library));
+        Assert.True(WhisparrSyncHost.IsOneFile(other + "/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(other))));
+    }
+
     // Windows takes a library path in any case. The files keep the case they were found in.
     [Fact]
     public async Task AFileIsLinkedWhereTheLibraryPathIsInAnotherCase()
