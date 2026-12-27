@@ -480,8 +480,8 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([Two], ScenesRead(host));
     }
 
-    // The second save arrives after the first has found no job and before the first one's job is listed. It
-    // ends there where nothing holds it back, and waits for the lock where something does.
+    // The second save arrives after the first has found no job and before the first one's job is listed.
+    // The first waits until the second has ended, for one second at most.
     [Fact]
     public async Task TwoSavesAtOnceStartOneJob()
     {
@@ -493,10 +493,8 @@ public sealed class AddedFilesLinkTests
         Task? other = null;
         host.Jobs.OnEnqueue = () =>
         {
-            var waiting = Monitor.LockContentionCount;
             other = Task.Run(() => SaveAsync(host, second), Ct);
-            SpinWait.SpinUntil(
-                () => other.IsCompleted || Monitor.LockContentionCount > waiting, TimeSpan.FromSeconds(10));
+            SpinWait.SpinUntil(() => other.IsCompleted, TimeSpan.FromSeconds(1));
         };
 
         await SaveAsync(host, first);

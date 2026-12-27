@@ -37,7 +37,7 @@ public sealed class SyncLibraryRouteTests
     }
 
     // The second press arrives after the first has found no run and before the first one's job is listed.
-    // It ends there where nothing holds it back, and waits for the lock where something does.
+    // The first waits until the second has ended, for one second at most.
     [Fact]
     public async Task TwoPressesAtOnceStartOneRun()
     {
@@ -45,10 +45,8 @@ public sealed class SyncLibraryRouteTests
         Task<SyncEnqueued>? second = null;
         host.Jobs.OnEnqueue = () =>
         {
-            var waiting = Monitor.LockContentionCount;
             second = Task.Run(() => PressAsync(host), Ct);
-            SpinWait.SpinUntil(
-                () => second.IsCompleted || Monitor.LockContentionCount > waiting, TimeSpan.FromSeconds(10));
+            SpinWait.SpinUntil(() => second.IsCompleted, TimeSpan.FromSeconds(1));
         };
 
         await PressAsync(host);
