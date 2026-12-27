@@ -1,26 +1,7 @@
-import { describeRenderedPage, remainingVisitBudgetMs } from "@cove-extensions/e2e";
+import { visit } from "@cove-extensions/e2e/visit";
 
 // Page Object for a video's detail page and its "Edit" tab, which is how a user changes an item's
 // metadata through the UI.
-
-// The budget for the whole visit, however many navigations it takes. One clock rather than a fresh
-// one per navigation, so that this file's own error arrives before the per-test timeout, which
-// names none of the causes below.
-//
-// The harness gates on the host answering /health, which is an API fact. The first browser
-// navigation against a fresh container still pays the app's cold start, and on an isolated harness
-// that is this page, so a budget sized for a warm app spends the whole of it on that cold start and
-// then reports the page as unreachable.
-const PAGE_VISIT_BUDGET_MS = 120_000;
-
-// How many times the host may answer with a recoverable signal before the page is called
-// unreachable. A signal earns another navigation; the bound is there because the host can keep
-// giving the same answer, and an unbounded retry turns a permanent failure into a hung test.
-const MAX_RECOVERIES = 3;
-
-// The host imports its route chunks lazily. A failed fetch leaves it painting this sentence on the
-// correct route, where no locator will ever resolve. A fresh navigation refetches.
-const CHUNK_FAILURE_TEXT = /Failed to fetch dynamically imported module/;
 export class VideoDetailPage {
   constructor(page, baseUrl) {
     this.page = page;
@@ -32,60 +13,15 @@ export class VideoDetailPage {
   }
 
   async goto(videoId) {
-    this.itemUrl = `${this.baseUrl}/video/${videoId}`;
-    await this.page.goto(this.itemUrl);
-    await this.waitForTabs();
-  }
-
-  /**
-   * Waits for the detail page's tabs, re-navigating on a failed chunk fetch. Everything else - an
-   * app still starting, a route still resolving - is answered by the tab appearing, so the budget
-   * is what bounds the wait for those.
-   *
-   * `/video/{id}` is one of the host's own routes, so the host has nothing to resolve it away to
-   * and the route-discard signal the settings panel watches for cannot arise here.
-   */
-  async waitForTabs() {
-    const budgetMs = remainingVisitBudgetMs(PAGE_VISIT_BUDGET_MS);
-    const deadline = Date.now() + budgetMs;
-    let chunkFailures = 0;
-    let recoveries = 0;
-    for (;;) {
-      // A non-positive Playwright timeout means "never time out", so the budget is checked before it
-      // is handed over rather than after.
-      const remainingMs = deadline - Date.now();
-      const outcome =
-        remainingMs <= 0
-          ? "expired"
-          : await Promise.race([
-              this.editTab
-                .waitFor({ state: "visible", timeout: remainingMs })
-                .then(() => "ready")
-                .catch(() => "expired"),
-              this.page
-                .getByText(CHUNK_FAILURE_TEXT)
-                .waitFor({ state: "visible", timeout: remainingMs })
-                .then(() => "chunkFailed")
-                .catch(() => "expired"),
-            ]);
-      if (outcome === "ready") return;
-      if (outcome === "chunkFailed") chunkFailures += 1;
-      if (outcome !== "expired") recoveries += 1;
-      if (outcome === "expired" || recoveries > MAX_RECOVERIES) {
-        throw new Error(
-          `The video detail page never showed its Edit tab at ${this.itemUrl}, giving up after ` +
-            `${recoveries} recovered navigation(s) and a ${budgetMs}ms budget for the visit. ` +
-            `The page is now at ${this.page.url()}. It failed to fetch its own route chunk ` +
-            `${chunkFailures} time(s) on the way. ` +
-            `The page's own headings read: ${await describeRenderedPage(this.page)}.`,
-        );
-      }
-      await this.page.goto(this.itemUrl);
-    }
+    await visit(
+      this.page,
+      `${this.baseUrl}/video/${videoId}`,
+      this.editTab,
+      "The video detail page",
+    );
   }
 
   async openEditTab() {
-    await this.waitForTabs();
     await this.editTab.click();
     await this.titleInput.waitFor({ state: "visible", timeout: 10_000 });
   }

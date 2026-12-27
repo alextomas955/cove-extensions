@@ -4,10 +4,9 @@
 import { test, expect, seedVideo } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 
-// More presses than the dialog has controls, so the run must cross the end of the panel and wrap.
-// Naming the panel's own focusable set here would be a copy of the trap's query, which would keep
-// passing against a different set once the trap's changed.
-const TABS_PAST_THE_END = 12;
+// The dry run lists every video on the shared Cove, and each row takes a Tab stop, so the length of one
+// round is not known. This only stops a round that never closes.
+const MAX_TAB_PRESSES = 200;
 
 test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus to the opener", async ({
   page,
@@ -31,14 +30,26 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
 
   await expect(settings.dryRunDialog).toHaveAttribute("aria-modal", "true");
 
+  const dialogHoldsFocus = () =>
+    settings.dryRunDialog.evaluate((dialog) => dialog.contains(document.activeElement));
+  const renameButtonHasFocus = () =>
+    settings.dryRunRenameButton.evaluate((button) => button === document.activeElement);
+  expect(await dialogHoldsFocus(), "the dialog did not take focus when it opened").toBe(true);
+
+  // A round starts at the rename button because it stays in the page. The rows come and go while focus
+  // scrolls the table.
+  await settings.dryRunRenameButton.focus();
   for (const key of ["Tab", "Shift+Tab"]) {
-    for (let press = 0; press < TABS_PAST_THE_END; press++) {
+    let presses = 0;
+    let returned = false;
+    while (!returned && presses < MAX_TAB_PRESSES) {
       await page.keyboard.press(key);
-      await expect(
-        settings.dryRunDialog.locator(":focus"),
-        `focus left the dialog on ${key} press ${String(press + 1)}`,
-      ).toHaveCount(1);
+      presses++;
+      expect(await dialogHoldsFocus(), `focus left the dialog on ${key}`).toBe(true);
+      returned = await renameButtonHasFocus();
     }
+    expect(returned, `${key} did not bring focus round to the rename button`).toBe(true);
+    expect(presses, `${key} did not move focus`).toBeGreaterThan(1);
   }
 
   await page.keyboard.press("Escape");

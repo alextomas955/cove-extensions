@@ -1,6 +1,7 @@
 // Steps on Cove's own pages, and the locators of what this extension draws there.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { visit as visitUrl } from "@cove-extensions/e2e/visit";
 
 import {
   SCOPE_FUTURE_SCENES,
@@ -17,42 +18,18 @@ import {
 import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "./contract.mjs";
 
-const PAGE_BUDGET_MS = 30_000;
-const PAGE_ATTEMPTS = 3;
-
 /**
- * Opens `path`, re-navigating while nothing the caller named has rendered.
+ * Opens `path` on the Cove at `baseUrl`, and waits until `present` is visible.
  *
- * The host paints its own error boundary in place of a page whose lazily-imported chunk failed to
- * fetch, on the correct URL and indefinitely. Only a fresh navigation recovers it.
- *
- * @param {object} present - a locator for something the loaded page must draw
- * @param {string} label - what the caller was opening, named in the failure
+ * @param {import("@cove-extensions/e2e").Page} page
+ * @param {string} baseUrl
+ * @param {string} path
+ * @param {import("@cove-extensions/e2e").Locator} present - something only the loaded page draws
+ * @param {string} label - what the caller opens, named in the failure
+ * @param {{ budgetMs?: number }} [options]
  */
-export async function visit(
-  page,
-  baseUrl,
-  path,
-  present,
-  label,
-  { budgetMs = PAGE_BUDGET_MS } = {},
-) {
-  let lastFailure = null;
-  for (let attempt = 1; attempt <= PAGE_ATTEMPTS; attempt++) {
-    await page.goto(`${baseUrl}${path}`);
-    const rendered = await present
-      .waitFor({ state: "visible", timeout: budgetMs })
-      .then(() => true)
-      .catch((error_) => {
-        lastFailure = error_;
-        return false;
-      });
-    if (rendered) return;
-  }
-  throw new Error(
-    `${label}: nothing rendered at ${baseUrl}${path} across ${String(PAGE_ATTEMPTS)} navigations of ${String(budgetMs)}ms each; the page is now at ${page.url()}. The last attempt failed with: ${String(lastFailure?.message ?? lastFailure)}`,
-  );
-}
+export const visit = (page, baseUrl, path, present, label, options) =>
+  visitUrl(page, `${baseUrl}${path}`, present, label, options);
 
 /**
  * The control that shows or hides the status on a library page. A reason follows its name when there is

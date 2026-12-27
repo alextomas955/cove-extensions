@@ -57,6 +57,9 @@ export default defineConfig({
   // behind one. The retry still runs, so the report distinguishes flaky from broken.
   failOnFlakyTests: true,
   timeout: 180_000,
+  // Kept below the e2e job's timeout-minutes in ci.yml, with room for the job's other steps. Playwright
+  // then stops a hung run itself and writes the report, which a cancelled job would lose.
+  globalTimeout: process.env.CI ? 38 * 60_000 : 0,
 
   // Playwright's own default here is 5s, which is shorter than a cold container takes to fetch and
   // render one of the host's lazily-imported route chunks: an assertion following a navigation to a

@@ -14,6 +14,7 @@ import {
   configureMetadataServers,
   startProviderStub,
   STASHDB_STUB_SERVER,
+  WHISPARR_METADATA_URL,
 } from "./provider-stub.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
@@ -189,7 +190,8 @@ const connectedTest = base.extend({
   // The path the instance mounts the library's own volume at, where it is not Cove's.
   instanceMount: [null, { option: true }],
 
-  // Stands in for the metadata service. Off, Cove declares no metadata server.
+  // Stands in for the metadata service, for Cove and for Whisparr. Off, Cove declares no metadata
+  // server and Whisparr refuses every add.
   stashdbStub: [false, { option: true }],
 
   // Off, the fixture seeds no sample file, registers no webhook and takes no setup reading. A spec
@@ -245,6 +247,7 @@ const connectedTest = base.extend({
 
       const whisparr = await startWhisparr({
         network,
+        metadataUrl: stashdbStub ? WHISPARR_METADATA_URL : undefined,
         ...mediaFor({ ownedMedia, instanceMount }, isolatedCove),
       });
       cleanup.push("the Whisparr instance", () => whisparr.stop());

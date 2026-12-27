@@ -156,6 +156,10 @@ test("your extension does the thing", async ({ api, page }) => {
 });
 ```
 
+Open a page of the app with `visit()` from [`lib/visit.mjs`](lib/visit.mjs). It waits for an element that
+only the loaded page draws. It loads the page again only when Cove itself failed to load it, so a page
+that stays blank fails the test.
+
 ### What the `extension` fixture option does
 
 Setting `test.use({ extension: {...} })` at the top of a test file makes every test in that file
@@ -223,6 +227,10 @@ didn't happen in time. Playwright also keeps a trace of every failed attempt
 (`test-results/*/trace.zip`, openable with `npx playwright show-trace <path>`) and a screenshot. In CI,
 a failed attempt keeps its trace even when its retry passes.
 
+A test that uses `page` also fails when the page raises an uncaught error or an extension's component
+crashes, even when every assertion passed. The message is "the page raised an uncaught error or an
+extension crashed", and it holds the browser's own text.
+
 A failing test also reports what the browser saw, which is the difference between a page that was
 slow and one that never painted. Two annotations can appear:
 
@@ -277,6 +285,8 @@ Each file under `lib/` states its own contract. These are the facts that span mo
   image is declared in [`lib/whisparr-images.mjs`](lib/whisparr-images.mjs), pinned by digest because
   v5 publishes no release channel. Catalogue rows and import history are written straight into the
   app's own database by [`lib/whisparr-seed.mjs`](lib/whisparr-seed.mjs).
+  The container cannot reach Whisparr's public services. Pass `metadataUrl` to give it a local
+  metadata server, which an accepted add needs.
 - **Waiting.** A read can lag behind the write that answered `200`. Poll it with `pollUntil()` from
   [`lib/poll.mjs`](lib/poll.mjs) rather than adding a fixed `sleep()`.
 

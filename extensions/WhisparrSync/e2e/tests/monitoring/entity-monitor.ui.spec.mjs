@@ -21,6 +21,19 @@ import { confirmAction, visit } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
+/**
+ * The colours the browser draws the control in, once it has faded to them. A class can be present and
+ * still set no colour, because a later rule in Cove's stylesheet resets it.
+ *
+ * @param {import("@cove-extensions/e2e").Locator} control
+ */
+const drawnColours = (control) =>
+  control.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((fade) => fade.finished));
+    const { borderTopColor, backgroundColor } = getComputedStyle(element);
+    return { border: borderTopColor, fill: backgroundColor };
+  });
+
 test("a press still in flight is not shown on the next studio, and the first studio is read again once it is answered", async ({
   page,
   baseUrl,
@@ -53,6 +66,7 @@ test("a press still in flight is not shown on the next studio, and the first stu
   });
   const waiting = page.getByText(WAITING_FOR_WHISPARR, { exact: true });
   await visit(page, baseUrl, `/studio/${String(first.id)}`, notMonitored, "the first studio");
+  const unmonitoredColours = await drawnColours(notMonitored);
   await notMonitored.click();
   await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
@@ -68,8 +82,17 @@ test("a press still in flight is not shown on the next studio, and the first stu
   await answer;
 
   await page.goBack();
+  // A pointer over the control changes its border colour.
+  await page.mouse.move(0, 0);
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: whisparrMonitoredName("futureScenes"), exact: true }),
-  ).toBeVisible();
+  const monitoredControl = page.getByRole("button", {
+    name: whisparrMonitoredName("futureScenes"),
+    exact: true,
+  });
+  await expect(monitoredControl).toBeVisible();
+  const monitoredColours = await drawnColours(monitoredControl);
+  expect(monitoredColours.border, "Monitored has the border colour of Unmonitored").not.toBe(
+    unmonitoredColours.border,
+  );
+  expect(monitoredColours.fill, "Monitored fills the control").toBe(unmonitoredColours.fill);
 });

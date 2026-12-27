@@ -25,7 +25,11 @@ import {
   visit,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
-import { changeMediaManagement, mediaManagement } from "../../lib/whisparr-instance.mjs";
+import {
+  changeMediaManagement,
+  mediaManagement,
+  sceneResource,
+} from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
@@ -124,9 +128,6 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
 
 const CHOSEN_PROFILE = "Cove E2E chosen profile";
 
-// The sealed instance resolves every add against a metadata service it cannot reach, so none ends in
-// an entry that shows its profile. Cove refuses an add whose chosen profile is gone and names it,
-// which shows that the add took it rather than the instance's first.
 test("a chosen quality profile stays chosen after a reload, and an add takes it", async ({
   page,
   baseUrl,
@@ -139,7 +140,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
     name: CHOSEN_PROFILE,
   });
   expect(created.status, `the instance refused the profile: ${created.text}`).toBe(201);
-  const profileId = String(created.json.id);
+  const profileId = created.json.id;
   const profile = page.getByRole("combobox", { name: QUALITY_PROFILE_TITLE, exact: true });
 
   await test.step("what is saved is there after a reload", async () => {
@@ -153,11 +154,10 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
 
     await visit(page, baseUrl, SETTINGS_PAGE_PATH, profile, "the settings page");
     await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-    await expect(profile).toHaveValue(profileId);
+    await expect(profile).toHaveValue(String(profileId));
   });
 
-  await test.step("an add asks for it", async () => {
-    expect((await instance.delete(`/api/v5/qualityprofile/${profileId}`)).ok).toBe(true);
+  await test.step("Whisparr holds the added scene under it", async () => {
     const absent = await seedScene(api, "Absent");
     const tabs = hostDetailTabs(page);
     await visit(page, baseUrl, `/video/${String(absent.id)}`, tabs, "the video page");
@@ -166,10 +166,10 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
       .getByTestId("media-detail-layout-sidebar")
       .getByRole("button", { name: "Add to Whisparr", exact: true })
       .click();
-    await expect(page.getByText(`${CHOSEN_PROFILE} is no longer in Whisparr.`).first()).toBeVisible(
-      {
+    await expect
+      .poll(async () => (await sceneResource(instance, absent.remoteId))?.qualityProfileId, {
         timeout: CONTROL_BUDGET_MS,
-      },
-    );
+      })
+      .toBe(profileId);
   });
 });

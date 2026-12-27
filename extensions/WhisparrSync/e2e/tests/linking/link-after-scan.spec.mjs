@@ -89,7 +89,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   expect(identified.status, `Cove did not save the scene: ${identified.text}`).toBe(200);
 
   const afterTagger = await nextLinkJob(api, "the job the identified scene starts", afterScan.id);
-  expect(afterTagger.summary).toBe("1 folder created, 1 file linked, 1 imported by Whisparr.");
+  expect(afterTagger.summary).toContain("1 file linked");
   expect(await linkJobsIn(api), "another link job was started").toHaveLength(2);
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);

@@ -6,9 +6,17 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@cove-extensions/e2e";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
-import { fileRowsAfter, searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
-import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
+import { unknownSceneId } from "../../lib/provider-stub.mjs";
+import {
+  fileRowsAfter,
+  sceneResource,
+  searching,
+  untilLoggedAsUnknown,
+  whisparrActivity,
+} from "../../lib/whisparr-instance.mjs";
+import { seedCoveVideo, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const MONITORED = "Monitored";
@@ -48,13 +56,6 @@ async function openSceneTab(page, baseUrl, videoId) {
     timeout: TAB_BUDGET_MS,
   });
   await whisparrTab(page).click();
-}
-
-/** One scene's whole movie resource, or undefined where the instance holds none. */
-async function sceneResource(api, remoteId) {
-  const held = await api.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
-  expect(held.status, `the instance answered: ${held.text}`).toBe(200);
-  return held.json[0];
 }
 
 /** Asserts that the instance and the tab both put the scene in `state`. */
@@ -117,22 +118,35 @@ async function occupyDiskQueue(whisparr) {
 }
 
 test.describe("scene tab", () => {
+  test.use({ stashdbStub: true });
+
   test("add, monitor, search, unmonitor and exclude act on the instance", async ({
     page,
     baseUrl,
     connected,
   }) => {
-    const { api: coveApi, instance, whisparr } = connected;
+    const { api: coveApi, instance, run, whisparr } = connected;
 
     await test.step("add", async () => {
       const absent = await seedScene(coveApi, "Absent");
       await openSceneTab(page, baseUrl, absent.id);
-      await sceneControl(page, ADD).click();
-
-      // The instance resolves an add against its own metadata service, which the sealed container
-      // cannot reach, so its refusal is what shows that the press arrived.
-      await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
       await expectState(page, instance, absent.remoteId, NOT_ADDED);
+      await sceneControl(page, ADD).click();
+      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expectState(page, instance, absent.remoteId, UNMONITORED);
+    });
+
+    await test.step("an add of a scene that Whisparr's metadata source does not know", async () => {
+      const remoteId = unknownSceneId(run);
+      const unknown = await seedCoveVideo(coveApi, {
+        title: `Unknown ${run}`,
+        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+      });
+      await openSceneTab(page, baseUrl, unknown.id);
+      await sceneControl(page, ADD).click();
+      await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await untilLoggedAsUnknown(instance, remoteId);
+      await expectState(page, instance, remoteId, NOT_ADDED);
     });
 
     const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });
@@ -193,7 +207,7 @@ test.describe("scene tab", () => {
   });
 
   test.describe("for a scene whose file only Cove has", () => {
-    test.use({ ownedMedia: true });
+    test.use({ ownedMedia: true, stashdbStub: false });
 
     test("the missing-file notice clears after Link my file, with no reload", async ({
       page,

@@ -16,10 +16,12 @@ import {
   WHISPARR_NO_USABLE_ID,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu, visit } from "../../lib/page-steps.mjs";
+import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
 import {
+  sceneResource,
   searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
@@ -34,13 +36,13 @@ import {
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
 const HOW_TO_LINK_THIS_STUDIO =
   'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
-const ADD_REFUSED =
-  "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files. 0 imported by Whisparr.";
+const SCENE_ADDED = "1 scene added.";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
+test.use({ stashdbStub: true });
 
 /** The extension's control while it reports `status`, which leads its accessible name. */
 const controlReading = (page, status) =>
@@ -78,10 +80,11 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     name: `Held Performer ${run}`,
     remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: performerForeignId }],
   });
+  const sceneId = `cove-e2e-scene-${run}`;
   await seedCoveVideo(api, {
     title: `Scene ${run}`,
     studioId: studio.id,
-    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: `cove-e2e-scene-${run}` }],
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: sceneId }],
   });
   const unlinkedStudio = await seedCoveStudio(api, { name: `Unlinked ${run}` });
 
@@ -119,7 +122,11 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
 
   await held.click();
   await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  const monitoring = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/monitor"),
+  );
   await confirmAction(page, SCOPE_FUTURE_SCENES);
+  const monitorJob = (await (await monitoring).json()).jobId;
 
   await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(true);
   await expect
@@ -137,10 +144,11 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   const monitored = controlReading(page, WHISPARR_MONITORED);
   await expect(monitored).toBeVisible({ timeout: GESTURE_BUDGET_MS });
   await expect(monitoredMenu(page)).toBeHidden();
+  // The page reads the studio again when the job ends, and its rows take no press meanwhile.
+  await followJob(api, monitorJob, "the job behind the monitor press");
+  await visit(page, baseUrl, `/studio/${String(studio.id)}`, monitored, "the monitored studio");
   await monitored.click();
 
-  // The instance refuses an identifier its metadata source does not know, so the one scene is
-  // offered and refused. A job in which every scene failed is a failed job.
   const enqueued = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith("/add-my-scenes"),
   );
@@ -148,19 +156,17 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     .getByRole("menuitem", { name: ACTION_ADD_MY_SCENES, exact: true })
     .click();
   const { jobId } = await (await enqueued).json();
-  await followJob(api, jobId, "the add-my-scenes run", { ends: "failed" });
-  await expect(page.getByRole("status").filter({ hasText: ADD_REFUSED })).toBeVisible({
+  await followJob(api, jobId, "the add-my-scenes run");
+  await expect(page.getByRole("status").filter({ hasText: SCENE_ADDED })).toBeVisible({
     timeout: GESTURE_BUDGET_MS,
   });
+  expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
 
-  // Watched for a while, because a command the instance has not issued yet reads the same as one it
-  // never will. The roster is not expected to be empty: the instance runs scheduled tasks.
-  await page.waitForTimeout(SETTLE_DWELL_MS);
-  const after = await whisparrActivity(instance);
-  expect(searching(after.commandNames), "a search was started before one was asked for").toEqual(
-    [],
-  );
-  expect(after.queueTotal).toBe(before.queueTotal);
+  expect(
+    searching(await commandNamesWhenIdle(instance)),
+    "a search was started before one was asked for",
+  ).toEqual([]);
+  expect((await whisparrActivity(instance)).queueTotal).toBe(before.queueTotal);
 
   // The menu closes over an action that starts a job, whose result stands under the control.
   await expect(monitoredMenu(page)).toBeHidden();
@@ -168,13 +174,16 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED, exact: true })
     .click();
+  const searched = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/search-all-monitored"),
+  );
   await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
+  await searched;
   // Read off the instance, because the route answers whether or not a command was started.
-  await expect
-    .poll(async () => searching((await whisparrActivity(instance)).commandNames), {
-      timeout: GESTURE_BUDGET_MS,
-    })
-    .not.toEqual([]);
+  expect(
+    searching(await commandNamesWhenIdle(instance)),
+    "one press did not start exactly one search",
+  ).toHaveLength(1);
 
   await expect(monitoredMenu(page)).toBeHidden();
   await monitored.click();

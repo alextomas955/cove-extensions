@@ -6,7 +6,7 @@
 import { expect } from "@cove-extensions/e2e";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { EXTENSION_ID, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
+import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
 import { followJob, hostJobs } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
@@ -15,7 +15,8 @@ import {
   selectFirstCards,
   visit,
 } from "../../lib/page-steps.mjs";
-import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { commandNamesWhenIdle } from "../../lib/whisparr-commands.mjs";
+import { searching } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
@@ -102,9 +103,9 @@ test.describe("scene batch", () => {
       expect(held.json[0]?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
     }
 
-    // A command the instance has not started yet reads the same as one it never will.
-    await page.waitForTimeout(SETTLE_DWELL_MS);
-    const { commandNames } = await whisparrActivity(instance);
-    expect(searching(commandNames), "monitoring the selection started a search").toEqual([]);
+    expect(
+      searching(await commandNamesWhenIdle(instance)),
+      "monitoring the selection started a search",
+    ).toEqual([]);
   });
 });

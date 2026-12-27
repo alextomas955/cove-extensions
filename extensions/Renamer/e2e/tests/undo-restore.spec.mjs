@@ -145,7 +145,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     "completed",
   );
 
-  await assertRenamedTo({
+  const primaryRenamedPath = await assertRenamedTo({
     api,
     container,
     videoId: primary.id,
@@ -193,6 +193,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     container,
     videoId: primary.id,
     originalPath: primaryOriginalPath,
+    renamedPath: primaryRenamedPath,
   });
 
   expect(await fileExists(container, captionPath), "the caption did not come home").toBe(true);
@@ -253,7 +254,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   );
 
   for (const item of pair) {
-    await assertRenamedTo({
+    item.renamedPath = await assertRenamedTo({
       api,
       container,
       videoId: item.id,
@@ -279,7 +280,13 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     "the stopped entry should name the obstructed file",
   ).toEqual([blocked.fileId]);
 
-  await assertRestoredTo({ api, container, videoId: clear.id, originalPath: clear.originalPath });
+  await assertRestoredTo({
+    api,
+    container,
+    videoId: clear.id,
+    originalPath: clear.originalPath,
+    renamedPath: clear.renamedPath,
+  });
 
   const afterPartial = await api.get(`${ROUTE}/last-batch`);
   expect(afterPartial.status, `reading the batch summary answered ${afterPartial.status}`).toBe(
@@ -323,6 +330,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     container,
     videoId: blocked.id,
     originalPath: blocked.originalPath,
+    renamedPath: blocked.renamedPath,
   });
 
   const afterRetry = await pollUntil(

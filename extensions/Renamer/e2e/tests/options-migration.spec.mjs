@@ -60,9 +60,6 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   // plus a browser-driven panel run do not fit the project's default per-test budget.
   test.setTimeout(360_000);
 
-  const errors = [];
-  page.on("pageerror", (err) => errors.push(err.message));
-
   const stamp = Date.now();
   const seedApi = clientFor(isolatedHarness);
 
@@ -369,6 +366,4 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     (await api.get(`/api/videos/${renameSubjects.excluded.id}`)).json.files[0].path,
     "the excluded video was renamed - the converted exclusion no longer matches its tag",
   ).toBe(renameSubjects.excluded.originalPath);
-
-  expect(errors, `the settings surface raised page errors: ${errors.join("; ")}`).toEqual([]);
 });

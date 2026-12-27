@@ -48,8 +48,8 @@ export const commandsNamed = async (api, name) =>
     .map((command) => command.id);
 
 /**
- * Makes the instance read one entry's folder again. Its refresh would ask the metadata service first,
- * which knows no invented scene.
+ * Makes the instance read one entry's folder again. A refresh would also replace the seeded scene's
+ * details with the ones the metadata stub answers.
  */
 export async function rescan(api, entryId) {
   const sent = await api.post(COMMAND_ROUTE, { name: "RescanMovie", movieId: entryId });
@@ -123,6 +123,32 @@ export async function whisparrEntity(api, kind, foreignId) {
 }
 
 const isList = Array.isArray;
+
+/** One scene's whole movie resource, or undefined where the instance holds none. */
+export const sceneResource = async (api, foreignId) =>
+  (
+    await instanceRead(
+      api,
+      `/api/v5/movie?stashId=${encodeURIComponent(foreignId)}`,
+      "list",
+      isList,
+    )
+  )[0];
+
+/**
+ * Waits until the instance's own log says that its metadata source does not know the scene. A press
+ * refused for another reason leaves no such line.
+ */
+export async function untilLoggedAsUnknown(api, foreignId) {
+  const route = "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending&level=error";
+  await pollUntil(
+    () => instanceRead(api, route, "log page", (json) => Array.isArray(json?.records)),
+    ({ records }) =>
+      records.some(({ message }) => message.startsWith(`${foreignId} was not found`)),
+    { timeoutMs: 30_000, label: `Whisparr's log to say that ${foreignId} was not found` },
+  );
+}
+
 const isHistoryPage = (json) =>
   Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);
 const historyRoute = (pageSize) =>
