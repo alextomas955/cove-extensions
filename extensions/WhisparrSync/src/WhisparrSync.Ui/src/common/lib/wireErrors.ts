@@ -38,10 +38,8 @@ client.interceptors.error.use(
   }),
 );
 
-/** Whether Cove answered that it did not take the request. A server that broke down says neither. */
-export function isRefusal(error: unknown): boolean {
-  return error instanceof ApiError && error.status < 500;
-}
+// Here for the logic modules, which import nothing from a package.
+export { isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
 /**
  * Whether Cove refused the request for want of a permission. Reading again needs the same

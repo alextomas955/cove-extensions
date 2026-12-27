@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { jobStatus, sceneActionResult } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";

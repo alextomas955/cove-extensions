@@ -87,12 +87,12 @@ const fetchThroughHost: typeof fetch = async (input, init) => {
 const ORIGIN = typeof location === "undefined" ? "https://extension.invalid" : location.origin;
 
 /**
- * What each extension's `createClientConfig` lays over the generated client's configuration.
+ * What {@link createClientConfig} lays over a generated client's configuration.
  *
  * It binds the host's `extensionFetch` in. A bare `fetch` carries no credential, so every request
  * would answer 401 on an instance with auth enabled, and the generated client has no way to know.
  */
-export const HOST_CLIENT_CONFIG = {
+const HOST_CLIENT_CONFIG = {
   // The operation urls already carry `/api`, which is also the only prefix `extensionFetch` accepts,
   // so this adds an origin and nothing else. It is there because the client builds a `Request`, and
   // that constructor refuses a relative url outside a browser. The adapter above drops the origin
@@ -103,6 +103,16 @@ export const HOST_CLIENT_CONFIG = {
   // failed. The returned-union style would leave a failed request looking like a resolved one.
   throwOnError: true,
 } as const;
+
+/**
+ * Configures a generated client as it is created, so nothing generated ever calls `fetch` itself.
+ * Only generated code calls this: `scripts/generate-wire-types.mjs` names it.
+ *
+ * @public
+ */
+export function createClientConfig<T extends object>(config: T): T & typeof HOST_CLIENT_CONFIG {
+  return { ...config, ...HOST_CLIENT_CONFIG };
+}
 
 /**
  * The members a refusal may carry for a reader.

@@ -5,7 +5,7 @@ import "../common/lib/wireErrors";
 import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { createTestQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { jsonResponse } from "../common/lib/testResponses";
 import type { RenamerJobStatus } from "../wire";
 import { followJobOptions } from "./followJob";

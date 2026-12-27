@@ -5,7 +5,7 @@ import { expect } from "vitest";
 
 import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
 import { monitoringView } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";

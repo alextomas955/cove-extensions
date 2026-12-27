@@ -11,7 +11,7 @@ import { createElement } from "react";
 import { act, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import type { UseRenamePreview } from "./useRenamePreview";
 import type { LibraryPathsState, OptionsView, RenamerOptions } from "./options";
 import { jsonResponse } from "../common/lib/testResponses";

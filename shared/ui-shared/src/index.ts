@@ -7,3 +7,4 @@ export * from "./saveBar";
 export * from "./overlay";
 // `actions` is pure (zero-import), so re-exporting it here costs a consumer nothing.
 export * from "./actions";
+export type * from "./extensionModule";

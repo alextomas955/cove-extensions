@@ -13,7 +13,7 @@ import { createElement } from "react";
 import { render, screen, cleanup, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 import { DryRunModal } from "./DryRunModal";
 import { type RenamerOptions } from "../options";
@@ -43,7 +43,7 @@ const host = vi.hoisted(() => ({
 }));
 
 // The seam is the host's own fetch, which the generated client reaches through the adapter in
-// common/lib/wireClient. A refusal is scripted as the status the server answers with, and the
+// ui-shared's extensionRequest. A refusal is scripted as the status the server answers with, and the
 // interceptor imported above is what turns it into the ApiError the modal branches on.
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string, init: RequestInit) => {

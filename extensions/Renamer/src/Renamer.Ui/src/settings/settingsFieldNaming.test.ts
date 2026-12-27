@@ -13,7 +13,7 @@ import { someOptions } from "./testOptions";
 import { HOST_SELECTOR_MARK } from "../../../../../../shared/ui-shared/src/coveRuntimeComponentsStub";
 import type { LibraryPathsState, RenamerOptions } from "./options";
 
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 import { AdvancedSection } from "./AdvancedSection";
 import { DestinationRoutingSection } from "./DestinationRoutingSection";

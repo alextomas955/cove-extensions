@@ -7,7 +7,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
 import { bannerLineFor, bannerOf, permissionDenial } from "../../common/lib/testAnswers";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../../wire";
 import { ImportBanner } from "./ImportBanner";
 

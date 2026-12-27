@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { errorAnswer, neverAnswers, onRoute } from "./testHost";
 import { permissionDenial, SETUP_READY, setupIncomplete } from "./testAnswers";
-import { createTestQueryClient, withQueryClient } from "./testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "./testSetup";
 import {
   whisparrSyncAddScene,

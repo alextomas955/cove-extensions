@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderHook, cleanup, act } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 
-import { createTestQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 import { useRenameLibrary } from "./useRenameLibrary";
 import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
@@ -46,7 +46,7 @@ const host = vi.hoisted((): EndpointScript => ({
 }));
 
 // The seam is the host's own fetch, which the generated client reaches through the adapter in
-// common/lib/wireClient, so what is scripted here is the request the hook really issues.
+// ui-shared's extensionRequest, so what is scripted here is the request the hook really issues.
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string) => {
     host.reads.push(path);

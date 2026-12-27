@@ -20,7 +20,7 @@ import {
   STORED_SETTINGS,
   WHISPARR_VERSION,
 } from "../common/lib/testAnswers";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSettingsPage, answerSetup } from "../common/lib/testSetup";
 import type {
   CallbackView,

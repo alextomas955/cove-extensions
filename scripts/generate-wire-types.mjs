@@ -17,14 +17,15 @@ const scriptRoot = path.resolve(import.meta.dirname, "..");
 // Everything the UI needs to reach a route comes from the document: the path, the method, the
 // request body, the response, the error, and the query key.
 //
-// The client plugin takes a runtime config module from the consuming UI. That module is what binds
-// the host's authenticated `extensionFetch` in, so nothing generated here ever calls `fetch`
-// directly, where a request would carry no credential and answer 401.
-const CLIENT_CONFIG_SUBPATH = "src/common/lib/wireClient.ts";
-
-const generatorPlugins = (clientConfigPath) => [
+// The client plugin takes a runtime config module. That module is what binds the host's
+// authenticated `extensionFetch` in, so nothing generated here ever calls `fetch` directly, where a
+// request would carry no credential and answer 401.
+const GENERATOR_PLUGINS = [
   "@hey-api/typescript",
-  { name: "@hey-api/client-fetch", runtimeConfigPath: clientConfigPath },
+  {
+    name: "@hey-api/client-fetch",
+    runtimeConfigPath: "@cove-extensions/ui-shared/extensionRequest",
+  },
   "@hey-api/sdk",
   // exportFromIndex, so the query helpers leave through the same barrel as the types and the
   // operations. Without it the generator's own file name is the import path, and
@@ -126,23 +127,7 @@ export async function generateWireTypes({
       continue;
     }
 
-    // Resolved against this entry's own UI, so the generated client binds that bundle's host fetch.
-    const clientConfigPath = path.join(absoluteRoot, entry.uiPath, CLIENT_CONFIG_SUBPATH);
-    if (!fs.existsSync(clientConfigPath)) {
-      failures.push(
-        `MISSING: ${entry.id} has a UI, so ${entry.uiPath}/${CLIENT_CONFIG_SUBPATH} must exist; it does not. Without it the generated client calls fetch directly and every request answers 401.`,
-      );
-      continue;
-    }
-
-    await generate({
-      documentPath,
-      outputPath,
-      // Without the extension: the generator echoes this path into the import it writes, and a
-      // generated `.ts` import would need allowImportingTsExtensions turned on for the whole bundle.
-      plugins: generatorPlugins(clientConfigPath.replace(/\.ts$/, "")),
-      entry,
-    });
+    await generate({ documentPath, outputPath, plugins: GENERATOR_PLUGINS, entry });
 
     generated.push({ id: entry.id, documentPath, outputPath });
   }

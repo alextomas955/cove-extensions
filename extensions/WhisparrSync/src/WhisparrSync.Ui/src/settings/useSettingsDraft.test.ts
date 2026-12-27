@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
 import { callsTo, errorAnswer, hostCalls, onRoute, TRUNCATED_ANSWER } from "../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   callbackView,
   CONNECTED,

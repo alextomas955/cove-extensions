@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 
 import { type HostCall, onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { WHISPARR_LOGO_NAME } from "../common/ui/copy";
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 import { WhisparrVideoCardBadge } from "./CardStatusBadge";

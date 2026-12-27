@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { onlineManager } from "@tanstack/react-query";
 
 import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { permissionDenial, sceneActionResult, setupFailing } from "../common/lib/testAnswers";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";

@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 
 import { onRoute } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { sceneDetail } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";

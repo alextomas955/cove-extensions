@@ -21,7 +21,7 @@ import {
   STORED_SETTINGS,
 } from "./testAnswers";
 import { onRoute } from "./testHost";
-import { createTestQueryClient } from "./testQueryClient";
+import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 /** Answers the setup read with `view`. */
 export function answerSetup(view: SetupCheckView = SETUP_READY): void {

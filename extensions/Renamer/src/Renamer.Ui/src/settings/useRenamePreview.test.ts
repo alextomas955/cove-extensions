@@ -23,7 +23,7 @@ const host = vi.hoisted(() => ({
 const { noop } = host;
 
 // The seam is the host's own fetch, which is what the generated client calls through the adapter in
-// common/lib/wireClient. Mocking there means the request the hook really issues is the one measured.
+// ui-shared's extensionRequest. Mocking there means the request the hook really issues is the one measured.
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (_path: string, init: RequestInit) => {
     let settle: { resolve: (res: Response) => void; reject: (err: unknown) => void };

@@ -1,5 +1,5 @@
 // Zero-import on purpose: the barrel re-exports this module, so an import added here would reach
-// every consumer. The SDK-touching `postAction` is a separate module for that reason.
+// every consumer.
 
 /** Host bulk-action payload (ExtensionSelectionActions.buildActionPayload). */
 export interface ActionPayload {

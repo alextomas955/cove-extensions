@@ -4,7 +4,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 
 import { callsTo, onRoute } from "../../common/lib/testHost";
 import { callbackView, SETUP_READY } from "../../common/lib/testAnswers";
-import { withQueryClient } from "../../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { useRegistration } from "./useRegistration";
 import { useSetupCheck } from "../setup/useSetupCheck";
 

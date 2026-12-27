@@ -9,7 +9,7 @@ import { renderHook, act, cleanup, waitFor } from "@testing-library/react";
 
 import { useRenamerOptions } from "./useRenamerOptions";
 import { someOptions } from "./testOptions";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import type { OptionsView, RenamerOptions } from "./options";
 import { jsonResponse } from "../common/lib/testResponses";
 
@@ -31,7 +31,7 @@ const endpoint = vi.hoisted(() => ({
 }));
 
 // The seam is the host's own fetch, which the generated client reaches through the adapter in
-// common/lib/wireClient, so what is scripted here is the request the hook really issues.
+// ui-shared's extensionRequest, so what is scripted here is the request the hook really issues.
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: async (path: string, init: RequestInit) => {
     if (String(init.method).toUpperCase() === "PUT") {

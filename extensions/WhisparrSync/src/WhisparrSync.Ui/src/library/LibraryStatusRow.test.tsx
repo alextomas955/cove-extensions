@@ -10,7 +10,7 @@ import {
   permissionDenial,
   SETUP_READY,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import { STATE_MONITORED, STATE_NOT_ADDED, TRY_AGAIN, WHISPARR_LOGO_NAME } from "../common/ui/copy";

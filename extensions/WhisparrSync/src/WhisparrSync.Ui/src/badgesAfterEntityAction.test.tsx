@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { jobStatus, libraryStatus, monitoringView } from "./common/lib/testAnswers";
 import { callsTo, onRoute } from "./common/lib/testHost";
-import { withQueryClient } from "./common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "./common/lib/testSetup";
 import { STATE_MONITORED, STATE_NOT_ADDED } from "./common/ui/copy";
 import { WhisparrVideoCardBadge } from "./library/CardStatusBadge";

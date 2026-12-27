@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 
 import { onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
   STATE_EXCLUDED,
