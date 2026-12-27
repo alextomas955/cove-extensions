@@ -86,6 +86,17 @@
   font-size: 1.35rem;
 }
 
+.extensionName {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.extensionName img {
+  width: 2rem;
+  height: 2rem;
+}
+
 .facts {
   padding: 0;
   list-style: none;

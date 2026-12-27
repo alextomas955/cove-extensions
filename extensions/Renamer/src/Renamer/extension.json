@@ -5,6 +5,10 @@
   "description": "Renames your videos, images, audio and text documents to a naming pattern you choose, and can file them into folders to match.",
   "author": "alextomas955",
   "url": "https://github.com/alextomas955/cove-extensions",
+  "iconUrl": "https://alextomas955.github.io/cove-extensions/img/renamer.svg",
+  "icons": {
+    "default": "renamer.svg"
+  },
   "categories": ["tools", "automation"],
   "minCoveVersion": "1.9.0",
   "entryDll": "Renamer.dll",
