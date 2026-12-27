@@ -3,12 +3,10 @@ import assert from "node:assert/strict";
 
 import {
   assetHref,
-  clampProgress,
   progressPercent,
   isFinalizing,
   formatEta,
   etaFromSamples,
-  IN_FLIGHT_OVERFLOW_LABEL,
   inFlightOverflowLabel,
   shouldContinueWalk,
   rowsFooterText,
@@ -53,17 +51,10 @@ test("assetHref returns null for a missing/zero/negative id → plain-text fallb
   assert.equal(assetHref("video", -1), null);
 });
 
-test("clampProgress guards absent/garbage/out-of-range into [0,1]", () => {
-  assert.equal(clampProgress(undefined), 0);
-  assert.equal(clampProgress(null), 0);
-  assert.equal(clampProgress(NaN), 0);
-  assert.equal(clampProgress(-0.2), 0);
-  assert.equal(clampProgress(1.5), 1);
-  assert.equal(clampProgress(0.42), 0.42);
-});
-
-test("progressPercent rounds a clamped fraction to a whole percent", () => {
+test("progressPercent rounds a fraction to a whole percent, and keeps a bad one inside the bar", () => {
   assert.equal(progressPercent(undefined), 0);
+  assert.equal(progressPercent(null), 0);
+  assert.equal(progressPercent(NaN), 0);
   assert.equal(progressPercent(0.42), 42);
   assert.equal(progressPercent(0.999), 100);
   assert.equal(progressPercent(1.5), 100);
@@ -187,7 +178,10 @@ test("etaFromSamples withholds the estimate until it has two smoothed rates", ()
 const OVERFLOW_WIRE_FIELD = "inFlightPathOverflow";
 
 test("a row the server flagged earns the overflow label, and an unflagged row earns none", () => {
-  assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }), IN_FLIGHT_OVERFLOW_LABEL);
+  assert.equal(
+    inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }),
+    "Too long to copy across drives",
+  );
   assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: false }), null);
 });
 

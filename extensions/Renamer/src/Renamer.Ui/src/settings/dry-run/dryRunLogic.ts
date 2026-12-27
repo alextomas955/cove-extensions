@@ -27,7 +27,7 @@ export function shouldContinueWalk(progress: WalkProgress): boolean {
   );
 }
 
-export const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
+const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
 
 export function inFlightOverflowLabel(item: { inFlightPathOverflow?: boolean }): string | null {
   return item.inFlightPathOverflow === true ? IN_FLIGHT_OVERFLOW_LABEL : null;
@@ -79,7 +79,7 @@ export function assetHref(kind: RenamerFileKind, entityId: number | undefined): 
   return `/${KIND_SEGMENT[kind]}/${entityId}`;
 }
 
-export function clampProgress(raw: number | undefined | null): number {
+function clampProgress(raw: number | undefined | null): number {
   if (raw === undefined || raw === null || Number.isNaN(raw)) return 0;
   if (raw < 0) return 0;
   if (raw > 1) return 1;

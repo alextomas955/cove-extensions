@@ -22,10 +22,8 @@ interface UndoPanelStatus {
   line: string;
   /** How many files the button would act on. This is the figure the confirm must quote. */
   remaining: number;
-  /** Epoch ms at which the batch passes out of the server's retention window. */
-  expiresAtMs: number;
   /**
-   * True once `now` is past that moment. The rows may still exist until the next rename purges them,
+   * True once `now` is past the moment the server's retention window ends. The rows may still exist until the next rename purges them,
    * but the button is withheld, because the undo can no longer be promised.
    */
   expired: boolean;
@@ -94,7 +92,7 @@ export function buildUndoStatus(
     expired ? "undo expired" : `undo available until ${formatDate(expiresAtMs)}`,
   );
 
-  return { line: parts.join(" · "), remaining, expiresAtMs, expired };
+  return { line: parts.join(" · "), remaining, expired };
 }
 
 /**

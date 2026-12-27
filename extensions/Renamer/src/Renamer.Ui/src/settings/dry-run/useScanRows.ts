@@ -23,11 +23,6 @@ interface UseScanRows {
   loadMore: () => void;
   loading: boolean;
   complete: boolean;
-  /**
-   * The last page stopped on the server's per-request entity budget. More of the library is
-   * unexamined - asking again continues the search. It is not "no more results".
-   */
-  budgetExhausted: boolean;
   /** Entities the server has planned across this walk, which is what the budget is spent on. */
   examined: number;
   /**
@@ -99,7 +94,6 @@ export function useScanRows(
     // Before the first page lands there is no cursor and no end either, so completeness is only a fact
     // once a page has answered.
     complete: pages !== undefined && !walk.hasNextPage,
-    budgetExhausted: pages?.at(-1)?.budgetExhausted ?? false,
     examined: pages?.reduce((total, page) => total + page.entitiesExamined, 0) ?? 0,
     pagesLoaded: pages?.length ?? 0,
     // The rows already loaded stay: they were served and are still true, and discarding them would
