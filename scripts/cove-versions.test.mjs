@@ -10,7 +10,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 import {
-  collectRegistryTags,
   compareSemver,
   highestDeclaredFloor,
   main,
@@ -231,27 +230,6 @@ test("an empty tag list is refused, naming the registry and repository that was 
   });
 });
 
-test("a tag list that never stops advertising rel=next is refused at the page cap rather than looping", async () => {
-  let served = 0;
-  await assert.rejects(
-    () =>
-      collectRegistryTags(
-        async () => {
-          served += 1;
-          return { tags: ["1.0.0"], link: '</v2/x/tags/list?last=1.0.0>; rel="next"' };
-        },
-        "/v2/x/tags/list",
-        4,
-      ),
-    (error) => {
-      assert.match(error.message, /after 4 page\(s\)/);
-      assert.match(error.message, /cap of 4/);
-      return true;
-    },
-  );
-  assert.equal(served, 4, "the cap stops the loop rather than the loop stopping itself");
-});
-
 // `examined` carries only the counters a row has something to say about. A role with no subject at or
 // above the floor is absent rather than counted, so the role count is what separates an omitted role
 // from a merged one.
@@ -302,90 +280,34 @@ for (const { name, floor, tags, legs, examined } of [
   });
 }
 
-const AMD64 = `sha256:${"a".repeat(64)}`;
-const CONFIG = `sha256:${"c".repeat(64)}`;
-
-test("an image's source commit is read from its revision label, through an index to the linux/amd64 image", async () => {
+test("an image's source commit is read from its revision label, for the linux/amd64 image", () => {
   const revision = "f74f4dd2aa42389d0dc689122b2fd842aef62b15";
-  const bodies = {
-    "/v2/o/app/manifests/1.5.1-dev.3": {
-      manifests: [
-        { digest: `sha256:${"b".repeat(64)}`, platform: { os: "linux", architecture: "arm64" } },
-        { digest: AMD64, platform: { os: "linux", architecture: "amd64" } },
-      ],
-    },
-    [`/v2/o/app/manifests/${encodeURIComponent(AMD64)}`]: { config: { digest: CONFIG } },
-    [`/v2/o/app/blobs/${encodeURIComponent(CONFIG)}`]: {
-      config: { Labels: { "org.opencontainers.image.revision": revision } },
-    },
-  };
-
-  const read = [];
-  const found = await readImageRevision(
-    async (pathAndQuery) => {
-      read.push(pathAndQuery);
-      return bodies[pathAndQuery];
-    },
-    "o/app",
-    "1.5.1-dev.3",
-  );
+  let args;
+  const found = readImageRevision("ghcr.io/o/app", "1.5.1-dev.3", (passed) => {
+    args = passed;
+    return `${revision}\n`;
+  });
 
   assert.equal(found, revision);
-  assert.deepEqual(read, Object.keys(bodies));
+  assert.equal(args.at(-1), "docker://ghcr.io/o/app:1.5.1-dev.3");
+  assert.equal(args[args.indexOf("--override-os") + 1], "linux");
+  assert.equal(args[args.indexOf("--override-arch") + 1], "amd64");
 });
 
-test("a malformed digest, a missing or partial revision label, or an index with no linux/amd64 image is refused", async () => {
-  const single = (configDigest, labels) =>
-    readImageRevision(
-      async (pathAndQuery) =>
-        pathAndQuery.includes("/blobs/")
-          ? { config: { Labels: labels } }
-          : { config: { digest: configDigest } },
-      "o/app",
-      "1.5.1-dev.3",
+test("a missing revision label, or one that is not a full commit hash, is refused", () => {
+  // skopeo prints an empty line, and exits 0, for an image without the label.
+  for (const printed of ["\n", "main\n", "f74f4dd\n"]) {
+    assert.throws(
+      () => readImageRevision("ghcr.io/o/app", "1.5.1-dev.3", () => printed),
+      /no org\.opencontainers\.image\.revision label holding a full commit hash/,
     );
-  const label = (value) => ({ "org.opencontainers.image.revision": value });
-
-  await assert.rejects(() => single("sha256:../../x", label("f".repeat(40))), TypeError);
-  await assert.rejects(() => single(CONFIG, {}), /no org\.opencontainers\.image\.revision label/);
-  await assert.rejects(() => single(CONFIG, label("main")), /full commit hash/);
-  await assert.rejects(
-    () =>
-      readImageRevision(
-        async () => ({
-          manifests: [{ digest: AMD64, platform: { os: "linux", architecture: "arm64" } }],
-        }),
-        "o/app",
-        "1.5.1-dev.3",
-      ),
-    /no linux\/amd64 image/,
-  );
-});
-
-test("the tag reader follows Link: rel=next across pages and reports how many it read", async () => {
-  const pages = {
-    "/v2/x/tags/list": {
-      tags: ["1.0.0", "1.1.0"],
-      link: '</v2/x/tags/list?last=1.1.0&n=2>; rel="next"',
-    },
-    "/v2/x/tags/list?last=1.1.0&n=2": { tags: ["1.2.0"], link: "" },
-  };
-
-  const read = [];
-  const result = await collectRegistryTags(async (pathAndQuery) => {
-    read.push(pathAndQuery);
-    return pages[pathAndQuery];
-  }, "/v2/x/tags/list");
-
-  assert.deepEqual(result.tags, ["1.0.0", "1.1.0", "1.2.0"]);
-  assert.equal(result.pages, 2);
-  assert.deepEqual(read, Object.keys(pages));
+  }
 });
 
 // ---- the command line ----------------------------------------------------------------------------
 
-test("an unrecognised argument is refused with the usage line rather than ignored", async () => {
-  await assert.rejects(() => main(["--not-an-argument"]), /Unrecognised argument/);
+test("an unrecognised argument is refused with the usage line rather than ignored", () => {
+  assert.throws(() => main(["--not-an-argument"]), /Unrecognised argument/);
 });
 
 // The floors the committed files declare, read straight off catalog.json and each extension.json

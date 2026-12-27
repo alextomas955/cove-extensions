@@ -4,6 +4,7 @@
 // semver helpers.
 //
 // The image repository comes from Directory.Build.props and is never a literal here.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -17,9 +18,7 @@ const DEFAULT_CATALOG_PATH = path.join(repoRoot, "extensions", "catalog.json");
 /**
  * Splits `ghcr.io/yourcove/cove-app` into its registry host and repository path.
  *
- * The registry host is taken from the reference itself and never from an argument, so the token
- * endpoint and the tag endpoint are always the same host the declared image names. A reference with
- * no host component throws rather than defaulting to Docker Hub.
+ * A reference with no host component throws rather than defaulting to Docker Hub.
  */
 export function splitImageReference(reference) {
   const value = String(reference ?? "").trim();
@@ -268,55 +267,6 @@ export function readExtensionFloors(select, catalogPath = DEFAULT_CATALOG_PATH) 
   });
 }
 
-/**
- * The target of the `rel="next"` entry in a Link header, or null when it advertises none.
- *
- * Parsed by splitting rather than by one pattern, so the cost stays linear in the header's length.
- */
-function nextLinkTarget(link) {
-  for (const entry of String(link ?? "").split(",")) {
-    const [target, ...params] = entry.split(";").map((part) => part.trim());
-    if (params.includes('rel="next"') && target.startsWith("<") && target.endsWith(">")) {
-      return target.slice(1, -1);
-    }
-  }
-  return null;
-}
-
-/**
- * Collects a repository's whole tag list, following the registry's `Link: rel="next"` pages.
- *
- * GHCR emits no `Link` header at the current tag count but does implement pagination, so a one-page
- * read would start truncating silently, and a truncated list yields an older "newest" with no error.
- * The page cap turns a runaway into an error rather than a hang. A `next` target that is not a `/v2/`
- * path is refused: the header is registry-supplied and is not trusted to say where to go next.
- */
-export async function collectRegistryTags(readPage, firstPath, pageCap = 50) {
-  const collected = [];
-  let pathAndQuery = firstPath;
-  let pages = 0;
-
-  while (pathAndQuery !== null) {
-    const { tags, link } = await readPage(pathAndQuery);
-    for (const tag of tags ?? []) collected.push(tag);
-    pages += 1;
-
-    pathAndQuery = nextLinkTarget(link);
-    if (pathAndQuery !== null && !pathAndQuery.startsWith("/v2/")) {
-      throw new Error(
-        `The registry's Link: rel="next" points at '${pathAndQuery}', which is not a /v2/ path on this registry; refusing to follow it.`,
-      );
-    }
-    if (pathAndQuery !== null && pages >= pageCap) {
-      throw new Error(
-        `tags/list still advertised rel="next" after ${pages} page(s), at the cap of ${pageCap}; refusing to loop.`,
-      );
-    }
-  }
-
-  return { tags: collected, pages };
-}
-
 // ---- Registry reads. ----
 
 /** Reads the declared Cove test image repository out of Directory.Build.props. */
@@ -334,85 +284,37 @@ export function readCoveImageReference(propsPath = DEFAULT_PROPS_PATH) {
   return splitImageReference(repository);
 }
 
-async function fetchPullToken(registry, repository) {
-  const scope = `repository:${repository}:pull`;
-  const url = `https://${registry}/token?service=${encodeURIComponent(registry)}&scope=${encodeURIComponent(scope)}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Anonymous pull token request to ${registry} failed with ${response.status}.`);
-  }
-  const body = await response.json();
-  const token = body.token ?? body.access_token;
-  if (typeof token !== "string" || token === "") {
-    throw new Error(`${registry} returned no pull token for ${repository}.`);
-  }
-  return token;
+/** Runs skopeo, which GitHub's Ubuntu runners preinstall, and returns what it printed. */
+function skopeo(args) {
+  return execFileSync("skopeo", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
 }
-
-async function registryGetPath(registry, pathAndQuery, token, accept) {
-  const url = `https://${registry}${pathAndQuery}`;
-  const headers = { authorization: `Bearer ${token}`, ...(accept ? { accept } : {}) };
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    throw new Error(`GET ${url} failed with ${response.status} ${response.statusText}.`);
-  }
-  return response;
-}
-
-/** Reads the repository's whole tag list off the live registry. */
-async function readRegistryTags(registry, repository, token) {
-  return collectRegistryTags(async (pathAndQuery) => {
-    const response = await registryGetPath(registry, pathAndQuery, token);
-    const body = await response.json();
-    return { tags: body.tags ?? [], link: response.headers.get("link") ?? "" };
-  }, `/v2/${repository}/tags/list`);
-}
-
-const MANIFEST_ACCEPT = [
-  "application/vnd.oci.image.index.v1+json",
-  "application/vnd.docker.distribution.manifest.list.v2+json",
-  "application/vnd.oci.image.manifest.v1+json",
-  "application/vnd.docker.distribution.manifest.v2+json",
-].join(", ");
 
 const REVISION_LABEL = "org.opencontainers.image.revision";
-const DIGEST = /^sha256:[0-9a-f]{64}$/;
-
-// A digest arrives in a registry response and goes into the next request's path, so it is checked and
-// encoded first. Error messages leave the value out because they reach the log.
-function digestSegment(digest, what) {
-  if (typeof digest !== "string" || !DIGEST.test(digest)) {
-    throw new TypeError(`${what} is not a sha256 digest.`);
-  }
-  return encodeURIComponent(digest);
-}
 
 /**
  * The Cove commit an image tag was built from, read from the image's OCI revision label.
  *
  * A dev pre-release is an image tag with no git tag of the same name, so `v<tag>` names nothing to
- * check out. `readJson` takes a registry path and returns the parsed body. Throws when a digest or the
- * label is not in its expected form.
+ * check out. The platform is named because skopeo otherwise asks for the caller's own.
  */
-export async function readImageRevision(readJson, repository, tag) {
-  const image = `${repository}:${tag}`;
-  let manifest = await readJson(`/v2/${repository}/manifests/${encodeURIComponent(tag)}`);
-  if (Array.isArray(manifest.manifests)) {
-    const entry = manifest.manifests.find(
-      (m) => m.platform?.os === "linux" && m.platform?.architecture === "amd64",
-    );
-    if (entry === undefined) {
-      throw new Error(`${image} is an image index with no linux/amd64 image.`);
-    }
-    const digest = digestSegment(entry.digest, `The linux/amd64 entry in ${image}'s index`);
-    manifest = await readJson(`/v2/${repository}/manifests/${digest}`);
-  }
-  const configDigest = digestSegment(manifest.config?.digest, `The config digest of ${image}`);
-  const config = await readJson(`/v2/${repository}/blobs/${configDigest}`);
-  const revision = config.config?.Labels?.[REVISION_LABEL];
-  if (typeof revision !== "string" || !/^[0-9a-f]{40}$/.test(revision)) {
+export function readImageRevision(image, tag, run = skopeo) {
+  const revision = run([
+    "inspect",
+    "--no-tags",
+    "--override-os",
+    "linux",
+    "--override-arch",
+    "amd64",
+    "--format",
+    `{{index .Labels "${REVISION_LABEL}"}}`,
+    `docker://${image}:${tag}`,
+  ]).trim();
+  if (!/^[0-9a-f]{40}$/.test(revision)) {
     throw new Error(
-      `${image} carries no ${REVISION_LABEL} label holding a full commit hash, so its source cannot be checked out.`,
+      `${image}:${tag} carries no ${REVISION_LABEL} label holding a full commit hash, so its source cannot be checked out.`,
     );
   }
   return revision;
@@ -424,15 +326,14 @@ export async function readImageRevision(readJson, repository, tag) {
  * stdout carries only the JSON, so a report line cannot corrupt what a workflow parses. The report
  * goes to stderr.
  */
-async function resolveTags({ report }) {
+function resolveTags({ report }) {
   const image = readCoveImageReference();
   const floors = readExtensionFloors();
   const source = `${image.registry}/${image.repository}`;
 
-  const token = await fetchPullToken(image.registry, image.repository);
-  const { tags, pages } = await readRegistryTags(image.registry, image.repository, token);
+  const { Tags: tags } = JSON.parse(skopeo(["list-tags", `docker://${source}`]));
 
-  const lines = [`tags/list on ${source} returned ${tags.length} tag(s) over ${pages} page(s)`];
+  const lines = [`${source} lists ${tags.length} tag(s)`];
   const include = [];
 
   for (const { entry, floor, manifestPath } of floors) {
@@ -499,7 +400,7 @@ function coveRef() {
  * The Cove git ref holding one version's source, as a `ref=` line for $GITHUB_OUTPUT. A release is its
  * `v<version>` tag. A pre-release is the commit its image was built from.
  */
-async function sourceRef(version) {
+function sourceRef(version) {
   const parsed = parseSemver(version);
   if (parsed === null) {
     throw new Error(`'${version}' is not a semver version, so it names no Cove source.`);
@@ -509,13 +410,7 @@ async function sourceRef(version) {
     return 0;
   }
   const image = readCoveImageReference();
-  const token = await fetchPullToken(image.registry, image.repository);
-  const revision = await readImageRevision(
-    async (pathAndQuery) =>
-      (await registryGetPath(image.registry, pathAndQuery, token, MANIFEST_ACCEPT)).json(),
-    image.repository,
-    version,
-  );
+  const revision = readImageRevision(`${image.registry}/${image.repository}`, version);
   process.stdout.write(`ref=${revision}\n`);
   return 0;
 }
@@ -523,7 +418,7 @@ async function sourceRef(version) {
 const USAGE =
   "Usage: cove-versions.mjs [--report] | --floors-only | --cove-ref | --source-ref <version>";
 
-export async function main(argv) {
+export function main(argv) {
   if (argv.length === 1 && argv[0] === "--floors-only") return floorLegs();
   if (argv.length === 1 && argv[0] === "--cove-ref") return coveRef();
   if (argv.length === 2 && argv[0] === "--source-ref") return sourceRef(argv[1]);
@@ -536,7 +431,7 @@ export async function main(argv) {
 
 if (import.meta.main) {
   try {
-    process.exitCode = await main(process.argv.slice(2));
+    process.exitCode = main(process.argv.slice(2));
   } catch (error) {
     console.error(`cove-versions: ${error.message}`);
     process.exitCode = 1;
