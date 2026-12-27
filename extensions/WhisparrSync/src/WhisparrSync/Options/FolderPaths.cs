@@ -30,6 +30,11 @@ internal sealed record OutboundRootRefusal
 
     public FolderAgreementRefusal Refusal { get; init; }
 
+    /// <summary>
+    /// An add or a job needed the root. A setup check that finds nothing needing it does not take that back.
+    /// </summary>
+    public bool NeededByARun { get; init; }
+
     /// <summary>The paths the instance was asked about, in the order they were formed.</summary>
     public List<string> PathsTried
     {

@@ -19,13 +19,21 @@ export interface AsyncRead {
   readonly hasContent: boolean;
 }
 
-/** The read a query's own flags describe: in flight while it fetches, content once it has data. */
+/**
+ * The read a query's own flags describe: in flight while it fetches, content once it has data. A read
+ * that waits for the browser to be online again got no answer, so it counts as failed.
+ */
 export function asyncReadOf(query: {
   isFetching: boolean;
+  isPaused: boolean;
   isError: boolean;
   data: unknown;
 }): AsyncRead {
-  return { reading: query.isFetching, failed: query.isError, hasContent: query.data !== undefined };
+  return {
+    reading: query.isFetching,
+    failed: query.isError || query.isPaused,
+    hasContent: query.data !== undefined,
+  };
 }
 
 /**

@@ -80,7 +80,8 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     }
 
     // Drops the pending batch during shutdown rather than starting a scan against a stopping host.
-    // The next read of Whisparr's import history notes the same files again.
+    // The next read of Whisparr's import history notes again only the files whose record no finished read
+    // has taken yet.
     public void Drop()
     {
         var dropped = Take();

@@ -14,7 +14,7 @@ public sealed class OutboundRefusalProjectorTests
     {
         var folded = OutboundRefusalProjector.Fold(
             [],
-            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/Blue Harbor/a.mp4")]);
+            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/Blue Harbor/a.mp4")], byARun: true);
 
         var entry = Assert.Single(folded);
         Assert.Equal(CoveRoot, entry.Root);
@@ -29,11 +29,11 @@ public sealed class OutboundRefusalProjectorTests
     {
         var first = OutboundRefusalProjector.Fold(
             [],
-            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4")]);
+            [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved, "/data/a.mp4")], byARun: true);
 
         var second = OutboundRefusalProjector.Fold(
             first,
-            [Refused(CoveRoot, FolderAgreementRefusal.InstanceDeclaresNoRoot)]);
+            [Refused(CoveRoot, FolderAgreementRefusal.InstanceDeclaresNoRoot)], byARun: true);
 
         var entry = Assert.Single(second);
         Assert.Equal(FolderAgreementRefusal.InstanceDeclaresNoRoot, entry.Refusal);
@@ -44,10 +44,10 @@ public sealed class OutboundRefusalProjectorTests
     public void ARunKeepsTheEntryOfARootItDidNotRefuse()
     {
         var stored = OutboundRefusalProjector.Fold(
-            [], [Refused("/shared", FolderAgreementRefusal.ProbeCouldNotBeRead)]);
+            [], [Refused("/shared", FolderAgreementRefusal.ProbeCouldNotBeRead)], byARun: true);
 
         var folded = OutboundRefusalProjector.Fold(
-            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)]);
+            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)], byARun: true);
 
         Assert.Equal(["/shared", CoveRoot], folded.Select(entry => entry.Root));
     }
@@ -56,11 +56,11 @@ public sealed class OutboundRefusalProjectorTests
     public void TwoSpellingsOfOneRootDifferingOnlyByATrailingSeparatorAreOneEntry()
     {
         var stored = OutboundRefusalProjector.Fold(
-            [], [Refused(CoveRoot + "/", FolderAgreementRefusal.NothingResolved)]);
+            [], [Refused(CoveRoot + "/", FolderAgreementRefusal.NothingResolved)], byARun: true);
 
         Assert.Equal(CoveRoot, Assert.Single(stored).Root);
         Assert.Single(OutboundRefusalProjector.Fold(
-            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)]));
+            stored, [Refused(CoveRoot, FolderAgreementRefusal.NothingResolved)], byARun: true));
     }
 
     [Fact]

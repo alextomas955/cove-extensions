@@ -217,9 +217,7 @@ internal sealed class SyncLibraryWalk(
             },
             RelocationAct.Declined => answered with
             {
-                Registration = relocated.Answer?.Outcome is WhisparrOutcome.NoAnswer or WhisparrOutcome.TooLarge
-                    ? SceneRegistration.Unanswered
-                    : SceneRegistration.Refused,
+                Registration = relocated.Refused ? SceneRegistration.Refused : SceneRegistration.Unanswered,
                 Entry = null,
             },
             RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered,

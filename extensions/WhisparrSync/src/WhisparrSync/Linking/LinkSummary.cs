@@ -60,6 +60,7 @@ internal static class LinkSummary
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
             && run.ScenesNotConfirmed == 0
+            && run.ScenesRefused == 0
             && run.FilesRefused == 0
             && run.FoldersCreated == 0
             && run.Linked == 0
@@ -91,6 +92,11 @@ internal static class LinkSummary
         counts += counts.Length == 0 ? string.Empty : ", ";
         counts += string.Create(
             CultureInfo.InvariantCulture, $"{run.FilesAttached:N0} imported by Whisparr");
+        counts = Figured(
+            counts,
+            run.ScenesRefused,
+            "scene " + SummaryCounts.RefusedByWhisparr,
+            "scenes " + SummaryCounts.RefusedByWhisparr);
         counts = Figured(
             counts,
             run.ScenesNotConfirmed,
