@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 
 import { setMetadataServers } from "@cove-extensions/e2e/cove-api";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
-import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
 import {
   EXTENSION_ID as RENAMER_ID,
@@ -18,6 +17,8 @@ import {
   WHISPARR_ROOT,
 } from "./contract.mjs";
 import { sharedBetweenBothProducts } from "./tree-steps.mjs";
+import { startWhisparr } from "./whisparr-fixture.mjs";
+import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 import { changeMediaManagement, changeNaming, whisparrEntity } from "./whisparr-instance.mjs";
 import {
   connectWhisparr,

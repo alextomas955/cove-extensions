@@ -319,7 +319,7 @@ jobs:
           images+=" $(node -e 'import("testcontainers/build/reaper/reaper.js").then((m) => console.log(m.getReaperImage()))')"
           images+=" $(grep -rhoP '^const \w*IMAGE = .*"\K[^"]+(?=";)' "$GITHUB_WORKSPACE/$E2E_PATH/lib" | sort -u || true)"
           if [[ "$E2E_PROJECT" == "whisparr-sync" ]]; then
-            images+=" $(node -e 'import("./lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
+            images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/whisparr-images.mjs").then((m) => console.log(m.WHISPARR_IMAGE))')"
             images+=" $(node -e 'import("../../extensions/WhisparrSync/e2e/lib/qbittorrent-container.mjs").then((m) => console.log(m.QBITTORRENT_IMAGE))')"
           fi
 

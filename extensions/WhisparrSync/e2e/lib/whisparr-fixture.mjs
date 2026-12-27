@@ -1,11 +1,11 @@
 // Brings a Whisparr container up beside an already-running harness Cove, on that instance's own
-// network. Nothing in the shared fixtures module imports this, so an extension with no Whisparr in it
-// pays neither the image pull nor the boot.
+// network.
 import { randomUUID } from "node:crypto";
 
+import { createApiClient } from "@cove-extensions/e2e";
 import { GenericContainer, Wait } from "testcontainers";
-import { createApiClient } from "./apiClient.mjs";
-import { APP_USER, WHISPARR_IMAGE } from "./whisparr-images.mjs";
+
+import { WHISPARR_APP_USER, WHISPARR_IMAGE } from "./whisparr-images.mjs";
 import { seedEntity, seedHistory, seedScenes } from "./whisparr-seed.mjs";
 
 const WHISPARR_PORT = 6969;
@@ -49,12 +49,6 @@ const FIXTURE_API_KEY = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
  * resolves only if the extension maps it onto a Cove library root.
  */
 export const WHISPARR_DATA_MOUNT = "/data";
-
-/**
- * The user the app runs as, for a caller handing it a directory to write into. An import into a
- * directory this user cannot write reports success and attaches nothing.
- */
-export { APP_USER as WHISPARR_APP_USER } from "./whisparr-images.mjs";
 
 // One name per instance. The alias is scoped to the network, but every harness in a slot shares that
 // network, so a fixed name would answer for every instance on it.
@@ -138,6 +132,7 @@ export async function startWhisparr({
       return seedScenes({ container, api, rootFolderPath: handle.rootFolder, ...options });
     },
 
+    /** Before the harness's own `stop()`, which removes the volume this container can mount. */
     async stop() {
       await container.stop();
     },
@@ -191,7 +186,7 @@ async function lockSceneSource(api) {
  */
 async function registerRootFolder(container, api, path) {
   await container.exec(["mkdir", "-p", path], { user: "root" });
-  await container.exec(["chown", APP_USER, path], { user: "root" });
+  await container.exec(["chown", WHISPARR_APP_USER, path], { user: "root" });
 
   const created = await api.post(ROOT_FOLDER_PATH, { path });
   if (!created.ok) {

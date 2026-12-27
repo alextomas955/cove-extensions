@@ -261,13 +261,6 @@ Each file under `lib/` states its own contract. These are the facts that span mo
   it through Cove's own API.
 - **Cove's jobs, videos and metadata servers.** [`lib/cove-api.mjs`](lib/cove-api.mjs) reads and sets
   them through Cove's own API. A step that names nothing of an extension belongs there.
-- **Whisparr.** [`lib/whisparr-fixture.mjs`](lib/whisparr-fixture.mjs) starts a Whisparr v5 container
-  on the network of a running harness Cove. Call the handle's `stop()` before `harness.stop()`. The
-  image is declared in [`lib/whisparr-images.mjs`](lib/whisparr-images.mjs), pinned by digest because
-  v5 publishes no release channel. Catalogue rows and import history are written straight into the
-  app's own database by [`lib/whisparr-seed.mjs`](lib/whisparr-seed.mjs).
-  The container cannot reach Whisparr's public services. Pass `metadataUrl` to give it a local
-  metadata server, which an accepted add needs.
 - **Waiting.** A read can lag behind the write that answered `200`. Poll it with `pollUntil()` from
   [`lib/poll.mjs`](lib/poll.mjs) rather than adding a fixed `sleep()`.
 

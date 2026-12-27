@@ -6,8 +6,8 @@
 // every path it handles. The copy creates /opt/harness root-owned, so no other user in the container
 // can put a file where one of these is about to be run from.
 import { join } from "node:path";
-import { attemptUntil } from "./poll.mjs";
-import { APP_USER } from "./whisparr-images.mjs";
+import { attemptUntil } from "@cove-extensions/e2e/poll";
+import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 
 const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed-history.py");
 const SEEDER_TARGET = "/opt/harness/whisparr-seed-history.py";
@@ -67,7 +67,7 @@ export async function seedHistory({
   expectedTotal = count,
 }) {
   await container.copyFilesToContainer([{ source: SEEDER_SOURCE, target: SEEDER_TARGET }]);
-  await container.exec(["chown", APP_USER, SEEDER_TARGET], { user: "root" });
+  await container.exec(["chown", WHISPARR_APP_USER, SEEDER_TARGET], { user: "root" });
   const written = await runSeeder(container, count, data, eventTypes, minutesAgo);
 
   const {
@@ -172,7 +172,7 @@ async function runEntitySeeder(
   await container.copyFilesToContainer([
     { source: ENTITY_SEEDER_SOURCE, target: ENTITY_SEEDER_TARGET },
   ]);
-  await container.exec(["chown", APP_USER, ENTITY_SEEDER_TARGET], { user: "root" });
+  await container.exec(["chown", WHISPARR_APP_USER, ENTITY_SEEDER_TARGET], { user: "root" });
 
   // As the app's own user, so the write-ahead and shared-memory files the seeder touches keep
   // belonging to the process that goes on using them.
@@ -192,7 +192,7 @@ async function runEntitySeeder(
       ...(releaseDate ? ["--release-date", releaseDate] : []),
       ...(visibility ? ["--visibility", visibility] : []),
     ],
-    { user: APP_USER },
+    { user: WHISPARR_APP_USER },
   );
   if (written.exitCode !== 0) {
     throw new Error(
@@ -234,7 +234,7 @@ async function runSeeder(container, count, data, eventTypes, minutesAgo) {
       ...(eventTypes ? ["--event-types", JSON.stringify(eventTypes)] : []),
       ...(minutesAgo ? ["--minutes-ago", String(minutesAgo)] : []),
     ],
-    { user: APP_USER },
+    { user: WHISPARR_APP_USER },
   );
   if (result.exitCode !== 0) {
     throw new Error(`seedHistory: the seeder exited ${result.exitCode}: ${result.output}`);

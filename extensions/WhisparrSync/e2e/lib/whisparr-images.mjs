@@ -12,6 +12,7 @@ export const WHISPARR_IMAGE =
  * The user the image runs the app as.
  *
  * `exec` runs as root unless told otherwise, so what a fixture creates inside the container belongs
- * to root, and the app cannot write it.
+ * to root, and the app cannot write it. An import into a directory this user cannot write reports
+ * success and attaches nothing.
  */
-export const APP_USER = "1000:1000";
+export const WHISPARR_APP_USER = "1000:1000";
