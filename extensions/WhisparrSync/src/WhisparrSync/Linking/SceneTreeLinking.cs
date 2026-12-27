@@ -6,17 +6,16 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Builds one scene's folder for links.</summary>
-/// <remarks>
-/// In that folder Whisparr renames, replaces and deletes the link, and never the library's own file.
-/// Everything done here goes into the tally of the pass.
-/// </remarks>
+/// <summary>
+/// Builds one scene's folder for links. There Whisparr renames, replaces and deletes the link, and
+/// never the library's own file.
+/// </summary>
 internal sealed class SceneTreeLinking(
     FolderAddressPort addressing, LibrarySceneIdentityPort library, TreeReconcileStep folders)
 {
-    // Where one scene is to be registered: its own folder, or the root folder that reaches its library
-    // folder where no folder of its own could be made. The folder comes before the registration, because
-    // Whisparr reports a file for an entry whose folder is not there.
+    // Where one scene is to be registered: its own folder, or the root folder that reaches its
+    // library folder where no folder of its own could be made. The folder comes before the
+    // registration, because Whisparr reports a file for an entry whose folder is not there.
     //
     // onlyFile is the one library file to link, null for every file of the scene.
     internal async Task<SceneInTree> PlaceAsync(
@@ -34,9 +33,9 @@ internal sealed class SceneTreeLinking(
             };
     }
 
-    // Null where the folder is in no library path, where no folder could be made, or where Whisparr has
-    // no path for it. reached is taken from the library folder, because the folder for links is in none
-    // of the root folders of a library path that has several.
+    // Null where the folder is in no library path, where no folder could be made, or where Whisparr
+    // has no path for it. reached is taken from the library folder, because the folder for links is
+    // in none of the root folders of a library path that has several.
     private async Task<SceneInTree?> InTreeAsync(
         LinkPass pass, string folder, string remoteId, string? onlyFile, string? reached, CancellationToken ct)
     {

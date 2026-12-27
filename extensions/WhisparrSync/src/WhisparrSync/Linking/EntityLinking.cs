@@ -8,11 +8,6 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files of one studio or performer.</summary>
-/// <remarks>
-/// A press on one entity and a selection of several both go through here, so a selection cannot behave
-/// differently from a click.
-/// </remarks>
 internal sealed class EntityLinking(
     LinkAiming aiming,
     LibrarySceneIdentityPort library,
@@ -22,7 +17,7 @@ internal sealed class EntityLinking(
     SceneHandOver scenes,
     TimeProvider clock)
 {
-    // How often Whisparr's command list is read again while it reads an entity's catalogue.
+    // How often Whisparr's command list is read while Whisparr reads an entity's catalogue.
     private static readonly TimeSpan CatalogueReadPoll = TimeSpan.FromSeconds(5);
 
     internal Task<LinkRun> RunAsync(
@@ -65,10 +60,9 @@ internal sealed class EntityLinking(
         return anyScene;
     }
 
-    // Whisparr makes an entity's scene entries by reading its catalogue, which an add starts and which
-    // takes a while on a large entity. A run started before that read ends finds no entry for the scenes
-    // it has not reached yet. This only reads the command list and never starts a read. A list that
-    // cannot be read ends the wait rather than holding the run.
+    // Whisparr makes an entity's scene entries by reading its catalogue, which an add starts and
+    // which takes a while on a large entity. A run started before that ends finds no entry for some
+    // scenes. A command list that cannot be read ends the wait.
     private async Task WaitForCatalogueReadAsync(
         WhisparrTarget target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
     {

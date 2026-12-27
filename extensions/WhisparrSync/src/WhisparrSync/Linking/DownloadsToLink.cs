@@ -6,30 +6,28 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Linking;
 
-// One download in the library that Whisparr records under the library's own file name. The file is the
-// row the follow-up scan covers once the scene is linked. TellRenamer is set where no update of the
-// video was raised that Renamer could act on. Unanswered counts the jobs that got no answer about it.
+// One download that Whisparr records under the library's own file name. TellRenamer is set where no
+// update of the video was raised that Renamer could act on. Unanswered counts the jobs that got no
+// answer about it.
 internal sealed record DownloadToLink(
     int VideoId, string RemoteId, int FileId, bool TellRenamer, int Unanswered = 0);
 
-// The downloads to link before Renamer renames them, and what starts the job that does it. Renamer
-// renames the library's own file. A download outside the tree is recorded in Whisparr under that file's
-// name, so a rename makes Whisparr lose the file and download it again. Linking the scene first makes
-// Whisparr record the name in the tree, which no rename changes.
+// The downloads to link before Renamer renames them. Whisparr records a download outside the tree
+// under the library's own file name, so a rename makes it lose the file and download it again.
+// Linking the scene first makes it record the name in the tree, which no rename changes.
 //
 // A download stays here until a job that has started takes it, because Cove drops a job cancelled
 // before it started without running any of it.
 //
-// Held in memory only. A download a restart loses keeps the library's name in Whisparr until its scene
-// is linked.
+// Held in memory only. A download a restart loses keeps the library's name in Whisparr until its
+// scene is linked.
 internal sealed class DownloadsToLink(
     FollowUpScanCoalescer scan, RenamerPresence renamer, SetupReadingHold setup, JobQueue jobs)
 {
-    // The most downloads one job links.
     internal const int BatchCeiling = 100;
 
     // The jobs one download is given to while Whisparr answers none of them. Without a last one, a
-    // scene Whisparr always fails on would start a job for ever and hold back every later download.
+    // scene Whisparr always fails on would hold back every later download.
     internal const int UnansweredCeiling = 3;
 
     private readonly Lock _gate = new();
@@ -64,8 +62,8 @@ internal sealed class DownloadsToLink(
         }
     }
 
-    // Keeps every download, and those a job took and could not link, until SetupIsReady. Nothing says
-    // when that will be, so their files are left to the scan now.
+    // Keeps every download, and those a job took and could not link, until SetupIsReady. Nothing
+    // says when that will be, so their files are left to the scan now.
     public void WaitForSetup(IReadOnlyList<DownloadToLink> taken)
     {
         lock (_gate)
@@ -80,8 +78,8 @@ internal sealed class DownloadsToLink(
         }
     }
 
-    // Of what a job took, keeps the downloads Whisparr gave no answer about for a later job. That job
-    // waits for the setup checks too, because an instance that stopped answering fails them.
+    // Keeps the downloads Whisparr gave no answer about for a later job. That job waits for the
+    // setup checks too, because a Whisparr that stopped answering fails them.
     public void Unanswered(IEnumerable<DownloadToLink> taken)
     {
         DownloadToLink[] again =
@@ -104,8 +102,8 @@ internal sealed class DownloadsToLink(
         }
     }
 
-    // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing. With
-    // Renamer turned off, no rename is left to protect the downloads from.
+    // Only a held setup reading is consulted, as a scan does. With Renamer turned off, no rename is
+    // left to protect the downloads from.
     public void StartLinking()
     {
         var renamerIsActive = renamer.IsActive();
@@ -158,8 +156,8 @@ internal sealed class DownloadsToLink(
         }
     }
 
-    // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
-    // Exclusive for the reason one scene's is.
+    // A job still waiting to start takes what has arrived when it does, so no second one is
+    // enqueued. Exclusive for the reason one scene's is.
     private void Enqueue()
         => jobs.EnqueueUnless<LinkDownloadsJob>(
             [JobStatus.Pending],
@@ -168,7 +166,8 @@ internal sealed class DownloadsToLink(
             (job, progress, ct) => job.RunAsync(progress, ct),
             exclusive: true);
 
-    // Of two files of one video the later one is Whisparr's now. The other still needs its previews.
+    // Of two files of one video the later one is Whisparr's now. The other still needs its
+    // previews.
     private void KeepUnderTheLock(DownloadToLink download)
     {
         if (_toLink.TryGetValue(download.VideoId, out var other))

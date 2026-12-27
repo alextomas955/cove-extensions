@@ -3,32 +3,29 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Gives Whisparr the files of one folder.</summary>
-/// <remarks>
-/// The files and the entry they go to are in the one folder. Whisparr copies a file in full where it
-/// cannot link it, and reports an import that worked.
-/// <para>What was done goes into the tally of the pass.</para>
-/// </remarks>
+/// <summary>
+/// The files and the entry they go to must be in the one folder. Whisparr copies a file in full
+/// where it cannot link it, and reports an import that worked.
+/// </summary>
 internal static class FolderImport
 {
-    // Every link Cove made in a scene's own folder is a file of that scene, so each goes to the one entry
-    // named. Whisparr keeps downloads and images of its own there too, and none of those is handed over.
+    // Every link Cove made in a scene's own folder is a file of that scene. Whisparr keeps
+    // downloads and images of its own there too, and none of those is handed over.
     //
-    // heldFile is the name Whisparr already records a file under in this folder. It records one file for
-    // an entry, and an import of any file here makes it delete that record, with a history entry and a
-    // notification. So a file still there is counted and nothing is sent.
+    // heldFile is the name Whisparr already records a file under in this folder. It records one
+    // file for an entry, and an import of any file here makes it delete that record, with a history
+    // entry and a notification. So a file still there is counted and nothing is sent.
     //
-    // A link with no other name is one whose file left the library. Where another link still has its
-    // library name, the links without one are left out, held or not. Where none has, the count settles
-    // nothing: some network shares report one name for every file.
+    // A link with no other name is one whose file left the library. Where another link still has
+    // its library name, the links without one are left out, held or not. Where none has, the count
+    // settles nothing, because some network shares report one name for every file.
     //
-    // Whisparr goes on naming a replaced file as heldFile after it imports the new one, because the old
-    // link is still on disk. So a held link that is left out settles nothing either, and every file that
-    // Whisparr records is read.
+    // Whisparr goes on naming a replaced file as heldFile after it imports the new one, because the
+    // old link is still on disk. So a held link that is left out settles nothing either, and every
+    // file that Whisparr records is read.
     //
-    // onlyFile is the one library file to hand over, null for every link. Each import replaces the file
-    // Whisparr records, so the other links are left out. Where it already records another file that is
-    // here, nothing is sent and nothing is counted.
+    // onlyFile is the one library file to hand over, null for every link. Where Whisparr already
+    // records another file that is here, nothing is sent and nothing is counted.
     //
     // Answers whether Whisparr gave no answer for one of the files or for an import.
     internal static async Task<bool> SceneFolderAsync(
@@ -71,8 +68,8 @@ internal static class FolderImport
         return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false);
     }
 
-    // Null where the files are to be handed over. The scene names one file, so the files Whisparr records
-    // are read only where that one does not settle it.
+    // Null where the files are to be handed over. The files Whisparr records are read only where
+    // the one the scene names does not settle it.
     private static async Task<bool?> RecordedAlreadyAsync(
         LinkPass pass,
         int entityId,
@@ -119,8 +116,8 @@ internal static class FolderImport
         }
     }
 
-    // Each batch is sent as it is ready. The reads take long, and a stop would lose a folder held back
-    // until its last file was read.
+    // Each batch is sent as it is ready, because the reads take long and a stop would lose a folder
+    // held back until its last file was read.
     //
     // Answers whether Whisparr gave no answer for a file or for an import.
     private static async Task<bool> FilesAsync(

@@ -4,22 +4,17 @@ using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>One file or one video identifier row Cove added, and the video it belongs to.</summary>
-/// <remarks>
-/// <c>At</c> is the position of the job once it has passed the entry. A null <c>VideoId</c> is a file
-/// that belongs to no video.
-/// </remarks>
+/// <summary>
+/// <c>At</c> is the position of the job once it has passed the entry. A null <c>VideoId</c> is a
+/// file that belongs to no video.
+/// </summary>
 internal readonly record struct AddedEntry<TCursor>(int? VideoId, TCursor At);
 
-/// <summary>Reads what Cove added after the stored mark, one page at a time.</summary>
 internal sealed class AddedFilesReader(DbContext db)
 {
-    /// <summary>
-    /// At most <paramref name="take"/> of the video files Cove added after <paramref name="after"/>,
-    /// oldest first, and by file id among files added at the same instant.
-    /// </summary>
-    // Cove stores the instant in UTC. A provider that reads it back with no kind gets it marked as UTC
-    // rather than shifted by the server's local offset.
+    /// <summary>Oldest first, and by file id among files added at the same instant.</summary>
+    // Cove stores the instant in UTC. A provider that reads it back with no kind gets it marked as
+    // UTC, because a conversion would shift it by the server's local offset.
     public async Task<IReadOnlyList<AddedEntry<AddedFileCursor>>> FilesAfterAsync(
         AddedFileCursor after, int take, CancellationToken ct)
     {
@@ -40,16 +35,16 @@ internal sealed class AddedFilesReader(DbContext db)
             }))];
     }
 
-    /// <summary>The last of Cove's video identifier rows, 0 where it has none.</summary>
+    /// <summary>0 where Cove has none.</summary>
     public async Task<int> LastIdentifierRowAsync(CancellationToken ct)
         => await db.Set<VideoRemoteId>()
             .MaxAsync(row => (int?)row.Id, ct)
             .ConfigureAwait(false) ?? 0;
 
     /// <summary>
-    /// At most <paramref name="take"/> of the video identifier rows after <paramref name="after"/> and up
-    /// to <paramref name="throughRow"/>, of any metadata source, whose video has a file Cove added after
-    /// <paramref name="since"/>. In the order Cove numbered them.
+    /// The rows after <paramref name="after"/> and up to <paramref name="throughRow"/>, of any
+    /// metadata source, whose video has a file Cove added after <paramref name="since"/>. In the
+    /// order Cove numbered them.
     /// </summary>
     public async Task<IReadOnlyList<AddedEntry<IdentifierCursor>>> IdentifierRowsAfterAsync(
         IdentifierCursor after, DateTimeOffset since, int throughRow, int take, CancellationToken ct)
@@ -62,14 +57,12 @@ internal sealed class AddedFilesReader(DbContext db)
             .ConfigureAwait(false);
 
     /// <summary>
-    /// Whether one of those rows after <paramref name="mark"/>'s row names the video
-    /// <paramref name="coveId"/>.
+    /// Whether one of those rows after <paramref name="mark"/>'s row names the video. False where
+    /// the mark has no row yet.
     /// </summary>
-    /// <remarks>False where the mark has no row yet.</remarks>
     public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
         => IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
 
-    /// <summary>Whether a file or an identifier row is left after <paramref name="mark"/>.</summary>
     public async Task<bool> AnyAfterAsync(LinkAfterScanMark mark, CancellationToken ct)
         => await FilesAfter(mark.Files).AnyAsync(ct).ConfigureAwait(false)
             || await IdentifiedAfter(mark).AnyAsync(ct).ConfigureAwait(false);

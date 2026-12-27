@@ -6,11 +6,9 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
-// One scene to hand over. With a file row named, that file alone is linked and imported, in the
-// library path it is in.
+// With a file row named, that file alone is linked and imported, in the library path it is in.
 internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId);
 
-/// <summary>Links the files of the scenes a job names.</summary>
 internal sealed class SceneLinking(
     SetupRecheck setup,
     LinkAiming aiming,
@@ -19,9 +17,9 @@ internal sealed class SceneLinking(
 {
     // Answers why where a setup check failed and nothing was sent, and null otherwise.
     //
-    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files or
-    // already records them. A scene it is not told of can be tried again. It is told while the run goes,
-    // so a run that ends in an error has still told what it settled.
+    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files
+    // or already records them. A scene it is not told of can be tried again. It is told during the
+    // run, so a run that ends in an error has still told what it settled.
     internal async Task<string?> RunAsync(
         IReadOnlyList<SceneToLink> linking,
         Action<SceneToLink, bool> answered,
@@ -41,7 +39,7 @@ internal sealed class SceneLinking(
         var run = await aiming.RunAsync(target, pass => LinkEachAsync(pass, linking, answered, ct), ct)
             .ConfigureAwait(false);
 
-        // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
+        // The user named these scenes, so one Whisparr has no entry for is work left undone. An
         // entity's run passes over such scenes, because its scope can leave them out on purpose.
         new RunReport(LinkSummary.Of(run), run.Ending)
         {
@@ -51,8 +49,8 @@ internal sealed class SceneLinking(
         return null;
     }
 
-    // Whether Whisparr took a scene's files is read from a tally of that scene alone. The tally counts for
-    // the run also where the scene was stopped.
+    // Whether Whisparr took a scene's files is read from a tally of that scene alone. The tally
+    // counts for the run also where the scene was stopped.
     private async Task LinkEachAsync(
         LinkPass pass,
         IReadOnlyList<SceneToLink> linking,
@@ -80,9 +78,9 @@ internal sealed class SceneLinking(
         }
     }
 
-    // False where Whisparr gave no answer that says what it did with the scene. A scene that names no file
-    // is placed by the folder its first file is in, as an entity's run places it. A file or a scene that
-    // left the library is settled: there is nothing to link.
+    // False where Whisparr gave no answer that says what it did with the scene. A scene that names
+    // no file is placed by the folder its first file is in, as an entity's run places it. A file or
+    // a scene that left the library is settled: there is nothing to link.
     private async Task<bool> LinkAsync(LinkPass pass, SceneToLink scene, CancellationToken ct)
     {
         string? onlyFile = null;

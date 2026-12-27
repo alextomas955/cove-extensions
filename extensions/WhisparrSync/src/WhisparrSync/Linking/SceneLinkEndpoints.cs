@@ -14,7 +14,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>The route that links the file of one scene.</summary>
 internal static class SceneLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -56,8 +55,8 @@ internal static class SceneLinkEndpoints
                 RefusalKind.None));
     }
 
-    // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
-    // for its studio or one of its performers.
+    // Exclusive, because a run for the scene's studio or one of its performers can build the same
+    // folder.
     private static async Task<string> EnqueueSceneLinkAsync(
         JobQueue jobs, EntityNamePort names, int coveId, string remoteId,
         CancellationToken ct)

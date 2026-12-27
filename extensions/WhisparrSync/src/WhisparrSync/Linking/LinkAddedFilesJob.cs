@@ -5,7 +5,6 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files Cove added since the last such job.</summary>
 internal sealed class LinkAddedFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,

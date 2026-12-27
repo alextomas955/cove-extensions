@@ -16,7 +16,6 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
 
-/// <summary>The files that were not imported: what they are, their dismissal and another try at one.</summary>
 internal static class ImportBannerEndpoints
 {
     private const string Route = "/import/banner";
@@ -36,9 +35,6 @@ internal static class ImportBannerEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }
 
-    // The configure tier, which is what Cove's own bulk extension-data route already requires to
-    // read these same stored values. The answer's size is the stored aggregate's, not the
-    // library's.
     private static async Task<Ok<ImportBannerView>> ReadImportBannerAsync(
         OptionsStore options, CancellationToken ct)
     {
@@ -48,7 +44,7 @@ internal static class ImportBannerEndpoints
     }
 
     // Forgets what the page showed. A refusal recorded after the page read the banner stays listed,
-    // because nobody has seen it. Nothing is imported or retried.
+    // because nobody has seen it.
     private static async Task<Ok<ImportBannerView>> DismissImportBannerAsync(
         ImportBannerView shown,
         OptionsWriter options,
@@ -71,9 +67,9 @@ internal static class ImportBannerEndpoints
             ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.RecordsContained));
     }
 
-    // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
-    // like they do: the caller names a listed refusal, not a library item, and the ingest's dedupe
-    // has to read the whole library whatever the caller may read.
+    // As System, like the callback and the catch-up, because the ingest's dedupe has to read the
+    // whole library whatever the caller may read. The caller names a listed refusal, not a library
+    // item.
     private static async Task<Ok<ImportRetryResult>> RetryImportAsync(
         ImportRetryRequest request,
         IExtensionServiceScopeFactory scopes,

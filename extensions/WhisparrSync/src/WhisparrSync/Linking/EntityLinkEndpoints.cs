@@ -13,7 +13,6 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>The route that links the files of one studio or performer.</summary>
 internal static class EntityLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -24,10 +23,6 @@ internal static class EntityLinkEndpoints
             .RequiresSetup();
     }
 
-    // The route takes no body: the entity comes from the route, the folders from the library, and
-    // the identity from stored rows, so a caller supplies nothing the outbound request carries.
-    // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
-    // an entity's folder set.
     private static async Task<Results<Ok<LinkFilesEnqueued>, Accepted<LinkFilesEnqueued>, BadRequest>>
         LinkEntityFilesAsync(
             [AsParameters] EntityRoute route,
