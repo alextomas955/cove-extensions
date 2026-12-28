@@ -149,10 +149,11 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <para>
 /// <c>InstanceCatalogueCount</c> and <c>ProviderCatalogueCount</c> are the entity's whole catalogue
 /// as each side counts it. Whisparr builds its catalogue over the minutes after an entity is added,
-/// so it lists fewer scenes than the provider until then. A null <c>ProviderCatalogueCount</c> is a
-/// provider that gave no figure, not one that counts zero. <c>OnlyExcludedAreUnlisted</c> is true
-/// where Whisparr lists fewer and every scene it leaves out is on its exclusion list, which it never
-/// adds. False also where that was not worked out: it is read only for a catalogue of a few pages.
+/// so it lists fewer scenes than the provider until then. A scene the provider deleted and Whisparr
+/// still lists is in neither figure. A null <c>ProviderCatalogueCount</c> is a provider that gave no
+/// figure, not one that counts zero. <c>OnlyExcludedAreUnlisted</c> is true where Whisparr lists fewer
+/// and every scene it leaves out is on its exclusion list, which it never adds. False also where that
+/// was not worked out: it is read only for a catalogue of a few pages.
 /// </para>
 /// <para>
 /// <c>ExcludedCount</c> covers the whole catalogue, less the scenes the library holds.

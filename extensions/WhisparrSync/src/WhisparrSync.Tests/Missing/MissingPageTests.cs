@@ -236,6 +236,30 @@ public sealed class MissingPageTests
         Assert.Equal(complete, (await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
     }
 
+    // Whisparr keeps a scene that its source deleted, and marks it. Counted, it would stand in for one
+    // that Whisparr does not have.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneWhisparrMarksAsDeletedAtTheSourceDoesNotHideAnotherThatIsAbsent(bool excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 3, "dropped", "a", "b", "y");
+        host.Whisparr.SceneRow("dropped")["status"] = "deleted";
+        host.Whisparr.ProviderScenes.Remove("dropped");
+        host.Whisparr.ProviderSceneCount = 3;
+        if (excluded)
+        {
+            host.Whisparr.Excludes("y");
+        }
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(["dropped", "a", "b"], IdsOn(page));
+        Assert.Equal(
+            (2, 3, excluded), (page.InstanceCatalogueCount, page.ProviderCatalogueCount, page.OnlyExcludedAreUnlisted));
+        Assert.Equal(excluded ? 3 : null, await CountAsync(host));
+    }
+
     [Fact]
     public async Task AListWhoseEverySceneIsOwnedIsCompleteWhereTheOthersAreExcluded()
     {

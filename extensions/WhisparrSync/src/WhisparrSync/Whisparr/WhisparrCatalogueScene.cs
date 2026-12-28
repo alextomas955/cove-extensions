@@ -7,7 +7,8 @@ internal sealed record WhisparrCataloguePerformer(string ForeignId, string Name)
 
 /// <summary>
 /// <c>InstanceSceneId</c> is the id of Whisparr's own row, not the one the metadata source issued.
-/// Null where Whisparr holds no entry for the scene.
+/// Null where Whisparr holds no entry for the scene. <c>SourceDeletedIt</c> is a scene Whisparr keeps
+/// although its metadata source no longer has it.
 /// </summary>
 internal sealed record WhisparrCatalogueScene(
     string ProviderSceneId,
@@ -19,7 +20,8 @@ internal sealed record WhisparrCatalogueScene(
     IReadOnlyList<WhisparrCataloguePerformer> Performers,
     IReadOnlyList<string> Tags,
     bool Monitored,
-    int? InstanceSceneId);
+    int? InstanceSceneId,
+    bool SourceDeletedIt);
 
 internal static class CatalogueSceneProjector
 {
@@ -53,7 +55,8 @@ internal static class CatalogueSceneProjector
             Flag(entry, "monitored") ?? false,
 
             // Null for a catalogue item Whisparr holds no entry for.
-            PositiveId(entry));
+            PositiveId(entry),
+            Text(entry, "status") == "deleted");
     }
 
     private static List<WhisparrCataloguePerformer> Performers(JsonObject entry)

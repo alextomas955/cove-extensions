@@ -505,4 +505,5 @@ reason when no card has a badge.
 - **The count stops below the count of StashDB.** Whisparr does not add a scene on its exclusion list.
   The line above the cards then ends with _It does not add scenes that are on its Import List
   Exclusions._ To list such a scene, remove it in Whisparr, under **Settings → Import Lists → Import
-  List Exclusions**, then select **Refresh & Scan** on the studio.
+  List Exclusions**, then select **Refresh & Scan** on the studio. The count leaves out a scene that
+  StashDB deleted, also while Whisparr still has it.

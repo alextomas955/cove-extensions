@@ -9,18 +9,22 @@ namespace WhisparrSync.Missing;
 // no set, which is not the same as an empty one. A set answered beside a refusal is one the refusal
 // says something about.
 //
-// Listed is every scene Whisparr lists, and empty where no list was read. Excluded holds the ones its exclusion list took out of
-// the ones the library does not hold, and is null where that list was not read. ExclusionListLength is
-// null where the list was not asked for either, because the library holds every scene.
+// Listed leaves out the scenes the source deleted and Whisparr still lists, so that it compares with
+// what the source counts. It is empty where no list was read. Excluded holds the ones its exclusion
+// list took out of the ones the library does not hold, and is null where that list was not read.
+// ExclusionListLength is null where the list was not asked for either, because the library holds every
+// scene.
 internal sealed record MissingSet(
     List<WhisparrCatalogueScene>? Remaining,
     MissingRefusalKind Refusal,
-    IReadOnlyList<WhisparrCatalogueScene> Listed,
     IReadOnlyList<WhisparrCatalogueScene>? Excluded = null,
     int? ExclusionListLength = null,
     ResolvedProvider? Provider = null,
     string? ProviderEntityId = null,
-    HeldCatalogue? Catalogue = null);
+    HeldCatalogue? Catalogue = null)
+{
+    internal IReadOnlyList<WhisparrCatalogueScene> Listed { get; init; } = [];
+}
 
 // The owned and the excluded scenes are subtracted over the whole catalogue before it is paged, so
 // every page but the last is full.
@@ -41,7 +45,7 @@ internal sealed class MissingSetReader(
     {
         if (context.Provider is not { } provider)
         {
-            return new MissingSet(null, MissingRefusalKind.NoMetadataProviderConfigured, []);
+            return new MissingSet(null, MissingRefusalKind.NoMetadataProviderConfigured);
         }
 
         var identity = await identities
@@ -50,7 +54,7 @@ internal sealed class MissingSetReader(
 
         if (identity.ProviderEntityId is not { } providerEntityId)
         {
-            return new MissingSet(null, identity.Refusal, []);
+            return new MissingSet(null, identity.Refusal);
         }
 
         var catalogue = await cache.ReadAsync(
@@ -60,6 +64,7 @@ internal sealed class MissingSetReader(
 
         return remaining with
         {
+            Listed = [.. catalogue.Listed.Value?.Where(scene => !scene.SourceDeletedIt) ?? []],
             Provider = provider,
             ProviderEntityId = providerEntityId,
             Catalogue = catalogue,
@@ -74,7 +79,7 @@ internal sealed class MissingSetReader(
     {
         if (listed.Value is not { } scenes)
         {
-            return new MissingSet(null, RefusalFor(listed), []);
+            return new MissingSet(null, RefusalFor(listed));
         }
 
         var missing = await MissingAmongAsync(provider.IdentityEndpoint, scenes, ct)
@@ -82,7 +87,7 @@ internal sealed class MissingSetReader(
 
         if (missing.Count == 0)
         {
-            return new MissingSet(missing, MissingRefusalKind.None, scenes, []);
+            return new MissingSet(missing, MissingRefusalKind.None, []);
         }
 
         // Whisparr narrows its exclusion list by one identifier at most, so the whole list is read
@@ -95,12 +100,12 @@ internal sealed class MissingSetReader(
         // the user excluded are back in it, and the page states that.
         if (excluded.Value is not { } list)
         {
-            return new MissingSet(missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes);
+            return new MissingSet(missing, MissingRefusalKind.WhisparrExclusionsNotRead);
         }
 
         var byExclusion = missing.ToLookup(scene => list.Named.Contains(scene.ProviderSceneId));
         return new MissingSet(
-            [.. byExclusion[false]], MissingRefusalKind.None, scenes, [.. byExclusion[true]], list.Length);
+            [.. byExclusion[false]], MissingRefusalKind.None, [.. byExclusion[true]], list.Length);
     }
 
     // Each batch's answer is applied before the next is asked. The whole catalogue is still held
