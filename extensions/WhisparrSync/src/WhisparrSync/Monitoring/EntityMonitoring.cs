@@ -103,6 +103,12 @@ internal sealed class EntityMonitoring(
             return EntityMonitoringView.Refused(kind, Refusal.OfWrite(added));
         }
 
+        if (kind is WhisparrEntityKind.Performer)
+        {
+            // A Whisparr that was set up again can give the new entry the id of the old one.
+            await newReleases.ForgetAsync(foreignId, ct).ConfigureAwait(false);
+        }
+
         await RequestCatalogueReadAfterAddAsync(kind, added.Value, target, ct).ConfigureAwait(false);
         return await ReadBackMonitoredAsync(kind, foreignId, scope, target, ct).ConfigureAwait(false);
     }

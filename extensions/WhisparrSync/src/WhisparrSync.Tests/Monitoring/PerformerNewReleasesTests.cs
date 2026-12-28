@@ -244,6 +244,35 @@ public sealed class PerformerNewReleasesTests
         Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
     }
 
+    [Fact]
+    public async Task ANewApiKeyOfTheSameWhisparrKeepsTheChoice()
+    {
+        await using var host = await StartAsync(held: true);
+        await PressAndRunAsync(host);
+
+        host.Whisparr.KeyInUse = "a-new-key-of-the-same-whisparr";
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new
+        {
+            connection = new { address = WhisparrDouble.Address, keyWrite = "replace", apiKey = host.Whisparr.KeyInUse },
+        });
+
+        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
+    }
+
+    [Fact]
+    public async Task APerformerAddedForAllScenesReadsSoWhereWhisparrGivesItTheOldId()
+    {
+        await using var host = await StartAsync(held: true);
+        await PressAndRunAsync(host);
+        var id = PerformerId(host);
+        host.Whisparr.Performers.Clear();
+
+        await host.PressEntityAsync("monitor", AllScenes, "performer");
+        Performer(host)["id"] = id;
+
+        Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
+    }
+
     // Set in Whisparr itself. It keeps older scenes out, which is what new releases means there.
     [Fact]
     public async Task ADateSetInWhisparrReadsAsNewReleasesAndMonitorAllScenesTakesItOff()

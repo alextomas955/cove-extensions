@@ -72,7 +72,7 @@ internal sealed class PerformerNewReleases(
             var proven = await ReadAndProveAsync(monitoredId, older, target, progress, ct).ConfigureAwait(false);
             if (proven.Value is not null)
             {
-                await chosen.RecordAsync(target.Binding, foreignId, monitoredId, ct).ConfigureAwait(false);
+                await chosen.RecordAsync(foreignId, monitoredId, ct).ConfigureAwait(false);
                 return EntityMonitoringView.State(
                     Kind, present: true, monitored: true, MonitorScope.FutureScenes);
             }
@@ -93,7 +93,7 @@ internal sealed class PerformerNewReleases(
 
         // Recorded first. A performer that Whisparr then does not monitor reads as unmonitored
         // whatever is recorded.
-        await chosen.RecordAsync(target.Binding, foreignId, entityId, ct).ConfigureAwait(false);
+        await chosen.RecordAsync(foreignId, entityId, ct).ConfigureAwait(false);
 
         var sent = target.Counted(
             await target.Instance.SetEntityMonitoredAsync(Kind, entityId, monitored: true, ct)
@@ -214,7 +214,7 @@ internal sealed class PerformerNewReleases(
                     await target.Instance.ReadHeldSceneCardsAsync(scenes.SceneIds, ct).ConfigureAwait(false));
                 if (held.Value is not { } cards)
                 {
-                    return NotRead(held);
+                    return Refusal.OfUnusableRead(held);
                 }
 
                 string[] absent = [.. scenes.SceneIds.Where(id => !cards.ContainsKey(id))];
@@ -222,7 +222,7 @@ internal sealed class PerformerNewReleases(
                     await target.Instance.ReduceExclusionsAsync(absent, ct).ConfigureAwait(false));
                 if (excluded.Value is not { } onTheList)
                 {
-                    return NotRead(excluded);
+                    return Refusal.OfUnusableRead(excluded);
                 }
 
                 if (!absent.All(onTheList.Contains))
@@ -234,10 +234,5 @@ internal sealed class PerformerNewReleases(
 
             return RefusalKind.None;
         }
-
-        private static RefusalKind NotRead(WhisparrAnswer answer)
-            => Refusal.OfRead(answer) is var refusal and not RefusalKind.None
-                ? refusal
-                : RefusalKind.InstanceRefused;
     }
 }

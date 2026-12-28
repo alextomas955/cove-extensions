@@ -19,8 +19,6 @@ internal static class QualityProfileOffered
                 : RefusalKind.ChosenQualityProfileGone;
         }
 
-        return Refusal.OfRead(profiles) is var refusal and not RefusalKind.None
-            ? refusal
-            : RefusalKind.InstanceRefused;
+        return Refusal.OfUnusableRead(profiles);
     }
 }

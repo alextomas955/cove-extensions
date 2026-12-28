@@ -21,7 +21,7 @@ internal sealed class HeldEntityReader(EntityIdentityPort identities, NewRelease
             await target.Instance.ReadEntityAsync(kind, foreignId, ct).ConfigureAwait(false));
         return kind is WhisparrEntityKind.Performer
             && read.Value is { ScopeInForce: MonitorScope.AllScenes, EntityId: { } entityId } held
-            && await newReleases.HoldsAsync(target.Binding, foreignId, entityId, ct).ConfigureAwait(false)
+            && await newReleases.HoldsAsync(foreignId, entityId, ct).ConfigureAwait(false)
                 ? read with { Value = held with { Scope = MonitorScope.FutureScenes } }
                 : read;
     }

@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -12,8 +11,11 @@ internal sealed class NewReleasesPerformerEntity
     /// <summary>In the source Whisparr reads, in lowercase. The primary key.</summary>
     public string ForeignId { get; set; } = "";
 
-    /// <summary>As <see cref="WhisparrBinding.EntryName"/> spells it.</summary>
-    public string Entry { get; set; } = "";
+    /// <summary>
+    /// Whisparr's own id of the performer. One that was deleted there and added again has another
+    /// id, so it does not match this row.
+    /// </summary>
+    public int EntityId { get; set; }
 }
 
 internal static class NewReleasesPerformerSchema
@@ -31,7 +33,7 @@ internal static class NewReleasesPerformerSchema
         """
         CREATE TABLE IF NOT EXISTS whisparrsync_new_releases_performers (
             foreign_id TEXT NOT NULL,
-            entry      TEXT NOT NULL,
+            entity_id  INTEGER NOT NULL,
             PRIMARY KEY (foreign_id)
         );
         """;
@@ -39,26 +41,23 @@ internal static class NewReleasesPerformerSchema
 
 internal sealed class NewReleasesPerformerPort(DbContext db)
 {
-    public async Task<bool> HoldsAsync(
-        WhisparrBinding binding, string foreignId, int entityId, CancellationToken ct)
+    public async Task<bool> HoldsAsync(string foreignId, int entityId, CancellationToken ct)
     {
-        var (key, entry) = (KeyOf(foreignId), binding.EntryName(entityId));
+        var key = KeyOf(foreignId);
         return await db.Set<NewReleasesPerformerEntity>()
-            .AnyAsync(row => row.ForeignId == key && row.Entry == entry, ct)
+            .AnyAsync(row => row.ForeignId == key && row.EntityId == entityId, ct)
             .ConfigureAwait(false);
     }
 
-    public async Task RecordAsync(
-        WhisparrBinding binding, string foreignId, int entityId, CancellationToken ct)
+    public async Task RecordAsync(string foreignId, int entityId, CancellationToken ct)
     {
-        var entry = binding.EntryName(entityId);
         if (await FindAsync(foreignId, ct).ConfigureAwait(false) is { } row)
         {
-            row.Entry = entry;
+            row.EntityId = entityId;
         }
         else
         {
-            db.Add(new NewReleasesPerformerEntity { ForeignId = KeyOf(foreignId), Entry = entry });
+            db.Add(new NewReleasesPerformerEntity { ForeignId = KeyOf(foreignId), EntityId = entityId });
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);

@@ -137,6 +137,10 @@ public readonly record struct Refusal(
             _ => throw new UnreachableException(),
         };
 
+    // For a read whose answer could not be used, so it is never None.
+    internal static RefusalKind OfUnusableRead(WhisparrAnswer answer)
+        => OfRead(answer) is var refusal and not RefusalKind.None ? refusal : RefusalKind.InstanceRefused;
+
     internal static RefusalKind OfWrite(WhisparrAnswer answer)
         => answer.Taken ? RefusalKind.None : OfRead(answer);
 }

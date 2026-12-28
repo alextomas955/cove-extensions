@@ -44,7 +44,7 @@ public sealed partial class WhisparrSync
             performer.ToTable(NewReleasesPerformerSchema.TableName);
             performer.HasKey(p => p.ForeignId);
             performer.Property(p => p.ForeignId).HasColumnName("foreign_id");
-            performer.Property(p => p.Entry).HasColumnName("entry");
+            performer.Property(p => p.EntityId).HasColumnName("entity_id");
         });
 
         modelBuilder.HasDbFunction(() => StoredPath.Upper(""))

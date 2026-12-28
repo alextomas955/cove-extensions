@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
@@ -15,7 +18,11 @@ internal sealed class ListedPerformerEntity
     /// <summary>In the source Whisparr reads, in lowercase. The primary key.</summary>
     public string ForeignId { get; set; } = "";
 
-    /// <summary>As <see cref="WhisparrBinding.EntryName"/> spells it.</summary>
+    /// <summary>
+    /// A digest of the API key, then the id of Whisparr's entry. An entry made again after a delete
+    /// has another id, and a new Whisparr has another key, so neither matches the old row.
+    /// Whisparr's API leaves the entry's added date empty.
+    /// </summary>
     public string Entry { get; set; } = "";
 }
 
@@ -51,7 +58,7 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
         var stored = await StoredAsync(hidden.Keys, ct).ConfigureAwait(false);
         return hidden
             .Where(entry => stored.TryGetValue(KeyOf(entry.Key), out var row)
-                && row.Entry == binding.EntryName(entry.Value.InstanceId))
+                && row.Entry == EntryOf(binding, entry.Value))
             .Select(entry => entry.Key)
             .ToHashSet(StringComparer.Ordinal);
     }
@@ -71,7 +78,7 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
         {
             if (stored.TryGetValue(KeyOf(foreignId), out var row))
             {
-                row.Entry = binding.EntryName(card.InstanceId);
+                row.Entry = EntryOf(binding, card);
             }
             else
             {
@@ -79,7 +86,7 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
                     new ListedPerformerEntity
                     {
                         ForeignId = KeyOf(foreignId),
-                        Entry = binding.EntryName(card.InstanceId),
+                        Entry = EntryOf(binding, card),
                     });
             }
         }
@@ -109,4 +116,9 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
     }
 
     private static string KeyOf(string foreignId) => foreignId.ToLowerInvariant();
+
+    private static string EntryOf(WhisparrBinding binding, WhisparrHeldCard card)
+        => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(binding.ApiKey)))}:{card.InstanceId}");
 }
