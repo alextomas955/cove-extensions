@@ -79,7 +79,10 @@ internal static class MonitoringBulkEndpoints
         var jobId = verb is MonitorBulkVerb.Monitor
             && EntityMonitoring.ListsOlderScenesFirst(kind, batch.ScopeOrDefault)
                 ? await newReleases
-                    .EnqueueAsync(entityIds, press => Task.FromResult(Enqueue(batch with { NewReleases = press })))
+                    .OpenAsync(
+                        entityIds,
+                        press => Task.FromResult(Enqueue(batch with { NewReleases = press })),
+                        started => started)
                     .ConfigureAwait(false)
                 : Enqueue(batch);
 

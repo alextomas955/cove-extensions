@@ -10,6 +10,9 @@ namespace WhisparrSync.Missing;
 internal sealed record CheckedBatch(
     IReadOnlyList<string> Scenes, IReadOnlySet<string> Copies, string? NotAnsweredBy);
 
+// Named is the first video that the caller may see, and null where there is none.
+internal sealed record OwnedCopy(HashedFile? Named);
+
 /// <summary>
 /// Finds the missing scenes whose file is in the library under a video with no identifier from the
 /// source. The source's fingerprints are looked up in Cove's own, so the cost follows the scenes
@@ -25,25 +28,48 @@ internal sealed class OwnedCopies(
     // The same picture hash in a file of another length is another cut or another scene.
     private const double SameLengthSeconds = 60;
 
+    private const int VideosPerCheck = 100;
+
     // The user waits for the press, and it goes on without this answer.
     private static readonly TimeSpan LongestWaitForAPress = TimeSpan.FromSeconds(10);
 
-    /// <summary>The videos that match one scene, in the order of their identifiers.</summary>
-    internal async Task<IReadOnlyList<HashedFile>> OfAsync(
-        MetadataSource source, string providerSceneId, CancellationToken ct)
+    /// <summary>Null where no video matches the scene.</summary>
+    /// <param name="visible">Which of the videos the caller may see.</param>
+    internal async Task<OwnedCopy?> OfAsync(
+        MetadataSource source,
+        string providerSceneId,
+        Func<IReadOnlyList<int>, CancellationToken, Task<IReadOnlyList<int>>> visible,
+        CancellationToken ct)
     {
+        OwnedCopy? found = null;
         using var limit = new CancellationTokenSource(LongestWaitForAPress, clock);
         using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
         try
         {
-            var found = await ReadAsync(catalogues(source), source, [providerSceneId], wait.Token)
-                .ConfigureAwait(false);
-            return [.. found?[providerSceneId].DistinctBy(file => file.VideoId) ?? []];
+            if (await PrintsAsync(catalogues(source), [providerSceneId], wait.Token).ConfigureAwait(false)
+                is not { } prints)
+            {
+                return null;
+            }
+
+            await foreach (var matches in MatchesAsync(source, prints, wait.Token)
+                .Chunk(VideosPerCheck).WithCancellation(wait.Token).ConfigureAwait(false))
+            {
+                found = new OwnedCopy(null);
+                var seen = await visible(
+                    [.. matches.Select(match => match.File.VideoId).Distinct()], wait.Token).ConfigureAwait(false);
+                if (matches.FirstOrDefault(match => seen.Contains(match.File.VideoId)).File is { } named)
+                {
+                    return new OwnedCopy(named);
+                }
+            }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return [];
+            // What was found until then still stops the press.
         }
+
+        return found;
     }
 
     /// <summary>
@@ -65,9 +91,12 @@ internal sealed class OwnedCopies(
             string[] toAsk = answers ? [.. batch.Where(asked)] : [];
             if (toAsk.Length > 0)
             {
-                var found = await ReadAsync(catalogue, source, toAsk, ct).ConfigureAwait(false);
-                answers = found is not null;
-                copies.UnionWith(found?.Select(scene => scene.Key) ?? []);
+                var prints = await PrintsAsync(catalogue, toAsk, ct).ConfigureAwait(false);
+                answers = prints is not null;
+                await foreach (var (scene, _) in MatchesAsync(source, prints ?? [], ct).ConfigureAwait(false))
+                {
+                    copies.Add(scene);
+                }
             }
 
             yield return new CheckedBatch(batch, copies, answers ? null : catalogue.ProviderName);
@@ -75,40 +104,47 @@ internal sealed class OwnedCopies(
     }
 
     // Null where the source did not answer.
-    private async Task<ILookup<string, HashedFile>?> ReadAsync(
-        IProviderCatalogue catalogue,
-        MetadataSource source,
-        IReadOnlyList<string> providerSceneIds,
-        CancellationToken ct)
+    private static async Task<IReadOnlyList<ScenePrint>?> PrintsAsync(
+        IProviderCatalogue catalogue, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
     {
         if (await catalogue.ReadFingerprintsAsync(providerSceneIds, ct).ConfigureAwait(false) is not { } stated)
         {
             return null;
         }
 
-        List<(string Scene, FileHash Hash, int? Duration)> prints = [];
+        List<ScenePrint> prints = [];
         foreach (var print in stated)
         {
             if (FileHash.Of(
                 print.Algorithm is SceneHashAlgorithm.Oshash ? FileHash.Oshash : FileHash.Phash, print.Hash)
                 is { } hash)
             {
-                prints.Add((print.ProviderSceneId, hash, print.DurationSeconds));
+                prints.Add(new ScenePrint(print.ProviderSceneId, hash, print.DurationSeconds));
             }
         }
 
-        var files = (await library
-                .FilesWithoutSourceIdAsync(source, [.. prints.Select(print => print.Hash).Distinct()], ct)
-                .ConfigureAwait(false))
-            .ToLookup(file => file.Hash);
-
-        return prints
-            .SelectMany(print => files[print.Hash]
-                .Where(file => print.Hash.Type == FileHash.Oshash || SameLength(print.Duration, file.Duration))
-                .Select(file => (print.Scene, File: file)))
-            .OrderBy(match => match.File.VideoId)
-            .ToLookup(match => match.Scene, match => match.File, StringComparer.Ordinal);
+        return prints;
     }
+
+    // In the order of the videos. A scene can match one video more than once.
+    private async IAsyncEnumerable<(string Scene, HashedFile File)> MatchesAsync(
+        MetadataSource source, IReadOnlyList<ScenePrint> prints, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var byHash = prints.ToLookup(print => print.Hash);
+        FileHash[] hashes = [.. byHash.Select(same => same.Key)];
+        await foreach (var file in library.FilesWithoutSourceIdAsync(source, hashes, ct).ConfigureAwait(false))
+        {
+            foreach (var print in byHash[file.Hash])
+            {
+                if (print.Hash.Type == FileHash.Oshash || SameLength(print.Duration, file.Duration))
+                {
+                    yield return (print.Scene, file);
+                }
+            }
+        }
+    }
+
+    private readonly record struct ScenePrint(string Scene, FileHash Hash, int? Duration);
 
     private static bool SameLength(int? stated, double seconds)
         => stated is > 0 && seconds > 0 && Math.Abs(seconds - stated.Value) <= SameLengthSeconds;

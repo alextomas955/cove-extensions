@@ -26,8 +26,9 @@ export function isAddressEdit(previous: string, next: string): boolean {
  * @param pageHost the host this page is open at, which the browser does reach
  */
 export function addressOnPageHost(address: string, pageHost: string): string | null {
-  const [, scheme = "", host = "", rest = ""] =
-    /^(https?:\/\/)([^/:?#]+)(.*)$/i.exec(address.trim()) ?? [];
+  const [start = "", scheme = "", host = ""] =
+    /^(https?:\/\/)([^/:?#]+)/i.exec(address.trim()) ?? [];
+  const rest = address.trim().slice(start.length);
   const opens = [pageHost.toLowerCase(), "localhost"].includes(host.toLowerCase());
   return opens || !/^[^.[]+$/.test(host) ? null : `${scheme}${pageHost}${rest}`;
 }

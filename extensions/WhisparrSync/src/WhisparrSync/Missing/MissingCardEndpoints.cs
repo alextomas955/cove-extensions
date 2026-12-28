@@ -96,7 +96,7 @@ internal sealed class MissingCardEndpoints(
             return TypedResults.BadRequest();
         }
 
-        if (!await EntityReach.CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.MayReadAsync(authz, principal.Current, owning, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }
@@ -309,29 +309,25 @@ internal sealed class MissingCardEndpoints(
             return null;
         }
 
-        var videos = await RunAsSystem.RunInSystemScopeAsync(
+        var caller = principal.Current;
+        var copy = await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
-                services => services.GetRequiredService<OwnedCopies>().OfAsync(source, scene.RemoteId, ct))
+                services => services.GetRequiredService<OwnedCopies>().OfAsync(
+                    source,
+                    scene.RemoteId,
+                    (videos, checkCt) => EntityAuthorization.AllowedOnlyAsync(
+                        authz, caller, EntityKinds.Video, Permissions.VideosRead, videos, checkCt),
+                    ct))
             .ConfigureAwait(false);
-        if (videos.Count == 0)
+
+        if (copy is null)
         {
             return null;
         }
 
-        var visible = await EntityAuthorization.AllowedOnlyAsync(
-                authz,
-                principal.Current,
-                EntityKinds.Video,
-                Permissions.VideosRead,
-                [.. videos.Select(video => video.VideoId)],
-                ct)
-            .ConfigureAwait(false);
-
         return CardRefused(RefusalKind.LibraryMayHaveScene) with
         {
-            OwnedCopy = videos.FirstOrDefault(video => visible.Contains(video.VideoId)) is { } named
-                ? new MissingOwnedCopy(named.VideoId, named.Title)
-                : null,
+            OwnedCopy = copy.Named is { } named ? new MissingOwnedCopy(named.VideoId, named.Title) : null,
         };
     }
 

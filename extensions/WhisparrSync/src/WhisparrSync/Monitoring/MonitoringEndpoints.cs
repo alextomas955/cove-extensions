@@ -109,14 +109,20 @@ internal sealed class MonitoringEndpoints(
         var scope = request.Scope ?? MonitorScope.FutureScenes;
         if (EntityMonitoring.ListsOlderScenesFirst(entityKind, scope))
         {
-            var before = await monitoring.ReadAsync(entityKind, coveId, target, ct).ConfigureAwait(false);
-            return TypedResults.Ok(before.Refusal.Kind is RefusalKind.None
-                ? before with
+            return TypedResults.Ok(await newReleases.OpenAsync(
+                [coveId],
+                async press =>
                 {
-                    JobId = await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct)
-                        .ConfigureAwait(false),
-                }
-                : before);
+                    var before = await monitoring.ReadAsync(entityKind, coveId, target, ct).ConfigureAwait(false);
+                    return before.Refusal.Kind is RefusalKind.None
+                        ? before with
+                        {
+                            JobId = await MonitorNewReleasesJob.EnqueueAsync(jobs, press, coveId, ct)
+                                .ConfigureAwait(false),
+                        }
+                        : before;
+                },
+                view => view.JobId).ConfigureAwait(false));
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);

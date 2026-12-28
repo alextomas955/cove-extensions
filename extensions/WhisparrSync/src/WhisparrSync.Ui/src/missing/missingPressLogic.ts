@@ -24,10 +24,12 @@ export interface MissingPresses {
   /** The last scene that a card's own press took off the list. */
   readonly left: SceneThatLeft | null;
   /**
-   * When a search was last sent or a download last seen to move, in epoch milliseconds. Null before
-   * either.
+   * When a search was last sent, a download last seen to move, or a release last seen to stop
+   * waiting, in epoch milliseconds. Null before any of them.
    */
   readonly downloadsAsOf: number | null;
+  /** The scenes on the last page whose release waits out a delay, by their identifier at the source. */
+  readonly delayed: readonly string[];
   /** Null before a read landed. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -37,6 +39,7 @@ export const NO_PRESSES: MissingPresses = {
   run: { kind: "atRest" },
   left: null,
   downloadsAsOf: null,
+  delayed: [],
   arrival: null,
 };
 
@@ -66,23 +69,36 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
     }
     case "runPress":
       return { ...state, run: event.press, left: null };
-    case "landed":
+    case "landed": {
+      const delayed = delayedOn(event.page);
       return {
         ...state,
         cards: stillToTell(state.cards, event.page),
         // What a run reported outlasts the read that its end sets off. A press that started none
         // was about the page this one replaces.
         run: startedNothing(state.run) ? NO_PRESSES.run : state.run,
-        downloadsAsOf: event.page.cards.some(({ download }) => downloadIsMoving(download))
-          ? event.readAt
-          : state.downloadsAsOf,
+        // Whisparr takes a release off its waiting list before the download is in its queue, so a
+        // read in between shows neither.
+        downloadsAsOf:
+          event.page.cards.some(({ download }) => downloadIsMoving(download)) ||
+          state.delayed.some((waited) => !delayed.includes(waited))
+            ? event.readAt
+            : state.downloadsAsOf,
+        delayed,
         arrival: watchArrival(state.arrival, event.page, event.readAt),
       };
+    }
     case "searchSent":
       return { ...state, downloadsAsOf: event.at };
     case "scenesAsked":
       return { ...state, arrival: watchFromAsk(state.arrival, event.at) };
   }
+}
+
+function delayedOn(page: MissingPageView): readonly string[] {
+  return page.cards
+    .filter(({ download }) => download?.stage === "pending")
+    .map(({ providerSceneId }) => providerSceneId);
 }
 
 /** Null for a press that left the scene on its list. */

@@ -26,13 +26,13 @@ internal sealed class MonitorNewReleasesJob(
     private const string DidNotFinish = "Monitor new releases did not finish.";
 
     internal static Task<string> EnqueueAsync(
-        EntityJobs jobs, NewReleasesPresses presses, int coveId, CancellationToken ct)
-        => presses.EnqueueAsync([coveId], press => jobs.EnqueueAsync<MonitorNewReleasesJob>(
+        EntityJobs jobs, NewReleasesPress press, int coveId, CancellationToken ct)
+        => jobs.EnqueueAsync<MonitorNewReleasesJob>(
             new MonitoredEntity(WhisparrEntityKind.Performer, coveId),
             JobId,
             "Monitor new releases",
             (job, progress, runCt) => job.RunAsync(coveId, press, progress, runCt),
-            ct));
+            ct);
 
     internal async Task RunAsync(
         int coveId, NewReleasesPress press, IJobProgress progress, CancellationToken ct)

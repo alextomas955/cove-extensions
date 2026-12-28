@@ -144,6 +144,8 @@ test.describe("scene batch", () => {
 
     await page.getByRole("link", { name: "Performers", exact: true }).first().click();
     await expect(page).toHaveURL(/\/performers/);
+    // The address changes before the page does, and going back until then leaves no page.
+    await expect(cardToggles(page)).toHaveCount(0);
     await page.goBack();
     await expect(cardToggles(page).first()).toBeVisible();
     await expect(result, "the result came back with the page").toBeHidden();

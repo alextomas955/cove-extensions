@@ -27,8 +27,12 @@ internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPr
 {
     private readonly ConcurrentDictionary<NewReleasesPress, bool> _open = new();
 
-    internal async Task<string> EnqueueAsync(
-        IEnumerable<int> performers, Func<NewReleasesPress, Task<string>> enqueue)
+    /// <summary>
+    /// Opens a press, starts what it asks for, and closes it again where <paramref name="jobOf"/>
+    /// answers no job. A choice made while <paramref name="start"/> runs is later than the press.
+    /// </summary>
+    internal async Task<T> OpenAsync<T>(
+        IEnumerable<int> performers, Func<NewReleasesPress, Task<T>> start, Func<T, string?> jobOf)
     {
         // Not left to the job, because Cove does not call the body of one cancelled before it started.
         foreach (var earlier in _open.Keys)
@@ -39,17 +43,20 @@ internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPr
             }
         }
 
-        // Open before the job is there, so a choice made meanwhile reaches it.
         var press = new NewReleasesPress(performers);
         _open[press] = true;
         try
         {
-            return press.JobId = await enqueue(press).ConfigureAwait(false);
+            var started = await start(press).ConfigureAwait(false);
+            press.JobId = jobOf(started);
+            return started;
         }
-        catch
+        finally
         {
-            _open.TryRemove(press, out _);
-            throw;
+            if (press.JobId is null)
+            {
+                _open.TryRemove(press, out _);
+            }
         }
     }
 

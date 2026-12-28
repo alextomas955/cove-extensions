@@ -230,10 +230,14 @@ internal sealed class EntityMonitoring(
     /// Has Whisparr list the scenes of the entity and want none of them. One whose scenes Whisparr
     /// already reads keeps its monitoring.
     /// </summary>
+    /// <param name="writeHeld">
+    /// Sends the write to an entity Whisparr already has, which turns its monitoring off.
+    /// </param>
     internal async Task<Refusal> TrackAsync(
         MonitoredEntity entity,
         WhisparrTarget target,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
+        Func<Func<CancellationToken, Task<RefusalKind>>, CancellationToken, Task<RefusalKind>> writeHeld,
         CancellationToken ct)
     {
         var (kind, coveId) = entity;
@@ -256,7 +260,7 @@ internal sealed class EntityMonitoring(
         }
 
         return read.Value is { } held
-            ? await TrackHeldEntityAsync(kind, held, target, ct).ConfigureAwait(false)
+            ? await TrackHeldEntityAsync(kind, held, target, writeHeld, ct).ConfigureAwait(false)
             : await AddTrackedAsync().ConfigureAwait(false);
 
         async Task<Refusal> AddTrackedAsync()
@@ -284,6 +288,7 @@ internal sealed class EntityMonitoring(
         WhisparrEntityKind kind,
         EntityOnInstance held,
         WhisparrTarget target,
+        Func<Func<CancellationToken, Task<RefusalKind>>, CancellationToken, Task<RefusalKind>> writeHeld,
         CancellationToken ct)
     {
         if (held.ReadsCatalogue == true)
@@ -296,9 +301,10 @@ internal sealed class EntityMonitoring(
             return RefusalKind.InstanceRefused;
         }
 
-        var answered = target.Counted(
-            await target.Instance.TrackHeldEntityAsync(kind, entityId, ct).ConfigureAwait(false));
-        var refusal = Refusal.OfWrite(answered);
+        var refusal = await writeHeld(
+            async writeCt => Refusal.OfWrite(target.Counted(
+                await target.Instance.TrackHeldEntityAsync(kind, entityId, writeCt).ConfigureAwait(false))),
+            ct).ConfigureAwait(false);
         if (refusal is RefusalKind.None)
         {
             target.Counted(

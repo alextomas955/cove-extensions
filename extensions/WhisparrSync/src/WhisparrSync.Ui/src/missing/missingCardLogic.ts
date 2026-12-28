@@ -38,17 +38,17 @@ export const DOWNLOAD_VARIANT = {
   importFailed: "red",
 } as const satisfies Record<SceneDownloadStage, string>;
 
-/** A pending or paused one does not move by itself. */
-const MOVING_STAGES: readonly SceneDownloadStage[] = [
+/** A paused one waits for the user, and a pending one for a delay that can take days. */
+const MOVING_STAGES: ReadonlySet<SceneDownloadStage> = new Set([
   "queued",
   "downloading",
   "waitingToImport",
   "importing",
   "downloaded",
-];
+]);
 
 export function downloadIsMoving(download: SceneDownload | null): boolean {
-  return download !== null && MOVING_STAGES.includes(download.stage);
+  return download !== null && MOVING_STAGES.has(download.stage);
 }
 
 export interface CardMetaRow {

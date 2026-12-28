@@ -60,6 +60,7 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   // Only a job ends with these, and its own line says why.
   scenesNotAllListed: null,
   sourceScenesNotRead: null,
+  // The read after the action shows the later choice.
   monitoringChangedSince: null,
 };
 

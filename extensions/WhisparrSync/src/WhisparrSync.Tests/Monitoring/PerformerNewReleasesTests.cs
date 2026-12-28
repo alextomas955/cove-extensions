@@ -565,11 +565,14 @@ public sealed class PerformerNewReleasesTests
     private static async Task<NewReleasesPress> OpenPressAsync(WhisparrSyncHost host, NewReleasesPresses presses)
     {
         NewReleasesPress? opened = null;
-        await presses.EnqueueAsync([1], press =>
-        {
-            opened = press;
-            return Task.FromResult(host.Jobs.Enqueue("test", "a job", (_, _) => Task.CompletedTask));
-        });
+        await presses.OpenAsync(
+            [1],
+            press =>
+            {
+                opened = press;
+                return Task.FromResult(host.Jobs.Enqueue("test", "a job", (_, _) => Task.CompletedTask));
+            },
+            jobId => jobId);
         return opened!;
     }
 

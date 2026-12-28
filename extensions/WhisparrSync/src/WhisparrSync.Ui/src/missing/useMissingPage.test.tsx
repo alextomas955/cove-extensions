@@ -131,6 +131,27 @@ test("stops reading once the count stops moving, and says excluded scenes are no
 
 const MONITORED = { ...CARD, state: "monitored" as const };
 
+test("a card whose release waits out a delay shows the download soon after its start", async () => {
+  fakeClock();
+  const pending = { stage: "pending" as const, percent: null, reason: null };
+  tabOver(missingPage({ cards: [{ ...MONITORED, download: pending }], catalogueSize: 1 }));
+  const card = await screen.findByRole("article");
+  for (let read = 0; read < 3; read++) await advance(60_000);
+  // Slower than a download that moves, because a delay can take days.
+  expect(callsTo("GET", MISSING)).toHaveLength(4);
+
+  // The release no longer waits, and its download is not in Whisparr's queue yet.
+  onRoute("GET", MISSING, missingPage({ cards: [MONITORED], catalogueSize: 1 }));
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(5);
+
+  const download = { stage: "downloading" as const, percent: 5, reason: null };
+  onRoute("GET", MISSING, missingPage({ cards: [{ ...MONITORED, download }], catalogueSize: 1 }));
+  await advance(15_000);
+
+  expect(await within(card).findByText("Downloading 5%")).toBeDefined();
+});
+
 test("after a search the card follows its download until the scene is imported, then the reads stop", async () => {
   fakeClock();
   tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));

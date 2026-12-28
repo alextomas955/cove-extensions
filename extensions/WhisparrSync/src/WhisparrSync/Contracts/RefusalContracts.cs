@@ -88,8 +88,7 @@ public enum RefusalKind
     SourceScenesNotRead,
 
     /// <summary>
-    /// The user chose another monitoring for the performer after the job was started, so the job
-    /// leaves it.
+    /// The user chose another monitoring for the performer after this one, so the later choice stands.
     /// </summary>
     MonitoringChangedSince,
 

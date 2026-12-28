@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
@@ -35,22 +36,27 @@ internal sealed class FileHashPort(DbContext db)
 {
     private static readonly string[] ReadTypes = [FileHash.Oshash, FileHash.Phash];
 
+    // Bounds what is held at once: nothing bounds how many files share a hash.
+    private const int VideosPerPage = 100;
+
     /// <summary>
     /// The files with one of <paramref name="hashes"/> whose video has no identifier from
-    /// <paramref name="source"/>.
+    /// <paramref name="source"/>, in the order of their videos.
     /// </summary>
-    public async Task<IReadOnlyList<HashedFile>> FilesWithoutSourceIdAsync(
-        MetadataSource source, IReadOnlyCollection<FileHash> hashes, CancellationToken ct)
+    public async IAsyncEnumerable<HashedFile> FilesWithoutSourceIdAsync(
+        MetadataSource source,
+        IReadOnlyCollection<FileHash> hashes,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         if (hashes.Count == 0)
         {
-            return [];
+            yield break;
         }
 
         // One parameter for all of them, because a well-known scene has hundreds of hashes and a
         // statement takes a limited number of parameters.
         string[] spellings = [.. hashes.SelectMany(hash => hash.StoredSpellings).Distinct(StringComparer.Ordinal)];
-        var found = await db.Set<FileFingerprint>()
+        var matching = db.Set<FileFingerprint>()
             .AsNoTracking()
             .Where(row => ReadTypes.Contains(row.Type) && EF.Parameter(spellings).Contains(row.Value))
             .Join(
@@ -62,16 +68,49 @@ internal sealed class FileHashPort(DbContext db)
                 db.Set<Video>(),
                 file => file.VideoId,
                 video => video.Id,
-                (file, video) => new { file.Type, file.Value, VideoId = video.Id, video.Title, file.Basename, file.Duration })
-            .OrderBy(file => file.VideoId)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-        if (found.Count == 0)
+                (file, video) => new { file.Type, file.Value, VideoId = video.Id, video.Title, file.Basename, file.Duration });
+        var after = 0;
+        int[] page;
+        do
         {
-            return [];
-        }
+            page = await matching
+                .Where(file => file.VideoId > after)
+                .Select(file => file.VideoId)
+                .Distinct()
+                .OrderBy(id => id)
+                .Take(VideosPerPage)
+                .ToArrayAsync(ct)
+                .ConfigureAwait(false);
+            if (page.Length == 0)
+            {
+                yield break;
+            }
 
-        int[] videoIds = [.. found.Select(file => file.VideoId).Distinct()];
+            after = page[^1];
+            var identified = await IdentifiedAsync(source, page, ct).ConfigureAwait(false);
+            int[] without = [.. page.Where(id => !identified.Contains(id))];
+            var files = await matching
+                .Where(file => EF.Parameter(without).Contains(file.VideoId))
+                .OrderBy(file => file.VideoId)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+            foreach (var file in files)
+            {
+                if (FileHash.Of(file.Type, file.Value) is { } hash)
+                {
+                    yield return new HashedFile(
+                        hash,
+                        file.VideoId,
+                        string.IsNullOrWhiteSpace(file.Title) ? file.Basename : file.Title,
+                        file.Duration);
+                }
+            }
+        }
+        while (page.Length == VideosPerPage);
+    }
+
+    private async Task<HashSet<int>> IdentifiedAsync(MetadataSource source, int[] videoIds, CancellationToken ct)
+    {
         var carried = await db.Set<VideoRemoteId>()
             .AsNoTracking()
             .Where(row => EF.Parameter(videoIds).Contains(row.VideoId))
@@ -80,24 +119,9 @@ internal sealed class FileHashPort(DbContext db)
             .ConfigureAwait(false);
 
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var identified = carried
+        return carried
             .Where(row => IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             .Select(row => row.VideoId)
             .ToHashSet();
-
-        List<HashedFile> files = [];
-        foreach (var file in found)
-        {
-            if (!identified.Contains(file.VideoId) && FileHash.Of(file.Type, file.Value) is { } hash)
-            {
-                files.Add(new HashedFile(
-                    hash,
-                    file.VideoId,
-                    string.IsNullOrWhiteSpace(file.Title) ? file.Basename : file.Title,
-                    file.Duration));
-            }
-        }
-
-        return files;
     }
 }

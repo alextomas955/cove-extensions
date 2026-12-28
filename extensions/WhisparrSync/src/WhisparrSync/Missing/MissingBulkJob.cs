@@ -29,6 +29,8 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 
     public const string ListJobId = "missing-monitor-all";
 
+    private const string Monitored = "monitored";
+
     internal async Task RunAsync(MissingBulkBatch batch, IJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
@@ -45,7 +47,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
     {
         var (did, state) = verb switch
         {
-            MissingBulkVerb.Monitor => ("monitored", "monitored"),
+            MissingBulkVerb.Monitor => (Monitored, Monitored),
             MissingBulkVerb.Unmonitor => ("unmonitored", "unmonitored"),
             MissingBulkVerb.Exclude => ("excluded", "excluded"),
             MissingBulkVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
@@ -59,7 +61,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
     // For a job that monitored a studio or performer first. The job's line already says so, and
     // "Nothing was monitored" would deny it.
     internal static string SummaryAfterItsEntities(MissingBulkRun run)
-        => SummaryOf(run, "monitored", "monitored", "No scenes were monitored.");
+        => SummaryOf(run, Monitored, Monitored, "No scenes were monitored.");
 
     private static string SummaryOf(MissingBulkRun run, string did, string state, string nothing)
     {

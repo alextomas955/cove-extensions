@@ -27,13 +27,13 @@ internal static class EntityReach
 
     // Cove's per-caller row filter narrows a read made as the caller. A route that reads the entity
     // as System has no such filter, so it asks here first.
-    internal static async Task<bool> CallerMayReadAsync(
+    internal static async Task<bool> MayReadAsync(
         IAuthorizationService authz,
-        ICurrentPrincipalAccessor principal,
+        CovePrincipal? caller,
         WhisparrEntityKind kind,
         int coveId,
         CancellationToken ct)
         => (await EntityAuthorization.AllowedOnlyAsync(
-                authz, principal.Current, CoveKindOf(kind), ReadPermissionOf(kind), [coveId], ct)
+                authz, caller, CoveKindOf(kind), ReadPermissionOf(kind), [coveId], ct)
             .ConfigureAwait(false)).Count == 1;
 }

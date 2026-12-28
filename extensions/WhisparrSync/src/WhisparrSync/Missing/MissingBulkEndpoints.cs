@@ -132,7 +132,7 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             return TypedResults.BadRequest();
         }
 
-        if (!await EntityReach.CallerMayReadAsync(authz, principal, kind, route.CoveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.MayReadAsync(authz, principal.Current, kind, route.CoveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }

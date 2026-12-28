@@ -43,6 +43,9 @@ export function useMarkPagesStale(kind: WhisparrEntityKind, coveId: number): () 
   }, [queryClient, kind, coveId]);
 }
 
+/** A release that waits out a delay can start by itself, minutes or days later. */
+const REREAD_DELAYED_MS = 60_000;
+
 /**
  * @param held whether a run is under way or states why it did not start. A page that lands takes
  * that sentence away, so none is read on the interval until then
@@ -102,7 +105,8 @@ export function useMissingPage(
       const readsByItself = shown !== undefined && !held;
       rereading.current = readsByItself && keepsRereading(shown, entity, presses.arrival);
       const follows = readsByItself && followsDownloads(presses, Date.now());
-      return rereading.current || follows ? REREAD_MS : false;
+      if (rereading.current || follows) return REREAD_MS;
+      return readsByItself && presses.delayed.length > 0 ? REREAD_DELAYED_MS : false;
     },
   });
   const { data: landed, isPlaceholderData, dataUpdatedAt, refetch } = query;

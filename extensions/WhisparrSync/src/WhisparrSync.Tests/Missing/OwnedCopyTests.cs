@@ -129,6 +129,21 @@ public sealed class OwnedCopyTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // Read in parts, because nothing bounds how many videos share a hash. All but the last have an ID.
+    [Fact]
+    public async Task TheOneVideoWithoutAnIdIsFoundBehindAPageOfVideosWithOne()
+    {
+        await using var host = await StartAsync("OSHASH", Hash);
+        var last = 0;
+        for (var video = 0; video <= 100; video++)
+        {
+            last = await host.Library.SceneAsync(video < 100 ? $"id-{video}" : null);
+            await host.Library.HashedFileAsync(last, "oshash", Hash, path: $"/hashed/{video}.mp4");
+        }
+
+        Assert.Equal(last, (await ActAsync(host, "monitor")).OwnedCopy?.VideoId);
+    }
+
     [Theory]
     [InlineData("lost")]
     [InlineData("error")]

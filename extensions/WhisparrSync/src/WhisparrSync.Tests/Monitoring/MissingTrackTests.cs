@@ -88,6 +88,62 @@ public sealed class MissingTrackTests
         Assert.False((await host.ReadEntityAsync("performer")).Monitored);
     }
 
+    // The job is queued only after Whisparr answered, which can take a while.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnmonitorPressedBeforeTheJobIsQueuedIsTheLaterChoice(bool onTheMissingTab)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false, clock: new WakesAtOnce());
+        var pressed = false;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (!pressed
+                && (onTheMissingTab
+                    ? sent.Is(HttpMethod.Post, "performer")
+                    : sent.Is(HttpMethod.Get, "performer/" + ExampleLibrary.Performer)))
+            {
+                pressed = true;
+                await host.PressEntityAsync("unmonitor", kind: "performer");
+            }
+        };
+
+        if (onTheMissingTab)
+        {
+            await host.PostAsync<MissingTrackResult>(
+                "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
+        }
+        else
+        {
+            await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
+        }
+
+        await host.RunJobsAsync();
+
+        Assert.True(pressed);
+        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
+    }
+
+    // The add turns off the monitoring of a performer that Whisparr already has.
+    [Fact]
+    public async Task MonitorAllScenesPressedWhileAHeldPerformerIsReadIsTheLaterChoice()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false, clock: new WakesAtOnce());
+        var read = host.Whisparr.HoldBack(HttpMethod.Get, "performer/" + ExampleLibrary.Performer);
+        var adding = host.PostAsync<MissingTrackResult>(
+            "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
+        await read.Asked;
+        await host.PressEntityAsync("monitor", new { scope = "allScenes" }, "performer");
+        read.Release();
+
+        var result = await adding;
+        await host.RunJobsAsync();
+
+        Assert.Equal(
+            new MissingTrackResult(MissingTrackOutcome.NotAdded, RefusalKind.MonitoringChangedSince), result);
+        Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
+    }
+
     [Theory]
     [InlineData("performer", "monitorNewReleases", "monitor-new-releases")]
     [InlineData("studio", "trackOnly", "link-files")]
