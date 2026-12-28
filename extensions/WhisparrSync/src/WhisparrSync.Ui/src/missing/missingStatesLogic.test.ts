@@ -133,6 +133,13 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     arrival({ listed: 2, adding: true }),
     { kind: "statedByTheNotice" },
   ],
+  // Filters, the way back to an excluded scene, stands only where there is a list.
+  [
+    "a studio whose scenes Whisparr was not asked for, with every listed scene excluded",
+    { ...figures(2, 154), excludedCount: 2 },
+    { entity: { scope: null, readsCatalogue: false } },
+    { kind: "nothingMissingButExcluded" },
+  ],
   [
     "a count that can still grow",
     figures(0, 3806),

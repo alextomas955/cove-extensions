@@ -151,6 +151,8 @@ function emptyListReason(view: MissingPageView, situation: GridSituation): GridA
   switch (gap?.cause) {
     case "notAsked":
     case "adding":
+      // Without a list there is no filter, and the filter is the way back to an excluded scene.
+      if (view.excludedCount > 0) break;
       return { kind: "statedByTheNotice" };
     case "canStillGrow":
       // Once the count stopped at zero, the list is no longer read again on its own.
