@@ -101,7 +101,7 @@ test.each<[string, MissingEvent[], boolean]>([
   ["a download waits for the user", [queued("importBlocked")], false],
   ["a download is paused", [queued("paused")], false],
   ["a download waits out a delay", [queued("pending")], false],
-  ["a download waits its turn", [queued("queued")], false],
+  ["a download waits its turn", [queued("queued")], true],
 ])("whether the list is read by itself after %s", (_, events, follows) => {
   const state = after(...events);
   expect(followsDownloads(state, 119_999)).toBe(follows);

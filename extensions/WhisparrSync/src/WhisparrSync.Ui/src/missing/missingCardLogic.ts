@@ -38,8 +38,9 @@ export const DOWNLOAD_VARIANT = {
   importFailed: "red",
 } as const satisfies Record<SceneDownloadStage, string>;
 
-/** A queued, pending or paused one can stay as it is for days. */
+/** A pending or paused one does not move by itself. */
 const MOVING_STAGES: readonly SceneDownloadStage[] = [
+  "queued",
   "downloading",
   "waitingToImport",
   "importing",
