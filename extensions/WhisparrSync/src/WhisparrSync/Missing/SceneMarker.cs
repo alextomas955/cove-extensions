@@ -132,10 +132,15 @@ internal sealed class SceneMarker(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
         var marking = await ComposeAsync(batch, target, runCt).ConfigureAwait(false);
-        if (marking.Mark is not { } mark
-            || batch is not { Verb: MissingBulkVerb.Monitor, Selected: { } selected })
+        if (marking.Mark is null || batch.Verb != MissingBulkVerb.Monitor)
         {
             return marking;
+        }
+
+        var mark = UnlessExcludedSince(marking.Mark, marking.Changes, target);
+        if (batch.Selected is not { } selected)
+        {
+            return marking with { Mark = mark };
         }
 
         var exclusions = await target.Instance.ReduceExclusionsAsync(selected, runCt).ConfigureAwait(false);
@@ -152,6 +157,36 @@ internal sealed class SceneMarker(
             Changes = scene => !excluded.Contains(scene) && marking.Changes(scene),
         };
     }
+
+    // The run can wait minutes for the fingerprints of its scenes, and the user can exclude one in
+    // that time.
+    private static Func<string, CancellationToken, Task<SceneRegistration>> UnlessExcludedSince(
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
+        Func<string, bool> changes,
+        WhisparrTarget target)
+        => async (providerSceneId, markCt) =>
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            if (!changes(providerSceneId))
+            {
+                return await mark(providerSceneId, markCt).ConfigureAwait(false);
+            }
+
+            // An answer here does not start the count of lost requests again: the writes between
+            // these reads can be the ones that are lost.
+            var exclusion = await target.Instance.FindSceneExclusionAsync(providerSceneId, markCt)
+                .ConfigureAwait(false);
+            if (exclusion.Value is not { } listed)
+            {
+                target.Unanswered.NotAnswered();
+                return SceneRegistration.Unanswered;
+            }
+
+            return listed.ExclusionId is null
+                ? await mark(providerSceneId, markCt).ConfigureAwait(false)
+                : SceneRegistration.Excluded;
+        };
 
     // What Whisparr holds is read once for the run. A read that did not arrive cannot say which
     // scenes are monitored, and an excluded scene that stays monitored is downloaded.

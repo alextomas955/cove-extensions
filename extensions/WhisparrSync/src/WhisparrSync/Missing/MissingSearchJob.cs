@@ -141,19 +141,22 @@ internal sealed class MissingSearchJob(
                 : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
+        List<string> known = [.. selected.Where(rows.ContainsKey)];
+        var owned = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var (_, found) in copies.InBatchesAsync(source, known, _ => true, ct).ConfigureAwait(false))
+        {
+            owned.UnionWith(found);
+        }
+
+        // Read last: the fingerprints can take minutes, and the user can exclude a scene in that time.
         var exclusions = await target.Instance.ReduceExclusionsAsync(selected, ct).ConfigureAwait(false);
         if (exclusions.Value is not { } listed)
         {
             return new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
-        List<string> known = [.. selected.Where(rows.ContainsKey)];
         List<string> wanted = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
-        List<string> searched = [];
-        await foreach (var (batched, owned) in copies.InBatchesAsync(source, wanted, _ => true, ct).ConfigureAwait(false))
-        {
-            searched.AddRange(batched.Where(providerSceneId => !owned.Contains(providerSceneId)));
-        }
+        List<string> searched = [.. wanted.Where(providerSceneId => !owned.Contains(providerSceneId))];
 
         var counted = new MissingBulkSearchRun(
             MissingBulkSearchOutcome.NothingToSearch,

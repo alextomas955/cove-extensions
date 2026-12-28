@@ -120,15 +120,16 @@ internal sealed class MissingCardEndpoints(
             return CardRefused(RefusalKind.DidNotReachWhisparr);
         }
 
+        if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
+        {
+            return owned;
+        }
+
+        // Read after the fingerprints: the user can exclude the scene while the source is slow.
         if (await scene.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
             is var excluded and not RefusalKind.None)
         {
             return CardRefused(excluded);
-        }
-
-        if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
-        {
-            return owned;
         }
 
         // Whisparr normally holds a row for a scene this tab lists, so marking it changes that
@@ -217,15 +218,15 @@ internal sealed class MissingCardEndpoints(
 
         if (row.State != WhisparrEntityState.NotAdded)
         {
+            if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
+            {
+                return owned;
+            }
+
             if (await scene.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
                 is var excluded and not RefusalKind.None)
             {
                 return CardRefused(excluded);
-            }
-
-            if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
-            {
-                return owned;
             }
         }
 

@@ -163,16 +163,49 @@ public sealed class OwnedCopyTests
         Assert.Equal(WhisparrEntityState.Monitored, result.State);
     }
 
-    // The list is refused before the source is asked.
-    [Fact]
-    public async Task AnExcludedSceneIsRefusedAsExcluded()
+    // Whisparr takes a change and a search of an excluded scene, and would download it.
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task APressIsRefusedForASceneExcludedWhileTheSourceIsAsked(string verb)
     {
-        await using var host = await StartAsync("OSHASH", Hash);
-        await host.Library.HashedFileAsync(await host.Library.SceneAsync(), "oshash", Hash);
-        host.Whisparr.Excludes(Scene);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        var fingerprints = host.Whisparr.HoldBack(HttpMethod.Post, "/graphql");
 
-        Assert.Equal(RefusalKind.SceneIsExcluded, (await ActAsync(host, "monitor")).Refusal.Kind);
-        Assert.DoesNotContain(host.Whisparr.Requests, IsAsked);
+        var pressed = ActAsync(host, verb);
+        await fingerprints.Asked;
+        host.Whisparr.Excludes(Scene);
+        fingerprints.Release();
+
+        Assert.Equal(RefusalKind.SceneIsExcluded, (await pressed).Refusal.Kind);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Theory]
+    [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 1 excluded in Whisparr.")]
+    [InlineData(MissingJobs.MonitorAll, "monitor", "1 scene monitored, 1 excluded in Whisparr.")]
+    [InlineData(MissingJobs.Ticked, "search", "Whisparr is searching for 1 scene. 1 skipped because it is excluded in Whisparr.")]
+    public async Task ARunLeavesOutASceneExcludedWhileTheSourceIsAsked(string route, string verb, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("a", "changed-mind");
+        await MissingJobs.QueueAsync(host, route, verb, "a", "changed-mind");
+        var fingerprints = host.Whisparr.HoldBack(HttpMethod.Post, "/graphql");
+
+        var running = host.RunJobsAsync();
+        await fingerprints.Asked;
+        host.Whisparr.Excludes("changed-mind");
+        fingerprints.Release();
+
+        Assert.Equal(line, Assert.Single((await running).Summaries));
+        var written = Assert.Single(host.Whisparr.Writes);
+        if (verb == "search")
+        {
+            Assert.Equal(MissingJobs.NumberOf(host, "a"), Assert.Single(written.Json!["movieIds"]!.AsArray())!.GetValue<int>());
+        }
+        else
+        {
+            Assert.False(MissingJobs.IsMonitored(host, "changed-mind"));
+        }
     }
 
     [Theory]
