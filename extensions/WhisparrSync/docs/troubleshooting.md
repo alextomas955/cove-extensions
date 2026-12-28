@@ -174,6 +174,11 @@ stays for longer when:
 - **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
   link after it linked the other file and Whisparr has the scene with that file. If the sync says that
   some files were not linked or some scenes were not added, correct that first.
+- **You moved the file to another library path on the same drive, and Cove could not remove the old
+  link.** The job then says that a link is _waiting for a later job_. Run a library sync before you
+  delete the video. After the delete, the two links keep each other, and Cove tells Whisparr nothing. In
+  Whisparr, unmonitor the scene and delete its file. The next deleted video, Cove scan or library sync
+  removes the other link.
 - **The video is still in Cove, without a file.** Cove keeps the link, because Whisparr downloads a
   monitored scene that lost its file. Delete the video too.
 - **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.

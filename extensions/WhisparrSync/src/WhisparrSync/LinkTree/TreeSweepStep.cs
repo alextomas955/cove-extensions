@@ -87,29 +87,28 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     }
 
     /// <summary>
-    /// Takes back the links of one scene that are left in its folder under another library path, and
-    /// answers how many.
+    /// Takes back the links of one scene that are left in its folder under another library path.
+    /// Answers how many went, and how many the file system did not let go that share their file with a
+    /// link in <paramref name="entityFolder"/>.
     /// </summary>
     /// <remarks>
     /// A file that moved on its drive has a link in <paramref name="entityFolder"/> too, and the sweep
     /// keeps each of two links for the other. One that moved to another drive left a link that is its
     /// only name. Only for a scene that Whisparr records at <paramref name="entityFolder"/>: until it
     /// does, its record of a file can name the old link.
+    /// <para>
+    /// A link that stayed and is the only name of its file is not in the answer, because
+    /// <see cref="Folders"/> finds it. Nothing else finds the others.
+    /// </para>
     /// </remarks>
-    internal int SweepLeftBehind(string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
+    internal (int Removed, int StillThere) SweepLeftBehind(
+        string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
         var removed = 0;
+        var stillThere = 0;
         HashSet<FileIdentity>? linkedNow = null;
-        foreach (var coveRoot in coveRoots)
+        foreach (var (treeRoot, oldFolder) in FoldersLeft(remoteId, entityFolder, coveRoots))
         {
-            if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
-                || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } oldFolder
-                || string.Equals(oldFolder, entityFolder, StringComparison.OrdinalIgnoreCase)
-                || !AreTwoFolders(oldFolder, entityFolder))
-            {
-                continue;
-            }
-
             foreach (var name in TreeLinkPort.NamesIn(oldFolder))
             {
                 if (PathText.CandidateUnder(oldFolder, name) is not { } namePath)
@@ -118,17 +117,42 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                 }
 
                 var file = TreeLinkPort.Identify(namePath);
-                if ((TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null
-                        || TreeLinkRemovalGuard.IsLeftBehind(
-                            oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
-                    && TreeLinkPort.Remove(treeRoot, namePath, refusals))
+                var isTheOnlyName =
+                    TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null;
+                if (!isTheOnlyName
+                    && !TreeLinkRemovalGuard.IsLeftBehind(
+                        oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
+                {
+                    continue;
+                }
+
+                if (TreeLinkPort.Remove(treeRoot, namePath, refusals))
                 {
                     removed++;
+                }
+                else if (!isTheOnlyName && File.Exists(namePath))
+                {
+                    stillThere++;
                 }
             }
         }
 
-        return removed;
+        return (removed, stillThere);
+    }
+
+    private static IEnumerable<(string TreeRoot, string Folder)> FoldersLeft(
+        string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
+    {
+        foreach (var coveRoot in coveRoots)
+        {
+            if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot
+                && TreePathGuard.EntityFolderIn(treeRoot, remoteId) is { } folder
+                && !string.Equals(folder, entityFolder, StringComparison.OrdinalIgnoreCase)
+                && AreTwoFolders(folder, entityFolder))
+            {
+                yield return (treeRoot, folder);
+            }
+        }
     }
 
     // Cove can have one folder under two library paths. The links in it are then the ones in use.

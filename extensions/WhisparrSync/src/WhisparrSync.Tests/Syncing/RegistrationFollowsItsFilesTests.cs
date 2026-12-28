@@ -75,6 +75,29 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Empty(LinksIn(host, 1));
     }
 
+    // The old link has no other name where the file went to another drive, and the new one keeps it where
+    // the file stayed on its drive.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnOldLinkThatCannotBeRemovedIsCountedOnceAndTheNextSyncRemovesIt(bool toAnotherDrive)
+    {
+        await using var host = await SyncedAsync();
+        await (toAnotherDrive ? MoveTheFileAsync(host) : MoveTheFileOnItsDriveAsync(host));
+
+        using (WhisparrSyncHost.KeptFromRemoval(Assert.Single(LinksIn(host, 0))))
+        {
+            var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+            Assert.EndsWith("1 imported by Whisparr, 1 waiting for a later job.", said, StringComparison.Ordinal);
+        }
+
+        Assert.EndsWith(
+            ", 1 link removed.", (await host.SyncLibraryAsync()).Summaries[^1], StringComparison.Ordinal);
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -213,10 +213,11 @@ internal sealed class SyncLibraryWalk(
 
     // Only for a scene that Whisparr records at addressed.
     private void SweepLeftBehind(LinkPass pass, string remoteId, AddressedTree addressed)
-        => pass.Tally.Add(new LinkRun
-        {
-            LinksRemoved = sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots),
-        });
+    {
+        var (removed, stillThere) =
+            sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots);
+        pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
+    }
 
     // A scene Whisparr had already is named by its row, and only where that row records no file.
     private static int? EntryToAttachTo(SyncRegistration answered)
