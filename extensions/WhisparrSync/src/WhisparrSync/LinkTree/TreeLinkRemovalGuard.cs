@@ -50,7 +50,7 @@ internal static class TreeLinkRemovalGuard
     private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
 
     /// <summary>Null where the name may be removed. Call it only after the run read the library to
-    /// the end.</summary>
+    /// the end, or linked the scene in another folder.</summary>
     /// <remarks><paramref name="read"/> is the identity read at the name itself, null where nothing
     /// was.</remarks>
     internal static TreeNameKept? Decide(
@@ -74,8 +74,9 @@ internal static class TreeLinkRemovalGuard
             return TreeNameKept.NotComposedHere;
         }
 
-        // The other name is the library's own, or a link in another folder. IsLeftBehind decides
-        // about the second.
+        // The other name is the library's own, or a link in another folder. IsLeftBehind decides about
+        // a link of the same scene. Two scenes linked to one file keep each other's links, because
+        // nothing at either name says that the other one is not the library's.
         if (file.Names > 1)
         {
             return TreeNameKept.StillNamedElsewhere;

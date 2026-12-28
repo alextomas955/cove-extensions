@@ -53,20 +53,36 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
     /// <summary>
     /// Decides about each name again, because time has passed since <paramref name="folder"/> was
-    /// read. Answers how many links went.
+    /// read. Answers how many links went, and how many the file system did not let go.
     /// </summary>
-    internal int RemoveLinksIn(SweptFolder folder)
-        => NamesIn(folder.Path).Count(name => name.Kept is null
-            && TreeLinkPort.Remove(folder.TreeRoot, name.Path, refusals));
+    internal (int Removed, int StillThere) RemoveLinksIn(SweptFolder folder)
+    {
+        var removed = 0;
+        var stillThere = 0;
+        foreach (var (path, _) in NamesIn(folder.Path).Where(name => name.Kept is null))
+        {
+            if (TreeLinkPort.Remove(folder.TreeRoot, path, refusals))
+            {
+                removed++;
+            }
+            else if (File.Exists(path))
+            {
+                stillThere++;
+            }
+        }
+
+        return (removed, stillThere);
+    }
 
     /// <summary>
-    /// Takes back the links to the files of one scene that are left in its folder under another
-    /// library path of the same drive, and answers how many.
+    /// Takes back the links of one scene that are left in its folder under another library path, and
+    /// answers how many.
     /// </summary>
     /// <remarks>
-    /// A file that moved there has a link in <paramref name="entityFolder"/> too, and the sweep
-    /// keeps each of two links for the other. Only for a scene that Whisparr records at <paramref
-    /// name="entityFolder"/>: until it does, its record of a file can name the old link.
+    /// A file that moved on its drive has a link in <paramref name="entityFolder"/> too, and the sweep
+    /// keeps each of two links for the other. One that moved to another drive left a link that is its
+    /// only name. Only for a scene that Whisparr records at <paramref name="entityFolder"/>: until it
+    /// does, its record of a file can name the old link.
     /// </remarks>
     internal int SweepLeftBehind(string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
@@ -84,9 +100,15 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
             foreach (var name in TreeLinkPort.NamesIn(oldFolder))
             {
-                if (PathText.CandidateUnder(oldFolder, name) is { } namePath
-                    && TreeLinkRemovalGuard.IsLeftBehind(
-                        oldFolder, namePath, TreeLinkPort.Identify(namePath), linkedNow ??= LinkedIn(entityFolder))
+                if (PathText.CandidateUnder(oldFolder, name) is not { } namePath)
+                {
+                    continue;
+                }
+
+                var file = TreeLinkPort.Identify(namePath);
+                if ((TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null
+                        || TreeLinkRemovalGuard.IsLeftBehind(
+                            oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
                     && TreeLinkPort.Remove(treeRoot, namePath, refusals))
                 {
                     removed++;

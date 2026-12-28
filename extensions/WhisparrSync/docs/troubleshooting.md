@@ -169,15 +169,21 @@ stays for longer when:
 
 - **You deleted the file outside Cove.** In Cove, go to **Settings → Operations → Maintenance**. Beside
   **Clean**, select **Run**.
-- **The file is less than an hour old, or Whisparr was not running.** After that, the next deleted
-  video, Cove scan or library sync removes the link.
+- **The file is less than an hour old, Whisparr was not running, or Cove could not remove the link.** The
+  next deleted video, Cove scan or library sync tries again.
 - **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
-  link.
+  link after it linked the other file. If the sync says that some files were not linked, correct that
+  first.
 - **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.
+- **The file was linked for two scenes.** This is so when the video had two StashDB IDs, or when you
+  corrected its ID and then selected **Link my file**. Cove cannot tell the second hard link from a file
+  in your library, so it keeps both and tells Whisparr nothing. In Whisparr, unmonitor each of the two
+  scenes and delete its file.
 
 To run a library sync, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what
 would sync**, then **Sync library to Whisparr**. You can do this also when the card says that there is
-nothing to add.
+nothing to add. If no video in your library has an ID, the button is not available. Run a Cove scan
+instead.
 
 ### Whisparr downloads a scene you deleted
 
@@ -310,6 +316,8 @@ The check names the library path.
 
 - **Cove cannot write in the folder.** Give the user that Cove runs as write access to it. If Cove runs
   in Docker, see [Give Cove's container write access](#give-coves-container-write-access).
+- **The drive is not mounted.** Cove makes nothing in a library path that is missing or empty. Mount the
+  drive, then select **Check again**.
 - **The drive does not allow hard links.** Move the library to a drive that does. Drives formatted as
   FAT32 or exFAT do not, and some network shares do not.
 

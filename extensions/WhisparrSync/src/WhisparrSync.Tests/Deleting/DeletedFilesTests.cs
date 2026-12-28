@@ -10,8 +10,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Deleting;
 
-// The sync that linked and monitored each scene ran before, and the clock stands two hours after
-// every file here was written.
+// The sync that linked and monitored each scene ran before, and the clock stands past the settle
+// window of every file here.
 public sealed class DeletedFilesTests
 {
     private const string Unmonitored = "1 link removed. 1 scene unmonitored because you deleted its file.";
@@ -325,6 +325,24 @@ public sealed class DeletedFilesTests
     }
 
     [Fact]
+    public async Task ALinkThatCannotBeRemovedIsReportedAndGoesAfterTheNextScan()
+    {
+        await using var host = await StartAsync();
+        await DeleteAsync(host, await OwnAsync(host, "a"));
+
+        using (WhisparrSyncHost.KeptFromRemoval(Assert.Single(Links(host))))
+        {
+            Assert.Equal(
+                "1 waiting for a later job. 1 scene unmonitored because you deleted its file.",
+                await RunAsync(host));
+        }
+
+        await host.EndLibraryScanAsync();
+        Assert.Equal("1 link removed.", await RunAsync(host));
+        Assert.Empty(Links(host));
+    }
+
+    [Fact]
     public async Task ManyDeletesStartOneJobWhichRunsAlone()
     {
         await using var host = await StartAsync();
@@ -358,6 +376,41 @@ public sealed class DeletedFilesTests
 
         Assert.Equal(Unmonitored, await RunAsync(host));
         Assert.Equal(2, CleanUps(host).Count);
+        Assert.False(IsMonitored(host, "b"));
+    }
+
+    // The clock moves on with each folder the job reads.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADeleteSoonAfterALongJobIsLeftForTheNextScanOrALaterDelete(bool scan)
+    {
+        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
+        await using var host = await StartAsync(clock: clock);
+        var first = await OwnAsync(host, "a");
+        var second = await OwnAsync(host, "b");
+        await OwnAsync(host, "c");
+        await DeleteAsync(host, first);
+        clock.PassingAtEachRead = TimeSpan.FromMinutes(1);
+        await RunAsync(host);
+        clock.PassingAtEachRead = TimeSpan.Zero;
+
+        await DeleteAsync(host, second, folder: "b");
+        clock.Ahead += TimeSpan.FromMinutes(15);
+        await ReportDeletedAsync(host);
+        Assert.Single(CleanUps(host));
+
+        if (scan)
+        {
+            await host.EndLibraryScanAsync();
+        }
+        else
+        {
+            clock.Ahead += TimeSpan.FromMinutes(15);
+            await ReportDeletedAsync(host);
+        }
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
         Assert.False(IsMonitored(host, "b"));
     }
 

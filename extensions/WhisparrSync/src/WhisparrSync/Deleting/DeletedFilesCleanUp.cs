@@ -22,17 +22,18 @@ internal sealed class DeletedFilesCleanUp(
     OwnedScenePort library,
     OptionsStore options,
     FilesLeavingTheDisk leaving,
-    DeletedFilesState state)
+    DeletedFilesState state,
+    TimeProvider clock)
 {
     // Also how many identifiers one read of the library and one of Whisparr name.
     private const int FoldersInOneBatch = 100;
 
-    /// <param name="afterLibraryWalk">
+    /// <param name="everySceneIsPlaced">
     /// Whether every scene the library has is linked at its current file. Where not, the last link
     /// of a scene the library still has is left for the library sync: removed before the file that
     /// took its place is linked, it would make Whisparr download the scene.
     /// </param>
-    internal async Task<LinkRun> RunAsync(LinkTarget target, bool afterLibraryWalk, CancellationToken ct)
+    internal async Task<LinkRun> RunAsync(LinkTarget target, bool everySceneIsPlaced, CancellationToken ct)
     {
         var tally = new LinkTally();
         var finished = false;
@@ -43,8 +44,8 @@ internal sealed class DeletedFilesCleanUp(
                 async () =>
                 {
                     var stillLeaving = await leaving.AnyLeftAfterWaitAsync(ct).ConfigureAwait(false);
-                    var settling = await CleanAsync(target, afterLibraryWalk, tally, ct).ConfigureAwait(false);
-                    finished = !stillLeaving && !settling && tally.Total.ScenesNotChanged == 0;
+                    var linksLeft = await CleanAsync(target, everySceneIsPlaced, tally, ct).ConfigureAwait(false);
+                    finished = !stillLeaving && !linksLeft && tally.Total.ScenesNotChanged == 0;
                 },
                 ct).ConfigureAwait(false);
             return tally.Total with { Ending = ending };
@@ -58,18 +59,21 @@ internal sealed class DeletedFilesCleanUp(
         }
     }
 
-    // Answers whether a link waits for its file to settle.
+    // Answers whether a link is left that the next run can remove: its file has to settle first, or
+    // the file system refused.
     private async Task<bool> CleanAsync(
-        LinkTarget target, bool afterLibraryWalk, LinkTally tally, CancellationToken ct)
+        LinkTarget target, bool everySceneIsPlaced, LinkTally tally, CancellationToken ct)
     {
         var scenes = new DeletedScenes(
             target.Whisparr, (await options.LoadAsync(ct).ConfigureAwait(false)).DeletedFileBehavior, tally);
-        var settling = false;
+        var linksLeft = false;
+        var reading = TimeSpan.Zero;
+        var since = clock.GetTimestamp();
         foreach (var batch in sweep.Folders(ct).Chunk(FoldersInOneBatch))
         {
             foreach (var folder in batch)
             {
-                settling |= folder.WaitingToSettle > 0;
+                linksLeft |= folder.WaitingToSettle > 0;
                 tally.Add(new LinkRun
                 {
                     LinksWaiting = folder.WaitingToSettle,
@@ -77,19 +81,24 @@ internal sealed class DeletedFilesCleanUp(
                 });
             }
 
-            await RemoveAsync(
-                [.. batch.Where(folder => folder.Removable > 0)], target, scenes, afterLibraryWalk, tally, ct)
+            // Without the time Whisparr takes to answer, which does not grow with the library.
+            reading += clock.GetElapsedTime(since);
+            linksLeft |= await RemoveAsync(
+                [.. batch.Where(folder => folder.Removable > 0)], target, scenes, everySceneIsPlaced, tally, ct)
                 .ConfigureAwait(false);
+            since = clock.GetTimestamp();
         }
 
-        return settling;
+        state.FoldersRead(reading + clock.GetElapsedTime(since));
+        return linksLeft;
     }
 
-    private async Task RemoveAsync(
+    // Answers whether the file system refused to remove a link.
+    private async Task<bool> RemoveAsync(
         IReadOnlyList<SweptFolder> folders,
         LinkTarget target,
         DeletedScenes scenes,
-        bool afterLibraryWalk,
+        bool everySceneIsPlaced,
         LinkTally tally,
         CancellationToken ct)
     {
@@ -98,6 +107,8 @@ internal sealed class DeletedFilesCleanUp(
             .ReadOwnedAsync(IdentityEndpoint.StandardFor(target.Source), named, ct)
             .ConfigureAwait(false);
         await scenes.ReadAsync([.. named.Where(id => !owned.Contains(id))], ct).ConfigureAwait(false);
+
+        var refused = false;
 
         // A scene can have a folder under more than one library path, and is told of once.
         foreach (var scene in folders.GroupBy(folder => folder.RemoteId, StringComparer.Ordinal))
@@ -115,10 +126,18 @@ internal sealed class DeletedFilesCleanUp(
 
             foreach (var folder in scene)
             {
-                tally.Add(isOwned && !afterLibraryWalk && !folder.HoldsALinkInUse
-                    ? new LinkRun { LinksWaiting = folder.Removable }
-                    : new LinkRun { LinksRemoved = sweep.RemoveLinksIn(folder) });
+                if (isOwned && !everySceneIsPlaced && !folder.HoldsALinkInUse)
+                {
+                    tally.Add(new LinkRun { LinksWaiting = folder.Removable });
+                    continue;
+                }
+
+                var (removed, stillThere) = sweep.RemoveLinksIn(folder);
+                tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
+                refused |= stillThere > 0;
             }
         }
+
+        return refused;
     }
 }

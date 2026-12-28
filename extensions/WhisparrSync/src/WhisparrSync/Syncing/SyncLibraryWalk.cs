@@ -44,7 +44,7 @@ internal sealed class SyncLibraryWalk(
         if (ending is RunEnding.Reached)
         {
             pass.Tally.Add(
-                await deletedFiles.RunAsync(aim.Target, afterLibraryWalk: true, ct).ConfigureAwait(false));
+                await deletedFiles.RunAsync(aim.Target, walked.PlacedEveryScene, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);
@@ -225,6 +225,11 @@ internal sealed class SyncLibraryWalk(
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
+
+        internal bool PlacedEveryScene
+            => !Pass.Tally.Total.LeftFilesUnlinked
+                && Scenes[SceneRegistration.Refused] == 0
+                && Scenes[SceneRegistration.Unanswered] == 0;
 
         internal SyncLibraryRun Ended(RunEnding ending)
             => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);
