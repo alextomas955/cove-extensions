@@ -59,6 +59,34 @@ public sealed class HeldCatalogueTests
                     sent => $"{sent.Address.AbsolutePath}?{sent.Address.Query.TrimStart('?')}".StartsWith(asked, StringComparison.Ordinal))));
     }
 
+    // ThePornDB lists scenes by an identifier of its own. The count and the list each ask for it once,
+    // however many pages the list has.
+    [Fact]
+    public async Task EveryPageOfTheThePornDbListIsReadWithOneConversionOfTheStudiosId()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.TakeScenesFromThePornDb();
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", ExampleLibrary.Studio);
+        await host.Library.StudioAsync(ExampleLibrary.Studio, "theporndb.net/graphql");
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        host.Whisparr.Holds(host.Whisparr.Knows("listed", ExampleLibrary.Studio));
+        host.Whisparr.ProviderScenes.Add("listed");
+        for (var scene = 0; scene < 200; scene++)
+        {
+            host.Whisparr.ProviderScenes.Add($"left-out-{scene}");
+            host.Whisparr.Excludes($"left-out-{scene}");
+        }
+
+        host.Whisparr.ProviderSceneCount = host.Whisparr.ProviderScenes.Count;
+
+        Assert.True((await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+
+        var asked = host.Whisparr.Requests.Select(sent => sent.Address)
+            .Where(address => address.Host == "api.theporndb.net").ToList();
+        Assert.Equal(3, asked.Count(address => address.Query.Contains("per_page=100&", StringComparison.Ordinal)));
+        Assert.Equal(2, asked.Count(address => address.AbsolutePath == $"/sites/{ExampleLibrary.Studio}"));
+    }
+
     // The list has the row numbers of one Whisparr, and a card action sends one of them. Behind one
     // reverse proxy two of them differ in the path alone.
     [Fact]

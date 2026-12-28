@@ -59,24 +59,29 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // One row is asked for, because only the total beside the rows is read.
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
-        => await ScenesAsync(request, page: 1, pageSize: 1, ct).ConfigureAwait(false) is { } answered
+        => await ScopeEntryAsync(request, ct).ConfigureAwait(false) is { } scoped
+            && await ScenesAsync(scoped, page: 1, pageSize: 1, ct).ConfigureAwait(false) is { } answered
             ? ProviderLookup.Number(Meta(answered), "total")
             : null;
 
-    public async Task<ProviderScenePage?> ReadScenePageAsync(
-        ProviderCatalogueRequest request, int page, CancellationToken ct)
-        => await ScenesAsync(request, page, ProviderScenePages.PerPage, ct).ConfigureAwait(false) is { } answered
+    public async Task<ReadScenePage?> OpenScenesAsync(
+        ProviderCatalogueRequest request, CancellationToken ct)
+        => await ScopeEntryAsync(request, ct).ConfigureAwait(false) is { } scoped
+            ? (page, pageCt) => ReadScenePageAsync(scoped, page, pageCt)
+            : null;
+
+    private async Task<ProviderScenePage?> ReadScenePageAsync(
+        (string Key, string Value) scoped, int page, CancellationToken ct)
+        => await ScenesAsync(scoped, page, ProviderScenePages.PerPage, ct).ConfigureAwait(false) is { } answered
             && ProviderLookup.Number(Meta(answered), "last_page") is { } lastPage
             && ProviderLookup.Ids(answered, "data") is { } sceneIds
                 ? new ProviderScenePage(sceneIds, More: page < lastPage)
                 : null;
 
-    // Null also where the entity has no identifier the scene route accepts.
     private async Task<JsonElement?> ScenesAsync(
-        ProviderCatalogueRequest request, int page, int pageSize, CancellationToken ct)
+        (string Key, string Value) scoped, int page, int pageSize, CancellationToken ct)
     {
-        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved
-            || await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scoped)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
         }
@@ -208,8 +213,13 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     // Null where the entity has no identifier the scene route accepts.
     private async Task<(string Key, string Value)?> ScopeEntryAsync(
-        ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
+        ProviderCatalogueRequest request, CancellationToken ct)
     {
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
+        {
+            return null;
+        }
+
         var id = request.ProviderEntityId;
         var (collection, property, key) = request.Kind == WhisparrEntityKind.Performer
             ? (PerformersRoute, "_id", "performer_id")

@@ -242,6 +242,11 @@ public sealed class PerformerNewReleasesTests
 
         await PressAndRunAsync(host);
         Assert.False((await host.ReadEntityAsync("performer")).Monitored);
+        // ThePornDB lists scenes by an identifier of its own, and takes few requests in a short time.
+        Assert.Equal(
+            fromThePornDb ? 1 : 0,
+            host.Whisparr.Requests.Count(sent
+                => sent.Address is { Host: "api.theporndb.net", AbsolutePath: $"/performers/{ExampleLibrary.Performer}" }));
 
         host.Whisparr.OnlyProvidersList.Clear();
         host.Whisparr.Knows(last.ForeignId, performerIds: last.PerformerIds);

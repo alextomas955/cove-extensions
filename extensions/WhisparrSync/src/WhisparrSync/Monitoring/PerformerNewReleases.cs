@@ -113,16 +113,18 @@ internal sealed class PerformerNewReleases(
 
         async Task<Resolved<int?>> ListOlderScenesAsync()
         {
-            var older = new OlderScenes(
-                target, catalogues(source), new ProviderCatalogueRequest(Kind, foreignId));
-
             // Asked before anything is sent, so a source Cove cannot read leaves Whisparr as it is.
-            if (await older.ReadPageAsync(1, ct).ConfigureAwait(false) is not { } first)
+            var opened = await catalogues(source)
+                .OpenScenesAsync(new ProviderCatalogueRequest(Kind, foreignId), ct).ConfigureAwait(false);
+            if (opened is not { } readPage
+                || await readPage(1, ct).ConfigureAwait(false) is not { } first)
             {
                 return RefusalKind.SourceScenesNotRead;
             }
 
             SourceListsNoScenes = first is { SceneIds.Count: 0, More: false };
+
+            var older = new OlderScenes(target, foreignId, readPage);
 
             // What is remembered for a performer that is not monitored is from an earlier choice.
             await chosen.ForgetAsync(foreignId, ct).ConfigureAwait(false);
@@ -263,13 +265,9 @@ internal sealed class PerformerNewReleases(
 
     // Whether Whisparr lists what the source has. The status of a read says nothing about it:
     // Whisparr ends one as successful where its source did not answer.
-    private sealed class OlderScenes(
-        WhisparrTarget target, IProviderCatalogue catalogue, ProviderCatalogueRequest performer)
+    private sealed class OlderScenes(WhisparrTarget target, string foreignId, ReadScenePage readPage)
     {
-        internal string ForeignId => performer.ProviderEntityId;
-
-        internal Task<ProviderScenePage?> ReadPageAsync(int page, CancellationToken ct)
-            => catalogue.ReadScenePageAsync(performer, page, ct);
+        internal string ForeignId => foreignId;
 
         // One page at a time, so what is held does not grow with the performer.
         internal async Task<RefusalKind> NotListedBecauseAsync(CancellationToken ct)
@@ -278,7 +276,7 @@ internal sealed class PerformerNewReleases(
             ProviderScenePage? scenes;
             do
             {
-                scenes = await ReadPageAsync(++page, ct).ConfigureAwait(false);
+                scenes = await readPage(++page, ct).ConfigureAwait(false);
                 if (scenes is null)
                 {
                     return RefusalKind.SourceScenesNotRead;

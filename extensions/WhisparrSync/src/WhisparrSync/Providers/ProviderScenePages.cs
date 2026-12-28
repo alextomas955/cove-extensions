@@ -11,8 +11,13 @@ internal static class ProviderScenePages
     internal static async Task<IReadOnlyList<string>?> ReadAsync(
         IProviderCatalogue catalogue, ProviderCatalogueRequest request, int size, CancellationToken ct)
     {
+        if (await catalogue.OpenScenesAsync(request, ct).ConfigureAwait(false) is not { } readPage)
+        {
+            return null;
+        }
+
         var read = await Task.WhenAll(Enumerable.Range(1, (size + PerPage - 1) / PerPage)
-            .Select(page => catalogue.ReadScenePageAsync(request, page, ct))).ConfigureAwait(false);
+            .Select(page => readPage(page, ct))).ConfigureAwait(false);
         return read.All(page => page is not null)
             ? [.. read.SelectMany(page => page!.SceneIds)]
             : null;

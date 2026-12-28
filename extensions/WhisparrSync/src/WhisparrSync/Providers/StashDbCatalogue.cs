@@ -92,7 +92,10 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : null;
     }
 
-    public async Task<ProviderScenePage?> ReadScenePageAsync(
+    public Task<ReadScenePage?> OpenScenesAsync(ProviderCatalogueRequest request, CancellationToken ct)
+        => Task.FromResult<ReadScenePage?>((page, pageCt) => ReadScenePageAsync(request, page, pageCt));
+
+    private async Task<ProviderScenePage?> ReadScenePageAsync(
         ProviderCatalogueRequest request, int page, CancellationToken ct)
     {
         var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ProviderScenePages.PerPage), ct)
