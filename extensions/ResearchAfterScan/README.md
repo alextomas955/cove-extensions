@@ -5,7 +5,7 @@ studio, performers and tags of your unmatched videos each time a scan ends. An u
 on a metadata server. The extension fills empty fields and adds performers, tags and URLs. It does not
 replace what is already there.
 
-![The same video before and after a scan. Before, it has only its file name. After, it has a title, date, studio, performers and cover.](docs/img/before-after.jpg)
+![The same video before and after a scan. Before, it has only its file name. After, it has a title, date, studio, performers and cover.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/ResearchAfterScan/docs/img/before-after.jpg)
 
 - **It starts by itself.** Scan as you always do. The job **Research unmatched videos** then starts, and
   you can close the browser.

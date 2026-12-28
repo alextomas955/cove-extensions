@@ -3,7 +3,7 @@
 Renamer is a Cove extension (`com.alextomas955.renamer`) that names your files from the metadata Cove
 holds, and can sort them into folders.
 
-![The Renamer settings page, with the filename template and a live preview of the new names.](docs/img/settings-overview.jpg)
+![The Renamer settings page, with the filename template and a live preview of the new names.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/Renamer/docs/img/settings-overview.jpg)
 
 - **You see every change first.** A dry run lists each old name, new name and destination.
 - **Cove knows the new names.** The file and its record in Cove change together.
