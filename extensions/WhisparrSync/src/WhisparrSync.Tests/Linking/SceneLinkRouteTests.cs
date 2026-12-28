@@ -37,10 +37,19 @@ public sealed class SceneLinkRouteTests
         await host.AddFileAsync(other + "/other/film.mp4");
         await PressAndRunAsync(host);
         var library = host.LibraryFolder;
-        Assert.Single(WhisparrSyncHost.LinksIn(library));
+        var old = Assert.Single(WhisparrSyncHost.LinksIn(library));
         File.Move(library + "/owned/scene.mp4", other + "/scene.mp4");
         await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
         await host.Library.FileAsync(other + "/scene.mp4", videoId: 1, size: 1);
+
+        using (WhisparrSyncHost.KeptFromRemoval(old))
+        {
+            await PressAsync(host);
+            Assert.EndsWith(
+                "1 imported by Whisparr, 1 waiting for a later job.",
+                Assert.Single((await host.RunJobsAsync()).Summaries),
+                StringComparison.Ordinal);
+        }
 
         await PressAsync(host);
         var ran = await host.RunJobsAsync();

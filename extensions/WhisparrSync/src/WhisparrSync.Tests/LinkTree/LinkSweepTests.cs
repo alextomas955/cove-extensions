@@ -12,26 +12,46 @@ public sealed class LinkSweepTests
     private const string LeftAlone =
         "Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.";
 
-    // No sync links a scene that has no file, so nothing leads to its folder but the folder itself.
+    // Nothing in the library leads to the folder of a scene that left it.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ALinkWhoseFileLeftTheLibraryIsRemoved(bool withTheLastScene)
+    public async Task ALinkWhoseVideoLeftTheLibraryIsRemoved(bool wasTheLastScene)
     {
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
-        if (withTheLastScene)
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        if (!wasTheLastScene)
         {
-            await using var db = host.NewContext();
-            Assert.Equal(1, await db.Videos.ExecuteDeleteAsync(Ct));
+            await AddSceneAsync(host, "b");
         }
+
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
 
         var said = await SyncAsync(host);
 
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.DoesNotContain(link, WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.EndsWith("1 link removed.", said, StringComparison.Ordinal);
+    }
+
+    // Whisparr would download a monitored scene that lost its file. A link that a network share reports no
+    // second name for reads the same, although its file is there.
+    [Fact]
+    public async Task TheLastLinkOfASceneWhoseVideoIsStillInCoveIsKept()
+    {
+        await using var host = await StartAsync();
+        await AddSceneAsync(host, "a");
+        await SyncAsync(host);
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        var file = host.LibraryFolder + "/a/scene.mp4";
+        File.Delete(file);
+        await host.Library.ForgetFileAsync(file);
+
+        var said = await SyncAsync(host);
+
+        Assert.Equal([link], WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.EndsWith("1 waiting for a later job.", said, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -193,7 +213,12 @@ public sealed class LinkSweepTests
     private static async Task DeleteAsync(WhisparrSyncHost host, string path)
     {
         File.Delete(path);
-        await host.Library.ForgetFileAsync(path);
+        await using var db = host.NewContext();
+        Assert.Equal(
+            1,
+            await db.Videos
+                .Where(video => db.VideoFiles.Any(file => file.VideoId == video.Id && file.Path == path))
+                .ExecuteDeleteAsync(Ct));
     }
 
     private static async Task<string> SyncAsync(WhisparrSyncHost host, CancellationTokenSource? stopping = null)

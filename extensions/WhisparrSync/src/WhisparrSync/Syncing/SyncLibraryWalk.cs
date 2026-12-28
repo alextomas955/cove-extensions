@@ -43,8 +43,7 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
-            pass.Tally.Add(
-                await deletedFiles.RunAsync(aim.Target, walked.PlacedEveryScene, ct).ConfigureAwait(false));
+            pass.Tally.Add(await deletedFiles.RunAsync(aim.Target, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);
@@ -150,6 +149,10 @@ internal sealed class SyncLibraryWalk(
         {
             answered = await MovedAsync(pass, remoteId, answered, addressed, ct).ConfigureAwait(false);
         }
+        else if (answered.Registration is SceneRegistration.Registered)
+        {
+            SweepLeftBehind(pass, remoteId, addressed);
+        }
 
         // An entry that did not move can still be at another folder, so it gets no file from this
         // one.
@@ -180,16 +183,13 @@ internal sealed class SyncLibraryWalk(
             await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false)).Value;
         if (held is null)
         {
-            return answered;
+            return answered with { Registration = SceneRegistration.Unanswered };
         }
 
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
         if (relocated.Act is RelocationAct.Moved or RelocationAct.AlreadyThere)
         {
-            pass.Tally.Add(new LinkRun
-            {
-                LinksRemoved = sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots),
-            });
+            SweepLeftBehind(pass, remoteId, addressed);
         }
 
         return relocated.Act switch
@@ -211,6 +211,14 @@ internal sealed class SyncLibraryWalk(
         };
     }
 
+    // Only for a scene that Whisparr records at addressed.
+    private void SweepLeftBehind(LinkPass pass, string remoteId, AddressedTree addressed)
+    {
+        var (removed, stillThere) =
+            sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots);
+        pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
+    }
+
     // A scene Whisparr had already is named by its row, and only where that row records no file.
     private static int? EntryToAttachTo(SyncRegistration answered)
         => answered switch
@@ -225,11 +233,6 @@ internal sealed class SyncLibraryWalk(
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
-
-        internal bool PlacedEveryScene
-            => !Pass.Tally.Total.LeftFilesUnlinked
-                && Scenes[SceneRegistration.Refused] == 0
-                && Scenes[SceneRegistration.Unanswered] == 0;
 
         internal SyncLibraryRun Ended(RunEnding ending)
             => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);

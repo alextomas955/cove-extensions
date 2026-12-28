@@ -9,7 +9,6 @@ namespace WhisparrSync.LinkTree;
 /// </summary>
 /// <remarks>
 /// <c>RemoteId</c> is null where the folder's name does not say which scene it is for.
-/// <c>HoldsALinkInUse</c> is whether another link here still has its library file.
 /// </remarks>
 internal sealed record SweptFolder(
     string TreeRoot,
@@ -17,14 +16,19 @@ internal sealed record SweptFolder(
     string? RemoteId,
     int Removable,
     int WaitingToSettle,
-    int NotComposedHere,
-    bool HoldsALinkInUse);
+    int NotComposedHere);
 
 /// <summary>
 /// Takes back the links whose library files are gone, or are linked elsewhere now. A pass of its
 /// own over the folders on disk, because the library no longer names a scene whose last file was
 /// deleted.
 /// </summary>
+/// <remarks>
+/// The last link of a scene whose video Cove still has is removed only where Whisparr already
+/// records the scene at another folder that holds its link. Without its file, a monitored scene is
+/// downloaded again. A link with no other name does not show that the file is gone: the file can have
+/// moved to another drive a moment ago, and some network shares report one name for every file.
+/// </remarks>
 internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, FileRefusalLog refusals)
 {
     /// <summary>
@@ -55,11 +59,19 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// Decides about each name again, because time has passed since <paramref name="folder"/> was
     /// read. Answers how many links went, and how many the file system did not let go.
     /// </summary>
-    internal (int Removed, int StillThere) RemoveLinksIn(SweptFolder folder)
+    /// <returns>Null where nothing was removed, because <paramref name="keepsTheLast"/> is true and
+    /// no link in the folder has another name.</returns>
+    internal (int Removed, int StillThere)? RemoveLinksIn(SweptFolder folder, bool keepsTheLast)
     {
+        var names = NamesIn(folder.Path).ToList();
+        if (keepsTheLast && !names.Any(name => name.Kept is TreeNameKept.StillNamedElsewhere))
+        {
+            return null;
+        }
+
         var removed = 0;
         var stillThere = 0;
-        foreach (var (path, _) in NamesIn(folder.Path).Where(name => name.Kept is null))
+        foreach (var (path, _) in names.Where(name => name.Kept is null))
         {
             if (TreeLinkPort.Remove(folder.TreeRoot, path, refusals))
             {
@@ -75,29 +87,28 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     }
 
     /// <summary>
-    /// Takes back the links of one scene that are left in its folder under another library path, and
-    /// answers how many.
+    /// Takes back the links of one scene that are left in its folder under another library path.
+    /// Answers how many went, and how many the file system did not let go that share their file with a
+    /// link in <paramref name="entityFolder"/>.
     /// </summary>
     /// <remarks>
     /// A file that moved on its drive has a link in <paramref name="entityFolder"/> too, and the sweep
     /// keeps each of two links for the other. One that moved to another drive left a link that is its
     /// only name. Only for a scene that Whisparr records at <paramref name="entityFolder"/>: until it
     /// does, its record of a file can name the old link.
+    /// <para>
+    /// A link that stayed and is the only name of its file is not in the answer, because
+    /// <see cref="Folders"/> finds it. Nothing else finds the others.
+    /// </para>
     /// </remarks>
-    internal int SweepLeftBehind(string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
+    internal (int Removed, int StillThere) SweepLeftBehind(
+        string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
         var removed = 0;
+        var stillThere = 0;
         HashSet<FileIdentity>? linkedNow = null;
-        foreach (var coveRoot in coveRoots)
+        foreach (var (treeRoot, oldFolder) in FoldersLeft(remoteId, entityFolder, coveRoots))
         {
-            if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
-                || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } oldFolder
-                || string.Equals(oldFolder, entityFolder, StringComparison.OrdinalIgnoreCase)
-                || !AreTwoFolders(oldFolder, entityFolder))
-            {
-                continue;
-            }
-
             foreach (var name in TreeLinkPort.NamesIn(oldFolder))
             {
                 if (PathText.CandidateUnder(oldFolder, name) is not { } namePath)
@@ -106,17 +117,42 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                 }
 
                 var file = TreeLinkPort.Identify(namePath);
-                if ((TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null
-                        || TreeLinkRemovalGuard.IsLeftBehind(
-                            oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
-                    && TreeLinkPort.Remove(treeRoot, namePath, refusals))
+                var isTheOnlyName =
+                    TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null;
+                if (!isTheOnlyName
+                    && !TreeLinkRemovalGuard.IsLeftBehind(
+                        oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
+                {
+                    continue;
+                }
+
+                if (TreeLinkPort.Remove(treeRoot, namePath, refusals))
                 {
                     removed++;
+                }
+                else if (!isTheOnlyName && File.Exists(namePath))
+                {
+                    stillThere++;
                 }
             }
         }
 
-        return removed;
+        return (removed, stillThere);
+    }
+
+    private static IEnumerable<(string TreeRoot, string Folder)> FoldersLeft(
+        string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
+    {
+        foreach (var coveRoot in coveRoots)
+        {
+            if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot
+                && TreePathGuard.EntityFolderIn(treeRoot, remoteId) is { } folder
+                && !string.Equals(folder, entityFolder, StringComparison.OrdinalIgnoreCase)
+                && AreTwoFolders(folder, entityFolder))
+            {
+                yield return (treeRoot, folder);
+            }
+        }
     }
 
     // Cove can have one folder under two library paths. The links in it are then the ones in use.
@@ -139,7 +175,6 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         var removable = 0;
         var waitingToSettle = 0;
         var notComposedHere = 0;
-        var holdsALinkInUse = false;
         foreach (var (_, kept) in NamesIn(path))
         {
             switch (kept)
@@ -154,8 +189,6 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     waitingToSettle++;
                     break;
                 case TreeNameKept.StillNamedElsewhere:
-                    holdsALinkInUse = true;
-                    break;
                 case TreeNameKept.OutsideTheEntityFolder:
                 case TreeNameKept.IdentityCouldNotBeRead:
                     break;
@@ -164,8 +197,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
             }
         }
 
-        return new SweptFolder(
-            treeRoot, path, remoteId, removable, waitingToSettle, notComposedHere, holdsALinkInUse);
+        return new SweptFolder(treeRoot, path, remoteId, removable, waitingToSettle, notComposedHere);
     }
 
     private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder)
