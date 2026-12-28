@@ -151,18 +151,48 @@ public sealed class MissingJobTests
             ticked.Split(',').ToHashSet(StringComparer.Ordinal));
     }
 
+    // A scene that was excluded in Whisparr itself can still be monitored there. The tab shows no line of
+    // a job whose every unit succeeded.
+    [Theory]
+    [InlineData("loud,quiet", "2 scenes removed from the exclusion list. Whisparr still monitors 1 scene and can download it.")]
+    [InlineData("loud,loud-2", "2 scenes removed from the exclusion list. Whisparr still monitors 2 scenes and can download them.")]
+    public async Task RemovingTheExclusionOfAMonitoredSceneSaysThatWhisparrCanDownloadIt(string ticked, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("quiet");
+        MissingJobs.Holds(host, "loud", monitored: true);
+        MissingJobs.Holds(host, "loud-2", monitored: true);
+        foreach (var scene in ticked.Split(','))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "removeExclusion", ticked.Split(','));
+
+        Assert.Empty(host.Whisparr.Exclusions);
+        AssertEnded(host, progress, JobStatus.Completed, line);
+        Assert.All(progress.Units, unit => Assert.Equal(
+            unit.UnitId == "quiet" ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped, unit.Outcome));
+    }
+
     // Which of them Whisparr monitors is not known, and an excluded scene that stays monitored is
     // downloaded.
-    [Fact]
-    public async Task NoTickedSceneIsExcludedWhereWhisparrsScenesWereNotRead()
+    [Theory]
+    [InlineData("exclude", "Nothing was excluded.")]
+    [InlineData("removeExclusion", "Nothing was removed from the exclusion list.")]
+    public async Task NoExclusionIsChangedWhereWhisparrsScenesWereNotRead(string verb, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
+        if (verb == "removeExclusion")
+        {
+            host.Whisparr.Excludes("a");
+        }
+
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
 
-        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "exclude", "a");
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, verb, "a");
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.StartsWith("Nothing was excluded.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
+        Assert.StartsWith(line, Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // Whisparr turns down an add of a scene it has, so a job that worked from the list the tab was drawn

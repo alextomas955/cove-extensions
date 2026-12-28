@@ -107,7 +107,8 @@ To bring a scene back:
 2. On the card, select the curved arrow, **Remove exclusion**. For several scenes, select their
    checkboxes, then select **Remove exclusion** in the bar.
 3. Select **Clear all** beside the filter to see the missing scenes again. The scene is in the list. It is
-   not monitored, unless it was still monitored in Whisparr.
+   not monitored, unless it was still monitored in Whisparr. Whisparr can then download it, and a
+   message on the tab says so.
 
 The filter shows only excluded scenes that Whisparr still has. To bring back another one, go to
 **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there. Then open the

@@ -12,6 +12,9 @@ internal enum SceneRegistration
     // A scene Whisparr already held, moved to the folder the library sync built for it.
     Moved,
 
+    // Its exclusion was removed. Whisparr monitors it, so it can download it from now on.
+    StillMonitored,
+
     // On Whisparr's exclusion list, so no request was sent that would take it off.
     Excluded,
 
@@ -58,12 +61,14 @@ internal sealed class RegistrationTally
         return sum;
     }
 
-    // A scene Whisparr already had is skipped, because nothing changed.
+    // A scene Whisparr already had is skipped, because nothing changed. One that is still monitored is
+    // skipped too: the tab shows no result of a run whose every unit succeeded.
     internal static JobUnitOutcome UnitOutcomeOf(SceneRegistration registration)
         => registration switch
         {
             SceneRegistration.Registered or SceneRegistration.Moved => JobUnitOutcome.Succeeded,
             SceneRegistration.AlreadyHeld
+                or SceneRegistration.StillMonitored
                 or SceneRegistration.Excluded
                 or SceneRegistration.MayBeOwned
                 or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,

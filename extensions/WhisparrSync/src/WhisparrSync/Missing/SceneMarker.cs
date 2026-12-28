@@ -215,7 +215,7 @@ internal sealed class SceneMarker(
         };
 
     // What Whisparr holds is read once for the run. A read that did not arrive cannot say which
-    // scenes are monitored, and an excluded scene that stays monitored is downloaded.
+    // scenes are monitored, and Whisparr downloads a monitored scene, excluded or not.
     private static async Task<SceneMarking> AimAtExclusionsAsync(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
@@ -224,26 +224,27 @@ internal sealed class SceneMarker(
             return SceneMarking.NotStarted(target.SourceRefusal);
         }
 
-        if (batch.Verb == MissingBulkVerb.RemoveExclusion)
+        List<string> selected = [.. batch.Selected!.Distinct(StringComparer.Ordinal)];
+        if (await SceneReader.ReadHeldAsync(selected, target, runCt).ConfigureAwait(false) is not { } held)
         {
-            return new SceneMarking((providerSceneId, markCt)
-                => MarkAsync(providerSceneId, scene => scene.RemoveExclusionAsync(markCt)));
+            return SceneMarking.ScenesNotRead;
         }
 
-        List<string> selected = [.. batch.Selected!.Distinct(StringComparer.Ordinal)];
-        return await SceneReader.ReadHeldAsync(selected, target, runCt).ConfigureAwait(false) is { } held
-            ? new SceneMarking((providerSceneId, markCt) => MarkAsync(
-                providerSceneId,
-                scene => scene.ExcludeAsync(held.GetValueOrDefault(providerSceneId), title: null, markCt)))
-            : SceneMarking.ScenesNotRead;
+        var removes = batch.Verb == MissingBulkVerb.RemoveExclusion;
+        return new SceneMarking(MarkAsync);
 
-        async Task<SceneRegistration> MarkAsync(
-            string providerSceneId, Func<SceneVerbTarget, Task<Refusal>> act)
+        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
             target.Unanswered.ThrowIfStopped();
 
-            return await act(new SceneVerbTarget(target, providerSceneId)).ConfigureAwait(false) switch
+            var scene = new SceneVerbTarget(target, providerSceneId);
+            var row = held.GetValueOrDefault(providerSceneId);
+            return await (removes
+                ? scene.RemoveExclusionAsync(markCt)
+                : scene.ExcludeAsync(row, title: null, markCt)).ConfigureAwait(false) switch
             {
+                { Kind: RefusalKind.None } when removes && row is { Monitored: true }
+                    => SceneRegistration.StillMonitored,
                 { Kind: RefusalKind.None } => SceneRegistration.Registered,
                 { Kind: RefusalKind.SceneIsAlreadyExcluded or RefusalKind.SceneIsNotExcluded }
                     => SceneRegistration.AlreadyHeld,
