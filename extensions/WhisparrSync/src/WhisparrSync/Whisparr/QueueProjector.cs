@@ -45,7 +45,8 @@ internal static class QueueProjector
     private static SceneDownload? DownloadOf(JsonObject row)
     {
         var status = Text(row, "status");
-        if (Text(row, "trackedDownloadStatus") == "error")
+        var health = Text(row, "trackedDownloadStatus");
+        if (health == "error")
         {
             return new SceneDownload(
                 status == "completed"
@@ -62,11 +63,15 @@ internal static class QueueProjector
             "queued" => SceneDownloadStage.Queued,
             "paused" => SceneDownloadStage.Paused,
             "downloading" => SceneDownloadStage.Downloading,
+
+            // Some imports that Whisparr cannot make keep the step they were at, and only the warning
+            // says so. It also stands while Whisparr tries the import again.
             "completed" => Text(row, "trackedDownloadState") switch
             {
-                "importPending" => SceneDownloadStage.WaitingToImport,
                 "importing" => SceneDownloadStage.Importing,
                 "importBlocked" => SceneDownloadStage.ImportBlocked,
+                _ when health == "warning" => SceneDownloadStage.ImportBlocked,
+                "importPending" => SceneDownloadStage.WaitingToImport,
                 _ => SceneDownloadStage.Downloaded,
             },
             _ => (SceneDownloadStage?)null,
