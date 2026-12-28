@@ -6,7 +6,7 @@
  * verbs.
  */
 import type { ReactNode } from "react";
-import { ArrowDown, Check, CircleAlert, ExternalLink, Film, User } from "lucide-react";
+import { ArrowDown, Check, CircleAlert, Clock, ExternalLink, Film, User } from "lucide-react";
 import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
@@ -26,6 +26,7 @@ import type {
 import {
   deselectSceneName,
   downloadLine,
+  NOT_RELEASED_YET,
   openInWhisparrName,
   openSceneName,
   sceneInWhisparrSuffix,
@@ -60,9 +61,9 @@ const CARD_BODY_CLASS =
   "card-body px-2.5 pt-2 pb-2 border-t border-border/50 flex-1 flex flex-col gap-1.5 min-h-0";
 
 const CARD_TITLE_CLASS =
-  "card-title font-semibold text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug";
+  "card-title font-semibold text-foreground group-hover:text-accent transition-colors leading-snug";
 
-const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
+const CARD_META_CLASS = "mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
@@ -141,14 +142,17 @@ export function MissingCard({
       </div>
       <div className={CARD_BODY_CLASS}>
         <div>
-          <h3 className={CARD_TITLE_CLASS} title={card.title}>
+          <h3 className={CARD_TITLE_CLASS}>
             <AtTheSource
               url={card.sceneUrl}
               title={card.title}
               provider={provider}
-              className={FOCUS_RING}
+              className={`flex items-start gap-1.5 ${FOCUS_RING}`}
+              mark={
+                <ExternalLink className="mt-1 h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+              }
             >
-              {card.title}
+              <span className="min-w-0 line-clamp-2">{card.title}</span>
             </AtTheSource>
           </h3>
           {rows.meta === null ? null : <CardMeta meta={rows.meta} />}
@@ -198,14 +202,15 @@ export function MissingCard({
   );
 }
 
-// The name is stated because the cover carries no text and the title does not say that the link
-// leaves Cove. A source that named no address leaves the children unwrapped.
+// The name is stated because the title does not say where the link leads. A source that named no
+// address leaves the children unwrapped.
 function AtTheSource({
   url,
   title,
   provider,
   hidden = false,
   className,
+  mark,
   children,
 }: Readonly<{
   url: string | null;
@@ -214,11 +219,15 @@ function AtTheSource({
   /** Kept out of the tab order and the accessibility tree, for a second link to one address. */
   hidden?: boolean;
   className: string;
+  /** Drawn after the children, only where there is a link. */
+  mark?: ReactNode;
   children: ReactNode;
 }>) {
   if (url === null) {
     return children;
   }
+
+  const name = openSceneName(title, provider);
 
   return (
     <a
@@ -227,10 +236,12 @@ function AtTheSource({
       rel="noreferrer"
       aria-hidden={hidden ? "true" : undefined}
       tabIndex={hidden ? -1 : undefined}
-      aria-label={hidden ? undefined : openSceneName(title, provider)}
+      aria-label={hidden ? undefined : name}
+      title={name}
       className={className}
     >
       {children}
+      {mark}
     </a>
   );
 }
@@ -271,6 +282,12 @@ function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
   return (
     <div className={CARD_META_CLASS}>
       {meta.releaseDate === null ? null : <span>{meta.releaseDate}</span>}
+      {meta.notReleasedYet && (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-secondary">
+          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {NOT_RELEASED_YET}
+        </span>
+      )}
       {meta.studioName === null ? null : <span className="truncate">{meta.studioName}</span>}
     </div>
   );

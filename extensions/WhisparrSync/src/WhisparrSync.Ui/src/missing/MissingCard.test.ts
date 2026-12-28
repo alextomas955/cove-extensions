@@ -252,6 +252,16 @@ test("the title leads to the address the source named, in a new tab", () => {
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")).toBe("noreferrer");
   expect(link.textContent).toBe(TITLE);
+  expect(link.title).toBe(`Open ${TITLE} at StashDB`);
+  // The mark that says the link leaves Cove.
+  expect(link.querySelector("svg")).not.toBeNull();
+});
+
+test("a scene that is not released yet says so beside its date", () => {
+  const upcoming = within(mountCard({ notReleasedYet: true }));
+  expect(upcoming.getByText("Not released yet").previousSibling?.textContent).toBe("2024-03-01");
+
+  expect(within(mountCard()).queryByText("Not released yet")).toBeNull();
 });
 
 // The title already leads there, so a screen reader would read the same address twice.
@@ -278,7 +288,7 @@ test("a card whose source named no address is not a link", () => {
   const container = mountCard({ sceneUrl: null });
 
   expect(within(container).queryAllByRole("link")).toEqual([]);
-  expect(container.textContent).toContain(TITLE);
+  expect(within(container).getByRole("heading", { name: TITLE }).querySelector("svg")).toBeNull();
 });
 
 // A control inside the link would follow the link on every press.

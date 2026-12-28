@@ -73,6 +73,7 @@ describe("a row the provider gave no value for is omitted", () => {
   it("keeps the row when only one half is known", () =>
     expect(deriveCardRows(scene({ releaseDate: null })).meta).toEqual({
       releaseDate: null,
+      notReleasedYet: false,
       studioName: "A studio",
     }));
 

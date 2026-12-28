@@ -21,6 +21,7 @@ const PERFORMER_CHIP_LIMIT = 4;
 
 export interface CardMetaRow {
   readonly releaseDate: string | null;
+  readonly notReleasedYet: boolean;
   readonly studioName: string | null;
 }
 
@@ -147,7 +148,10 @@ export function deriveCardRows(card: MissingCard): CardRows {
   const studioName = present(card.studioName);
 
   return {
-    meta: releaseDate === null && studioName === null ? null : { releaseDate, studioName },
+    meta:
+      releaseDate === null && studioName === null
+        ? null
+        : { releaseDate, notReleasedYet: card.notReleasedYet, studioName },
     performers: card.performers.length === 0 ? null : card.performers,
     description: present(card.description),
   };

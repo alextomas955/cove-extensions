@@ -225,6 +225,8 @@ export function sceneMonitorConfirmation(count: number): string {
   ].join(" ");
 }
 
+export const NOT_RELEASED_YET = "Not released yet";
+
 export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 
 /** The tab has no control that removes an exclusion. */
