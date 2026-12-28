@@ -58,9 +58,12 @@ internal sealed class SceneTreeLinking(
                 continue;
             }
 
+            // A library path can hold another one, whose files are not reached through this path.
             var file = await library
                 .SceneFilePathsUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
-                .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+                .FirstOrDefaultAsync(
+                    path => PathText.MostSpecificRoot(path, pass.Target.CoveRoots) == coveRoot, ct)
+                .ConfigureAwait(false);
             if (file is null || PathText.FolderOf(file) is not { } other)
             {
                 continue;
