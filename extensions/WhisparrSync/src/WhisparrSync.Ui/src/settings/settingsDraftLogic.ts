@@ -1,4 +1,5 @@
 import type {
+  DeletedFileBehavior,
   KeyWriteSignal,
   PerformersInWhisparr,
   QualityProfileChoice,
@@ -28,6 +29,7 @@ export interface SettingsDraft {
   /** The Whisparr whose profiles it was chosen from, or null while it is no edit. */
   readonly qualityProfileAddress: string | null;
   readonly upgradeBehavior: UpgradeBehavior;
+  readonly deletedFileBehavior: DeletedFileBehavior;
   readonly linkAfterScan: boolean;
   readonly performersInWhisparr: PerformersInWhisparr;
 }
@@ -45,6 +47,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     qualityProfile: view.qualityProfile,
     qualityProfileAddress: null,
     upgradeBehavior: view.upgradeBehavior,
+    deletedFileBehavior: view.deletedFileBehavior,
     linkAfterScan: view.linkAfterScan,
     performersInWhisparr: view.performersInWhisparr,
   };
@@ -70,6 +73,7 @@ export function unsavedFields(
     webAddress: isAddressEdit(view.webAddress, draft.webAddress),
     qualityProfile: !address && draft.qualityProfile?.id !== view.qualityProfile?.id,
     upgradeBehavior: draft.upgradeBehavior !== view.upgradeBehavior,
+    deletedFileBehavior: draft.deletedFileBehavior !== view.deletedFileBehavior,
     linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
     performersInWhisparr: draft.performersInWhisparr !== view.performersInWhisparr,
   };
@@ -123,6 +127,7 @@ export function writeRequestFor(
   return {
     connection,
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
+    deletedFileBehavior: unsaved.includes("deletedFileBehavior") ? draft.deletedFileBehavior : null,
     webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
     qualityProfile: choosesProfile ? (draft.qualityProfile ?? { id: 0, name: "" }) : null,
     qualityProfileAddress: choosesProfile ? draft.qualityProfileAddress : null,

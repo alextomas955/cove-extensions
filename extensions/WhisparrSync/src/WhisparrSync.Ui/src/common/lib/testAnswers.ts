@@ -113,6 +113,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
 export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
   connection: null,
   upgradeBehavior: null,
+  deletedFileBehavior: null,
   webAddress: null,
   linkAfterScan: null,
   performersInWhisparr: null,
