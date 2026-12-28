@@ -29,11 +29,33 @@ test.each([
   ],
   [
     { count: 1, total: 1 },
-    "1 of your 1 video has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
+    "Your video has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
+  ],
+  [
+    { count: 5, total: 5 },
+    "None of your 5 videos has a StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.",
   ],
 ])(
   "the sentence for videos that cannot be matched agrees with their number: %o",
   (videos, sentence) => expect(copy.unmatchedVideosLine(videos, "StashDB")).toBe(sentence),
+);
+
+test.each([
+  [
+    { count: 1, total: 1 },
+    "This can download scenes you already have, because your video has no StashDB ID.",
+  ],
+  [
+    { count: 5, total: 5 },
+    "This can download scenes you already have, because none of your 5 videos has a StashDB ID.",
+  ],
+  [
+    { count: 40, total: 153 },
+    "This can download scenes you already have, because 40 of your 153 videos have no StashDB ID.",
+  ],
+])(
+  "the warning before a download names the videos that cannot be matched: %o",
+  (videos, sentence) => expect(copy.canDownloadOwnedScenes(12, videos, "StashDB")).toBe(sentence),
 );
 
 test.each([

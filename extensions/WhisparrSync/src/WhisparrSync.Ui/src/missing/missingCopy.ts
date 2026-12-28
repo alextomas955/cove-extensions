@@ -179,15 +179,22 @@ interface UnmatchedVideos {
   readonly total: number;
 }
 
-// "40 of your 153 videos have no StashDB ID".
+// "40 of your 153 videos have no StashDB ID", as part of a sentence.
 function videosWithoutAnId({ count, total }: UnmatchedVideos, provider: string): string {
-  return `${groupThousands(count)} of your ${groupThousands(total)} ${total === 1 ? "video" : "videos"} ${count === 1 ? "has" : "have"} no ${provider} ID`;
+  if (count === total) {
+    return total === 1
+      ? `your video has no ${provider} ID`
+      : `none of your ${groupThousands(total)} videos has a ${provider} ID`;
+  }
+  return `${groupThousands(count)} of your ${groupThousands(total)} videos ${count === 1 ? "has" : "have"} no ${provider} ID`;
 }
 
 export function unmatchedVideosLine(videos: UnmatchedVideos, provider: string): string {
+  const without = videosWithoutAnId(videos, provider);
+  const stated = without.charAt(0).toUpperCase() + without.slice(1);
   return videos.count === 1
-    ? `${videosWithoutAnId(videos, provider)}. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.`
-    : `${videosWithoutAnId(videos, provider)}. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.`;
+    ? `${stated}. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.`
+    : `${stated}. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.`;
 }
 
 export function showUnmatchedVideos(count: number): string {
