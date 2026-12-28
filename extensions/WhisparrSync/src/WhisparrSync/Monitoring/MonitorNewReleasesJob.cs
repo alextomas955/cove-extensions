@@ -31,20 +31,11 @@ internal sealed class MonitorNewReleasesJob(
             new MonitoredEntity(WhisparrEntityKind.Performer, coveId),
             JobId,
             "Monitor new releases",
-            async (job, progress, runCt) =>
-            {
-                try
-                {
-                    await job.RunAsync(coveId, progress, runCt).ConfigureAwait(false);
-                }
-                finally
-                {
-                    presses.End(press);
-                }
-            },
+            (job, progress, runCt) => job.RunAsync(coveId, press, progress, runCt),
             ct));
 
-    internal async Task RunAsync(int coveId, IJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(
+        int coveId, NewReleasesPress press, IJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = await setup.RequireAsync(progress, ct, DidNotFinish).ConfigureAwait(false);
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
@@ -85,6 +76,7 @@ internal sealed class MonitorNewReleasesJob(
         async Task MonitorAsync()
             => refusal = (await newReleases.MonitorAsync(
                 coveId,
+                press,
                 target,
                 addCt => adds.ForEntityInRunAsync(
                     target, new MonitoredEntity(WhisparrEntityKind.Performer, coveId), addCt),

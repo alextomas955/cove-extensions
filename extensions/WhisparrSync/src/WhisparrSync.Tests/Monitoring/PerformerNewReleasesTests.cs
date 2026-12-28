@@ -127,37 +127,48 @@ public sealed class PerformerNewReleasesTests
         Assert.False((await host.ReadEntityAsync("performer")).Monitored);
     }
 
-    [Fact]
-    public async Task ASecondPressDoesNotStopTheFirst()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASecondPressDoesNotStopTheFirst(bool cancelled)
     {
         await using var host = await StartAsync(held: false);
         await host.PressEntityAsync("monitor", FutureScenes, "performer");
-        await host.PressEntityAsync("monitor", FutureScenes, "performer");
+        var again = await host.PressEntityAsync("monitor", FutureScenes, "performer");
+        if (cancelled)
+        {
+            Assert.True(host.Jobs.Cancel(again.JobId!));
+            await host.PressEntityAsync(
+                "monitor", FutureScenes, "performer", await host.Library.PerformerAsync(Second));
+        }
 
-        await host.RunJobsAsync();
+        var progress = await host.RunJobsAsync();
 
-        Assert.All(host.Jobs.GetAllJobs(), job => Assert.Equal(JobStatus.Completed, job.Status));
+        Assert.Equal("Monitored: new releases.", progress.Summaries[0]);
         Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
     }
 
-    // Cove never calls the body of a job cancelled before it started, so only the next press can
-    // take away what it left.
+    // What is kept no longer hears of a later choice. Cove never calls the body of a job cancelled
+    // before it started.
     [Fact]
-    public async Task NoPressIsKeptOnceItsJobIsOver()
+    public async Task APressIsKeptOnlyUntilTheNextOneAfterItsJobIsOver()
     {
         await using var host = await StartAsync(held: true);
         using var scope = host.CreateScope();
         var presses = scope.ServiceProvider.GetRequiredService<NewReleasesPresses>();
-        var second = await host.Library.PerformerAsync(Second);
-        var cancelled = await host.PressEntityAsync("monitor", FutureScenes, "performer");
-        Assert.True(presses.AreNewest(1));
-        Assert.True(host.Jobs.Cancel(cancelled.JobId!));
+        List<NewReleasesPress> pressed = [];
 
-        await host.PressEntityAsync("monitor", FutureScenes, "performer", second);
-        Assert.Equal((false, true), (presses.AreNewest(1), presses.AreNewest(second)));
+        Assert.True(host.Jobs.Cancel(await presses.EnqueueAsync([1], Enqueue)));
+        await presses.EnqueueAsync([1], Enqueue);
+        await presses.ChooseOtherwiseAsync(1, TestContext.Current.CancellationToken);
 
-        await host.RunJobsAsync();
-        Assert.False(presses.AreNewest(second));
+        Assert.Equal([true, false], pressed.Select(press => press.Wants(1)));
+
+        Task<string> Enqueue(NewReleasesPress press)
+        {
+            pressed.Add(press);
+            return Task.FromResult(host.Jobs.Enqueue("test", "a job", (_, _) => Task.CompletedTask));
+        }
     }
 
     [Fact]

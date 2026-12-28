@@ -19,6 +19,9 @@ internal sealed record MonitorBulkBatch(
 {
     internal required CovePrincipal? Caller { get; init; }
 
+    /// <summary>Null for every batch but one that monitors new releases of performers.</summary>
+    internal NewReleasesPress? NewReleases { get; init; }
+
     internal MonitorScope ScopeOrDefault => Scope ?? MonitorScope.FutureScenes;
 }
 

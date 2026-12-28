@@ -4,78 +4,79 @@ using WhisparrSync.Jobs;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>
-/// The performers whose newest choice in Cove is Monitor new releases, while the job of that press
-/// is not over.
-/// </summary>
+/// <summary>One press of Monitor new releases on performers, for the job that carries it out.</summary>
+internal sealed class NewReleasesPress(IEnumerable<int> performers)
+{
+    private readonly ConcurrentDictionary<int, bool> _wanted =
+        new(performers.Distinct().Select(performer => KeyValuePair.Create(performer, true)));
+
+    internal string? JobId { get; set; }
+
+    /// <summary>False once the user chose another monitoring for the performer.</summary>
+    internal bool Wants(int performer) => _wanted.ContainsKey(performer);
+
+    internal void GiveUp(int performer) => _wanted.TryRemove(performer, out _);
+}
+
+/// <summary>The presses of Monitor new releases on performers whose jobs are not over.</summary>
 /// <remarks>
-/// The job can run for hours, and Unmonitor or Monitor all scenes takes effect at once. The job
+/// Such a job can run for hours, and Unmonitor or Monitor all scenes takes effect at once. The job
 /// writes through here, so it does not undo a later choice.
 /// </remarks>
 internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPresses> writes)
 {
-    // Names no job, so the next press removes what it marks.
-    private const string NeverEnqueued = "";
+    private readonly ConcurrentDictionary<NewReleasesPress, bool> _open = new();
 
-    private readonly ConcurrentDictionary<int, Press> _newest = new();
-
-    /// <summary>The job that <paramref name="enqueue"/> starts calls <see cref="End"/>.</summary>
-    internal async Task<string> EnqueueAsync(IReadOnlyList<int> performers, Func<Press, Task<string>> enqueue)
+    internal async Task<string> EnqueueAsync(
+        IEnumerable<int> performers, Func<NewReleasesPress, Task<string>> enqueue)
     {
-        // Cove does not call the body of a job that was cancelled before it started.
-        foreach (var held in _newest)
+        // Not left to the job, because Cove does not call the body of one cancelled before it started.
+        foreach (var earlier in _open.Keys)
         {
-            if (held.Value.JobId is { } jobId && jobs.IsOver(jobId))
+            if (earlier.JobId is { } jobId && jobs.IsOver(jobId))
             {
-                _newest.TryRemove(held);
+                _open.TryRemove(earlier, out _);
             }
         }
 
-        var press = new Press(performers);
-        foreach (var performer in performers)
-        {
-            _newest[performer] = press;
-        }
-
+        // Open before the job is there, so a choice made meanwhile reaches it.
+        var press = new NewReleasesPress(performers);
+        _open[press] = true;
         try
         {
             return press.JobId = await enqueue(press).ConfigureAwait(false);
         }
         catch
         {
-            // Not removed, because an earlier job of the same choice can still be running.
-            press.JobId = NeverEnqueued;
+            _open.TryRemove(press, out _);
             throw;
-        }
-    }
-
-    internal void End(Press press)
-    {
-        foreach (var performer in press.Performers)
-        {
-            _newest.TryRemove(new KeyValuePair<int, Press>(performer, press));
         }
     }
 
     /// <summary>Called before the write of another choice, which then is the later one.</summary>
     internal Task ChooseOtherwiseAsync(int performer, CancellationToken ct)
-        => writes.RunAsync(this, (own, _) => Task.FromResult(own._newest.TryRemove(performer, out var _)), ct);
-
-    internal bool AreNewest(int performer) => _newest.ContainsKey(performer);
-
-    internal Task<RefusalKind> WriteAsync(
-        int performer, Func<CancellationToken, Task<RefusalKind>> write, CancellationToken ct)
         => writes.RunAsync(
             this,
-            (own, writeCt) => own.AreNewest(performer)
+            (own, _) =>
+            {
+                foreach (var press in own._open.Keys)
+                {
+                    press.GiveUp(performer);
+                }
+
+                return Task.FromResult(true);
+            },
+            ct);
+
+    internal Task<RefusalKind> WriteAsync(
+        NewReleasesPress press,
+        int performer,
+        Func<CancellationToken, Task<RefusalKind>> write,
+        CancellationToken ct)
+        => writes.RunAsync(
+            this,
+            (_, writeCt) => press.Wants(performer)
                 ? write(writeCt)
                 : Task.FromResult(RefusalKind.MonitoringChangedSince),
             ct);
-
-    internal sealed class Press(IReadOnlyList<int> performers)
-    {
-        internal IReadOnlyList<int> Performers => performers;
-
-        internal string? JobId { get; set; }
-    }
 }

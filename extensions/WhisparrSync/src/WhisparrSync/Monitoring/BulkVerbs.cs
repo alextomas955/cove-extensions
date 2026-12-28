@@ -171,16 +171,15 @@ internal sealed class BulkVerbs(
         CancellationToken entityCt)
     {
         var entity = new MonitoredEntity(batch.Kind, coveId);
-        var scope = batch.ScopeOrDefault;
 
         return batch.Verb switch
         {
-            MonitorBulkVerb.Monitor when EntityMonitoring.ListsOlderScenesFirst(batch.Kind, scope)
-                => await NewReleasesAsync().ConfigureAwait(false),
+            MonitorBulkVerb.Monitor when batch.NewReleases is { } press
+                => await NewReleasesAsync(press).ConfigureAwait(false),
             MonitorBulkVerb.Monitor => await monitoring.MonitorAsync(
                 entity,
                 resolved,
-                scope,
+                batch.ScopeOrDefault,
                 addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
                 entityCt).ConfigureAwait(false),
             MonitorBulkVerb.Unmonitor => await monitoring.UnmonitorAsync(
@@ -190,12 +189,13 @@ internal sealed class BulkVerbs(
             _ => throw new UnreachableException(),
         };
 
-        async Task<MonitorResolution> NewReleasesAsync()
+        async Task<MonitorResolution> NewReleasesAsync(NewReleasesPress press)
         {
             try
             {
                 var resolution = await newReleases.MonitorAsync(
                     coveId,
+                    press,
                     resolved,
                     addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
                     progress,

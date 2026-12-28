@@ -55,40 +55,42 @@ internal sealed class PerformerNewReleases(
 
     internal async Task<MonitorResolution> MonitorAsync(
         int coveId,
+        NewReleasesPress press,
         WhisparrTarget target,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         IJobProgress progress,
         CancellationToken ct)
     {
         (_takenOff, AllScenesKept, SourceListsNoScenes) = (null, null, false);
-        if (!presses.AreNewest(coveId))
+        if (!press.Wants(coveId))
         {
             return EntityMonitoringView.Refused(Kind, RefusalKind.MonitoringChangedSince);
         }
 
         try
         {
-            var resolution = await SetAsync(coveId, target, readDefaults, progress, ct).ConfigureAwait(false);
+            var resolution = await SetAsync(coveId, press, target, readDefaults, progress, ct).ConfigureAwait(false);
             if (resolution.View.Refusal.Kind is RefusalKind.None)
             {
                 return resolution;
             }
 
-            await SetBackAsync(coveId, target, progress).ConfigureAwait(false);
-            return presses.AreNewest(coveId)
+            await SetBackAsync(coveId, press, target, progress).ConfigureAwait(false);
+            return press.Wants(coveId)
                 ? resolution
                 : EntityMonitoringView.Refused(Kind, RefusalKind.MonitoringChangedSince);
         }
         catch
         {
-            await SetBackAsync(coveId, target, progress).ConfigureAwait(false);
+            await SetBackAsync(coveId, press, target, progress).ConfigureAwait(false);
             throw;
         }
     }
 
-    private async Task SetBackAsync(int coveId, WhisparrTarget target, IJobProgress progress)
+    private async Task SetBackAsync(
+        int coveId, NewReleasesPress press, WhisparrTarget target, IJobProgress progress)
     {
-        if (_takenOff is var (foreignId, entityId) && presses.AreNewest(coveId))
+        if (_takenOff is var (foreignId, entityId) && press.Wants(coveId))
         {
             var ended = await InTimeAsync(WaitToSetBack, ct => catalogueRead.EndedAsync(
                 Kind, entityId, target, UnreadCommandListsInARow, progress, ct)).ConfigureAwait(false);
@@ -96,12 +98,12 @@ internal sealed class PerformerNewReleases(
             // Sent all the same where the read goes on. It is lost only if the read saves its older
             // copy of the performer after it.
             var sent = await InTimeAsync(SettingBack, async ct =>
-                await presses.WriteAsync(coveId, WriteAsync, ct).ConfigureAwait(false) is RefusalKind.None)
+                await presses.WriteAsync(press, coveId, WriteAsync, ct).ConfigureAwait(false) is RefusalKind.None)
                 .ConfigureAwait(false);
             AllScenesKept = ended && sent;
         }
 
-        if (!presses.AreNewest(coveId))
+        if (!press.Wants(coveId))
         {
             AllScenesKept = null;
         }
@@ -129,6 +131,7 @@ internal sealed class PerformerNewReleases(
 
     private async Task<MonitorResolution> SetAsync(
         int coveId,
+        NewReleasesPress press,
         WhisparrTarget target,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         IJobProgress progress,
@@ -172,7 +175,7 @@ internal sealed class PerformerNewReleases(
             var proven = await ReadAndProveAsync(monitoredId, older, target, progress, ct).ConfigureAwait(false);
             if (proven.Value is not null)
             {
-                return await RecordAsync(coveId, foreignId, monitoredId, ct).ConfigureAwait(false);
+                return await RecordAsync(coveId, press, foreignId, monitoredId, ct).ConfigureAwait(false);
             }
 
             if (proven.Refusal.Kind is not RefusalKind.ScenesNotAllListed)
@@ -182,17 +185,18 @@ internal sealed class PerformerNewReleases(
         }
 
         var listed = read.Value is { } held
-            ? await ListHeldAsync(coveId, foreignId, held, older, target, progress, ct).ConfigureAwait(false)
-            : await AddAndListAsync(coveId, foreignId, older, target, readDefaults, progress, ct).ConfigureAwait(false);
+            ? await ListHeldAsync(coveId, press, held, older, target, progress, ct).ConfigureAwait(false)
+            : await AddAndListAsync(coveId, press, older, target, readDefaults, progress, ct).ConfigureAwait(false);
         return listed.Value is { } entityId
-            ? await SetListedAsync(coveId, foreignId, entityId, target, ct).ConfigureAwait(false)
+            ? await SetListedAsync(coveId, press, foreignId, entityId, target, ct).ConfigureAwait(false)
             : EntityMonitoringView.Refused(Kind, listed.Refusal);
     }
 
     private async Task<EntityMonitoringView> RecordAsync(
-        int coveId, string foreignId, int entityId, CancellationToken ct)
+        int coveId, NewReleasesPress press, string foreignId, int entityId, CancellationToken ct)
     {
         var recorded = await presses.WriteAsync(
+            press,
             coveId,
             async writeCt =>
             {
@@ -206,9 +210,15 @@ internal sealed class PerformerNewReleases(
     }
 
     private async Task<EntityMonitoringView> SetListedAsync(
-        int coveId, string foreignId, int entityId, WhisparrTarget target, CancellationToken ct)
+        int coveId,
+        NewReleasesPress press,
+        string foreignId,
+        int entityId,
+        WhisparrTarget target,
+        CancellationToken ct)
     {
         var set = await presses.WriteAsync(
+            press,
             coveId,
             async writeCt =>
             {
@@ -234,7 +244,7 @@ internal sealed class PerformerNewReleases(
     // listed.
     private async Task<Resolved<int?>> AddAndListAsync(
         int coveId,
-        string foreignId,
+        NewReleasesPress press,
         OlderScenes older,
         WhisparrTarget target,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
@@ -249,11 +259,12 @@ internal sealed class PerformerNewReleases(
 
         int? addedId = null;
         var added = await presses.WriteAsync(
+            press,
             coveId,
             async writeCt =>
             {
                 var answered = target.Counted(await target.Instance
-                    .TrackCatalogueAsync(Kind, foreignId, composeWith, writeCt).ConfigureAwait(false));
+                    .TrackCatalogueAsync(Kind, older.ForeignId, composeWith, writeCt).ConfigureAwait(false));
                 addedId = answered.Value;
                 return Refusal.OfWrite(answered);
             },
@@ -274,7 +285,7 @@ internal sealed class PerformerNewReleases(
 
     private async Task<Resolved<int?>> ListHeldAsync(
         int coveId,
-        string foreignId,
+        NewReleasesPress press,
         EntityOnInstance held,
         OlderScenes older,
         WhisparrTarget target,
@@ -299,10 +310,11 @@ internal sealed class PerformerNewReleases(
         }
 
         var tracked = await presses.WriteAsync(
+            press,
             coveId,
             async writeCt =>
             {
-                _takenOff = held.Monitored ? (foreignId, entityId) : null;
+                _takenOff = held.Monitored ? (older.ForeignId, entityId) : null;
                 return Refusal.OfWrite(target.Counted(
                     await target.Instance.TrackHeldEntityAsync(Kind, entityId, writeCt).ConfigureAwait(false)));
             },
@@ -339,6 +351,8 @@ internal sealed class PerformerNewReleases(
     private sealed class OlderScenes(
         WhisparrTarget target, IProviderCatalogue catalogue, ProviderCatalogueRequest performer)
     {
+        internal string ForeignId => performer.ProviderEntityId;
+
         internal Task<ProviderScenePage?> ReadPageAsync(int page, CancellationToken ct)
             => catalogue.ReadScenePageAsync(performer, page, ct);
 
