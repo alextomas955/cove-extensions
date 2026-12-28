@@ -108,6 +108,28 @@ test("a card says why its download is blocked, with the whole reason in reach", 
   expect(within(container).getByText(text).title).toBe(text);
 });
 
+// The cards of a row are equally high, so what stands under the controls moves them out of line.
+test("a card's messages stand above its badge and controls", () => {
+  const reason = "Failed to import movie due to permission issues.";
+  const container = mountCard(
+    {
+      state: "monitored",
+      download: { stage: "importBlocked", percent: null, reason },
+    },
+    { lastPress: answered("search", { refusal: refusal("libraryMayHaveScene") }) },
+  );
+  const card = within(container);
+  const search = card.getByRole("button", { name: `Search for ${TITLE}` });
+
+  for (const message of [
+    card.getByText(`Whisparr's reason: ${reason}`),
+    card.getByRole("status"),
+    card.getByRole("button", { name: `Search anyway for ${TITLE}` }),
+  ]) {
+    expect(message.compareDocumentPosition(search)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+});
+
 test("each control is a glyph whose name and title say what it does to which scene", () => {
   const container = mountCard({ whisparrUrl: "http://whisparr.invalid/movie/1" });
 

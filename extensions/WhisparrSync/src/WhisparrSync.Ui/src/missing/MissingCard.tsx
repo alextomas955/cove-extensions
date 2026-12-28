@@ -186,6 +186,21 @@ export function MissingCard({
           <p className="text-xs text-secondary line-clamp-2 leading-snug">{rows.description}</p>
         )}
       </div>
+      {/* Above the footer, so the footers of a row line up. */}
+      {card.download?.reason != null && <DownloadReason reason={card.download.reason} />}
+      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+      {stopped === null ? null : (
+        <StoppedActions
+          stopped={stopped}
+          title={card.title}
+          reason={setupReason ?? (inARun ? WAITING_FOR_WHISPARR : null)}
+          onAnyway={() => {
+            // The pressed control leaves the card, which would drop the keyboard's place.
+            (stopped.verb === "search" ? searchControl : monitorControl).current?.focus();
+            onPressAnyway(stopped.verb, card);
+          }}
+        />
+      )}
       <div className={CARD_FOOTER_CLASS}>
         <div className="flex min-w-0">
           <CardPill working={working} state={pillState} download={card.download} />
@@ -215,20 +230,6 @@ export function MissingCard({
           )}
         </div>
       </div>
-      {card.download?.reason != null && <DownloadReason reason={card.download.reason} />}
-      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
-      {stopped === null ? null : (
-        <StoppedActions
-          stopped={stopped}
-          title={card.title}
-          reason={setupReason ?? (inARun ? WAITING_FOR_WHISPARR : null)}
-          onAnyway={() => {
-            // The pressed control leaves the card, which would drop the keyboard's place.
-            (stopped.verb === "search" ? searchControl : monitorControl).current?.focus();
-            onPressAnyway(stopped.verb, card);
-          }}
-        />
-      )}
     </article>
   );
 }
