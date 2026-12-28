@@ -348,7 +348,7 @@ test("a selection of performers is monitored for new releases, except one whose 
 test("a performer on all scenes keeps them monitored when its new releases are monitored", async ({
   connected,
 }) => {
-  const { api, instance, run, whisparr } = connected;
+  const { api, instance, run } = connected;
   const foreignId = castPerformerId(run);
   const performer = await seedCovePerformer(api, {
     name: `Cast Performer ${run}`,
@@ -362,13 +362,11 @@ test("a performer on all scenes keeps them monitored when its new releases are m
     return await followJob(api, json?.jobId, `the job behind ${scope}`);
   };
   await monitor("allScenes");
-  // On the metadata source and not in Whisparr yet, so the job has Whisparr list it.
-  await newSceneIsOut(whisparr, foreignId);
 
   const ended = await monitor("futureScenes");
 
   expect(ended.summary).toBe(OLDER_SCENES_STAY_MONITORED);
-  for (const sceneId of [...olderScenesOf(foreignId), newSceneOf(foreignId)]) {
+  for (const sceneId of olderScenesOf(foreignId)) {
     expect((await sceneResource(instance, sceneId))?.monitored, sceneId).toBe(true);
   }
 });

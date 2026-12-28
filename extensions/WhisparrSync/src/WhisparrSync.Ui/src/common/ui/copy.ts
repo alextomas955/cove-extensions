@@ -72,7 +72,7 @@ export const NEW_RELEASES_DETAIL: Record<WhisparrEntityKind, string> = {
   performer: "New scenes can download. This does not monitor older scenes.",
 };
 
-/** The job that monitors a performer's new releases reports its own end. */
+/** For a performer that is not monitored. The job reports its own end. */
 export const READS_PERFORMER_SCENES_FIRST =
   "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.";
 
@@ -319,7 +319,7 @@ export function newReleasesConfirmation(
     ...addsTheMissingOnes(count, kind),
     kind === "studio"
       ? `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`
-      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.`,
+      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.`,
   ].join(" ");
 }
 

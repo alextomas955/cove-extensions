@@ -44,14 +44,13 @@ not appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
    only the scenes that your metadata source, StashDB or ThePornDB, adds from now on.
 4. Read the confirmation, then select the same label again.
 
-**Monitor new releases** is a job, because Whisparr first lists the scenes the performer already has. For a
-performer with many scenes, this can take several minutes. What happens to those older scenes depends on
-what was monitored before:
+**Monitor new releases** is a job. What it does depends on what was monitored before:
 
-- **The performer was not monitored.** Whisparr leaves the older scenes unmonitored.
+- **The performer was not monitored.** Whisparr first lists the older scenes and leaves them unmonitored.
+  For a performer with many scenes, this can take several minutes.
 - **All scenes were monitored.** The older scenes stay monitored and can still download, also the ones that
-  Whisparr adds to its list during the job. To stop them, open the **Missing** tab, select **Unmonitor all
-  listed**, then confirm.
+  Whisparr adds to its list later. To stop them, see [Stop the older scenes of a
+  performer](#stop-the-older-scenes-of-a-performer).
 
 Until the job ends, the icon shows what was monitored before. To see the result, go to **Settings →
 Operations → Jobs**.
@@ -63,6 +62,16 @@ Operations → Jobs**.
 
 If the job says that _Whisparr did not list all scenes of this performer_, see [New releases of a
 performer are not monitored](../troubleshooting#new-releases-of-a-performer-are-not-monitored).
+
+### Stop the older scenes of a performer
+
+If all scenes of a performer are monitored and you want only the new ones:
+
+1. In the same menu, select **Unmonitor**.
+2. Select **Monitor new releases**, then confirm. Whisparr then adds the older scenes that it does not have
+   yet unmonitored.
+3. When the job ends, open the **Missing** tab, select **Unmonitor all listed**, then confirm. This stops the
+   older scenes that Whisparr already monitored.
 
 ## Monitor several at once
 

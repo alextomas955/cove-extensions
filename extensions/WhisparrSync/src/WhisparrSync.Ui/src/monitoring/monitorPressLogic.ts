@@ -143,6 +143,10 @@ export function controlNotice(
   }
 }
 
+function underWay(queued: boolean): Outcome {
+  return { mark: "busy", sentence: queued ? RUN_IS_WAITING : RUN_IS_RUNNING };
+}
+
 /**
  * A direct change states what it left, unless the run it started ended with a problem. Any other
  * run is reported from its start.
@@ -163,9 +167,10 @@ function answeredNotice(
 
   // The answer is the state before the job, and the job says itself what it left.
   if (about.kind === "performer" && sent.scope === "futureScenes" && run !== null) {
-    return run.kind === "underWay"
-      ? { mark: "busy", sentence: READS_PERFORMER_SCENES_FIRST }
-      : { mark: problemIn(run) ?? "done", sentence: run.line };
+    if (run.kind !== "underWay") return { mark: problemIn(run) ?? "done", sentence: run.line };
+    return answer.monitored === true
+      ? underWay(run.queued)
+      : { mark: "busy", sentence: READS_PERFORMER_SCENES_FIRST };
   }
 
   // The scope route leaves the flag alone, so a studio that is not monitored stays so.
@@ -186,9 +191,7 @@ function answeredNotice(
   const result = directResult(verb, answer, about.kind);
   if (run === null || run.kind === "underWay") {
     if (result !== null) return { mark: "done", sentence: result };
-    return run === null
-      ? null
-      : { mark: "busy", sentence: run.queued ? RUN_IS_WAITING : RUN_IS_RUNNING };
+    return run === null ? null : underWay(run.queued);
   }
   if (problemIn(run) !== null) return { mark: "problem", sentence: run.line };
   return result === null
