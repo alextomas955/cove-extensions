@@ -174,10 +174,15 @@ stays for longer when:
   link after it linked the other file. If the sync says that some files were not linked, correct that
   first.
 - **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.
+- **The file was linked for two scenes.** This is so when the video had two StashDB IDs, or when you
+  corrected its ID and then selected **Link my file**. Cove cannot tell the second hard link from a file
+  in your library, so it keeps both and tells Whisparr nothing. In Whisparr, unmonitor each of the two
+  scenes and delete its file.
 
 To run a library sync, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what
 would sync**, then **Sync library to Whisparr**. You can do this also when the card says that there is
-nothing to add.
+nothing to add. If no video in your library has an ID, the button is not available. Run a Cove scan
+instead.
 
 ### Whisparr downloads a scene you deleted
 

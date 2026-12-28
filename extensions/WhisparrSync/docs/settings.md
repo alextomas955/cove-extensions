@@ -154,6 +154,12 @@ deletes nothing in Whisparr.
   the scene and its file, so Cove tells it nothing. Delete the file in Whisparr too. If the scene is
   monitored, unmonitor or exclude it there first.
 
+- **You corrected the ID of the video and did not select Link my file after it.** Cove tells Whisparr
+  about the scene with the old ID, because the file was linked for that one. Unmonitor or exclude the
+  right scene yourself.
+- **The file was linked for two scenes.** Cove tells Whisparr nothing and removes no link. See [A deleted
+  file still takes space](./troubleshooting#a-deleted-file-still-takes-space).
+
 The job is **Clean up after deleted files**, under **Settings → Operations → Jobs**.
 
 ### Link new files after each Cove scan

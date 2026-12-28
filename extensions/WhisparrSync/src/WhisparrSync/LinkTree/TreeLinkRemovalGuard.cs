@@ -74,8 +74,9 @@ internal static class TreeLinkRemovalGuard
             return TreeNameKept.NotComposedHere;
         }
 
-        // The other name is the library's own, or a link in another folder. IsLeftBehind decides
-        // about the second.
+        // The other name is the library's own, or a link in another folder. IsLeftBehind decides about
+        // a link of the same scene. Two scenes linked to one file keep each other's links, because
+        // nothing at either name says that the other one is not the library's.
         if (file.Names > 1)
         {
             return TreeNameKept.StillNamedElsewhere;
