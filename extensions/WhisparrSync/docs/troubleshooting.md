@@ -427,8 +427,8 @@ Start Whisparr, then run the job again. Nothing is added twice. A scene counted 
 Whisparr_ got no answer, so Whisparr can have it already.
 
 If you started the job with **Monitor all scenes**, select that row again. If you started it with
-**Monitor new releases**, select **Link my files** on a studio, and **Monitor new releases** again on a
-performer.
+**Monitor new releases**, select **Link my files**. If the menu of a performer still says
+**Unmonitored**, select **Monitor new releases** again instead.
 
 ### Whisparr accepted a search that Cove could not confirm
 
