@@ -13,10 +13,24 @@ function titledScene(id) {
   return { id, title: title.replaceAll("-", " "), performers: [], tags: [], images: [] };
 }
 
+// One field per scene asked about, `s0` for the variable `id0`. The real service answers null for a
+// scene it does not have.
+function fingerprintsOf(variables) {
+  return Object.fromEntries(
+    Object.entries(variables).map(([name, id]) => {
+      const hash = /^cove-e2e-file-([0-9a-f]+)$/.exec(id)?.[1];
+      const scene =
+        hash === undefined ? null : { fingerprints: [{ hash, algorithm: "OSHASH", duration: 1 }] };
+      return [name.replace("id", "s"), scene];
+    }),
+  );
+}
+
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
     return { queryScenes: { count: PAGE.count } };
   }
+  if (query.includes("MissingFingerprints")) return fingerprintsOf(variables);
   // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
   // the captured page was not asked for.
   if (query.includes("FindVideoByID")) {

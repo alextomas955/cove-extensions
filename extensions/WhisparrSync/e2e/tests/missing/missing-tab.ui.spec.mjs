@@ -12,6 +12,7 @@ import {
   missingCard,
   missingPage,
   PERFORMER,
+  refusal,
   SETUP_READY,
   setupFailing,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
@@ -31,7 +32,9 @@ import {
   NOT_RELEASED_YET,
   THIS_STUDIO_ONLY,
   WHISPARR_NOT_REACHED_OLDER_LIST,
+  anyway,
   exclusionWasRemoved,
+  mayHaveScene,
   missingExcludeConfirmation,
   sceneWasExcluded,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
@@ -556,6 +559,7 @@ test("on the narrowest card the actions stay on one row, and the marks of a card
   await page.setViewportSize({ width: 1280, height: 900 });
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
   const percent = 45;
+  const lamps = scene({ title: "Lamps on a Pier" });
   await answerFromScenes(page, studio.id, [
     scene({
       title: "Two Tents by a Road, and a Third One Farther Along the Same Road",
@@ -569,7 +573,7 @@ test("on the narrowest card the actions stay on one row, and the marks of a card
       download: { stage: "downloading", percent },
       ...IN_WHISPARR,
     }),
-    scene({ title: "Lamps on a Pier" }),
+    lamps,
   ]);
   await openTheTabOf(page, baseUrl, studio.id, "");
   const cards = missingCards(page);
@@ -593,6 +597,35 @@ test("on the narrowest card the actions stay on one row, and the marks of a card
   const [drawnMark, drawnTitle] = [await mark.boundingBox(), await title.boundingBox()];
   expect(drawnMark?.width).toBe(12);
   expect(drawnMark?.x).toBeGreaterThanOrEqual((drawnTitle?.x ?? 0) + (drawnTitle?.width ?? 0));
+
+  const video = { videoId: 41, title: "Boats and Lamps Seen From the Old Pier at Night" };
+  await answerRoute(
+    page,
+    "POST",
+    `entity/studio/${String(studio.id)}/missing/${lamps.providerSceneId}/search`,
+    () =>
+      missingActionResult({
+        state: "notAdded",
+        refusal: refusal("libraryMayHaveScene"),
+        ownedCopy: video,
+      }),
+  );
+  const stopped = cards.last();
+  await stopped.getByRole("button", { name: /^Search for/ }).click();
+  const message = stopped.getByText(mayHaveScene(video.title, "StashDB"), { exact: true });
+  await expect(message).toBeVisible();
+  const [card, text, link, goOn] = await Promise.all(
+    [
+      stopped,
+      message,
+      stopped.getByRole("link", { name: "Open the video" }),
+      stopped.getByRole("button", { name: new RegExp(`^${anyway("search")}`) }),
+    ].map((part) => part.boundingBox()),
+  );
+  expect(link?.x).toBeCloseTo(text?.x ?? 0, 0);
+  expect((goOn?.x ?? 0) + (goOn?.width ?? 0)).toBeLessThanOrEqual(
+    (card?.x ?? 0) + (card?.width ?? 0),
+  );
 });
 
 test("Cove's own Include sub-studio content control adds the line on what the list covers", async ({

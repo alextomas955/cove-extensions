@@ -1,6 +1,6 @@
 // A stand-in for the metadata service, which no runner holds a key for. It answers the size of a
-// studio's catalogue and one scene lookup from a captured page, and the scene that Whisparr looks
-// up when it adds one.
+// studio's catalogue and one scene lookup from a captured page, the file fingerprints of a scene, and
+// the scene that Whisparr looks up when it adds one.
 //
 // The extension reads whichever of Cove's metadata servers shares a registrable domain with the
 // identity an entity carries, so the container answers to the service's own name.
@@ -45,6 +45,9 @@ export async function startProviderStub({ networkName }) {
 
 /** A scene identifier the stub tells Whisparr it does not know. Every other one it answers. */
 export const unknownSceneId = (run) => `cove-e2e-unknown-${run}`;
+
+/** A scene identifier the stub answers with the file fingerprint `oshash`. Every other one has none. */
+export const sceneIdWithFile = (oshash) => `cove-e2e-file-${oshash}`;
 
 /** A scene identifier the stub answers to Whisparr as a 2020 scene of the studio `studioId`. */
 export const sceneIdOf = (studioId) => `cove-e2e-of-${studioId}`;

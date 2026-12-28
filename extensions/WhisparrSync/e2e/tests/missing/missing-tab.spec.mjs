@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import {
@@ -11,10 +12,13 @@ import {
   ACTION_REFRESH,
   ADD_ALL_SCENES_TO_WHISPARR,
   exclusionWasRemoved,
+  mayHaveScene,
+  OPEN_THE_VIDEO,
   sceneWasExcluded,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { missingCards, missingTab } from "../../lib/page-steps.mjs";
+import { sceneIdWithFile } from "../../lib/provider-stub.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -105,6 +109,79 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await expect
     .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
     .toEqual({ monitored: true, newItems: false });
+});
+
+test("a scene whose file is in the library under a video without an ID is not monitored until the user says so", async ({
+  page,
+  baseUrl,
+  connected,
+  isolatedCove,
+}) => {
+  const { api, instance, remoteId, run, studio, studioName, whisparr } = connected;
+  const button = (name) => page.getByRole("button", { name, exact: true });
+
+  const filePath = await placeVideoUnregistered(isolatedCove, {
+    destPath: `${isolatedCove.sharedPath}/Road camp ${run}.mp4`,
+  });
+  // Cove makes no oshash for a file as small as the test video.
+  await isolatedCove.container.exec(["truncate", "-s", "256K", filePath], { user: "root" });
+  const { json: video } = await api.post("/api/videos/from-file", { filePath });
+  const [file] = video.files;
+  const oshash = file.fingerprints.find(({ type }) => type === "oshash")?.value;
+  expect(oshash, "Cove made no oshash for the video").toBeTruthy();
+
+  const owned = { foreignId: sceneIdWithFile(oshash), title: `Owned Scene ${run}` };
+  const other = { foreignId: randomUUID(), title: `Other Scene ${run}` };
+  await whisparr.seedScenes({
+    scenes: [owned, other],
+    studioForeignId: remoteId,
+    studioTitle: studioName,
+  });
+
+  const message = page.getByText(mayHaveScene(video.title || file.basename, "StashDB"), {
+    exact: true,
+  });
+  const openTheTab = async () => {
+    await visit(
+      page,
+      `${baseUrl}/studio/${String(studio.id)}`,
+      missingTab(page),
+      "the studio detail page",
+    );
+    await missingTab(page).click();
+    await expect(missingCards(page)).toHaveCount(2, { timeout: CATALOGUE_BUDGET_MS });
+  };
+  await openTheTab();
+
+  await button(`Monitor ${owned.title} in Whisparr`).click();
+  await expect(message).toBeVisible();
+  expect(await monitoredOnInstance(instance, [owned])).toEqual([false]);
+  await button(`Search for ${owned.title}`).click();
+  await expect(button(`Search anyway for ${owned.title}`)).toBeVisible();
+
+  await page.getByRole("link", { name: OPEN_THE_VIDEO, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/video/${String(video.id)}(?:[?#]|$)`));
+
+  await openTheTab();
+  for (const { title } of [owned, other]) await button(`Select ${title}`).click();
+  await button(VERB_LABEL.monitor).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: VERB_LABEL.monitor, exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "1 scene monitored. 1 skipped because you may already have it. To see the video, select Monitor on the card.",
+      { exact: true },
+    ),
+  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  expect(await monitoredOnInstance(instance, [owned, other])).toEqual([false, true]);
+
+  await button(`Monitor ${owned.title} in Whisparr`).click();
+  await button(`Monitor anyway ${owned.title} in Whisparr`).click();
+  await expect(missingCards(page).getByText("Monitored", { exact: true })).toHaveCount(2);
+  await expect(message).toHaveCount(0);
+  expect(await monitoredOnInstance(instance, [owned])).toEqual([true]);
 });
 
 test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and comes back from the Excluded list", async ({
