@@ -266,23 +266,30 @@ public sealed class MissingPageTests
         host.Whisparr.Answering = sent => AsksForIds(sent) && Interlocked.Increment(ref lost) == 2
             ? WhisparrDouble.Json(HttpStatusCode.Forbidden, "{}")
             : null;
-        Assert.False((await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+        Assert.False((await host.MissingPageAsync(query: "?fresh=true")).OnlyExcludedAreUnlisted);
     }
 
     // Each page is a request the user waits for, and ThePornDB takes few in a short time.
     [Theory]
-    [InlineData(4, 2)]
-    [InlineData(501, 500)]
-    public async Task TheSourceIsNotAskedForItsScenesWhereThatCannotAnswerOrIsTooMuch(int scenes, int excluded)
+    [InlineData(false, 4, 2)]
+    [InlineData(false, 501, 500)]
+    [InlineData(true, 501, 500)]
+    public async Task TheSourceIsNotAskedForItsScenesWhereThatCannotAnswerOrIsTooMuch(
+        bool fromThePornDb, int scenes, int excluded)
     {
-        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 1, Numbered(scenes));
+        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 1, Numbered(scenes));
         foreach (var scene in Numbered(scenes).Skip(1).Take(excluded))
         {
             host.Whisparr.Excludes(scene);
         }
 
         Assert.False((await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
-        Assert.DoesNotContain(host.Whisparr.Requests, AsksForIds);
+        Assert.Equal(
+            fromThePornDb ? [$"/sites/{ExampleLibrary.Studio}", "/scenes"] : ["/graphql"],
+            host.Whisparr.Requests
+                .Where(sent => sent.Address.Host is "stashdb.org" or "api.theporndb.net")
+                .Select(sent => sent.Address.AbsolutePath)
+                .Where(path => !path.StartsWith("/scenes/", StringComparison.Ordinal)));
     }
 
     // The tab shows no figure and no reason, so the log is the one place that says what went wrong.

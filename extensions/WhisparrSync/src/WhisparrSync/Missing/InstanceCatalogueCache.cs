@@ -22,6 +22,9 @@ internal sealed class HeldCatalogue(WhisparrAnswer<IReadOnlyList<WhisparrCatalog
         set => _sourceSize = value;
     }
 
+    /// <summary>Null where the source was not asked, or did not give them all.</summary>
+    internal IReadOnlyList<string>? SourceScenes { get; set; }
+
     /// <summary>By scene. Null for a scene whose picture the source did not give.</summary>
     internal ConcurrentDictionary<string, string?> Covers { get; } = new(StringComparer.Ordinal);
 }

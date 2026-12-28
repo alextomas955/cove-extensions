@@ -166,8 +166,8 @@ internal sealed class MissingSetReader(
         int? counted,
         CancellationToken ct)
     {
-        if (derived.Excluded is not { } excluded
-            || counted is not { } size
+        if (derived is not { Excluded: { } excluded, Catalogue: { } catalogue }
+            || counted is not (<= ProviderScenePages.MostScenes and var size)
             || size - derived.Listed.Count is not (> 0 and var unlisted))
         {
             return false;
@@ -180,8 +180,10 @@ internal sealed class MissingSetReader(
             return false;
         }
 
-        if (await catalogues(context.Source).ReadSceneIdsAsync(entity, size, ct).ConfigureAwait(false)
-            is not { } scenes)
+        catalogue.SourceScenes ??= await catalogues(context.Source)
+            .ReadSceneIdsAsync(entity, size, ct)
+            .ConfigureAwait(false);
+        if (catalogue.SourceScenes is not { } scenes)
         {
             return false;
         }

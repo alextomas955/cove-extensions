@@ -30,7 +30,7 @@ public sealed class HeldCatalogueTests
     [InlineData("", 59, 1)]
     [InlineData("", 61, 2)]
     [InlineData("?fresh=true", 0, 2)]
-    public async Task ThePicturesAndTheCountOfThePornDbAreHeldAsLongAsTheList(string query, int seconds, int reads)
+    public async Task WhatThePornDbSaysOfTheListIsHeldAsLongAsTheList(string query, int seconds, int reads)
     {
         var clock = new MovableClock(DateTimeOffset.UnixEpoch);
         await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
@@ -41,19 +41,22 @@ public sealed class HeldCatalogueTests
         host.Whisparr.Holds(host.Whisparr.Knows("pictured", ExampleLibrary.Studio));
         host.Whisparr.Holds(host.Whisparr.Knows("bare", ExampleLibrary.Studio));
         host.Whisparr.ThePornDbScenes["pictured"] = new JsonObject { ["poster"] = "https://pictures.example/one" };
-        host.Whisparr.ProviderSceneCount = 7;
+        host.Whisparr.ProviderScenes.AddRange(["pictured", "bare", "left-out"]);
+        host.Whisparr.ProviderSceneCount = 3;
+        host.Whisparr.Excludes("left-out");
 
         var first = await host.MissingPageAsync();
         clock.Advance(TimeSpan.FromSeconds(seconds));
         var again = await host.MissingPageAsync(query: query);
 
-        Assert.Equal(7, again.ProviderCatalogueCount);
+        Assert.Equal((3, true), (again.ProviderCatalogueCount, again.OnlyExcludedAreUnlisted));
         Assert.Equal(["https://pictures.example/one"], again.Cards.Select(card => card.CoverUrl).OfType<string>());
         Assert.Equal(first.Cards.Select(card => card.CoverUrl), again.Cards.Select(card => card.CoverUrl));
         Assert.Equal(
-            [reads, reads, reads],
-            new[] { "/scenes/pictured", "/scenes/bare", "/scenes" }.Select(asked
-                => host.Whisparr.Requests.Count(sent => sent.Address.AbsolutePath == asked)));
+            [reads, reads, reads, reads],
+            new[] { "/scenes/pictured?", "/scenes/bare?", "/scenes?page=1&per_page=1&", "/scenes?page=1&per_page=100&" }.Select(asked
+                => host.Whisparr.Requests.Count(
+                    sent => $"{sent.Address.AbsolutePath}?{sent.Address.Query.TrimStart('?')}".StartsWith(asked, StringComparison.Ordinal))));
     }
 
     // The list has the row numbers of one Whisparr, and a card action sends one of them. Behind one
