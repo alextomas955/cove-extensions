@@ -22,12 +22,11 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance(
     WhisparrBinding binding,
     WhisparrTransport transport,
-    TimeProvider clock,
     ILogger log)
 {
     internal WhisparrBinding Binding => binding;
 
-    internal TimeProvider Clock => clock;
+    internal TimeProvider Clock => transport.Clock;
 
     // Relative, so they compose onto a base address with a path of its own, such as a reverse-proxy
     // subpath.

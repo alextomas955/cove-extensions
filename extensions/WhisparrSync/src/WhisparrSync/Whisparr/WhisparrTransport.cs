@@ -13,8 +13,10 @@ namespace WhisparrSync.Whisparr;
 // Every request to Whisparr goes through here, so its time limit, its redirect cap and the size of
 // answer it reads are stated once.
 internal sealed class WhisparrTransport(
-    IHttpClientFactory clients, IServiceProvider services, ILogger<WhisparrTransport> log)
+    IHttpClientFactory clients, IServiceProvider services, TimeProvider clock, ILogger<WhisparrTransport> log)
 {
+    internal TimeProvider Clock => clock;
+
     // Every answer read through this client is held whole within MaxResponseBytes.
     internal const string BoundedClient = "WhisparrSync.Whisparr";
 

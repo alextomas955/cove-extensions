@@ -220,16 +220,25 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     internal Task ForgetAsync(DownloadedScene scene, CancellationToken ct)
         => writes.RunAsync(this, (_, token) => RowsOf(scene).ExecuteDeleteAsync(token), ct);
 
-    /// <summary>Notes when the video of the scene was deleted. The last delete counts.</summary>
-    internal Task NoteDeletedAsync(string remoteId, DateTimeOffset at, CancellationToken ct)
+    /// <summary>Notes when the video of the scene was deleted.</summary>
+    /// <param name="keepsEarlier">For a caller that does not know when that was. An earlier note then
+    /// stays. Otherwise the last delete counts.</param>
+    internal Task NoteDeletedAsync(string remoteId, DateTimeOffset at, bool keepsEarlier, CancellationToken ct)
         => writes.RunAsync(
             this,
             async (_, token) =>
             {
                 var noted = db.Set<DeletedSceneEntity>();
-                var row = await noted.FindAsync([remoteId], token).ConfigureAwait(false)
-                    ?? noted.Add(new DeletedSceneEntity { RemoteId = remoteId }).Entity;
-                row.DeletedAtUtcTicks = at.UtcTicks;
+                var row = await noted.FindAsync([remoteId], token).ConfigureAwait(false);
+                if (row is null)
+                {
+                    noted.Add(new DeletedSceneEntity { RemoteId = remoteId, DeletedAtUtcTicks = at.UtcTicks });
+                }
+                else if (!keepsEarlier)
+                {
+                    row.DeletedAtUtcTicks = at.UtcTicks;
+                }
+
                 await db.SaveAndForgetAsync(token).ConfigureAwait(false);
                 return true;
             },

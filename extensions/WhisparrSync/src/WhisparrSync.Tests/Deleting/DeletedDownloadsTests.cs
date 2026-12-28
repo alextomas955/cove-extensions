@@ -1,9 +1,12 @@
 using Cove.Core.Entities;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Deleting;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Deleting;
 
@@ -625,6 +628,52 @@ public sealed class DeletedDownloadsTests
         // The library path has another file from the start.
         async Task<IEnumerable<LibraryFile>> VideosAsync()
             => (await host.FilesAsync()).Where(file => file.VideoId is not null);
+    }
+
+    // A library sync can still hold a change that monitors the scene, and Whisparr would then download it.
+    [Fact]
+    public async Task AnOlderChangeDoesNotMonitorADeletedSceneThatIsNotMonitored()
+    {
+        await using var host = await StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/a/scene.mp4", host.Clock.GetUtcNow()));
+        var row = host.Whisparr.SceneRow("a");
+        row["monitored"] = false;
+        var writes = host.Services.GetRequiredService<UnsettledSceneWrites>();
+        var instance = new WhisparrBinding(new Uri(WhisparrDouble.Address), WhisparrDouble.ApiKey).Instance;
+        var older = new SceneWrite(row["id"]!.GetValue<int>(), "a", SceneSetting.Monitored(true));
+        writes.Begin(instance, older);
+        var held = Assert.Single(await host.FilesAsync(), file => file.VideoId is not null);
+        await ForgetAsync(host, held.VideoId!.Value);
+        File.Delete(held.Path);
+        await ReportAsync(host, "deleted", held.VideoId!.Value);
+
+        await RunAsync(host);
+
+        Assert.False(writes.IsStillAsked(instance, older));
+    }
+
+    // Whisparr puts the download in the folder for links, where the clean-up does not count it as a file.
+    [Fact]
+    public async Task ADownloadBetweenTheDeleteAndTheCleanUpIsImported()
+    {
+        await using var host = await StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/a/scene.mp4", host.Clock.GetUtcNow()));
+        var held = Assert.Single(await host.FilesAsync(), file => file.VideoId is not null);
+        await ForgetAsync(host, held.VideoId!.Value);
+        File.Delete(held.Path);
+        await ReportAsync(host, "deleted", held.VideoId!.Value);
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/.wsync/a/again.mp4", host.Clock.GetUtcNow());
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await RunAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        await worker.PassAsync();
+
+        Assert.Single(await host.FilesAsync(), file => file.VideoId is not null);
     }
 
     // Whisparr's clock can be behind Cove's, so its report can be dated before the delete.

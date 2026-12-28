@@ -313,6 +313,7 @@ internal sealed class SceneMarker(
                 .ConfigureAwait(false)
             : default;
 
+        var begunBefore = target.Unsettled.Begun;
         var held = await rows.ReadAsync(batch.Kind, batch.CoveId, source, target, runCt)
             .ConfigureAwait(false);
 
@@ -353,6 +354,8 @@ internal sealed class SceneMarker(
             // the scene as newly marked.
             if (row.Monitored == monitored)
             {
+                target.Unsettled.Withdraw(
+                    target.Binding.Instance, sceneId, SceneSetting.Monitored(monitored), begunBefore);
                 return SceneRegistration.AlreadyHeld;
             }
 

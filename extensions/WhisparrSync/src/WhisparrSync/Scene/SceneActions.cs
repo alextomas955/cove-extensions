@@ -115,6 +115,7 @@ internal sealed class SceneActions(
 
         if (ground.Row.State == (monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored))
         {
+            ground.Resolved.KeepAs(ground.Row.InstanceId, monitored);
             return Refused(RefusalKind.SceneIsAlreadyInThatState);
         }
 

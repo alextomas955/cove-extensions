@@ -368,6 +368,7 @@ public sealed class WhisparrClientTransportTests
     private static ServiceProvider Shipped(Func<HttpMessageHandler>? network = null)
     {
         var services = new ServiceCollection();
+        services.AddSingleton(TimeProvider.System);
         WhisparrTransport.Register(services);
         if (network is not null)
         {

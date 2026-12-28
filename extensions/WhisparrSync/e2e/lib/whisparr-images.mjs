@@ -5,7 +5,7 @@
  * because a develop tag moves.
  */
 export const WHISPARR_IMAGE =
-  "ghcr.io/whisparr/whisparr@sha256:6bd6969d9ea322b4c6ec9d93effe9208a53d766c5a2e566e03af67f388bc8cd4";
+  "ghcr.io/whisparr/whisparr@sha256:8bc2205a567a3eee23f4f012042b71fa1d93674be315b422de924140b07c683b";
 
 /**
  * The user the image runs the app as. `exec` runs as root by default, and the app cannot write what

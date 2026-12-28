@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -24,6 +25,8 @@ internal sealed record WhisparrTarget(
     internal ChosenQualityProfile? ChosenProfile { get; init; }
 
     internal UnansweredRequests Unanswered { get; } = new();
+
+    internal required UnsettledSceneWrites Unsettled { get; init; }
 
     // How long the presses through this target can still wait for a refresh that Whisparr runs by itself.
     // A run over a selection shares it, so it does not wait for the whole read of a studio.

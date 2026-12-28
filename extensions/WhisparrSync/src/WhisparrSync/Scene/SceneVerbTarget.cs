@@ -48,6 +48,16 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
                 Target, new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored)), ct).ConfigureAwait(false)
             : RefusalKind.InstanceRefused;
 
+    /// <summary>For a scene that already is so. An older change that Whisparr lost is then not sent again.</summary>
+    internal void KeepAs(int? instanceId, bool monitored)
+    {
+        if (instanceId is { } sceneId)
+        {
+            Target.Unsettled.Withdraw(
+                Target.Binding.Instance, sceneId, SceneSetting.Monitored(monitored), Target.Unsettled.Begun);
+        }
+    }
+
     /// <summary>
     /// Unmonitors the scene, then puts it on Whisparr's exclusion list. Answers <see
     /// cref="RefusalKind.SceneIsAlreadyExcluded"/> where both were so already.
@@ -76,9 +86,13 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
                 return unmonitored;
             }
         }
-        else if (listed.ByAPerson)
+        else
         {
-            return RefusalKind.SceneIsAlreadyExcluded;
+            KeepAs(held?.InstanceId, monitored: false);
+            if (listed.ByAPerson)
+            {
+                return RefusalKind.SceneIsAlreadyExcluded;
+            }
         }
 
         var named = string.IsNullOrWhiteSpace(title) ? held?.Title : title;

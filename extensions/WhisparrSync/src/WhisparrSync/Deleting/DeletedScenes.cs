@@ -56,6 +56,7 @@ internal sealed class DeletedScenes(WhisparrTarget target, DeletedFileBehavior b
         var excludes = behavior is DeletedFileBehavior.Exclude;
         if (!excludes && card.State is WhisparrEntityState.Unmonitored)
         {
+            scene.KeepAs(card.InstanceId, monitored: false);
             return true;
         }
 

@@ -18,6 +18,8 @@ internal readonly record struct SceneSetting
 
     internal static SceneSetting QualityProfile(int id) => new(false, id);
 
+    internal bool IsMonitoredFlag => _qualityProfileId is null;
+
     internal bool IsOn(WhisparrHeldCard row)
         => _qualityProfileId is { } id ? row.QualityProfileId == id : row.Monitored == _monitored;
 
@@ -32,6 +34,9 @@ internal readonly record struct SceneSetting
 /// <param name="RemoteId">Its id in the metadata source.</param>
 internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Setting)
 {
+    // The same for every copy of this write.
+    internal Guid Id { get; } = Guid.NewGuid();
+
     internal bool IsSent { get; init; }
 }
 
@@ -74,6 +79,25 @@ internal sealed class SceneWrites(WhisparrTarget target)
     internal static async Task<WrittenScene> SendAsync(
         WhisparrTarget target, SceneWrite write, CancellationToken ct)
     {
+        target.Unsettled.Begin(target.Binding.Instance, write);
+        var written = default(WrittenScene);
+        try
+        {
+            written = await SendNewestAsync(target, write, ct).ConfigureAwait(false);
+            return written;
+        }
+        finally
+        {
+            if (written.Unsettled is null)
+            {
+                target.Unsettled.End(target.Binding.Instance, write);
+            }
+        }
+    }
+
+    private static async Task<WrittenScene> SendNewestAsync(
+        WhisparrTarget target, SceneWrite write, CancellationToken ct)
+    {
         var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
         return CanBeUndone(answered)
             ? new WrittenScene(SceneRegistration.Registered, write with { IsSent = true })
@@ -86,10 +110,18 @@ internal sealed class SceneWrites(WhisparrTarget target)
     /// </summary>
     internal static async Task<Refusal> PressAsync(WhisparrTarget target, SceneWrite write, CancellationToken ct)
     {
-        var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
-        return CanBeUndone(answered)
-            ? await SettlePressAsync(target, write with { IsSent = true }).ConfigureAwait(false)
-            : Refusal.OfWrite(answered);
+        target.Unsettled.Begin(target.Binding.Instance, write);
+        try
+        {
+            var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
+            return CanBeUndone(answered)
+                ? await SettlePressAsync(target, write with { IsSent = true }).ConfigureAwait(false)
+                : Refusal.OfWrite(answered);
+        }
+        finally
+        {
+            target.Unsettled.End(target.Binding.Instance, write);
+        }
     }
 
     // The user can leave the page during the wait, and a change that is lost then stays lost.
@@ -126,8 +158,20 @@ internal sealed class SceneWrites(WhisparrTarget target)
     /// </param>
     // Two videos of the library can be the same scene.
     internal void Hold(SceneWrite write, Action<SceneRegistration> ended)
-        => _held[write.SceneId] = new HeldWrite(
-            write, _held.TryGetValue(write.SceneId, out var same) ? same.Ended + ended : ended);
+    {
+        if (!write.IsSent)
+        {
+            target.Unsettled.Begin(target.Binding.Instance, write);
+        }
+
+        if (_held.TryGetValue(write.SceneId, out var same))
+        {
+            target.Unsettled.End(target.Binding.Instance, same.Write);
+            ended = same.Ended + ended;
+        }
+
+        _held[write.SceneId] = new HeldWrite(write, ended);
+    }
 
     internal Task SettleAsync(CancellationToken ct) => SettleAsync(RunWait, ct);
 
@@ -242,7 +286,14 @@ internal sealed class SceneWrites(WhisparrTarget target)
 
     private async Task SendAgainAsync(SceneWrite write, CancellationToken ct)
     {
-        var sent = await SendAsync(target, write, ct).ConfigureAwait(false);
+        // A newer press or run asked for something else, and that is what the user wants now.
+        if (!target.Unsettled.IsStillAsked(target.Binding.Instance, write))
+        {
+            End(write.SceneId, SceneRegistration.Unanswered);
+            return;
+        }
+
+        var sent = await SendNewestAsync(target, write, ct).ConfigureAwait(false);
 
         // A write that was lost shows that the refresh is over, and Whisparr runs it once.
         if (sent.Unsettled is { } unsettled && !write.IsSent)
@@ -278,6 +329,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
     {
         if (_held.Remove(sceneId, out var held))
         {
+            target.Unsettled.End(target.Binding.Instance, held.Write);
             held.Ended(registration);
         }
     }

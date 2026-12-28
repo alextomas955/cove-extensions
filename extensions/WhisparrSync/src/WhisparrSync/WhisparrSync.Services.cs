@@ -43,6 +43,8 @@ public sealed partial class WhisparrSync
         // Adding
         services.AddScoped<AddDefaultsResolver>();
         services.AddScoped<EntityRoot>();
+        // Singleton: a press and a run are two scopes.
+        services.AddSingleton<UnsettledSceneWrites>();
 
         // Addressing
         services.AddScoped<SampleFilePort>();

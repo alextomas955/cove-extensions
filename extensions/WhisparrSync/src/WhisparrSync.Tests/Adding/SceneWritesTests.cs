@@ -69,6 +69,67 @@ public sealed class SceneWritesTests
         Assert.Empty(host.Whisparr.Exclusions);
     }
 
+    // Another tab, or a press while a job runs. The refresh undoes both changes, and the older one must not
+    // be sent again after the newer one. A press that finds the scene as it asks sends nothing itself.
+    [Theory]
+    [InlineData("tab profile", "tab profile", false)]
+    [InlineData("card monitor", "tab unmonitor", false)]
+    [InlineData("card monitor", "tab unmonitor", true)]
+    [InlineData("card monitor", "tab exclude", true)]
+    [InlineData("card monitor", "card selection unmonitor", true)]
+    [InlineData("card selection monitor", "card unmonitor", false)]
+    [InlineData("card selection monitor", "tab unmonitor", true)]
+    [InlineData("library sync", "tab unmonitor", true)]
+    public async Task TheNewerOfTwoChangesToASceneStands(string older, string newer, bool afterTheRefresh)
+    {
+        var (host, scene) = await StartWhileWhisparrReadsAsync(older, readsBefore: 0);
+        await using var _ = host;
+        var profiles = new[] { "Ultra-HD", "HD-1080p" }
+            .Select(name => host.Whisparr.HoldsQualityProfile(name)["id"]!.GetValue<int>()).ToArray();
+        var olderGoesOn = new TaskCompletionSource();
+        var newerGoesOn = new TaskCompletionSource();
+        using var waiting = new SemaphoreSlim(0);
+        var asked = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "command") && host.Whisparr.Writes.Count > 0)
+            {
+                var goesOn = Interlocked.Increment(ref asked) == 1 ? olderGoesOn : newerGoesOn;
+                waiting.Release();
+                await goesOn.Task.WaitAsync(WhisparrSyncHost.Budget, Ct);
+            }
+        };
+
+        var first = Task.Run(() => PressAsync(host, older, profiles[0]), Ct);
+        Assert.True(await waiting.WaitAsync(WhisparrSyncHost.Budget, Ct));
+        if (afterTheRefresh)
+        {
+            host.Whisparr.FinishRefreshes();
+            newerGoesOn.SetResult();
+            await PressAsync(host, newer, profiles[1]);
+        }
+        else
+        {
+            var second = Task.Run(() => PressAsync(host, newer, profiles[1]), Ct);
+            Assert.True(await waiting.WaitAsync(WhisparrSyncHost.Budget, Ct));
+            host.Whisparr.FinishRefreshes();
+            newerGoesOn.SetResult();
+            Assert.Equal(RefusalKind.None, await second);
+        }
+
+        olderGoesOn.SetResult();
+        await first;
+
+        if (older == "tab profile")
+        {
+            Assert.Equal(profiles[1], scene["qualityProfileId"]!.GetValue<int>());
+        }
+        else
+        {
+            Assert.False(scene["monitored"]!.GetValue<bool>());
+        }
+    }
+
     // Whisparr names the scene that it refreshes just after it loaded it, so the one it names can be the
     // one before. The scene of the press is loaded before the press here, and saved after the last title.
     [Theory]
@@ -185,6 +246,8 @@ public sealed class SceneWritesTests
         host.Whisparr.AddsWhileItReads(scene);
         return (host, scene);
     }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<RefusalKind> PressAsync(WhisparrSyncHost host, string press, int profile)
     {
