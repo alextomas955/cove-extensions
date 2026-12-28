@@ -74,8 +74,7 @@ export function useCardPresses(
       if (answer.searchIsWithWhisparr) dispatch({ type: "searchSent", at: Date.now() });
       const left = sceneThatLeft(scene, press);
       if (left === null) return;
-      // The read that follows can take seconds, and until then the card would offer its old
-      // actions.
+      // Until the read that follows is answered, the card would offer its old actions.
       queryClient.setQueriesData<MissingPageView>(
         { queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }) },
         (page) => page && pageWithout(page, left),

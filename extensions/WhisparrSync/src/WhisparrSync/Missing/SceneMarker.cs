@@ -184,8 +184,7 @@ internal sealed class SceneMarker(
         };
     }
 
-    // The run can wait minutes for the fingerprints of its scenes, and the user can exclude one in
-    // that time.
+    // The user can exclude a scene while the run waits for the fingerprints.
     private static Func<string, CancellationToken, Task<SceneRegistration>> UnlessExcludedSince(
         Func<string, CancellationToken, Task<SceneRegistration>> mark,
         Func<string, bool> changes,

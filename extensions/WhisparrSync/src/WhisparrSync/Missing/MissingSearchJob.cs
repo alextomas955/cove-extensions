@@ -152,7 +152,7 @@ internal sealed class MissingSearchJob(
             batches.Add(batched);
         }
 
-        // Read last: the fingerprints can take minutes, and the user can exclude a scene in that time.
+        // Read last: the user can exclude a scene while the source is asked for the fingerprints.
         var exclusions = await target.Instance.ReduceExclusionsAsync(selected, ct).ConfigureAwait(false);
         if (exclusions.Value is not { } listed)
         {
