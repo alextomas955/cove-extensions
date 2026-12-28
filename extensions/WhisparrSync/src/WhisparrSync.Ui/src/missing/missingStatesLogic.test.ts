@@ -59,6 +59,43 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "providerUnreachable" },
   ],
   [
+    "excluded scenes that were not read",
+    { refusal: "whisparrExcludedScenesNotRead" },
+    { filtersActive: true },
+    { kind: "whisparrExcludedScenesNotRead" },
+  ],
+  [
+    "a first read that failed while Whisparr is down",
+    null,
+    { read: { ...FAILED, hasContent: false }, whisparrIsDown: true },
+    { kind: "whisparrNotReached" },
+  ],
+  [
+    "a list Whisparr did not answer while it is down",
+    { refusal: "whisparrCatalogueNotRead" },
+    { whisparrIsDown: true },
+    { kind: "whisparrNotReached" },
+  ],
+  // The notice above the list says that Whisparr is down.
+  [
+    "an older list on screen while Whisparr is down",
+    { ...WITH_A_CARD, refusal: "whisparrExclusionsNotRead" },
+    { whisparrIsDown: true },
+    null,
+  ],
+  [
+    "an older list on screen after a failed read, while Whisparr is down",
+    WITH_A_CARD,
+    { read: { ...FAILED, hasContent: true }, whisparrIsDown: true },
+    null,
+  ],
+  [
+    "a source that did not answer while Whisparr is down",
+    { refusal: "providerUnreachable" },
+    { whisparrIsDown: true },
+    { kind: "providerUnreachable" },
+  ],
+  [
     "exclusions that were not read, with cards to warn about",
     { ...WITH_A_CARD, refusal: "whisparrExclusionsNotRead" },
     {},
@@ -127,6 +164,7 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     gridAnswer({
       read: { reading: false, failed: false, hasContent: true },
       readRefused: false,
+      whisparrIsDown: false,
       view: page === null ? null : missingPage(page),
       filtersActive: false,
       searchActive: false,

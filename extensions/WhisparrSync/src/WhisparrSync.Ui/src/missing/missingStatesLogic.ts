@@ -26,8 +26,8 @@ export interface GridReasonLook {
   readonly failed: boolean;
   /** Otherwise the sentence stands above a page of cards. */
   readonly replacesTheGrid: boolean;
-  /** Dropping the search and the filters clears the reason. */
-  readonly clearingIsOffered: boolean;
+  /** What the user can drop to clear the reason. */
+  readonly clears: "nothing" | "filters" | "filtersAndSearch";
   /** Adding the entity to Whisparr clears the reason. */
   readonly addIsOffered: boolean;
   /** The list is omitted, because an empty one would read as a factual zero. */
@@ -37,14 +37,14 @@ export interface GridReasonLook {
 const USUAL: GridReasonLook = {
   failed: false,
   replacesTheGrid: true,
-  clearingIsOffered: false,
+  clears: "nothing",
   addIsOffered: false,
   noAnswerIsPossible: false,
 };
 
 const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
-  noScenesMatchTheseFilters: { clearingIsOffered: true },
-  noTitlesMatch: { clearingIsOffered: true },
+  noScenesMatchTheseFilters: { clears: "filtersAndSearch" },
+  noTitlesMatch: { clears: "filtersAndSearch" },
   listNotLoaded: { failed: true },
   // Reading again needs the same permission, so nothing on the tab can answer.
   listNotPermitted: { failed: true, noAnswerIsPossible: true },
@@ -56,12 +56,14 @@ const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   noInstanceConnected: { noAnswerIsPossible: true },
   // Whisparr lists scenes only for an entity it holds, so nothing else here can produce a list.
   entityNotInWhisparr: { addIsOffered: true },
-  whisparrCatalogueNotRead: { failed: true },
+  whisparrNotReached: { failed: true, noAnswerIsPossible: true },
+  whisparrCatalogueNotRead: { failed: true, noAnswerIsPossible: true },
   // Whisparr answers the same list again, so reading again cannot clear it.
   whisparrCatalogueTooLarge: { failed: true, noAnswerIsPossible: true },
   // The catalogue was read and only the exclusions were not, so the cards are still worth showing.
   whisparrExclusionsNotRead: { replacesTheGrid: false },
-  whisparrExcludedScenesNotRead: { failed: true },
+  // Every other list can still be read.
+  whisparrExcludedScenesNotRead: { failed: true, noAnswerIsPossible: true, clears: "filters" },
   readIsStale: { replacesTheGrid: false },
 };
 
@@ -78,6 +80,8 @@ export function reasonSentence(reason: GridReason, names: ListNames): string {
 export interface GridSituation {
   readonly read: AsyncRead;
   readonly readRefused: boolean;
+  /** The setup check could not reach Whisparr, which then explains each failed read. */
+  readonly whisparrIsDown: boolean;
   /** Null before a page answered. */
   readonly view: MissingPageView | null;
   readonly filtersActive: boolean;
@@ -90,15 +94,21 @@ export interface GridSituation {
 
 /** Null also while the first read is in flight. */
 export function gridAnswer(situation: GridSituation): GridAnswer {
-  const { read, view } = situation;
+  const { read, view, whisparrIsDown } = situation;
 
   if (read.failed) {
     if (situation.readRefused) return { kind: "listNotPermitted" };
-    return { kind: read.hasContent ? "readIsStale" : "listNotLoaded" };
+    if (!read.hasContent) return { kind: whisparrIsDown ? "whisparrNotReached" : "listNotLoaded" };
+    if (!whisparrIsDown) return { kind: "readIsStale" };
   }
   if (view === null) return null;
 
   const refused = refusedRead(view);
+  if (whisparrIsDown && saysWhisparrDidNotAnswer(view)) {
+    // With cards on screen, the notice above the list says it.
+    if (view.cards.length > 0) return null;
+    if (refused !== null) return { kind: "whisparrNotReached" };
+  }
   if (refused !== null) return refused;
 
   // Owned and excluded scenes are subtracted before paging, so an empty page in a list that still
@@ -116,6 +126,14 @@ function refusedRead({ refusal, cards }: MissingPageView): GridReason | null {
     default:
       return { kind: refusal };
   }
+}
+
+function saysWhisparrDidNotAnswer({ refusal }: MissingPageView): boolean {
+  return (
+    refusal === "whisparrCatalogueNotRead" ||
+    refusal === "whisparrExclusionsNotRead" ||
+    refusal === "whisparrExcludedScenesNotRead"
+  );
 }
 
 function emptyListReason(view: MissingPageView, situation: GridSituation): GridAnswer {
@@ -157,8 +175,8 @@ function emptyListReason(view: MissingPageView, situation: GridSituation): GridA
 /**
  * `reasonAlone`: there is no list to search, refresh or mark. A refused read after a page landed
  * still holds that page, so the page itself does not show this. `noListYet`: Whisparr does not have
- * the entity, or is still to add its first scenes. `refreshOnly`: any other reason that no read of
- * the list can clear. Cove's list page states a count, and there is none.
+ * the entity, or is still to add its first scenes. `refreshOnly`: any other reason that there is no
+ * list. Cove's list page states a count, and there is none.
  */
 export type MissingLayout = "reasonAlone" | "noListYet" | "refreshOnly" | "list";
 

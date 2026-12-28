@@ -66,8 +66,8 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
   );
   answerSetupReadAgain(SETUP_READY);
   await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
-  expect(screen.getByRole("note").textContent).toBe(
-    "Cove could not reach Whisparr. Check that Whisparr is running.",
+  expect((await screen.findByRole("note")).textContent).toBe(
+    "Cove could not reach Whisparr. Check that Whisparr is running. These are the last values Cove read. Select Refresh to try again.",
   );
   const before = hostCalls.length;
 

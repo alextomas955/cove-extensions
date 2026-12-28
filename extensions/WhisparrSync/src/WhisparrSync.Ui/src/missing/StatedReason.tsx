@@ -40,7 +40,7 @@ export function StatedReason({
   add: OfferedAdd;
   setupReason: string | null;
 }>) {
-  const { failed, replacesTheGrid, clearingIsOffered, addIsOffered } = lookOf(kind);
+  const { failed, replacesTheGrid, clears, addIsOffered } = lookOf(kind);
   if (!replacesTheGrid) {
     return (
       <div className="mb-3">
@@ -71,7 +71,7 @@ export function StatedReason({
         />
       )}
       <div className="flex items-center gap-2">
-        {clearingIsOffered && onClearFilters !== null && (
+        {clears !== "nothing" && onClearFilters !== null && (
           <DisabledControl
             name={MISSING_CLEAR_FILTERS}
             variant="ghost"
@@ -79,7 +79,7 @@ export function StatedReason({
             onClick={onClearFilters}
           />
         )}
-        {clearingIsOffered && onClearSearch !== null && (
+        {clears === "filtersAndSearch" && onClearSearch !== null && (
           <DisabledControl
             name={MISSING_CLEAR_SEARCH}
             variant="ghost"

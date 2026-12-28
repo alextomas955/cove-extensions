@@ -18,6 +18,7 @@ import {
   THE_METADATA_SOURCE,
   THIS_STUDIO_ONLY,
   unmatchedVideosLine,
+  WHISPARR_NOT_REACHED_OLDER_LIST,
 } from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { addFailure } from "./missingEntryLogic";
@@ -71,6 +72,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const { canChange, canOpenSettings } = useAccess();
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
+  const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
 
   const { page } = list;
   const names = {
@@ -94,6 +96,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const answer = gridAnswer({
     read: list.read,
     readRefused: list.readRefused,
+    whisparrIsDown,
     view: page,
     filtersActive,
     searchActive,
@@ -102,6 +105,12 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   });
   const layout = layoutFor(answer);
   const listNotRead = listNotReadSentence(answer, names);
+  const olderList = whisparrIsDown && page !== null && layout === "list";
+  // Where the panel in place of the list says that Whisparr is down, nothing else says it.
+  const notices = [
+    canChange && (olderList || answer?.kind === "whisparrNotReached") ? null : setupReason,
+    olderList ? WHISPARR_NOT_REACHED_OLDER_LIST : null,
+  ].filter((notice) => notice !== null);
   const refreshButton = useRefreshFocus(layout === "list");
 
   const toolbar = (
@@ -184,11 +193,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               />
             )}
             {/* Stated once for the tab. A disabled control carries it off screen. */}
-            {setupReason !== null && (
-              <div className="mb-3">
-                <RefusalNotice reason={setupReason} />
+            {notices.map((notice) => (
+              <div key={notice} className="mb-3">
+                <RefusalNotice reason={notice} />
               </div>
-            )}
+            ))}
             {/* Cove's own panel for a failed list takes no sentence of ours. */}
             {listNotRead !== null && (
               <p role="alert" className="mb-3 text-sm text-secondary">

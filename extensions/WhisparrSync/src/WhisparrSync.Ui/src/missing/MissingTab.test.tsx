@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
@@ -76,6 +76,60 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
     "Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.",
   );
   expect(screen.queryByText("You own every scene a source has for this studio.")).toBeNull();
+});
+
+const WHISPARR_DOWN = setupFailing({ kind: "connection", reason: "unreachable" });
+
+test.each([
+  ["Whisparr did not answer", missingPage({ refusal: "whisparrCatalogueNotRead" })],
+  ["the read itself failed", errorAnswer(500)],
+])("with Whisparr down and no list to show, the tab says so once: %s", async (_, answer) => {
+  tabOver(missingPage(), "allScenes", "/studios/7", WHISPARR_DOWN);
+  onRoute("GET", MISSING, answer);
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Cove could not reach Whisparr. Check that Whisparr is running. Select Refresh to try again.",
+  );
+  expect(screen.queryByRole("note")).toBeNull();
+  expect(listPage()).toBeNull();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
+});
+
+test("with Whisparr down and an older list on screen, one line says so and the actions say why", async () => {
+  tabOver(
+    missingPage({ cards: [CARD], catalogueSize: 1, refusal: "whisparrExclusionsNotRead" }),
+    "allScenes",
+    "/studios/7",
+    WHISPARR_DOWN,
+  );
+
+  const card = await screen.findByRole("article");
+  expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
+    "Cove could not reach Whisparr. Check that Whisparr is running. These are the last values Cove read. Select Refresh to try again.",
+  ]);
+  expect(screen.queryByRole("alert")).toBeNull();
+  const reason = "Cove could not reach Whisparr. Check that Whisparr is running.";
+  expect(within(card).getByRole("button", { name: /^Monitor / }).title).toBe(
+    `Monitor ${CARD.title} in Whisparr. ${reason}`,
+  );
+});
+
+test("excluded scenes that were not read are not shown as none, and Clear filters leads back to the list", async () => {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=status%3Aexcluded&wsmQ=scene");
+  onRoute("GET", MISSING, (call) =>
+    call.query.has("filters")
+      ? missingPage({ refusal: "whisparrExcludedScenesNotRead" })
+      : missingPage({ cards: [CARD], catalogueSize: 1 }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Cove could not read Whisparr's exclusion list, so it cannot show the excluded scenes. Select Refresh to try again.",
+  );
+  expect(screen.queryByText(/in all$/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Clear filters" }));
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
 test("a studio with no ID from the source has a Refresh, and no list to search or count", async () => {

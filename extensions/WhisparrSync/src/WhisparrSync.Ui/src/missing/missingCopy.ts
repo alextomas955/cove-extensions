@@ -1,6 +1,7 @@
 import type { SceneDownload, WhisparrEntityKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
+  COULD_NOT_REACH_WHISPARR,
   counted,
   DOWNLOAD_STAGE,
   groupThousands,
@@ -48,6 +49,9 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 export const MISSING_CLEAR_SEARCH = "Clear search";
 
+/** For a list that was read before Whisparr stopped. */
+export const WHISPARR_NOT_REACHED_OLDER_LIST = `${COULD_NOT_REACH_WHISPARR} These are the last values Cove read. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
+
 export const GRID_SENTENCE = {
   // Only for a check that did succeed.
   nothingMissing: ({ provider, entity }) => `You own every scene ${provider} has for ${entity}.`,
@@ -77,6 +81,7 @@ export const GRID_SENTENCE = {
   noInstanceConnected: () => NO_INSTANCE_CONNECTED,
   entityNotInWhisparr: ({ entity }) =>
     `Whisparr does not have ${entity}. Add it to see which of its scenes you do not have.`,
+  whisparrNotReached: () => `${COULD_NOT_REACH_WHISPARR} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   whisparrCatalogueNotRead: ({ entity }) =>
     `Cove could not read the scenes Whisparr has for ${entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   whisparrCatalogueTooLarge: ({ entity }) =>
