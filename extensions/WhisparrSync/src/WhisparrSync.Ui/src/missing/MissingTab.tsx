@@ -13,7 +13,12 @@ import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
-import { showUnmatchedVideos, THE_METADATA_SOURCE, unmatchedVideosLine } from "./missingCopy";
+import {
+  showUnmatchedVideos,
+  THE_METADATA_SOURCE,
+  THIS_STUDIO_ONLY,
+  unmatchedVideosLine,
+} from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { addFailure } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
@@ -33,7 +38,7 @@ import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";
 import { useMissingPage } from "./useMissingPage";
 import { missingRuns, useMissingRun } from "./useMissingRun";
-import { useMissingUrlState } from "./useMissingUrlState";
+import { useIncludesSubStudios, useMissingUrlState } from "./useMissingUrlState";
 import { useTicks } from "./useTicks";
 
 export function WhisparrStudioMissingTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -46,6 +51,7 @@ export function WhisparrPerformerMissingTab({ entityId }: Readonly<{ entityId: n
 
 function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
+  const includesSubStudios = useIncludesSubStudios();
   const queryClient = useQueryClient();
   const [presses, dispatch] = useReducer(afterEvent, NO_PRESSES, (none) => ({
     ...none,
@@ -139,6 +145,9 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const content = (
     <>
+      {kind === "studio" && includesSubStudios && layout === "list" && (
+        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
+      )}
       {page?.unmatchedVideos != null && layout !== "reasonAlone" && (
         <UnmatchedVideosLine videos={page.unmatchedVideos} provider={names.provider} />
       )}

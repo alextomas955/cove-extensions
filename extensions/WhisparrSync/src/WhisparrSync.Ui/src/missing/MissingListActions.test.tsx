@@ -243,6 +243,18 @@ test.each([
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("Monitor all is offered while at least one listed scene is not monitored", async () => {
+  const { rerender } = mountActions({ catalogueSize: 12, view: { monitoredCount: 11 } });
+  await userEvent.setup().click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+  expect(screen.getByRole("dialog")).toBeDefined();
+
+  rerender(actions({ catalogueSize: 12, view: { monitoredCount: 12 } }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: MISSING_MONITOR_ALL })).toBeNull();
+  expect(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeDefined();
+});
+
 test("Refresh waits while the list is being read, and says so", async () => {
   let refreshed = 0;
   mountActions({

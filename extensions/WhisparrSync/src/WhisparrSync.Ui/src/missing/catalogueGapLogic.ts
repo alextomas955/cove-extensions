@@ -2,9 +2,9 @@
  * Whether Whisparr lists every scene the metadata source has for the entity.
  *
  * Whisparr adds an entity's scenes over the minutes after it is told about the entity, and never
- * adds one on its Import List Exclusions. The two cannot be told apart from the counts, so a count
- * that stops moving is read as Whisparr having finished. Whisparr does not read in the scenes of an
- * entity it does not monitor.
+ * adds one on its Import List Exclusions. The counts alone do not tell the two apart. The server can
+ * name them for an entity with few scenes. For any other, a count that stops moving is read as
+ * Whisparr having finished. Whisparr does not read in the scenes of an entity it does not monitor.
  */
 import type { EntityMonitoringView, MissingPageView } from "../wire";
 import type { ShortList } from "./missingCopy";
@@ -37,7 +37,7 @@ export interface ArrivalWatch {
 
 type CatalogueFigures = Pick<
   MissingPageView,
-  "refusal" | "instanceCatalogueCount" | "providerCatalogueCount"
+  "refusal" | "instanceCatalogueCount" | "providerCatalogueCount" | "onlyExcludedAreUnlisted"
 >;
 
 // Every other refusal answers zero for both figures.
@@ -109,7 +109,7 @@ export function catalogueGap(
 
   const listed = view.instanceCatalogueCount;
   const counted = view.providerCatalogueCount;
-  if (counted !== null && listed >= counted) return null;
+  if ((counted !== null && listed >= counted) || view.onlyExcludedAreUnlisted) return null;
   if (entity.readsCatalogue === false) return { listed, counted, cause: "notAsked" };
   if (watch?.adding === true) return { listed, counted, cause: "adding" };
   if (counted === null || entity.readsCatalogue === null) return null;

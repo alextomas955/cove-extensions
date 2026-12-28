@@ -10,7 +10,12 @@ import {
 } from "./catalogueGapLogic";
 
 function figures(instanceCatalogueCount: number, providerCatalogueCount: number | null) {
-  return { refusal: "none", instanceCatalogueCount, providerCatalogueCount } as const;
+  return {
+    refusal: "none",
+    instanceCatalogueCount,
+    providerCatalogueCount,
+    onlyExcludedAreUnlisted: false,
+  } as const;
 }
 
 const SHORT = figures(340, 1205);
@@ -53,6 +58,14 @@ describe("why Whisparr's list is short of the source's", () => {
     expect(
       catalogueGap({ ...SHORT, refusal: "whisparrExclusionsNotRead" }, NOT_ASKED, null)?.cause,
     ).toBe("notAsked");
+  });
+
+  it("says nothing, and stops rereading, once only excluded scenes are absent", () => {
+    const complete = { ...figures(40, 41), onlyExcludedAreUnlisted: true };
+
+    expect(catalogueGap(complete, ALL_SCENES, null)).toBeNull();
+    expect(catalogueGap(complete, NOT_ASKED, null)).toBeNull();
+    expect(keepsRereading(complete, ALL_SCENES, null)).toBe(false);
   });
 
   it("says nothing where the source answered no figure", () =>

@@ -200,7 +200,34 @@ test("a refused read after a page landed takes away everything drawn from that p
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-// Whisparr lists a studio's own scenes and never its sub-studios'.
+test("says the list covers one studio while the page includes sub-studio content", async () => {
+  const line = "This list covers this studio only. Each sub-studio has its own Missing tab.";
+  tabOver(
+    missingPage({ cards: [CARD], catalogueSize: 1 }),
+    "allScenes",
+    "/studios/7?includeSubStudios=true",
+  );
+  expect(await screen.findByText(line)).toBeDefined();
+
+  // Cove's own router sends this event for the page's toggle.
+  window.history.replaceState({}, "", "/studios/7");
+  act(() => {
+    window.dispatchEvent(new Event("cove-locationchange"));
+  });
+
+  expect(screen.queryByText(line)).toBeNull();
+});
+
+test("says nothing of sub-studios on a performer's tab", async () => {
+  onRoute("GET", "entity/performer/7/missing", missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "entity/performer/7/monitoring", monitoringView({ monitored: true }));
+  window.history.replaceState({}, "", "/performers/7?includeSubStudios=true");
+  render(withQueryClient(<WhisparrPerformerMissingTab entityId={7} />, createSetupQueryClient()));
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  expect(screen.queryByText(/sub-studio/)).toBeNull();
+});
+
 test("says every scene is owned when a studio has nothing missing", async () => {
   tabOver(
     missingPage({

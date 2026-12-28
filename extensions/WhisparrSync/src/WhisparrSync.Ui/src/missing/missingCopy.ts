@@ -92,6 +92,10 @@ export function onlyNewReleasesListed(entity: string): string {
   return `Whisparr monitors only new releases for ${entity}. Older scenes can be absent from this list.`;
 }
 
+/** Whisparr lists a studio's own scenes and never its sub-studios'. */
+export const THIS_STUDIO_ONLY =
+  "This list covers this studio only. Each sub-studio has its own Missing tab.";
+
 export interface ShortList {
   readonly listed: number;
   readonly counted: number;
