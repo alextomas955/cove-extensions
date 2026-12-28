@@ -48,6 +48,10 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
+    # Raised by hand together with the .NET version that Cove targets.
+    ignore:
+      - dependency-name: "dotnet-sdk"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -59,9 +63,12 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 7
-    # Its major version is the Node major, so raise it by hand together with the Volta pin.
     ignore:
+      # Its major version is the Node major, so raise it by hand together with the Volta pin.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint refuses the next major. Remove this when its peer range includes it.
+      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
       react:

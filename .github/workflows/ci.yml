@@ -241,11 +241,12 @@ jobs:
           fi
 
           pull() {
+            local image="$1"
             for delay in 15 60 0; do
-              if docker pull --quiet "$1"; then return 0; fi
+              if docker pull --quiet "$image"; then return 0; fi
               sleep "$delay"
             done
-            echo "::error::Could not pull $1, so the browser tests cannot start."
+            echo "::error::Could not pull $image, so the browser tests cannot start."
             return 1
           }
           pids=()

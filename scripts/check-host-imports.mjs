@@ -68,7 +68,7 @@ for (const root of sourceRoots) {
     const text = readFileSync(file, "utf8");
     for (const [specifierName, names] of hostExports) {
       const pattern = new RegExp(
-        `import\\s+(type\\s+)?\\{([^}]*)\\}\\s*from\\s*["']${specifierName.replaceAll("/", "\\/")}["']`,
+        String.raw`import\s+(type\s+)?\{([^}]*)\}\s*from\s*["']${specifierName}["']`,
         "g",
       );
       for (const m of text.matchAll(pattern)) {
