@@ -107,7 +107,7 @@ async function ownScene({ api, connected, isolatedCove }, name, files = 1) {
       identity: { endpoint: STASHDB_ENDPOINT, remoteId },
     });
     const { path } = await fileOf(api, video.id);
-    // A link is kept for an hour after its file changed.
+    // A link is kept while its file changed recently.
     await changedLongAgo(isolatedCove.container, path);
     videos.push({ id: video.id, path });
   }
@@ -201,8 +201,8 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
     expect(await namesIn(cove, linkFolder(remoteId)), "the link went too early").toHaveLength(1);
 
     await whisparr.startApp();
-    // The reading that found Whisparr stopped is held for a few seconds, and a scan that ends in them
-    // starts no job.
+    // The reading that found Whisparr stopped is held for a time, and a scan that ends in it starts no
+    // job.
     const checked = await api.post(SETUP_CHECK_ROUTE, {});
     expect(checked.json?.ready, `the setup is not ready: ${checked.text.slice(0, 300)}`).toBe(true);
     expect(await stateOf(instance, remoteId)).toEqual({ monitored: true, excluded: [] });

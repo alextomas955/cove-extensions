@@ -10,8 +10,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Deleting;
 
-// The sync that linked and monitored each scene ran before, and the clock stands two hours after
-// every file here was written.
+// The sync that linked and monitored each scene ran before, and the clock stands past the settle
+// window of every file here.
 public sealed class DeletedFilesTests
 {
     private const string Unmonitored = "1 link removed. 1 scene unmonitored because you deleted its file.";
@@ -379,7 +379,7 @@ public sealed class DeletedFilesTests
         Assert.False(IsMonitored(host, "b"));
     }
 
-    // Reading three folders takes three minutes here.
+    // The clock moves on with each folder the job reads.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
