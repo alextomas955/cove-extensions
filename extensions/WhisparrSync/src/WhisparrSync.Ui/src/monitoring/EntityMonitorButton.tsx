@@ -7,17 +7,16 @@ import { useRef, useState } from "react";
 import type { Performer, Studio } from "@cove/host/api/types";
 
 import { useAccess } from "../common/lib/useAccess";
+import { useQualityProfiles } from "../common/lib/useQualityProfiles";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { sourceName } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
 import type { WhisparrEntityKind } from "../wire";
-import {
-  MONITOR_ACTIONS,
-  routeFor,
-  type MonitorActionId,
-  type MonitorActionRoute,
-} from "./monitorActionsLogic";
+import { MONITOR_ACTIONS, routeFor, type MonitorActionId } from "./monitorActionsLogic";
+import { ENTITY_PROFILE_EXPLANATION } from "./monitoringCopy";
 import {
   monitorMenu,
   readFailedMenu,
@@ -26,7 +25,7 @@ import {
 } from "./monitorMenuLogic";
 import { MonitorMenuOverlay } from "./MonitorMenuOverlay";
 import { MonitorNotice } from "./MonitorNotice";
-import { controlNotice } from "./monitorPressLogic";
+import { controlNotice, type MonitorAsk } from "./monitorPressLogic";
 import { controlName, MonitorTrigger } from "./MonitorTrigger";
 import { useMonitoring } from "./useMonitoring";
 
@@ -47,10 +46,10 @@ function EntityMonitorControl({
   const monitoring = useMonitoring(kind, coveId);
   const setup = useSetup().state;
   const { canChange, canOpenSettings } = useAccess();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"menu" | "profiles" | null>(null);
   const [confirming, setConfirming] = useState<{
     id: MonitorActionId;
-    route: MonitorActionRoute;
+    ask: MonitorAsk;
     message: string;
   } | null>(null);
   // The notice the user dismissed. A later sentence, such as the end of the job, shows again.
@@ -67,7 +66,8 @@ function EntityMonitorControl({
     monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
   // A failed read still opens, because a hover title does not reach a touch user.
   let menu: MonitorMenu | null = null;
-  if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
+  if (view !== null)
+    menu = monitorMenu(view, inFlight, setup, canChange, monitoring.newReleasesUnderWay);
   else if (readFailed) menu = readFailedMenu(kind, monitoring.readRefused);
 
   const latest = controlNotice(monitoring.press, {
@@ -78,34 +78,49 @@ function EntityMonitorControl({
   });
   const outcome = latest === null || latest.sentence === dismissedSentence ? null : latest;
 
-  const openMenu = open ? menu : null;
+  const openMenu = open === "menu" ? menu : null;
 
-  const act = (route: MonitorActionRoute, id: MonitorActionId) => {
+  const profileId = view?.qualityProfileId ?? null;
+  const { offered } = useQualityProfiles(
+    profileId !== null &&
+      openMenu?.items.some(({ id, reason }) => id === "qualityProfile" && reason === null) === true,
+  );
+  const profileName = offered?.find(({ id }) => id === profileId)?.name ?? null;
+
+  const act = (ask: MonitorAsk) => {
     setDismissedSentence(null);
-    monitoring.act(route, MONITOR_ACTIONS[id].scope);
+    monitoring.act(ask);
   };
 
   const choose = (item: MonitorMenuItem | null) => {
     if (item === null) {
-      setOpen(false);
+      setOpen(null);
       return;
     }
     const { id, selected } = item;
-    // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
-    if (id === "monitorNewReleases" && selected) return;
-    const route = routeFor(id, monitored);
-    const message = MONITOR_ACTIONS[id].confirmation?.(1, kind) ?? null;
+    const verb = routeFor(id, kind, monitored);
+    if (verb === "quality-profile") {
+      setOpen("profiles");
+      return;
+    }
+    // All scenes is sent again: it monitors the listed scenes that an earlier job left out. So is
+    // new releases of a performer: what Cove remembers can be from an earlier Whisparr.
+    if (id === "monitorNewReleases" && selected && kind === "studio") return;
+    const { scope, confirmation } = MONITOR_ACTIONS[id];
+    const ask = { verb, scope };
+    const source = sourceName(setup.kind === "ready" ? setup.source : null);
+    const message = confirmation?.(1, kind, source) ?? null;
     // The menu closes first: it draws above the dialog's backdrop. A confirmed action then reports
     // beneath the control.
     if (message !== null) {
-      setOpen(false);
-      setConfirming({ id, route, message });
+      setOpen(null);
+      setConfirming({ id, ask, message });
       return;
     }
     // A job's result comes later, so it is stated under the control. Unmonitor leaves the menu open
     // with the rows for its new state.
-    if (id !== "unmonitor") setOpen(false);
-    act(route, id);
+    if (id !== "unmonitor") setOpen(null);
+    act(ask);
   };
 
   return (
@@ -116,14 +131,16 @@ function EntityMonitorControl({
           name={name}
           monitored={monitored}
           waiting={menu === null}
-          open={open}
-          onPress={() => setOpen(!open)}
+          open={open !== null}
+          onPress={() => setOpen(open === null ? "menu" : null)}
         />
 
         {openMenu !== null && (
           <MonitorMenuOverlay
             name={name}
+            kind={kind}
             menu={openMenu}
+            profileName={profileName}
             monitoring={monitoring}
             readFailed={readFailed}
             outcome={outcome}
@@ -133,13 +150,25 @@ function EntityMonitorControl({
           />
         )}
 
+        {open === "profiles" && (
+          <QualityProfilePanel
+            explanation={ENTITY_PROFILE_EXPLANATION}
+            chosenId={profileId}
+            anchor={triggerRef}
+            onChoose={(profile) => {
+              setOpen(null);
+              if (profile !== null) act({ verb: "quality-profile", scope: null, profile });
+            }}
+          />
+        )}
+
         {confirming !== null && (
           <PortaledConfirm
             label={MONITOR_ACTIONS[confirming.id].label}
             message={confirming.message}
-            destructive={MONITOR_ACTIONS[confirming.id].cannotBeUndone}
+            destructive={MONITOR_ACTIONS[confirming.id].cannotBeUndoneFor === kind}
             onConfirm={() => {
-              act(confirming.route, confirming.id);
+              act(confirming.ask);
               setConfirming(null);
               triggerRef.current?.focus();
             }}
@@ -151,7 +180,7 @@ function EntityMonitorControl({
         )}
 
         <MonitorNotice
-          outcome={openMenu === null ? outcome : null}
+          outcome={open === null ? outcome : null}
           trigger={triggerRef}
           onDismiss={setDismissedSentence}
         />

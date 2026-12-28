@@ -97,6 +97,11 @@ export function problemIn(run: EndedRun): "problem" | null {
   }
 }
 
+/** The mark beside the line of a run that is always stated. */
+export function markOf(run: EndedRun): "done" | "info" | "problem" {
+  return problemIn(run) ?? (run.kind === "done" ? "done" : "info");
+}
+
 /**
  * @returns null for a run that changed every item, because the cards show that. No card shows a
  * search, so a search is always answered

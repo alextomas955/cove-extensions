@@ -145,7 +145,7 @@ test("after a search the card follows its download until the scene is imported, 
 
   fireEvent.click(within(card).getByRole("button", { name: /^Search / }));
   await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
-  const download = { stage: "downloading" as const, percent: 45 };
+  const download = { stage: "downloading" as const, percent: 45, reason: null };
   onRoute("GET", MISSING, missingPage({ cards: [{ ...MONITORED, download }], catalogueSize: 1 }));
   await advance(15_000);
   expect(await within(card).findByText("Downloading 45%")).toBeDefined();

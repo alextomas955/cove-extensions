@@ -85,6 +85,35 @@ public sealed class QueueReadingTests
             new SceneDownload(stage, percent),
             QueueProjector.ByScene($$"""{"records":[{{row}}]}""", [31])![31]);
 
+    [Theory]
+    [InlineData(
+        """{"movieId":31,"status":"completed","trackedDownloadStatus":"warning","trackedDownloadState":"importBlocked","statusMessages":[{"title":"One or more movies expected in this release were not imported or missing","messages":[]},{"title":"scene.mkv","messages":["Failed to import movie due to permission issues.","Access to the path '/media/x' is denied."]}],"errorMessage":"not this one"}""",
+        SceneDownloadStage.ImportBlocked,
+        "Failed to import movie due to permission issues. Access to the path '/media/x' is denied.")]
+    [InlineData(
+        """{"movieId":31,"status":"completed","trackedDownloadStatus":"error","trackedDownloadState":"importPending","statusMessages":[{"title":"scene.mkv","messages":["Not enough free space"]}]}""",
+        SceneDownloadStage.ImportFailed,
+        "Not enough free space")]
+    [InlineData(
+        """{"movieId":31,"status":"warning","trackedDownloadStatus":"ok","statusMessages":[],"errorMessage":"The download is stalled with no connections"}""",
+        SceneDownloadStage.Warning,
+        "The download is stalled with no connections")]
+    [InlineData(
+        """{"movieId":31,"status":"failed","trackedDownloadStatus":"ok","errorMessage":"Unpacking failed"}""",
+        SceneDownloadStage.DownloadFailed,
+        "Unpacking failed")]
+    [InlineData(
+        """{"movieId":31,"status":"failed","trackedDownloadStatus":"ok","statusMessages":[{"title":"scene.mkv","messages":[]}],"errorMessage":"  "}""",
+        SceneDownloadStage.DownloadFailed,
+        null)]
+    [InlineData(
+        """{"movieId":31,"status":"queued","trackedDownloadStatus":"ok","errorMessage":"Waiting"}""", SceneDownloadStage.Queued, null)]
+    public void ADownloadThatNeedsAttentionCarriesWhisparrsOwnReason(
+        string row, SceneDownloadStage stage, string? reason)
+        => Assert.Equal(
+            new SceneDownload(stage, null, reason),
+            QueueProjector.ByScene($$"""{"records":[{{row}}]}""", [31])![31]);
+
     // Whisparr's own fallback status names no stage, so nothing is said about the scene.
     [Fact]
     public void ARowWhoseStatusNamesNoStageStatesNothing()

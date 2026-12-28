@@ -53,7 +53,8 @@ public sealed class BulkCallerReachTests
         host.Caller = WhisparrSyncHost.CallerHolding("*");
         var progress = await host.RunJobsAsync();
 
-        Assert.Equal("Nothing was monitored. 1 studio skipped.", progress.Summaries[^1]);
+        Assert.Equal(
+            "Nothing was monitored. 1 studio skipped (no access for your Cove account).", progress.Summaries[^1]);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route.StartsWith("studio", StringComparison.Ordinal));
     }
 

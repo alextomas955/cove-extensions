@@ -12,7 +12,12 @@ function open(
   kind: "studio" | "performer" = "studio",
 ) {
   render(
-    <MissingEntryDialog kind={kind} anchor={document.createElement("button")} onChoose={chosen} />,
+    <MissingEntryDialog
+      kind={kind}
+      source="StashDB"
+      anchor={document.createElement("button")}
+      onChoose={chosen}
+    />,
   );
 }
 
@@ -28,13 +33,14 @@ test("offers a studio its three ways, the one that monitors nothing first", () =
   ]);
 });
 
-test("offers a performer no way for new releases only", () => {
+test("offers a performer the same three ways, and excludes none of its scenes", () => {
   open(() => undefined, "performer");
 
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
     "Add without monitoringWhisparr adds this performer and its scenes, " +
       "and Cove links the files you already have. " +
       "Nothing is monitored or downloaded.",
+    "Monitor new releasesNew scenes can download. This does not monitor older scenes.",
     "Monitor all scenesNew and older scenes can download.",
   ]);
 });
@@ -49,22 +55,26 @@ test("answers the row that monitors nothing straight away", async () => {
   expect(answers).toEqual(["trackOnly"]);
 });
 
-// Cove cannot take the older scenes off Whisparr's exclusion list.
-test("answers the new-releases row only once the confirmation is accepted", async () => {
-  const user = userEvent.setup();
-  const answers: (MissingEntryMode | null)[] = [];
-  open((mode) => answers.push(mode));
+test.each(["studio", "performer"] as const)(
+  "answers a %s's new-releases row only once the confirmation is accepted",
+  async (kind) => {
+    const user = userEvent.setup();
+    const answers: (MissingEntryMode | null)[] = [];
+    open((mode) => answers.push(mode), kind);
 
-  await user.click(screen.getByRole("menuitem", { name: /^Monitor new releases/ }));
+    await user.click(screen.getByRole("menuitem", { name: /^Monitor new releases/ }));
 
-  expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
-  const confirmation = screen.getByRole("dialog", { name: "Monitor new releases" });
-  expect(within(confirmation).getByText(newReleasesConfirmation(1))).toBeTruthy();
+    expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
+    const confirmation = screen.getByRole("dialog", { name: "Monitor new releases" });
+    expect(
+      within(confirmation).getByText(newReleasesConfirmation(1, kind, "StashDB")),
+    ).toBeTruthy();
 
-  await user.click(within(confirmation).getByRole("button", { name: "Monitor new releases" }));
+    await user.click(within(confirmation).getByRole("button", { name: "Monitor new releases" }));
 
-  expect(answers).toEqual(["monitorNewReleases"]);
-});
+    expect(answers).toEqual(["monitorNewReleases"]);
+  },
+);
 
 test.each(["studio", "performer"] as const)(
   "answers a %s's back-catalogue row only once the confirmation is accepted",

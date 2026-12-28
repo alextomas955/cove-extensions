@@ -113,7 +113,8 @@ Whisparr v5 instance.
 The Whisparr API key and the callback secret live in tables this extension owns, never in the
 extension store. Cove's bulk extension-data route returns every stored value whole. The performers
 that were visible in Whisparr also have a table, one row each, because their number grows with the
-library. Everything else stays in the one fixed-size options blob.
+library. So do the performers monitored for new releases only, because Whisparr's own fields read the
+same for both choices. Everything else stays in the one fixed-size options blob.
 
 ## Docs
 

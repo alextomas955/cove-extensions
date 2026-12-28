@@ -39,6 +39,14 @@ public sealed partial class WhisparrSync
             performer.Property(p => p.Entry).HasColumnName("entry");
         });
 
+        modelBuilder.Entity<NewReleasesPerformerEntity>(performer =>
+        {
+            performer.ToTable(NewReleasesPerformerSchema.TableName);
+            performer.HasKey(p => p.ForeignId);
+            performer.Property(p => p.ForeignId).HasColumnName("foreign_id");
+            performer.Property(p => p.EntityId).HasColumnName("entity_id");
+        });
+
         modelBuilder.HasDbFunction(() => StoredPath.Upper(""))
             .HasName("upper").IsBuiltIn().IsNullable(false);
     }
@@ -48,5 +56,6 @@ public sealed partial class WhisparrSync
         Migration(WhisparrCredentialSchema.Migration001Name, WhisparrCredentialSchema.Migration001UpSql);
         Migration(WhisparrSecretSchema.Migration002Name, WhisparrSecretSchema.Migration002UpSql);
         Migration(ListedPerformerSchema.Migration003Name, ListedPerformerSchema.Migration003UpSql);
+        Migration(NewReleasesPerformerSchema.Migration004Name, NewReleasesPerformerSchema.Migration004UpSql);
     }
 }

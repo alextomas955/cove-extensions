@@ -71,6 +71,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<WhisparrTargets>();
         services.AddScoped<HeldEntityReader>();
+        services.AddScoped<NewReleasesPerformerPort>();
+        services.AddScoped<CatalogueReadWait>();
         // Held per scope, a locked metadata source would be asked for again on every request.
         services.AddSingleton<MetadataSourcePort>();
 
@@ -161,6 +163,10 @@ public sealed partial class WhisparrSync
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<MonitoringEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
+        services.AddSingleton<SerialGate<NewReleasesPresses>>();
+        services.AddSingleton<NewReleasesPresses>();
+        services.AddScoped<PerformerNewReleases>();
+        services.AddScoped<MonitorNewReleasesJob>();
         services.AddScoped<BulkVerbs>();
         services.AddScoped<BulkLinking>();
         services.AddScoped<MonitoringBulkJob>();

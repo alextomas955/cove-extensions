@@ -58,6 +58,9 @@ internal sealed class JobQueue(
             string.Equals(job.Type, extension.JobTypePrefix + jobId, StringComparison.Ordinal)
             && statuses.Contains(job.Status));
 
+    internal bool IsOver(string id)
+        => jobs.GetJob(id) is not { Status: JobStatus.Pending or JobStatus.Running };
+
     internal static string Selected(int count, string one, string many)
         => count == 1 ? "1 " + one : string.Create(CultureInfo.InvariantCulture, $"{count} {many}");
 }

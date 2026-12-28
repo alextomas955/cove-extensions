@@ -34,7 +34,7 @@ describe("what each state offers", () => {
 
   it("offers no search for a download that goes on, and one for a download that failed", () => {
     const during = (stage: "downloading" | "importBlocked" | "downloadFailed" | "importFailed") =>
-      sceneControls(view("monitored", { download: { stage, percent: null } }));
+      sceneControls(view("monitored", { download: { stage, percent: null, reason: null } }));
 
     for (const stage of ["downloading", "importBlocked"] as const) {
       expect(during(stage).controls.map((control) => control.verb)).toEqual(["unmonitor"]);
@@ -116,9 +116,26 @@ describe("the notice on a download", () => {
     ["downloadFailed", "The reason is in Whisparr's Activity → Queue."],
     ["warning", "The reason is in Whisparr's Activity → Queue."],
   ] as const)("sends a reader of %s to Whisparr's queue", (stage, sentence) =>
-    expect(downloadNotice({ stage, percent: null })?.body).toContain(sentence),
+    expect(downloadNotice({ stage, percent: null, reason: null })?.body).toContain(sentence),
+  );
+
+  it.each([
+    [
+      "importBlocked",
+      "Whisparr tries again by itself. To finish the import now, open Whisparr's Activity → Queue.",
+    ],
+    ["importFailed", "To see this download, open Whisparr's Activity → Queue."],
+    ["downloadFailed", "To see this download, open Whisparr's Activity → Queue."],
+    ["warning", "To see this download, open Whisparr's Activity → Queue."],
+  ] as const)("states Whisparr's own reason for %s as Whisparr wrote it", (stage, body) =>
+    expect(
+      downloadNotice({ stage, percent: null, reason: "Failed to import movie: '/a/b' is denied" }),
+    ).toMatchObject({
+      quoted: "Whisparr's reason: Failed to import movie: '/a/b' is denied",
+      body,
+    }),
   );
 
   it("is not drawn while the download goes on by itself", () =>
-    expect(downloadNotice({ stage: "downloading", percent: 45 })).toBeNull());
+    expect(downloadNotice({ stage: "downloading", percent: 45, reason: null })).toBeNull());
 });

@@ -33,14 +33,20 @@ public sealed class BulkMonitorJobTests
             ],
             progress.Units);
         Assert.StartsWith(
-            "2 studios monitored, 1 already monitored, 1 skipped. ", progress.Summaries[^1], StringComparison.Ordinal);
+            "2 studios monitored, 1 already monitored, 1 skipped (no StashDB ID). ",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
         Assert.Equal([5], progress.DeclaredUnitCounts);
     }
 
     // A selection that ran and found nothing to do is not a failed one. One that Whisparr did not carry
     // out for any studio is.
     [Theory]
-    [InlineData("unmonitor", "1 studio unmonitored, 1 already unmonitored, 1 skipped, 1 refused by Whisparr.", JobStatus.Completed)]
+    [InlineData(
+        "unmonitor",
+        "1 studio unmonitored, 1 already unmonitored, 1 skipped (not in Whisparr), 1 refused by Whisparr. "
+            + "The reason is in Whisparr's System → Log Files.",
+        JobStatus.Completed)]
     [InlineData(
         "monitor",
         "Nothing was monitored. Whisparr refused the studio. The reason is in Whisparr's System → Log Files.",

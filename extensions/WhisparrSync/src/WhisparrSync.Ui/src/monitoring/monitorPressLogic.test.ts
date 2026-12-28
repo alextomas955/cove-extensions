@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntityMonitoringView, WhisparrEntityKind } from "../wire";
+import type { EntityMonitoringView, RefusalKind, WhisparrEntityKind } from "../wire";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { monitoringView } from "../common/lib/testAnswers";
 import type { MonitorActionRoute } from "./monitorActionsLogic";
@@ -18,7 +18,7 @@ function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlN
 }
 
 function noticeAfter(
-  verb: MonitorActionRoute,
+  verb: Exclude<MonitorActionRoute, "quality-profile">,
   answer: MonitorActionAnswer,
   about: { run?: Run; kind?: WhisparrEntityKind } = {},
 ) {
@@ -178,11 +178,83 @@ describe("what the control says about a change that started a run", () => {
   );
 });
 
+// The answer names the state before the job, which here is monitored for all scenes.
+describe("what the control says about the job that monitors a performer's new releases", () => {
+  const press = {
+    kind: "answered",
+    sent: { verb: "monitor", scope: "futureScenes", alreadyShown: false },
+    answer: { refusal: { kind: "none" }, monitored: true, scope: "allScenes", jobId: "job-1" },
+  } as const;
+
+  it.each([
+    [
+      { kind: "underWay", queued: false } as const,
+      "busy",
+      "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.",
+    ],
+    [
+      { kind: "nothingToDo", line: "Monitored: new releases." } as const,
+      "done",
+      "Monitored: new releases.",
+    ],
+    [
+      {
+        kind: "stopped",
+        cancelled: false,
+        line: "Monitor new releases did not finish. Why.",
+      } as const,
+      "problem",
+      "Monitor new releases did not finish. Why.",
+    ],
+  ])("states %o as the job's own line", (run, mark, sentence) =>
+    expect(noticeOf(press, { kind: "performer", run })).toEqual({ mark, sentence }),
+  );
+});
+
+describe("what the control says about a change of the quality profile", () => {
+  const sent = {
+    verb: "quality-profile",
+    scope: null,
+    profile: { id: 5, name: "Ultra-HD" },
+    alreadyShown: false,
+  } as const;
+
+  it.each<[RefusalKind, "done" | "problem", string]>([
+    ["none", "done", "Quality profile: Ultra-HD. Used for scenes Whisparr adds from now on."],
+    [
+      "chosenQualityProfileGone",
+      "problem",
+      "Nothing was changed. Ultra-HD is no longer in Whisparr. Choose another quality profile.",
+    ],
+    [
+      "instanceRefused",
+      "problem",
+      "Nothing was changed. Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+    ],
+    ["instanceHoldsNoSuchEntity", "problem", "This is no longer in Whisparr. Reload the page."],
+  ])("after an answer of %s", (kind, mark, sentence) =>
+    expect(noticeOf({ kind: "answered", sent, answer: { refusal: { kind } } })).toEqual({
+      mark,
+      sentence,
+    }),
+  );
+
+  it("is a failure after no answer, unless the read shows the profile", () => {
+    const press = { kind: "unanswered", sent, notTaken: false } as const;
+
+    expect(noticeOf(press, { view: monitoringView({ qualityProfileId: 5 }) })).toBeNull();
+    expect(noticeOf(press, { view: monitoringView({ qualityProfileId: 4 }) })).toEqual({
+      mark: "problem",
+      sentence: "Cove could not finish the change. Try again.",
+    });
+  });
+});
+
 describe("what the control says about a change that started no run", () =>
   it.each([
     ["studio", "monitor", { monitored: true, scope: "futureScenes" }, "Monitored: new releases."],
     ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
-    ["performer", "monitor", { monitored: true, scope: null }, "Monitored: all scenes."],
+    ["performer", "monitor", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
     [
       "studio",
       "unmonitor",

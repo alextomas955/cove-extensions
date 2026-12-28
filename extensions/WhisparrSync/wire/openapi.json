@@ -1176,6 +1176,91 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/quality-profile": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncSetEntityQualityProfile",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "coveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityProfileChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityProfileChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/link-files": {
       "post": {
         "tags": [
@@ -2868,6 +2953,83 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/scene/{coveId}/quality-profile": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncSetSceneQualityProfile",
+        "parameters": [
+          {
+            "name": "coveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityProfileChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityProfileChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/scene/{coveId}/link-file": {
       "post": {
         "tags": [
@@ -3642,7 +3804,8 @@
           "source",
           "whisparrUrl",
           "readsCatalogue",
-          "jobId"
+          "jobId",
+          "qualityProfileId"
         ],
         "type": "object",
         "properties": {
@@ -3698,6 +3861,13 @@
               "null",
               "string"
             ]
+          },
+          "qualityProfileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -4516,7 +4686,8 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal"
+          "refusal",
+          "jobId"
         ],
         "type": "object",
         "properties": {
@@ -4525,6 +4696,12 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4636,6 +4813,29 @@
           "inEveryScene"
         ]
       },
+      "QualityProfileChangeRequest": {
+        "required": [
+          "qualityProfileId"
+        ],
+        "type": "object",
+        "properties": {
+          "qualityProfileId": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "QualityProfileChangeResult": {
+        "required": [
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "refusal": {
+            "$ref": "#/components/schemas/Refusal"
+          }
+        }
+      },
       "QualityProfileChoice": {
         "required": [
           "id",
@@ -4649,6 +4849,29 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "QualityProfileOffer": {
+        "required": [
+          "id",
+          "name",
+          "cutoffName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cutoffName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4672,7 +4895,7 @@
               "array"
             ],
             "items": {
-              "$ref": "#/components/schemas/QualityProfileChoice"
+              "$ref": "#/components/schemas/QualityProfileOffer"
             }
           },
           "defaultQualityProfileId": {
@@ -4727,6 +4950,9 @@
           "metadataSourceNotRead",
           "instanceHoldsNoSuchEntity",
           "instanceDidNotReportTheChange",
+          "scenesNotAllListed",
+          "sourceScenesNotRead",
+          "monitoringChangedSince",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",
@@ -4905,7 +5131,9 @@
           "profileReadDidNotComplete",
           "source",
           "coveFileNotInWhisparr",
+          "qualityProfileId",
           "download",
+          "lastDownloadFailure",
           "whisparrUrl"
         ],
         "type": "object",
@@ -4950,6 +5178,13 @@
           "coveFileNotInWhisparr": {
             "type": "boolean"
           },
+          "qualityProfileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
           "download": {
             "oneOf": [
               {
@@ -4957,6 +5192,16 @@
               },
               {
                 "$ref": "#/components/schemas/SceneDownload"
+              }
+            ]
+          },
+          "lastDownloadFailure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDownloadFailure"
               }
             ]
           },
@@ -4971,7 +5216,8 @@
       "SceneDownload": {
         "required": [
           "stage",
-          "percent"
+          "percent",
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -4984,6 +5230,28 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SceneDownloadFailure": {
+        "required": [
+          "at",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -5099,7 +5367,8 @@
           "items",
           "renaming",
           "maxSelected",
-          "maxSearched"
+          "maxSearched",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -5126,6 +5395,16 @@
           "maxSearched": {
             "type": "integer",
             "format": "int32"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
+              }
+            ]
           }
         }
       },
@@ -5322,7 +5601,8 @@
       "WhisparrActivityView": {
         "required": [
           "queueCount",
-          "lastImportAtUtc"
+          "lastImportAtUtc",
+          "pages"
         ],
         "type": "object",
         "properties": {
@@ -5339,6 +5619,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "pages": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WhisparrPageLinks"
+              }
+            ]
           }
         }
       },
@@ -5401,6 +5691,25 @@
             "items": {
               "$ref": "#/components/schemas/WhisparrHealthMessage"
             }
+          }
+        }
+      },
+      "WhisparrPageLinks": {
+        "required": [
+          "queue",
+          "wanted",
+          "calendar"
+        ],
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string"
+          },
+          "wanted": {
+            "type": "string"
+          },
+          "calendar": {
+            "type": "string"
           }
         }
       },

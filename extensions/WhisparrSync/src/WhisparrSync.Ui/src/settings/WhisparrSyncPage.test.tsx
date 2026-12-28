@@ -971,8 +971,8 @@ test("Whisparr's own messages in the status card link to its status page", async
 
 const TWO_PROFILES = qualityProfiles({
   qualityProfiles: [
-    { id: 1, name: "Any" },
-    { id: 4, name: "HD-1080p" },
+    { id: 1, name: "Any", cutoffName: null },
+    { id: 4, name: "HD-1080p", cutoffName: "WEBDL-1080p" },
   ],
 });
 
@@ -1015,7 +1015,10 @@ test("a profile the server did not take leaves the form, and the page reads the 
   onRoute(
     "GET",
     "adding/quality-profiles",
-    qualityProfiles({ address: moved.address, qualityProfiles: [{ id: 1, name: "Everything" }] }),
+    qualityProfiles({
+      address: moved.address,
+      qualityProfiles: [{ id: 1, name: "Everything", cutoffName: null }],
+    }),
   );
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 

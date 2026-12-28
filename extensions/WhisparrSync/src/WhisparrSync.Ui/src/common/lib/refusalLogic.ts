@@ -57,6 +57,10 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   sceneIsAlreadyInThatState: null,
   // Only the card of the Missing tab is answered this, and it names the video.
   libraryMayHaveScene: null,
+  // Only a job ends with these, and its own line says why.
+  scenesNotAllListed: null,
+  sourceScenesNotRead: null,
+  monitoringChangedSince: null,
 };
 
 /**

@@ -66,7 +66,7 @@ test("the row is absent until a reader asks for the status", async () => {
 
   await waitFor(() => expect(hostCalls).toHaveLength(1));
   expect(idsIn(hostCalls[0])).toEqual([99]);
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(announced()).toBe("");
   expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
   release();
 });

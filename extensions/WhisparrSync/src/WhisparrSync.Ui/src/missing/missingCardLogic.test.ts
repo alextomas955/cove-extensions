@@ -158,6 +158,9 @@ describe("what is stated beneath the action row", () => {
         "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
       mark: "problem",
     },
+    scenesNotAllListed: null,
+    sourceScenesNotRead: null,
+    monitoringChangedSince: null,
   };
 
   // Both names hold a pattern that a replacement string would treat as special.

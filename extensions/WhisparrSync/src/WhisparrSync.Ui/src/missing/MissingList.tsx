@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
-import type { CatalogueGap } from "./catalogueGapLogic";
+import { excludesOlderScenes, type CatalogueGap } from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
   catalogueStoppedShort,
@@ -155,7 +155,7 @@ function lineAboveCards(
   gap: CatalogueGap | null,
 ): string | null {
   if (page === null || page.cards.length === 0) return null;
-  if (entity?.scope === "futureScenes") return onlyNewReleasesListed(entityName);
+  if (excludesOlderScenes(entity)) return onlyNewReleasesListed(entityName);
   switch (gap?.cause) {
     case "canStillGrow":
       return catalogueCanStillGrow(gap, entityName);

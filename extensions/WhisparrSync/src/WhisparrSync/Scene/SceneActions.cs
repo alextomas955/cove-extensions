@@ -122,6 +122,33 @@ internal sealed class SceneActions(
             .SetMonitoredAsync(ground.Row.InstanceId, monitored, ct).ConfigureAwait(false));
     }
 
+    /// <summary>Whisparr judges the next release it finds for the scene by the profile.</summary>
+    internal async Task<Refusal> ChangeQualityProfileAsync(
+        int coveId, int qualityProfileId, WhisparrTarget? connected, CancellationToken ct)
+    {
+        var (ground, refusal) = await scenes.GroundAsync(coveId, connected, ct).ConfigureAwait(false);
+        if (ground is null)
+        {
+            return refusal;
+        }
+
+        if (ground.Row.InstanceId is not { } sceneId)
+        {
+            return RefusalKind.WhisparrHasNoEntryForScene;
+        }
+
+        var target = ground.Resolved.Target;
+        if (await QualityProfileOffered.RefusalOfAsync(qualityProfileId, target, ct).ConfigureAwait(false)
+            is var notOffered and not RefusalKind.None)
+        {
+            return notOffered;
+        }
+
+        return Refusal.OfWrite(target.Counted(
+            await target.Instance.SetSceneQualityProfileAsync(sceneId, qualityProfileId, ct)
+                .ConfigureAwait(false)));
+    }
+
     private async Task<SceneActionResult> ExcludeAsync(
         int coveId,
         WhisparrTarget? connected,

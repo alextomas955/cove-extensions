@@ -1,8 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 import { expect } from "vitest";
 
+import type { LibraryCardKind } from "../../wire";
+import { useSelectionResult } from "./selectionResultStore";
 import { callsTo } from "./testHost";
 
 const RUN_BUDGET = { timeout: 3000 };
@@ -44,9 +46,13 @@ export function statedBox(): (string | null)[] {
   ];
 }
 
-export async function resultOverSelection(count: number): Promise<(string | null)[]> {
-  await screen.findByRole("menu", { name: `Whisparr, ${String(count)} selected` }, RUN_BUDGET);
-  return statedBox();
+/** What the row of a list page states once the run has ended. */
+export async function resultOverSelection(kind: LibraryCardKind): Promise<string[]> {
+  const { result } = renderHook(() => useSelectionResult(kind));
+  return waitFor(() => {
+    if (result.current === null) throw new Error("no result is stated");
+    return [result.current.title, result.current.run.line];
+  }, RUN_BUDGET);
 }
 
 /**

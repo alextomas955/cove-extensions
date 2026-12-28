@@ -140,8 +140,9 @@ Replace `media` with your group. Whisparr imports the download the next time it 
 ### Whisparr does not replace a file with a better one
 
 The scene's quality profile does not allow upgrades, or the file already has the quality shown as
-**Upgrades until** on the video's **Whisparr** tab. Change the profile in Whisparr, under **Settings →
-Profiles**.
+**Upgrades until** on the video's **Whisparr** tab. [Choose another
+profile](./how-to/control-scenes#change-the-quality-profile-of-a-scene) for the scene, or change the
+profile itself in Whisparr, under **Settings → Profiles**.
 
 ### Older scenes of a studio do not appear
 
@@ -154,6 +155,33 @@ there when you change to **Monitor all scenes**. To get them:
    scenes.
 4. In Whisparr, open the studio and select **Refresh & Scan**.
 5. Back on the **Missing** tab, select **Refresh**.
+
+### New releases of a performer are not monitored
+
+**Monitor new releases** on a performer is a job. It takes effect only after Whisparr lists every older
+scene. When the job ends with _Monitor new releases did not finish._, the rest of the message gives the
+reason:
+
+- **Whisparr did not list all scenes of this performer.** Whisparr can get a scene later than StashDB or
+  ThePornDB. Select **Monitor new releases** again later.
+- **Cove could not read the scenes of this performer from the metadata source.** Check the source in
+  **Settings → Data Sources & Data → Metadata Servers**, then select **Monitor new releases** again.
+
+The performer keeps the monitoring it had. If all scenes were monitored, older scenes can still download.
+If Cove was closed or restarted during the job, there is no message. Select **Monitor new releases** again.
+
+If the message says that _StashDB lists no scenes for this performer_, the performer's ID in Cove can be
+wrong. Compare it with the performer's page on StashDB or ThePornDB.
+
+### A performer shows new releases, but older scenes download
+
+Older scenes that Whisparr already monitored can still download. To stop them, open the **Missing** tab,
+select **Unmonitor all listed**, then confirm.
+
+The menu can also be wrong. Whisparr does not say whether a performer is monitored for new releases or for
+all scenes, so Cove remembers what you selected in Cove. If you set up Whisparr again, or change the
+performer in Whisparr itself, the menu can show **Monitor new releases** while Whisparr monitors all scenes.
+Select the row you want again in Cove.
 
 ### Unmonitor did not stop a download
 
@@ -434,7 +462,7 @@ Whisparr, check that Whisparr is running.
 | **Whisparr did not change 2 scenes whose files you deleted. …** or **Whisparr did not change 2 more. …**                                                     | Check that Whisparr is running, then run a [library sync](./settings#library-sync). If the message stays, look for the reason in Whisparr, under **System → Log Files**.                                                                                                                                               |
 | **Some files were not imported: Whisparr gave no quality for them.**                                                                                         | Check that Whisparr is running and can open the files. For a `.webm` file, Whisparr also needs **Analyze video files** on, in **Settings → Media Management**.                                                                                                                                                         |
 | **Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.**                                                        | Whisparr downloaded a file into a `.wsync` folder, and Cove could not put it in your library. Cove never deletes it. Copy it into a library path yourself, then scan the library.                                                                                                                                      |
-| **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. For a studio, select **Monitor all scenes** again. For a performer, select **Monitor all listed** on its **Missing** tab.                                                                                                    |
+| **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. Then select **Monitor all scenes** again.                                                                                                                                                                                    |
 | **Some scene lists could not be read.**                                                                                                                      | Select the same row again.                                                                                                                                                                                                                                                                                             |
 | **Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next scan tries their files again.**                          | Do nothing. If the message comes back after three scans, select **Link my file** on the scene that Cove's log names, and **Link my files** on the studios of your new files.                                                                                                                                           |
 
@@ -457,9 +485,9 @@ Whisparr, then run this again._
 Start Whisparr, then run the job again. Nothing is added twice. A scene counted as _not confirmed by
 Whisparr_ got no answer, so Whisparr can have it already.
 
-If you started the job with **Monitor all scenes** on a studio, select that row again. If you started it
-with **Monitor** on a performer, select **Monitor all listed** on its **Missing** tab. If you started it
-with **Monitor new releases**, select **Link my files**.
+If you started the job with **Monitor all scenes**, select that row again. If you started it with
+**Monitor new releases**, select **Link my files**. If the menu of a performer does
+not show **Monitor new releases** as selected, select that row again instead.
 
 ### Whisparr accepted a search that Cove could not confirm
 
@@ -469,16 +497,20 @@ download. If there is nothing, select **Search** again.
 
 ## The Whisparr icon, the Whisparr tab and library cards
 
-| Message                                                                     | What to do                                                                                                                                            |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nothing was monitored. \<number\> scenes skipped.**                       | Whisparr does not have these scenes, or they have no ID. Select **Add** first, then **Monitor**. If they are skipped again, [add the ID](#add-an-id). |
-| **Unable to import automatically**                                          | The download finished, and Whisparr cannot import it by itself. Read the reason in Whisparr, under **Activity → Queue**, and import the file there.   |
-| **Import failed**, **Download failed** or **Download warning**              | Read the reason in Whisparr, under **Activity → Queue**.                                                                                              |
-| **Pending**                                                                 | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.   |
-| **Whisparr does not have your file**                                        | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                          |
-| **Cove could not read this again. …**                                       | The page shows older values. Select **Try again**.                                                                                                    |
-| **Whisparr accepted the change but does not show it yet. Reload the page.** | After the reload, select **Link my files**, or **Monitor all scenes** again if you chose that.                                                        |
-| **Unknown** on a card                                                       | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                              |
+_Whisparr's reason_ is Whisparr's own text, which can hold a folder path. Cove shows it only to an
+account with the permission `files.read`. Without that permission, _The last download failed_ is not shown.
+
+| Message                                                                     | What to do                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nothing was monitored. \<number\> scenes skipped (…).**                   | The reason is in the parentheses. For _not in Whisparr_, select **Add** first, then **Monitor**. For _no StashDB ID_, [add the ID](#add-an-id). For _excluded_, select **Remove exclusion** first.             |
+| **Unable to import automatically**                                          | The download finished, and Whisparr could not import it. Read _Whisparr's reason_ and correct the cause. Whisparr then tries again by itself. To finish the import now, open **Activity → Queue** in Whisparr. |
+| **Import failed**, **Download failed** or **Download warning**              | Read _Whisparr's reason_. If there is none, look in Whisparr, under **Activity → Queue**.                                                                                                                      |
+| **The last download failed**                                                | Read _Whisparr's reason_. To look for another release, select **Search**. The message goes when a later download is imported.                                                                                  |
+| **Pending**                                                                 | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.                                                            |
+| **Whisparr does not have your file**                                        | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                                                                                   |
+| **Cove could not read this again. …**                                       | The page shows older values. Select **Try again**.                                                                                                                                                             |
+| **Whisparr accepted the change but does not show it yet. Reload the page.** | After the reload, select **Link my files**, or **Monitor all scenes** again if you chose that.                                                                                                                 |
+| **Unknown** on a card                                                       | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                                                                                       |
 
 A **Whisparr** tab with no **Search** button is normal when the scene is in the download queue, is not in
 Whisparr yet, or is excluded.

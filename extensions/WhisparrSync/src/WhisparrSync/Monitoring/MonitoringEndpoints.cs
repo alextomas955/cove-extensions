@@ -20,6 +20,7 @@ internal sealed class MonitoringEndpoints(
     WhisparrTargets targets,
     EntityMonitoring monitoring,
     HeldEntityReader entities,
+    NewReleasesPresses newReleases,
     EntityJobs jobs,
     IExtensionServiceScopeFactory scopes)
 {
@@ -86,7 +87,8 @@ internal sealed class MonitoringEndpoints(
 
     // The identity comes first, so a refusal costs no request. The entity comes before the add
     // defaults, because one Whisparr holds keeps its own. The linking job is enqueued, because
-    // awaiting it would make the click as long as the entity.
+    // awaiting it would make the click as long as the entity. A performer's new releases are a job
+    // from the start, and the answer is the state it has until then.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest>>
         MonitorAsync(EntityRoute route, MonitorEntityRequest request, CancellationToken ct)
     {
@@ -104,12 +106,30 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.NotConfigured));
         }
 
+        var scope = request.Scope ?? MonitorScope.FutureScenes;
+        if (EntityMonitoring.ListsOlderScenesFirst(entityKind, scope))
+        {
+            var before = await monitoring.ReadAsync(entityKind, coveId, target, ct).ConfigureAwait(false);
+            return TypedResults.Ok(before.Refusal.Kind is RefusalKind.None
+                ? before with
+                {
+                    JobId = await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct)
+                        .ConfigureAwait(false),
+                }
+                : before);
+        }
+
         var entity = new MonitoredEntity(entityKind, coveId);
-        var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
-            entity,
-            target,
-            request.Scope ?? MonitorScope.FutureScenes,
-            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
+        var (view, listedScenesUnmarked, _) = await newReleases.ChooseOtherwiseAsync(
+            entityKind,
+            coveId,
+            choiceCt => monitoring.MonitorAsync(
+                entity,
+                target,
+                scope,
+                addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
+                choiceCt),
+            resolution => resolution.View.Refusal.Kind,
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in EntityMonitoring, which a selection reaches too: a selection of
@@ -143,8 +163,12 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.NotConfigured));
         }
 
-        var unmonitored = await monitoring.UnmonitorAsync(entityKind, coveId, target, ct)
-            .ConfigureAwait(false);
+        var unmonitored = await newReleases.ChooseOtherwiseAsync(
+            entityKind,
+            coveId,
+            choiceCt => monitoring.UnmonitorAsync(entityKind, coveId, target, choiceCt),
+            resolution => resolution.View.Refusal.Kind,
+            ct).ConfigureAwait(false);
         return TypedResults.Ok(unmonitored.View);
     }
 
@@ -184,7 +208,8 @@ internal sealed class MonitoringEndpoints(
             : EntityMonitoringView.Refused(entityKind, Refusal.OfWrite(searched)));
     }
 
-    // A performer has no scope, so a scope named for one is a bad request.
+    // For a studio alone. A performer changes its scope with the monitor route, because it takes
+    // more than a date.
     //
     // The flag stays as Whisparr reports it, because widening a scope does not monitor the entity.
     //
@@ -198,7 +223,7 @@ internal sealed class MonitoringEndpoints(
         ArgumentNullException.ThrowIfNull(request);
 
         if (!RouteInput.TryReadEntity(route, out var entityKind)
-            || !EntityMonitoring.ExpressesAScope(entityKind)
+            || entityKind is not WhisparrEntityKind.Studio
             || request.Scope is not { } scope)
         {
             return TypedResults.BadRequest();
@@ -225,11 +250,11 @@ internal sealed class MonitoringEndpoints(
 
         return TypedResults.Ok(view);
 
-        async Task<EntityMonitoringView> Scoping(
-            int entityId, bool monitored, CancellationToken changeCt)
+        async Task<EntityMonitoringView> Scoping(HeldEntity held, CancellationToken changeCt)
         {
+            var monitored = held.State.Monitored;
             var applied = target.Counted(
-                await target.Instance.SetStudioScopeAsync(entityId, scope, changeCt).ConfigureAwait(false));
+                await target.Instance.SetStudioScopeAsync(held.EntityId, scope, changeCt).ConfigureAwait(false));
 
             // The scope just applied, not one read back. An entity that is not monitored has no
             // scope in force.

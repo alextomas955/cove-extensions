@@ -8,20 +8,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_CONFIGURE_PERMISSION } from "../common/ui/copy";
+import { CHANGE_NEEDS_CONFIGURE_PERMISSION, sourceName } from "../common/ui/copy";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
 import {
   showUnmatchedVideos,
-  THE_METADATA_SOURCE,
   THIS_STUDIO_ONLY,
   unmatchedVideosLine,
   WHISPARR_NOT_REACHED_OLDER_LIST,
 } from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { addFailure } from "./missingEntryLogic";
+import { addFailure, newReleasesOutcome } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
 import { MissingList } from "./MissingList";
 import { MissingListActions } from "./MissingListActions";
@@ -77,7 +77,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const { page } = list;
   const names = {
-    provider: page?.providerName ?? THE_METADATA_SOURCE,
+    provider: page?.providerName ?? sourceName(null),
     kind,
     entity: `this ${kind}`,
   };
@@ -91,6 +91,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     names,
     refusalIsStated: setupReason !== null,
   });
+
+  const newReleases = newReleasesOutcome(entryAdd.run);
 
   const gap = page === null ? null : catalogueGap(page, list.entity, presses.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
@@ -183,6 +185,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   return (
     <CoveLinksContext value={canOpenSettings}>
       <div>
+        <OutcomeLine
+          outcome={newReleases}
+          size="sm"
+          className={newReleases === null ? undefined : "mb-3"}
+        />
         {layout !== "reasonAlone" && (
           <>
             {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
@@ -237,6 +244,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         {choosingAt !== null && (
           <MissingEntryDialog
             kind={kind}
+            source={names.provider}
             anchor={choosingAt}
             onChoose={(mode) => {
               setChoosingAt(null);

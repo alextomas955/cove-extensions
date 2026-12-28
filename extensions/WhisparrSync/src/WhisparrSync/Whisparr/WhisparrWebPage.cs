@@ -14,20 +14,21 @@ internal static class WhisparrWebPage
         => WhisparrBinding.TryReadAddress(webAddress, out var web) ? web : binding.BaseAddress;
 
     internal static string Scene(Uri address, string foreignId)
-        => On(address, "movie", foreignId);
+        => On(address, "movie/" + Uri.EscapeDataString(foreignId));
 
     internal static string Entity(Uri address, WhisparrEntityKind kind, string foreignId)
         => On(
             address,
             kind switch
             {
-                WhisparrEntityKind.Studio => "studio",
-                WhisparrEntityKind.Performer => "performer",
+                WhisparrEntityKind.Studio => "studio/",
+                WhisparrEntityKind.Performer => "performer/",
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(kind), kind, "Whisparr has no page for an entity of this kind."),
-            },
-            foreignId);
+            } + Uri.EscapeDataString(foreignId));
 
-    private static string On(Uri address, string route, string id)
-        => $"{address.AbsoluteUri.TrimEnd('/')}/{route}/{Uri.EscapeDataString(id)}";
+    internal static WhisparrPageLinks LinksOn(Uri address)
+        => new(On(address, "activity/queue"), On(address, "wanted/missing"), On(address, "calendar"));
+
+    private static string On(Uri address, string page) => $"{address.AbsoluteUri.TrimEnd('/')}/{page}";
 }

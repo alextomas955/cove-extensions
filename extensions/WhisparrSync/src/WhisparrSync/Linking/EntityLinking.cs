@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 
@@ -15,11 +14,8 @@ internal sealed class EntityLinking(
     HeldEntityReader entities,
     PerformerLister performers,
     SceneHandOver scenes,
-    TimeProvider clock)
+    CatalogueReadWait catalogueRead)
 {
-    // How often Whisparr's command list is read while Whisparr reads an entity's catalogue.
-    private static readonly TimeSpan CatalogueReadPoll = TimeSpan.FromSeconds(5);
-
     internal Task<LinkRun> RunAsync(
         LinkTarget? target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
         => aiming.RunAsync(target, pass => LinkAsync(pass, entity, progress, ct), ct);
@@ -72,16 +68,7 @@ internal sealed class EntityLinking(
             return;
         }
 
-        while ((await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
-                   .ConfigureAwait(false)).Value.GetValueOrDefault())
-        {
-            progress.Report(0d, WaitingForCatalogueSentence(entity.Kind));
-            await Task.Delay(CatalogueReadPoll, clock, ct).ConfigureAwait(false);
-        }
+        await catalogueRead.EndedAsync(entity.Kind, held.EntityId, target, unreadInARow: 1, progress, ct)
+            .ConfigureAwait(false);
     }
-
-    private static string WaitingForCatalogueSentence(WhisparrEntityKind kind)
-        => kind == WhisparrEntityKind.Performer
-            ? "Waiting for Whisparr to finish reading this performer's scene list."
-            : "Waiting for Whisparr to finish reading this studio's scene list.";
 }

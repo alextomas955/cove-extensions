@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using Cove.Core.Auth;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -12,6 +14,7 @@ internal sealed class MissingPagePlanner(
     ProviderCatalogueSource catalogues,
     LibrarySceneIdentityPort library,
     InstanceCatalogueCache cache,
+    ICurrentPrincipalAccessor principal,
     TimeProvider clock)
 {
     // Each cover is one request, and ThePornDB takes few in a short time. More than this many would
@@ -74,7 +77,9 @@ internal sealed class MissingPagePlanner(
         [
             .. page.Scenes.Select(scene => CardFor(scene, asksForExcluded, today, catalogue) with
             {
-                Download = scene.InstanceSceneId is { } sceneId ? downloads?.GetValueOrDefault(sceneId) : null,
+                Download = scene.InstanceSceneId is { } sceneId
+                    ? WhisparrText.For(principal.Current, downloads?.GetValueOrDefault(sceneId))
+                    : null,
                 WhisparrUrl = scene.InstanceSceneId is null
                     ? null
                     : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),

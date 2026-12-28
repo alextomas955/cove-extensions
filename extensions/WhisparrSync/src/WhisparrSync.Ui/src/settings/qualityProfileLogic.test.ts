@@ -5,9 +5,9 @@ import { profileFor, qualityProfileField, type QualityProfileState } from "./qua
 
 const VIEW = qualityProfiles({
   qualityProfiles: [
-    { id: 5, name: "Ultra-HD" },
-    { id: 1, name: "Any" },
-    { id: 4, name: "HD-1080p" },
+    { id: 5, name: "Ultra-HD", cutoffName: "WEBDL-2160p" },
+    { id: 1, name: "Any", cutoffName: null },
+    { id: 4, name: "HD-1080p", cutoffName: "WEBDL-1080p" },
   ],
   defaultQualityProfileId: 1,
 });

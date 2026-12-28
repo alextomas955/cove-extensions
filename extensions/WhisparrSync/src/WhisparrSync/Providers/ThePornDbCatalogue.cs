@@ -56,39 +56,37 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             ? null
             : $"{SiteBase}/movies/{Uri.EscapeDataString(providerSceneId)}";
 
+    // One row is asked for, because only the total beside the rows is read.
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
-        {
-            return null;
-        }
+        => await ScenesAsync(request, page: 1, pageSize: 1, ct).ConfigureAwait(false) is { } answered
+            ? ProviderLookup.Number(Meta(answered), "total")
+            : null;
 
-        if (await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scope)
-        {
-            return null;
-        }
+    public async Task<ProviderScenePage?> ReadScenePageAsync(
+        ProviderCatalogueRequest request, int page, CancellationToken ct)
+        => await ScenesAsync(request, page, ProviderScenePages.PerPage, ct).ConfigureAwait(false) is { } answered
+            && ProviderLookup.Number(Meta(answered), "last_page") is { } lastPage
+            && ProviderLookup.Ids(answered, "data") is { } sceneIds
+                ? new ProviderScenePage(sceneIds, More: page < lastPage)
+                : null;
 
-        // One row is asked for, because only the total beside the rows is read.
-        var answered = await ScenesAsync(resolved, scope, page: 1, perPage: 1, ct).ConfigureAwait(false);
-        return answered is null ? null : ProviderLookup.Number(Meta(answered.Value), "total");
-    }
-
-    public async Task<IReadOnlyList<string>?> ReadSceneIdsAsync(
-        ProviderCatalogueRequest request, int size, CancellationToken ct)
+    // Null also where the entity has no identifier the scene route accepts.
+    private async Task<JsonElement?> ScenesAsync(
+        ProviderCatalogueRequest request, int page, int pageSize, CancellationToken ct)
     {
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved
-            || await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scope)
+            || await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scoped)
         {
             return null;
         }
 
-        return await ProviderScenePages.ReadAsync(size, async page =>
-        {
-            var answered = await ScenesAsync(resolved, scope, page, ProviderScenePages.PerPage, ct)
-                .ConfigureAwait(false);
-            return answered is { } body && body.TryGetProperty("data", out var rows) ? rows : null;
-        }).ConfigureAwait(false);
+        var query = Query(
+            ("page", page.ToString(CultureInfo.InvariantCulture)),
+            ("per_page", pageSize.ToString(CultureInfo.InvariantCulture)),
+            ("orderBy", NewestFirst),
+            scoped);
+        return (await AskAsync(resolved, ScenesRoute, query, ct).ConfigureAwait(false)).Body;
     }
 
     // `background` is the widescreen picture, served by the provider. `image` has the same shape
@@ -207,18 +205,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
         return composed.ToString();
     }
-
-    private async Task<JsonElement?> ScenesAsync(
-        ResolvedProvider resolved, (string Key, string Value) scope, int page, int perPage, CancellationToken ct)
-        => (await AskAsync(
-            resolved,
-            ScenesRoute,
-            Query(
-                ("page", page.ToString(CultureInfo.InvariantCulture)),
-                ("per_page", perPage.ToString(CultureInfo.InvariantCulture)),
-                ("orderBy", NewestFirst),
-                scope),
-            ct).ConfigureAwait(false)).Body;
 
     // Null where the entity has no identifier the scene route accepts.
     private async Task<(string Key, string Value)?> ScopeEntryAsync(

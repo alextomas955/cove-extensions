@@ -85,7 +85,7 @@ internal sealed partial class WhisparrDouble
         return Created(row);
     }
 
-    private static HttpResponseMessage EditEntities(JsonObject body, List<JsonObject> held, string ids)
+    private HttpResponseMessage EditEntities(JsonObject body, List<JsonObject> held, string ids)
     {
         var asked = body[ids]!.AsArray().Select(id => id!.GetValue<int>()).ToList();
         var missing = asked.Find(id => held.TrueForAll(row => Id(row) != id));
@@ -94,6 +94,11 @@ internal sealed partial class WhisparrDouble
             return Json(
                 HttpStatusCode.NotFound,
                 Captured("PUT studio/editor", 404).ToJsonString().Replace("9999", Spelled(missing), StringComparison.Ordinal));
+        }
+
+        if (body.ContainsKey("qualityProfileId") && WrongIn(body) is { Count: > 0 } wrong)
+        {
+            return BadRequest(wrong);
         }
 
         var changed = held.Where(row => asked.Contains(Id(row))).ToList();

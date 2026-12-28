@@ -185,8 +185,8 @@ internal sealed class MissingSetReader(
             return false;
         }
 
-        catalogue.SourceScenes ??= await catalogues(context.Source)
-            .ReadSceneIdsAsync(entity, size, ct)
+        catalogue.SourceScenes ??= await ProviderScenePages
+            .ReadAsync(catalogues(context.Source), entity, size, ct)
             .ConfigureAwait(false);
         if (catalogue.SourceScenes is not { } scenes)
         {

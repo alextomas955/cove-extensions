@@ -90,6 +90,14 @@ internal static class ProviderLookup
                 ? value.GetString()
                 : null;
 
+    // The identifiers of the rows under one member, or null where it holds no list.
+    internal static IReadOnlyList<string>? Ids(JsonElement answer, string property)
+        => answer.ValueKind == JsonValueKind.Object
+            && answer.TryGetProperty(property, out var rows)
+            && rows.ValueKind == JsonValueKind.Array
+                ? [.. rows.EnumerateArray().Select(row => Text(row, "id")).OfType<string>()]
+                : null;
+
     // Null also where the number is not a 32-bit whole number.
     internal static int? Number(JsonElement row, string property)
         => row.ValueKind == JsonValueKind.Object

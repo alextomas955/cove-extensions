@@ -17,7 +17,8 @@ want. A scene in Whisparr is a video in Cove.
    row to the left to reach it.
 3. If the tab says that Whisparr does not have the studio or performer, select **Add to Whisparr…**,
    then **Add without monitoring**. This downloads nothing. The other choices in the menu start to
-   [monitor](./monitor-studio-or-performer) it, which can download scenes.
+   [monitor](./monitor-studio-or-performer) it, which can download scenes. For a performer, **Monitor
+   new releases** is a job, and the tab says if it could not finish.
 
    ![From the Studios page, a studio is opened. Its last tab, Missing, then Add to Whisparr and Add without monitoring fill the list.](../img/open-missing-tab.webp)
 
@@ -41,6 +42,8 @@ The buttons are the icons at the bottom right of the card. Move the pointer over
    now downloads the scene by itself when one of your indexers, the sites it searches, offers it.
 2. To look for it now, select the magnifying glass, **Search**.
 3. Wait. The badge shows how far the download is, and updates by itself.
+   When a download failed or Whisparr could not import it, the card shows Whisparr's own reason. See
+   [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
 4. When the download is finished, open the **Videos** page. The scene is there.
 
 ![On a card of the Missing tab, Monitor, then Search is selected. The badge shows the download, then the video is in Cove.](../img/download-demo.webp)

@@ -26,9 +26,26 @@ function fingerprintsOf(variables) {
   );
 }
 
+// The performers whose new scene is out. See newSceneIsOut in provider-stub.mjs.
+const withANewScene = new Set();
+
+// The scenes of a performer whose id asks for some, or undefined where it asks for none.
+function scenesOfPerformer(id) {
+  if (id?.startsWith("cove-e2e-cast-") !== true) return undefined;
+  const older = [`${id}-older-1`, `${id}-older-2`];
+  return withANewScene.has(id) ? [`${id}-new`, ...older] : older;
+}
+
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
-    return { queryScenes: { count: PAGE.count } };
+    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    return { queryScenes: { count: scenes?.length ?? PAGE.count } };
+  }
+  if (query.includes("EntitySceneIds")) {
+    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    return scenes === undefined
+      ? {}
+      : { queryScenes: { count: scenes.length, scenes: scenes.map((id) => ({ id })) } };
   }
   if (query.includes("MissingFingerprints")) return fingerprintsOf(variables);
   // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
@@ -44,10 +61,18 @@ function answer({ query, variables }) {
 // The studio that a scene's id names, or undefined where it names none.
 const studioOf = (id) => /^cove-e2e-of-(.+)$/.exec(id)?.[1];
 
+// The performer that a scene's id names, or undefined where it names none.
+const performerOf = (id) => /^(cove-e2e-cast-.+)-(?:older-\d|new)$/.exec(id)?.[1];
+
+function whisparrPerformer(id) {
+  return { name: `Performer ${id}`, foreignIds: { stashId: id }, images: [], hasJav: false };
+}
+
 // The two answers Whisparr's own metadata read acts on: the scene, and that no such scene exists.
 // Whisparr fails on a scene whose lists or studio are absent.
 function whisparrScene(id) {
   if (id.startsWith("cove-e2e-unknown-")) return undefined;
+  const performer = performerOf(id);
   return {
     foreignIds: { stashId: id },
     itemType: "scene",
@@ -58,11 +83,25 @@ function whisparrScene(id) {
     studio: { title: "Cove E2E Stub Studio", foreignIds: { stashId: studioOf(id) } },
     images: [],
     genres: [],
-    credits: [],
+    // Whisparr lists a scene under a performer by its credits.
+    credits: performer === undefined ? [] : [{ performer: whisparrPerformer(performer) }],
   };
 }
 
+function answerWhisparrPerformer(id, part) {
+  const scenes = scenesOfPerformer(id);
+  if (scenes === undefined) return { status: 500, body: {} };
+  if (part === undefined) {
+    return { status: 200, body: whisparrPerformer(id) };
+  }
+  const listed = id.startsWith("cove-e2e-cast-partly-") ? scenes.slice(0, 1) : scenes;
+  const items = listed.map((scene) => whisparrScene(scene));
+  return { status: 200, body: { total: items.length, items, pending: [] } };
+}
+
 function answerWhisparr(path) {
+  const performer = /^\/whisparr\/performer\/([^/]+)(\/scenes\/full)?$/.exec(path);
+  if (performer !== null) return answerWhisparrPerformer(performer[1], performer[2]);
   const id = /^\/whisparr\/scene\/([^/]+)$/.exec(path)?.[1];
   // Every read the stub does not serve fails outright. On a 404 Whisparr marks what it holds as
   // deleted, and on a 503 it waits and asks again.
@@ -77,6 +116,11 @@ createServer((request, response) => {
     const { status, body } = answerWhisparr(pathname);
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
+    return;
+  }
+  if (pathname.startsWith("/new-scene-of/")) {
+    withANewScene.add(pathname.slice("/new-scene-of/".length));
+    response.writeHead(200).end();
     return;
   }
   let raw = "";

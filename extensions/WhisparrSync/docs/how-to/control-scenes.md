@@ -26,6 +26,19 @@ If a box says **Whisparr does not have your file**, [link the file](./link-your-
 before you monitor or search. If the tab says that the video has no StashDB ID, [add the
 ID](../troubleshooting#add-an-id).
 
+When a download failed or its import is blocked, the tab shows Whisparr's own reason. See [what the
+messages mean](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+
+## Change the quality profile of a scene
+
+The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
+
+1. On the tab, select the name beside **Quality profile**.
+2. Select another profile. It changes at once.
+
+Whisparr uses it for the next release it finds, also to replace a file it has. It does not search now.
+To look for a file at once, select **Search**.
+
 ## Control several scenes
 
 1. Open the **Videos** page.
@@ -38,9 +51,10 @@ ID](../troubleshooting#add-an-id).
 
 The badges in the picture show only when you [turn them on](./show-status-on-cards).
 
-If something was skipped or refused, a panel says so when the job ends. To see every result, go to
-**Settings → Operations → Jobs**. **Settings** is the gear icon at the top right of Cove. See
-[what the figures mean](../settings#what-the-linking-figures-mean).
+A line above the cards gives the result when the job ends, such as _4 scenes monitored, 1 skipped (not
+in Whisparr)._ It stays until you select **Dismiss**, start another action or leave the page. The
+results of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top
+right of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
 
 ## What each button does
 
@@ -51,7 +65,7 @@ If something was skipped or refused, a panel says so when the job ends. To see e
 | **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                         | No           |
 | **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                       | Yes, at once |
 | **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                        | No           |
-| **Remove exclusion**           | Takes the scene off that list. It does not monitor the scene again.                                                                                                 | No           |
+| **Remove exclusion**           | Takes the scene off that list. A scene in Whisparr stays unmonitored. If Whisparr does not have it, a monitored studio or performer can add it again, monitored.    | No           |
 
 ## Good to know
 

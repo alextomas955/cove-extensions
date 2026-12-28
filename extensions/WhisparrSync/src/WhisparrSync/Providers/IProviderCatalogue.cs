@@ -50,6 +50,9 @@ internal enum SceneHashAlgorithm
 internal sealed record SceneFingerprint(
     string ProviderSceneId, SceneHashAlgorithm Algorithm, string Hash, int? DurationSeconds);
 
+/// <summary>One page of the scenes the provider lists, by its own identifiers.</summary>
+internal sealed record ProviderScenePage(IReadOnlyList<string> SceneIds, bool More);
+
 /// <summary>
 /// The metadata provider configured in Cove. No member takes a path, verb or query string, so a
 /// caller cannot send the stored key to an address of its choosing.
@@ -70,11 +73,10 @@ internal interface IProviderCatalogue
     Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct);
 
     /// <summary>
-    /// The scenes behind the first <paramref name="size"/> of the catalogue, which is at most <see
-    /// cref="ProviderScenePages.MostScenes"/>. Null where a page of them was not read.
+    /// The page of the entity's scenes counted from one, or null where it could not be read.
     /// </summary>
-    Task<IReadOnlyList<string>?> ReadSceneIdsAsync(
-        ProviderCatalogueRequest request, int size, CancellationToken ct);
+    Task<ProviderScenePage?> ReadScenePageAsync(
+        ProviderCatalogueRequest request, int page, CancellationToken ct);
 
     /// <summary>
     /// Matched exactly. <paramref name="aliases"/> are ignored by a provider that does not match on

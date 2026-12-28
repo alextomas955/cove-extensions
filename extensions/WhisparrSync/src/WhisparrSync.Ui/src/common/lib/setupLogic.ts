@@ -1,5 +1,10 @@
 /** The server refuses every change to Whisparr until every setup check passes. */
-import type { SetupCheckKind, SetupCheckView, SetupFailureReason } from "../../wire";
+import type {
+  MetadataSource,
+  SetupCheckKind,
+  SetupCheckView,
+  SetupFailureReason,
+} from "../../wire";
 import {
   SETUP_COULD_NOT_BE_READ_ELSEWHERE,
   SETUP_IS_BEING_CHECKED,
@@ -17,6 +22,7 @@ export type SetupState =
       readonly kind: "ready";
       readonly sentence: null;
       readonly limits: Pick<SetupCheckView, "maxSelected" | "maxSearched">;
+      readonly source: MetadataSource | null;
     }
   | { readonly kind: "checking" | "notPermitted" | "unread"; readonly sentence: string }
   | {
@@ -30,6 +36,8 @@ export type SetupState =
       readonly sentence: string;
     };
 
+export type ReadySetup = Extract<SetupState, { readonly kind: "ready" }>;
+
 const STEP_ORDER: readonly SetupCheckKind[] = ["connection", "callback"];
 
 /**
@@ -42,7 +50,7 @@ export function setupStateOf(view: SetupCheckView | undefined, error: unknown): 
   }
   if (error !== null) return { kind: "unread", sentence: SETUP_COULD_NOT_BE_READ_ELSEWHERE };
   if (view === undefined) return { kind: "checking", sentence: SETUP_IS_BEING_CHECKED };
-  if (view.ready) return { kind: "ready", sentence: null, limits: view };
+  if (view.ready) return { kind: "ready", sentence: null, limits: view, source: view.source };
 
   const failed = view.items.filter((item) => item.state === "failed");
   const step =

@@ -72,7 +72,8 @@ public sealed class SearchMonitoredTests
             ],
             progress.Units);
         Assert.Equal(
-            "Whisparr is searching for the monitored scenes of 2 studios. 1 skipped.", progress.Summaries[^1]);
+            "Whisparr is searching for the monitored scenes of 2 studios. 1 skipped (not in Whisparr).",
+            progress.Summaries[^1]);
     }
 
     // Whisparr takes a search that names nothing, and it would read as one that found nothing.
@@ -85,7 +86,7 @@ public sealed class SearchMonitoredTests
         var progress = await host.RunSelectionAsync("searchAllMonitored", [1, second]);
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal("Nothing was searched. 2 studios skipped.", progress.Summaries[^1]);
+        Assert.Equal("Nothing was searched. 2 studios skipped (not in Whisparr).", progress.Summaries[^1]);
         Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 

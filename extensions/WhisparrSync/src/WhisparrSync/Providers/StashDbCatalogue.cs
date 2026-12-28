@@ -54,8 +54,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         """;
 
     private const string SceneIdsQuery = """
-        query MissingSceneIds($input: SceneQueryInput!) {
-          queryScenes(input: $input) { scenes { id } }
+        query EntitySceneIds($input: SceneQueryInput!) {
+          queryScenes(input: $input) { count scenes { id } }
         }
         """;
 
@@ -86,25 +86,24 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        var answered = await AskAsync(CountQuery, Scope(request, page: 1, perPage: 1), ct).ConfigureAwait(false);
+        var answered = await AskAsync(CountQuery, Scope(request, page: 1, pageSize: 1), ct).ConfigureAwait(false);
         return answered.Body is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
             : null;
     }
 
-    public Task<IReadOnlyList<string>?> ReadSceneIdsAsync(
-        ProviderCatalogueRequest request, int size, CancellationToken ct)
-        => ProviderScenePages.ReadAsync(size, async page =>
-        {
-            var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ProviderScenePages.PerPage), ct)
-                .ConfigureAwait(false);
-            return answered.Body is { } data
-                && data.TryGetProperty("queryScenes", out var result)
-                && result.ValueKind == JsonValueKind.Object
-                && result.TryGetProperty("scenes", out var rows)
-                    ? rows
-                    : null;
-        });
+    public async Task<ProviderScenePage?> ReadScenePageAsync(
+        ProviderCatalogueRequest request, int page, CancellationToken ct)
+    {
+        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ProviderScenePages.PerPage), ct)
+            .ConfigureAwait(false);
+        return answered.Body is { } data
+            && data.TryGetProperty("queryScenes", out var result)
+            && ProviderLookup.Number(result, "count") is { } count
+            && ProviderLookup.Ids(result, "scenes") is { } sceneIds
+                ? new ProviderScenePage(sceneIds, More: page * ProviderScenePages.PerPage < count)
+                : null;
+    }
 
     // StashDB finds a studio by its exact name. A performer's search result is filtered here, and
     // several exact matches are ambiguous.
@@ -146,13 +145,13 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     }
 
     // A studio counts its own scenes, not those of its child studios.
-    private static JsonObject Scope(ProviderCatalogueRequest request, int page, int perPage)
+    private static JsonObject Scope(ProviderCatalogueRequest request, int page, int pageSize)
         => new()
         {
             ["input"] = new JsonObject
             {
                 ["page"] = page,
-                ["per_page"] = perPage,
+                ["per_page"] = pageSize,
                 ["sort"] = SortByDate,
                 ["direction"] = DescendingFirst,
                 [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),

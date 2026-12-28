@@ -68,6 +68,7 @@ export const SETUP_READY: SetupCheckView = {
   },
   maxSelected: 1000,
   maxSearched: 100,
+  source: "stashDb",
 };
 
 /**
@@ -128,7 +129,7 @@ export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSetting
 export function qualityProfiles(overrides: Partial<QualityProfilesView> = {}): QualityProfilesView {
   return {
     address: "http://whisparr:6969",
-    qualityProfiles: [{ id: 1, name: "Any" }],
+    qualityProfiles: [{ id: 1, name: "Any", cutoffName: null }],
     defaultQualityProfileId: 1,
     ...overrides,
   };
@@ -211,6 +212,7 @@ export function monitoringView(
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
+    qualityProfileId: null,
     ...overrides,
   };
 }
@@ -233,7 +235,9 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
     profileReadDidNotComplete: false,
     source: null,
     coveFileNotInWhisparr: false,
+    qualityProfileId: null,
     download: null,
+    lastDownloadFailure: null,
     whisparrUrl: null,
     ...overrides,
   };
@@ -312,6 +316,7 @@ export function trackResult(overrides: Partial<MissingTrackResult> = {}): Missin
   return {
     outcome: "added",
     refusal: refusal("none"),
+    jobId: null,
     ...overrides,
   };
 }

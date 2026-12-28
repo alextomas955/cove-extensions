@@ -193,6 +193,15 @@ export async function ownedEntryHoldsFile(api, entryId) {
   return entry.sizeOnDisk > 0;
 }
 
+/** The quality profile `id` names, and another one that the instance offers. */
+export async function profilesBeside(api, id) {
+  const offered = await instanceRead(api, "/api/v5/qualityprofile", "list", isList);
+  return {
+    current: offered.find((profile) => profile.id === id),
+    other: offered.find((profile) => profile.id !== id),
+  };
+}
+
 /** Throws unless the instance holds exactly one scene. */
 export async function declaredSceneIdentifier(api) {
   const movies = await instanceRead(api, "/api/v5/movie", "list", isList);

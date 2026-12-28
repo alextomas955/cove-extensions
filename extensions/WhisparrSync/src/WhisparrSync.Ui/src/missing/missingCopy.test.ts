@@ -39,11 +39,11 @@ test.each([
 test.each([
   [
     3,
-    "This covers 3 scenes. Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again.\n\nThey leave this list. To see them, select Filters → Status → Excluded.",
+    "This covers 3 scenes. Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again. If Whisparr does not have them, a monitored studio or performer can then add them again, monitored.\n\nThey leave this list. To see them, select Filters → Status → Excluded.",
   ],
   [
     1,
-    "This covers 1 scene. Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor it again.\n\nIt leaves this list. To see it, select Filters → Status → Excluded.",
+    "This covers 1 scene. Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor it again. If Whisparr does not have it, a monitored studio or performer can then add it again, monitored.\n\nIt leaves this list. To see it, select Filters → Status → Excluded.",
   ],
 ])("the confirmation of Exclude says where %i scenes go", (count, sentence) =>
   expect(copy.missingExcludeConfirmation(count)).toBe(sentence),

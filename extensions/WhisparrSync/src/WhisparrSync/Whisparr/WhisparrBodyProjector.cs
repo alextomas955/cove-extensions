@@ -83,8 +83,9 @@ internal static class WhisparrBodyProjector
                 nameof(scope), scope, "This is not a monitor scope this product expresses."),
         };
 
-    // Takes no scope, because this extension sets no date gate on a performer: a monitored
-    // performer is the whole catalogue.
+    // Takes no scope. A date gate on a performer would put its older scenes on the exclusion list,
+    // so a performer that wants only new scenes is tracked first and monitored once its older
+    // scenes are listed.
     internal static PerformerResource AddPerformer(string foreignId, bool tracksOnly, AddDefaults defaults)
     {
         Require(foreignId, defaults);
@@ -120,7 +121,9 @@ internal static class WhisparrBodyProjector
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: true,
-            whisparrMonitorNewItems: false);
+            whisparrMonitorNewItems: false,
+            searchOnAdd: NoAcquisition,
+            afterDate: NoDateGate);
     }
 
     // The monitor type covers the scene alone. The other types also monitor other items.
@@ -296,6 +299,16 @@ internal static class WhisparrBodyProjector
         return body;
     }
 
+    // The id and the profile alone. A full put with a member missing changes what it leaves out.
+    internal static StudioEditorResource SetStudioQualityProfile(int entityId, int qualityProfileId)
+        => new(studioIds: new List<int> { entityId }, qualityProfileId: qualityProfileId);
+
+    internal static PerformerEditorResource SetPerformerQualityProfile(int entityId, int qualityProfileId)
+        => new(performerIds: new List<int> { entityId }, qualityProfileId: qualityProfileId);
+
+    internal static MovieEditorResource SetSceneQualityProfile(int sceneId, int qualityProfileId)
+        => new(movieIds: new List<int> { sceneId }, qualityProfileId: qualityProfileId);
+
     // The patch resource declares the flag and no other member, so everything else Whisparr holds
     // for the scene stays.
     internal static MoviePatchResource SceneMonitorPatch(bool monitored)
@@ -324,6 +337,7 @@ internal static class WhisparrBodyProjector
         return body;
     }
 
+    // A monitor also takes off a date gate set in Whisparr, which would keep older scenes out.
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -332,7 +346,8 @@ internal static class WhisparrBodyProjector
             performerIds: new List<int> { entityId },
             monitored: monitored,
             whisparrMonitorNewItems: monitored,
-            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
+            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default,
+            afterDate: monitored ? new Option<string?>(NoDateGate) : default);
     }
 
     // The editor leaves an omitted gate alone and clears one sent empty. The search flag is sent

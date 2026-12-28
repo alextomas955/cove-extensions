@@ -8,15 +8,14 @@ public sealed class EntityMonitoringReadTests
 {
     private const string Gate = "2026-09-03";
 
-    // A performer has no scope, whatever date its own entry carries. Whisparr spells an absent date as a
-    // member that holds null.
+    // Whisparr spells an absent date as a member that holds null.
     [Theory]
     [InlineData("studio", ExampleLibrary.Studio, null, MonitorScope.AllScenes)]
     [InlineData("studio", ExampleLibrary.Studio, Gate, MonitorScope.FutureScenes)]
-    [InlineData("performer", ExampleLibrary.Performer, Gate, null)]
-    [InlineData("performer", ExampleLibrary.Performer, null, null)]
+    [InlineData("performer", ExampleLibrary.Performer, Gate, MonitorScope.FutureScenes)]
+    [InlineData("performer", ExampleLibrary.Performer, null, MonitorScope.AllScenes)]
     public async Task AMonitoredEntityReadsWithItsScopeAndItsPageInWhisparr(
-        string kind, string foreignId, string? afterDate, MonitorScope? scope)
+        string kind, string foreignId, string? afterDate, MonitorScope scope)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0]["afterDate"] = afterDate;

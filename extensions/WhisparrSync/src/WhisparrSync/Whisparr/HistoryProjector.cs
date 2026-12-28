@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Contracts;
 using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
@@ -17,6 +18,8 @@ internal static class HistoryProjector
 {
     // The webhook calls the same event Download.
     internal const string ImportedEventType = "downloadFolderImported";
+
+    private const string DownloadFailedEventType = "downloadFailed";
 
     // Null where the body is no page of records. An empty page ends a walk, so the two must not be
     // confused. A page with a record that has no date or no id is refused whole, because a walk
@@ -43,6 +46,16 @@ internal static class HistoryProjector
 
         return records;
     }
+
+    // Null where the first record is no failed download, or gives no reason for it.
+    internal static SceneDownloadFailure? DownloadFailureIn(string body)
+        => ObjectIn(body)?["records"] is JsonArray rows
+            && rows.FirstOrDefault() is JsonObject newest
+            && RenderedText(newest, "eventType") == DownloadFailedEventType
+            && Instant(newest, "date") is { } at
+            && NonBlankText(newest["data"] as JsonObject, "message") is { } reason
+                ? new SceneDownloadFailure(at, reason)
+                : null;
 
     private static HistoryImport? ImportIn(JsonObject record)
     {

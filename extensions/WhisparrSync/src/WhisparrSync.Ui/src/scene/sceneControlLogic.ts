@@ -1,8 +1,17 @@
-import type { SceneBatchVerb, SceneDetailView, SceneDownload, WhisparrEntityState } from "../wire";
-import { DOWNLOAD_STAGE, VERB_LABEL } from "../common/ui/copy";
+import type {
+  SceneBatchVerb,
+  SceneDetailView,
+  SceneDownload,
+  SceneDownloadFailure,
+  WhisparrEntityState,
+} from "../wire";
+import { dayOf, DOWNLOAD_STAGE, VERB_LABEL, whisparrsReason } from "../common/ui/copy";
 import {
+  DOWNLOAD_IS_IN_THE_QUEUE,
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
   DOWNLOAD_REASON_IS_IN_WHISPARR,
+  IMPORT_IS_TRIED_AGAIN,
+  LAST_DOWNLOAD_FAILED,
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
@@ -123,12 +132,28 @@ const downloadHasFailed = (download: SceneDownload): boolean =>
 
 /** The notice for a download that needs the user, or null for one that goes on by itself. */
 export function downloadNotice(download: SceneDownload): NoticeText | null {
-  if (download.stage === "importBlocked") {
-    return { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_NEEDS_A_MANUAL_IMPORT };
+  const blocked = download.stage === "importBlocked";
+  if (!blocked && !downloadHasFailed(download) && download.stage !== "warning") return null;
+  const title = DOWNLOAD_STAGE[download.stage];
+  if (download.reason === null) {
+    return {
+      title,
+      body: blocked ? DOWNLOAD_NEEDS_A_MANUAL_IMPORT : DOWNLOAD_REASON_IS_IN_WHISPARR,
+    };
   }
-  return downloadHasFailed(download) || download.stage === "warning"
-    ? { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_REASON_IS_IN_WHISPARR }
-    : null;
+  return {
+    title,
+    quoted: whisparrsReason(download.reason),
+    body: blocked ? IMPORT_IS_TRIED_AGAIN : DOWNLOAD_IS_IN_THE_QUEUE,
+  };
+}
+
+export function lastDownloadNotice({ at, reason }: SceneDownloadFailure): NoticeText {
+  return {
+    title: LAST_DOWNLOAD_FAILED,
+    quoted: `${dayOf(new Date(at))}. ${whisparrsReason(reason)}`,
+    body: null,
+  };
 }
 
 export function fileNotice(

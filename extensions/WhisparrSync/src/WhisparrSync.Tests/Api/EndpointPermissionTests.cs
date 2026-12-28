@@ -115,6 +115,7 @@ public sealed class EndpointPermissionTests
             connections = await db.Set<WhisparrCredentialEntity>().ToListAsync(Ct),
             secrets = await db.Set<WhisparrSecretEntity>().ToListAsync(Ct),
             performers = await db.Set<ListedPerformerEntity>().ToListAsync(Ct),
+            newReleases = await db.Set<NewReleasesPerformerEntity>().ToListAsync(Ct),
         });
     }
 

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.Missing;
 using WhisparrSync.Tests.TestSupport;
@@ -52,20 +51,24 @@ public sealed class MissingTrackTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr has the choice of new releases only for a studio alone.
+    // Whisparr wants nothing of it until the job has seen that each older scene is listed.
     [Fact]
-    public async Task APerformerCannotBeAddedForNewReleasesOnly()
+    public async Task APerformerAddedForNewReleasesListsItsScenesFirstAndTheJobMonitorsIt()
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         host.Whisparr.Forget();
 
-        using var answered = await host.Http.PostAsJsonAsync(
-            host.Route("entity/performer/1/missing/track"),
-            new { mode = "monitorNewReleases" },
-            TestContext.Current.CancellationToken);
+        var result = await host.PostAsync<MissingTrackResult>(
+            "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
 
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None, host.LastJob.Id), result);
+        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
+        Assert.Equal(["POST performer", "POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+
+        await host.RunJobsAsync();
+
+        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
+        Assert.All(host.Whisparr.Scenes, scene => Assert.False(scene["monitored"]!.GetValue<bool>()));
     }
 
     // Whisparr adds a studio itself with a scene of it, and reads in none of its other scenes.

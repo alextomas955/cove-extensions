@@ -20,9 +20,6 @@ export interface ListNames {
   readonly entity: string;
 }
 
-/** Used before any page has answered. */
-export const THE_METADATA_SOURCE = "the metadata source";
-
 export const MISSING_TITLE = "Missing";
 
 export const MISSING_SEARCH = "Search titles…";

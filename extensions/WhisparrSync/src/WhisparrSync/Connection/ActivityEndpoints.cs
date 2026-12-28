@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -27,10 +28,14 @@ internal static class ActivityEndpoints
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var lastImport = stored.Connection?.LastImportAtUtc;
 
-        var count = await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
-            ? (await instance.ReadQueueStatusAsync(ct).ConfigureAwait(false)).Value
-            : null;
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        {
+            return TypedResults.Ok(new WhisparrActivityView(null, lastImport, null));
+        }
 
-        return TypedResults.Ok(new WhisparrActivityView(count, lastImport));
+        return TypedResults.Ok(new WhisparrActivityView(
+            (await instance.ReadQueueStatusAsync(ct).ConfigureAwait(false)).Value,
+            lastImport,
+            WhisparrWebPage.LinksOn(WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, instance.Binding))));
     }
 }

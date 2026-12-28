@@ -29,6 +29,12 @@ internal sealed partial class WhisparrDouble
     /// <summary>The identifiers each provider lists for whatever studio or performer it is asked for.</summary>
     public List<string> ProviderScenes { get; } = [];
 
+    /// <summary>
+    /// Scenes the providers list and Whisparr's own metadata does not name yet. They list each scene
+    /// Whisparr knows too.
+    /// </summary>
+    public List<KnownScene> OnlyProvidersList { get; } = [];
+
     /// <summary>The scenes ThePornDB answers one by one, by identifier. It knows no other.</summary>
     public Dictionary<string, JsonObject> ThePornDbScenes { get; } = new(StringComparer.Ordinal);
 
@@ -52,16 +58,21 @@ internal sealed partial class WhisparrDouble
 
         var query = Text(sent.Json!.AsObject(), "query")!;
         var variables = sent.Json!["variables"]!;
-        if (query.Contains("queryScenes(", StringComparison.Ordinal))
+        if (query.Contains("scenes { id }", StringComparison.Ordinal))
         {
             var input = variables["input"]!.AsObject();
-            return Data("queryScenes", query.Contains("{ count }", StringComparison.Ordinal)
-                ? new JsonObject { ["count"] = ProviderSceneCount }
-                : new JsonObject
-                {
-                    ["scenes"] = ListOf(ScenesOnPage(Number(input, "page"), Number(input, "per_page"))
-                        .Select(id => new JsonObject { ["id"] = id })),
-                });
+            var listed = ScenesOf(input["performers"]?["value"]?[0]?.GetValue<string>());
+            var size = Number(input, "per_page");
+            return Data("queryScenes", new JsonObject
+            {
+                ["count"] = listed.Count,
+                ["scenes"] = ListOf(listed.Skip((Number(input, "page") - 1) * size).Take(size)),
+            });
+        }
+
+        if (query.Contains("queryScenes(", StringComparison.Ordinal))
+        {
+            return Data("queryScenes", new JsonObject { ["count"] = ProviderSceneCount });
         }
 
         if (query.Contains("MissingFingerprints(", StringComparison.Ordinal))
@@ -106,8 +117,6 @@ internal sealed partial class WhisparrDouble
             }
             : null;
 
-    private IEnumerable<string> ScenesOnPage(int page, int size) => ProviderScenes.Skip((page - 1) * size).Take(size);
-
     private static HttpResponseMessage Data(string member, JsonObject? answer)
         => Ok(new JsonObject { ["data"] = new JsonObject { [member] = answer?.DeepClone() } });
 
@@ -139,17 +148,30 @@ internal sealed partial class WhisparrDouble
             ? Json(HttpStatusCode.NotFound, "{}")
             : Ok(new JsonObject { ["data"] = row.DeepClone() });
 
+    private List<JsonObject> ScenesOf(string? performerId)
+        => [.. (ProviderScenes.Count > 0
+                ? ProviderScenes
+                : _known.Values.Concat(OnlyProvidersList)
+                    .Where(scene => performerId is not null && scene.PerformerIds.Contains(performerId))
+                    .Select(scene => scene.ForeignId))
+            .Select(id => new JsonObject { ["id"] = id })];
+
     private HttpResponseMessage ThePornDbCount(SentRequest sent)
     {
         var page = Fixture("theporndb-2026-09-scenes-page.json")["response"]!.AsObject();
         var size = int.Parse(sent.Query("per_page")!, CultureInfo.InvariantCulture);
-        var recorded = page["data"]![0]!.AsObject();
-        page["data"] = ListOf(ScenesOnPage(int.Parse(sent.Query("page")!, CultureInfo.InvariantCulture), size).Select(id =>
+        if (size > 1)
         {
-            var row = recorded.DeepClone().AsObject();
-            row["id"] = id;
-            return row;
-        }));
+            var performer = ThePornDbRows(WhisparrEntityKind.Performer)
+                .SingleOrDefault(row => Spelled(Number(row, "_id")) == sent.Query("performer_id"));
+            var listed = ScenesOf(performer is null ? null : Text(performer, "id"));
+            var asked = int.Parse(sent.Query("page")!, CultureInfo.InvariantCulture);
+            page["data"] = ListOf(listed.Skip((asked - 1) * size).Take(size));
+            page["meta"]!["last_page"] = Math.Max(1, (listed.Count + size - 1) / size);
+            return Ok(page);
+        }
+
+        page["data"] = ListOf(page["data"]!.AsArray().OfType<JsonObject>().Take(Math.Min(size, ProviderSceneCount)));
         page["meta"]!["per_page"] = size;
         page["meta"]!["total"] = ProviderSceneCount;
         return Ok(page);

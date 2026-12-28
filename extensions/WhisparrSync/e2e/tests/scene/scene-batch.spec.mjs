@@ -13,6 +13,7 @@ import {
   chooserPanel,
   confirmAction,
   selectFirstCards,
+  selectionResult,
 } from "../../lib/page-steps.mjs";
 import { commandNamesWhenIdle, sceneResource, searching } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -20,6 +21,8 @@ import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 // Typed by hand, because the wording is asserted.
 const BATCH_BUTTON_LABEL = "Whisparr";
 const MONITOR = "Monitor";
+const EVERY_SCENE_MONITORED = "Monitor 2 scenes: 2 scenes monitored.";
+const ONE_NOT_IN_WHISPARR = "Monitor 2 scenes: 1 scene monitored, 1 skipped (not in Whisparr).";
 
 const BATCH_ROUTE = extensionRoute("scenes/batch");
 const SCENE_BATCH_JOB_TYPE = `ext:${EXTENSION_ID}:scene-batch`;
@@ -84,6 +87,15 @@ test.describe("scene batch", () => {
     expect(answered.status(), "the batch route refused the run").toBeLessThan(400);
     const { jobId } = await answered.json();
     await followJob(coveApi, jobId, "the scene batch run");
+    const result = selectionResult(page, EVERY_SCENE_MONITORED);
+    await expect(result, "the page does not say how the run ended").toBeVisible({
+      timeout: ROW_BUDGET_MS,
+    });
+    const line = await result.boundingBox();
+    const card = await cardToggles(page).first().boundingBox();
+    expect(line.y + line.height, "the result is not above the cards").toBeLessThanOrEqual(card.y);
+    await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+    await expect(result).toBeHidden();
 
     expect(batchRequests, "one press did not send exactly one request").toEqual(["POST"]);
     const runs = (await hostJobs(coveApi)).filter((job) => job.type === SCENE_BATCH_JOB_TYPE);
@@ -105,5 +117,35 @@ test.describe("scene batch", () => {
       searching(await commandNamesWhenIdle(instance)),
       "monitoring the selection started a search",
     ).toEqual([]);
+  });
+
+  test("the result says why a scene was skipped, and is gone from another page", async ({
+    page,
+    baseUrl,
+    connected,
+  }) => {
+    const { api: coveApi, run, whisparr } = connected;
+    await seedScene(coveApi, `Mixed ${run} held`, { whisparr, monitored: false });
+    await seedScene(coveApi, `Mixed ${run} not held`);
+
+    await visit(
+      page,
+      `${baseUrl}/videos?q=Mixed%20${run}`,
+      cardToggles(page).first(),
+      "the videos page",
+    );
+    await selectFirstCards(page, SEEDED_SCENES, "the videos page", { onlyCards: true });
+    await batchButton(page).click({ timeout: BATCH_BUTTON_BUDGET_MS });
+    await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
+    await confirmAction(page, MONITOR);
+
+    const result = selectionResult(page, ONE_NOT_IN_WHISPARR);
+    await expect(result).toBeVisible({ timeout: ENQUEUE_BUDGET_MS });
+
+    await page.getByRole("link", { name: "Performers", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/performers/);
+    await page.goBack();
+    await expect(cardToggles(page).first()).toBeVisible();
+    await expect(result, "the result came back with the page").toBeHidden();
   });
 });

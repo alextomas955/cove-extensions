@@ -42,6 +42,7 @@ public sealed class SetupCheckTests
             reading.Items.Select(item => (item.Kind, item.Subject)));
         Assert.All(reading.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
         Assert.Equal((1000, 100), (reading.MaxSelected, reading.MaxSearched));
+        Assert.Equal(MetadataSource.StashDb, reading.Source);
         Assert.Equal(
             [".coveignore", "scene.mp4"],
             Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
@@ -59,6 +60,7 @@ public sealed class SetupCheckTests
         var reading = await CheckAgainAsync(host);
 
         Assert.NotEqual(SetupCheckState.Passed, Single(reading, SetupCheckKind.MetadataServer).State);
+        Assert.Equal(MetadataSource.ThePornDb, reading.Source);
     }
 
     [Fact]

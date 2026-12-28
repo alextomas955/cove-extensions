@@ -66,8 +66,15 @@ export const RUN_RESULT_NOT_READ =
 
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
-export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
-  "New scenes can download. Older scenes go on Whisparr's exclusion list.";
+/** Only a studio's older scenes are excluded. */
+export const NEW_RELEASES_DETAIL: Record<WhisparrEntityKind, string> = {
+  studio: "New scenes can download. Older scenes go on Whisparr's exclusion list.",
+  performer: "New scenes can download. This does not monitor older scenes.",
+};
+
+/** The job that monitors a performer's new releases reports its own end. */
+export const READS_PERFORMER_SCENES_FIRST =
+  "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.";
 
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
@@ -119,6 +126,11 @@ export const SOURCE_NAME: Record<MetadataSource, string> = {
   stashDb: "StashDB",
   thePornDb: "ThePornDB",
 };
+
+/** @param source null where the answer named none */
+export function sourceName(source: MetadataSource | null): string {
+  return source === null ? "the metadata source" : SOURCE_NAME[source];
+}
 
 // Cove keeps the IDs of a scene on its video.
 const holderOf = (noun: EntityNoun) => (noun === "scene" ? "video" : noun);
@@ -248,7 +260,22 @@ export const MARKER_NOT_LINKED = "No usable ID";
 
 export const OPENS_IN_A_NEW_TAB = "(opens in a new tab)";
 
+export const DISMISS = "Dismiss";
+
 export const OPEN_IN_WHISPARR = "Open in Whisparr";
+
+/** @param reason as Whisparr wrote it, so nothing is added after it */
+export function whisparrsReason(reason: string): string {
+  return `Whisparr's reason: ${reason}`;
+}
+
+/** Not the locale formatter, so an instant reads the same everywhere. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The user's calendar day, not UTC's. */
+export function dayOf(instant: Date): string {
+  return `${String(instant.getDate())} ${MONTHS[instant.getMonth()]} ${String(instant.getFullYear())}`;
+}
 
 export function nameWithReason(name: string, reason: string): string {
   return name.endsWith("…") ? `${name} ${reason}` : `${name}. ${reason}`;
@@ -274,21 +301,47 @@ function addsTheMissingOnes(count: number, kind: WhisparrEntityKind): string[] {
   return count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`];
 }
 
-/** Only a studio has a narrower scope to go back to. */
 export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
     ...addsTheMissingOnes(count, kind),
     "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
-    ...(kind === "studio" ? [`${SCOPE_FUTURE_SCENES} does not stop the older ones.`] : []),
+    `${SCOPE_FUTURE_SCENES} does not stop the older ones.`,
   ].join(" ");
 }
 
-export function newReleasesConfirmation(count: number): string {
+/** @param source the name of the metadata source */
+export function newReleasesConfirmation(
+  count: number,
+  kind: WhisparrEntityKind,
+  source: string,
+): string {
   return [
-    ...addsTheMissingOnes(count, "studio"),
-    `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`,
+    ...addsTheMissingOnes(count, kind),
+    kind === "studio"
+      ? `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`
+      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.`,
   ].join(" ");
 }
+
+export const QUALITY_PROFILE = "Quality profile";
+
+export const QUALITY_PROFILES_NOT_READ = "Cove could not read the quality profiles from Whisparr.";
+
+/** @param cutoff null where the profile allows no upgrades */
+export function profileUpgrades(cutoff: string | null): string {
+  return cutoff === null ? "No upgrades" : `Upgrades until ${cutoff}`;
+}
+
+/** @param use what Whisparr uses the profile for */
+export function profileChanged(name: string, use: string): string {
+  return `${QUALITY_PROFILE}: ${name}. ${use}`;
+}
+
+export function profileGone(name: string): string {
+  return `Nothing was changed. ${name} is no longer in Whisparr. Choose another quality profile.`;
+}
+
+export const PROFILE_REFUSED = `Nothing was changed. ${WHISPARR_REFUSED_THE_READ}`;
 
 export const READ_IS_STALE = "Cove could not read this again. These are the last values it read.";
 
@@ -354,5 +407,5 @@ export const PRESS_WAS_REFUSED = {
 
 export function sceneExcludeConfirmation(count: number): string {
   const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
-  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again.`;
+  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again. If Whisparr does not have ${them}, a monitored studio or performer can then add ${them} again, monitored.`;
 }
