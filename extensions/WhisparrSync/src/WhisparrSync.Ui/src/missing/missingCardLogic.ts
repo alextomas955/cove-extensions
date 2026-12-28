@@ -3,6 +3,7 @@ import {
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
+  WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
 import { describeRefusal } from "../common/lib/refusalLogic";
@@ -52,7 +53,12 @@ const problem = (sentence: string): Outcome => ({ sentence, mark: "problem" });
 
 // A card names its scene by the source's own ID, so a refusal over the IDs of a video in the
 // library does not apply here.
-function refusedLine(refusal: Refusal): Outcome | null {
+function refusedLine(verb: MissingBulkVerb, refusal: Refusal): Outcome | null {
+  // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
+  // say that nothing was changed.
+  if (verb === "exclude" && refusal.kind === "instanceRefused") {
+    return problem(WHISPARR_REFUSED_THE_READ);
+  }
   switch (refusal.kind) {
     // An absence, not Whisparr declining.
     case "whisparrHasNoEntryForScene":
@@ -97,7 +103,7 @@ function answeredLine(
   onPage: WhisparrEntityState,
 ): Outcome | null {
   if (answer.refusal.kind === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
-  if (answer.refusal.kind !== "none") return refusedLine(answer.refusal);
+  if (answer.refusal.kind !== "none") return refusedLine(verb, answer.refusal);
   if (verb !== "search") return null;
   return answer.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }
@@ -119,15 +125,11 @@ export function monitorToggleVerb(
   return displayed === "monitored" ? "unmonitor" : "monitor";
 }
 
-/**
- * What the press asks for until the answer, then what the answer names until the page is read
- * again, and what the page names otherwise.
- */
+/** What an answer names until the page is read again, and what the page names otherwise. */
 export function displayedState(
   onPage: WhisparrEntityState,
   card: CardPress | undefined,
 ): WhisparrEntityState {
-  if (card?.press.kind === "inFlight") return ASKED_FOR[card.press.sent] ?? onPage;
   if (card?.press.kind !== "answered" || card.readSince) return onPage;
   const { refusal, state } = card.press.answer;
   return refusal.kind === "none" || refusal.kind === "whisparrHasNoEntryForScene" ? state : onPage;

@@ -6,41 +6,52 @@ import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { missingSearchConfirmation, sceneMonitorConfirmation } from "./missingCopy";
+import {
+  missingExcludeConfirmation,
+  missingSearchConfirmation,
+  sceneMonitorConfirmation,
+} from "./missingCopy";
 import type { MissingRun } from "./missingRunLogic";
 
 const VERB_BOX =
   "items-center gap-1 rounded px-2 py-0.5 text-xs aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent";
 
-type SelectionVerb = Extract<MissingBulkVerb, "monitor" | "unmonitor" | "search">;
+const ACCENT_VERB = `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`;
 
 // Cove's own bar tints the verbs that change an item in the accent, and the one that downloads
 // cyan. The cyan is inherited from a wrapper, which follows a light theme where Cove's class does
 // not.
-const VERB_CLASS: Record<SelectionVerb, string> = {
-  monitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
-  unmonitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
+const VERB_CLASS: Record<MissingBulkVerb, string> = {
+  monitor: ACCENT_VERB,
+  unmonitor: ACCENT_VERB,
   search: `${VERB_BOX} hover:bg-cyan-900/20`,
+  exclude: ACCENT_VERB,
+  removeExclusion: ACCENT_VERB,
 };
 
-// The two verbs that download are confirmed first.
-type Confirmed = Exclude<SelectionVerb, "unmonitor">;
+// The two verbs that download are confirmed first, and so is the one that takes the scenes off the
+// list.
+type Confirmed = Exclude<MissingBulkVerb, "unmonitor" | "removeExclusion">;
 
 const CONFIRMATION: Record<Confirmed, (count: number) => string> = {
   monitor: sceneMonitorConfirmation,
   search: missingSearchConfirmation,
+  exclude: missingExcludeConfirmation,
 };
 
 export function MissingSelectionActions({
   selectedCount,
   running,
   onSend,
+  showsExcluded,
   setupReason,
 }: Readonly<{
   selectedCount: number;
   running: MissingRun | null;
-  /** Called once the user has confirmed a verb that downloads. */
+  /** Called once the user has confirmed a verb that asks for it. */
   onSend: (verb: MissingBulkVerb) => void;
+  /** Whether the list is the one of the excluded scenes. */
+  showsExcluded: boolean;
   setupReason: string | null;
 }>) {
   const reason = setupReason ?? (running === null ? null : WAITING_FOR_WHISPARR);
@@ -48,7 +59,7 @@ export function MissingSelectionActions({
   const spinning = running?.kind === "scenes" ? running.verb : null;
   const [confirming, setConfirming] = useState<Confirmed | null>(null);
 
-  const verbControl = (verb: SelectionVerb, onPress: () => void): ReactNode => {
+  const verbControl = (verb: MissingBulkVerb, onPress: () => void): ReactNode => {
     const control = (
       <DisabledControl
         name={VERB_LABEL[verb]}
@@ -63,11 +74,14 @@ export function MissingSelectionActions({
     return verb === "search" ? <HueText hue="cyan">{control}</HueText> : control;
   };
 
+  if (showsExcluded) return verbControl("removeExclusion", () => onSend("removeExclusion"));
+
   return (
     <>
       {verbControl("monitor", () => setConfirming("monitor"))}
       {verbControl("unmonitor", () => onSend("unmonitor"))}
       {verbControl("search", () => setConfirming("search"))}
+      {verbControl("exclude", () => setConfirming("exclude"))}
       {confirming === null ? null : (
         <PortaledConfirm
           label={VERB_LABEL[confirming]}

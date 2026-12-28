@@ -14,6 +14,7 @@ import {
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
+  WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 import type {
@@ -169,6 +170,12 @@ describe("what is stated beneath the action row", () => {
     }
   });
 
+  // Whisparr can have unmonitored the scene before it refused to exclude it.
+  it("does not say that nothing was changed for an Exclude Whisparr refused", () =>
+    expect(
+      cardPressLine(answered("exclude", { refusal: refusal("instanceRefused") }), "monitored"),
+    ).toEqual({ sentence: WHISPARR_REFUSED_THE_READ, mark: "problem" }));
+
   it.each<[string, CardPress | undefined, ReturnType<typeof cardPressLine>]>([
     ["nothing with no press on record", undefined, null],
     ["nothing while a press waits", inFlight("search"), null],
@@ -193,20 +200,15 @@ describe("what is stated beneath the action row", () => {
 describe("the state the card draws, and which way its monitor control acts", () =>
   it.each<[string, WhisparrEntityState, CardPress | undefined, WhisparrEntityState, string]>([
     ["with no press, the page's", "monitored", undefined, "monitored", "unmonitor"],
+    ["while Monitor waits, the page's", "notAdded", inFlight("monitor"), "notAdded", "monitor"],
     [
-      "while Monitor waits, what it asks for",
-      "notAdded",
-      inFlight("monitor"),
-      "monitored",
-      "monitor",
-    ],
-    [
-      "while Unmonitor waits, what it asks for",
+      "while Unmonitor waits, the page's",
       "monitored",
       inFlight("unmonitor"),
-      "unmonitored",
+      "monitored",
       "unmonitor",
     ],
+    ["while Exclude waits, the page's", "monitored", inFlight("exclude"), "monitored", "unmonitor"],
     ["while Search waits, the page's", "monitored", inFlight("search"), "monitored", "unmonitor"],
     ["with no answer, the page's", "notAdded", UNANSWERED, "notAdded", "monitor"],
     [

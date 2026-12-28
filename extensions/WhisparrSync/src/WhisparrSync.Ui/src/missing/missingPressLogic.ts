@@ -1,7 +1,17 @@
-import type { MissingPageView } from "../wire";
+import type { MissingBulkVerb, MissingCard, MissingPageView } from "../wire";
 import { watchArrival, watchFromAsk, type ArrivalWatch } from "./catalogueGapLogic";
 import type { CardPress } from "./missingCardLogic";
 import { startedNothing, type RunPress } from "./missingRunLogic";
+
+/** The scene of a card. */
+export type PressedScene = Pick<MissingCard, "providerSceneId" | "title">;
+
+/** Each one takes the card off the list it is on. */
+type ExclusionVerb = Extract<MissingBulkVerb, "exclude" | "removeExclusion">;
+
+export interface SceneThatLeft extends PressedScene {
+  readonly by: ExclusionVerb;
+}
 
 export interface MissingPresses {
   /**
@@ -9,6 +19,8 @@ export interface MissingPresses {
    */
   readonly cards: ReadonlyMap<string, CardPress>;
   readonly run: RunPress;
+  /** The last scene that a card's own press took off the list. */
+  readonly left: SceneThatLeft | null;
   /** Null before a read landed. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -16,13 +28,14 @@ export interface MissingPresses {
 export const NO_PRESSES: MissingPresses = {
   cards: new Map(),
   run: { kind: "atRest" },
+  left: null,
   arrival: null,
 };
 
 export type MissingEvent =
   | {
       readonly type: "cardPress";
-      readonly providerSceneId: string;
+      readonly scene: PressedScene;
       readonly press: CardPress["press"];
     }
   | { readonly type: "runPress"; readonly press: RunPress }
@@ -33,16 +46,20 @@ export type MissingEvent =
 export function afterEvent(state: MissingPresses, event: MissingEvent): MissingPresses {
   switch (event.type) {
     case "cardPress": {
-      const { providerSceneId, press } = event;
+      const { scene, press } = event;
+      const by = exclusionChangedBy(press);
       return {
         ...state,
-        cards: new Map(state.cards).set(providerSceneId, { press, readSince: false }),
+        cards: new Map(state.cards).set(scene.providerSceneId, { press, readSince: false }),
+        // Kept through the next press, so the cards do not move under the pointer.
+        left: by === null ? state.left : { ...scene, by },
       };
     }
     case "runPress":
-      return { ...state, run: event.press };
+      return { ...state, run: event.press, left: null };
     case "landed":
       return {
+        ...state,
         cards: stillToTell(state.cards, event.page),
         // What a run reported outlasts the read that its end sets off. A press that started none
         // was about the page this one replaces.
@@ -52,6 +69,42 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
     case "scenesAsked":
       return { ...state, arrival: watchFromAsk(state.arrival, event.at) };
   }
+}
+
+/** Null for a press that left the scene on its list. */
+export function exclusionChangedBy(press: CardPress["press"]): ExclusionVerb | null {
+  if (press.kind !== "answered" || press.answer.refusal.kind !== "none") return null;
+  return press.sent === "exclude" || press.sent === "removeExclusion" ? press.sent : null;
+}
+
+/** A held page as the next read answers it once the scene left the list. */
+export function pageWithout(
+  page: MissingPageView,
+  { providerSceneId, by }: SceneThatLeft,
+): MissingPageView {
+  const card = page.cards.find((one) => one.providerSceneId === providerSceneId);
+  if (card === undefined) return page;
+  return {
+    ...page,
+    cards: page.cards.filter((one) => one !== card),
+    catalogueSize: page.catalogueSize - 1,
+    monitoredCount: page.monitoredCount - (card.state === "monitored" ? 1 : 0),
+    excludedCount: page.excludedCount + (by === "exclude" ? 1 : -1),
+  };
+}
+
+/**
+ * Null where the list on screen is not the one the scene left, or shows the scene again.
+ *
+ * @param showsExcluded whether the list on screen is the one of the excluded scenes
+ */
+export function sceneToReport(
+  left: SceneThatLeft | null,
+  page: MissingPageView | null,
+  showsExcluded: boolean,
+): SceneThatLeft | null {
+  if (left === null || showsExcluded !== (left.by === "removeExclusion")) return null;
+  return page?.cards.some((card) => card.providerSceneId === left.providerSceneId) ? null : left;
 }
 
 // A press that waits stays, also while its card is on another page. An answered one stays while

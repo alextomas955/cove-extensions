@@ -66,7 +66,7 @@ function mountCard(
         onToggleSelect: () => undefined,
         lastPress: props.lastPress,
         inARun: props.inARun ?? false,
-        onPress: props.onPress ?? (() => undefined),
+        onPress: (verb, scene) => props.onPress?.(verb, scene.providerSceneId),
         setupReason: props.setupReason ?? null,
       }),
     ),
@@ -77,6 +77,13 @@ function mountCard(
 function named(container: HTMLElement, name: string): HTMLButtonElement | null {
   return within(container).queryByRole<HTMLButtonElement>("button", { name });
 }
+
+/** In the order they stand on the card of a scene that is not monitored. */
+const VERBS = [
+  `Monitor ${TITLE} in Whisparr`,
+  `Search for ${TITLE}`,
+  `Exclude ${TITLE} in Whisparr`,
+];
 
 test("a scene in Whisparr's queue states its stage and progress in place of its state", () => {
   const container = mountCard({
@@ -92,17 +99,11 @@ test("each control is a glyph whose name and title say what it does to which sce
   const container = mountCard({ whisparrUrl: "http://whisparr.invalid/movie/1" });
 
   const footer = [
-    ...[`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`].map((name) =>
-      within(container).getByRole("button", { name }),
-    ),
+    ...VERBS.map((name) => within(container).getByRole("button", { name })),
     within(container).getByRole("link", { name: `Open ${TITLE} in Whisparr` }),
   ];
-  expect(footer.map((control) => control.title)).toEqual([
-    `Monitor ${TITLE} in Whisparr`,
-    `Search for ${TITLE}`,
-    `Open ${TITLE} in Whisparr`,
-  ]);
-  expect(footer.map((control) => control.textContent)).toEqual(["", "", ""]);
+  expect(footer.map((control) => control.title)).toEqual([...VERBS, `Open ${TITLE} in Whisparr`]);
+  expect(footer.map((control) => control.textContent)).toEqual(["", "", "", ""]);
 });
 
 test("a monitored scene offers Unmonitor in place of Monitor", async () => {
@@ -118,7 +119,6 @@ test("a monitored scene offers Unmonitor in place of Monitor", async () => {
   expect(sent).toEqual([["unmonitor", SCENE_ID]]);
 });
 
-// The pill already draws the state asked for, which would otherwise offer the opposite verb.
 test("an unmonitor in the air keeps its own control, waiting", () => {
   const container = mountCard({ state: "monitored" }, { lastPress: inFlight("unmonitor") });
 
@@ -160,10 +160,10 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
   expect(sent).toEqual([]);
 });
 
-test("both verbs wait while a run is still working through the scene", () => {
+test("every verb waits while a run is still working through the scene", () => {
   const container = mountCard({}, { inARun: true });
 
-  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`]) {
+  for (const name of VERBS) {
     const control = within(container).getByRole("button", {
       name: `${name}. Cove is waiting for Whisparr.`,
     });
@@ -171,7 +171,7 @@ test("both verbs wait while a run is still working through the scene", () => {
   }
 });
 
-test("both verbs are unavailable while a setup check fails, and say why", async () => {
+test("every verb is unavailable while a setup check fails, and say why", async () => {
   const sent: string[][] = [];
   const reason =
     "Whisparr Sync setup is not finished. The Hard links check failed. Fix it in Settings → Extensions → Whisparr Sync.";
@@ -183,13 +183,50 @@ test("both verbs are unavailable while a setup check fails, and say why", async 
     },
   );
 
-  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`]) {
+  for (const name of VERBS) {
     const control = within(container).getByRole("button", { name: `${name}. ${reason}` });
     expect(control.getAttribute("aria-disabled"), name).toBe("true");
     expect(control.title, name).toBe(`${name}. ${reason}`);
     await userEvent.click(control);
   }
   expect(sent).toEqual([]);
+});
+
+test("while Exclude is in the air the card says Working, and keeps its other verbs as they were", () => {
+  const container = mountCard({ state: "monitored" }, { lastPress: inFlight("exclude") });
+
+  expect(within(container).getByText("Working")).toBeDefined();
+  expect(
+    named(container, `Exclude ${TITLE} in Whisparr. Cove is waiting for Whisparr.`),
+  ).not.toBeNull();
+  expect(named(container, `Unmonitor ${TITLE} in Whisparr`)).not.toBeNull();
+  expect(named(container, `Search for ${TITLE}`)).not.toBeNull();
+});
+
+test.each([
+  [
+    "that Whisparr has offers Remove exclusion and its page",
+    "http://whisparr.invalid/movie/1",
+    [`Open ${TITLE} in Whisparr`],
+  ],
+  ["that Whisparr does not have offers Remove exclusion alone", null, []],
+])("an excluded scene %s", async (_, whisparrUrl, links) => {
+  const sent: string[][] = [];
+  const container = mountCard(
+    { state: "excluded", whisparrUrl, sceneUrl: null },
+    { onPress: (...press) => sent.push(press) },
+  );
+  const card = within(container);
+
+  expect(card.getByText("Excluded")).toBeDefined();
+  const [, ...verbs] = card.getAllByRole("button");
+  expect(verbs.map((control) => control.title)).toEqual([
+    `Remove exclusion of ${TITLE} in Whisparr`,
+  ]);
+  expect(card.queryAllByRole("link").map((link) => link.title)).toEqual(links);
+
+  await userEvent.click(verbs[0]);
+  expect(sent).toEqual([["removeExclusion", SCENE_ID]]);
 });
 
 test("the other verb is unaffected while one is in the air", async () => {
@@ -316,8 +353,7 @@ test("Tab reaches the card's controls in reading order", async () => {
   expect(reached).toEqual([
     `Select ${TITLE}`,
     `Open ${TITLE} at StashDB`,
-    `Monitor ${TITLE} in Whisparr`,
-    `Search for ${TITLE}`,
+    ...VERBS,
     `Open ${TITLE} in Whisparr`,
   ]);
 });

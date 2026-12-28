@@ -9,7 +9,6 @@ import type { ReactNode } from "react";
 import { ArrowDown, Check, CircleAlert, Clock, ExternalLink, Film, User } from "lucide-react";
 import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
 
-import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
@@ -17,6 +16,7 @@ import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type {
+  MissingBulkVerb,
   MissingCard as MissingCardView,
   MissingPerformerChip,
   SceneDownload,
@@ -26,6 +26,7 @@ import type {
 import {
   deselectSceneName,
   downloadLine,
+  exclusionOfSceneSuffix,
   NOT_RELEASED_YET,
   openInWhisparrName,
   openSceneName,
@@ -117,8 +118,20 @@ export function MissingCard({
   const pillState = displayedState(card.state, lastPress);
   const line = cardPressLine(lastPress, card.state);
   const toggle = monitorToggleVerb(pillState, lastPress);
-  // The pill would claim the state asked for before Whisparr has answered.
-  const working = inARun || sent === "monitor" || sent === "unmonitor";
+  const working = inARun || (sent !== null && sent !== "search");
+  const action = (verb: MissingBulkVerb, nameSuffix: string) => (
+    <DisabledControl
+      name={VERB_LABEL[verb]}
+      nameSuffix={nameSuffix}
+      glyph={VERB_GLYPH[verb]}
+      glyphOnly
+      variant="plain"
+      busy={sent === verb}
+      reason={setupReason ?? (sent === verb || inARun ? WAITING_FOR_WHISPARR : null)}
+      className={FOOTER_CONTROL_CLASS}
+      onClick={() => onPress(verb, card)}
+    />
+  );
 
   return (
     <article className={`${CARD_CLASS} ${selected ? SELECTED_CLASS : "border-border"}`}>
@@ -163,39 +176,33 @@ export function MissingCard({
         )}
       </div>
       <div className={CARD_FOOTER_CLASS}>
-        <div className="mr-auto flex min-w-0">
+        <div className="flex min-w-0">
           <CardPill working={working} state={pillState} download={card.download} />
         </div>
-        <CardAction
-          label={VERB_LABEL[toggle]}
-          nameSuffix={sceneInWhisparrSuffix(card.title)}
-          glyph={VERB_GLYPH[toggle]}
-          waiting={sent === toggle}
-          inARun={inARun}
-          setupReason={setupReason}
-          onPress={() => onPress(toggle, card.providerSceneId)}
-        />
-        <CardAction
-          label={VERB_LABEL.search}
-          nameSuffix={searchSceneSuffix(card.title)}
-          glyph={VERB_GLYPH.search}
-          waiting={sent === "search"}
-          inARun={inARun}
-          setupReason={setupReason}
-          onPress={() => onPress("search", card.providerSceneId)}
-        />
-        {card.whisparrUrl === null ? null : (
-          <a
-            href={card.whisparrUrl}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={openInWhisparrName(card.title)}
-            title={openInWhisparrName(card.title)}
-            className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </a>
-        )}
+        {/* One item, so a narrow card wraps all of them and never one alone. */}
+        <div className="ml-auto flex shrink-0 items-center">
+          {card.state === "excluded" ? (
+            action("removeExclusion", exclusionOfSceneSuffix(card.title))
+          ) : (
+            <>
+              {action(toggle, sceneInWhisparrSuffix(card.title))}
+              {action("search", searchSceneSuffix(card.title))}
+              {action("exclude", sceneInWhisparrSuffix(card.title))}
+            </>
+          )}
+          {card.whisparrUrl === null ? null : (
+            <a
+              href={card.whisparrUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={openInWhisparrName(card.title)}
+              title={openInWhisparrName(card.title)}
+              className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </div>
       <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
     </article>
@@ -243,38 +250,6 @@ function AtTheSource({
       {children}
       {mark}
     </a>
-  );
-}
-
-function CardAction({
-  label,
-  nameSuffix,
-  glyph,
-  waiting,
-  inARun,
-  setupReason,
-  onPress,
-}: Readonly<{
-  label: string;
-  nameSuffix: string;
-  glyph: RowIcon;
-  waiting: boolean;
-  inARun: boolean;
-  setupReason: string | null;
-  onPress: () => void;
-}>) {
-  return (
-    <DisabledControl
-      name={label}
-      nameSuffix={nameSuffix}
-      glyph={glyph}
-      glyphOnly
-      variant="plain"
-      busy={waiting}
-      reason={setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null)}
-      className={FOOTER_CONTROL_CLASS}
-      onClick={onPress}
-    />
   );
 }
 

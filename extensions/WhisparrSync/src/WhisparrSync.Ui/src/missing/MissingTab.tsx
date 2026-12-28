@@ -25,7 +25,8 @@ import { addFailure } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
 import { MissingList } from "./MissingList";
 import { MissingListActions } from "./MissingListActions";
-import { afterEvent, NO_PRESSES } from "./missingPressLogic";
+import { showsExcludedScenes } from "./missingFindFilter";
+import { afterEvent, NO_PRESSES, sceneToReport } from "./missingPressLogic";
 import { runningOf, runOutcome, startedNothing } from "./missingRunLogic";
 import {
   gridAnswer,
@@ -81,7 +82,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     entity: `this ${kind}`,
   };
   const outcome = runOutcome(presses.run, run);
-  const ticks = useTicks(page, running === null && outcome === null);
+  const ticks = useTicks(page, view, running === null && outcome === null);
+  const showsExcluded = showsExcludedScenes(view.filters);
   const adding = entryAdd.press.kind === "inFlight";
   const addFailed = addFailure(entryAdd.press, {
     kind,
@@ -125,6 +127,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       }
       list={list}
       provider={names.provider}
+      showsExcluded={showsExcluded}
       setupReason={setupReason}
       running={running}
     />
@@ -217,6 +220,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
             ticks={ticks}
             running={running}
             outcome={outcome}
+            left={sceneToReport(presses.left, page, showsExcluded)}
             onSend={send}
             toolbar={toolbar}
             setupReason={setupReason}

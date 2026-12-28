@@ -36,6 +36,19 @@ test.each([
   (videos, sentence) => expect(copy.unmatchedVideosLine(videos, "StashDB")).toBe(sentence),
 );
 
+test.each([
+  [
+    3,
+    "This covers 3 scenes. Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again.\n\nThey leave this list. To see them, select Filters → Status → Excluded.",
+  ],
+  [
+    1,
+    "This covers 1 scene. Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor it again.\n\nIt leaves this list. To see it, select Filters → Status → Excluded.",
+  ],
+])("the confirmation of Exclude says where %i scenes go", (count, sentence) =>
+  expect(copy.missingExcludeConfirmation(count)).toBe(sentence),
+);
+
 test("the confirmation of Monitor all names how many scenes the list holds, and that each downloads", () => {
   expect(copy.monitorAllConfirmation(1665)).toBe(
     "Whisparr monitors all 1,665 scenes in this list, across every page, and downloads each one when your indexers offer it.",

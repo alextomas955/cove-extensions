@@ -123,8 +123,18 @@ export const ListPage: typeof Host.ListPage = ({
 };
 
 // Cove's own range selection is not modelled.
-export function useMultiSelect() {
+export function useMultiSelect(
+  items: readonly { readonly id: string }[],
+  { preserveOnItemsChange = false, resetKey = "" } = {},
+) {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const listed = preserveOnItemsChange ? "" : items.map(({ id }) => id).join();
+  const key = `${resetKey} ${listed}`;
+  const [tracked, setTracked] = useState(key);
+  if (tracked !== key) {
+    setTracked(key);
+    setSelectedIds(new Set());
+  }
   return {
     selectedIds,
     toggle: (id: string) => setSelectedIds(new Set([...selectedIds, id])),

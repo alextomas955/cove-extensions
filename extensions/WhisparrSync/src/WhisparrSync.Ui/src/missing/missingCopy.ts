@@ -7,7 +7,9 @@ import {
   groupThousands,
   NO_INSTANCE_CONNECTED,
   READ_IS_STALE,
+  sceneExcludeConfirmation,
   severalIdsFrom,
+  VERB_LABEL,
 } from "../common/ui/copy.ts";
 
 export interface ListNames {
@@ -49,6 +51,8 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 export const MISSING_CLEAR_SEARCH = "Clear search";
 
+const EXCLUDED_FILTER = "Filters → Status → Excluded";
+
 /** For a list that was read before Whisparr stopped. */
 export const WHISPARR_NOT_REACHED_OLDER_LIST = `${COULD_NOT_REACH_WHISPARR} These are the last values Cove read. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 
@@ -57,7 +61,7 @@ export const GRID_SENTENCE = {
   nothingMissing: ({ provider, entity }) => `You own every scene ${provider} has for ${entity}.`,
   nothingWhisparrListsIsMissing: ({ entity }) => `You own every scene Whisparr has for ${entity}.`,
   nothingMissingButExcluded: ({ entity }) =>
-    `You own every scene Whisparr has for ${entity}, except the ones on its Import List Exclusions.`,
+    `You own every scene Whisparr has for ${entity}, except the excluded ones. To see those, select ${EXCLUDED_FILTER}.`,
   sourceListsNoScenes: ({ provider, entity }) =>
     `${provider} has no scenes for ${entity}. Check the ID under "Remote IDs" in its Edit dialog.`,
   scenesNotAddedYet: ({ provider, entity }) =>
@@ -238,9 +242,20 @@ export const NOT_RELEASED_YET = "Not released yet";
 
 export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 
-/** The tab has no control that removes an exclusion. */
-export const MISSING_SCENE_IS_EXCLUDED =
-  "This scene is excluded in Whisparr. Remove its exclusion there first.";
+export function missingExcludeConfirmation(count: number): string {
+  const [leave, them] = count === 1 ? ["It leaves", "it"] : ["They leave", "them"];
+  return `This covers ${counted(count, "scene")}. ${sceneExcludeConfirmation(count)}\n\n${leave} this list. To see ${them}, select ${EXCLUDED_FILTER}.`;
+}
+
+export const MISSING_SCENE_IS_EXCLUDED = `This scene is excluded. To remove the exclusion, select ${EXCLUDED_FILTER}.`;
+
+export function sceneWasExcluded(title: string): string {
+  return `"${title}" is excluded. To bring it back, select ${EXCLUDED_FILTER}, then ${VERB_LABEL.removeExclusion}.`;
+}
+
+export function exclusionWasRemoved(title: string): string {
+  return `"${title}" is no longer excluded. Removing an exclusion does not monitor the scene.`;
+}
 
 /** Such as "Downloading 45%". */
 export function downloadLine(download: SceneDownload): string {
@@ -259,6 +274,10 @@ export function deselectSceneName(title: string): string {
 /** Announced after a control's label, so one card's control is told from the next. */
 export function sceneInWhisparrSuffix(title: string): string {
   return `${title} in Whisparr`;
+}
+
+export function exclusionOfSceneSuffix(title: string): string {
+  return `of ${title} in Whisparr`;
 }
 
 export function searchSceneSuffix(title: string): string {

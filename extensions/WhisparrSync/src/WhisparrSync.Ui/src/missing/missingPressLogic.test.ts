@@ -3,10 +3,18 @@ import { expect, test } from "vitest";
 import { missingActionResult, missingCard, missingPage, refusal } from "../common/lib/testAnswers";
 import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from "../wire";
 import type { CardPress } from "./missingCardLogic";
-import { afterEvent, NO_PRESSES, type MissingEvent } from "./missingPressLogic";
+import {
+  afterEvent,
+  NO_PRESSES,
+  pageWithout,
+  sceneToReport,
+  type MissingEvent,
+} from "./missingPressLogic";
 import type { MissingRun, RunPress } from "./missingRunLogic";
 
 const SCENE = "scene-a";
+
+const PRESSED = { providerSceneId: SCENE, title: "Two Tents by a Road" };
 
 const RUN: MissingRun = { kind: "scenes", verb: "monitor", providerSceneIds: [SCENE] };
 
@@ -16,7 +24,7 @@ function landed(providerSceneId = SCENE, download: SceneDownload | null = null):
 }
 
 function cardPress(press: CardPress["press"]): MissingEvent {
-  return { type: "cardPress", providerSceneId: SCENE, press };
+  return { type: "cardPress", scene: PRESSED, press };
 }
 
 function answered(
@@ -81,6 +89,51 @@ test.each<[string, CardPress["press"], boolean]>([
   const state = after(SEARCH_SENT, cardPress(press), landed(SCENE, IMPORT_BLOCKED));
   expect(state.cards.has(SCENE)).toBe(kept);
 });
+
+test("a card that leaves the list takes itself out of the page's counts", () => {
+  const monitored = missingCard({ providerSceneId: SCENE, state: "monitored" });
+  const other = missingCard({ providerSceneId: "scene-b" });
+  const page = missingPage({
+    cards: [monitored, other],
+    catalogueSize: 12,
+    monitoredCount: 4,
+    excludedCount: 2,
+  });
+
+  expect(pageWithout(page, { ...PRESSED, by: "exclude" })).toEqual({
+    ...page,
+    cards: [other],
+    catalogueSize: 11,
+    monitoredCount: 3,
+    excludedCount: 3,
+  });
+  expect(pageWithout(page, { ...PRESSED, by: "removeExclusion" }).excludedCount).toBe(1);
+  const without = missingPage({ cards: [other], catalogueSize: 12 });
+  expect(pageWithout(without, { ...PRESSED, by: "exclude" })).toBe(without);
+});
+
+test("the last scene that left is reported on the list it left, until a run is started", () => {
+  const excluded = after(cardPress(answered("exclude"))).left;
+  const page = missingPage();
+  expect(sceneToReport(excluded, page, false)).toEqual({ ...PRESSED, by: "exclude" });
+  expect(sceneToReport(excluded, page, true)).toBeNull();
+
+  const back = after(cardPress(answered("removeExclusion"))).left;
+  expect(sceneToReport(back, page, true)).toEqual({ ...PRESSED, by: "removeExclusion" });
+  expect(sceneToReport(back, page, false)).toBeNull();
+
+  const again = missingPage({ cards: [missingCard({ providerSceneId: SCENE })] });
+  expect(sceneToReport(excluded, again, false)).toBeNull();
+
+  const run: MissingEvent = { type: "runPress", press: { kind: "inFlight", sent: RUN } };
+  expect(after(cardPress(answered("exclude")), MONITOR_SENT).left).not.toBeNull();
+  expect(after(cardPress(answered("exclude")), run).left).toBeNull();
+});
+
+test.each([
+  ["a refused Exclude", answered("exclude", { refusal: refusal("instanceRefused") })],
+  ["Monitor", answered("monitor")],
+])("%s reports no scene as gone", (_, press) => expect(after(cardPress(press)).left).toBeNull());
 
 test.each<[string, RunPress, boolean]>([
   ["why no job was started is dropped", { kind: "unanswered", sent: RUN, notTaken: false }, false],

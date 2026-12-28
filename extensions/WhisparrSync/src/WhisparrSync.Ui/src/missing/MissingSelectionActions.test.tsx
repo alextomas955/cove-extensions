@@ -20,12 +20,14 @@ function actionsOver({
   onSend = () => undefined,
   selectedCount = 1,
   running = null,
+  showsExcluded = false,
 }: Partial<ActionsProps> = {}) {
   render(
     <MissingSelectionActions
       selectedCount={selectedCount}
       running={running}
       onSend={onSend}
+      showsExcluded={showsExcluded}
       setupReason={setupReason}
     />,
   );
@@ -79,8 +81,12 @@ test.each([
     message:
       "This covers 3 scenes. Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
   },
+  {
+    verb: "exclude" as const,
+    message: "This covers 3 scenes. Whisparr stops monitoring these scenes",
+  },
 ])(
-  "$verb states the count and what it costs, and sends only once confirmed",
+  "$verb states the count and what it does, and sends only once confirmed",
   async ({ verb, message }) => {
     const user = userEvent.setup();
     const sent: string[] = [];
@@ -97,6 +103,19 @@ test.each([
     expect(screen.queryByRole("dialog")).toBeNull();
   },
 );
+
+test("the excluded scenes offer Remove exclusion alone, which is sent without a confirmation", async () => {
+  const sent: string[] = [];
+  actionsOver({ showsExcluded: true, onSend: (one) => sent.push(one) });
+
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Remove exclusion",
+  ]);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Remove exclusion" }));
+
+  expect(sent).toEqual(["removeExclusion"]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
 
 test("cancelling the search confirmation sends nothing", async () => {
   const user = userEvent.setup();
@@ -130,7 +149,7 @@ test("every verb is unavailable while a setup check fails, and names that reason
     },
   });
 
-  for (const verb of [VERB_LABEL.monitor, VERB_LABEL.unmonitor, VERB_LABEL.search]) {
+  for (const verb of ["Monitor", "Unmonitor", "Search", "Exclude"]) {
     const control = screen.getByRole("button", { name: `${verb}. ${reason}` });
     expect(control.getAttribute("aria-disabled"), verb).toBe("true");
     expect(control.title, verb).toBe(`${verb}. ${reason}`);

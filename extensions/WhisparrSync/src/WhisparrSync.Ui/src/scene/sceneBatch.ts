@@ -2,12 +2,11 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
-import { VERB_LABEL } from "../common/ui/copy";
+import { sceneExcludeConfirmation, VERB_LABEL } from "../common/ui/copy";
 import {
   SCENE_BATCH_DETAIL,
   sceneBatchMonitorConfirmation,
   sceneBatchTitle,
-  sceneExcludeConfirmation,
   sceneSearchConfirmation,
   searchLimitReason,
 } from "./sceneCopy";

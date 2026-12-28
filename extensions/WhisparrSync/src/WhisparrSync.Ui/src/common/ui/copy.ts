@@ -351,3 +351,8 @@ export const PRESS_WAS_REFUSED = {
   unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
   permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
 };
+
+export function sceneExcludeConfirmation(count: number): string {
+  const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
+  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again.`;
+}

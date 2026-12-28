@@ -71,4 +71,24 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
       ["status", "Status"],
     ]);
   });
+
+  // The server offers Excluded only while a scene is excluded, and Cove's chip names the option.
+  it("keeps the status in force as an option the list no longer offers", () => {
+    const menu = {
+      key: "status",
+      label: "Status",
+      values: [
+        { value: "monitored", label: "Monitored" },
+        { value: "unmonitored", label: "Unmonitored" },
+      ],
+    };
+    const excluded = { value: "excluded", label: "Excluded" };
+    const options = (values: typeof menu.values, status: string) =>
+      criteriaFor([{ ...menu, values }], { status })[0]?.options;
+
+    expect(options(menu.values, "excluded")).toEqual([...menu.values, excluded]);
+    expect(options([...menu.values, excluded], "excluded")).toEqual([...menu.values, excluded]);
+    expect(criteriaFor([], { status: "excluded" })[0]?.options).toEqual([excluded]);
+    expect(options(menu.values, "monitored")).toEqual(menu.values);
+  });
 });

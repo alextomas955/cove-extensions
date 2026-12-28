@@ -29,6 +29,7 @@ interface Over {
   read?: AsyncRead;
   noCatalogue?: boolean;
   pageIsOutgoing?: boolean;
+  showsExcluded?: boolean;
   onRefresh?: () => void;
 }
 
@@ -63,6 +64,7 @@ function actions(
             : { ...missingPage(), catalogueSize: over.catalogueSize ?? 0, ...over.view },
       }}
       provider="StashDB"
+      showsExcluded={over.showsExcluded ?? false}
     />
   );
 }
@@ -253,6 +255,19 @@ test("Monitor all is offered while at least one listed scene is not monitored", 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByRole("button", { name: MISSING_MONITOR_ALL })).toBeNull();
   expect(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeDefined();
+});
+
+test("the list of excluded scenes has Refresh alone, and an open confirmation goes with it", async () => {
+  const { rerender } = mountActions({ catalogueSize: 12 });
+  await userEvent.setup().click(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL }));
+  expect(screen.getByRole("dialog")).toBeDefined();
+
+  rerender(actions({ catalogueSize: 12, showsExcluded: true }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    ACTION_REFRESH,
+  ]);
 });
 
 test("Refresh waits while the list is being read, and says so", async () => {

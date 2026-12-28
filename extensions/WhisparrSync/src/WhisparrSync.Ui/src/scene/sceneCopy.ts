@@ -80,8 +80,3 @@ export function sceneBatchMonitorConfirmation(count: number): string {
 export function sceneSearchConfirmation(count: number): string {
   return `Whisparr searches for ${count === 1 ? "the scene if it monitors it" : "the scenes that it monitors"} and downloads what it finds. ${DOWNLOADS_AN_OWNED_SCENE_AGAIN}`;
 }
-
-export function sceneExcludeConfirmation(count: number): string {
-  const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
-  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again.`;
-}

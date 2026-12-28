@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
@@ -6,9 +6,11 @@ import type { CatalogueGap } from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
   catalogueStoppedShort,
+  exclusionWasRemoved,
   MISSING_SEARCH,
   MISSING_TITLE,
   onlyNewReleasesListed,
+  sceneWasExcluded,
   SELECT_SHOWN,
 } from "./missingCopy";
 import {
@@ -16,10 +18,12 @@ import {
   filtersOf,
   findFilterOf,
   objectFilterOf,
+  showsExcludedScenes,
   SORT_OPTIONS,
   viewChangeOf,
 } from "./missingFindFilter";
 import { MissingSelectionActions } from "./MissingSelectionActions";
+import type { SceneThatLeft } from "./missingPressLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import type { PageRead } from "./useMissingPage";
@@ -38,6 +42,7 @@ export function MissingList({
   ticks,
   running,
   outcome,
+  left,
   onSend,
   toolbar,
   setupReason,
@@ -52,6 +57,7 @@ export function MissingList({
   ticks: Ticks;
   running: MissingRun | null;
   outcome: Outcome | null;
+  left: SceneThatLeft | null;
   onSend: (run: MissingRun) => void;
   toolbar: ReactNode;
   setupReason: string | null;
@@ -101,12 +107,14 @@ export function MissingList({
           selectedCount={selectedIds.size}
           running={running}
           onSend={(verb) => onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] })}
+          showsExcluded={showsExcludedScenes(view.filters)}
           setupReason={setupReason}
         />
       }
       renderOperations={() => toolbar}
     >
       <OutcomeLine outcome={outcomeAbove} className={outcomeAbove === null ? undefined : "mb-2"} />
+      <SceneLeftLine left={left} />
       {aboveTheCards !== null && (
         <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
           {aboveTheCards}
@@ -114,6 +122,24 @@ export function MissingList({
       )}
       {children}
     </ListPage>
+  );
+}
+
+/** The pressed button went with its card, so the line takes the focus that went with them. */
+function SceneLeftLine({ left }: Readonly<{ left: SceneThatLeft | null }>) {
+  const line = useRef<HTMLDivElement>(null);
+  const sceneId = left?.providerSceneId;
+  useEffect(() => {
+    if (sceneId !== undefined && document.activeElement === document.body) {
+      line.current?.focus({ preventScroll: true });
+    }
+  }, [sceneId]);
+
+  const sentence = left?.by === "exclude" ? sceneWasExcluded : exclusionWasRemoved;
+  return (
+    <div ref={line} tabIndex={-1} className={`focus:outline-none ${left === null ? "" : "mb-2"}`}>
+      <OutcomeLine outcome={left && { mark: "done", sentence: sentence(left.title) }} />
+    </div>
   );
 }
 
