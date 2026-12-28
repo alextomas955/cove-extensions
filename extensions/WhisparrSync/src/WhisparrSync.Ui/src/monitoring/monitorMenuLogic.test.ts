@@ -39,7 +39,7 @@ function menuFor(
     canChange = true,
   }: { inFlight?: boolean; setup?: SetupState; canChange?: boolean } = {},
 ): MonitorMenu {
-  return monitorMenu(view(over), inFlight, setup, canChange);
+  return monitorMenu(view(over), inFlight, setup, canChange, false);
 }
 
 function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
@@ -194,11 +194,12 @@ describe("a refused read", () => {
       false,
       setupStateOf(setupFailing({ kind: "connection", reason: "keyRejected" }), null),
       true,
+      false,
     );
     expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });
     expect(menu.offersReadAgain).toBe(false);
 
-    expect(monitorMenu(refused, false, WEBHOOK_FAILS, true).reason?.sentence).toBe(
+    expect(monitorMenu(refused, false, WEBHOOK_FAILS, true, false).reason?.sentence).toBe(
       "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
     );
   });
@@ -348,7 +349,7 @@ const ALL_SCENES_FOR_ONE =
 const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
 
 const NEW_RELEASES_FOR_ONE_PERFORMER =
-  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download.";
+  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.";
 
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";

@@ -82,13 +82,17 @@ function refusedMenu(refusal: RefusalKind, sentence: string, setup: SetupState):
   };
 }
 
-function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
+function isOffered(
+  id: MonitorActionId,
+  view: EntityMonitoringView,
+  newReleasesUnderWay: boolean,
+): boolean {
   switch (id) {
     case "monitorNewReleases":
     case "monitorAllScenes":
       return true;
     case "unmonitor":
-      return view.monitored;
+      return view.monitored || newReleasesUnderWay;
     case "addMyScenes":
     case "linkFiles":
     case "searchAllMonitored":
@@ -100,12 +104,14 @@ function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
 /**
  * @param setup its reason outranks an action in flight, which clears on its own
  * @param canChange false for an account that cannot change Whisparr, which is offered no item
+ * @param newReleasesUnderWay a job will monitor the performer, which Unmonitor prevents
  */
 export function monitorMenu(
   view: EntityMonitoringView,
   inFlight: boolean,
   setup: SetupState,
   canChange: boolean,
+  newReleasesUnderWay: boolean,
 ): MonitorMenu {
   // What Whisparr has for the entity is unknown, so no item can be offered against it.
   const refused = describeRefusal(view.refusal, view, "read");
@@ -120,12 +126,14 @@ export function monitorMenu(
   }
 
   const blocked = setup.sentence ?? (inFlight ? WAITING_FOR_WHISPARR : null);
-  const items = ALL_ACTIONS.filter((id) => isOffered(id, view)).map((id): MonitorMenuItem => {
-    const { scope } = MONITOR_ACTIONS[id];
-    return view.monitored && scope !== null
-      ? { id, reason: blocked, selected: scope === view.scope }
-      : { id, reason: blocked };
-  });
+  const items = ALL_ACTIONS.filter((id) => isOffered(id, view, newReleasesUnderWay)).map(
+    (id): MonitorMenuItem => {
+      const { scope } = MONITOR_ACTIONS[id];
+      return view.monitored && scope !== null
+        ? { id, reason: blocked, selected: scope === view.scope }
+        : { id, reason: blocked };
+    },
+  );
 
   return {
     reason:

@@ -119,17 +119,17 @@ internal sealed class MonitoringEndpoints(
                 : before);
         }
 
-        if (entityKind is WhisparrEntityKind.Performer)
-        {
-            await newReleases.ChooseOtherwiseAsync(coveId, ct).ConfigureAwait(false);
-        }
-
         var entity = new MonitoredEntity(entityKind, coveId);
-        var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
-            entity,
-            target,
-            scope,
-            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
+        var (view, listedScenesUnmarked, _) = await newReleases.ChooseOtherwiseAsync(
+            entityKind,
+            coveId,
+            choiceCt => monitoring.MonitorAsync(
+                entity,
+                target,
+                scope,
+                addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
+                choiceCt),
+            resolution => resolution.View.Refusal.Kind,
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in EntityMonitoring, which a selection reaches too: a selection of
@@ -163,13 +163,12 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.NotConfigured));
         }
 
-        if (entityKind is WhisparrEntityKind.Performer)
-        {
-            await newReleases.ChooseOtherwiseAsync(coveId, ct).ConfigureAwait(false);
-        }
-
-        var unmonitored = await monitoring.UnmonitorAsync(entityKind, coveId, target, ct)
-            .ConfigureAwait(false);
+        var unmonitored = await newReleases.ChooseOtherwiseAsync(
+            entityKind,
+            coveId,
+            choiceCt => monitoring.UnmonitorAsync(entityKind, coveId, target, choiceCt),
+            resolution => resolution.View.Refusal.Kind,
+            ct).ConfigureAwait(false);
         return TypedResults.Ok(unmonitored.View);
     }
 

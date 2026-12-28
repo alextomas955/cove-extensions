@@ -66,7 +66,8 @@ function EntityMonitorControl({
     monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
   // A failed read still opens, because a hover title does not reach a touch user.
   let menu: MonitorMenu | null = null;
-  if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
+  if (view !== null)
+    menu = monitorMenu(view, inFlight, setup, canChange, monitoring.newReleasesUnderWay);
   else if (readFailed) menu = readFailedMenu(kind, monitoring.readRefused);
 
   const latest = controlNotice(monitoring.press, {
@@ -102,8 +103,9 @@ function EntityMonitorControl({
       setOpen("profiles");
       return;
     }
-    // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
-    if (id === "monitorNewReleases" && selected) return;
+    // All scenes is sent again: it monitors the listed scenes that an earlier job left out. So is
+    // new releases of a performer: what Cove remembers can be from an earlier Whisparr.
+    if (id === "monitorNewReleases" && selected && kind === "studio") return;
     const { scope, confirmation } = MONITOR_ACTIONS[id];
     const ask = { verb, scope };
     const source = sourceName(setup.kind === "ready" ? setup.source : null);

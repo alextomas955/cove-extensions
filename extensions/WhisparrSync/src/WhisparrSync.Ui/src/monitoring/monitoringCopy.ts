@@ -48,6 +48,9 @@ export function stoppedMonitoringResult(noun: WhisparrEntityKind): string {
   return `Whisparr stopped monitoring this ${noun}.`;
 }
 
+export const NEW_RELEASES_WITHDRAWN =
+  "New releases will not be monitored. This performer stays unmonitored.";
+
 /** A scope change on an entity Whisparr stopped monitoring after the menu read it. */
 export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
   return `Whisparr does not monitor this ${noun} now. Select the row again to monitor it.`;

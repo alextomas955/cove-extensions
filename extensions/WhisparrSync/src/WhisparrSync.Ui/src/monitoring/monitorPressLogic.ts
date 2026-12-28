@@ -19,6 +19,7 @@ import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   ENTITY_PROFILE_USE,
   monitoredScopeResult,
+  NEW_RELEASES_WITHDRAWN,
   SEARCHING_FOR_MONITORED_SCENES,
   scopeNeedsMonitoring,
   stoppedMonitoringResult,
@@ -170,6 +171,11 @@ function answeredNotice(
   // The scope route leaves the flag alone, so a studio that is not monitored stays so.
   if (verb === "scope" && answer.monitored === false) {
     return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
+  }
+
+  // Offered on an entity that is not monitored only while its new releases job is under way.
+  if (verb === "unmonitor" && sent.alreadyShown) {
+    return { mark: "done", sentence: NEW_RELEASES_WITHDRAWN };
   }
 
   // The entity was removed in Whisparr after the page was read.

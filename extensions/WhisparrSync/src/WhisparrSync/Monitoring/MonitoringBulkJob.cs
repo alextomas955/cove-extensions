@@ -93,17 +93,11 @@ internal sealed class MonitoringBulkJob(
 
     private string NewReleasesSentences()
     {
-        var performers = new CountedNoun("performer", "performers");
-        var sentences = string.Empty;
-        if (acting.AllScenesNotKept is var lost and > 0)
-        {
-            sentences += $" {performers.Counted(lost)} can now be unmonitored. Select Monitor all scenes to "
-                + $"monitor {(lost == 1 ? "it" : "them")} again.";
-        }
-
+        var sentences = acting.OlderScenesCanDownload ? PerformerNewReleases.OlderScenesCanDownload : string.Empty;
         if (acting is { WithNoScenesAtSource: var empty and > 0, Target.Source: { } source })
         {
-            sentences += $" {MetadataSourceName.Of(source)} lists no scenes for {performers.Counted(empty)}. "
+            var performers = new CountedNoun("performer", "performers").Counted(empty);
+            sentences += $" {MetadataSourceName.Of(source)} lists no scenes for {performers}. "
                 + (empty == 1 ? "Check the ID in Cove." : "Check the IDs in Cove.");
         }
 

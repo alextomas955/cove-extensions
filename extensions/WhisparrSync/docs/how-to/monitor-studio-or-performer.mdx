@@ -44,11 +44,22 @@ not appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
    only the scenes that your metadata source, StashDB or ThePornDB, adds from now on.
 4. Read the confirmation, then select the same label again.
 
-For **Monitor new releases**, Whisparr first lists the scenes the performer already has and leaves them
-unmonitored. New scenes are monitored after that. For a performer with many scenes, this can take
-several minutes. Until the job ends, the icon shows what was monitored before, or the performer as
-unmonitored. To see the result, go to **Settings → Operations → Jobs**. If you select **Unmonitor** or
-**Monitor all scenes** before the job ends, the job leaves your later choice.
+**Monitor new releases** is a job, because Whisparr first lists the scenes the performer already has. For a
+performer with many scenes, this can take several minutes. What happens to those older scenes depends on
+what was monitored before:
+
+- **The performer was not monitored.** Whisparr leaves the older scenes unmonitored.
+- **All scenes were monitored.** The older scenes stay monitored and can still download, also the ones that
+  Whisparr adds to its list during the job. To stop them, open the **Missing** tab, select **Unmonitor all
+  listed**, then confirm.
+
+Until the job ends, the icon shows what was monitored before. To see the result, go to **Settings →
+Operations → Jobs**.
+
+If you change your mind before the job ends, select **Unmonitor** or **Monitor all scenes** in the same
+menu. The job then leaves your later choice. If you reloaded the page, or started the job for several
+performers, the menu can be without **Unmonitor**. To stop the job then, cancel it in **Settings →
+Operations → Jobs**.
 
 If the job says that _Whisparr did not list all scenes of this performer_, see [New releases of a
 performer are not monitored](../troubleshooting#new-releases-of-a-performer-are-not-monitored).

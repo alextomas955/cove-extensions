@@ -43,7 +43,7 @@ import {
   NEEDS_CONFIGURE,
   PAGES,
 } from "./testMonitorControl";
-import { WhisparrStudioActions } from "./EntityMonitorButton";
+import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
 beforeEach(answerEntityRoutes);
 
@@ -147,6 +147,22 @@ test("pressing New Releases while it is selected sends nothing and asks nothing"
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);
   expect(notices()).toEqual([]);
+});
+
+// What Cove remembers can be from an earlier Whisparr, and the job then finds out.
+test("a performer's New Releases is sent again while it is selected", async () => {
+  const user = userEvent.setup();
+  answers.read = () =>
+    monitoringView({ kind: "performer", monitored: true, scope: "futureScenes" });
+  render(
+    withQueryClient(<WhisparrPerformerActions performer={{ id: 1 }} />, createSetupQueryClient()),
+  );
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, checked: true }));
+  await confirm(SCOPE_FUTURE_SCENES, user);
+
+  expect(posted()).toEqual(["entity/performer/1/monitor"]);
 });
 
 test("an item already on its way is not pressable again", async () => {

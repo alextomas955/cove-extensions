@@ -226,6 +226,88 @@ internal sealed class EntityMonitoring(
                 : RefusalKind.InstanceDidNotReportTheChange);
     }
 
+    /// <summary>
+    /// Has Whisparr list the scenes of the entity and want none of them. One whose scenes Whisparr
+    /// already reads keeps its monitoring.
+    /// </summary>
+    internal async Task<Refusal> TrackAsync(
+        MonitoredEntity entity,
+        WhisparrTarget target,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
+        CancellationToken ct)
+    {
+        var (kind, coveId) = entity;
+        var identity = await target.IdentityOfAsync(identities, kind, coveId, ct).ConfigureAwait(false);
+        if (identity.Value is not { } foreignId)
+        {
+            return identity.Refusal;
+        }
+
+        var read = await entities.ReadOnInstanceAsync(kind, foreignId, target, ct).ConfigureAwait(false);
+        if (read.Value is null && !read.NotFound)
+        {
+            return Refusal.OfRead(read);
+        }
+
+        if (kind is WhisparrEntityKind.Performer && read.Value is not { Monitored: true })
+        {
+            // A Whisparr that was set up again can give the new entry the id of the old one.
+            await newReleases.ForgetAsync(foreignId, ct).ConfigureAwait(false);
+        }
+
+        return read.Value is { } held
+            ? await TrackHeldEntityAsync(kind, held, target, ct).ConfigureAwait(false)
+            : await AddTrackedAsync().ConfigureAwait(false);
+
+        async Task<Refusal> AddTrackedAsync()
+        {
+            var defaults = await readDefaults(ct).ConfigureAwait(false);
+            if (defaults.Value is not { } composeWith)
+            {
+                return defaults.Refusal;
+            }
+
+            var added = target.Counted(
+                await target.Instance.TrackCatalogueAsync(kind, foreignId, composeWith, ct).ConfigureAwait(false));
+            if (added.Taken)
+            {
+                await RequestCatalogueReadAfterAddAsync(kind, added.Value, target, ct).ConfigureAwait(false);
+            }
+
+            return Refusal.OfWrite(added);
+        }
+    }
+
+    // Whisparr reads a held entity's catalogue by itself only on its daily refresh, so it is asked
+    // to read it now.
+    private static async Task<RefusalKind> TrackHeldEntityAsync(
+        WhisparrEntityKind kind,
+        EntityOnInstance held,
+        WhisparrTarget target,
+        CancellationToken ct)
+    {
+        if (held.ReadsCatalogue == true)
+        {
+            return RefusalKind.None;
+        }
+
+        if (held.EntityId is not { } entityId)
+        {
+            return RefusalKind.InstanceRefused;
+        }
+
+        var answered = target.Counted(
+            await target.Instance.TrackHeldEntityAsync(kind, entityId, ct).ConfigureAwait(false));
+        var refusal = Refusal.OfWrite(answered);
+        if (refusal is RefusalKind.None)
+        {
+            target.Counted(
+                await target.Instance.RefreshCatalogueAsync(kind, entityId, ct).ConfigureAwait(false));
+        }
+
+        return refusal;
+    }
+
     // Whisparr has to list a performer's older scenes before it is set to want new ones, which takes
     // too long for a request.
     internal static bool ListsOlderScenesFirst(WhisparrEntityKind kind, MonitorScope scope)

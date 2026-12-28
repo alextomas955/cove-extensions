@@ -51,8 +51,7 @@ internal sealed class MonitorNewReleasesJob(
 
         if (ending is not RunEnding.Reached)
         {
-            new RunReport(SummaryCounts.AfterASentence(DidNotFinish, ending) + WhatIsMonitoredNow(), ending)
-                .End(progress, ct);
+            new RunReport(SummaryCounts.AfterASentence(DidNotFinish, ending), ending).End(progress, ct);
         }
 
         if (refusal.Kind is RefusalKind.MonitoringChangedSince)
@@ -68,10 +67,12 @@ internal sealed class MonitorNewReleasesJob(
 
         await LinkEntityFilesJob.EnqueueAsync(jobs, WhisparrEntityKind.Performer, coveId, markListed: false, ct)
             .ConfigureAwait(false);
-        progress.SetSummary(newReleases.SourceListsNoScenes && target.Source is { } source
-            ? $"Monitored: new releases. {MetadataSourceName.Of(source)} lists no scenes for this performer. "
-                + "Check the ID in Cove."
-            : "Monitored: new releases.");
+        progress.SetSummary(
+            "Monitored: new releases."
+                + (newReleases.WasMonitored ? PerformerNewReleases.OlderScenesCanDownload : string.Empty)
+                + (newReleases.SourceListsNoScenes && target.Source is { } source
+                    ? $" {MetadataSourceName.Of(source)} lists no scenes for this performer. Check the ID in Cove."
+                    : string.Empty));
 
         async Task MonitorAsync()
             => refusal = (await newReleases.MonitorAsync(
@@ -84,15 +85,6 @@ internal sealed class MonitorNewReleasesJob(
                 ct).ConfigureAwait(false)).View.Refusal;
     }
 
-    private InvalidOperationException NothingMonitored(Refusal refusal, IJobProgress progress)
-        => RunReport.NothingDone(
-            DidNotFinish + " " + RunRefusal.SentenceFor(refusal) + WhatIsMonitoredNow(), progress);
-
-    private string WhatIsMonitoredNow()
-        => newReleases.AllScenesKept switch
-        {
-            true => " All scenes are still monitored.",
-            false => " This performer can now be unmonitored. Select Monitor all scenes to monitor it again.",
-            null => string.Empty,
-        };
+    private static InvalidOperationException NothingMonitored(Refusal refusal, IJobProgress progress)
+        => RunReport.NothingDone(DidNotFinish + " " + RunRefusal.SentenceFor(refusal), progress);
 }

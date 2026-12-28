@@ -63,6 +63,9 @@ const ONE_OF_TWO_PERFORMERS =
   "Monitor new releases of 2 performers: 1 performer monitored, 1 not set to new releases (Whisparr did not list " +
   "all its scenes). Try that one again later.";
 
+const OLDER_SCENES_STAY_MONITORED =
+  "Monitored: new releases. Older scenes that Whisparr monitors can still download.";
+
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 const SELECTION_JOB_BUDGET_MS = 120_000;
@@ -339,5 +342,33 @@ test("a selection of performers is monitored for new releases, except one whose 
   );
   for (const sceneId of olderScenesOf(listed)) {
     expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
+  }
+});
+
+test("a performer on all scenes keeps them monitored when its new releases are monitored", async ({
+  connected,
+}) => {
+  const { api, instance, run, whisparr } = connected;
+  const foreignId = castPerformerId(run);
+  const performer = await seedCovePerformer(api, {
+    name: `Cast Performer ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: foreignId }],
+  });
+  const monitor = async (scope) => {
+    const { json } = await api.post(
+      extensionRoute(`entity/performer/${String(performer.id)}/monitor`),
+      { scope },
+    );
+    return await followJob(api, json?.jobId, `the job behind ${scope}`);
+  };
+  await monitor("allScenes");
+  // On the metadata source and not in Whisparr yet, so the job has Whisparr list it.
+  await newSceneIsOut(whisparr, foreignId);
+
+  const ended = await monitor("futureScenes");
+
+  expect(ended.summary).toBe(OLDER_SCENES_STAY_MONITORED);
+  for (const sceneId of [...olderScenesOf(foreignId), newSceneOf(foreignId)]) {
+    expect((await sceneResource(instance, sceneId))?.monitored, sceneId).toBe(true);
   }
 });

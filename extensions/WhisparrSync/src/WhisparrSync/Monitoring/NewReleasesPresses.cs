@@ -53,20 +53,43 @@ internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPr
         }
     }
 
-    /// <summary>Called before the write of another choice, which then is the later one.</summary>
-    internal Task ChooseOtherwiseAsync(int performer, CancellationToken ct)
-        => writes.RunAsync(
+    /// <summary>
+    /// Carries out another choice, which withdraws the earlier presses for a performer. They stand
+    /// where the choice was refused, so their job still finishes.
+    /// </summary>
+    internal Task<T> ChooseOtherwiseAsync<T>(
+        WhisparrEntityKind kind,
+        int coveId,
+        Func<CancellationToken, Task<T>> choose,
+        Func<T, RefusalKind> refusalOf,
+        CancellationToken ct)
+    {
+        if (kind is not WhisparrEntityKind.Performer)
+        {
+            return choose(ct);
+        }
+
+        // Read before the wait, because a press made during it is the later choice.
+        NewReleasesPress[] earlier = [.. _open.Keys];
+        return writes.RunAsync(
             this,
-            (own, _) =>
+            async (_, _) =>
             {
-                foreach (var press in own._open.Keys)
+                // Not the caller's token: a browser that leaves the page after Whisparr took the
+                // choice would keep the presses.
+                var chosen = await choose(CancellationToken.None).ConfigureAwait(false);
+                if (refusalOf(chosen) is RefusalKind.None or RefusalKind.InstanceDidNotReportTheChange)
                 {
-                    press.GiveUp(performer);
+                    foreach (var press in earlier)
+                    {
+                        press.GiveUp(coveId);
+                    }
                 }
 
-                return Task.FromResult(true);
+                return chosen;
             },
             ct);
+    }
 
     internal Task<RefusalKind> WriteAsync(
         NewReleasesPress press,

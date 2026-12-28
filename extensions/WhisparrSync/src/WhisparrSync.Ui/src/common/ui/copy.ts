@@ -319,7 +319,7 @@ export function newReleasesConfirmation(
     ...addsTheMissingOnes(count, kind),
     kind === "studio"
       ? `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`
-      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download.`,
+      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.`,
   ].join(" ");
 }
 

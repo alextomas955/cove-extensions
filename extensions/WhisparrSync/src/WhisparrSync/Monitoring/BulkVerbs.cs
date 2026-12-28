@@ -46,8 +46,8 @@ internal sealed class BulkVerbs(
 
     internal int SourceScenesNotRead { get; private set; }
 
-    // Performers that were monitored for all scenes, and that the run did not set back to that.
-    internal int AllScenesNotKept { get; private set; }
+    // Set to new releases while they were monitored, so their older scenes stay monitored.
+    internal bool OlderScenesCanDownload { get; private set; }
 
     internal int WithNoScenesAtSource { get; private set; }
 
@@ -191,23 +191,20 @@ internal sealed class BulkVerbs(
 
         async Task<MonitorResolution> NewReleasesAsync(NewReleasesPress press)
         {
-            try
+            var resolution = await newReleases.MonitorAsync(
+                coveId,
+                press,
+                resolved,
+                addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
+                progress,
+                entityCt).ConfigureAwait(false);
+            if (resolution.View.Refusal.Kind is RefusalKind.None)
             {
-                var resolution = await newReleases.MonitorAsync(
-                    coveId,
-                    press,
-                    resolved,
-                    addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
-                    progress,
-                    entityCt).ConfigureAwait(false);
-                WithNoScenesAtSource +=
-                    resolution.View.Refusal.Kind is RefusalKind.None && newReleases.SourceListsNoScenes ? 1 : 0;
-                return resolution;
+                WithNoScenesAtSource += newReleases.SourceListsNoScenes ? 1 : 0;
+                OlderScenesCanDownload |= newReleases.WasMonitored;
             }
-            finally
-            {
-                AllScenesNotKept += newReleases.AllScenesKept is false ? 1 : 0;
-            }
+
+            return resolution;
         }
     }
 }
