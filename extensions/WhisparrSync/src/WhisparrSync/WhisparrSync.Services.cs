@@ -103,6 +103,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<LibrarySceneIdentityPort>();
         services.AddScoped<EntityFiles>();
         services.AddScoped<OwnedScenePort>();
+        services.AddScoped<FileHashPort>();
 
         // Linking
         services.AddSingleton<LinkingSizes>();
@@ -142,6 +143,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<MissingBulkEndpoints>();
         services.AddScoped<MissingCardEndpoints>();
         services.AddScoped<HeldSceneRows>();
+        services.AddScoped<OwnedCopies>();
         services.AddScoped<SceneMarker>();
         services.AddScoped<MissingBulkJob>();
         services.AddScoped<MissingSearchJob>();

@@ -110,6 +110,20 @@ internal static class SummaryCounts
         string searchedFor, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
         => WithOthers($"Whisparr is searching for {searchedFor}.", ending, others);
 
+    // Not one of the figures, because it also says where the user finds the video. The verb names the
+    // card's button.
+    internal static string MayBeOwned(int count, string verb)
+        => count switch
+        {
+            0 => string.Empty,
+            1 => $" 1 skipped because you may already have it. {ToSeeTheVideo(verb)}",
+            _ => string.Create(
+                CultureInfo.InvariantCulture,
+                $" {count:N0} skipped because you may already have them. {ToSeeTheVideo(verb)}"),
+        };
+
+    private static string ToSeeTheVideo(string verb) => $"To see the video, select {verb} on the card.";
+
     internal static string WithOthers(
         string sentence, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
     {

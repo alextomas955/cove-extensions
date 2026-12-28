@@ -2022,6 +2022,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "anyway",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -2191,6 +2198,13 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "anyway",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -4333,6 +4347,22 @@
           }
         }
       },
+      "MissingOwnedCopy": {
+        "required": [
+          "videoId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "MissingPageView": {
         "required": [
           "cards",
@@ -4443,7 +4473,8 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr"
+          "searchIsWithWhisparr",
+          "ownedCopy"
         ],
         "type": "object",
         "properties": {
@@ -4455,6 +4486,16 @@
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
+          },
+          "ownedCopy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MissingOwnedCopy"
+              }
+            ]
           }
         }
       },
@@ -4685,7 +4726,8 @@
           "sceneIsExcluded",
           "sceneIsNotExcluded",
           "sceneIsAlreadyExcluded",
-          "sceneIsAlreadyInThatState"
+          "sceneIsAlreadyInThatState",
+          "libraryMayHaveScene"
         ]
       },
       "RegisterCallbackRequest": {

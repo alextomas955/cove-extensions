@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mime;
 using System.Text;
 using System.Text.Json;
@@ -115,6 +116,39 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             candidate => kind == WhisparrEntityKind.Performer
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
+
+    // Well under the size an answer is read to: a popular scene has hundreds of fingerprints.
+    public int ScenesPerFingerprintRead => 40;
+
+    // One field for each scene, because the query that takes a list of them is younger and not every
+    // server has it. A scene it does not know is answered as null and with no error.
+    public async Task<IReadOnlyList<SceneFingerprint>?> ReadFingerprintsAsync(
+        IReadOnlyList<string> providerSceneIds, CancellationToken ct)
+    {
+        var variables = new JsonObject();
+        var declared = new List<string>();
+        var fields = new StringBuilder();
+        for (var at = 0; at < providerSceneIds.Count; at++)
+        {
+            variables[$"id{at}"] = providerSceneIds[at];
+            declared.Add($"$id{at}: ID!");
+            fields.Append(CultureInfo.InvariantCulture, $"  s{at}: findScene(id: $id{at}) {{ ...Hashes }}\n");
+        }
+
+        var query = $"query MissingFingerprints({string.Join(", ", declared)}) {{\n{fields}}}\n"
+            + "fragment Hashes on Scene { fingerprints { hash algorithm duration } }";
+        var answered = await AskAsync(query, variables, ct).ConfigureAwait(false);
+        if (answered.Outcome is ProviderOutcome.Refused)
+        {
+            return [];
+        }
+
+        return answered.Body is { } data
+            ? [.. providerSceneIds.SelectMany((id, at) => data.TryGetProperty($"s{at}", out var scene)
+                ? ProviderLookup.Fingerprints(id, scene, "fingerprints", "algorithm")
+                : [])]
+            : null;
+    }
 
     // A studio counts its own scenes, not those of its child studios.
     private static JsonObject Scope(ProviderCatalogueRequest request, int page, int perPage)

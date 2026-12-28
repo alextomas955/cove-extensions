@@ -33,7 +33,8 @@ internal static class RefusedUnit
                 or RefusalKind.InstanceHoldsNoSuchEntity
                 or RefusalKind.WhisparrHasNoEntryForScene
                 or RefusalKind.WhisparrIsNotMonitoringThisScene
-                or RefusalKind.SceneIsExcluded => JobUnitOutcome.Skipped,
+                or RefusalKind.SceneIsExcluded
+                or RefusalKind.LibraryMayHaveScene => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };

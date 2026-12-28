@@ -36,6 +36,20 @@ internal sealed record ProviderIdentityLookup(ProviderLookupOutcome Outcome, str
             : ProviderLookupOutcome.NotReached);
 }
 
+internal enum SceneHashAlgorithm
+{
+    Oshash,
+
+    Phash,
+}
+
+/// <summary>
+/// A hash that users of the source submitted for the scene. <c>DurationSeconds</c> is the length of
+/// the file it was made from, and null where the source gives none.
+/// </summary>
+internal sealed record SceneFingerprint(
+    string ProviderSceneId, SceneHashAlgorithm Algorithm, string Hash, int? DurationSeconds);
+
 /// <summary>
 /// The metadata provider configured in Cove. No member takes a path, verb or query string, so a
 /// caller cannot send the stored key to an address of its choosing.
@@ -69,6 +83,16 @@ internal interface IProviderCatalogue
     /// </summary>
     Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct);
+
+    /// <summary>The most scenes <see cref="ReadFingerprintsAsync"/> takes.</summary>
+    int ScenesPerFingerprintRead { get; }
+
+    /// <summary>
+    /// One request. Null where the provider gave no answer or refused the key, so asking about more
+    /// scenes gives none either. A scene the provider does not know has no fingerprints.
+    /// </summary>
+    Task<IReadOnlyList<SceneFingerprint>?> ReadFingerprintsAsync(
+        IReadOnlyList<string> providerSceneIds, CancellationToken ct);
 }
 
 /// <summary>

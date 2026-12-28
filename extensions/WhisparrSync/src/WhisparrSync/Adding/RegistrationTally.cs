@@ -15,6 +15,9 @@ internal enum SceneRegistration
     // On Whisparr's exclusion list, so no request was sent that would take it off.
     Excluded,
 
+    // A video of the library has the same file, so the run left it out.
+    MayBeOwned,
+
     // Whisparr holds no row for it and the run was not to add one.
     NotHeld,
 
@@ -62,6 +65,7 @@ internal sealed class RegistrationTally
             SceneRegistration.Registered or SceneRegistration.Moved => JobUnitOutcome.Succeeded,
             SceneRegistration.AlreadyHeld
                 or SceneRegistration.Excluded
+                or SceneRegistration.MayBeOwned
                 or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
             SceneRegistration.NotAdded
                 or SceneRegistration.Refused

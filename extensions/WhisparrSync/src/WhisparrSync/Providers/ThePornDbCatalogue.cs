@@ -155,6 +155,31 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             candidate => SearchExactAsync(resolved, kind, candidate, ct)).ConfigureAwait(false);
     }
 
+    // It answers one scene at a time.
+    public int ScenesPerFingerprintRead => 1;
+
+    public async Task<IReadOnlyList<SceneFingerprint>?> ReadFingerprintsAsync(
+        IReadOnlyList<string> providerSceneIds, CancellationToken ct)
+    {
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
+        {
+            return null;
+        }
+
+        var id = providerSceneIds.Single();
+        var answered = await AskAsync(
+                resolved, $"{ScenesRoute}/{Uri.EscapeDataString(id)}", string.Empty, ct)
+            .ConfigureAwait(false);
+        if (answered.Outcome is ProviderOutcome.Refused)
+        {
+            return [];
+        }
+
+        return answered.Body is { } body
+            ? [.. ProviderLookup.Fingerprints(id, body.GetProperty("data"), "hashes", "type")]
+            : null;
+    }
+
     private static JsonElement Meta(JsonElement answer)
         => answer.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object
             ? meta

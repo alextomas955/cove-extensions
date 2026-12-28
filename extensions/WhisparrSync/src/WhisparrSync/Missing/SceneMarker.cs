@@ -7,17 +7,21 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
+using WhisparrSync.Whisparr;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
 
 // Mark is null where the run cannot start, and Instead is how that run ends. Beside a Mark, Refusal
-// says why a scene Whisparr holds no row for cannot be added.
+// says why a scene Whisparr holds no row for cannot be added. Changes is false for a scene that Mark
+// would send nothing for.
 internal sealed record SceneMarking(
     Func<string, CancellationToken, Task<SceneRegistration>>? Mark, Refusal Refusal = default)
 {
     internal MissingBulkRun Instead { get; private init; } = MissingBulkRun.NotStarted(Refusal);
+
+    internal Func<string, bool> Changes { get; init; } = _ => true;
 
     internal static SceneMarking ScenesNotRead { get; } =
         new(Mark: null) { Instead = new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead) };
@@ -31,6 +35,7 @@ internal sealed class SceneMarker(
     AddDefaultsResolver adds,
     ProviderEndpointPort endpoints,
     MissingSetReader sets,
+    OwnedCopies copies,
     InstanceCatalogueCache cache)
 {
     // progress is null where the marking is one step of a run that reports units of its own: Cove
@@ -51,14 +56,15 @@ internal sealed class SceneMarker(
             var marking = await (batch.Verb is MissingBulkVerb.Exclude or MissingBulkVerb.RemoveExclusion
                 ? AimAtExclusionsAsync(batch, target, ct)
                 : AimAsync(batch, target, ct)).ConfigureAwait(false);
-            if (marking.Mark is not { } mark)
+            if (marking.Mark is null || target.Source is not { } source)
             {
                 return marking.Instead;
             }
 
             return (batch.Selected ?? await ReadListedAsync(batch, target, ct).ConfigureAwait(false))
                 is { } scenes
-                    ? await MarkAsync(scenes, mark, marking.Refusal, progress, ct).ConfigureAwait(false)
+                    ? await MarkAsync(scenes, marking, source, batch.LeavesOutCopies, progress, ct)
+                        .ConfigureAwait(false)
                     : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -74,11 +80,13 @@ internal sealed class SceneMarker(
     }
 
     // Repeats are dropped first: a selection can carry one identifier twice, which would issue two
-    // adds.
-    private static async Task<MissingBulkRun> MarkAsync(
+    // adds. The source is asked about a batch just before its scenes are marked, so a long run starts
+    // at once and one that is stopped has asked for nothing it did not use.
+    private async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
-        Func<string, CancellationToken, Task<SceneRegistration>> mark,
-        Refusal addRefusal,
+        SceneMarking marking,
+        MetadataSource source,
+        bool leavesOutCopies,
         IJobProgress? progress,
         CancellationToken ct)
     {
@@ -93,18 +101,25 @@ internal sealed class SceneMarker(
         var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
             ? MissingBulkRunOutcome.EverySceneFailed
             : MissingBulkRunOutcome.ScenesOffered;
-        return new MissingBulkRun(outcome, addRefusal) { Ending = ending, Scenes = tally };
+        return new MissingBulkRun(outcome, marking.Refusal) { Ending = ending, Scenes = tally };
 
         async Task MarkEachAsync()
         {
             progress?.DeclareUnitCount(scenes.Count);
-            foreach (var providerSceneId in scenes)
+            var batches = copies.InBatchesAsync(
+                source, scenes, scene => leavesOutCopies && marking.Changes(scene), ct);
+            await foreach (var (batch, owned) in batches.ConfigureAwait(false))
             {
-                ct.ThrowIfCancellationRequested();
-                using var unit = progress?.StartUnit(providerSceneId);
-                var registration = await mark(providerSceneId, ct).ConfigureAwait(false);
-                tally.Record(registration);
-                unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
+                foreach (var providerSceneId in batch)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    using var unit = progress?.StartUnit(providerSceneId);
+                    var registration = owned.Contains(providerSceneId)
+                        ? SceneRegistration.MayBeOwned
+                        : await marking.Mark!(providerSceneId, ct).ConfigureAwait(false);
+                    tally.Record(registration);
+                    unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
+                }
             }
         }
     }
@@ -134,6 +149,7 @@ internal sealed class SceneMarker(
             Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
                 ? Task.FromResult(SceneRegistration.Excluded)
                 : mark(providerSceneId, markCt),
+            Changes = scene => !excluded.Contains(scene) && marking.Changes(scene),
         };
     }
 
@@ -210,7 +226,10 @@ internal sealed class SceneMarker(
             return SceneMarking.ScenesNotRead;
         }
 
-        return new SceneMarking(MarkAsync, adding.Refusal);
+        return new SceneMarking(MarkAsync, adding.Refusal)
+        {
+            Changes = scene => IsToChange(held.Value?.GetValueOrDefault(scene), monitored, adding.Value is not null),
+        };
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
@@ -246,6 +265,9 @@ internal sealed class SceneMarker(
         static SceneRegistration Offered(SceneRegistration added)
             => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
+
+    private static bool IsToChange(WhisparrCatalogueScene? row, bool monitored, bool canAdd)
+        => row is { InstanceSceneId: not null } ? row.Monitored != monitored : canAdd;
 
     // The caller answers for the exclusion list. Composed once for the run, because composing
     // counts files in the library.

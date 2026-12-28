@@ -254,8 +254,9 @@ public sealed class MissingJobTests
         Assert.Equal(verb == "monitor", MissingJobs.IsMonitored(host, "a"));
     }
 
-    // The tab can be narrowed, and the user presses for what it shows. The provider's own count is
-    // for a page, and each request to a provider is counted against the user's key.
+    // The tab can be narrowed, and the user presses for what it shows. Each request to a provider is
+    // counted against the user's key, so it is asked only about the scenes the run would change, and
+    // not for its own count, which is for a page.
     [Theory]
     [InlineData("?q=pool", "a", "c")]
     [InlineData("?filters=status:unmonitored&q=pool", "a")]
@@ -278,7 +279,11 @@ public sealed class MissingJobTests
 
         Assert.Equal(shown, page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal));
         Assert.Equal(shown, progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        var asked = Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host != "whisparr").Json!;
+        Assert.Contains("fingerprints", asked["query"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(
+            shown.Where(scene => scene != "c"),
+            asked["variables"]!.AsObject().Select(scene => scene.Value!.GetValue<string>()).Order(StringComparer.Ordinal));
     }
 
     // A list that did not arrive is not one with nothing in it, and without the exclusions the job

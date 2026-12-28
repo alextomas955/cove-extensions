@@ -60,6 +60,28 @@ internal static class ProviderLookup
         };
     }
 
+    // The two providers list a scene's hashes alike but for the member that names the algorithm. A
+    // hash of any other algorithm is left out.
+    internal static IEnumerable<SceneFingerprint> Fingerprints(
+        string providerSceneId, JsonElement scene, string list, string algorithm)
+    {
+        if (scene.ValueKind != JsonValueKind.Object
+            || !scene.TryGetProperty(list, out var rows)
+            || rows.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var row in rows.EnumerateArray())
+        {
+            if (Text(row, "hash") is { Length: > 0 } hash
+                && Enum.TryParse<SceneHashAlgorithm>(Text(row, algorithm), ignoreCase: true, out var named))
+            {
+                yield return new SceneFingerprint(providerSceneId, named, hash, Number(row, "duration"));
+            }
+        }
+    }
+
     // A member of any other JSON kind reads as absent.
     internal static string? Text(JsonElement row, string property)
         => row.ValueKind == JsonValueKind.Object

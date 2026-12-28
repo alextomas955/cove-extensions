@@ -22,8 +22,8 @@ internal enum MissingBulkSearchOutcome
     // Whisparr took the one command, and reading it back by its id did not confirm it.
     Unconfirmed,
 
-    // Every selected scene has no Whisparr entry or is excluded, so the command had no scene to
-    // name.
+    // Every selected scene has no Whisparr entry, is excluded or may be in the library, so the
+    // command had no scene to name.
     NothingToSearch,
 
     // The run was refused before the command, and the run's refusal says why.
@@ -47,13 +47,15 @@ internal sealed record MissingBulkSearchRun(
     IReadOnlyCollection<string> Searched,
     int WithoutAnEntry = 0,
     int Excluded = 0,
+    int MayBeOwned = 0,
     Refusal Refusal = default)
 {
     internal static MissingBulkSearchRun NotStarted(Refusal refusal)
         => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
 
-internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targets, HeldSceneRows held)
+internal sealed class MissingSearchJob(
+    SetupRecheck setup, WhisparrTargets targets, HeldSceneRows held, OwnedCopies copies)
 {
     // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported
     // as done is one Cove knows is being searched for.
@@ -146,23 +148,32 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];
-        List<string> searched = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
-        var withoutAnEntry = selected.Count - known.Count;
-        var excluded = known.Count - searched.Count;
+        List<string> wanted = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
+        List<string> searched = [];
+        await foreach (var (batched, owned) in copies.InBatchesAsync(source, wanted, _ => true, ct).ConfigureAwait(false))
+        {
+            searched.AddRange(batched.Where(providerSceneId => !owned.Contains(providerSceneId)));
+        }
+
+        var counted = new MissingBulkSearchRun(
+            MissingBulkSearchOutcome.NothingToSearch,
+            [],
+            selected.Count - known.Count,
+            known.Count - wanted.Count,
+            wanted.Count - searched.Count);
         if (searched.Count == 0)
         {
-            return new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.NothingToSearch, [], withoutAnEntry, excluded);
+            return counted;
         }
 
         List<int> named =
             [.. searched.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
         return await SceneSearch.SearchConfirmedAsync(target, named, ct).ConfigureAwait(false) switch
         {
-            SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Searching, searched, withoutAnEntry, excluded),
-            SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Unconfirmed, searched, withoutAnEntry, excluded),
+            SceneSearchOutcome.Confirmed
+                => counted with { Outcome = MissingBulkSearchOutcome.Searching, Searched = searched },
+            SceneSearchOutcome.Unconfirmed
+                => counted with { Outcome = MissingBulkSearchOutcome.Unconfirmed, Searched = searched },
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
             // NoEntry comes from a scene's own row, and this command names only scenes Whisparr
@@ -179,7 +190,7 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
             MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(
                 CountedNoun.Scene.Counted(run.Searched.Count), RunEnding.Reached) + Skipped(run),
             MissingBulkSearchOutcome.Unconfirmed => SummaryCounts.SearchNotConfirmed + Skipped(run),
-            MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0
+            MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0 || run.MayBeOwned > 0
                 => "Nothing was searched." + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch
                 => SummaryCounts.Outcome(
@@ -199,7 +210,9 @@ internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targe
         };
 
     private static string Skipped(MissingBulkSearchRun run)
-        => WithoutAnEntry(run.WithoutAnEntry) + Excluded(run.Excluded);
+        => WithoutAnEntry(run.WithoutAnEntry)
+            + Excluded(run.Excluded)
+            + SummaryCounts.MayBeOwned(run.MayBeOwned, "Search");
 
     private static string Excluded(int count)
         => count switch

@@ -95,6 +95,17 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
         return file.Id;
     }
 
+    /// <summary>Puts a file in the library with the hash Cove made of it.</summary>
+    public async Task HashedFileAsync(
+        int videoId, string type, string hash, double duration = 0, string path = "/hashed/file.mp4")
+    {
+        await using var db = newContext();
+        var file = (await db.FindAsync<VideoFile>([await FileAsync(path, videoId)], Ct))!;
+        file.Duration = duration;
+        db.Add(new FileFingerprint { FileId = file.Id, Type = type, Value = hash });
+        await db.SaveChangesAsync(Ct);
+    }
+
     /// <summary>Removes the row alone. The file on the disk stays.</summary>
     public async Task ForgetFileAsync(string path)
     {

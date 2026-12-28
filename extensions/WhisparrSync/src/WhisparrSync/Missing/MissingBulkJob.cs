@@ -11,7 +11,8 @@ namespace WhisparrSync.Missing;
 /// Which scenes of one studio or performer a run marks, and which way. <c>Selected</c> is null
 /// where it marks every scene the tab lists under <c>TitleSearch</c> and <c>Filters</c>. Those are
 /// read when the run starts, so what waits in the queue does not grow with the catalogue. A run that
-/// excludes, or removes exclusions, always has the scenes selected.
+/// excludes, or removes exclusions, always has the scenes selected. <c>LeavesOutCopies</c> is only
+/// for a run that monitors: it leaves out the scenes whose file the library may have.
 /// </summary>
 internal sealed record MissingBulkBatch(
     WhisparrEntityKind Kind,
@@ -19,7 +20,8 @@ internal sealed record MissingBulkBatch(
     MissingBulkVerb Verb,
     IReadOnlyList<string>? Selected = null,
     string? TitleSearch = null,
-    string? Filters = null);
+    string? Filters = null,
+    bool LeavesOutCopies = false);
 
 internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 {
@@ -89,6 +91,7 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
                 (run.Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr))
+            + SummaryCounts.MayBeOwned(run.Scenes[SceneRegistration.MayBeOwned], "Monitor")
             + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not RefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);

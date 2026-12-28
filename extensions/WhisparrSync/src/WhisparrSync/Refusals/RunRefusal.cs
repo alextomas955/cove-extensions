@@ -60,6 +60,7 @@ internal static class RunRefusal
                 or RefusalKind.SceneIsNotExcluded
                 or RefusalKind.SceneIsAlreadyExcluded
                 or RefusalKind.SceneIsAlreadyInThatState
+                or RefusalKind.LibraryMayHaveScene
                 => throw new ArgumentException($"No run ends on {refusal.Kind}.", nameof(refusal)),
             _ => throw new UnreachableException(),
         };

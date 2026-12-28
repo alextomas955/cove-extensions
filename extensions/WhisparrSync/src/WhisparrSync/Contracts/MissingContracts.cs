@@ -182,10 +182,18 @@ public sealed record MissingCountView(int? Count);
 
 /// <summary>
 /// <c>SearchIsWithWhisparr</c> is true once a search has been read back as accepted. False with no
-/// refusal is a search Whisparr accepted without that confirmation.
+/// refusal is a search Whisparr accepted without that confirmation. <c>OwnedCopy</c> is null beside
+/// every refusal but <see cref="RefusalKind.LibraryMayHaveScene"/>, and there too where the account
+/// may see none of the videos.
 /// </summary>
 public sealed record MissingSceneActionResult(
-    WhisparrEntityState State, Refusal Refusal, bool SearchIsWithWhisparr);
+    WhisparrEntityState State,
+    Refusal Refusal,
+    bool SearchIsWithWhisparr,
+    [property: JsonRequired] MissingOwnedCopy? OwnedCopy = null);
+
+/// <summary>The first video with the scene's file fingerprint that the account may see.</summary>
+public sealed record MissingOwnedCopy(int VideoId, string Title);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingBulkVerb

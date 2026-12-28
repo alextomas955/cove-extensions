@@ -100,6 +100,12 @@ public enum RefusalKind
     SceneIsAlreadyExcluded,
 
     SceneIsAlreadyInThatState,
+
+    /// <summary>
+    /// A video of the library has the same file fingerprint and no identifier from the metadata
+    /// source, so Whisparr could download the scene a second time. A press can ask to go on.
+    /// </summary>
+    LibraryMayHaveScene,
 }
 
 /// <summary>
