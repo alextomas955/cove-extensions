@@ -47,7 +47,7 @@ To look for a file at once, select **Search**.
 3. In the bar above the cards, select **Whisparr**, near the right end.
 4. Select an action. If a confirmation opens, read it, then confirm.
 
-   ![Two videos are selected on the Videos page. In the bar above them, Whisparr, then Monitor, turns their badges green.](../img/select-videos.webp)
+   ![Two videos are selected on the Videos page. In the bar above them, Whisparr, then Monitor, turns their badges green, and a line gives the result.](../img/select-videos.webp)
 
 The badges in the picture show only when you [turn them on](./show-status-on-cards).
 

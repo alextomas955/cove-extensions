@@ -71,7 +71,7 @@ fingerprint as the scene, but no ID. Cove did not ask Whisparr for the scene yet
 2. In the bar above the cards, select **Monitor**, then confirm.
 3. To look for the scenes now, select **Search**, then confirm.
 
-   ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor and Search.](../img/missing-selected.jpg)
+   ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor, Search and Exclude.](../img/missing-selected.jpg)
 
 **Monitor** and **Search** skip the scenes that you may already have, and a line above the cards says how
 many. To see which video it is, select the same button on the card. If StashDB does not send the file

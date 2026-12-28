@@ -4,7 +4,7 @@ Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that connect
 Whisparr v5, so that you can use Whisparr from inside Cove. Monitor studios, performers and scenes, find
 the scenes you are missing, and get the downloads added to your library.
 
-![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/WhisparrSync/docs/img/missing-scenes.jpg)
+![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor, search for and exclude it.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/WhisparrSync/docs/img/missing-scenes.jpg)
 
 - **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection.
 - **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes

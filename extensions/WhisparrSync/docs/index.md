@@ -10,7 +10,7 @@ Whisparr Sync connects Cove to Whisparr v5, so that you can use Whisparr from in
 studios, performers and scenes, find the scenes you are missing, and get the downloads added to your
 library.
 
-![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](./img/missing-scenes.jpg)
+![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor, search for and exclude it.](./img/missing-scenes.jpg)
 
 ## What it does
 
