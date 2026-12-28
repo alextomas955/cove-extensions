@@ -54,8 +54,8 @@ internal sealed class DeletedFilesCleanUp(
         }
     }
 
-    // Answers whether a link is left that the next run can remove: its file has to settle first, or
-    // the file system refused.
+    // Answers whether a link is left that a later run can remove: its file has to settle first or
+    // could not be read, or the file system refused.
     private async Task<bool> CleanAsync(LinkTarget target, LinkTally tally, CancellationToken ct)
     {
         var scenes = new DeletedScenes(
@@ -67,10 +67,10 @@ internal sealed class DeletedFilesCleanUp(
         {
             foreach (var folder in batch)
             {
-                linksLeft |= folder.WaitingToSettle > 0;
+                linksLeft |= folder.Waiting > 0;
                 tally.Add(new LinkRun
                 {
-                    LinksWaiting = folder.WaitingToSettle,
+                    LinksWaiting = folder.Waiting,
                     NamesNotComposedHere = folder.NotComposedHere,
                 });
             }
@@ -78,7 +78,11 @@ internal sealed class DeletedFilesCleanUp(
             // Without the time Whisparr takes to answer, which does not grow with the library.
             reading += clock.GetElapsedTime(since);
             linksLeft |= await RemoveAsync(
-                [.. batch.Where(folder => folder.Removable > 0)], target, scenes, tally, ct)
+                [.. batch.Where(folder => folder.Removable > 0 || folder.RemovableOnceDeleted > 0)],
+                target,
+                scenes,
+                tally,
+                ct)
                 .ConfigureAwait(false);
             since = clock.GetTimestamp();
         }
@@ -119,7 +123,7 @@ internal sealed class DeletedFilesCleanUp(
 
             foreach (var folder in scene)
             {
-                if (sweep.RemoveLinksIn(folder, keepsTheLast: isOwned) is not var (removed, stillThere))
+                if (sweep.RemoveLinksIn(folder, isOwned) is not var (removed, stillThere))
                 {
                     tally.Add(new LinkRun { LinksWaiting = folder.Removable });
                     continue;

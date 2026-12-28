@@ -51,7 +51,7 @@ public sealed class RegistrationFollowsItsFilesTests
     }
 
     // Two library folders on one drive. The moved file keeps its link in the first and gets one in the
-    // second. Each of the two links would keep the other, and the space of the file, after its delete.
+    // second.
     [Fact]
     public async Task ASceneWhoseFileMovedOnOneDriveKeepsOneLinkAndItsFileCanBeDeleted()
     {
@@ -96,6 +96,20 @@ public sealed class RegistrationFollowsItsFilesTests
             ", 1 link removed.", (await host.SyncLibraryAsync()).Summaries[^1], StringComparison.Ordinal);
         Assert.Empty(LinksIn(host, 0));
         Assert.Single(LinksIn(host, 1));
+    }
+
+    // The sync comes across it twice, for the scene and for the folder.
+    [Fact]
+    public async Task AnOldLinkThatCannotBeReadIsCountedOnce()
+    {
+        await using var host = await SyncedAsync();
+        WhisparrSyncHost.PutALinkCoveCannotRead(Path.GetDirectoryName(Assert.Single(LinksIn(host, 0)))!);
+        await MoveTheFileOnItsDriveAsync(host);
+
+        Assert.EndsWith(
+            "1 link removed, 1 waiting for a later job.",
+            (await host.SyncLibraryAsync()).Summaries[^1],
+            StringComparison.Ordinal);
     }
 
     [Theory]

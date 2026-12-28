@@ -66,9 +66,9 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep
             return relocated.Answer is { NotAnswered: true } ? remoteId : null;
         }
 
-        var (removed, stillThere) =
+        var (removed, stillThere, unread) =
             sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots);
-        pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
+        pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere + unread });
 
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;

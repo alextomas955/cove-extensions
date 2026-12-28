@@ -4,8 +4,10 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.LinkTree;
 
 /// <summary>
-/// One scene's folder as it was just read. <c>Removable</c> counts the links whose file has no name
-/// left in the library.
+/// One scene's folder as it was just read. <c>Removable</c> counts the links that are the only name of
+/// their file. <c>RemovableOnceDeleted</c> counts the links whose file has more names, all of them links of
+/// this scene. <c>Waiting</c> counts the links that a later reading can decide about: the file changed too
+/// recently, or could not be read.
 /// </summary>
 /// <remarks>
 /// <c>RemoteId</c> is null where the folder's name does not say which scene it is for.
@@ -15,7 +17,8 @@ internal sealed record SweptFolder(
     string Path,
     string? RemoteId,
     int Removable,
-    int WaitingToSettle,
+    int RemovableOnceDeleted,
+    int Waiting,
     int NotComposedHere);
 
 /// <summary>
@@ -59,19 +62,21 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// Decides about each name again, because time has passed since <paramref name="folder"/> was
     /// read. Answers how many links went, and how many the file system did not let go.
     /// </summary>
-    /// <returns>Null where nothing was removed, because <paramref name="keepsTheLast"/> is true and
+    /// <returns>Null where nothing was removed, because <paramref name="isOwned"/> is true and
     /// no link in the folder has another name.</returns>
-    internal (int Removed, int StillThere)? RemoveLinksIn(SweptFolder folder, bool keepsTheLast)
+    internal (int Removed, int StillThere)? RemoveLinksIn(SweptFolder folder, bool isOwned)
     {
-        var names = NamesIn(folder.Path).ToList();
-        if (keepsTheLast && !names.Any(name => name.Kept is TreeNameKept.StillNamedElsewhere))
+        var names = NamesIn(folder.Path, folder.RemoteId).ToList();
+        if (isOwned && !names.Any(name => name.Kept
+            is TreeNameKept.StillNamedElsewhere or TreeNameKept.NamedByItsSceneAlone))
         {
             return null;
         }
 
         var removed = 0;
         var stillThere = 0;
-        foreach (var (path, _) in names.Where(name => name.Kept is null))
+        foreach (var (path, _) in names.Where(
+            name => name.Kept is null || (!isOwned && name.Kept is TreeNameKept.NamedByItsSceneAlone)))
         {
             if (TreeLinkPort.Remove(folder.TreeRoot, path, refusals))
             {
@@ -88,26 +93,28 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
     /// <summary>
     /// Takes back the links of one scene that are left in its folder under another library path.
-    /// Answers how many went, and how many the file system did not let go that share their file with a
-    /// link in <paramref name="entityFolder"/>.
+    /// Answers how many went, how many the file system did not let go that share their file with a
+    /// link in <paramref name="entityFolder"/>, and how many have a file that could not be read.
     /// </summary>
     /// <remarks>
     /// A file that moved on its drive has a link in <paramref name="entityFolder"/> too, and the sweep
-    /// keeps each of two links for the other. One that moved to another drive left a link that is its
-    /// only name. Only for a scene that Whisparr records at <paramref name="entityFolder"/>: until it
+    /// keeps both links as long as Cove has the video. One that moved to another drive left a link that is
+    /// its only name. Only for a scene that Whisparr records at <paramref name="entityFolder"/>: until it
     /// does, its record of a file can name the old link.
     /// <para>
     /// A link that stayed and is the only name of its file is not in the answer, because
-    /// <see cref="Folders"/> finds it. Nothing else finds the others.
+    /// <see cref="Folders"/> finds it. It finds the unread ones too, so a caller that goes on to read
+    /// the folders leaves them out.
     /// </para>
     /// </remarks>
-    internal (int Removed, int StillThere) SweepLeftBehind(
+    internal (int Removed, int StillThere, int Unread) SweepLeftBehind(
         string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
         var removed = 0;
         var stillThere = 0;
+        var unread = 0;
         HashSet<FileIdentity>? linkedNow = null;
-        foreach (var (treeRoot, oldFolder) in FoldersLeft(remoteId, entityFolder, coveRoots))
+        foreach (var (treeRoot, oldFolder) in OtherFoldersOf(remoteId, entityFolder, coveRoots))
         {
             foreach (var name in TreeLinkPort.NamesIn(oldFolder))
             {
@@ -117,11 +124,17 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                 }
 
                 var file = TreeLinkPort.Identify(namePath);
-                var isTheOnlyName =
-                    TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null;
+                var kept = TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow());
+                if (kept is TreeNameKept.IdentityCouldNotBeRead)
+                {
+                    unread++;
+                    continue;
+                }
+
+                var isTheOnlyName = kept is null;
                 if (!isTheOnlyName
                     && !TreeLinkRemovalGuard.IsLeftBehind(
-                        oldFolder, namePath, file, linkedNow ??= LinkedIn(entityFolder)))
+                        oldFolder, namePath, file, linkedNow ??= [.. LinksAmong(FilesIn(entityFolder))]))
                 {
                     continue;
                 }
@@ -137,10 +150,10 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
             }
         }
 
-        return (removed, stillThere);
+        return (removed, stillThere, unread);
     }
 
-    private static IEnumerable<(string TreeRoot, string Folder)> FoldersLeft(
+    private static IEnumerable<(string TreeRoot, string Folder)> OtherFoldersOf(
         string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
         foreach (var coveRoot in coveRoots)
@@ -161,54 +174,76 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
             && TreeLinkPort.IdentifyFolder(entityFolder) is { } current
             && old != current;
 
-    private static HashSet<FileIdentity> LinkedIn(string entityFolder)
-        => [.. TreeLinkPort.NamesIn(entityFolder)
-            .Select(name => PathText.CandidateUnder(entityFolder, name) is { } path
-                && TreeLinkPort.Identify(path) is { } file
-                && TreePathGuard.IsComposedName(name, file.Identity)
-                    ? file.Identity
-                    : (FileIdentity?)null)
-            .OfType<FileIdentity>()];
+    private static IEnumerable<(string Path, ProbedLink? File)> FilesIn(string folder)
+        => TreeLinkPort.NamesIn(folder)
+            .Select(name => PathText.CandidateUnder(folder, name))
+            .OfType<string>()
+            .Select(path => (path, TreeLinkPort.Identify(path)));
+
+    private static IEnumerable<FileIdentity> LinksAmong(IEnumerable<(string Path, ProbedLink? File)> names)
+        => names
+            .Where(name => name.File is { } file
+                && TreePathGuard.IsComposedName(Path.GetFileName(name.Path), file.Identity))
+            .Select(name => name.File!.Identity);
 
     private SweptFolder Read(string treeRoot, string path, string? remoteId)
     {
         var removable = 0;
-        var waitingToSettle = 0;
+        var removableOnceDeleted = 0;
+        var waiting = 0;
         var notComposedHere = 0;
-        foreach (var (_, kept) in NamesIn(path))
+        foreach (var (_, kept) in NamesIn(path, remoteId))
         {
             switch (kept)
             {
                 case null:
                     removable++;
                     break;
+                case TreeNameKept.NamedByItsSceneAlone:
+                    removableOnceDeleted++;
+                    break;
                 case TreeNameKept.NotComposedHere:
                     notComposedHere++;
                     break;
                 case TreeNameKept.WaitingToSettle:
-                    waitingToSettle++;
+                case TreeNameKept.IdentityCouldNotBeRead:
+                    waiting++;
                     break;
                 case TreeNameKept.StillNamedElsewhere:
                 case TreeNameKept.OutsideTheEntityFolder:
-                case TreeNameKept.IdentityCouldNotBeRead:
                     break;
                 default:
                     throw new UnreachableException();
             }
         }
 
-        return new SweptFolder(treeRoot, path, remoteId, removable, waitingToSettle, notComposedHere);
+        return new SweptFolder(
+            treeRoot, path, remoteId, removable, removableOnceDeleted, waiting, notComposedHere);
     }
 
-    private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder)
+    private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder, string? remoteId)
     {
         var now = clock.GetUtcNow();
-        foreach (var name in TreeLinkPort.NamesIn(folder))
-        {
-            if (PathText.CandidateUnder(folder, name) is { } path)
-            {
-                yield return (path, TreeLinkRemovalGuard.Decide(folder, path, TreeLinkPort.Identify(path), now));
-            }
-        }
+        var names = FilesIn(folder).ToList();
+        var links = remoteId is not null && names.Any(name => name.File is { Names: > 1 })
+            ? LinksOf(remoteId, folder, names)
+            : [];
+        return names.Select(name => (name.Path, TreeLinkRemovalGuard.Decide(
+            folder,
+            name.Path,
+            name.File,
+            now,
+            linksOfTheScene: name.File is { } file ? links.GetValueOrDefault(file.Identity, 1) : 1)));
     }
+
+    // How many links the scene has to each file, over its folders under every library path. Two of those
+    // paths can lead to one folder.
+    private Dictionary<FileIdentity, int> LinksOf(
+        string remoteId, string folder, IReadOnlyList<(string Path, ProbedLink? File)> names)
+        => OtherFoldersOf(remoteId, folder, roots.Read())
+            .DistinctBy(other => TreeLinkPort.IdentifyFolder(other.Folder))
+            .SelectMany(other => LinksAmong(FilesIn(other.Folder)))
+            .Concat(LinksAmong(names))
+            .CountBy(file => file)
+            .ToDictionary();
 }
