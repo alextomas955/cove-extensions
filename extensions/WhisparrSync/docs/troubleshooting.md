@@ -32,8 +32,8 @@ If they are not there:
 
 ### A search finds nothing
 
-_Whisparr is searching for this scene._ means only that the search started. If the badge does not change
-after a few minutes and a **Refresh**, look in Whisparr:
+_Whisparr is searching for this scene._ means only that the search started. If the badge does not
+change after a few minutes, look in Whisparr:
 
 1. **Settings → Indexers** has at least one indexer, a site that Whisparr searches.
 2. **Settings → Download Clients** has a download client, the program that downloads.
@@ -457,7 +457,7 @@ reason when no card has a badge.
 | **Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.** | Open the studio in Whisparr. Cove reads at most 100,000 scenes for one studio or performer.                                                                                                                            |
 | **Whisparr monitors only new releases for this studio. …**                                                | See [Older scenes of a studio do not appear](#older-scenes-of-a-studio-do-not-appear).                                                                                                                                 |
 | **You own every scene Whisparr has for this studio.**                                                     | Whisparr can have fewer scenes than StashDB. If you expected more, see [The list is incomplete or stops growing](#the-list-is-incomplete-or-stops-growing).                                                            |
-| **This scene is excluded in Whisparr. Remove its exclusion there first.**                                 | In Whisparr, go to **Settings → Import Lists → Import List Exclusions** and remove the scene.                                                                                                                          |
+| **This scene is excluded. To remove the exclusion, select Filters → Status → Excluded.**                  | If the scene is not in that list, go to **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there.                                                                                          |
 | **Whisparr accepted the change, but Cove could not confirm it. Reload the page.**                         | After the reload, if Whisparr has the studio, select **Link my files** in the menu of the round Whisparr icon.                                                                                                         |
 
 ### The list is incomplete or stops growing
