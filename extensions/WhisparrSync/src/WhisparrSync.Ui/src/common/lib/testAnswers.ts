@@ -321,6 +321,7 @@ export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPa
     monitoredCount: 0,
     instanceCatalogueCount: 0,
     providerCatalogueCount: null,
+    onlyExcludedAreUnlisted: false,
     excludedCount: 0,
     unmatchedVideos: null,
     refusal: "none",

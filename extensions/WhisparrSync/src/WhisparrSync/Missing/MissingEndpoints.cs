@@ -109,6 +109,7 @@ internal sealed class MissingEndpoints(
             MonitoredCount: 0,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
+            OnlyExcludedAreUnlisted: false,
             ExcludedCount: 0,
             UnmatchedVideos: null,
             refusal,

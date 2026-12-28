@@ -4340,6 +4340,7 @@
           "monitoredCount",
           "instanceCatalogueCount",
           "providerCatalogueCount",
+          "onlyExcludedAreUnlisted",
           "excludedCount",
           "unmatchedVideos",
           "refusal",
@@ -4372,6 +4373,9 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "onlyExcludedAreUnlisted": {
+            "type": "boolean"
           },
           "excludedCount": {
             "type": "integer",

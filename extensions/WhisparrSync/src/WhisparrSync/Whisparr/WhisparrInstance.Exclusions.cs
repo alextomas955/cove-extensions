@@ -85,6 +85,15 @@ internal sealed partial class WhisparrInstance
             ct).ConfigureAwait(false);
     }
 
+    /// <summary>How many scenes the whole list names. No value where it did not arrive
+    /// whole.</summary>
+    public Task<WhisparrAnswer<int?>> CountExclusionsAsync(CancellationToken ct)
+        => RowsAsync<int?>(
+            ExclusionsPath,
+            async rows => await rows.CountAsync(ct).ConfigureAwait(false),
+            RequestLost(Exclusions),
+            ct);
+
     /// <summary>
     /// Reads the exclusion row that names <paramref name="foreignId"/>, whose own identifier
     /// removes it. No value where the read did not complete. A list naming no exclusion is an

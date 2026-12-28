@@ -56,6 +56,14 @@ internal interface IProviderCatalogue
     Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct);
 
     /// <summary>
+    /// The scenes behind the first <paramref name="size"/> of the catalogue. Null where a page of
+    /// them was not read, and where they would take more than <see
+    /// cref="ProviderScenePages.Most"/> pages.
+    /// </summary>
+    Task<IReadOnlyList<string>?> ReadSceneIdsAsync(
+        ProviderCatalogueRequest request, int size, CancellationToken ct);
+
+    /// <summary>
     /// Matched exactly. <paramref name="aliases"/> are ignored by a provider that does not match on
     /// them.
     /// </summary>

@@ -64,14 +64,31 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return null;
         }
 
-        var scope = await ScopeForAsync(resolved, request, ct).ConfigureAwait(false);
-        if (scope is null)
+        if (await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scope)
         {
             return null;
         }
 
-        var answered = (await AskAsync(resolved, ScenesRoute, scope, ct).ConfigureAwait(false)).Body;
+        // One row is asked for, because only the total beside the rows is read.
+        var answered = await ScenesAsync(resolved, scope, page: 1, perPage: 1, ct).ConfigureAwait(false);
         return answered is null ? null : ProviderLookup.Number(Meta(answered.Value), "total");
+    }
+
+    public async Task<IReadOnlyList<string>?> ReadSceneIdsAsync(
+        ProviderCatalogueRequest request, int size, CancellationToken ct)
+    {
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved
+            || await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false) is not { } scope)
+        {
+            return null;
+        }
+
+        return await ProviderScenePages.ReadAsync(size, async page =>
+        {
+            var answered = await ScenesAsync(resolved, scope, page, ProviderScenePages.PerPage, ct)
+                .ConfigureAwait(false);
+            return answered is { } body && body.TryGetProperty("data", out var rows) ? rows : null;
+        }).ConfigureAwait(false);
     }
 
     // `background` is the widescreen picture, served by the provider. `image` has the same shape
@@ -165,17 +182,19 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return composed.ToString();
     }
 
-    // Null where the entity has no identifier the scene route accepts. One row is asked for,
-    // because only the total beside the rows is read.
-    private async Task<string?> ScopeForAsync(
-        ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
-    {
-        var scoped = await ScopeEntryAsync(resolved, request, ct).ConfigureAwait(false);
-        return scoped is null
-            ? null
-            : Query(("page", "1"), ("per_page", "1"), ("orderBy", NewestFirst), scoped.Value);
-    }
+    private async Task<JsonElement?> ScenesAsync(
+        ResolvedProvider resolved, (string Key, string Value) scope, int page, int perPage, CancellationToken ct)
+        => (await AskAsync(
+            resolved,
+            ScenesRoute,
+            Query(
+                ("page", page.ToString(CultureInfo.InvariantCulture)),
+                ("per_page", perPage.ToString(CultureInfo.InvariantCulture)),
+                ("orderBy", NewestFirst),
+                scope),
+            ct).ConfigureAwait(false)).Body;
 
+    // Null where the entity has no identifier the scene route accepts.
     private async Task<(string Key, string Value)?> ScopeEntryAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
     {

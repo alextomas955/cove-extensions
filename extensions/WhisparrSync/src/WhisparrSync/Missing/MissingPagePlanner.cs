@@ -45,9 +45,8 @@ internal sealed class MissingPagePlanner(
             return Refused(MissingRefusalKind.WhisparrExcludedScenesNotRead, catalogue);
         }
 
-        var counted = await catalogue
-            .ReadCatalogueSizeAsync(new ProviderCatalogueRequest(request.Kind, providerEntityId), ct)
-            .ConfigureAwait(false);
+        var entity = new ProviderCatalogueRequest(request.Kind, providerEntityId);
+        var counted = await catalogue.ReadCatalogueSizeAsync(entity, ct).ConfigureAwait(false);
 
         var page = InstanceCatalogueLogic.PageOf(
             listed,
@@ -85,8 +84,9 @@ internal sealed class MissingPagePlanner(
             cards,
             page.CatalogueSize,
             page.MonitoredCount,
-            derived.Listed,
+            derived.Listed.Count,
             counted,
+            await sets.OnlyExcludedAreUnlistedAsync(context, entity, derived, counted, ct).ConfigureAwait(false),
             excluded,
             cards.Count == 0 || asksForExcluded
                 ? null
@@ -174,6 +174,7 @@ internal sealed class MissingPagePlanner(
             MonitoredCount: 0,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
+            OnlyExcludedAreUnlisted: false,
             ExcludedCount: 0,
             UnmatchedVideos: null,
             refusal,
