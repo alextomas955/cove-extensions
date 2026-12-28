@@ -10,7 +10,7 @@ const WITH_A_CARD: Partial<MissingPageView> = { cards: [missingCard()], catalogu
 const FAILED = { reading: false, failed: true };
 
 const NEW_RELEASES: Partial<GridSituation> = {
-  entity: { scope: "futureScenes", readsCatalogue: true },
+  entity: { kind: "studio", scope: "futureScenes", readsCatalogue: true },
 };
 
 function figures(listed: number, counted: number | null): Partial<MissingPageView> {
@@ -85,9 +85,15 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "onlyNewReleasesFollowed" },
   ],
   [
+    "a performer monitored for new releases only, with every older scene owned",
+    figures(12, 12),
+    { entity: { kind: "performer", scope: "futureScenes", readsCatalogue: true } },
+    { kind: "nothingMissing" },
+  ],
+  [
     "a studio whose scenes Whisparr was not asked for",
     figures(2, 154),
-    { entity: { scope: null, readsCatalogue: false } },
+    { entity: { kind: "studio", scope: null, readsCatalogue: false } },
     { kind: "statedByTheNotice" },
   ],
   [
@@ -130,7 +136,7 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
       view: page === null ? null : missingPage(page),
       filtersActive: false,
       searchActive: false,
-      entity: { scope: "allScenes", readsCatalogue: true },
+      entity: { kind: "studio", scope: "allScenes", readsCatalogue: true },
       arrival: null,
       ...over,
     }),

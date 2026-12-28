@@ -3,10 +3,16 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
+import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  ADD_ALL_SCENES_TO_WHISPARR,
+  ADD_TO_WHISPARR_CHOOSE,
+} from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { missingCards, missingTab } from "../../lib/page-steps.mjs";
-import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { confirmAction, missingCards, missingTab } from "../../lib/page-steps.mjs";
+import { castPerformerId, olderScenesOf } from "../../lib/provider-stub.mjs";
+import { sceneResource, whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CATALOGUE_BUDGET_MS = 90_000;
@@ -90,4 +96,47 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await expect
     .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
     .toEqual({ monitored: true, newItems: false });
+});
+
+test("a performer added from its own tab for new releases lists its older scenes there, unmonitored", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run } = connected;
+  const foreignId = castPerformerId(run);
+  const performer = await seedCovePerformer(api, {
+    name: `Cast Performer ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: foreignId }],
+  });
+  await visit(
+    page,
+    `${baseUrl}/performer/${String(performer.id)}`,
+    missingTab(page),
+    "the performer detail page",
+  );
+  await missingTab(page).click();
+  await page
+    .getByRole("button", { name: ADD_TO_WHISPARR_CHOOSE, exact: true })
+    .click({ timeout: CATALOGUE_BUDGET_MS });
+  await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
+
+  await expect
+    .poll(
+      async () => {
+        const held = await whisparrEntity(instance, "performer", foreignId);
+        return { monitored: held?.monitored, newItems: held?.whisparrMonitorNewItems };
+      },
+      { timeout: CATALOGUE_BUDGET_MS },
+    )
+    .toEqual({ monitored: true, newItems: true });
+  const older = olderScenesOf(foreignId);
+  await expect(missingCards(page)).toHaveCount(older.length, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(missingCards(page).getByText("Unmonitored", { exact: true })).toHaveCount(
+    older.length,
+  );
+  for (const sceneId of older) {
+    expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
+  }
 });

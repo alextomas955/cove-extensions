@@ -25,7 +25,8 @@ function scenesOfPerformer(id) {
 
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
-    return { queryScenes: { count: PAGE.count } };
+    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    return { queryScenes: { count: scenes?.length ?? PAGE.count } };
   }
   if (query.includes("EntitySceneIds")) {
     const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
@@ -46,10 +47,18 @@ function answer({ query, variables }) {
 // The studio that a scene's id names, or undefined where it names none.
 const studioOf = (id) => /^cove-e2e-of-(.+)$/.exec(id)?.[1];
 
+// The performer that a scene's id names, or undefined where it names none.
+const performerOf = (id) => /^(cove-e2e-cast-.+)-(?:older-\d|new)$/.exec(id)?.[1];
+
+function whisparrPerformer(id) {
+  return { name: `Performer ${id}`, foreignIds: { stashId: id }, images: [], hasJav: false };
+}
+
 // The two answers Whisparr's own metadata read acts on: the scene, and that no such scene exists.
 // Whisparr fails on a scene whose lists or studio are absent.
 function whisparrScene(id) {
   if (id.startsWith("cove-e2e-unknown-")) return undefined;
+  const performer = performerOf(id);
   return {
     foreignIds: { stashId: id },
     itemType: "scene",
@@ -60,7 +69,8 @@ function whisparrScene(id) {
     studio: { title: "Cove E2E Stub Studio", foreignIds: { stashId: studioOf(id) } },
     images: [],
     genres: [],
-    credits: [],
+    // Whisparr lists a scene under a performer by its credits.
+    credits: performer === undefined ? [] : [{ performer: whisparrPerformer(performer) }],
   };
 }
 
@@ -68,12 +78,10 @@ function answerWhisparrPerformer(id, part) {
   const scenes = scenesOfPerformer(id);
   if (scenes === undefined) return { status: 500, body: {} };
   if (part === undefined) {
-    return {
-      status: 200,
-      body: { name: `Performer ${id}`, foreignIds: { stashId: id }, images: [], hasJav: false },
-    };
+    return { status: 200, body: whisparrPerformer(id) };
   }
-  const items = scenes.map((scene) => whisparrScene(scene));
+  const listed = id.startsWith("cove-e2e-cast-partly-") ? scenes.slice(0, 1) : scenes;
+  const items = listed.map((scene) => whisparrScene(scene));
   return { status: 200, body: { total: items.length, items, pending: [] } };
 }
 

@@ -1,6 +1,11 @@
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
-import { catalogueGap, type ArrivalWatch, type EntityCatalogueReading } from "./catalogueGapLogic";
+import {
+  catalogueGap,
+  excludesOlderScenes,
+  type ArrivalWatch,
+  type EntityCatalogueReading,
+} from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
   GRID_SENTENCE,
@@ -123,8 +128,7 @@ function emptyListReason(view: MissingPageView, situation: GridSituation): GridA
   // A source that counts nothing for an entity it has an id for most often means a wrong id, and
   // saying that the user owns everything would hide that.
   if (view.providerCatalogueCount === 0) return { kind: "sourceListsNoScenes" };
-  // Whisparr excludes every scene a new-releases-only entity released before its date.
-  if (situation.entity?.scope === "futureScenes") return { kind: "onlyNewReleasesFollowed" };
+  if (excludesOlderScenes(situation.entity)) return { kind: "onlyNewReleasesFollowed" };
 
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
   // before then says nothing about ownership.

@@ -49,6 +49,9 @@ export const unknownSceneId = (run) => `cove-e2e-unknown-${run}`;
 /** A performer identifier the stub answers with two scenes, and with a third after {@link newSceneIsOut}. */
 export const castPerformerId = (run) => `cove-e2e-cast-${run}`;
 
+/** The same, and Whisparr is not told of the second scene. */
+export const partlyListedPerformerId = (run) => castPerformerId(`partly-${run}`);
+
 export const olderScenesOf = (performerId) => [`${performerId}-older-1`, `${performerId}-older-2`];
 
 export const newSceneOf = (performerId) => `${performerId}-new`;
