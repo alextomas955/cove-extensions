@@ -44,7 +44,7 @@ internal sealed class DeletedFilesCleanUp(
                 {
                     var stillLeaving = await leaving.AnyLeftAfterWaitAsync(ct).ConfigureAwait(false);
                     var settling = await CleanAsync(target, afterLibraryWalk, tally, ct).ConfigureAwait(false);
-                    finished = !stillLeaving && !settling && tally.Total.LinksKept == 0;
+                    finished = !stillLeaving && !settling && tally.Total.ScenesNotChanged == 0;
                 },
                 ct).ConfigureAwait(false);
             return tally.Total with { Ending = ending };
@@ -107,14 +107,17 @@ internal sealed class DeletedFilesCleanUp(
             var mayGo = scene.Key is not { } deleted
                 || isOwned
                 || await scenes.TellAsync(deleted, ct).ConfigureAwait(false);
+            if (!mayGo)
+            {
+                tally.Add(new LinkRun { ScenesNotChanged = 1 });
+                continue;
+            }
+
             foreach (var folder in scene)
             {
-                tally.Add((mayGo, isOwned && !afterLibraryWalk && !folder.HoldsALinkInUse) switch
-                {
-                    (false, _) => new LinkRun { LinksKept = folder.Removable },
-                    (true, true) => new LinkRun { LinksWaiting = folder.Removable },
-                    (true, false) => new LinkRun { LinksRemoved = sweep.RemoveLinksIn(folder) },
-                });
+                tally.Add(isOwned && !afterLibraryWalk && !folder.HoldsALinkInUse
+                    ? new LinkRun { LinksWaiting = folder.Removable }
+                    : new LinkRun { LinksRemoved = sweep.RemoveLinksIn(folder) });
             }
         }
     }

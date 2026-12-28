@@ -4,10 +4,23 @@
 import { expect } from "@cove-extensions/e2e";
 import { fileOf, hostJobEnd, videoDetail } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { visit } from "@cove-extensions/e2e/visit";
 
+import {
+  DELETED_EXCLUDE,
+  DELETED_KEEP_MONITORED,
+  DELETED_TITLE,
+  DELETED_UNMONITOR,
+} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import {
+  SYNC_COUNT,
+  SYNC_LIBRARY,
+  SYNC_ONLY_CHECKS_DELETED_FILES,
+} from "../../../src/WhisparrSync.Ui/src/settings/syncing/syncCopy.ts";
 import { ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_SHARED,
+  SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
   SETUP_CHECK_ROUTE,
   STASHDB_ENDPOINT,
@@ -16,25 +29,29 @@ import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
 import { changedLongAgo, namesIn, removeOnDisk, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { exclusionsOf, sceneResource } from "../../lib/whisparr-instance.mjs";
 
-// What Whisparr holds after the delete, for each choice of the setting.
+// What Whisparr holds after the delete, for each choice of the setting. The default comes last, so
+// that choosing it is a change too.
 const BEHAVIORS = [
   {
-    behavior: "unmonitor",
-    monitored: false,
-    excluded: false,
-    summary: "1 scene unmonitored because its file was deleted, 1 link removed.",
-  },
-  {
     behavior: "exclude",
+    label: DELETED_EXCLUDE,
     monitored: false,
     excluded: true,
-    summary: "1 scene excluded because its file was deleted, 1 link removed.",
+    summary: "1 link removed. 1 scene excluded because you deleted its file.",
   },
   {
     behavior: "keepMonitored",
+    label: DELETED_KEEP_MONITORED,
     monitored: true,
     excluded: false,
     summary: "1 link removed.",
+  },
+  {
+    behavior: "unmonitor",
+    label: DELETED_UNMONITOR,
+    monitored: false,
+    excluded: false,
+    summary: "1 link removed. 1 scene unmonitored because you deleted its file.",
   },
 ];
 
@@ -50,6 +67,21 @@ async function choose(api, deletedFileBehavior) {
     saved.json?.settings.deletedFileBehavior,
     `the setting was not saved: ${String(saved.text).slice(0, 300)}`,
   ).toBe(deletedFileBehavior);
+}
+
+/** Chooses and saves on the settings page, then opens the page again to read what was kept. */
+async function chooseOnThePage(page, baseUrl, label) {
+  const choice = page
+    .getByRole("radiogroup", { name: DELETED_TITLE, exact: true })
+    .getByRole("radio", { name: label, exact: true });
+  const open = () => visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, choice, "the settings page");
+  await open();
+  await expect(choice, `"${label}" is chosen before it is pressed`).not.toBeChecked();
+  await choice.check();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Settings saved.", { exact: true })).toBeVisible();
+  await open();
+  await expect(choice, `"${label}" was not kept`).toBeChecked();
 }
 
 /** Seeds a monitored scene, and `files` videos of it in Cove, each with a file of its own. */
@@ -105,6 +137,8 @@ async function stateOf(instance, remoteId) {
 }
 
 test("deleting a video with its file does what the setting says in Whisparr, and frees the space", async ({
+  page,
+  baseUrl,
   api,
   connected,
   isolatedCove,
@@ -120,11 +154,11 @@ test("deleting a video with its file does what the setting says in Whisparr, and
   }
   await runLibrary(api, "the pass that links the files");
 
-  for (const [index, { behavior, monitored, excluded, summary }] of BEHAVIORS.entries()) {
+  for (const [index, { behavior, label, monitored, excluded, summary }] of BEHAVIORS.entries()) {
     const { remoteId, title, videos } = scenes[index];
     expect(await namesIn(cove, linkFolder(remoteId))).toHaveLength(1);
     expect(await stateOf(instance, remoteId)).toEqual({ monitored: true, excluded: [] });
-    await choose(api, behavior);
+    await chooseOnThePage(page, baseUrl, label);
 
     const said = await cleanUpAfter(api, behavior, () => deleteWithFile(api, videos[0]));
 
@@ -183,6 +217,40 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
     });
     expect(await namesIn(cove, linkFolder(remoteId)), `${behavior} left the link`).toEqual([]);
   }
+});
+
+test("a library sync with nothing left to add can be started, and handles a delete that Whisparr missed", async ({
+  page,
+  baseUrl,
+  api,
+  connected,
+  isolatedCove,
+}) => {
+  const { instance, whisparr } = connected;
+  const { remoteId, videos } = await ownScene({ api, connected, isolatedCove }, "missed");
+  await runLibrary(api, "the pass that links the files");
+  await whisparr.stopApp();
+  await cleanUpAfter(api, "a delete with Whisparr stopped", () => deleteWithFile(api, videos[0]));
+  await whisparr.startApp();
+  const checked = await api.post(SETUP_CHECK_ROUTE, {});
+  expect(checked.json?.ready, `the setup is not ready: ${checked.text.slice(0, 300)}`).toBe(true);
+
+  const card = page.getByRole("region", { name: "Library sync" });
+  const count = card.getByRole("button", { name: new RegExp(`^(${SYNC_COUNT}|Count again)$`) });
+  await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, count, "the sync card");
+  await count.click();
+  await expect(card.getByText(SYNC_ONLY_CHECKS_DELETED_FILES, { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: SYNC_LIBRARY });
+  await expect(confirm).toContainText("Whisparr stops monitoring their scenes.");
+  await confirm.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
+
+  await expect(
+    card.getByText(/ 1 link removed\. 1 scene unmonitored because you deleted its file\.$/),
+  ).toBeVisible({ timeout: 120_000 });
+  expect(await stateOf(instance, remoteId)).toEqual({ monitored: false, excluded: [] });
+  expect(await namesIn(isolatedCove.container, linkFolder(remoteId))).toEqual([]);
 });
 
 test("a bulk delete and a clean unmonitor their scenes, and a merge and a deleted copy do not", async ({

@@ -29,7 +29,7 @@ internal sealed class CleanUpDeletedFilesJob(
 
         new RunReport(LinkSummary.OfCleanUp(run), run.Ending)
         {
-            Unfinished = run.LinksKept > 0,
+            Unfinished = run.ScenesNotChanged > 0,
         }.End(progress, ct);
     }
 }

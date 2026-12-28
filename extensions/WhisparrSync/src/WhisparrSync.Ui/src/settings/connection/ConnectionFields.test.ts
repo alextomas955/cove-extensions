@@ -21,7 +21,9 @@ test.each([
   const { container: host } = render(section({}));
 
   const field = within(host).getByRole("textbox", { name });
-  expect(within(host).queryByRole("textbox", { description })).toBe(field);
+  expect(
+    within(host).queryByRole("textbox", { description: (text) => text.startsWith(description) }),
+  ).toBe(field);
 });
 
 test("leaving the address field with a container name in it opens the web address field", async () => {
@@ -38,6 +40,22 @@ test("leaving the address field with a container name in it opens the web addres
   await user.tab();
 
   expect(field()).not.toBeNull();
+});
+
+test("a container name with no web address says what to enter, until something is entered", () => {
+  const warning =
+    "Your browser probably cannot open http://whisparr:6969. Enter the address you use to open Whisparr in your browser, such as http://localhost:6969.";
+  const { container: host, rerender } = render(section({}));
+  const field = () => within(host).getByRole("textbox", { name: CONNECT_WEB_ADDRESS });
+
+  expect(within(host).getByRole("note").textContent).toBe(warning);
+  expect(
+    within(host).queryByRole("textbox", { description: (text) => text.endsWith(warning) }),
+  ).toBe(field());
+
+  rerender(section({ draft: { ...NO_DRAFT, webAddress: "h" } }));
+  expect(within(host).queryByRole("note")).toBeNull();
+  expect(field()).toBeDefined();
 });
 
 test("a web address with no scheme is marked and described by what it needs", () => {

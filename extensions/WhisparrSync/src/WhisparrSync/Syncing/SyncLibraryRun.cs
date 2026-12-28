@@ -17,7 +17,7 @@ internal sealed record SyncLibraryRun(
 
     internal bool LeftWorkUndone
         => !NothingToRegister
-            && (Linked.LeftFilesUnlinked || Linked.LinksKept > 0 || Monitoring is { Refused: > 0 });
+            && (Linked.LeftFilesUnlinked || Linked.ScenesNotChanged > 0 || Monitoring is { Refused: > 0 });
 
     // The linking part says why no request was sent for the scenes that were not added.
     internal string Summary => ScenesSummary + " " + LinkSummary.Of(Linked);

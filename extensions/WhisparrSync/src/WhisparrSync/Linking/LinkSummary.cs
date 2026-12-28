@@ -43,15 +43,44 @@ internal static class LinkSummary
     private const string PerformersNotAllListedSentence =
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
-    private const string LinksKeptSentence =
-        "Whisparr did not change some scenes whose files were deleted, so their links were kept. The "
-        + "next library sync tries again, and so does the job after the next deleted video or Cove scan.";
-
     private const string LinksRefusedSentence =
         "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
-    // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
     internal static string Of(LinkRun run)
+        => WithDeletedScenes(LinkedIn(run), run, "The next sync tries again.");
+
+    internal static string OfCleanUp(LinkRun run)
+    {
+        const string triesAgain = "The next Cove scan or library sync tries again.";
+        var counts = DeletedFilesIn(string.Empty, run);
+        if (counts.Length > 0)
+        {
+            return WithDeletedScenes(SummaryCounts.Closed(counts, run.Ending), run, triesAgain);
+        }
+
+        var scenes = WithDeletedScenes(string.Empty, run, triesAgain);
+        return SummaryCounts.AfterASentence(
+            scenes.Length == 0 ? "No link to a deleted file was found." : scenes, run.Ending);
+    }
+
+    private static string WithDeletedScenes(string line, LinkRun run, string triesAgain)
+    {
+        line = Carrying(line, run.ScenesUnmonitored, Deleted(run.ScenesUnmonitored, "unmonitored"));
+        line = Carrying(line, run.ScenesExcluded, Deleted(run.ScenesExcluded, "excluded"));
+
+        var whose = run.ScenesNotChanged == 1 ? "whose file you deleted" : "whose files you deleted";
+        var others = run.ScenesUnmonitored + run.ScenesExcluded > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{run.ScenesNotChanged:N0} more")
+            : $"{CountedNoun.Scene.Counted(run.ScenesNotChanged)} {whose}";
+        return Carrying(line, run.ScenesNotChanged, $"Whisparr did not change {others}. {triesAgain}");
+    }
+
+    private static string Deleted(int scenes, string done)
+        => $"{CountedNoun.Scene.Counted(scenes)} {done} because you deleted "
+            + (scenes == 1 ? "its file." : "their files.");
+
+    // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
+    private static string LinkedIn(LinkRun run)
     {
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
@@ -70,17 +99,6 @@ internal static class LinkSummary
         var counts = CountsIn(run);
 
         return reasons.Length == 0 ? counts : counts + " " + reasons;
-    }
-
-    internal static string OfCleanUp(LinkRun run)
-    {
-        var counts = DeletedFilesIn(string.Empty, run);
-        return Carrying(
-            counts.Length == 0
-                ? SummaryCounts.AfterASentence("No link to a deleted file was found.", run.Ending)
-                : SummaryCounts.Closed(counts, run.Ending),
-            run.LinksKept,
-            LinksKeptSentence);
     }
 
     // Linked is a hard link in the tree. Imported is Whisparr holding the file against an entry. A
@@ -119,18 +137,7 @@ internal static class LinkSummary
 
     private static string DeletedFilesIn(string counts, LinkRun run)
     {
-        counts = Figured(
-            counts,
-            run.ScenesUnmonitored,
-            "scene unmonitored because its file was deleted",
-            "scenes unmonitored because their files were deleted");
-        counts = Figured(
-            counts,
-            run.ScenesExcluded,
-            "scene excluded because its file was deleted",
-            "scenes excluded because their files were deleted");
         counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
-        counts = Figured(counts, run.LinksKept, "link kept", "links kept");
         return Figured(
             counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
     }
@@ -162,7 +169,6 @@ internal static class LinkSummary
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
         reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
-        reasons = Carrying(reasons, run.LinksKept, LinksKeptSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
         reasons = Carrying(
             reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);

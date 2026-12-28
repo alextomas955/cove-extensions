@@ -14,15 +14,15 @@ namespace WhisparrSync.Tests.Deleting;
 // every file here was written.
 public sealed class DeletedFilesTests
 {
-    private const string Unmonitored = "1 scene unmonitored because its file was deleted, 1 link removed.";
+    private const string Unmonitored = "1 link removed. 1 scene unmonitored because you deleted its file.";
 
-    private const string Kept =
-        " Whisparr did not change some scenes whose files were deleted, so their links were kept. The next "
-            + "library sync tries again, and so does the job after the next deleted video or Cove scan.";
+    private const string Excluded = "1 link removed. 1 scene excluded because you deleted its file.";
+
+    private const string TriesAgain = " The next Cove scan or library sync tries again.";
 
     [Theory]
     [InlineData(DeletedFileBehavior.Unmonitor, false, false, Unmonitored)]
-    [InlineData(DeletedFileBehavior.Exclude, false, true, "1 scene excluded because its file was deleted, 1 link removed.")]
+    [InlineData(DeletedFileBehavior.Exclude, false, true, Excluded)]
     [InlineData(DeletedFileBehavior.KeepMonitored, true, false, "1 link removed.")]
     public async Task ADeletedSceneIsToldToWhisparrAsTheSettingSays(
         DeletedFileBehavior behavior, bool monitored, bool excluded, string said)
@@ -146,7 +146,7 @@ public sealed class DeletedFilesTests
         await DeleteAsync(host, video);
 
         Assert.Equal(
-            "1 scene unmonitored because its file was deleted, 2 links removed.", await RunAsync(host));
+            "2 links removed. 1 scene unmonitored because you deleted its file.", await RunAsync(host));
         Assert.Single(host.Whisparr.Writes);
     }
 
@@ -187,7 +187,7 @@ public sealed class DeletedFilesTests
         await host.HoldSetupAsync();
         await host.EndLibraryScanAsync();
 
-        Assert.EndsWith("because its file was deleted, 1 link removed.", await RunAsync(host), StringComparison.Ordinal);
+        Assert.EndsWith("because you deleted its file.", await RunAsync(host), StringComparison.Ordinal);
         Assert.False(IsMonitored(host, "a"));
         Assert.Empty(Links(host));
         await host.EndLibraryScanAsync();
@@ -196,10 +196,9 @@ public sealed class DeletedFilesTests
 
     // The first request that gets no answer is the last one of the run.
     [Theory]
-    [InlineData("POST movie/list", 0, "2 links kept.")]
-    [InlineData("PATCH movie/", 1, "2 links kept.")]
-    public async Task OnceWhisparrStopsAnsweringEveryLinkLeftIsKeptForTheNextRun(
-        string request, int writes, string said)
+    [InlineData("POST movie/list", 0)]
+    [InlineData("PATCH movie/", 1)]
+    public async Task OnceWhisparrStopsAnsweringEveryLinkLeftIsKeptForTheNextRun(string request, int writes)
     {
         await using var host = await StartAsync();
         var first = await OwnAsync(host, "a");
@@ -210,14 +209,14 @@ public sealed class DeletedFilesTests
             ? WhisparrDouble.Lost()
             : null;
 
-        Assert.Equal(said + Kept, await RunAsync(host));
+        Assert.Equal("Whisparr did not change 2 scenes whose files you deleted." + TriesAgain, await RunAsync(host));
 
         Assert.Equal(writes, host.Whisparr.Writes.Count);
         Assert.Equal(2, Links(host).Count);
         host.Whisparr.Answering = null;
         await host.EndLibraryScanAsync();
         Assert.Equal(
-            "2 scenes unmonitored because their files were deleted, 2 links removed.", await RunAsync(host));
+            "2 links removed. 2 scenes unmonitored because you deleted their files.", await RunAsync(host));
     }
 
     [Fact]
@@ -235,7 +234,7 @@ public sealed class DeletedFilesTests
         var ran = await host.RunJobsAsync();
 
         Assert.Equal(
-            "1 scene unmonitored because its file was deleted, 1 link removed, 1 link kept." + Kept,
+            Unmonitored + " Whisparr did not change 1 more." + TriesAgain,
             ran.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
         Assert.Contains("/a/", Assert.Single(Links(host)), StringComparison.Ordinal);
@@ -248,12 +247,12 @@ public sealed class DeletedFilesTests
         await DeleteAsync(host, await OwnAsync(host, "a"));
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "exclusions") ? WhisparrDouble.Error() : null;
 
-        Assert.Equal("1 link kept." + Kept, await RunAsync(host));
+        Assert.Equal("Whisparr did not change 1 scene whose file you deleted." + TriesAgain, await RunAsync(host));
         Assert.False(IsMonitored(host, "a"));
 
         host.Whisparr.Answering = null;
         await host.EndLibraryScanAsync();
-        Assert.Equal("1 scene excluded because its file was deleted, 1 link removed.", await RunAsync(host));
+        Assert.Equal(Excluded, await RunAsync(host));
         Assert.Equal(["Example Scene"], ExcludedTitles(host));
     }
 
@@ -338,7 +337,7 @@ public sealed class DeletedFilesTests
 
         Assert.True(Assert.Single(CleanUps(host)).Exclusive);
         Assert.Equal(
-            "2 scenes unmonitored because their files were deleted, 2 links removed.", await RunAsync(host));
+            "2 links removed. 2 scenes unmonitored because you deleted their files.", await RunAsync(host));
     }
 
     [Fact]
@@ -421,7 +420,10 @@ public sealed class DeletedFilesTests
 
         var refused = await host.SyncLibraryAsync();
 
-        Assert.EndsWith("1 link kept." + Kept, refused.Summaries[^1], StringComparison.Ordinal);
+        Assert.EndsWith(
+            " Whisparr did not change 1 scene whose file you deleted. The next sync tries again.",
+            refused.Summaries[^1],
+            StringComparison.Ordinal);
         Assert.Equal(JobUnitOutcome.Failed, refused.Units[^1].Outcome);
 
         host.Whisparr.Answering = null;
@@ -451,7 +453,7 @@ public sealed class DeletedFilesTests
         var ran = await host.RunJobsAsync(stopping);
 
         Assert.Equal(
-            "1 scene unmonitored because its file was deleted, 1 link removed, then cancelled.", ran.Summaries[^1]);
+            "1 link removed, then cancelled. 1 scene unmonitored because you deleted its file.", ran.Summaries[^1]);
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         await host.EndLibraryScanAsync();
         await RunAsync(host);
