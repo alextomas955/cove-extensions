@@ -255,10 +255,12 @@ public sealed class OwnedCopyTests
     // Each request counts against the user's allowance at the source. The user is told of the scenes that
     // the run went on with, because Whisparr can download one again.
     [Theory]
-    [InlineData(3, 3, "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card.")]
-    [InlineData(1, 2, "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card. Cove could not check 59 scenes " + NotSent)]
-    [InlineData(0, 1, "99 scenes monitored, 1 already monitored. Cove could not check 99 scenes " + NotSent)]
-    public async Task ALongListIsAskedAboutInBatchesUntilTheSourceStopsAnswering(int answered, int requests, string line)
+    [InlineData(3, 3, null, "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card.")]
+    [InlineData(1, 2, "not authorized", "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card. Cove could not check 59 scenes " + NotSent)]
+    [InlineData(1, 2, "database is locked", "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card. Cove could not check 59 scenes " + NotSent)]
+    [InlineData(0, 1, "not authorized", "99 scenes monitored, 1 already monitored. Cove could not check 99 scenes " + NotSent)]
+    public async Task ALongListIsAskedAboutInBatchesUntilTheSourceStopsAnswering(
+        int answered, int requests, string? error, string line)
     {
         string[] scenes = [.. Enumerable.Range(0, 99).Select(at => $"scene-{at:D3}")];
         await using var host = await MissingJobs.StartAsync(scenes);
@@ -266,7 +268,7 @@ public sealed class OwnedCopyTests
         await CopyAsync(host, scenes[0]);
         var asked = 0;
         host.Whisparr.Answering = sent => IsAsked(sent) && ++asked > answered
-            ? WhisparrDouble.Json(HttpStatusCode.OK, """{"errors":[{"message":"not authorized"}],"data":null}""")
+            ? WhisparrDouble.Json(HttpStatusCode.OK, $$"""{"errors":[{"message":"{{error}}"}],"data":null}""")
             : null;
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.MonitorAll, "monitor");

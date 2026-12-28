@@ -88,8 +88,8 @@ internal interface IProviderCatalogue
     int ScenesPerFingerprintRead { get; }
 
     /// <summary>
-    /// One request. Null where the provider gave no answer or refused the key, so asking about more
-    /// scenes gives none either. A scene the provider does not know has no fingerprints.
+    /// One request. Null where the provider gave no answer, or refused the key or the query. A scene
+    /// the provider does not know has no fingerprints.
     /// </summary>
     Task<IReadOnlyList<SceneFingerprint>?> ReadFingerprintsAsync(
         IReadOnlyList<string> providerSceneIds, CancellationToken ct);

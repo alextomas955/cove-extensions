@@ -138,11 +138,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         var query = $"query MissingFingerprints({string.Join(", ", declared)}) {{\n{fields}}}\n"
             + "fragment Hashes on Scene { fingerprints { hash algorithm duration } }";
         var answered = await AskAsync(query, variables, ct).ConfigureAwait(false);
-        if (answered.Outcome is ProviderOutcome.Refused)
-        {
-            return [];
-        }
-
         return answered.Body is { } data
             ? [.. providerSceneIds.SelectMany((id, at) => data.TryGetProperty($"s{at}", out var scene)
                 ? ProviderLookup.Fingerprints(id, scene, "fingerprints", "algorithm")
