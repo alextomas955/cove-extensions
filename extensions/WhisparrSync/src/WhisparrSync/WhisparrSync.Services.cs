@@ -6,6 +6,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
@@ -72,6 +73,14 @@ public sealed partial class WhisparrSync
         services.AddScoped<HeldEntityReader>();
         // Held per scope, a locked metadata source would be asked for again on every request.
         services.AddSingleton<MetadataSourcePort>();
+
+        // Deleting
+        services.AddScoped<DeletedFilesCleanUp>();
+        services.AddScoped<FilesLeavingTheDisk>();
+        services.AddScoped<CleanUpDeletedFilesJob>();
+        services.AddSingleton<DeletedFilesQueue>();
+        // Remembers between jobs whether links were left behind.
+        services.AddSingleton<DeletedFilesState>();
 
         // Identity
         services.AddScoped<EntityIdentityPort>();

@@ -22,6 +22,26 @@ public enum UpgradeBehavior
     Replace,
 }
 
+/// <summary>
+/// What Whisparr is told about a scene whose file was deleted in Cove, where no video in Cove has
+/// the scene any more. No value deletes a file or a scene in Whisparr.
+/// </summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum DeletedFileBehavior
+{
+    /// <summary>Whisparr stops downloading the scene by itself. The user can monitor it again.</summary>
+    Unmonitor,
+
+    /// <summary>
+    /// Unmonitor the scene and put it on Whisparr's exclusion list, so it stays out until the user
+    /// removes the exclusion.
+    /// </summary>
+    Exclude,
+
+    /// <summary>Tell Whisparr nothing, so it can download the scene again.</summary>
+    KeepMonitored,
+}
+
 /// <summary>Which performers credited on scenes Whisparr holds Cove lists in Whisparr.</summary>
 /// <remarks>
 /// Whisparr keeps a performer credited on a scene it holds as a hidden, unmonitored record. Listing
@@ -76,6 +96,8 @@ internal sealed record WhisparrSyncOptions
     public string CallbackHost { get; init; } = "";
 
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
+
+    public DeletedFileBehavior DeletedFileBehavior { get; init; } = DeletedFileBehavior.Unmonitor;
 
     public PerformersInWhisparr PerformersInWhisparr { get; init; } = PerformersInWhisparr.InScenesYouOwn;
 

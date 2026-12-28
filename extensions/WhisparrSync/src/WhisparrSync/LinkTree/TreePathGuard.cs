@@ -40,6 +40,17 @@ internal static class TreePathGuard
     public static string? EntityFolderIn(string treeRoot, string remoteId)
         => PathText.CandidateUnder(treeRoot, FolderNameFor(remoteId));
 
+    /// <summary>
+    /// The identifier a scene's folder is named for, or null where the name was shortened or is not
+    /// this extension's.
+    /// </summary>
+    /// <remarks>
+    /// A short name with a digest reads as an identifier too. No scene carries that one, so what is
+    /// asked about it finds nothing.
+    /// </remarks>
+    public static string? RemoteIdIn(string folderName)
+        => string.Equals(FolderNameFor(folderName), folderName, StringComparison.Ordinal) ? folderName : null;
+
     /// <summary>Null where the composition would leave the folder.</summary>
     public static string? LinkPathIn(
         string entityFolder, FileIdentity identity, string libraryFilePath)

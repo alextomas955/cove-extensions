@@ -43,6 +43,10 @@ internal static class LinkSummary
     private const string PerformersNotAllListedSentence =
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
+    private const string LinksKeptSentence =
+        "Whisparr did not change some scenes whose files were deleted, so their links were kept. The "
+        + "next library sync tries again, and so does the job after the next deleted video or Cove scan.";
+
     private const string LinksRefusedSentence =
         "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
@@ -56,8 +60,7 @@ internal static class LinkSummary
             && run.FilesRefused == 0
             && run.FoldersCreated == 0
             && run.Linked == 0
-            && run.LinksRemoved == 0
-            && run.LinksWaiting == 0
+            && DeletedFilesIn(string.Empty, run).Length == 0
             && run.PerformersListed == 0;
         if (didNothing && reasons.Length > 0)
         {
@@ -67,6 +70,17 @@ internal static class LinkSummary
         var counts = CountsIn(run);
 
         return reasons.Length == 0 ? counts : counts + " " + reasons;
+    }
+
+    internal static string OfCleanUp(LinkRun run)
+    {
+        var counts = DeletedFilesIn(string.Empty, run);
+        return Carrying(
+            counts.Length == 0
+                ? SummaryCounts.AfterASentence("No link to a deleted file was found.", run.Ending)
+                : SummaryCounts.Closed(counts, run.Ending),
+            run.LinksKept,
+            LinksKeptSentence);
     }
 
     // Linked is a hard link in the tree. Imported is Whisparr holding the file against an entry. A
@@ -93,9 +107,7 @@ internal static class LinkSummary
             "scene " + SummaryCounts.NotConfirmed,
             "scenes " + SummaryCounts.NotConfirmed);
         counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
-        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
-        counts = Figured(
-            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
+        counts = DeletedFilesIn(counts, run);
         counts = Figured(
             counts,
             run.PerformersListed,
@@ -103,6 +115,24 @@ internal static class LinkSummary
             "performers listed in Whisparr");
 
         return SummaryCounts.Closed(counts, run.Ending);
+    }
+
+    private static string DeletedFilesIn(string counts, LinkRun run)
+    {
+        counts = Figured(
+            counts,
+            run.ScenesUnmonitored,
+            "scene unmonitored because its file was deleted",
+            "scenes unmonitored because their files were deleted");
+        counts = Figured(
+            counts,
+            run.ScenesExcluded,
+            "scene excluded because its file was deleted",
+            "scenes excluded because their files were deleted");
+        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
+        counts = Figured(counts, run.LinksKept, "link kept", "links kept");
+        return Figured(
+            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
     }
 
     private static string ReasonsIn(LinkRun run)
@@ -132,6 +162,7 @@ internal static class LinkSummary
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
         reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
+        reasons = Carrying(reasons, run.LinksKept, LinksKeptSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
         reasons = Carrying(
             reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);

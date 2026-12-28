@@ -103,6 +103,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
     lastReachableAtUtc: null,
   },
   upgradeBehavior: "add",
+  deletedFileBehavior: "unmonitor",
   webAddress: "",
   linkAfterScan: false,
   performersInWhisparr: "inScenesYouOwn",

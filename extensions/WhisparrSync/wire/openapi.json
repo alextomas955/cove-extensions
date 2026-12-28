@@ -3441,6 +3441,13 @@
         },
         "description": "The body Cove writes when it refuses a request before the extension's handler runs."
       },
+      "DeletedFileBehavior": {
+        "enum": [
+          "unmonitor",
+          "exclude",
+          "keepMonitored"
+        ]
+      },
       "EntityMonitoringView": {
         "required": [
           "kind",
@@ -5277,6 +5284,16 @@
               }
             ]
           },
+          "deletedFileBehavior": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeletedFileBehavior"
+              }
+            ]
+          },
           "webAddress": {
             "type": [
               "null",
@@ -5336,6 +5353,7 @@
         "required": [
           "connection",
           "upgradeBehavior",
+          "deletedFileBehavior",
           "webAddress",
           "linkAfterScan",
           "performersInWhisparr",
@@ -5348,6 +5366,9 @@
           },
           "upgradeBehavior": {
             "$ref": "#/components/schemas/UpgradeBehavior"
+          },
+          "deletedFileBehavior": {
+            "$ref": "#/components/schemas/DeletedFileBehavior"
           },
           "webAddress": {
             "type": "string"
