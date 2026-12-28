@@ -1,6 +1,6 @@
 import type { MissingBulkVerb, MissingCard, MissingPageView } from "../wire";
 import { watchArrival, watchFromAsk, type ArrivalWatch } from "./catalogueGapLogic";
-import type { CardPress } from "./missingCardLogic";
+import { downloadIsUnderWay, type CardPress } from "./missingCardLogic";
 import { startedNothing, type RunPress } from "./missingRunLogic";
 
 /** The scene of a card. */
@@ -21,6 +21,10 @@ export interface MissingPresses {
   readonly run: RunPress;
   /** The last scene that a card's own press took off the list. */
   readonly left: SceneThatLeft | null;
+  /**
+   * When a search was last sent or a download last seen, in epoch milliseconds. Null before either.
+   */
+  readonly downloadsAsOf: number | null;
   /** Null before a read landed. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -29,6 +33,7 @@ export const NO_PRESSES: MissingPresses = {
   cards: new Map(),
   run: { kind: "atRest" },
   left: null,
+  downloadsAsOf: null,
   arrival: null,
 };
 
@@ -40,6 +45,8 @@ export type MissingEvent =
     }
   | { readonly type: "runPress"; readonly press: RunPress }
   | { readonly type: "landed"; readonly page: MissingPageView; readonly readAt: number }
+  /** Whisparr searches from here on, and what it finds shows on the cards later. */
+  | { readonly type: "searchSent"; readonly at: number }
   /** Whisparr has only now been asked for the entity's scenes, so it adds them from here on. */
   | { readonly type: "scenesAsked"; readonly at: number };
 
@@ -64,8 +71,13 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
         // What a run reported outlasts the read that its end sets off. A press that started none
         // was about the page this one replaces.
         run: startedNothing(state.run) ? NO_PRESSES.run : state.run,
+        downloadsAsOf: event.page.cards.some(({ download }) => downloadIsUnderWay(download))
+          ? event.readAt
+          : state.downloadsAsOf,
         arrival: watchArrival(state.arrival, event.page, event.readAt),
       };
+    case "searchSent":
+      return { ...state, downloadsAsOf: event.at };
     case "scenesAsked":
       return { ...state, arrival: watchFromAsk(state.arrival, event.at) };
   }
@@ -105,6 +117,17 @@ export function sceneToReport(
 ): SceneThatLeft | null {
   if (left === null || showsExcluded !== (left.by === "removeExclusion")) return null;
   return page?.cards.some((card) => card.providerSceneId === left.providerSceneId) ? null : left;
+}
+
+/**
+ * Long enough for a search to end and for Cove to import a file that left Whisparr's queue. After it
+ * the cards change only when the user acts, so a search that found nothing does not keep the tab
+ * reading.
+ */
+const FOLLOW_DOWNLOADS_MS = 120_000;
+
+export function followsDownloads({ downloadsAsOf }: MissingPresses, now: number): boolean {
+  return downloadsAsOf !== null && now - downloadsAsOf < FOLLOW_DOWNLOADS_MS;
 }
 
 // A press that waits stays, also while its card is on another page. An answered one stays while

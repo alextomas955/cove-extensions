@@ -14,11 +14,32 @@ import type {
   MissingPerformerChip,
   MissingSceneActionResult,
   Refusal,
+  SceneDownload,
+  SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
 const PERFORMER_CHIP_LIMIT = 4;
+
+/** The accent is a download that still moves by itself. The other two wait for the user. */
+export const DOWNLOAD_VARIANT = {
+  queued: "accent",
+  downloading: "accent",
+  paused: "accent",
+  pending: "accent",
+  waitingToImport: "accent",
+  importing: "accent",
+  downloaded: "accent",
+  importBlocked: "amber",
+  warning: "amber",
+  downloadFailed: "red",
+  importFailed: "red",
+} as const satisfies Record<SceneDownloadStage, string>;
+
+export function downloadIsUnderWay(download: SceneDownload | null): boolean {
+  return download !== null && DOWNLOAD_VARIANT[download.stage] === "accent";
+}
 
 export interface CardMetaRow {
   readonly releaseDate: string | null;

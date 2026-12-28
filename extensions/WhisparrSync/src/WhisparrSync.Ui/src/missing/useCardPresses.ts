@@ -64,6 +64,7 @@ export function useCardPresses(
     onSuccess: (answer, { verb, scene }) => {
       const press: CardPress["press"] = { kind: "answered", sent: verb, answer };
       cardIs(scene, press);
+      if (answer.searchIsWithWhisparr) dispatch({ type: "searchSent", at: Date.now() });
       const by = exclusionChangedBy(press);
       if (by === null) return;
       // The read that follows can take seconds, and until then the card would offer its old

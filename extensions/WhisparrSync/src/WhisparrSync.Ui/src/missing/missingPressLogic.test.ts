@@ -5,6 +5,7 @@ import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from ".
 import type { CardPress } from "./missingCardLogic";
 import {
   afterEvent,
+  followsDownloads,
   NO_PRESSES,
   pageWithout,
   sceneToReport,
@@ -88,6 +89,20 @@ test.each<[string, CardPress["press"], boolean]>([
 ])("once the card has a download, %s", (_, press, kept) => {
   const state = after(SEARCH_SENT, cardPress(press), landed(SCENE, IMPORT_BLOCKED));
   expect(state.cards.has(SCENE)).toBe(kept);
+});
+
+const queued = (stage: SceneDownload["stage"]) => landed(SCENE, { stage, percent: null });
+
+test.each<[string, MissingEvent[], boolean]>([
+  ["nothing was searched for or downloaded", [landed()], false],
+  ["a search was sent", [{ type: "searchSent", at: 0 }], true],
+  ["a card downloads", [queued("downloading")], true],
+  ["a file left the queue and is still to be imported", [queued("importing"), landed()], true],
+  ["a download waits for the user", [queued("importBlocked")], false],
+])("whether the list is read by itself after %s", (_, events, follows) => {
+  const state = after(...events);
+  expect(followsDownloads(state, 119_999)).toBe(follows);
+  expect(followsDownloads(state, 120_000)).toBe(false);
 });
 
 test("a card that leaves the list takes itself out of the page's counts", () => {

@@ -14,13 +14,8 @@ import {
 import { useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import {
-  ARRIVAL_REREAD_MS,
-  keepsRereading,
-  type ArrivalWatch,
-  type EntityCatalogueReading,
-} from "./catalogueGapLogic";
-import type { MissingEvent } from "./missingPressLogic";
+import { REREAD_MS, keepsRereading, type EntityCatalogueReading } from "./catalogueGapLogic";
+import { followsDownloads, type MissingEvent, type MissingPresses } from "./missingPressLogic";
 import { narrowingQuery, type MissingView } from "./missingUrlLogic";
 
 export interface PageRead {
@@ -56,7 +51,7 @@ export function useMissingPage(
   kind: WhisparrEntityKind,
   coveId: number,
   { page, perPage, sort, q, filters }: MissingView,
-  arrival: ArrivalWatch | null,
+  presses: MissingPresses,
   held: boolean,
   dispatch: Dispatch<MissingEvent>,
 ): PageRead {
@@ -99,12 +94,15 @@ export function useMissingPage(
     // A page that lands takes away why a run did not start, which the user may not have read yet.
     refetchOnWindowFocus: false,
     retry: retryUnlessRefused,
-    // Every read on this interval asks Whisparr again: the held copy would answer the same count
-    // until it expired, and the count would look settled. A page turn still answers from the held
-    // copy.
+    // While scenes arrive, every read on this interval asks Whisparr for its list again: the held
+    // copy would answer the same count until it expired, and the count would look settled. A page
+    // turn, and a read that follows a search or a download, answer from the held copy. The interval
+    // rests while the page is hidden.
     refetchInterval: ({ state: { data: shown } }) => {
-      rereading.current = shown !== undefined && !held && keepsRereading(shown, entity, arrival);
-      return rereading.current ? ARRIVAL_REREAD_MS : false;
+      const readsByItself = shown !== undefined && !held;
+      rereading.current = readsByItself && keepsRereading(shown, entity, presses.arrival);
+      const follows = readsByItself && followsDownloads(presses, Date.now());
+      return rereading.current || follows ? REREAD_MS : false;
     },
   });
   const { data: landed, isPlaceholderData, dataUpdatedAt, refetch } = query;

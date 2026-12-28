@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   jobStatus,
+  missingActionResult,
   missingPage,
   monitoringRefused,
   monitoringView,
@@ -126,6 +127,61 @@ test("stops reading once the count stops moving, and says excluded scenes are no
   const reads = callsTo("GET", MISSING).length;
   await advance(60_000);
   expect(callsTo("GET", MISSING)).toHaveLength(reads);
+});
+
+const MONITORED = { ...CARD, state: "monitored" as const };
+
+test("after a search the card follows its download until the scene is imported, then the reads stop", async () => {
+  fakeClock();
+  tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/search`,
+    missingActionResult({ searchIsWithWhisparr: true }),
+  );
+  const card = await screen.findByRole("article");
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(1);
+
+  fireEvent.click(within(card).getByRole("button", { name: /^Search / }));
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
+  const download = { stage: "downloading" as const, percent: 45 };
+  onRoute("GET", MISSING, missingPage({ cards: [{ ...MONITORED, download }], catalogueSize: 1 }));
+  await advance(15_000);
+  expect(await within(card).findByText("Downloading 45%")).toBeDefined();
+  // The held copy of Whisparr's list is enough.
+  expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBeNull();
+
+  // Longer than the tab waits for a search.
+  for (let read = 0; read < 10; read++) await advance(15_000);
+  onRoute("GET", MISSING, missingPage());
+  await advance(15_000);
+  await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+
+  for (let read = 0; read < 8; read++) await advance(15_000);
+  const reads = callsTo("GET", MISSING).length;
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+});
+
+test("a selection's search is followed too, and nothing is read while the page is hidden", async () => {
+  fakeClock();
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed"));
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
+
+  await advance(15_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(3);
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(3);
+  visibility.mockRestore();
 });
 
 test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {

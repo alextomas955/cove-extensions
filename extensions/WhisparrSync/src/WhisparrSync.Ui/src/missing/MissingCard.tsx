@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { ArrowDown, Check, CircleAlert, Clock, ExternalLink, Film, User } from "lucide-react";
-import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
+import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
@@ -20,7 +20,6 @@ import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
   SceneDownload,
-  SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
 import {
@@ -38,6 +37,7 @@ import {
   cardPressLine,
   deriveCardRows,
   displayedState,
+  DOWNLOAD_VARIANT,
   monitorToggleVerb,
   overflowChipCount,
   visiblePerformerChips,
@@ -72,20 +72,6 @@ const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";
 
 const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
-
-const DOWNLOAD_VARIANT: Record<SceneDownloadStage, StatusPillVariant> = {
-  queued: "accent",
-  downloading: "accent",
-  paused: "accent",
-  pending: "accent",
-  waitingToImport: "accent",
-  importing: "accent",
-  downloaded: "accent",
-  importBlocked: "amber",
-  warning: "amber",
-  downloadFailed: "red",
-  importFailed: "red",
-};
 
 // Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };

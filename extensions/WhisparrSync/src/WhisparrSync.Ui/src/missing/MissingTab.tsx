@@ -63,7 +63,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const { run, send } = useMissingRun(kind, coveId, presses.run, dispatch);
   const running = runningOf(presses.run, run);
   const held = running !== null || startedNothing(presses.run);
-  const list = useMissingPage(kind, coveId, view, presses.arrival, held, dispatch);
+  const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
   const pressCard = useCardPresses(kind, coveId, dispatch);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */

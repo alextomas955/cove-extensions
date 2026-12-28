@@ -11,7 +11,7 @@ import type { ShortList } from "./missingCopy";
 
 export type EntityCatalogueReading = Pick<EntityMonitoringView, "scope" | "readsCatalogue">;
 
-export const ARRIVAL_REREAD_MS = 15_000;
+export const REREAD_MS = 15_000;
 
 /**
  * Whisparr reads the entity's whole scene list from its source before it adds the first one, so a
