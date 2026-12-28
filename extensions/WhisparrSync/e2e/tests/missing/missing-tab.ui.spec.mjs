@@ -8,25 +8,40 @@ import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   jobStatus,
+  missingActionResult,
   missingCard,
   missingPage,
   PERFORMER,
   SETUP_READY,
+  setupFailing,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
+  COULD_NOT_REACH_WHISPARR,
   nameWithReason,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
   SETTINGS_PATH,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WORKING_IN_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  ACTION_REFRESH,
+  MISSING_MONITOR_ALL,
+  MISSING_UNMONITOR_ALL,
+  NOT_RELEASED_YET,
+  THIS_STUDIO_ONLY,
+  WHISPARR_NOT_REACHED_OLDER_LIST,
+  exclusionWasRemoved,
+  missingExcludeConfirmation,
+  sceneWasExcluded,
+} from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 /** @import { ApiClient, Locator, Page } from "@cove-extensions/e2e" */
-/** @import { MissingPageView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */
+/** @import { MissingCard, MissingPageView, SetupCheckView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */
 
 const SEARCH = "sunrise";
 const SORT = "title";
@@ -70,7 +85,6 @@ async function openTheTab(
     }),
   );
 
-  await answerRoute(page, "GET", "setup", () => SETUP_READY);
   for (const { id } of parent === null ? [studio] : [studio, parent]) {
     await answerRoute(page, "GET", `entity/studio/${String(id)}/missing`, (query) => {
       const size = Number(query.get("perPage"));
@@ -84,15 +98,27 @@ async function openTheTab(
     });
   }
 
+  await openTheTabOf(page, baseUrl, studio.id, `wsmPerPage=${String(pageSize)}`);
+  await expect(missingCards(page)).toHaveCount(pageSize);
+  return studio;
+}
+
+/**
+ * @param {Page} page
+ * @param {string} baseUrl
+ * @param {number} studioId
+ * @param {string} query
+ * @param {SetupCheckView} setup
+ */
+async function openTheTabOf(page, baseUrl, studioId, query, setup = SETUP_READY) {
+  await answerRoute(page, "GET", "setup", () => setup);
   await visit(
     page,
-    `${baseUrl}/studio/${String(studio.id)}?wsmPerPage=${String(pageSize)}`,
+    `${baseUrl}/studio/${String(studioId)}?${query}`,
     missingTab(page),
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(missingCards(page)).toHaveCount(pageSize);
-  return studio;
 }
 
 /** @param {Page} page */
@@ -103,12 +129,16 @@ const sortControl = (page) => page.getByLabel("Primary sort", { exact: true });
 const performerInForce = (page) =>
   page.getByRole("button", { name: "Remove filter: Performer", exact: true });
 
-/** @param {Page} page */
-async function filterByPerformer(page) {
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+/**
+ * @param {Page} page
+ * @param {string} facet
+ * @param {string} value
+ */
+async function filterBy(page, facet, value) {
+  await page.getByRole("button", { name: /^Filters/ }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Performer", exact: true }).click();
-  await dialog.getByRole("combobox").selectOption(PERFORMER.values[0].value);
+  await dialog.getByRole("tab", { name: facet, exact: true }).click();
+  await dialog.getByRole("combobox").selectOption(value);
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
 }
 
@@ -129,7 +159,7 @@ test("the search, the ordering and the filter survive a reload and a change of t
   await searchField(page).fill(SEARCH);
   await expect(page).toHaveURL((url) => url.searchParams.get("wsmQ") === SEARCH);
   await sortControl(page).selectOption(SORT);
-  await filterByPerformer(page);
+  await filterBy(page, PERFORMER.label, PERFORMER.values[0].value);
   await expect(page).toHaveURL((url) => url.searchParams.has("wsmFilters"));
 
   await page.reload();
@@ -363,4 +393,302 @@ test("a place named inside a sentence is underlined, so it is not told from the 
 
   const place = page.getByRole("link", { name: SETTINGS_PATH, exact: true }).first();
   await expect(place).toHaveCSS("text-decoration-line", "underline");
+});
+
+/** The line of a job that changed every scene, which the tab does not repeat. */
+const RESULT = "2 scenes changed.";
+
+/**
+ * Answers the reads and the exclusion presses of a studio's tab from one list of scenes.
+ *
+ * @param {Page} page
+ * @param {number} studioId
+ * @param {readonly MissingCard[]} scenes
+ */
+async function answerFromScenes(page, studioId, scenes) {
+  /** @type {Set<string>} */
+  const excluded = new Set();
+  const route = /** @type {const} */ (`entity/studio/${String(studioId)}/missing`);
+
+  await answerRoute(page, "GET", route, (query) => {
+    const showsExcluded = query.get("filters") === "status:excluded";
+    const cards = scenes
+      .filter(({ providerSceneId }) => excluded.has(providerSceneId) === showsExcluded)
+      .map((scene) =>
+        showsExcluded ? { ...scene, state: /** @type {const} */ ("excluded") } : scene,
+      );
+    const states = ["Monitored", "Unmonitored", ...(excluded.size > 0 ? ["Excluded"] : [])];
+    return missingPage({
+      cards,
+      catalogueSize: cards.length,
+      monitoredCount: cards.filter(({ state }) => state === "monitored").length,
+      excludedCount: excluded.size,
+      facets: [
+        {
+          key: "status",
+          label: "Status",
+          values: states.map((label) => ({ value: label.toLowerCase(), label })),
+        },
+      ],
+      providerName: "StashDB",
+    });
+  });
+  for (const { providerSceneId } of scenes) {
+    await answerRoute(page, "POST", `${route}/${providerSceneId}/exclude`, () => {
+      excluded.add(providerSceneId);
+      return missingActionResult({ state: "excluded" });
+    });
+    await answerRoute(page, "POST", `${route}/${providerSceneId}/remove-exclusion`, () => {
+      excluded.delete(providerSceneId);
+      return missingActionResult({ state: "unmonitored" });
+    });
+  }
+
+  let jobs = 0;
+  return {
+    /**
+     * Answers the next job of the selection bar.
+     *
+     * @param {(excluded: Set<string>) => void} does
+     */
+    nextJob: async (does) => {
+      jobs += 1;
+      const jobId = `job-${String(jobs)}`;
+      await answerRoute(page, "GET", `job-status/${jobId}`, () =>
+        jobStatus("completed", { entitiesApplied: 2, summary: RESULT }),
+      );
+      await answerRoute(page, "POST", `${route}/bulk-monitor`, () => {
+        does(excluded);
+        return { jobId };
+      });
+    },
+  };
+}
+
+/** @param {Partial<MissingCard>} overrides */
+const scene = (overrides) =>
+  missingCard({
+    providerSceneId: randomUUID(),
+    sceneUrl: "https://source.invalid/scene",
+    releaseDate: "2019-04-02",
+    studioName: "Lantern Field Studio",
+    ...overrides,
+  });
+
+const IN_WHISPARR = { whisparrUrl: "http://whisparr.invalid/movie/1" };
+
+for (const [width, height] of [
+  [1280, 900],
+  [390, 844],
+]) {
+  test(`a scene is excluded, found under the Status filter and brought back, ${String(width)} wide`, async ({
+    page,
+    baseUrl,
+    api,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+    const tents = scene({ title: "Two Tents by a Road", state: "monitored", ...IN_WHISPARR });
+    const lamps = scene({ title: "Lamps on a Pier" });
+    const boats = scene({ title: "Boats at Low Tide", state: "unmonitored", ...IN_WHISPARR });
+    const script = await answerFromScenes(page, studio.id, [tents, lamps, boats]);
+    await openTheTabOf(page, baseUrl, studio.id, "");
+    const cards = missingCards(page);
+    /** @param {MissingCard} one */
+    const cardOf = (one) => cards.filter({ hasText: one.title });
+    /** @param {string} name */
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await expect(cards).toHaveCount(3);
+
+    await button(`Exclude ${tents.title} in Whisparr`).click();
+    const excludedLine = page
+      .getByRole("status")
+      .filter({ hasText: sceneWasExcluded(tents.title) });
+    await expect(excludedLine).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(page.locator(":focus")).toContainText(sceneWasExcluded(tents.title));
+
+    for (const one of [lamps, boats]) await button(`Select ${one.title}`).click();
+    await script.nextJob((excluded) => {
+      for (const one of [lamps, boats]) excluded.add(one.providerSceneId);
+    });
+    await button(VERB_LABEL.exclude).click();
+    const dialog = page.getByRole("dialog");
+    for (const paragraph of missingExcludeConfirmation(2).split("\n\n")) {
+      await expect(dialog).toContainText(paragraph);
+    }
+    await dialog.getByRole("button", { name: VERB_LABEL.exclude, exact: true }).click();
+    await expect(cards).toHaveCount(0);
+
+    await filterBy(page, "Status", "excluded");
+    await expect(cards).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Remove filter: Status" })).toBeVisible();
+    await expect(button(ACTION_REFRESH)).toBeVisible();
+    await expect(button(MISSING_MONITOR_ALL)).toHaveCount(0);
+    await expect(button(MISSING_UNMONITOR_ALL)).toHaveCount(0);
+    await expect(cards.getByText("Excluded", { exact: true })).toHaveCount(3);
+    await expect(page.getByText(RESULT)).toHaveCount(0);
+    await expect(cardOf(lamps).getByRole("link", { name: /in Whisparr$/ })).toHaveCount(0);
+
+    await button(`Remove exclusion of ${tents.title} in Whisparr`).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: exclusionWasRemoved(tents.title) }),
+    ).toBeVisible();
+    await expect(cards).toHaveCount(2);
+
+    for (const one of [lamps, boats]) await button(`Select ${one.title}`).click();
+    await script.nextJob((excluded) => excluded.clear());
+    await button(VERB_LABEL.removeExclusion).click();
+    await expect(cards).toHaveCount(0);
+
+    // Excluded has gone from the menu with its last scene, and the filter in force still names it.
+    await button("Clear filters").first().click();
+    await expect(cards).toHaveCount(3);
+  });
+}
+
+// Cove sets the width of a card, and its stylesheet has to declare what wraps and what does not.
+test("on the narrowest card the actions stay on one row, and the marks of a card are drawn", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const percent = 45;
+  await answerFromScenes(page, studio.id, [
+    scene({
+      title: "Two Tents by a Road, and a Third One Farther Along the Same Road",
+      state: "monitored",
+      notReleasedYet: true,
+      ...IN_WHISPARR,
+    }),
+    scene({
+      title: "Boats at Low Tide",
+      state: "monitored",
+      download: { stage: "downloading", percent },
+      ...IN_WHISPARR,
+    }),
+    scene({ title: "Lamps on a Pier" }),
+  ]);
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  const cards = missingCards(page);
+  await expect(cards).toHaveCount(3);
+  await page.getByRole("slider").first().fill("0");
+  await expect(page.getByTitle("Card size: 225px")).toBeVisible();
+
+  for (const card of await cards.all()) {
+    const actions = card.getByRole("button", { name: /Whisparr$|^Search for/ });
+    const tops = await actions.evaluateAll((all) =>
+      all.map((one) => one.getBoundingClientRect().top),
+    );
+    expect(tops).toHaveLength(3);
+    expect(new Set(tops).size, `the actions stand on rows ${tops.join(", ")}`).toBe(1);
+  }
+
+  const upcoming = cards.first();
+  await expect(upcoming.getByText(NOT_RELEASED_YET, { exact: true })).toBeVisible();
+  const mark = upcoming.getByRole("heading").locator("svg");
+  const title = upcoming.getByRole("heading").getByText(/^Two Tents/);
+  const [drawnMark, drawnTitle] = [await mark.boundingBox(), await title.boundingBox()];
+  expect(drawnMark?.width).toBe(12);
+  expect(drawnMark?.x).toBeGreaterThanOrEqual((drawnTitle?.x ?? 0) + (drawnTitle?.width ?? 0));
+});
+
+test("Cove's own Include sub-studio content control adds the line on what the list covers", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const parent = await seedCoveStudio(api, { name: `Parent ${randomUUID().slice(0, 8)}` });
+  await openTheTab(page, baseUrl, api, { parent });
+  await openTheTabOf(page, baseUrl, parent.id, "");
+  await expect(missingCards(page).first()).toBeVisible();
+  await expect(page.getByText(THIS_STUDIO_ONLY, { exact: true })).toHaveCount(0);
+
+  await page.getByText("Include sub-studio content", { exact: true }).click();
+
+  await expect(page.getByText(THIS_STUDIO_ONLY, { exact: true })).toBeVisible();
+});
+
+const WHISPARR_DOWN = setupFailing({ kind: "connection", reason: "unreachable" });
+
+test("a list that cannot be read is stated once, without Cove's own error or a count", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const route = /** @type {const} */ (`entity/studio/${String(studio.id)}/missing`);
+  const alerts = page.getByRole("alert");
+  const noList = page.getByLabel("Search list", { exact: true });
+  await answerRoute(page, "GET", route, (query) =>
+    missingPage({
+      refusal: query.has("filters") ? "whisparrExcludedScenesNotRead" : "whisparrCatalogueNotRead",
+    }),
+  );
+
+  await openTheTabOf(page, baseUrl, studio.id, "", WHISPARR_DOWN);
+  await expect(alerts).toHaveText([/^Cove could not reach Whisparr\./]);
+  await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1);
+  await expect(noList).toHaveCount(0);
+  await expect(page.getByRole("button", { name: ACTION_REFRESH, exact: true })).toBeVisible();
+
+  await openTheTabOf(page, baseUrl, studio.id, "wsmFilters=status%3Aexcluded");
+  await expect(alerts).toHaveText([/^Cove could not read Whisparr's exclusion list/]);
+  await expect(noList).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has("wsmFilters"));
+});
+
+test("an older list stays on screen while Whisparr is down, under one line that says so", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, () =>
+    missingPage({
+      cards: [scene({ title: "Two Tents by a Road" })],
+      catalogueSize: 1,
+      refusal: "whisparrExclusionsNotRead",
+    }),
+  );
+
+  await openTheTabOf(page, baseUrl, studio.id, "", WHISPARR_DOWN);
+
+  await expect(missingCards(page)).toHaveCount(1);
+  await expect(page.getByRole("note")).toHaveText([WHISPARR_NOT_REACHED_OLDER_LIST]);
+  await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1);
+});
+
+test("after a search the card shows its download by itself", async ({ page, baseUrl, api }) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const route = /** @type {const} */ (`entity/studio/${String(studio.id)}/missing`);
+  const tents = scene({ title: "Two Tents by a Road", state: "monitored", ...IN_WHISPARR });
+  let searched = false;
+  await answerRoute(page, "GET", route, () => {
+    const download = searched ? { stage: /** @type {const} */ ("downloading"), percent: 45 } : null;
+    return missingPage({
+      cards: [{ ...tents, download }],
+      catalogueSize: 1,
+      monitoredCount: 1,
+    });
+  });
+  await answerRoute(page, "POST", `${route}/${tents.providerSceneId}/search`, () =>
+    missingActionResult({ searchIsWithWhisparr: true }),
+  );
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  await expect(missingCards(page)).toHaveCount(1);
+  // Every listed scene is monitored.
+  await expect(page.getByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeVisible();
+  await expect(page.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Search for ${tents.title}`, exact: true }).click();
+  await expect(page.getByText(SCENE_SEARCH_IS_WITH_WHISPARR, { exact: true })).toBeVisible();
+  searched = true;
+
+  await expect(missingCards(page).getByText("Downloading 45%", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 });

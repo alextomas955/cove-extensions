@@ -3,7 +3,16 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
+import {
+  COULD_NOT_REACH_WHISPARR,
+  VERB_LABEL,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  ACTION_REFRESH,
+  ADD_ALL_SCENES_TO_WHISPARR,
+  exclusionWasRemoved,
+  sceneWasExcluded,
+} from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
@@ -20,6 +29,12 @@ test.use({ stashdbStub: true });
 async function monitoredOnInstance(instance, scenes) {
   const { json } = await instance.get("/api/v5/movie");
   return scenes.map(({ foreignId }) => json.find((held) => held.stashId === foreignId)?.monitored);
+}
+
+/** Which of `scenes` are on the instance's exclusion list. */
+async function excludedOnInstance(instance, scenes) {
+  const { json } = await instance.get("/api/v5/exclusions");
+  return scenes.map(({ foreignId }) => json.some((entry) => entry.foreignId === foreignId));
 }
 
 test("the tab is on the studio and performer pages, and its presses reach the instance", async ({
@@ -90,4 +105,82 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await expect
     .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
     .toEqual({ monitored: true, newItems: false });
+});
+
+test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and comes back from the Excluded list", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run, whisparr } = connected;
+  const { studio, catalogue } = await seedHeldStudio(api, whisparr, {
+    name: `Held Studio ${run}`,
+    remoteId: randomUUID(),
+    sceneCount: 3,
+  });
+  const [first, ...others] = catalogue;
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const cards = missingCards(page);
+
+  await visit(
+    page,
+    `${baseUrl}/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+  await expect(cards).toHaveCount(3, { timeout: CATALOGUE_BUDGET_MS });
+  await button(`Monitor ${first.title} in Whisparr`).click();
+  await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(1);
+
+  await test.step("exclude one from its card, and two from the selection bar", async () => {
+    await button(`Exclude ${first.title} in Whisparr`).click();
+    await expect(page.getByText(sceneWasExcluded(first.title), { exact: true })).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    expect(await excludedOnInstance(instance, catalogue)).toEqual([true, false, false]);
+    expect(await monitoredOnInstance(instance, [first])).toEqual([false]);
+
+    for (const { title } of others) await button(`Select ${title}`).click();
+    await button(VERB_LABEL.exclude).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: VERB_LABEL.exclude, exact: true })
+      .click();
+    await expect(cards).toHaveCount(0, { timeout: GESTURE_BUDGET_MS });
+    expect(await excludedOnInstance(instance, catalogue)).toEqual([true, true, true]);
+  });
+
+  await test.step("bring one back from its card, and the others from the selection bar", async () => {
+    await button("Filters").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Status", exact: true }).click();
+    await dialog.getByRole("combobox").selectOption({ label: "Excluded" });
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(cards.getByText("Excluded", { exact: true })).toHaveCount(3);
+
+    await button(`Remove exclusion of ${first.title} in Whisparr`).click();
+    await expect(page.getByText(exclusionWasRemoved(first.title), { exact: true })).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    expect(await excludedOnInstance(instance, catalogue)).toEqual([false, true, true]);
+
+    for (const { title } of others) await button(`Select ${title}`).click();
+    await button(VERB_LABEL.removeExclusion).click();
+    await expect(cards).toHaveCount(0, { timeout: GESTURE_BUDGET_MS });
+    expect(await excludedOnInstance(instance, catalogue)).toEqual([false, false, false]);
+
+    await button("Clear filters").first().click();
+    await expect(cards.getByText("Unmonitored", { exact: true })).toHaveCount(3);
+    expect(await monitoredOnInstance(instance, catalogue)).toEqual([false, false, false]);
+  });
+
+  // The server holds its last answers for a time, so each Refresh can still answer from them.
+  await test.step("say once that Whisparr is down", async () => {
+    await whisparr.stop();
+    await expect(async () => {
+      await button(ACTION_REFRESH).click();
+      await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1, { timeout: 5_000 });
+    }).toPass({ timeout: CATALOGUE_BUDGET_MS });
+    await expect(page.getByRole("alert")).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
+    await expect(cards).toHaveCount(0);
+  });
 });
