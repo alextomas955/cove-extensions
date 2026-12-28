@@ -6,12 +6,13 @@ import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
 import { failedPressOf } from "../lib/pressLogic";
-import { problemIn, runOf, startFailure, unshownResult } from "../lib/run";
+import { runOf, startFailure } from "../lib/run";
+import { stateSelectionResult } from "../lib/selectionResultStore";
 import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupLogic";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf } from "./Notice";
-import { chooseOverSelection, stateOverSelection } from "./selectionPanel";
+import { chooseOverSelection, stateProblemOverSelection } from "./selectionPanel";
 
 const CANCELLED = { cancelled: true } as const;
 
@@ -40,8 +41,6 @@ export interface SelectionRow extends ChoiceRow {
   /** Null where the first press sends it. */
   readonly confirmation: string | null;
   readonly destructive: boolean;
-  /** A search changes no card. */
-  readonly isSearch: boolean;
   readonly start: () => Promise<{ readonly data: { readonly jobId: string } }>;
 }
 
@@ -64,6 +63,7 @@ export async function runOverSelection(
     return CANCELLED;
   }
 
+  stateSelectionResult(null);
   let jobId: string;
   try {
     ({
@@ -73,34 +73,22 @@ export async function runOverSelection(
     // Nothing is rethrown. A HandlerResult carries no error member, so an error that escapes
     // reaches Cove's own alert, which shows the raw text of the answer and can be a stack trace.
     const text = noticeTextOf(startFailure(failedPressOf(null, error)).sentence);
-    await stateOverSelection(count, "problem", text, coveLinks);
+    await stateProblemOverSelection(count, text, coveLinks);
     return CANCELLED;
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(row, kind, coveIds, jobId, coveLinks);
+  void reportWhenRunEnds(title, kind, coveIds, jobId);
   return {};
 }
 
-/**
- * Stated over the cards, because Cove's Jobs button is gone by the time a short run ends. Nothing
- * is said once the user has moved to another page.
- */
 async function reportWhenRunEnds(
-  { title, isSearch }: SelectionRow,
+  title: string,
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
-  coveLinks: Promise<boolean>,
 ): Promise<void> {
-  const page = window.location.href;
-  const last = await announceWhenRunEnds(kind, coveIds, jobId);
-  const result = unshownResult(runOf(last), isSearch);
-  if (result === null || window.location.href !== page) return;
-  await stateOverSelection(
-    coveIds.length,
-    problemIn(result) === null ? "info" : "problem",
-    { title, body: result.line },
-    coveLinks,
-  );
+  const page = window.location.pathname;
+  const run = runOf(await announceWhenRunEnds(kind, coveIds, jobId));
+  if (run.kind !== "underWay") stateSelectionResult({ kind, page, title, run });
 }

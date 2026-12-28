@@ -41,6 +41,12 @@ public enum SceneDownloadStage
 
 /// <summary>
 /// <c>Percent</c> is rounded down. It is null at every stage but downloading and paused, and where
-/// the queue named no size.
+/// the queue named no size. <c>Reason</c> is in Whisparr's own words. It is null at every stage but
+/// the blocked, the failed and the warned ones, and where the queue row gives none.
 /// </summary>
-public sealed record SceneDownload(SceneDownloadStage Stage, int? Percent);
+// JsonRequired says in the wire document that an answer always carries the member.
+public sealed record SceneDownload(
+    SceneDownloadStage Stage, int? Percent, [property: JsonRequired] string? Reason = null);
+
+/// <summary><c>Reason</c> is in Whisparr's own words.</summary>
+public sealed record SceneDownloadFailure(DateTimeOffset At, string Reason);

@@ -6,8 +6,21 @@
  * verbs.
  */
 import type { ReactNode } from "react";
-import { ArrowDown, Check, CircleAlert, ExternalLink, Film, User } from "lucide-react";
-import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
+import {
+  ArrowDown,
+  Check,
+  CircleAlert,
+  ExternalLink,
+  Film,
+  TriangleAlert,
+  User,
+} from "lucide-react";
+import {
+  hueColor,
+  StatusPill,
+  useLightScheme,
+  type StatusPillVariant,
+} from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -15,7 +28,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { VERB_LABEL, WAITING_FOR_WHISPARR, whisparrsReason } from "../common/ui/copy";
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
@@ -193,6 +206,7 @@ export function MissingCard({
           </a>
         )}
       </div>
+      {card.download?.reason != null && <DownloadReason reason={card.download.reason} />}
       <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
     </article>
   );
@@ -292,6 +306,24 @@ function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {
     <StatusPill variant={variant} icon={<Icon className="h-3.5 w-3.5" aria-hidden="true" />}>
       {downloadLine(download)}
     </StatusPill>
+  );
+}
+
+function DownloadReason({ reason }: Readonly<{ reason: string }>) {
+  const light = useLightScheme();
+  const text = whisparrsReason(reason);
+  return (
+    <p className="flex items-start gap-2 px-2.5 pb-2 text-xs text-secondary">
+      <TriangleAlert
+        className="mt-0.5 h-3.5 w-3.5 shrink-0"
+        style={{ color: hueColor("amber", light) }}
+        aria-hidden="true"
+      />
+      {/* The reason can hold a long path. */}
+      <span className="min-w-0 line-clamp-4" style={{ overflowWrap: "anywhere" }} title={text}>
+        {text}
+      </span>
+    </p>
   );
 }
 

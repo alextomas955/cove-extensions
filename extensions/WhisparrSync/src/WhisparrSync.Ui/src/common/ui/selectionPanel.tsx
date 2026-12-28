@@ -22,9 +22,8 @@ function pressedSelectionButton(): HTMLElement | undefined {
 }
 
 /** Settles once the panel closes. */
-export async function stateOverSelection(
+export async function stateProblemOverSelection(
   count: number,
-  tone: "problem" | "info",
   text: NoticeText,
   coveLinks: Promise<boolean>,
 ): Promise<void> {
@@ -35,7 +34,7 @@ export async function stateOverSelection(
       <ChoiceOverlay
         name={selectionPanelName(count)}
         rows={[]}
-        notice={{ kind: "box", tone, text }}
+        notice={problem(text)}
         onChoose={finish}
         anchor={anchor}
       />

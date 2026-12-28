@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { test, expect, afterEach, beforeEach } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
   callsTo,
   errorAnswer,
   type HostCall,
+  neverAnswers,
   onRoute,
   type RouteAnswer,
 } from "../common/lib/testHost";
@@ -24,9 +25,9 @@ import {
   closeSelectionPanel,
   pressSelectionButton,
   resultOverSelection,
-  runToEnd,
   statedBox,
 } from "../common/lib/testSelection";
+import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
 import type { AccessView, BulkJobStatus } from "../wire";
 import { sceneBatchSelected } from "./sceneBatch";
@@ -60,7 +61,7 @@ let testIndex = 0;
 
 beforeEach(() => {
   testIndex++;
-  window.history.pushState(null, "", `/videos?test=${String(testIndex)}`);
+  window.history.pushState(null, "", `/videos-${String(testIndex)}`);
   answerSetup();
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
@@ -352,23 +353,7 @@ test.each([
   await chooseRow(BULK_CLOSE);
   await refused.running;
 
-  const jobId = `job-access-${String(canOpenSettings)}`;
-  onRoute("POST", BATCH, () => ({ jobId }));
-  onRoute(
-    "GET",
-    `job-status/${jobId}`,
-    jobStatus("failed", {
-      summary: "The job stopped. The reason is in Settings → System Info → Logs.",
-    }),
-  );
-  const { running } = await open([1, 2]);
-  await chooseRow(ADD);
-  await running;
-  await resultOverSelection(2);
-  expect(linksInTheBox()).toBe(links);
-  await chooseRow(BULK_CLOSE);
-
-  expect(callsTo("GET", "access")).toHaveLength(3);
+  expect(callsTo("GET", "access")).toHaveLength(2);
 });
 
 test("a sentence over the selection links nowhere when the access read fails", async () => {
@@ -424,44 +409,55 @@ test.each<[string, string, string, BulkJobStatus]>([
       entitiesPassedOver: 1,
     }),
   ],
-])("a run that %s states its summary over the selection", async (_named, row, title, status) => {
+  [
+    "found every scene in the asked-for state already",
+    ADD,
+    "Add 2 scenes",
+    jobStatus("completed", {
+      entitiesApplied: 2,
+      entitiesPassedOver: 0,
+      summary: "Nothing was added. 2 scenes already in Whisparr.",
+    }),
+  ],
+])("a run that %s states its summary on the page", async (_named, row, title, status) => {
   answerRun(status);
 
   const { running } = await open([7, 8]);
   await chooseRow(row);
   await expect(running).resolves.toEqual({});
 
-  expect(await resultOverSelection(2)).toEqual([title, status.summary]);
-  await chooseRow(BULK_CLOSE);
+  expect(await resultOverSelection("video")).toEqual([title, status.summary]);
+  expect(screen.queryByRole("menu")).toBeNull();
 });
-
-const EVERY_SCENE = { entitiesApplied: 2, entitiesPassedOver: 0 };
 
 test("a search over the whole selection says that it started", async () => {
   const summary = "Whisparr is searching for 2 scenes.";
-  answerRun(jobStatus("completed", { ...EVERY_SCENE, summary }));
+  answerRun(jobStatus("completed", { entitiesApplied: 2, entitiesPassedOver: 0, summary }));
 
   const { running } = await open([7, 8]);
   await chooseRow(SEARCH);
   await answerDialog(SEARCH);
   await expect(running).resolves.toEqual({});
 
-  expect(await resultOverSelection(2)).toEqual(["Search 2 scenes", summary]);
-  await chooseRow(BULK_CLOSE);
+  expect(await resultOverSelection("video")).toEqual(["Search 2 scenes", summary]);
 });
 
-test("a run whose scenes were all already in the asked-for state states nothing", async () => {
-  const jobId = answerRun(
-    jobStatus("completed", {
-      ...EVERY_SCENE,
-      summary: "Nothing was added. 2 scenes already in Whisparr.",
-    }),
-  );
+test("the result of the last run goes once the next one is sent, and stays when it is only asked about", async () => {
+  answerRun(jobStatus("completed", { entitiesApplied: 2, summary: "2 scenes unmonitored." }));
+  const first = await open([7, 8]);
+  await chooseRow("Unmonitor");
+  await first.running;
+  await resultOverSelection("video");
+  const { result } = renderHook(() => useSelectionResult("video"));
 
-  const { running } = await open([7, 8]);
+  const asked = await open([7, 8]);
+  await chooseRow(SEARCH);
+  await answerDialog("Cancel");
+  await asked.running;
+  expect(result.current?.title).toBe("Unmonitor 2 scenes");
+
+  onRoute("POST", BATCH, neverAnswers);
+  await open([7, 8]);
   await chooseRow(ADD);
-  await expect(running).resolves.toEqual({});
-
-  await runToEnd(jobId);
-  expect(screen.queryByRole("menu")).toBeNull();
+  await waitFor(() => expect(result.current).toBeNull());
 });

@@ -86,11 +86,16 @@ internal static class SceneEndpoints
             return TypedResults.Ok(view);
         }
 
-        var downloads = await target.Instance.ReadDownloadsAsync([sceneId], ct).ConfigureAwait(false);
+        var downloads = (await target.Instance.ReadDownloadsAsync([sceneId], ct).ConfigureAwait(false)).Value;
+        var download = downloads?.GetValueOrDefault(sceneId);
 
         return TypedResults.Ok(view with
         {
-            Download = downloads.Value?.GetValueOrDefault(sceneId),
+            Download = download,
+            // A scene in the queue has a newer download than the one that failed.
+            LastDownloadFailure = downloads is not null && download is null
+                ? await target.Instance.ReadLastDownloadFailureAsync(sceneId, ct).ConfigureAwait(false)
+                : null,
             WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),
         });
     }

@@ -32,6 +32,8 @@ internal sealed class BulkVerbs(
 
     internal NotAddedReasons NotAdded { get; } = new();
 
+    internal SkippedReasons Skipped { get; } = new();
+
     internal bool CancelledBehindASearch { get; private set; }
 
     // Entities that needed no change, which their units report as succeeded.
@@ -79,7 +81,13 @@ internal sealed class BulkVerbs(
         RefusedByWhisparr += refusal is RefusalKind.InstanceRefused ? 1 : 0;
         ScenesNotAllListed += refusal is RefusalKind.ScenesNotAllListed ? 1 : 0;
         SourceScenesNotRead += refusal is RefusalKind.SourceScenesNotRead ? 1 : 0;
-        return RefusedUnit.OutcomeOf(refusal);
+        var outcome = RefusedUnit.OutcomeOf(refusal);
+        if (outcome is JobUnitOutcome.Skipped)
+        {
+            Skipped.Note(refusal);
+        }
+
+        return outcome;
     }
 
     // An entity Whisparr does not hold is not sent: the command fails on the first id Whisparr does

@@ -67,7 +67,7 @@ test.each<[string, MissingEvent[]]>([
 test("an answered press is forgotten once its card leaves the page", () =>
   expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0));
 
-const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null };
+const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null, reason: null };
 
 test.each<[string, CardPress["press"], boolean]>([
   ["a search Whisparr took is dropped", answered("search"), false],

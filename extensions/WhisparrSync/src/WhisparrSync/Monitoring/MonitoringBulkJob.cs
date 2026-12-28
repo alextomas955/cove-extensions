@@ -77,9 +77,12 @@ internal sealed class MonitoringBulkJob(
             }
         }
 
-        return linking.MarkingRefusal is { } markingRefused
-            ? summary + " " + markingRefused
-            : summary;
+        if (linking.MarkingRefusal is { } markingRefused)
+        {
+            summary += " " + markingRefused;
+        }
+
+        return SummaryCounts.WithWhereTheReasonIs(summary, acting.RefusedByWhisparr, run.Ending);
     }
 
     // The linking is reported apart from the monitor counts, because a monitor that worked while
@@ -91,6 +94,7 @@ internal sealed class MonitoringBulkJob(
         var notListed = acting.ScenesNotAllListed;
         var notRead = acting.SourceScenesNotRead;
         var changed = run.Succeeded - acting.AlreadyInThatState;
+        var skipped = acting.Skipped.Words(acting.Target?.Source);
 
         var noun = kind == WhisparrEntityKind.Studio
             ? new CountedNoun("studio", "studios")
@@ -108,7 +112,7 @@ internal sealed class MonitoringBulkJob(
             ? SummaryCounts.SearchStarted(
                 "the monitored scenes of " + noun.Counted(changed),
                 run.Ending,
-                (run.Skipped, "skipped"),
+                (run.Skipped, skipped),
                 (refused, SummaryCounts.RefusedByWhisparr),
                 (run.Failed - refused, SummaryCounts.NotConfirmed))
             : SummaryCounts.Outcome(
@@ -117,7 +121,7 @@ internal sealed class MonitoringBulkJob(
                 changed,
                 run.Ending,
                 (acting.AlreadyInThatState, "already " + done),
-                (run.Skipped, "skipped"),
+                (run.Skipped, skipped),
                 (refused, SummaryCounts.RefusedByWhisparr),
                 (notListed, $"not monitored (Whisparr did not list all {Their(notListed)} scenes)"),
                 (notRead, $"not monitored (Cove could not read {Their(notRead)} scenes from the metadata source)"),

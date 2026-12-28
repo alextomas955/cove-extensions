@@ -100,9 +100,6 @@ internal sealed class SyncCount(
 
     internal static string SummaryOf(SyncPreviewView counted)
     {
-        var source = counted.Source == MetadataSource.StashDb
-            ? StashDbCatalogue.ProviderName
-            : ThePornDbCatalogue.ProviderName;
         var noFile = counted.WithNoFileRecorded == 0
             ? string.Empty
             : string.Create(
@@ -111,7 +108,7 @@ internal sealed class SyncCount(
         return SummaryCounts.Figures(
                 (counted.NotYetThere, "not yet in Whisparr"),
                 (counted.AlreadyThere, "already in Whisparr" + noFile),
-                (counted.Skipped, $"skipped with no {source} ID"))
+                (counted.Skipped, $"skipped with no {MetadataSourceName.Of(counted.Source)} ID"))
             + ".";
     }
 }

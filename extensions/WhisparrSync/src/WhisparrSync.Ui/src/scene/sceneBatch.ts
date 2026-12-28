@@ -51,7 +51,6 @@ export async function sceneBatchSelected(
     title: sceneBatchTitle(verb, count),
     confirmation: CONFIRMATION[verb]?.(count) ?? null,
     destructive: false,
-    isSearch: verb === "search",
     start: () =>
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));
@@ -59,6 +58,6 @@ export async function sceneBatchSelected(
   return runOverSelection("video", coveIds, (setup) => {
     if (setup === null || count <= setup.limits.maxSearched) return rows;
     const reason = searchLimitReason(setup.limits.maxSearched);
-    return rows.map((row) => (row.isSearch ? { ...row, detail: reason, reason } : row));
+    return rows.map((row) => (row.key === "search" ? { ...row, detail: reason, reason } : row));
   });
 }

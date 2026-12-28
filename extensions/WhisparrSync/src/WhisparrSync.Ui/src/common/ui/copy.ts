@@ -256,7 +256,22 @@ export const MARKER_NOT_LINKED = "No usable ID";
 
 export const OPENS_IN_A_NEW_TAB = "(opens in a new tab)";
 
+export const DISMISS = "Dismiss";
+
 export const OPEN_IN_WHISPARR = "Open in Whisparr";
+
+/** @param reason as Whisparr wrote it, so nothing is added after it */
+export function whisparrsReason(reason: string): string {
+  return `Whisparr's reason: ${reason}`;
+}
+
+/** Not the locale formatter, so an instant reads the same everywhere. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The user's calendar day, not UTC's. */
+export function dayOf(instant: Date): string {
+  return `${String(instant.getDate())} ${MONTHS[instant.getMonth()]} ${String(instant.getFullYear())}`;
+}
 
 export function nameWithReason(name: string, reason: string): string {
   return name.endsWith("…") ? `${name} ${reason}` : `${name}. ${reason}`;

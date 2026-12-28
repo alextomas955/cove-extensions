@@ -4890,6 +4890,7 @@
           "coveFileNotInWhisparr",
           "qualityProfileId",
           "download",
+          "lastDownloadFailure",
           "whisparrUrl"
         ],
         "type": "object",
@@ -4951,6 +4952,16 @@
               }
             ]
           },
+          "lastDownloadFailure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SceneDownloadFailure"
+              }
+            ]
+          },
           "whisparrUrl": {
             "type": [
               "null",
@@ -4962,7 +4973,8 @@
       "SceneDownload": {
         "required": [
           "stage",
-          "percent"
+          "percent",
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -4975,6 +4987,28 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SceneDownloadFailure": {
+        "required": [
+          "at",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -5324,7 +5358,8 @@
       "WhisparrActivityView": {
         "required": [
           "queueCount",
-          "lastImportAtUtc"
+          "lastImportAtUtc",
+          "pages"
         ],
         "type": "object",
         "properties": {
@@ -5341,6 +5376,16 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "pages": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WhisparrPageLinks"
+              }
+            ]
           }
         }
       },
@@ -5403,6 +5448,25 @@
             "items": {
               "$ref": "#/components/schemas/WhisparrHealthMessage"
             }
+          }
+        }
+      },
+      "WhisparrPageLinks": {
+        "required": [
+          "queue",
+          "wanted",
+          "calendar"
+        ],
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string"
+          },
+          "wanted": {
+            "type": "string"
+          },
+          "calendar": {
+            "type": "string"
           }
         }
       },

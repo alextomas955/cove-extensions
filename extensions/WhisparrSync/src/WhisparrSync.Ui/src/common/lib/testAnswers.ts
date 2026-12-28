@@ -235,6 +235,7 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
     coveFileNotInWhisparr: false,
     qualityProfileId: null,
     download: null,
+    lastDownloadFailure: null,
     whisparrUrl: null,
     ...overrides,
   };

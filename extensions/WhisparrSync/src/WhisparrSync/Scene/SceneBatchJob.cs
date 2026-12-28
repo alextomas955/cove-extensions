@@ -40,6 +40,8 @@ internal sealed record SceneBatchRun(
 {
     internal bool CancelledBehindASearch { get; init; }
 
+    internal string Skipped { get; init; } = "skipped";
+
     internal int Applied => Counts.Succeeded - AlreadyInThatState;
 
     internal int NotConfirmed => Counts.Failed - Refused - SearchesNotConfirmed;
@@ -57,6 +59,8 @@ internal sealed class SceneBatchJob(
     public const string JobId = "scene-batch";
 
     private readonly NotAddedReasons _notAdded = new();
+
+    private readonly SkippedReasons _skipped = new();
 
     // Resolved on the first scene, and kept for the rest.
     private WhisparrTarget? _target;
@@ -93,9 +97,13 @@ internal sealed class SceneBatchJob(
         var run = new SceneBatchRun(counts, _alreadyInThatState, _refused, _searchesNotConfirmed)
         {
             CancelledBehindASearch = _cancelledBehindASearch,
+            Skipped = _skipped.Words(_target?.Source),
         };
 
-        new RunReport(_notAdded.After(SummaryOf(run, batch.Verb)), counts.Ending)
+        new RunReport(
+            SummaryCounts.WithWhereTheReasonIs(
+                _notAdded.After(SummaryOf(run, batch.Verb)), run.Refused, counts.Ending),
+            counts.Ending)
         {
             NothingWorked = run.EverySceneFailed,
         }.End(progress, ct);
@@ -113,6 +121,11 @@ internal sealed class SceneBatchJob(
         _alreadyInThatState +=
             outcome is JobUnitOutcome.Succeeded && acted.Refusal is not RefusalKind.None ? 1 : 0;
         _refused += acted.Refusal is RefusalKind.InstanceRefused ? 1 : 0;
+        if (outcome is JobUnitOutcome.Skipped)
+        {
+            _skipped.Note(acted.Refusal);
+        }
+
         return outcome;
     }
 
@@ -165,7 +178,7 @@ internal sealed class SceneBatchJob(
     internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
         var ending = run.CancelledBehindASearch ? RunEnding.Reached : run.Counts.Ending;
-        var skipped = (run.Counts.Skipped, "skipped");
+        var skipped = (run.Counts.Skipped, run.Skipped);
         var refused = (run.Refused, SummaryCounts.RefusedByWhisparr);
 
         if (run.SearchesNotConfirmed > 0 || (verb == SceneBatchVerb.Search && run.Applied > 0))

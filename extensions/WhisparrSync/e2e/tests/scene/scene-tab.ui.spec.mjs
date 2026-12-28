@@ -144,6 +144,30 @@ test("a long name truncates inside its block on a narrow page", async ({ page, b
   }
 });
 
+test("Whisparr's reason with a long path wraps inside the notice on a narrow page", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const reason = `Access to the path '/media/${"a-folder-named-at-length-".repeat(8)}' is denied.`;
+  const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
+    sceneDetail({
+      state: "monitored",
+      download: { stage: "importBlocked", percent: null, reason },
+    }),
+  );
+
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await visit(page, `${baseUrl}/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
+  await whisparrTab(page).click();
+
+  const notice = page.getByRole("region", { name: "Unable to import automatically", exact: true });
+  await expect(notice).toContainText(`Whisparr's reason: ${reason}`);
+  expect(await notice.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
 // Cove keeps the tab open and gives it another video, so nothing of the page is built again.
 test("a press still in flight is not shown on the next video, and the first video is read again once it is answered", async ({
   page,

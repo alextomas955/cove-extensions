@@ -153,6 +153,67 @@ public sealed class SceneDetailRouteTests
         Assert.Equal(answers ? new SceneDownload(SceneDownloadStage.Downloading, 45) : null, view.Download);
     }
 
+    [Theory]
+    [InlineData("downloadFailed", "Manually marked as failed", true)]
+    [InlineData("downloadFailed", null, false)]
+    [InlineData("downloadIgnored", "Manually ignored", false)]
+    [InlineData("downloadFolderImported", null, false)]
+    [InlineData("diskScanImported", null, false)]
+    public async Task ASceneWhoseLastDownloadFailedSaysWhyUntilALaterOneSucceeds(
+        string newest, string? message, bool shown)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scene = IdOfTheOwnedScene(host);
+        host.Whisparr.History.Add(Ended(scene + 1, "downloadFailed", "Of another scene", day: 21));
+        host.Whisparr.History.Add(Ended(scene, "grabbed", "Only started", day: 20));
+        host.Whisparr.History.Add(Ended(scene, newest, message, day: 19));
+        host.Whisparr.History.Add(Ended(scene, "downloadFailed", "An older one", day: 18));
+
+        Assert.Equal(
+            shown
+                ? new SceneDownloadFailure(new DateTimeOffset(2026, 12, 19, 20, 0, 0, TimeSpan.Zero), message!)
+                : null,
+            (await ReadAsync(host)).LastDownloadFailure);
+        Assert.EndsWith(
+            "&page=1&pageSize=1&sortKey=date&sortDirection=descending",
+            Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.Query,
+            StringComparison.Ordinal);
+    }
+
+    // A queue that was not read can hold a newer download of the scene.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEarlierFailureIsNotShownWhereTheSceneIsOrCanBeInTheQueue(bool queueAnswers)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scene = IdOfTheOwnedScene(host);
+        host.Whisparr.History.Add(Ended(scene, "downloadFailed", "An older one", day: 19));
+        host.Whisparr.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = scene, ["status"] = "queued" });
+        if (!queueAnswers)
+        {
+            AnswerWith(host, "queue", 0, "");
+        }
+
+        Assert.Null((await ReadAsync(host)).LastDownloadFailure);
+        Assert.DoesNotContain(host.Whisparr.Requests, AsksForHistory);
+    }
+
+    [Theory]
+    [InlineData(500, "nope")]
+    [InlineData(200, "{not json")]
+    [InlineData(0, "")]
+    public async Task AHistoryThatWasNotReadLeavesTheRestOfTheSceneShown(int status, string body)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerWith(host, "history", status, body);
+
+        var view = await ReadAsync(host);
+
+        Assert.Equal((WhisparrEntityState.Monitored, PageInWhisparr), (view.State, view.WhisparrUrl));
+        Assert.Null(view.LastDownloadFailure);
+    }
+
     // A browser cannot open an address with no scheme, so the page stays on the address Cove uses.
     [Theory]
     [InlineData("https://whisparr.example.test/base/", "https://whisparr.example.test/base/movie/" + ExampleLibrary.OwnedScene)]
@@ -176,6 +237,20 @@ public sealed class SceneDetailRouteTests
         Assert.Equal(
             (RefusalKind.NoIdentityInThisNamespace, MetadataSource.StashDb), (view.Refusal, view.Source));
     }
+
+    private static int IdOfTheOwnedScene(WhisparrSyncHost host)
+        => host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>();
+
+    private static bool AsksForHistory(SentRequest sent) => sent.Is(HttpMethod.Get, "history");
+
+    private static JsonObject Ended(int scene, string eventType, string? message, int day)
+        => new()
+        {
+            ["movieId"] = scene,
+            ["eventType"] = eventType,
+            ["date"] = $"2026-12-{day}T20:00:00Z",
+            ["data"] = message is null ? new JsonObject() : new JsonObject { ["message"] = message },
+        };
 
     private static Task<SceneDetailView> ReadAsync(WhisparrSyncHost host, int scene = 1)
         => host.GetAsync<SceneDetailView>($"scene/{scene}");

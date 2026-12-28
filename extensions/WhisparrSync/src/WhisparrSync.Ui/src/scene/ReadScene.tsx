@@ -16,7 +16,13 @@ import {
 } from "../common/ui/copy";
 import { SCENE_LINK_MY_FILE, SCENE_PROFILE_NOT_READ } from "./sceneCopy";
 import { actionLine, fileLinkLine, linkUnderWay } from "./scenePressLogic";
-import { fileNotice, isHeld, sceneControls, type SceneControls } from "./sceneControlLogic";
+import {
+  fileNotice,
+  isHeld,
+  lastDownloadNotice,
+  sceneControls,
+  type SceneControls,
+} from "./sceneControlLogic";
 import type { SceneDetail } from "./useSceneDetail";
 import { SceneProblem } from "./SceneProblem";
 import { Download, SceneFacts } from "./SceneDetails";
@@ -78,6 +84,9 @@ export function ReadScene({
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
       {view.download !== null && <Download download={view.download} />}
+      {view.lastDownloadFailure !== null && (
+        <Notice tone="problem" text={lastDownloadNotice(view.lastDownloadFailure)} />
+      )}
       {isHeld(view.state) && (
         <SceneFacts
           view={view}

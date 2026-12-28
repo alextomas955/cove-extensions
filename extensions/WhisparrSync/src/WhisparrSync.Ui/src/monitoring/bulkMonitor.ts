@@ -36,7 +36,6 @@ export async function monitorSelected(
           title: title(counted(count, kind)),
           confirmation: confirmation?.(count, kind, sourceName(setup?.source ?? null)) ?? null,
           destructive: cannotBeUndoneFor === kind,
-          isSearch: verb === "searchAllMonitored",
           start: () =>
             whisparrSyncBulkMonitor({
               body: { entityType, verb, scope, entityIds },

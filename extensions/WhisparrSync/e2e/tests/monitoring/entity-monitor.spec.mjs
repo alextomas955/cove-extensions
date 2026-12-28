@@ -18,12 +18,21 @@ import {
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
-import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
+import {
+  cardToggles,
+  chooserPanel,
+  confirmAction,
+  hostEditButton,
+  monitoredMenu,
+  selectFirstCards,
+  selectionResult,
+} from "../../lib/page-steps.mjs";
 import {
   castPerformerId,
   newSceneIsOut,
   newSceneOf,
   olderScenesOf,
+  partlyListedPerformerId,
 } from "../../lib/provider-stub.mjs";
 import {
   commandNamesWhenIdle,
@@ -50,12 +59,28 @@ const MONITORED_FOR_NEW_RELEASES = "Whisparr: Monitored, new releases";
 const NEW_RELEASES_FOR_A_PERFORMER =
   "Scenes already on StashDB are not monitored by this, even if they are not released yet.";
 const QUALITY_PROFILE = "Quality profile";
+const ONE_OF_TWO_PERFORMERS =
+  "Monitor new releases of 2 performers: 1 performer monitored, 1 not monitored (Whisparr did not list " +
+  "all its scenes). Try that one again later.";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
+const SELECTION_JOB_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
+
+/** Chooses the profile in the open menu of a studio or performer, and waits until the page says so. */
+async function changeQualityProfile(page, name) {
+  await monitoredMenu(page).getByRole("menuitem", { name: QUALITY_PROFILE, exact: true }).click();
+  await page
+    .getByRole("menu", { name: QUALITY_PROFILE, exact: true })
+    .getByRole("menuitemradio", { name, exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: `${QUALITY_PROFILE}: ${name}.` }),
+  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+}
 
 /** The status leads the control's accessible name. */
 const controlReading = (page, status) =>
@@ -195,6 +220,17 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     "one press did not start exactly one search",
   ).toHaveLength(1);
 
+  const studioForeignId = connected.remoteId;
+  const { qualityProfileId } = await whisparrEntity(instance, "studio", studioForeignId);
+  const { other } = await profilesBeside(instance, qualityProfileId);
+  await expect(monitoredMenu(page)).toBeHidden();
+  await monitored.click();
+  await changeQualityProfile(page, other.name);
+  expect(await whisparrEntity(instance, "studio", studioForeignId)).toMatchObject({
+    monitored: true,
+    qualityProfileId: other.id,
+  });
+
   await expect(monitoredMenu(page)).toBeHidden();
   await monitored.click();
   await monitoredMenu(page)
@@ -244,14 +280,7 @@ test("a performer monitored for new releases gets the scenes that come out later
   const { qualityProfileId } = await whisparrEntity(instance, "performer", foreignId);
   const { other } = await profilesBeside(instance, qualityProfileId);
   await control.click();
-  await monitoredMenu(page).getByRole("menuitem", { name: QUALITY_PROFILE, exact: true }).click();
-  await page
-    .getByRole("menu", { name: QUALITY_PROFILE, exact: true })
-    .getByRole("menuitemradio", { name: other.name, exact: true })
-    .click();
-  await expect(
-    page.getByRole("status").filter({ hasText: `${QUALITY_PROFILE}: ${other.name}.` }),
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  await changeQualityProfile(page, other.name);
   const changed = await whisparrEntity(instance, "performer", foreignId);
   expect(changed).toMatchObject({ monitored: true, qualityProfileId: other.id });
 
@@ -271,4 +300,44 @@ test("a performer monitored for new releases gets the scenes that come out later
     })),
     "the older scenes changed",
   ).toEqual(older.map(() => ({ monitored: false, qualityProfileId })));
+});
+
+test("a selection of performers is monitored for new releases, except one whose older scenes Whisparr does not list", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run } = connected;
+  const listed = castPerformerId(run);
+  const partly = partlyListedPerformerId(run);
+  for (const remoteId of [listed, partly]) {
+    await seedCovePerformer(api, {
+      name: `Performer ${remoteId}`,
+      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+    });
+  }
+
+  await visit(page, `${baseUrl}/performers`, cardToggles(page).first(), "the performers page");
+  await selectFirstCards(page, 2, "the performers page", { onlyCards: true });
+  await page
+    .getByRole("button", { name: "Whisparr", exact: true })
+    .click({ timeout: CONTROL_BUDGET_MS });
+  await chooserPanel(page, 2)
+    .getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(NEW_RELEASES_FOR_A_PERFORMER);
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
+
+  await expect(selectionResult(page, ONE_OF_TWO_PERFORMERS)).toBeVisible({
+    timeout: SELECTION_JOB_BUDGET_MS,
+  });
+  const newItemsOf = async (foreignId) =>
+    (await whisparrEntity(instance, "performer", foreignId))?.whisparrMonitorNewItems;
+  expect(await newItemsOf(listed)).toBe(true);
+  expect(await newItemsOf(partly), "Whisparr would want the older scene once it lists it").toBe(
+    false,
+  );
+  for (const sceneId of olderScenesOf(listed)) {
+    expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
+  }
 });

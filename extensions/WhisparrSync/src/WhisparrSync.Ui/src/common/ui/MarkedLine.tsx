@@ -41,7 +41,7 @@ export function MarkedLine({
   );
 }
 
-function Mark({ mark, className }: Readonly<{ mark: LineMark; className: string }>) {
+export function Mark({ mark, className }: Readonly<{ mark: LineMark; className: string }>) {
   const light = useLightScheme();
   switch (mark) {
     case "busy":

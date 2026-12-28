@@ -86,7 +86,10 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, "add", [1, 2, excluded, failing]);
 
         Assert.Equal(
-            $"1 scene added, 1 already in Whisparr, 1 skipped, 1 {counted} by Whisparr.",
+            $"1 scene added, 1 already in Whisparr, 1 skipped (excluded), 1 {counted} by Whisparr."
+                + (refusal is RefusalKind.InstanceRefused
+                    ? " The reason is in Whisparr's System → Log Files."
+                    : string.Empty),
             Assert.Single(ran.Summaries));
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
         Assert.Equal(
@@ -97,6 +100,33 @@ public sealed class SceneBatchJobTests
                 WhisparrSyncHost.Unit(failing, JobUnitOutcome.Failed, refusal),
             ],
             ran.Units);
+    }
+
+    [Fact]
+    public async Task SkippedScenesAreCountedByTheirReasonAndTheMostCommonOneIsFirst()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Scenes[0]["monitored"] = false;
+        host.Whisparr.Excludes(ExampleLibrary.OtherScene);
+        var notHeld = await host.Library.SceneAsync(ThirdScene);
+        var notHeldEither = await host.Library.SceneAsync(FourthScene);
+        var unnamed = await host.Library.SceneAsync();
+
+        var ran = await RunAsync(host, "monitor", [1, 2, notHeld, notHeldEither, unnamed]);
+
+        Assert.Equal(
+            "1 scene monitored, 4 skipped (2 not in Whisparr, 1 excluded, 1 with no StashDB ID).",
+            Assert.Single(ran.Summaries));
+    }
+
+    [Fact]
+    public async Task ASelectionSkippedForOneReasonNamesItOnce()
+    {
+        await using var host = await StartAsync(held: false);
+
+        var ran = await RunAsync(host, "monitor", [1, 2]);
+
+        Assert.Equal("Nothing was monitored. 2 scenes skipped (not in Whisparr).", Assert.Single(ran.Summaries));
     }
 
     // The list can hold many thousands of entries, and each read takes it whole.
@@ -181,7 +211,9 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             [host.Whisparr.Scenes[0]["id"]!.GetValue<int>()],
             search.Json!["movieIds"]!.AsArray().Select(id => id!.GetValue<int>()));
-        Assert.Equal("Whisparr is searching for 1 scene. 2 skipped.", Assert.Single(ran.Summaries));
+        Assert.Equal(
+            "Whisparr is searching for 1 scene. 2 skipped (1 not monitored, 1 not in Whisparr).",
+            Assert.Single(ran.Summaries));
         Assert.Equal(
             [
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
@@ -304,7 +336,7 @@ public sealed class SceneBatchJobTests
 
         Assert.Equal(
             ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Writes).Json!["foreignId"]!.GetValue<string>());
-        Assert.Equal("1 scene added, 1 skipped.", Assert.Single(ran.Summaries));
+        Assert.Equal("1 scene added, 1 skipped (no access for your Cove account).", Assert.Single(ran.Summaries));
         Assert.Equal(
             WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity), ran.Units[^1]);
         Assert.Equal(

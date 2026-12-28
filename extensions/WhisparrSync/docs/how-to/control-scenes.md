@@ -26,6 +26,9 @@ If a box says **Whisparr does not have your file**, [link the file](./link-your-
 before you monitor or search. If the tab says that the video has no StashDB ID, [add the
 ID](../troubleshooting#add-an-id).
 
+When a download failed or its import is blocked, the tab shows Whisparr's own reason. See [what the
+messages mean](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+
 ## Change the quality profile of a scene
 
 The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
@@ -48,9 +51,10 @@ To look for a file at once, select **Search**.
 
 The badges in the picture show only when you [turn them on](./show-status-on-cards).
 
-If something was skipped or refused, a panel says so when the job ends. To see every result, go to
-**Settings → Operations → Jobs**. **Settings** is the gear icon at the top right of Cove. See
-[what the figures mean](../settings#what-the-linking-figures-mean).
+A line above the cards gives the result when the job ends, such as _4 scenes monitored, 1 skipped (not
+in Whisparr)._ It stays until you select **Dismiss**, start another action or leave the page. The
+results of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top
+right of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
 
 ## What each button does
 

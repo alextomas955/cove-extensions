@@ -81,11 +81,22 @@ function named(container: HTMLElement, name: string): HTMLButtonElement | null {
 test("a scene in Whisparr's queue states its stage and progress in place of its state", () => {
   const container = mountCard({
     state: "monitored",
-    download: { stage: "downloading", percent: 45 },
+    download: { stage: "downloading", percent: 45, reason: null },
   });
 
   expect(within(container).queryByText("Downloading 45%")).not.toBeNull();
   expect(within(container).queryByText(STATE_MONITORED)).toBeNull();
+});
+
+test("a card says why its download is blocked, with the whole reason in reach", () => {
+  const reason = "Failed to import movie due to permission issues.";
+  const container = mountCard({
+    state: "monitored",
+    download: { stage: "importBlocked", percent: null, reason },
+  });
+
+  const text = `Whisparr's reason: ${reason}`;
+  expect(within(container).getByText(text).title).toBe(text);
 });
 
 test("each control is a glyph whose name and title say what it does to which scene", () => {

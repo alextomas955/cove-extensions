@@ -66,6 +66,13 @@ export const DOWNLOAD_REASON_IS_IN_WHISPARR = "The reason is in Whisparr's Activ
 export const DOWNLOAD_NEEDS_A_MANUAL_IMPORT =
   "Whisparr downloaded this scene but did not import it. Finish the import in Whisparr's Activity → Queue.";
 
+export const IMPORT_IS_TRIED_AGAIN =
+  "Whisparr tries again by itself. To finish the import now, open Whisparr's Activity → Queue.";
+
+export const DOWNLOAD_IS_IN_THE_QUEUE = "To see this download, open Whisparr's Activity → Queue.";
+
+export const LAST_DOWNLOAD_FAILED = "The last download failed";
+
 export const SCENE_FILE_NOTICE_TITLE = "Whisparr does not have your file";
 
 export const SCENE_FILE_NOTICE_UNMONITORED =

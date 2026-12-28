@@ -4,6 +4,7 @@
  */
 import { useId, type ReactNode } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { Button, HueText, StatusText } from "@cove-extensions/ui-shared";
 import { navigateToUrl } from "@cove/runtime/components";
 
@@ -11,6 +12,7 @@ import {
   whisparrSyncGetActivityOptions,
   type SetupCheckView,
   type WhisparrActivityView,
+  type WhisparrPageLinks,
 } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
 import { useAccess } from "../common/lib/useAccess";
@@ -19,11 +21,17 @@ import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
-import { SETTINGS_HREF, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import {
+  OPEN_IN_WHISPARR,
+  SETTINGS_HREF,
+  TRY_AGAIN,
+  WAITING_FOR_WHISPARR,
+} from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
 import { renamingNotice } from "./renaming/renamingLogic";
 import { useNow } from "./useNow";
 import {
+  openPageInWhisparr,
   WIDGET_LAST_IMPORT,
   WIDGET_NO_IMPORT,
   WIDGET_NOT_CONNECTED,
@@ -35,6 +43,7 @@ import {
   WIDGET_SETUP_NOT_FINISHED,
   WIDGET_TITLE,
   WIDGET_VALUE_PENDING,
+  WIDGET_WHISPARR_PAGES,
   widgetCheckFailed,
   widgetQueueValue,
 } from "./settingsCopy";
@@ -138,11 +147,17 @@ function WidgetBody({
     case "checking":
       return <Values queue={PENDING} lastImport={PENDING} />;
     case "unread":
-      return <Values setup={NOT_READ} {...valuesOf(activity, now)} />;
+      return (
+        <>
+          <Values setup={NOT_READ} {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
+        </>
+      );
     case "ready":
       return (
         <>
           <Values {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
               <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
@@ -166,6 +181,28 @@ function valuesOf(
     lastImport:
       view.lastImportAtUtc === null ? WIDGET_NO_IMPORT : describeInstant(view.lastImportAtUtc, now),
   };
+}
+
+function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>) {
+  if (pages === null) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <span className="text-secondary">{OPEN_IN_WHISPARR}</span>
+      {(["queue", "wanted", "calendar"] as const).map((page) => (
+        <a
+          key={page}
+          href={pages[page]}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={openPageInWhisparr(WIDGET_WHISPARR_PAGES[page])}
+          className="inline-flex items-center gap-1 text-accent hover:underline"
+        >
+          {WIDGET_WHISPARR_PAGES[page]}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      ))}
+    </p>
+  );
 }
 
 function OpenSettings() {
