@@ -42,8 +42,9 @@ The buttons are the icons at the bottom right of the card. Move the pointer over
    now downloads the scene by itself when one of your indexers, the sites it searches, offers it.
 2. To look for it now, select the magnifying glass, **Search**.
 3. Wait. The badge shows how far the download is, and updates by itself.
-   When a download failed or Whisparr could not import it, the card shows Whisparr's own reason. See
-   [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+   When a download failed or Whisparr could not import it, the card shows Whisparr's own reason while
+   the download is in Whisparr's queue. To see the reason after that, open **Activity → History** in
+   Whisparr. See [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
 4. When the download is finished, open the **Videos** page. The scene is there.
 
 ![On a card of the Missing tab, Monitor, then Search is selected. The badge shows the download, then the video is in Cove.](../img/download-demo.webp)
@@ -115,7 +116,8 @@ To bring a scene back:
 
 The filter shows only excluded scenes that Whisparr still has. To bring back another one, go to
 **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there. Then open the
-studio or performer in Whisparr and select **Refresh & Scan**.
+studio or performer in Whisparr and select **Refresh & Scan**. If Whisparr monitors that studio or
+performer, it adds the scene again, monitored, and can download it.
 
 ## Good to know
 

@@ -52,20 +52,21 @@ To look for a file at once, select **Search**.
 The badges in the picture show only when you [turn them on](./show-status-on-cards).
 
 A line above the cards gives the result when the job ends, such as _4 scenes monitored, 1 skipped (not
-in Whisparr)._ It stays until you select **Dismiss**, start another action or leave the page. The
-results of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top
-right of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
+in Whisparr)._ After **Remove exclusion**, it also says how many of the scenes Whisparr still monitors and
+can download. It stays until you select **Dismiss**, start another action or leave the page. The results
+of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top right
+of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
 
 ## What each button does
 
-| Button                         | What it does                                                                                                                                                        | Can download |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| **Add to Whisparr** or **Add** | Adds the scene, unmonitored, with the [Quality profile](../settings#quality-profile) from the settings.                                                             | No           |
-| **Monitor**                    | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: **Add** the others first. | Yes, later   |
-| **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                         | No           |
-| **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                       | Yes, at once |
-| **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                        | No           |
-| **Remove exclusion**           | Takes the scene off that list. A scene in Whisparr stays unmonitored. If Whisparr does not have it, a monitored studio or performer can add it again, monitored.    | No           |
+| Button                         | What it does                                                                                                                                                                                                                | Can download                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| **Add to Whisparr** or **Add** | Adds the scene, unmonitored, with the [Quality profile](../settings#quality-profile) from the settings.                                                                                                                     | No                                  |
+| **Monitor**                    | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: **Add** the others first.                                                         | Yes, later                          |
+| **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                                                                                 | No                                  |
+| **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                                                                               | Yes, at once                        |
+| **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                                                                                | No                                  |
+| **Remove exclusion**           | Takes the scene off that list. Whisparr does not start to monitor it, but it can download a scene that it still monitors. If Whisparr does not have the scene, a monitored studio or performer can add it again, monitored. | Yes, later, if Whisparr monitors it |
 
 ## Good to know
 
