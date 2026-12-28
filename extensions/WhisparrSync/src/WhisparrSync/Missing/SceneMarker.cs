@@ -10,6 +10,7 @@ using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Missing;
 
@@ -97,18 +98,24 @@ internal sealed class SceneMarker(
         }
 
         var tally = new RegistrationTally();
+        (int Count, string? NotAnsweredBy) uncheckedScenes = default;
         var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
         var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
             ? MissingBulkRunOutcome.EverySceneFailed
             : MissingBulkRunOutcome.ScenesOffered;
-        return new MissingBulkRun(outcome, marking.Refusal) { Ending = ending, Scenes = tally };
+        return new MissingBulkRun(outcome, marking.Refusal)
+        {
+            Ending = ending,
+            Scenes = tally,
+            Unchecked = uncheckedScenes,
+        };
 
         async Task MarkEachAsync()
         {
-            progress?.DeclareUnitCount(scenes.Count);
+            progress?.DeclareUnitCount(leavesOutCopies ? scenes.Count + 1 : scenes.Count);
             var batches = copies.InBatchesAsync(
                 source, scenes, scene => leavesOutCopies && marking.Changes(scene), ct);
-            await foreach (var (batch, owned) in batches.ConfigureAwait(false))
+            await foreach (var (batch, owned, notAnsweredBy) in batches.ConfigureAwait(false))
             {
                 foreach (var providerSceneId in batch)
                 {
@@ -118,10 +125,29 @@ internal sealed class SceneMarker(
                         ? SceneRegistration.MayBeOwned
                         : await marking.Mark!(providerSceneId, ct).ConfigureAwait(false);
                     tally.Record(registration);
+                    if (notAnsweredBy is not null && registration is SceneRegistration.Registered)
+                    {
+                        uncheckedScenes = (uncheckedScenes.Count + 1, notAnsweredBy);
+                    }
+
                     unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
                 }
             }
+
+            ReportLibraryCheck(leavesOutCopies, progress, uncheckedScenes.Count);
         }
+    }
+
+    // The tab shows no result of a run whose every unit succeeded, so the check is a unit too.
+    private static void ReportLibraryCheck(bool wasAskedFor, IJobProgress? progress, int leftUnchecked)
+    {
+        if (!wasAskedFor)
+        {
+            return;
+        }
+
+        using var unit = progress?.StartUnit("library-check");
+        unit?.Complete(leftUnchecked == 0 ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped);
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run

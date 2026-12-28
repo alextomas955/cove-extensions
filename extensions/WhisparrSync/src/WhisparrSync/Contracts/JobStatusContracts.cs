@@ -28,7 +28,8 @@ public enum BulkJobState
 /// <remarks>
 /// The counts are applied, refused by Whisparr, and passed over by this extension. A run that links
 /// files or monitors scenes after its own work counts that step as one more, refused where it left
-/// something undone. A run that only links files, or that adds the library's scenes of one studio
+/// something undone. A run that looks for its scenes in the library counts that as one more too,
+/// passed over where it left a scene unchecked. A run that only links files, or that adds the library's scenes of one studio
 /// or performer, reports only a refused count, and only where it left something undone.
 /// <para>
 /// A run that counts entities is <c>Failed</c> where every one of them failed. A run that only

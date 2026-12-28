@@ -26,6 +26,10 @@ internal sealed record MissingBulkRun(MissingBulkRunOutcome Outcome, Refusal Ref
     // A scene counted as registered is one the run marked.
     internal RegistrationTally Scenes { get; init; } = new();
 
+    // How many of the registered scenes were not looked for in the library, and the source that did
+    // not send their fingerprints.
+    internal (int Count, string? NotAnsweredBy) Unchecked { get; init; }
+
     internal RunEnding Ending { get; init; }
 
     internal bool NothingWorked

@@ -124,6 +124,12 @@ internal static class SummaryCounts
 
     private static string ToSeeTheVideo(string verb) => $"To see the video, select {verb} on the card.";
 
+    internal static string Unchecked((int Count, string? NotAnsweredBy) scenes)
+        => scenes.Count == 0
+            ? string.Empty
+            : $" Cove could not check {CountedNoun.Scene.Counted(scenes.Count)} against your library, because "
+                + $"{scenes.NotAnsweredBy} did not send the file fingerprints.";
+
     internal static string WithOthers(
         string sentence, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
     {

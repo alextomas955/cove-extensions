@@ -71,7 +71,8 @@ fingerprint as the scene, but no ID. Cove did not ask Whisparr for the scene yet
    ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor and Search.](../img/missing-selected.jpg)
 
 **Monitor** and **Search** skip the scenes that you may already have, and a line above the cards says how
-many. To see which video it is, select the same button on the card.
+many. To see which video it is, select the same button on the card. If StashDB does not send the file
+fingerprints, Cove cannot check. It then goes on, and the line says how many scenes it did not check.
 
 A selection covers one page of the list. To see the result, go to **Settings → Operations → Jobs**.
 **Settings** is the gear icon at the top right of Cove.
@@ -86,7 +87,7 @@ A selection covers one page of the list. To see the result, go to **Settings →
    be scenes you already have.
 4. Confirm.
 
-**Monitor all listed** also skips the scenes that you may already have.
+**Monitor all listed** also skips the scenes that you may already have, when Cove can check them.
 
 **Monitor all listed** does not show when Whisparr already monitors every scene in the list.
 **Unmonitor all listed** does the reverse and deletes nothing.

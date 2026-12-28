@@ -5,6 +5,11 @@ using WhisparrSync.Providers;
 
 namespace WhisparrSync.Missing;
 
+// Copies holds the scenes of the batch that the library may hold. NotAnsweredBy names the source
+// where it sent no fingerprints for the batch, so Copies says nothing about its scenes.
+internal sealed record CheckedBatch(
+    IReadOnlyList<string> Scenes, IReadOnlySet<string> Copies, string? NotAnsweredBy);
+
 /// <summary>
 /// Finds the missing scenes whose file is in the library under a video with no identifier from the
 /// source. The source's fingerprints are looked up in Cove's own, so the cost follows the scenes
@@ -42,12 +47,11 @@ internal sealed class OwnedCopies(
     }
 
     /// <summary>
-    /// Every scene given, in its order and in batches, each with the ones of the batch that the
-    /// library may hold. A source that stops answering is not asked again, and the batches after it
-    /// name none.
+    /// Every scene given, in its order and in batches. A source that stops answering is not asked
+    /// again.
     /// </summary>
     /// <param name="asked">False for a scene the source is not to be asked about.</param>
-    internal async IAsyncEnumerable<(IReadOnlyList<string> Scenes, IReadOnlySet<string> Copies)> InBatchesAsync(
+    internal async IAsyncEnumerable<CheckedBatch> InBatchesAsync(
         MetadataSource source,
         IReadOnlyList<string> providerSceneIds,
         Func<string, bool> asked,
@@ -66,7 +70,7 @@ internal sealed class OwnedCopies(
                 copies.UnionWith(found?.Select(scene => scene.Key) ?? []);
             }
 
-            yield return (batch, copies);
+            yield return new CheckedBatch(batch, copies, answers ? null : catalogue.ProviderName);
         }
     }
 

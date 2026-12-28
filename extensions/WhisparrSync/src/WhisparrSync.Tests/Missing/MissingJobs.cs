@@ -48,6 +48,12 @@ internal static class MissingJobs
         return await host.RunJobsAsync();
     }
 
+    /// <summary>
+    /// The units of the scenes. A run that monitors has one more, for its look at the library.
+    /// </summary>
+    public static IReadOnlyList<ReportedUnit> SceneUnits(RecordingJobProgress progress)
+        => [.. progress.Units.Where(unit => unit.UnitId != "library-check")];
+
     public static bool IsWorks(SentRequest sent) => sent.Route == $"studio/{ExampleLibrary.Studio}/works";
 
     public static int NumberOf(WhisparrSyncHost host, string scene)

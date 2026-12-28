@@ -50,6 +50,10 @@ internal sealed record MissingBulkSearchRun(
     int MayBeOwned = 0,
     Refusal Refusal = default)
 {
+    // How many of the searched scenes were not looked for in the library, and the source that did not
+    // send their fingerprints.
+    internal (int Count, string? NotAnsweredBy) Unchecked { get; init; }
+
     internal static MissingBulkSearchRun NotStarted(Refusal refusal)
         => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
@@ -142,10 +146,10 @@ internal sealed class MissingSearchJob(
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];
-        var owned = new HashSet<string>(StringComparer.Ordinal);
-        await foreach (var (_, found) in copies.InBatchesAsync(source, known, _ => true, ct).ConfigureAwait(false))
+        List<CheckedBatch> batches = [];
+        await foreach (var batched in copies.InBatchesAsync(source, known, _ => true, ct).ConfigureAwait(false))
         {
-            owned.UnionWith(found);
+            batches.Add(batched);
         }
 
         // Read last: the fingerprints can take minutes, and the user can exclude a scene in that time.
@@ -156,14 +160,20 @@ internal sealed class MissingSearchJob(
         }
 
         List<string> wanted = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
-        List<string> searched = [.. wanted.Where(providerSceneId => !owned.Contains(providerSceneId))];
+        List<string> searched = [.. wanted.Except(batches.SelectMany(batched => batched.Copies))];
+        var notAnswered = batches.Where(batched => batched.NotAnsweredBy is not null).ToList();
 
         var counted = new MissingBulkSearchRun(
             MissingBulkSearchOutcome.NothingToSearch,
             [],
             selected.Count - known.Count,
             known.Count - wanted.Count,
-            wanted.Count - searched.Count);
+            wanted.Count - searched.Count)
+        {
+            Unchecked = (
+                searched.Intersect(notAnswered.SelectMany(batched => batched.Scenes)).Count(),
+                notAnswered.FirstOrDefault()?.NotAnsweredBy),
+        };
         if (searched.Count == 0)
         {
             return counted;
@@ -215,7 +225,8 @@ internal sealed class MissingSearchJob(
     private static string Skipped(MissingBulkSearchRun run)
         => WithoutAnEntry(run.WithoutAnEntry)
             + Excluded(run.Excluded)
-            + SummaryCounts.MayBeOwned(run.MayBeOwned, "Search");
+            + SummaryCounts.MayBeOwned(run.MayBeOwned, "Search")
+            + SummaryCounts.Unchecked(run.Unchecked);
 
     private static string Excluded(int count)
         => count switch

@@ -32,8 +32,8 @@ public sealed class MissingJobTests
             host.Whisparr.Writes.Select(sent => sent.ToString()).Order(StringComparer.Ordinal));
         Assert.All(["a", "b", "c"], scene => Assert.Equal(monitor, MissingJobs.IsMonitored(host, scene)));
         AssertEnded(host, progress, JobStatus.Completed, line);
-        Assert.Equal([3], progress.DeclaredUnitCounts);
-        Assert.Equal(["a", "b", "c"], progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
+        Assert.Equal([monitor ? 4 : 3], progress.DeclaredUnitCounts);
+        Assert.Equal(["a", "b", "c"], MissingJobs.SceneUnits(progress).Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
         Assert.All(progress.Units, unit => Assert.True(unit.Disposed));
     }
 
@@ -281,7 +281,7 @@ public sealed class MissingJobTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(shown, page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal));
-        Assert.Equal(shown, progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
+        Assert.Equal(shown, MissingJobs.SceneUnits(progress).Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
         var asked = Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host != "whisparr").Json!;
         Assert.Contains("fingerprints", asked["query"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(
@@ -367,8 +367,8 @@ public sealed class MissingJobTests
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a", "b");
 
         AssertEnded(host, progress, status, line);
-        Assert.Equal(taken, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Succeeded));
-        Assert.Equal(2 - taken, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
+        Assert.Equal(taken, MissingJobs.SceneUnits(progress).Count(unit => unit.Outcome == JobUnitOutcome.Succeeded));
+        Assert.Equal(2 - taken, MissingJobs.SceneUnits(progress).Count(unit => unit.Outcome == JobUnitOutcome.Failed));
     }
 
     // Whisparr refused none of the scenes it could not be given, so its log has no reason.

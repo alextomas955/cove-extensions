@@ -19,6 +19,8 @@ public sealed class OwnedCopyTests
 
     private const string Skipped = "1 skipped because you may already have it. To see the video, select";
 
+    private const string NotSent = "against your library, because StashDB did not send the file fingerprints.";
+
     [Theory]
     [InlineData("monitor")]
     [InlineData("search")]
@@ -250,25 +252,43 @@ public sealed class OwnedCopyTests
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
     }
 
-    // Each request counts against the user's allowance at the source.
+    // Each request counts against the user's allowance at the source. The user is told of the scenes that
+    // the run went on with, because Whisparr can download one again.
     [Theory]
-    [InlineData(false, 3)]
-    [InlineData(true, 1)]
-    public async Task ALongListIsAskedAboutInBatchesUntilTheSourceStopsAnswering(bool refusesTheKey, int requests)
+    [InlineData(3, 3, "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card.")]
+    [InlineData(1, 2, "98 scenes monitored, 1 already monitored. " + Skipped + " Monitor on the card. Cove could not check 59 scenes " + NotSent)]
+    [InlineData(0, 1, "99 scenes monitored, 1 already monitored. Cove could not check 99 scenes " + NotSent)]
+    public async Task ALongListIsAskedAboutInBatchesUntilTheSourceStopsAnswering(int answered, int requests, string line)
     {
-        string[] scenes = [.. Enumerable.Range(0, 100).Select(at => $"scene-{at:D3}")];
+        string[] scenes = [.. Enumerable.Range(0, 99).Select(at => $"scene-{at:D3}")];
         await using var host = await MissingJobs.StartAsync(scenes);
-        await CopyAsync(host, scenes[^1]);
-        host.Whisparr.Answering = sent => refusesTheKey && IsAsked(sent)
+        MissingJobs.Holds(host, "watched", monitored: true);
+        await CopyAsync(host, scenes[0]);
+        var asked = 0;
+        host.Whisparr.Answering = sent => IsAsked(sent) && ++asked > answered
             ? WhisparrDouble.Json(HttpStatusCode.OK, """{"errors":[{"message":"not authorized"}],"data":null}""")
             : null;
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.MonitorAll, "monitor");
 
         Assert.Equal(requests, host.Whisparr.Requests.Count(IsAsked));
-        Assert.Equal(refusesTheKey, MissingJobs.IsMonitored(host, scenes[^1]));
+        Assert.Equal(line, Assert.Single(progress.Summaries));
         Assert.Equal(
-            refusesTheKey ? "100 scenes monitored." : $"99 scenes monitored. {Skipped} Monitor on the card.",
+            answered == requests ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped, progress.Units[^1].Outcome);
+    }
+
+    [Fact]
+    public async Task ASearchSaysHowManyScenesItCouldNotCheck()
+    {
+        await using var host = await MissingJobs.StartAsync("a", "b", "kept-out");
+        host.Whisparr.Excludes("kept-out");
+        host.Whisparr.Answering = sent => IsAsked(sent) ? WhisparrDouble.Lost() : null;
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "search", "a", "b", "kept-out");
+
+        Assert.Equal(
+            "Whisparr is searching for 2 scenes. 1 skipped because it is excluded in Whisparr. "
+                + "Cove could not check 2 scenes " + NotSent,
             Assert.Single(progress.Summaries));
     }
 
