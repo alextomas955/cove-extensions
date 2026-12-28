@@ -13,9 +13,25 @@ function titledScene(id) {
   return { id, title: title.replaceAll("-", " "), performers: [], tags: [], images: [] };
 }
 
+// The performers whose new scene is out. See newSceneIsOut in provider-stub.mjs.
+const withANewScene = new Set();
+
+// The scenes of a performer whose id asks for some, or undefined where it asks for none.
+function scenesOfPerformer(id) {
+  if (id?.startsWith("cove-e2e-cast-") !== true) return undefined;
+  const older = [`${id}-older-1`, `${id}-older-2`];
+  return withANewScene.has(id) ? [`${id}-new`, ...older] : older;
+}
+
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
     return { queryScenes: { count: PAGE.count } };
+  }
+  if (query.includes("EntitySceneIds")) {
+    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    return scenes === undefined
+      ? {}
+      : { queryScenes: { count: scenes.length, scenes: scenes.map((id) => ({ id })) } };
   }
   // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
   // the captured page was not asked for.
@@ -48,7 +64,22 @@ function whisparrScene(id) {
   };
 }
 
+function answerWhisparrPerformer(id, part) {
+  const scenes = scenesOfPerformer(id);
+  if (scenes === undefined) return { status: 500, body: {} };
+  if (part === undefined) {
+    return {
+      status: 200,
+      body: { name: `Performer ${id}`, foreignIds: { stashId: id }, images: [], hasJav: false },
+    };
+  }
+  const items = scenes.map((scene) => whisparrScene(scene));
+  return { status: 200, body: { total: items.length, items, pending: [] } };
+}
+
 function answerWhisparr(path) {
+  const performer = /^\/whisparr\/performer\/([^/]+)(\/scenes\/full)?$/.exec(path);
+  if (performer !== null) return answerWhisparrPerformer(performer[1], performer[2]);
   const id = /^\/whisparr\/scene\/([^/]+)$/.exec(path)?.[1];
   // Every read the stub does not serve fails outright. On a 404 Whisparr marks what it holds as
   // deleted, and on a 503 it waits and asks again.
@@ -63,6 +94,11 @@ createServer((request, response) => {
     const { status, body } = answerWhisparr(pathname);
     response.writeHead(status, { "content-type": "application/json" });
     response.end(JSON.stringify(body));
+    return;
+  }
+  if (pathname.startsWith("/new-scene-of/")) {
+    withANewScene.add(pathname.slice("/new-scene-of/".length));
+    response.writeHead(200).end();
     return;
   }
   let raw = "";

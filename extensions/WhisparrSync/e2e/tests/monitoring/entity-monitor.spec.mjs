@@ -13,17 +13,27 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NO_USABLE_ID,
+  WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
 import {
+  castPerformerId,
+  newSceneIsOut,
+  newSceneOf,
+  olderScenesOf,
+} from "../../lib/provider-stub.mjs";
+import {
   commandNamesWhenIdle,
+  instanceRead,
+  profilesBeside,
   sceneResource,
   searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
+  whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
 import {
   seedCovePerformer,
@@ -36,6 +46,10 @@ const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
 const HOW_TO_LINK_THIS_STUDIO =
   'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
 const SCENE_ADDED = "1 scene added.";
+const MONITORED_FOR_NEW_RELEASES = "Whisparr: Monitored, new releases";
+const NEW_RELEASES_FOR_A_PERFORMER =
+  "Scenes already on StashDB are not monitored by this, even if they are not released yet.";
+const QUALITY_PROFILE = "Quality profile";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -188,4 +202,73 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     .click();
   await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(false);
   await expect(held).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+});
+
+test("a performer monitored for new releases gets the scenes that come out later, in the quality profile chosen last", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run, whisparr } = connected;
+  const foreignId = castPerformerId(run);
+  const performer = await seedCovePerformer(api, {
+    name: `Cast Performer ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: foreignId }],
+  });
+  const scenesOnInstance = async (sceneIds) =>
+    await Promise.all(sceneIds.map(async (sceneId) => await sceneResource(instance, sceneId)));
+
+  const notAdded = controlReading(page, WHISPARR_NOT_MONITORED);
+  await visit(page, `${baseUrl}/performer/${String(performer.id)}`, notAdded, "the performer page");
+  await notAdded.click();
+  await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText(NEW_RELEASES_FOR_A_PERFORMER);
+  const monitoring = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/monitor"),
+  );
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
+  const { jobId } = await (await monitoring).json();
+  await followJob(api, jobId, "the job that monitors new releases");
+
+  const control = page.getByRole("button", { name: MONITORED_FOR_NEW_RELEASES, exact: true });
+  await expect(control, "the page did not read the performer again after the job").toBeVisible({
+    timeout: GESTURE_BUDGET_MS,
+  });
+  const older = await scenesOnInstance(olderScenesOf(foreignId));
+  expect(
+    older.map((scene) => scene?.monitored),
+    "the older scenes are not all listed unmonitored",
+  ).toEqual([false, false]);
+  expect(await instanceRead(instance, "/api/v5/exclusions", "list", Array.isArray)).toEqual([]);
+
+  const { qualityProfileId } = await whisparrEntity(instance, "performer", foreignId);
+  const { other } = await profilesBeside(instance, qualityProfileId);
+  await control.click();
+  await monitoredMenu(page).getByRole("menuitem", { name: QUALITY_PROFILE, exact: true }).click();
+  await page
+    .getByRole("menu", { name: QUALITY_PROFILE, exact: true })
+    .getByRole("menuitemradio", { name: other.name, exact: true })
+    .click();
+  await expect(
+    page.getByRole("status").filter({ hasText: `${QUALITY_PROFILE}: ${other.name}.` }),
+  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  const changed = await whisparrEntity(instance, "performer", foreignId);
+  expect(changed).toMatchObject({ monitored: true, qualityProfileId: other.id });
+
+  await newSceneIsOut(whisparr, foreignId);
+  await instance.post("/api/v5/command", { name: "RefreshPerformers", performerIds: [changed.id] });
+  await expect
+    .poll(async () => (await sceneResource(instance, newSceneOf(foreignId)))?.monitored, {
+      timeout: GESTURE_BUDGET_MS,
+      message: "Whisparr did not add the new scene as monitored",
+    })
+    .toBe(true);
+  expect((await sceneResource(instance, newSceneOf(foreignId))).qualityProfileId).toBe(other.id);
+  expect(
+    (await scenesOnInstance(olderScenesOf(foreignId))).map((scene) => ({
+      monitored: scene.monitored,
+      qualityProfileId: scene.qualityProfileId,
+    })),
+    "the older scenes changed",
+  ).toEqual(older.map(() => ({ monitored: false, qualityProfileId })));
 });
