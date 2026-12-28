@@ -99,13 +99,10 @@ export interface GridSituation {
 
 /** Null also while the first read is in flight. */
 export function gridAnswer(situation: GridSituation): GridAnswer {
-  const { read, view, whisparrIsDown } = situation;
+  const { view, whisparrIsDown } = situation;
 
-  if (read.failed) {
-    if (situation.readRefused) return { kind: "listNotPermitted" };
-    if (!read.hasContent) return { kind: whisparrIsDown ? "whisparrNotReached" : "listNotLoaded" };
-    if (!whisparrIsDown) return { kind: "readIsStale" };
-  }
+  const failed = failedRead(situation);
+  if (failed !== null) return failed;
   if (view === null) return null;
 
   const refused = refusedRead(view);
@@ -120,6 +117,14 @@ export function gridAnswer(situation: GridSituation): GridAnswer {
   // holds scenes is a page past the end, and the tab moves to the last page.
   if (view.cards.length > 0 || view.catalogueSize > 0) return null;
   return emptyListReason(view, situation);
+}
+
+function failedRead({ read, readRefused, whisparrIsDown }: GridSituation): GridReason | null {
+  if (!read.failed) return null;
+  if (readRefused) return { kind: "listNotPermitted" };
+  if (!read.hasContent) return { kind: whisparrIsDown ? "whisparrNotReached" : "listNotLoaded" };
+  // The notice above the list says that Whisparr is down.
+  return whisparrIsDown ? null : { kind: "readIsStale" };
 }
 
 function refusedRead({ refusal, cards }: MissingPageView): GridReason | null {

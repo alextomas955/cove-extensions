@@ -28,6 +28,8 @@ const PANEL_CLASS =
 export function StatedReason({
   kind,
   sentence,
+  filtersActive,
+  searchActive,
   onClearFilters,
   onClearSearch,
   add,
@@ -35,8 +37,10 @@ export function StatedReason({
 }: Readonly<{
   kind: GridReason["kind"];
   sentence: string;
-  onClearFilters: (() => void) | null;
-  onClearSearch: (() => void) | null;
+  filtersActive: boolean;
+  searchActive: boolean;
+  onClearFilters: () => void;
+  onClearSearch: () => void;
   add: OfferedAdd;
   setupReason: string | null;
 }>) {
@@ -71,7 +75,7 @@ export function StatedReason({
         />
       )}
       <div className="flex items-center gap-2">
-        {clears !== "nothing" && onClearFilters !== null && (
+        {clears !== "nothing" && filtersActive && (
           <DisabledControl
             name={MISSING_CLEAR_FILTERS}
             variant="ghost"
@@ -79,7 +83,7 @@ export function StatedReason({
             onClick={onClearFilters}
           />
         )}
-        {clears === "filtersAndSearch" && onClearSearch !== null && (
+        {clears === "filtersAndSearch" && searchActive && (
           <DisabledControl
             name={MISSING_CLEAR_SEARCH}
             variant="ghost"

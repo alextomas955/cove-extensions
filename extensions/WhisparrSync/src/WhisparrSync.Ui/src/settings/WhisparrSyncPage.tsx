@@ -220,11 +220,6 @@ function Connected({
   if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
   const { address } = settings.connection;
-  const openableAddress =
-    form.draft.webAddress.trim() === ""
-      ? addressOnPageHost(address, window.location.hostname)
-      : null;
-
   const syncCard = useRef<HTMLDivElement>(null);
   const neverSynced = sync.lastSyncedAt === null && !sync.syncRunning;
   const coveAddress = registration.view?.coveAddress ?? "";
@@ -270,11 +265,7 @@ function Connected({
               <ConnectionRow
                 name={CONNECT_ROW_TITLE}
                 value={address}
-                note={
-                  openableAddress === null ? undefined : (
-                    <RefusalNotice reason={openInWhisparrFails(address, openableAddress)} />
-                  )
-                }
+                note={unopenableAddressNote(address, form.draft.webAddress)}
               >
                 {connectionControls}
               </ConnectionRow>
@@ -334,4 +325,13 @@ function saveOutcome(save: UseSettingsDraft["savePress"]): SaveOutcome {
   return save.answer.qualityProfileRefused
     ? { kind: "partlySaved", message: QUALITY_PROFILE_NOT_SAVED }
     : { kind: "saved", message: SETTINGS_SAVED };
+}
+
+/** Undefined where a browser can open Whisparr at the address the links use. */
+function unopenableAddressNote(address: string, webAddress: string) {
+  if (webAddress.trim() !== "") return undefined;
+  const openable = addressOnPageHost(address, window.location.hostname);
+  return openable === null ? undefined : (
+    <RefusalNotice reason={openInWhisparrFails(address, openable)} />
+  );
 }

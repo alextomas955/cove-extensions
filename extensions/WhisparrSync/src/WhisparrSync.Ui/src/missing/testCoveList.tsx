@@ -92,7 +92,10 @@ export const ListPage: typeof Host.ListPage = ({
         ))}
       {renderOperations?.()}
       {selectedIds.size === 0 ? null : (
-        <div role="group" aria-label="Selection actions">
+        <div // NOSONAR
+          role="group"
+          aria-label="Selection actions"
+        >
           <div>
             <span>{selectedIds.size} selected</span>
             {selectionMetadata}

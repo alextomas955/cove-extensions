@@ -34,6 +34,8 @@ import {
   listNotReadSentence,
   lookOf,
   reasonSentence,
+  type GridAnswer,
+  type MissingLayout,
 } from "./missingStatesLogic";
 import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
@@ -109,12 +111,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   });
   const layout = layoutFor(answer);
   const listNotRead = listNotReadSentence(answer, names);
-  const olderList = whisparrIsDown && page !== null && layout === "list";
-  // Where the panel in place of the list says that Whisparr is down, nothing else says it.
-  const notices = [
-    canChange && (olderList || answer?.kind === "whisparrNotReached") ? null : setupReason,
-    olderList ? WHISPARR_NOT_REACHED_OLDER_LIST : null,
-  ].filter((notice) => notice !== null);
   const refreshButton = useRefreshFocus(layout === "list");
 
   const toolbar = (
@@ -140,8 +136,10 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       <StatedReason
         kind={answer.kind}
         sentence={reasonSentence(answer, names)}
-        onClearFilters={filtersActive ? () => changeView({ filters: {} }) : null}
-        onClearSearch={searchActive ? () => changeView({ q: "" }) : null}
+        filtersActive={filtersActive}
+        searchActive={searchActive}
+        onClearFilters={() => changeView({ filters: {} })}
+        onClearSearch={() => changeView({ q: "" })}
         add={{
           onAdd: (anchor) => {
             setChoosingAt(anchor);
@@ -154,9 +152,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       />
     );
 
-  const standsAlone =
-    answer !== null && (answer.kind === "statedByTheNotice" || lookOf(answer.kind).replacesTheGrid);
-
   const content = (
     <>
       {kind === "studio" && includesSubStudios && layout === "list" && (
@@ -166,7 +161,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         <UnmatchedVideosLine videos={page.unmatchedVideos} provider={names.provider} />
       )}
       {stated}
-      {!standsAlone && (
+      {!standsAlone(answer) && (
         <MissingGrid
           cards={page?.cards ?? []}
           provider={names.provider}
@@ -203,18 +198,17 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 onAdd={() => entryAdd.add("trackOnly")}
               />
             )}
-            {/* Stated once for the tab. A disabled control carries it off screen. */}
-            {notices.map((notice) => (
-              <div key={notice} className="mb-3">
-                <RefusalNotice reason={notice} />
-              </div>
-            ))}
-            {/* Cove's own panel for a failed list takes no sentence of ours. */}
-            {listNotRead !== null && (
-              <p role="alert" className="mb-3 text-sm text-secondary">
-                {listNotRead}
-              </p>
-            )}
+            <ListNotices
+              notices={noticesFor({
+                answer,
+                hasPage: page !== null,
+                layout,
+                whisparrIsDown,
+                canChange,
+                setupReason,
+              })}
+              listNotRead={listNotRead}
+            />
           </>
         )}
         {layout === "list" ? (
@@ -254,6 +248,58 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         )}
       </div>
     </CoveLinksContext>
+  );
+}
+
+function standsAlone(answer: GridAnswer): boolean {
+  return (
+    answer !== null && (answer.kind === "statedByTheNotice" || lookOf(answer.kind).replacesTheGrid)
+  );
+}
+
+function noticesFor({
+  answer,
+  hasPage,
+  layout,
+  whisparrIsDown,
+  canChange,
+  setupReason,
+}: {
+  readonly answer: GridAnswer;
+  readonly hasPage: boolean;
+  readonly layout: MissingLayout;
+  readonly whisparrIsDown: boolean;
+  readonly canChange: boolean;
+  readonly setupReason: string | null;
+}): string[] {
+  const showsOlderList = whisparrIsDown && hasPage && layout === "list";
+  // Where the panel in place of the list says that Whisparr is down, nothing else says it.
+  const whisparrIsStated = showsOlderList || answer?.kind === "whisparrNotReached";
+  return [
+    canChange && whisparrIsStated ? null : setupReason,
+    showsOlderList ? WHISPARR_NOT_REACHED_OLDER_LIST : null,
+  ].filter((notice) => notice !== null);
+}
+
+function ListNotices({
+  notices,
+  listNotRead,
+}: Readonly<{ notices: readonly string[]; listNotRead: string | null }>) {
+  return (
+    <>
+      {/* Stated once for the tab. A disabled control carries it off screen. */}
+      {notices.map((notice) => (
+        <div key={notice} className="mb-3">
+          <RefusalNotice reason={notice} />
+        </div>
+      ))}
+      {/* Cove's own panel for a failed list takes no sentence of ours. */}
+      {listNotRead !== null && (
+        <p role="alert" className="mb-3 text-sm text-secondary">
+          {listNotRead}
+        </p>
+      )}
+    </>
   );
 }
 

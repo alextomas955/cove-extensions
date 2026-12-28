@@ -188,7 +188,10 @@ function answeredNotice(
     return { mark: "info", sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY };
   }
 
-  const result = directResult(verb, answer, about.kind);
+  return resultNotice(directResult(verb, answer, about.kind), run);
+}
+
+function resultNotice(result: string | null, run: Run | null): Outcome | null {
   if (run === null || run.kind === "underWay") {
     if (result !== null) return { mark: "done", sentence: result };
     return run === null ? null : underWay(run.queued);
