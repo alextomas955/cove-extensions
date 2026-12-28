@@ -55,6 +55,8 @@ const HEADING_CLASS = "text-xs font-medium uppercase tracking-wide text-secondar
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
 
+// With no colour of its own the border takes the colour of the text. Cove's border tokens are too
+// faint to show a circle.
 const RADIO_CLASS = "mt-1 h-3.5 w-3.5 shrink-0 rounded-full border";
 
 function Separator() {
@@ -81,7 +83,7 @@ function Row<TRow extends ChoiceRow>({
   if (row.checked !== undefined) {
     radio = (
       <span
-        className={`${RADIO_CLASS} ${row.checked ? "border-accent bg-accent" : "border-border"}`}
+        className={`${RADIO_CLASS} ${row.checked ? "border-accent bg-accent" : "text-secondary"}`}
       />
     );
   } else if (radioColumn) {
