@@ -42,7 +42,9 @@ test("a run that was not started says why in the selection bar, and above the ca
   await monitorTheSelection(user);
 
   const reason = "Cove could not start the job. Try again.";
-  expect(await within(selectionBar()).findByText(reason)).toBeDefined();
+  const line = await within(selectionBar()).findByText(reason);
+  // Beside the count, Cove leaves it one narrow column.
+  expect(screen.getByText("1 selected").parentElement?.contains(line)).toBe(false);
   expect(screen.getAllByText(reason)).toHaveLength(1);
 
   await user.click(screen.getByRole("button", { name: "Deselect all" }));

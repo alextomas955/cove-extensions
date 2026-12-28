@@ -293,11 +293,24 @@ for (const [width, height] of [
     await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("failed", { summary }));
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();
+    const bar = page.getByRole("group", { name: "Selection actions" });
+    const verbs = await Promise.all(
+      [VERB_LABEL.monitor, VERB_LABEL.search].map((name) =>
+        bar.getByRole("button", { name, exact: true }).boundingBox(),
+      ),
+    );
+    expect(verbs[1]?.y, "Search stands out of line with Monitor").toBe(verbs[0]?.y);
     await page.getByRole("button", { name: "Monitor", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
 
     await expect(page.getByText(summary, { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(missingCards(page).first()).not.toBeInViewport();
+    const [line, drawnBar] = await Promise.all(
+      [bar.getByRole("status").filter({ hasText: summary }), bar].map((part) => part.boundingBox()),
+    );
+    expect(line?.width, "the result does not have the width of the bar").toBeGreaterThan(
+      (drawnBar?.width ?? Infinity) * 0.9,
+    );
   });
 }
 
@@ -536,6 +549,15 @@ test("on the narrowest card the actions stay on one row, and the marks of a card
     ].map((part) => part.boundingBox()),
   );
   expect(link?.x).toBeCloseTo(text?.x ?? 0, 0);
+  const actionRows = await Promise.all(
+    (await cards.all()).map((one) =>
+      one.getByRole("button", { name: /^Search for/ }).boundingBox(),
+    ),
+  );
+  expect(
+    new Set(actionRows.map((row) => row?.y)).size,
+    "a message moved the actions of its card out of line with the others",
+  ).toBe(1);
   expect((goOn?.x ?? 0) + (goOn?.width ?? 0)).toBeLessThanOrEqual(
     (card?.x ?? 0) + (card?.width ?? 0),
   );

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
@@ -101,7 +102,7 @@ export function MissingList({
       onSelectAll={ticks.selectShown}
       onInvertSelection={ticks.invert}
       onSelectNone={ticks.selectNone}
-      selectionMetadata={<OutcomeLine outcome={outcome} />}
+      selectionMetadata={<SelectionOutcome outcome={outcome} />}
       selectionActions={
         <MissingSelectionActions
           selectedCount={selectedIds.size}
@@ -122,6 +123,29 @@ export function MissingList({
       )}
       {children}
     </ListPage>
+  );
+}
+
+/**
+ * A line of its own at the foot of Cove's selection bar. Cove draws the metadata of a selection in
+ * the narrow column beside the count.
+ */
+function SelectionOutcome({ outcome }: Readonly<{ outcome: Outcome | null }>) {
+  const [place, setPlace] = useState<HTMLSpanElement | null>(null);
+  const bar = place?.closest('[role="group"]') ?? null;
+  const line = (
+    // Out of the flow while it is empty, or the bar keeps a gap for it. Ordered last, because Cove can
+    // add a part of the bar behind it.
+    <div className={outcome === null ? "sr-only" : "order-1 col-span-full"}>
+      <OutcomeLine outcome={outcome} />
+    </div>
+  );
+
+  return (
+    <>
+      <span ref={setPlace} hidden />
+      {bar === null ? line : createPortal(line, bar)}
+    </>
   );
 }
 

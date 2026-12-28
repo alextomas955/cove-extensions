@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { HueText } from "@cove-extensions/ui-shared";
+import { hueColor, useLightScheme } from "@cove-extensions/ui-shared";
 
 import type { MissingBulkVerb } from "../wire";
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
@@ -19,8 +19,8 @@ const VERB_BOX =
 const ACCENT_VERB = `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`;
 
 // Cove's own bar tints the verbs that change an item in the accent, and the one that downloads
-// cyan. The cyan is inherited from a wrapper, which follows a light theme where Cove's class does
-// not.
+// cyan. The cyan is a style, which follows a light theme where Cove's class does not. A wrapper
+// around the button would take it out of Cove's row, which sets the height of its own buttons.
 const VERB_CLASS: Record<MissingBulkVerb, string> = {
   monitor: ACCENT_VERB,
   unmonitor: ACCENT_VERB,
@@ -58,21 +58,20 @@ export function MissingSelectionActions({
   // A run over the whole list was not started from this bar.
   const spinning = running?.kind === "scenes" ? running.verb : null;
   const [confirming, setConfirming] = useState<Confirmed | null>(null);
+  const light = useLightScheme();
 
-  const verbControl = (verb: MissingBulkVerb, onPress: () => void): ReactNode => {
-    const control = (
-      <DisabledControl
-        name={VERB_LABEL[verb]}
-        variant="plain"
-        glyph={VERB_GLYPH[verb]}
-        busy={spinning === verb}
-        reason={reason}
-        className={VERB_CLASS[verb]}
-        onClick={onPress}
-      />
-    );
-    return verb === "search" ? <HueText hue="cyan">{control}</HueText> : control;
-  };
+  const verbControl = (verb: MissingBulkVerb, onPress: () => void): ReactNode => (
+    <DisabledControl
+      name={VERB_LABEL[verb]}
+      variant="plain"
+      glyph={VERB_GLYPH[verb]}
+      busy={spinning === verb}
+      reason={reason}
+      className={VERB_CLASS[verb]}
+      style={verb === "search" ? { color: hueColor("cyan", light) } : undefined}
+      onClick={onPress}
+    />
+  );
 
   if (showsExcluded) return verbControl("removeExclusion", () => onSend("removeExclusion"));
 
