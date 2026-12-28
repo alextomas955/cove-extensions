@@ -17,7 +17,8 @@ want. A scene in Whisparr is a video in Cove.
    row to the left to reach it.
 3. If the tab says that Whisparr does not have the studio or performer, select **Add to Whisparr…**,
    then **Add without monitoring**. This downloads nothing. The other choices in the menu start to
-   [monitor](./monitor-studio-or-performer) it, which can download scenes.
+   [monitor](./monitor-studio-or-performer) it, which can download scenes. For a performer, **Monitor
+   new releases** is a job, and the tab says if it could not finish.
 
    ![From the Studios page, a studio is opened. Its last tab, Missing, then Add to Whisparr and Add without monitoring fill the list.](../img/open-missing-tab.webp)
 

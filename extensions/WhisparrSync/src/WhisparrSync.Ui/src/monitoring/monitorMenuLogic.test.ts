@@ -132,10 +132,17 @@ describe("the scope pair", () => {
   });
 });
 
-// Whether a new read can answer differently. The kinds left out are about a scene, and no read of a
-// studio or performer answers them.
+// Whether a new read can answer differently. The kinds left out are about a scene or the end of
+// a job, and no read of a studio or performer answers them.
 const REFUSED_READS: Record<
-  Exclude<RefusalKind, "none" | `scene${string}` | `sourceScene${string}` | `whisparr${string}`>,
+  Exclude<
+    RefusalKind,
+    | "none"
+    | "monitoringChangedSince"
+    | `scene${string}`
+    | `sourceScene${string}`
+    | `whisparr${string}`
+  >,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],

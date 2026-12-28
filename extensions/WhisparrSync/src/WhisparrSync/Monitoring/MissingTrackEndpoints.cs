@@ -77,12 +77,22 @@ internal sealed class MissingTrackEndpoints(
                     coveId,
                     target,
                     source,
-                    () => listsFirst
-                        ? MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct)
-                        : LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct),
+                    EnqueueNextAsync,
                     ct).ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(entityKind, coveId, scope.Value, target, ct)
                     .ConfigureAwait(false));
+
+        async Task<string?> EnqueueNextAsync()
+        {
+            if (listsFirst)
+            {
+                return await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct).ConfigureAwait(false);
+            }
+
+            await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
+                .ConfigureAwait(false);
+            return null;
+        }
     }
 
     // The operation and the linking job of the entity's monitor button, so the two cannot behave
@@ -156,7 +166,7 @@ internal sealed class MissingTrackEndpoints(
             int coveId,
             WhisparrTarget target,
             MetadataSource source,
-            Func<Task<string>> enqueueNext,
+            Func<Task<string?>> enqueueNext,
             CancellationToken ct)
     {
         var identity = await identities
@@ -173,12 +183,10 @@ internal sealed class MissingTrackEndpoints(
         {
             var refusal = await TrackHeldEntityAsync(entityKind, state, target, ct).ConfigureAwait(false);
             cache.Forget();
-            if (refusal is RefusalKind.None)
+            return TrackAnswer(refusal) with
             {
-                await enqueueNext().ConfigureAwait(false);
-            }
-
-            return TrackAnswer(refusal);
+                JobId = refusal is RefusalKind.None ? await enqueueNext().ConfigureAwait(false) : null,
+            };
         }
 
         if (!held.NotFound)
@@ -206,8 +214,7 @@ internal sealed class MissingTrackEndpoints(
 
         // What is held predates the entity, and would answer that Whisparr still has nothing.
         cache.Forget();
-        await enqueueNext().ConfigureAwait(false);
-        return TrackAnswer(RefusalKind.None);
+        return TrackAnswer(RefusalKind.None) with { JobId = await enqueueNext().ConfigureAwait(false) };
     }
 
     // Whisparr reads a held entity's catalogue by itself only on its daily refresh, so it is asked

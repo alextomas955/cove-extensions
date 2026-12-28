@@ -61,7 +61,7 @@ public sealed class MissingTrackTests
         var result = await host.PostAsync<MissingTrackResult>(
             "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
 
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None), result);
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None, host.LastJob.Id), result);
         Assert.False((await host.ReadEntityAsync("performer")).Monitored);
         Assert.Equal(["POST performer", "POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
 

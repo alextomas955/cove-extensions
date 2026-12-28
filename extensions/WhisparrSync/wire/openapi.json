@@ -4452,7 +4452,8 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal"
+          "refusal",
+          "jobId"
         ],
         "type": "object",
         "properties": {
@@ -4461,6 +4462,12 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

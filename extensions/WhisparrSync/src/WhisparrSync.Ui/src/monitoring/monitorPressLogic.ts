@@ -7,6 +7,7 @@ import type {
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
+  READS_PERFORMER_SCENES_FIRST,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   WAITING_FOR_WHISPARR,
@@ -18,7 +19,6 @@ import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   ENTITY_PROFILE_USE,
   monitoredScopeResult,
-  READS_PERFORMER_SCENES_FIRST,
   SEARCHING_FOR_MONITORED_SCENES,
   scopeNeedsMonitoring,
   stoppedMonitoringResult,

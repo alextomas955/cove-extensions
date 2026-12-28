@@ -72,6 +72,10 @@ export const NEW_RELEASES_DETAIL: Record<WhisparrEntityKind, string> = {
   performer: "New scenes can download. This does not monitor older scenes.",
 };
 
+/** The job that monitors a performer's new releases reports its own end. */
+export const READS_PERFORMER_SCENES_FIRST =
+  "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.";
+
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
 /** Cove answered a press that starts a job, and started none. */

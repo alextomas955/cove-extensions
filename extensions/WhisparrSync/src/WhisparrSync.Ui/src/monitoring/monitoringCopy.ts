@@ -53,10 +53,6 @@ export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
   return `Whisparr does not monitor this ${noun} now. Select the row again to monitor it.`;
 }
 
-/** The job that monitors a performer's new releases reports its own end. */
-export const READS_PERFORMER_SCENES_FIRST =
-  "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.";
-
 export const ENTITY_PROFILE_USE = "Used for scenes Whisparr adds from now on.";
 
 export const ENTITY_PROFILE_EXPLANATION = `${ENTITY_PROFILE_USE} Scenes already in Whisparr keep their profile.`;

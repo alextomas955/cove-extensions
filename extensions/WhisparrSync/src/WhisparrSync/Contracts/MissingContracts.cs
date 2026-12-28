@@ -18,7 +18,13 @@ public enum MissingTrackOutcome
     NotConfirmed,
 }
 
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome, Refusal Refusal);
+/// <summary>
+/// <c>JobId</c> is the job that monitors a performer's new releases once Whisparr lists its older
+/// scenes. It is null for every other way.
+/// </summary>
+// JsonRequired says in the wire document that an answer always carries the member.
+public sealed record MissingTrackResult(
+    MissingTrackOutcome Outcome, Refusal Refusal, [property: JsonRequired] string? JobId = null);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingEntryMode

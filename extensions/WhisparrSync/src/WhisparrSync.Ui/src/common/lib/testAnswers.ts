@@ -312,6 +312,7 @@ export function trackResult(overrides: Partial<MissingTrackResult> = {}): Missin
   return {
     outcome: "added",
     refusal: refusal("none"),
+    jobId: null,
     ...overrides,
   };
 }
