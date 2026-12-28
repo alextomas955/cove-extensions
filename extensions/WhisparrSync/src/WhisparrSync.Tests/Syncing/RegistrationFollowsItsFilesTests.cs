@@ -98,6 +98,20 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Single(LinksIn(host, 1));
     }
 
+    // The sync comes across it twice, for the scene and for the folder.
+    [Fact]
+    public async Task AnOldLinkThatCannotBeReadIsCountedOnce()
+    {
+        await using var host = await SyncedAsync();
+        WhisparrSyncHost.PutALinkCoveCannotRead(Path.GetDirectoryName(Assert.Single(LinksIn(host, 0)))!);
+        await MoveTheFileOnItsDriveAsync(host);
+
+        Assert.EndsWith(
+            "1 link removed, 1 waiting for a later job.",
+            (await host.SyncLibraryAsync()).Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

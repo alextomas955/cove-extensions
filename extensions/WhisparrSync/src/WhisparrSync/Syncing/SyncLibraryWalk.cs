@@ -211,10 +211,11 @@ internal sealed class SyncLibraryWalk(
         };
     }
 
-    // Only for a scene that Whisparr records at addressed.
+    // Only for a scene that Whisparr records at addressed. The clean-up after the walk counts the links
+    // that could not be read.
     private void SweepLeftBehind(LinkPass pass, string remoteId, AddressedTree addressed)
     {
-        var (removed, stillThere) =
+        var (removed, stillThere, _) =
             sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots);
         pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
     }

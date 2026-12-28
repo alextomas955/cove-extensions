@@ -33,7 +33,7 @@ internal sealed record LinkRun
     // Links whose file left the library, or is linked under another library path now.
     internal int LinksRemoved { get; init; }
 
-    // Links whose file changed too recently to decide about, that the file system did not let go, or
+    // Links whose file changed too recently or could not be read, that the file system did not let go, or
     // that Whisparr can still need for a scene whose video Cove has.
     internal int LinksWaiting { get; init; }
 

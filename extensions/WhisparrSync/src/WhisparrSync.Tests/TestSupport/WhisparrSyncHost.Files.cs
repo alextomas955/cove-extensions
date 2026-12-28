@@ -133,6 +133,24 @@ internal sealed partial class WhisparrSyncHost
         => Assert.Equal(
             LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));
 
+    /// <summary>Puts a name in the folder that has the form of a link, and whose file cannot be read.</summary>
+    /// <remarks>Windows opens no folder as a file. Elsewhere, a symbolic link to nothing is not
+    /// followed.</remarks>
+    public static string PutALinkCoveCannotRead(string folder)
+    {
+        var path = folder + "/1-2.mp4";
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(path);
+        }
+        else
+        {
+            File.CreateSymbolicLink(path, path + ".gone");
+        }
+
+        return path;
+    }
+
     /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)

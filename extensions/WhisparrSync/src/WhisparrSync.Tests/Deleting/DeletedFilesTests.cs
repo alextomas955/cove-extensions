@@ -256,6 +256,23 @@ public sealed class DeletedFilesTests
         Assert.Single(WhisparrSyncHost.LinksIn(second));
     }
 
+    [Fact]
+    public async Task ALinkCoveCannotReadStaysAndIsLookedAtAgainAfterTheNextScan()
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        var unread = WhisparrSyncHost.PutALinkCoveCannotRead(Path.GetDirectoryName(Assert.Single(Links(host)))!);
+        await DeleteAsync(host, video);
+
+        Assert.Equal(
+            "1 link removed, 1 waiting for a later job. 1 scene unmonitored because you deleted its file.",
+            await RunAsync(host));
+
+        Assert.True(Path.Exists(unread) || new FileInfo(unread).LinkTarget is not null);
+        await host.EndLibraryScanAsync();
+        Assert.Equal(2, CleanUps(host).Count);
+    }
+
     // Cove finds a library path in Whisparr by a file in it, and holds the answer only for a time.
     [Fact]
     public async Task TheLastVideoOfALibraryPathIsHandledToo()

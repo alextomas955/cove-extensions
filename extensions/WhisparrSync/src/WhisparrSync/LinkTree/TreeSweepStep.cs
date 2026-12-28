@@ -6,7 +6,8 @@ namespace WhisparrSync.LinkTree;
 /// <summary>
 /// One scene's folder as it was just read. <c>Removable</c> counts the links that are the only name of
 /// their file. <c>RemovableOnceDeleted</c> counts the links whose file has more names, all of them links of
-/// this scene.
+/// this scene. <c>Waiting</c> counts the links that a later reading can decide about: the file changed too
+/// recently, or could not be read.
 /// </summary>
 /// <remarks>
 /// <c>RemoteId</c> is null where the folder's name does not say which scene it is for.
@@ -17,7 +18,7 @@ internal sealed record SweptFolder(
     string? RemoteId,
     int Removable,
     int RemovableOnceDeleted,
-    int WaitingToSettle,
+    int Waiting,
     int NotComposedHere);
 
 /// <summary>
@@ -92,8 +93,8 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
     /// <summary>
     /// Takes back the links of one scene that are left in its folder under another library path.
-    /// Answers how many went, and how many the file system did not let go that share their file with a
-    /// link in <paramref name="entityFolder"/>.
+    /// Answers how many went, how many the file system did not let go that share their file with a
+    /// link in <paramref name="entityFolder"/>, and how many have a file that could not be read.
     /// </summary>
     /// <remarks>
     /// A file that moved on its drive has a link in <paramref name="entityFolder"/> too, and the sweep
@@ -102,14 +103,16 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// does, its record of a file can name the old link.
     /// <para>
     /// A link that stayed and is the only name of its file is not in the answer, because
-    /// <see cref="Folders"/> finds it. Nothing else finds the others.
+    /// <see cref="Folders"/> finds it. It finds the unread ones too, so a caller that goes on to read
+    /// the folders leaves them out.
     /// </para>
     /// </remarks>
-    internal (int Removed, int StillThere) SweepLeftBehind(
+    internal (int Removed, int StillThere, int Unread) SweepLeftBehind(
         string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {
         var removed = 0;
         var stillThere = 0;
+        var unread = 0;
         HashSet<FileIdentity>? linkedNow = null;
         foreach (var (treeRoot, oldFolder) in OtherFoldersOf(remoteId, entityFolder, coveRoots))
         {
@@ -121,8 +124,14 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                 }
 
                 var file = TreeLinkPort.Identify(namePath);
-                var isTheOnlyName =
-                    TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow()) is null;
+                var kept = TreeLinkRemovalGuard.Decide(oldFolder, namePath, file, clock.GetUtcNow());
+                if (kept is TreeNameKept.IdentityCouldNotBeRead)
+                {
+                    unread++;
+                    continue;
+                }
+
+                var isTheOnlyName = kept is null;
                 if (!isTheOnlyName
                     && !TreeLinkRemovalGuard.IsLeftBehind(
                         oldFolder, namePath, file, linkedNow ??= [.. LinksAmong(FilesIn(entityFolder))]))
@@ -141,7 +150,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
             }
         }
 
-        return (removed, stillThere);
+        return (removed, stillThere, unread);
     }
 
     private static IEnumerable<(string TreeRoot, string Folder)> OtherFoldersOf(
@@ -181,7 +190,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     {
         var removable = 0;
         var removableOnceDeleted = 0;
-        var waitingToSettle = 0;
+        var waiting = 0;
         var notComposedHere = 0;
         foreach (var (_, kept) in NamesIn(path, remoteId))
         {
@@ -197,11 +206,11 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     notComposedHere++;
                     break;
                 case TreeNameKept.WaitingToSettle:
-                    waitingToSettle++;
+                case TreeNameKept.IdentityCouldNotBeRead:
+                    waiting++;
                     break;
                 case TreeNameKept.StillNamedElsewhere:
                 case TreeNameKept.OutsideTheEntityFolder:
-                case TreeNameKept.IdentityCouldNotBeRead:
                     break;
                 default:
                     throw new UnreachableException();
@@ -209,7 +218,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         }
 
         return new SweptFolder(
-            treeRoot, path, remoteId, removable, removableOnceDeleted, waitingToSettle, notComposedHere);
+            treeRoot, path, remoteId, removable, removableOnceDeleted, waiting, notComposedHere);
     }
 
     private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder, string? remoteId)

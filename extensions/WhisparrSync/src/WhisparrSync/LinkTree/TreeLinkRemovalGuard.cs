@@ -75,7 +75,9 @@ internal static class TreeLinkRemovalGuard
 
         if (read is not { } file)
         {
-            return TreeNameKept.IdentityCouldNotBeRead;
+            return TreePathGuard.HasTheFormOfALink(name)
+                ? TreeNameKept.IdentityCouldNotBeRead
+                : TreeNameKept.NotComposedHere;
         }
 
         if (!TreePathGuard.IsComposedName(name, file.Identity))
