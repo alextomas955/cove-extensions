@@ -20,8 +20,9 @@ internal static class EntityQualityProfileEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-    // The profile is read back, because a scene list read that is under way in Whisparr saves its
-    // older copy of the entity.
+    // The profile is read back, because Whisparr's answer does not show that it took the change. A
+    // scene list read under way in Whisparr can still save its older copy of the entity afterwards.
+    // No read here would see that, because nothing says when that copy is saved.
     private static async Task<Results<Ok<QualityProfileChangeResult>, BadRequest>> ChangeAsync(
         [AsParameters] EntityRoute route,
         QualityProfileChangeRequest request,
