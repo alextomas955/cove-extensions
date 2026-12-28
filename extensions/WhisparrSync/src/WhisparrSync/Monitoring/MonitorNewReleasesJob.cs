@@ -5,6 +5,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -22,19 +23,30 @@ internal sealed class MonitorNewReleasesJob(
 {
     internal const string JobId = "monitor-new-releases";
 
-    private const string NotMonitored = "New releases are not monitored.";
+    private const string DidNotFinish = "Monitor new releases did not finish.";
 
-    internal static Task<string> EnqueueAsync(EntityJobs jobs, int coveId, CancellationToken ct)
-        => jobs.EnqueueAsync<MonitorNewReleasesJob>(
+    internal static Task<string> EnqueueAsync(
+        EntityJobs jobs, NewReleasesPresses presses, int coveId, CancellationToken ct)
+        => presses.EnqueueAsync([coveId], press => jobs.EnqueueAsync<MonitorNewReleasesJob>(
             new MonitoredEntity(WhisparrEntityKind.Performer, coveId),
             JobId,
             "Monitor new releases",
-            (job, progress, runCt) => job.RunAsync(coveId, progress, runCt),
-            ct);
+            async (job, progress, runCt) =>
+            {
+                try
+                {
+                    await job.RunAsync(coveId, progress, runCt).ConfigureAwait(false);
+                }
+                finally
+                {
+                    presses.End(press);
+                }
+            },
+            ct));
 
     internal async Task RunAsync(int coveId, IJobProgress progress, CancellationToken ct)
     {
-        var checkedAddress = await setup.RequireAsync(progress, ct, NotMonitored).ConfigureAwait(false);
+        var checkedAddress = await setup.RequireAsync(progress, ct, DidNotFinish).ConfigureAwait(false);
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
         {
             throw NothingMonitored(RefusalKind.NotConfigured, progress);
@@ -48,7 +60,14 @@ internal sealed class MonitorNewReleasesJob(
 
         if (ending is not RunEnding.Reached)
         {
-            new RunReport(SummaryCounts.AfterASentence(NotMonitored, ending), ending).End(progress, ct);
+            new RunReport(SummaryCounts.AfterASentence(DidNotFinish, ending) + WhatIsMonitoredNow(), ending)
+                .End(progress, ct);
+        }
+
+        if (refusal.Kind is RefusalKind.MonitoringChangedSince)
+        {
+            progress.SetSummary(RunRefusal.SentenceFor(refusal));
+            return;
         }
 
         if (refusal.Kind is not RefusalKind.None)
@@ -58,7 +77,10 @@ internal sealed class MonitorNewReleasesJob(
 
         await LinkEntityFilesJob.EnqueueAsync(jobs, WhisparrEntityKind.Performer, coveId, markListed: false, ct)
             .ConfigureAwait(false);
-        progress.SetSummary("Monitored: new releases.");
+        progress.SetSummary(newReleases.SourceListsNoScenes && target.Source is { } source
+            ? $"Monitored: new releases. {MetadataSourceName.Of(source)} lists no scenes for this performer. "
+                + "Check the ID in Cove."
+            : "Monitored: new releases.");
 
         async Task MonitorAsync()
             => refusal = (await newReleases.MonitorAsync(
@@ -70,6 +92,15 @@ internal sealed class MonitorNewReleasesJob(
                 ct).ConfigureAwait(false)).View.Refusal;
     }
 
-    private static InvalidOperationException NothingMonitored(Refusal refusal, IJobProgress progress)
-        => RunReport.NothingDone(NotMonitored + " " + RunRefusal.SentenceFor(refusal), progress);
+    private InvalidOperationException NothingMonitored(Refusal refusal, IJobProgress progress)
+        => RunReport.NothingDone(
+            DidNotFinish + " " + RunRefusal.SentenceFor(refusal) + WhatIsMonitoredNow(), progress);
+
+    private string WhatIsMonitoredNow()
+        => newReleases.AllScenesKept switch
+        {
+            true => " All scenes are still monitored.",
+            false => " This performer can now be unmonitored. Select Monitor all scenes to monitor it again.",
+            null => string.Empty,
+        };
 }

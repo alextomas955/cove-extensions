@@ -198,9 +198,13 @@ describe("what the control says about the job that monitors a performer's new re
       "Monitored: new releases.",
     ],
     [
-      { kind: "stopped", cancelled: false, line: "New releases are not monitored. Why." } as const,
+      {
+        kind: "stopped",
+        cancelled: false,
+        line: "Monitor new releases did not finish. Why.",
+      } as const,
       "problem",
-      "New releases are not monitored. Why.",
+      "Monitor new releases did not finish. Why.",
     ],
   ])("states %o as the job's own line", (run, mark, sentence) =>
     expect(noticeOf(press, { kind: "performer", run })).toEqual({ mark, sentence }),

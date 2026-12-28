@@ -60,7 +60,7 @@ const NEW_RELEASES_FOR_A_PERFORMER =
   "Scenes already on StashDB are not monitored by this, even if they are not released yet.";
 const QUALITY_PROFILE = "Quality profile";
 const ONE_OF_TWO_PERFORMERS =
-  "Monitor new releases of 2 performers: 1 performer monitored, 1 not monitored (Whisparr did not list " +
+  "Monitor new releases of 2 performers: 1 performer monitored, 1 not set to new releases (Whisparr did not list " +
   "all its scenes). Try that one again later.";
 
 const CONTROL_BUDGET_MS = 60_000;

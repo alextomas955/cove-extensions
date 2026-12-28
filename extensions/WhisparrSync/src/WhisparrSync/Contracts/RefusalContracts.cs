@@ -87,6 +87,12 @@ public enum RefusalKind
     /// <summary>Cove could not read a performer's scenes from the metadata source.</summary>
     SourceScenesNotRead,
 
+    /// <summary>
+    /// The user chose another monitoring for the performer after the job was started, so the job
+    /// leaves it.
+    /// </summary>
+    MonitoringChangedSince,
+
     WhisparrHasNoEntryForScene,
 
     WhisparrAlreadyHoldsThisScene,

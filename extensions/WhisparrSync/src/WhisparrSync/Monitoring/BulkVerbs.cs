@@ -41,10 +41,15 @@ internal sealed class BulkVerbs(
 
     internal int RefusedByWhisparr { get; private set; }
 
-    // Performers left unmonitored because their older scenes would have been wanted.
+    // Performers not set to new releases, because their older scenes would have been wanted.
     internal int ScenesNotAllListed { get; private set; }
 
     internal int SourceScenesNotRead { get; private set; }
+
+    // Performers that were monitored for all scenes, and that the run did not set back to that.
+    internal int AllScenesNotKept { get; private set; }
+
+    internal int WithNoScenesAtSource { get; private set; }
 
     // The search command takes an id array, so the whole selection is one call.
     internal Selection<RefusalKind> SelectionOf(
@@ -166,17 +171,12 @@ internal sealed class BulkVerbs(
         CancellationToken entityCt)
     {
         var entity = new MonitoredEntity(batch.Kind, coveId);
-        var scope = batch.Scope ?? MonitorScope.FutureScenes;
+        var scope = batch.ScopeOrDefault;
 
         return batch.Verb switch
         {
             MonitorBulkVerb.Monitor when EntityMonitoring.ListsOlderScenesFirst(batch.Kind, scope)
-                => await newReleases.MonitorAsync(
-                    coveId,
-                    resolved,
-                    addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
-                    progress,
-                    entityCt).ConfigureAwait(false),
+                => await NewReleasesAsync().ConfigureAwait(false),
             MonitorBulkVerb.Monitor => await monitoring.MonitorAsync(
                 entity,
                 resolved,
@@ -189,5 +189,25 @@ internal sealed class BulkVerbs(
                 => throw new InvalidOperationException("One command searches the whole selection."),
             _ => throw new UnreachableException(),
         };
+
+        async Task<MonitorResolution> NewReleasesAsync()
+        {
+            try
+            {
+                var resolution = await newReleases.MonitorAsync(
+                    coveId,
+                    resolved,
+                    addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
+                    progress,
+                    entityCt).ConfigureAwait(false);
+                WithNoScenesAtSource +=
+                    resolution.View.Refusal.Kind is RefusalKind.None && newReleases.SourceListsNoScenes ? 1 : 0;
+                return resolution;
+            }
+            finally
+            {
+                AllScenesNotKept += newReleases.AllScenesKept is false ? 1 : 0;
+            }
+        }
     }
 }

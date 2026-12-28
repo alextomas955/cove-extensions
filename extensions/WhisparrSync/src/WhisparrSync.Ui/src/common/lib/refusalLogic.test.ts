@@ -39,6 +39,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   sceneIsAlreadyInThatState: null,
   scenesNotAllListed: null,
   sourceScenesNotRead: null,
+  monitoringChangedSince: null,
 };
 
 const REFUSED_READ =

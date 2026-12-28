@@ -152,6 +152,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<MonitoringEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
+        services.AddSingleton<SerialGate<NewReleasesPresses>>();
+        services.AddSingleton<NewReleasesPresses>();
         services.AddScoped<PerformerNewReleases>();
         services.AddScoped<MonitorNewReleasesJob>();
         services.AddScoped<BulkVerbs>();

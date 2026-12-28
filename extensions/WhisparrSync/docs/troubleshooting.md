@@ -150,13 +150,20 @@ there when you change to **Monitor all scenes**. To get them:
 ### New releases of a performer are not monitored
 
 **Monitor new releases** on a performer is a job. It turns new scenes on only after Whisparr lists every
-older scene, so that none of them downloads. When the job ends with _New releases are not monitored._,
-nothing new downloads. The rest of the message gives the reason:
+older scene, so that none of them downloads. When the job ends with _Monitor new releases did not
+finish._, the rest of the message gives the reason:
 
 - **Whisparr did not list all scenes of this performer.** Whisparr can get a scene later than StashDB or
   ThePornDB. Select **Monitor new releases** again later.
 - **Cove could not read the scenes of this performer from the metadata source.** Check the source in
   **Settings → Data Sources & Data → Metadata Servers**, then select **Monitor new releases** again.
+
+A performer that was monitored for all scenes stays so, and can still download older scenes. The message
+says it if Cove could not set that back. If Cove was closed or restarted during the job, there is no
+message. The Whisparr menu on the performer's page shows what is monitored now.
+
+If the message says that _StashDB lists no scenes for this performer_, the performer's ID in Cove can be
+wrong. Compare it with the performer's page on StashDB or ThePornDB.
 
 ### Unmonitor did not stop a download
 

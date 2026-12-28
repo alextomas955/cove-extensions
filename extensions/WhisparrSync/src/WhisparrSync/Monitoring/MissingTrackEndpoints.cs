@@ -23,6 +23,7 @@ internal sealed class MissingTrackEndpoints(
     WhisparrTargets targets,
     EntityIdentityPort identities,
     EntityMonitoring monitoring,
+    NewReleasesPresses newReleases,
     EntityJobs jobs,
     IExtensionServiceScopeFactory scopes,
     InstanceCatalogueCache cache)
@@ -64,6 +65,11 @@ internal sealed class MissingTrackEndpoints(
         // job that does the rest.
         MonitorScope? scope = request.Mode is MissingEntryMode.TrackOnly ? null : ScopeOf(request.Mode);
         var listsFirst = scope is { } asked && EntityMonitoring.ListsOlderScenesFirst(entityKind, asked);
+        if (entityKind is WhisparrEntityKind.Performer && !listsFirst)
+        {
+            await newReleases.ChooseOtherwiseAsync(coveId, ct).ConfigureAwait(false);
+        }
+
         return TypedResults.Ok(
             scope is null || listsFirst
                 ? await TrackEntityAsync(
@@ -72,7 +78,7 @@ internal sealed class MissingTrackEndpoints(
                     target,
                     source,
                     () => listsFirst
-                        ? MonitorNewReleasesJob.EnqueueAsync(jobs, coveId, ct)
+                        ? MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct)
                         : LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct),
                     ct).ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(entityKind, coveId, scope.Value, target, ct)

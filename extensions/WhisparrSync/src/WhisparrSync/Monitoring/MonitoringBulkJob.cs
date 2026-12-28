@@ -3,6 +3,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Providers;
 // The SDK declares a job-progress interface of its own, and Cove's job service hands a job the
 // core's. An unqualified name compiles and means the other one.
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -17,6 +18,8 @@ internal sealed record MonitorBulkBatch(
     WhisparrEntityKind Kind, MonitorBulkVerb Verb, MonitorScope? Scope, int[] EntityIds)
 {
     internal required CovePrincipal? Caller { get; init; }
+
+    internal MonitorScope ScopeOrDefault => Scope ?? MonitorScope.FutureScenes;
 }
 
 internal sealed class MonitoringBulkJob(
@@ -65,7 +68,7 @@ internal sealed class MonitoringBulkJob(
             line += " " + LinkAiming.NothingLinkedSentence(linking.MarksListed) + " " + refused;
         }
 
-        var summary = acting.NotAdded.After(line);
+        var summary = acting.NotAdded.After(line) + NewReleasesSentences();
         if (linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);
@@ -83,6 +86,25 @@ internal sealed class MonitoringBulkJob(
         }
 
         return SummaryCounts.WithWhereTheReasonIs(summary, acting.RefusedByWhisparr, run.Ending);
+    }
+
+    private string NewReleasesSentences()
+    {
+        var performers = new CountedNoun("performer", "performers");
+        var sentences = string.Empty;
+        if (acting.AllScenesNotKept is var lost and > 0)
+        {
+            sentences += $" {performers.Counted(lost)} can now be unmonitored. Select Monitor all scenes to "
+                + $"monitor {(lost == 1 ? "it" : "them")} again.";
+        }
+
+        if (acting is { WithNoScenesAtSource: var empty and > 0, Target.Source: { } source })
+        {
+            sentences += $" {MetadataSourceName.Of(source)} lists no scenes for {performers.Counted(empty)}. "
+                + (empty == 1 ? "Check the ID in Cove." : "Check the IDs in Cove.");
+        }
+
+        return sentences;
     }
 
     // The linking is reported apart from the monitor counts, because a monitor that worked while
@@ -123,8 +145,9 @@ internal sealed class MonitoringBulkJob(
                 (acting.AlreadyInThatState, "already " + done),
                 (run.Skipped, skipped),
                 (refused, SummaryCounts.RefusedByWhisparr),
-                (notListed, $"not monitored (Whisparr did not list all {Their(notListed)} scenes)"),
-                (notRead, $"not monitored (Cove could not read {Their(notRead)} scenes from the metadata source)"),
+                (notListed, $"not set to new releases (Whisparr did not list all {Their(notListed)} scenes)"),
+                (notRead,
+                    $"not set to new releases (Cove could not read {Their(notRead)} scenes from the metadata source)"),
                 (run.Failed - refused - notListed - notRead, SummaryCounts.NotConfirmed));
 
         if (notListed > 0)

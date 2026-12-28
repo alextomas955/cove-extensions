@@ -55,9 +55,10 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
   sceneIsAlreadyInThatState: null,
-  // Only a job ends with these two, and its own line says why.
+  // Only a job ends with these, and its own line says why.
   scenesNotAllListed: null,
   sourceScenesNotRead: null,
+  monitoringChangedSince: null,
 };
 
 /**

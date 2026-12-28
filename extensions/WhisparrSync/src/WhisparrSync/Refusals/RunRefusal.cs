@@ -57,6 +57,8 @@ internal static class RunRefusal
             RefusalKind.SourceScenesNotRead
                 => "Cove could not read the scenes of this performer from the metadata source. Check it in "
                     + "Settings → Data Sources & Data → Metadata Servers.",
+            RefusalKind.MonitoringChangedSince
+                => "The monitoring of this performer was changed after this job was started.",
             RefusalKind.None
                 or RefusalKind.CallerMayNotReachThisEntity
                 or RefusalKind.WhisparrHasNoEntryForScene

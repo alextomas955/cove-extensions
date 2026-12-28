@@ -4711,6 +4711,7 @@
           "instanceDidNotReportTheChange",
           "scenesNotAllListed",
           "sourceScenesNotRead",
+          "monitoringChangedSince",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",

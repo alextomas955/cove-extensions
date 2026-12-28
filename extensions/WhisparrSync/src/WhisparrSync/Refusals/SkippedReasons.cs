@@ -52,6 +52,8 @@ internal sealed class SkippedReasons
             RefusalKind.NoRootFolderInThisLibraryPath => (null, "with no root folder"),
             RefusalKind.ChosenQualityProfileGone => (null, "with no quality profile"),
             RefusalKind.NotConfigured => ("Whisparr is not connected", "without a connection to Whisparr"),
+            RefusalKind.MonitoringChangedSince
+                => ("changed after the job was started", "changed after the job was started"),
             RefusalKind.None
                 or RefusalKind.DidNotReachWhisparr
                 or RefusalKind.InstanceRefused

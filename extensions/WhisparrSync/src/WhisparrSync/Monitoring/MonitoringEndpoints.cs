@@ -20,6 +20,7 @@ internal sealed class MonitoringEndpoints(
     WhisparrTargets targets,
     EntityMonitoring monitoring,
     HeldEntityReader entities,
+    NewReleasesPresses newReleases,
     EntityJobs jobs,
     IExtensionServiceScopeFactory scopes)
 {
@@ -112,9 +113,15 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(before.Refusal.Kind is RefusalKind.None
                 ? before with
                 {
-                    JobId = await MonitorNewReleasesJob.EnqueueAsync(jobs, coveId, ct).ConfigureAwait(false),
+                    JobId = await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct)
+                        .ConfigureAwait(false),
                 }
                 : before);
+        }
+
+        if (entityKind is WhisparrEntityKind.Performer)
+        {
+            await newReleases.ChooseOtherwiseAsync(coveId, ct).ConfigureAwait(false);
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
@@ -154,6 +161,11 @@ internal sealed class MonitoringEndpoints(
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.NotConfigured));
+        }
+
+        if (entityKind is WhisparrEntityKind.Performer)
+        {
+            await newReleases.ChooseOtherwiseAsync(coveId, ct).ConfigureAwait(false);
         }
 
         var unmonitored = await monitoring.UnmonitorAsync(entityKind, coveId, target, ct)
