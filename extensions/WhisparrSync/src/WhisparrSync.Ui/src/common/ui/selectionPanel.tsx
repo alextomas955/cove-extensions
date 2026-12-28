@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
-import { setupStateOf, type SetupState } from "../lib/setupLogic";
+import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupLogic";
 import type { LibraryCardKind } from "../../wire";
 import { selectionPanelName, tooManySelected } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
@@ -44,10 +44,8 @@ export async function stateOverSelection(
 }
 
 interface SelectionOffer<TRow extends ChoiceRow> {
-  /**
-   * @param maxSearched how many scenes one search may hold, or null until the setup has answered
-   */
-  readonly rows: (maxSearched: number | null) => readonly TRow[];
+  /** Given null until the setup has answered. */
+  readonly rows: (setup: ReadySetup | null) => readonly TRow[];
   readonly count: number;
   readonly kind: LibraryCardKind;
   readonly setup: Promise<SetupState>;
@@ -69,10 +67,10 @@ function offered<TRow extends ChoiceRow>(
         notice: { kind: "line", mark: "busy", sentence: setup.sentence },
       };
     case "ready": {
-      const { maxSelected, maxSearched } = setup.limits;
+      const { maxSelected } = setup.limits;
       return count > maxSelected
         ? { rows: [], notice: problem(tooManySelected(kind, maxSelected)) }
-        : { rows: rows(maxSearched), notice: null };
+        : { rows: rows(setup), notice: null };
     }
     default:
       return { rows: [], notice: problem(noticeTextOf(setup.sentence)) };

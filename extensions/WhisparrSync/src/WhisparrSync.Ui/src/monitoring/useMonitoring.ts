@@ -6,13 +6,14 @@ import {
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitor,
+  whisparrSyncGetQualityProfilesQueryKey,
   whisparrSyncLinkFiles,
   whisparrSyncSearchAllMonitored,
+  whisparrSyncSetEntityQualityProfile,
   whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
   type EntityMonitoringView,
   type MonitorEntityRequest,
-  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
@@ -29,6 +30,7 @@ import {
   showsStateAskedFor,
   type MonitorAction,
   type MonitorActionAnswer,
+  type MonitorAsk,
   type MonitorPress,
 } from "./monitorPressLogic";
 
@@ -40,8 +42,13 @@ export interface Monitoring {
   /** Held apart from the view: the read that follows every action answers with no refusal. */
   readonly press: MonitorPress;
   readonly run: Run | null;
-  readonly act: (verb: MonitorActionRoute, scope: MonitorScope | null) => void;
+  readonly act: (ask: MonitorAsk) => void;
   readonly readAgain: () => void;
+}
+
+interface EntityPath {
+  kind: WhisparrEntityKind;
+  coveId: number;
 }
 
 const ROUTE_REQUEST = {
@@ -55,12 +62,21 @@ const ROUTE_REQUEST = {
   },
   "add-my-scenes": (path) => whisparrSyncAddMyScenes({ path, throwOnError: true }),
 } satisfies Record<
-  MonitorActionRoute,
-  (
-    path: { kind: WhisparrEntityKind; coveId: number },
-    body: MonitorEntityRequest,
-  ) => Promise<{ data: MonitorActionAnswer }>
+  Exclude<MonitorActionRoute, "quality-profile">,
+  (path: EntityPath, body: MonitorEntityRequest) => Promise<{ data: MonitorActionAnswer }>
 >;
+
+async function send(path: EntityPath, ask: MonitorAsk): Promise<MonitorActionAnswer> {
+  const { data } =
+    ask.verb === "quality-profile"
+      ? await whisparrSyncSetEntityQualityProfile({
+          path,
+          body: { qualityProfileId: ask.profile.id },
+          throwOnError: true,
+        })
+      : await ROUTE_REQUEST[ask.verb](path, { scope: ask.scope });
+  return data;
+}
 
 const runs = keptRuns<MonitorPress>("monitoring");
 
@@ -84,12 +100,13 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }),
     });
+    // A profile that was chosen can be gone from Whisparr.
+    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
     announceCardsChanged("video", "all");
   }, [queryClient, kind, coveId]);
 
   const mutation = useMutation({
-    mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
-      (await ROUTE_REQUEST[verb]({ kind, coveId }, { scope })).data,
+    mutationFn: (sent: MonitorAction) => send({ kind, coveId }, sent),
     meta: OWN_FEEDBACK,
     // The run ends long after the answer that started it.
     onSuccess: (answer, sent) =>
@@ -112,12 +129,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     view: query.data ?? null,
     press,
     run,
-    act: (verb, scope) =>
-      mutation.mutate({
-        verb,
-        scope,
-        alreadyShown: showsStateAskedFor(query.data ?? null, verb, scope),
-      }),
+    act: (ask) =>
+      mutation.mutate({ ...ask, alreadyShown: showsStateAskedFor(query.data ?? null, ask) }),
     readAgain: () => setupAgain.readAgain(() => void query.refetch()),
   };
 }

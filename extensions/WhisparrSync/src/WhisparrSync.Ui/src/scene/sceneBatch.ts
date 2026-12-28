@@ -56,9 +56,9 @@ export async function sceneBatchSelected(
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));
 
-  return runOverSelection("video", coveIds, (maxSearched) => {
-    if (maxSearched === null || count <= maxSearched) return rows;
-    const reason = searchLimitReason(maxSearched);
+  return runOverSelection("video", coveIds, (setup) => {
+    if (setup === null || count <= setup.limits.maxSearched) return rows;
+    const reason = searchLimitReason(setup.limits.maxSearched);
     return rows.map((row) => (row.isSearch ? { ...row, detail: reason, reason } : row));
   });
 }

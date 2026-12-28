@@ -5090,7 +5090,8 @@
           "items",
           "renaming",
           "maxSelected",
-          "maxSearched"
+          "maxSearched",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -5117,6 +5118,16 @@
           "maxSearched": {
             "type": "integer",
             "format": "int32"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
+              }
+            ]
           }
         }
       },

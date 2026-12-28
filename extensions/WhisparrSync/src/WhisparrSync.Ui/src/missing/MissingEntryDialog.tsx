@@ -24,10 +24,13 @@ type EntryChoiceRow = MissingEntryRow & {
 
 export function MissingEntryDialog({
   kind,
+  source,
   anchor,
   onChoose,
 }: Readonly<{
   kind: WhisparrEntityKind;
+  /** The name of the metadata source. */
+  source: string;
   anchor: HTMLElement;
   /** Null when the user leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
@@ -47,8 +50,8 @@ export function MissingEntryDialog({
       <PortaledConfirm
         label={confirming.row.label}
         message={confirming.message}
-        // Cove cannot take the older scenes off Whisparr's exclusion list.
-        destructive={confirming.row.mode === "monitorNewReleases"}
+        // Cove cannot take a studio's older scenes off Whisparr's exclusion list.
+        destructive={kind === "studio" && confirming.row.mode === "monitorNewReleases"}
         onConfirm={() => onChoose(confirming.row.mode)}
         onCancel={() => setConfirming(null)}
       />
@@ -67,7 +70,7 @@ export function MissingEntryDialog({
           return;
         }
 
-        const message = ENTRY_CONFIRMATION[row.mode]?.(kind) ?? null;
+        const message = ENTRY_CONFIRMATION[row.mode]?.(kind, source) ?? null;
         if (message !== null) {
           setConfirming({ row, message });
           return;

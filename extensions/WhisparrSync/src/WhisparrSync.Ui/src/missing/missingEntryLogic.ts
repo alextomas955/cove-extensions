@@ -4,7 +4,7 @@ import {
   allScenesConfirmation,
   ALL_SCENES_DETAIL,
   CHANGE_DID_NOT_FINISH,
-  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  NEW_RELEASES_DETAIL,
   newReleasesConfirmation,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -31,29 +31,29 @@ const ENTRY_LABEL: Record<MissingEntryMode, string> = {
 
 const ENTRY_DETAIL: Record<MissingEntryMode, (kind: WhisparrEntityKind) => string> = {
   trackOnly: (kind) => addsWithoutMonitoring(`this ${kind}`),
-  monitorNewReleases: () => NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  monitorNewReleases: (kind) => NEW_RELEASES_DETAIL[kind],
   monitorAllScenes: () => ALL_SCENES_DETAIL,
 };
 
 // Every row covers the one entity whose page the tab is on.
 const ONE_ENTITY = 1;
 
-/** Null where the mode asks for none. A mode asks where Cove cannot undo it. */
+/** Null where the mode asks for none. Given the name of the metadata source. */
 export const ENTRY_CONFIRMATION: Record<
   MissingEntryMode,
-  ((kind: WhisparrEntityKind) => string) | null
+  ((kind: WhisparrEntityKind, source: string) => string) | null
 > = {
   trackOnly: null,
-  monitorNewReleases: () => newReleasesConfirmation(ONE_ENTITY),
+  monitorNewReleases: (kind, source) => newReleasesConfirmation(ONE_ENTITY, kind, source),
   monitorAllScenes: (kind) => allScenesConfirmation(ONE_ENTITY, kind),
 };
 
-// The one that monitors nothing first. Whisparr has the choice of new releases only for a studio
-// alone.
-const ENTRY_MODES: Record<WhisparrEntityKind, readonly MissingEntryMode[]> = {
-  studio: ["trackOnly", "monitorNewReleases", "monitorAllScenes"],
-  performer: ["trackOnly", "monitorAllScenes"],
-};
+// The one that monitors nothing first.
+const ENTRY_MODES = [
+  "trackOnly",
+  "monitorNewReleases",
+  "monitorAllScenes",
+] as const satisfies readonly MissingEntryMode[];
 
 export interface MissingEntryRow {
   readonly mode: MissingEntryMode;
@@ -62,7 +62,7 @@ export interface MissingEntryRow {
 }
 
 export function missingEntryRows(kind: WhisparrEntityKind): readonly MissingEntryRow[] {
-  return ENTRY_MODES[kind].map((mode) => ({
+  return ENTRY_MODES.map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
     detail: ENTRY_DETAIL[mode](kind),

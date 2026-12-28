@@ -151,6 +151,8 @@ describe("what is stated beneath the action row", () => {
     sceneIsNotExcluded: null,
     sceneIsAlreadyExcluded: null,
     sceneIsAlreadyInThatState: null,
+    scenesNotAllListed: null,
+    sourceScenesNotRead: null,
   };
 
   // Both names hold a pattern that a replacement string would treat as special.

@@ -12,7 +12,7 @@ import {
 } from "../common/ui/copy";
 import { describeRefusal } from "../common/lib/refusalLogic";
 import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
-import { actionsFor, MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
+import { ALL_ACTIONS, MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 
 export interface MonitorMenuItem {
   readonly id: MonitorActionId;
@@ -87,13 +87,12 @@ function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
     case "monitorNewReleases":
     case "monitorAllScenes":
       return true;
-    case "monitor":
-      return !view.monitored;
     case "unmonitor":
       return view.monitored;
     case "addMyScenes":
     case "linkFiles":
     case "searchAllMonitored":
+    case "qualityProfile":
       return view.present === true;
   }
 }
@@ -121,14 +120,12 @@ export function monitorMenu(
   }
 
   const blocked = setup.sentence ?? (inFlight ? WAITING_FOR_WHISPARR : null);
-  const items = actionsFor(view.kind)
-    .filter((id) => isOffered(id, view))
-    .map((id): MonitorMenuItem => {
-      const { scope } = MONITOR_ACTIONS[id];
-      return view.monitored && scope !== null
-        ? { id, reason: blocked, selected: scope === view.scope }
-        : { id, reason: blocked };
-    });
+  const items = ALL_ACTIONS.filter((id) => isOffered(id, view)).map((id): MonitorMenuItem => {
+    const { scope } = MONITOR_ACTIONS[id];
+    return view.monitored && scope !== null
+      ? { id, reason: blocked, selected: scope === view.scope }
+      : { id, reason: blocked };
+  });
 
   return {
     reason:

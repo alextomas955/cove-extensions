@@ -2,7 +2,16 @@
  * One verb keeps one glyph wherever it is offered. A verb that produces a state takes that state's
  * own mark.
  */
-import { CalendarClock, FileCheck2, Library, Plus, RefreshCw, Search, Undo2 } from "lucide-react";
+import {
+  CalendarClock,
+  FileCheck2,
+  Library,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Undo2,
+} from "lucide-react";
 
 import type { RowIcon } from "./ChoiceOverlay";
 import { StateGlyph } from "./StateGlyph";
@@ -19,7 +28,8 @@ export type WhisparrVerb =
   | "refresh"
   | "linkFiles"
   | "monitorNewReleases"
-  | "monitorBackCatalogue";
+  | "monitorBackCatalogue"
+  | "qualityProfile";
 
 // Every surface states the verb's own name with it.
 function decorative(Icon: typeof Plus): RowIcon {
@@ -47,4 +57,5 @@ export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   linkFiles: decorative(FileCheck2),
   monitorNewReleases: decorative(CalendarClock),
   monitorBackCatalogue: decorative(Library),
+  qualityProfile: decorative(SlidersHorizontal),
 };

@@ -91,7 +91,8 @@ export function profileFor(
   view: QualityProfilesView | null,
 ): QualityProfileChoice | null {
   if (value === DEFAULT_VALUE) return stored?.id === view?.defaultQualityProfileId ? stored : null;
-  return view?.qualityProfiles?.find(({ id }) => String(id) === value) ?? null;
+  const offered = view?.qualityProfiles?.find(({ id }) => String(id) === value);
+  return offered === undefined ? null : { id: offered.id, name: offered.name };
 }
 
 function only(label: string, note: string | null): QualityProfileField {

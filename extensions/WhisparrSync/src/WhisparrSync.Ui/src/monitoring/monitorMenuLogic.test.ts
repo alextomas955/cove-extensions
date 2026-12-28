@@ -46,19 +46,21 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
   return items.flatMap((item) => (item.selected ? [MONITOR_ACTIONS[item.id].label] : []));
 }
 
-const HELD_ROWS = ["addMyScenes", "linkFiles", "searchAllMonitored"];
+const SCOPES = ["monitorNewReleases", "monitorAllScenes"];
+
+const HELD_ROWS = ["addMyScenes", "linkFiles", "searchAllMonitored", "qualityProfile"];
 
 describe("the rows the menu offers", () => {
   // Whisparr can have an entity it does not monitor, and its answer can leave out whether it does.
   it.each([
-    ["studio", false, false, ["monitorNewReleases", "monitorAllScenes"]],
-    ["studio", null, false, ["monitorNewReleases", "monitorAllScenes"]],
-    ["studio", true, false, ["monitorNewReleases", "monitorAllScenes", ...HELD_ROWS]],
-    ["studio", true, true, ["monitorNewReleases", "monitorAllScenes", "unmonitor", ...HELD_ROWS]],
-    ["performer", false, false, ["monitor"]],
-    ["performer", null, false, ["monitor"]],
-    ["performer", true, false, ["monitor", ...HELD_ROWS]],
-    ["performer", true, true, ["unmonitor", ...HELD_ROWS]],
+    ["studio", false, false, SCOPES],
+    ["studio", null, false, SCOPES],
+    ["studio", true, false, [...SCOPES, ...HELD_ROWS]],
+    ["studio", true, true, [...SCOPES, "unmonitor", ...HELD_ROWS]],
+    ["performer", false, false, SCOPES],
+    ["performer", null, false, SCOPES],
+    ["performer", true, false, [...SCOPES, ...HELD_ROWS]],
+    ["performer", true, true, [...SCOPES, "unmonitor", ...HELD_ROWS]],
   ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, ids) =>
     expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids),
   );
@@ -79,16 +81,24 @@ describe("the rows the menu offers", () => {
         ],
         ["Link my files", "Tells Whisparr which of its scenes you have. Nothing is downloaded."],
         ["Search all monitored", "Whisparr searches now and downloads what it finds."],
+        ["Quality profile", "For scenes Whisparr adds from now on."],
       ],
       true,
     ],
-    ["performer", [["Monitor", "New and older scenes can download."]], false],
+    [
+      "performer",
+      [
+        ["Monitor new releases", "New scenes can download. This does not monitor older scenes."],
+        ["Monitor all scenes", "New and older scenes can download."],
+      ],
+      false,
+    ],
   ] as const)("name what each does on a %s", (kind, rows, monitored) => {
     const { items } = menuFor({ kind, monitored });
 
-    expect(items.map(({ id }) => [MONITOR_ACTIONS[id].label, MONITOR_ACTIONS[id].detail])).toEqual(
-      rows,
-    );
+    expect(
+      items.map(({ id }) => [MONITOR_ACTIONS[id].label, MONITOR_ACTIONS[id].detail(kind)]),
+    ).toEqual(rows);
     expect(items.map((item) => item.reason)).toEqual(items.map(() => null));
   });
 });
@@ -104,13 +114,16 @@ describe("the scope pair", () => {
     }
   });
 
-  it("marks the scope the read reported once the entity is monitored", () => {
-    const marked = (scope: MonitorScope) =>
-      selectedScopes(menuFor({ kind: "studio", monitored: true, scope }).items);
+  it.each(["studio", "performer"] as const)(
+    "marks the scope the read of a monitored %s reported",
+    (kind) => {
+      const marked = (scope: MonitorScope) =>
+        selectedScopes(menuFor({ kind, monitored: true, scope }).items);
 
-    expect(marked("allScenes")).toEqual([SCOPE_ALL_SCENES]);
-    expect(marked("futureScenes")).toEqual([SCOPE_FUTURE_SCENES]);
-  });
+      expect(marked("allScenes")).toEqual([SCOPE_ALL_SCENES]);
+      expect(marked("futureScenes")).toEqual([SCOPE_FUTURE_SCENES]);
+    },
+  );
 
   it("marks no scope at all on a monitored entity whose read reported none", () => {
     const menu = menuFor({ kind: "studio", monitored: true, scope: null });
@@ -122,7 +135,7 @@ describe("the scope pair", () => {
 // Whether a new read can answer differently. The kinds left out are about a scene, and no read of a
 // studio or performer answers them.
 const REFUSED_READS: Record<
-  Exclude<RefusalKind, "none" | `scene${string}` | `whisparr${string}`>,
+  Exclude<RefusalKind, "none" | `scene${string}` | `sourceScene${string}` | `whisparr${string}`>,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],
@@ -295,7 +308,7 @@ describe("the verbs this build carries out", () => {
     for (const kind of ["studio", "performer"] as const) {
       for (const monitored of [false, true]) {
         for (const item of menuFor({ kind, present: true, monitored }).items) {
-          verbs.add(routeFor(item.id, monitored));
+          verbs.add(routeFor(item.id, kind, monitored));
         }
       }
     }
@@ -306,17 +319,19 @@ describe("the verbs this build carries out", () => {
     expect(offeredVerbs()).toEqual(mountedVerbs()));
 
   it.each([
-    ["monitorNewReleases", true, "scope"],
-    ["monitorNewReleases", false, "monitor"],
-    ["monitorAllScenes", true, "scope"],
-    ["monitorAllScenes", false, "monitor"],
-    ["monitor", false, "monitor"],
-    ["unmonitor", true, "unmonitor"],
-    ["addMyScenes", true, "add-my-scenes"],
-    ["linkFiles", true, "link-files"],
-    ["searchAllMonitored", true, "search-all-monitored"],
-  ] as const)("carries %s of an entity monitored: %s out at %s", (id, monitored, route) =>
-    expect(routeFor(id, monitored)).toBe(route),
+    ["monitorNewReleases", "studio", true, "scope"],
+    ["monitorNewReleases", "studio", false, "monitor"],
+    ["monitorNewReleases", "performer", true, "monitor"],
+    ["monitorAllScenes", "studio", true, "scope"],
+    ["monitorAllScenes", "studio", false, "monitor"],
+    ["monitorAllScenes", "performer", true, "monitor"],
+    ["unmonitor", "studio", true, "unmonitor"],
+    ["addMyScenes", "studio", true, "add-my-scenes"],
+    ["linkFiles", "studio", true, "link-files"],
+    ["searchAllMonitored", "studio", true, "search-all-monitored"],
+    ["qualityProfile", "studio", true, "quality-profile"],
+  ] as const)("carries %s of a %s monitored: %s out at %s", (id, kind, monitored, route) =>
+    expect(routeFor(id, kind, monitored)).toBe(route),
   );
 });
 
@@ -325,14 +340,18 @@ const ALL_SCENES_FOR_ONE =
 
 const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
 
+const NEW_RELEASES_FOR_ONE_PERFORMER =
+  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download.";
+
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";
 
 describe("the rows that are confirmed before they are sent", () =>
   it.each([
     ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE, true],
+    ["monitorNewReleases", "performer", NEW_RELEASES_FOR_ONE_PERFORMER, false],
     ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
-    ["monitor", "performer", ALL_SCENES_FOR_ONE, false],
+    ["monitorAllScenes", "performer", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
     ["unmonitor", "studio", null, false],
     ["addMyScenes", "studio", null, false],
     ["linkFiles", "studio", null, false],
@@ -345,6 +364,6 @@ describe("the rows that are confirmed before they are sent", () =>
   ] as const)("%s of a %s", (id, kind, confirmation, cannotBeUndone) => {
     const action = MONITOR_ACTIONS[id];
 
-    expect(action.confirmation?.(1, kind) ?? null).toBe(confirmation);
-    expect(action.cannotBeUndone).toBe(cannotBeUndone);
+    expect(action.confirmation?.(1, kind, "StashDB") ?? null).toBe(confirmation);
+    expect(action.cannotBeUndoneFor === kind).toBe(cannotBeUndone);
   }));

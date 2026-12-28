@@ -10,23 +10,25 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
     view({
       qualityName: "WEBDL-1080p",
       qualityProfileName: "Any but the very worst thing an indexer ever listed",
-      cutoffName: "WEBDL-1080p",
+      cutoffName: "WEB 1080p, or any group with a name as long as this one",
     }),
   );
 
   expect(labels()).toEqual([
     sceneCopy.SCENE_FACT_QUALITY,
-    sceneCopy.SCENE_FACT_PROFILE,
+    "Quality profile",
     sceneCopy.SCENE_FACT_UPGRADES,
   ]);
   expect(values()).toEqual([
     "WEBDL-1080p",
     "Any but the very worst thing an indexer ever listed",
-    "WEBDL-1080p",
+    "WEB 1080p, or any group with a name as long as this one",
   ]);
 
-  const wide = screen.getAllByRole("definition")[1];
-  expect(wide.getAttribute("title")).toBe("Any but the very worst thing an indexer ever listed");
+  const wide = screen.getAllByRole("definition")[2];
+  expect(wide.getAttribute("title")).toBe(
+    "WEB 1080p, or any group with a name as long as this one",
+  );
 });
 
 test("a scene Whisparr is downloading draws the stage and how far it is", async () => {

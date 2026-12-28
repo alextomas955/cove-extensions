@@ -1,6 +1,6 @@
 import type { SceneBatchVerb } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { VERB_LABEL, counted, groupThousands } from "../common/ui/copy.ts";
+import { VERB_LABEL, counted, groupThousands, QUALITY_PROFILE } from "../common/ui/copy.ts";
 
 export const SCENE_BATCH_DETAIL: Record<SceneBatchVerb, string> = {
   add: "Nothing is monitored or downloaded.",
@@ -27,9 +27,22 @@ export const SCENE_ADD_DOWNLOADS_NOTHING = "Adding a scene downloads nothing.";
 
 export const SCENE_FACT_QUALITY = "File quality";
 
-export const SCENE_FACT_PROFILE = "Quality profile";
-
 export const SCENE_FACT_UPGRADES = "Upgrades until";
+
+export const SCENE_PROFILE_CHANGE = "Change the quality profile";
+
+export function sceneProfileControl(name: string): string {
+  return `${QUALITY_PROFILE}: ${name}. Change`;
+}
+
+export const SCENE_PROFILE_USE =
+  "Whisparr uses it for the next release it finds. It does not search now.";
+
+export function sceneProfileExplanation(hasFile: boolean): string {
+  return hasFile
+    ? "Whisparr uses it for the next release it finds, also to replace the file it has. It does not search now."
+    : SCENE_PROFILE_USE;
+}
 
 export const SCENE_PROFILE_NOT_READ = "Cove could not read the quality profile from Whisparr.";
 

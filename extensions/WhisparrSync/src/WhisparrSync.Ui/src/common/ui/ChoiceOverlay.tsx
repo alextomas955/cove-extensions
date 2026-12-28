@@ -25,7 +25,8 @@ export type RowIcon = (props: Readonly<{ className: string }>) => ReactNode;
 export interface ChoiceRow {
   readonly key: string;
   readonly label: string;
-  readonly icon: RowIcon;
+  /** Left out where only the radio marks tell the rows apart. */
+  readonly icon?: RowIcon;
   /** What the row does that its name does not say. Read as the row's description. */
   readonly detail: string | null;
   /** Why the row cannot be chosen, or null where it can. */
@@ -104,7 +105,7 @@ function Row<TRow extends ChoiceRow>({
       className={reason === null ? rowClass : `${rowClass} opacity-60`}
     >
       {radio}
-      <row.icon className={GLYPH_CLASS} />
+      {row.icon !== undefined && <row.icon className={GLYPH_CLASS} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{row.label}</span>
         {detail !== null && (

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 
 import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
-import { monitoringView, refusal } from "../common/lib/testAnswers";
+import { monitoringView, qualityProfiles, refusal } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddMyScenesEnqueued } from "../wire";
@@ -17,12 +17,14 @@ interface EntityAnswers {
   read: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
   change: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
   job: Answer<RouteAnswer<"POST", "entity/studio/1/add-my-scenes">>;
+  profiles: Answer<RouteAnswer<"GET", "adding/quality-profiles">>;
 }
 
 export const answers: EntityAnswers = {
   read: () => monitoringView(),
   change: () => monitoringView(),
   job: () => STARTED,
+  profiles: () => qualityProfiles(),
 };
 
 const ENTITIES_MOUNTED = [
@@ -47,6 +49,8 @@ export function answerEntityRoutes(): void {
   answers.read = () => monitoringView();
   answers.change = () => monitoringView({ monitored: true, scope: "allScenes" });
   answers.job = () => STARTED;
+  answers.profiles = () => qualityProfiles();
+  onRoute("GET", "adding/quality-profiles", () => answers.profiles());
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => answers.read());
     for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => answers.change());
@@ -68,7 +72,6 @@ export function control(): HTMLButtonElement {
   });
 }
 
-export const MONITOR = "Monitor";
 export const UNMONITOR = "Unmonitor";
 
 export const REFUSED =

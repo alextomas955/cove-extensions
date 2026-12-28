@@ -1,5 +1,6 @@
 import type {
   MetadataSource,
+  QualityProfileChoice,
   SceneActionResult,
   SceneBatchVerb,
   SceneDetailView,
@@ -17,12 +18,15 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
+import { qualityProfileOutcome } from "../common/lib/qualityProfileOutcome";
 import { describeRefusal } from "../common/lib/refusalLogic";
 import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
-import { SCENE_LINK_MY_FILE, SCENE_LINKING } from "./sceneCopy";
+import { SCENE_LINK_MY_FILE, SCENE_LINKING, SCENE_PROFILE_USE } from "./sceneCopy";
 
-export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
+export type SceneAsk = SceneBatchVerb | { readonly profile: QualityProfileChoice };
+
+export type ScenePress = Press<SceneAsk, SceneActionResult>;
 
 export type LinkFilePress = Press<void, SceneLinkEnqueued>;
 
@@ -36,16 +40,21 @@ const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> =
   removeExclusion: ["notAdded", "unmonitored", "monitored"],
 };
 
+type ReadAgain = Pick<SceneDetailView, "state" | "source" | "qualityProfileId">;
+
+function showsWhatWasAsked(ask: SceneAsk, { state, qualityProfileId }: ReadAgain): boolean {
+  return typeof ask === "string"
+    ? STATES_ASKED_FOR[ask].includes(state)
+    : qualityProfileId === ask.profile.id;
+}
+
 const NOT_FINISHED: Outcome = { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" };
 
 /**
  * @param view the scene as it was read again after the press
  * @returns null where the tab already shows what the press did
  */
-export function actionLine(
-  press: ScenePress,
-  { state, source }: Pick<SceneDetailView, "state" | "source">,
-): Outcome | null {
+export function actionLine(press: ScenePress, view: ReadAgain): Outcome | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
@@ -53,32 +62,29 @@ export function actionLine(
     case "refused":
       return null;
     case "unanswered":
-      return STATES_ASKED_FOR[press.sent].includes(state) ? null : NOT_FINISHED;
+      return showsWhatWasAsked(press.sent, view) ? null : NOT_FINISHED;
     case "answered":
-      return answeredLine(press.sent, press.answer, state, source);
+      return answeredLine(press.sent, press.answer, view);
   }
 }
 
-function answeredLine(
-  verb: SceneBatchVerb,
-  answer: SceneActionResult,
-  state: WhisparrEntityState,
-  source: MetadataSource | null,
-): Outcome | null {
-  if (answer.refusal.kind === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
-    return null;
+function answeredLine(ask: SceneAsk, answer: SceneActionResult, view: ReadAgain): Outcome | null {
+  if (answer.refusal.kind === "didNotReachWhisparr" && showsWhatWasAsked(ask, view)) return null;
+  const about = { kind: "scene", source: view.source } as const;
+  if (typeof ask !== "string") {
+    return qualityProfileOutcome(ask.profile, answer.refusal, about, SCENE_PROFILE_USE);
   }
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
   // say that nothing was changed.
   const refused =
-    verb === "exclude" && answer.refusal.kind === "instanceRefused"
+    ask === "exclude" && answer.refusal.kind === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
-      : describeRefusal(answer.refusal, { kind: "scene", source }, "action");
+      : describeRefusal(answer.refusal, about, "action");
   if (refused !== null) return { sentence: refused, mark: "problem" };
   if (answer.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" };
   }
-  return verb === "search" && answer.refusal.kind === "none"
+  return ask === "search" && answer.refusal.kind === "none"
     ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" }
     : null;
 }

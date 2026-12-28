@@ -31,7 +31,6 @@ import {
   answerEntityRoutes,
   studio,
   control,
-  MONITOR,
   UNMONITOR,
   answered,
   notices,
@@ -295,9 +294,7 @@ test.each(PAGES)(
     const client = createSetupQueryClient();
     const { rerender } = render(withQueryClient(page(1), client));
     await openMenu(user);
-    await user.click(
-      screen.getByRole("menuitem", { name: kind === "studio" ? SCOPE_ALL_SCENES : MONITOR }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
     expect(screen.getByRole("dialog")).toBeTruthy();
 
     rerender(withQueryClient(page(42), client));

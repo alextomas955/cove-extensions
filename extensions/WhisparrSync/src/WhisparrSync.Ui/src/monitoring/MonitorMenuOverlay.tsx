@@ -11,8 +11,9 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { noticeTextOf } from "../common/ui/Notice";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import type { WhisparrEntityKind } from "../wire";
 import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
-import { MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
+import { entityProfileDetail, MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
 import {
   menuState,
   type MenuReason,
@@ -24,22 +25,26 @@ import type { useMonitoring } from "./useMonitoring";
 export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
   monitorNewReleases: VERB_GLYPH.monitorNewReleases,
   monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
-  monitor: VERB_GLYPH.monitor,
   unmonitor: VERB_GLYPH.unmonitor,
   addMyScenes: VERB_GLYPH.add,
   linkFiles: VERB_GLYPH.linkFiles,
   searchAllMonitored: VERB_GLYPH.search,
+  qualityProfile: VERB_GLYPH.qualityProfile,
 };
 
 type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
-function choiceOf(item: MonitorMenuItem): MenuChoice {
+function choiceOf(
+  item: MonitorMenuItem,
+  kind: WhisparrEntityKind,
+  profileName: string | null,
+): MenuChoice {
   const { label, detail } = MONITOR_ACTIONS[item.id];
   return {
     key: item.id,
     label,
     icon: MONITOR_ITEM_ICON[item.id],
-    detail,
+    detail: item.id === "qualityProfile" ? entityProfileDetail(profileName) : detail(kind),
     reason: item.reason,
     checked: item.selected,
     startsGroup: item.id === "addMyScenes",
@@ -64,7 +69,9 @@ function menuNotice(reason: MenuReason | null, outcome: Outcome | null): ChoiceN
 
 export function MonitorMenuOverlay({
   name,
+  kind,
   menu,
+  profileName,
   monitoring: { view, read, readRefused, readAgain },
   readFailed,
   outcome,
@@ -73,7 +80,10 @@ export function MonitorMenuOverlay({
   onChoose,
 }: Readonly<{
   name: string;
+  kind: WhisparrEntityKind;
   menu: MonitorMenu;
+  /** The quality profile the entity has in Whisparr, or null where Cove did not read its name. */
+  profileName: string | null;
   monitoring: ReturnType<typeof useMonitoring>;
   /** The read failed with no answer before it. */
   readFailed: boolean;
@@ -83,14 +93,14 @@ export function MonitorMenuOverlay({
   /** Null for a press on what is no row, which closes the menu. */
   onChoose: (item: MonitorMenuItem | null) => void;
 }>) {
-  // The rows show a studio's scope, and an account that cannot change Whisparr is offered none.
+  // The rows show the scope, and an account that cannot change Whisparr is offered none.
   const scopeOnly = !canChange && view?.monitored === true ? view.scope : null;
 
   return (
     <ChoiceOverlay<MenuChoice>
       name={name}
       state={readRefused ? null : menuState(view, readFailed)}
-      rows={menu.items.map(choiceOf)}
+      rows={menu.items.map((item) => choiceOf(item, kind, profileName))}
       whisparrUrl={view?.whisparrUrl}
       notice={menuNotice(menu.reason, outcome)}
       tryAgain={

@@ -7,7 +7,7 @@ import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 import { announceWhenRunEnds } from "../lib/cardsChanged";
 import { failedPressOf } from "../lib/pressLogic";
 import { problemIn, runOf, startFailure, unshownResult } from "../lib/run";
-import { setupStateOf, type SetupState } from "../lib/setupLogic";
+import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupLogic";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf } from "./Notice";
@@ -45,11 +45,11 @@ export interface SelectionRow extends ChoiceRow {
   readonly start: () => Promise<{ readonly data: { readonly jobId: string } }>;
 }
 
-/** @param rows given how many scenes one search may hold, or null until the setup answered */
+/** @param rows given null until the setup has answered */
 export async function runOverSelection(
   kind: LibraryCardKind,
   coveIds: readonly number[],
-  rows: (maxSearched: number | null) => readonly SelectionRow[],
+  rows: (setup: ReadySetup | null) => readonly SelectionRow[],
 ): Promise<HandlerResult> {
   const count = coveIds.length;
   const coveLinks = readCoveLinks();

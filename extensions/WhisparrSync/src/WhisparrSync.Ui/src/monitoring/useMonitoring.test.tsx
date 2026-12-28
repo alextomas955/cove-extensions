@@ -12,7 +12,7 @@ import {
   monitoringView,
 } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
-import { RUN_IS_RUNNING, SCOPE_ALL_SCENES } from "../common/ui/copy";
+import { RUN_IS_RUNNING, SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES } from "../common/ui/copy";
 import {
   ACTION_LINK_MY_FILES,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
@@ -291,4 +291,42 @@ test("a page opened again shows the job it left, and then its result until the p
   open();
   await answered();
   expect(notices()).toEqual([]);
+});
+
+test("a performer reads as unmonitored until the job that lists its older scenes ends", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ kind: "performer" });
+  answers.change = () => monitoringView({ kind: "performer", jobId: "job-of-new-releases" });
+  onRoute("GET", "job-status/job-of-new-releases", jobStatus("running"));
+  render(
+    withQueryClient(<WhisparrPerformerActions performer={{ id: 1 }} />, createSetupQueryClient()),
+  );
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
+  await confirm(SCOPE_FUTURE_SCENES, user);
+
+  expect(callsTo("POST", "entity/performer/1/monitor").map((sent) => sent.body)).toEqual([
+    { scope: "futureScenes" },
+  ]);
+  await waitFor(() =>
+    expect(notices()).toEqual([
+      "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.",
+    ]),
+  );
+  await answered();
+  expect(control().getAttribute("aria-label")).toBe(WHISPARR_IN_WHISPARR_NOT_MONITORED);
+
+  answers.read = () =>
+    monitoringView({ kind: "performer", monitored: true, scope: "futureScenes" });
+  onRoute(
+    "GET",
+    "job-status/job-of-new-releases",
+    jobStatus("completed", { summary: "Monitored: new releases." }),
+  );
+
+  await waitFor(() => expect(notices()).toEqual(["Monitored: new releases."]), RUN_BUDGET);
+  await waitFor(() =>
+    expect(control().getAttribute("aria-label")).toBe("Whisparr: Monitored, new releases"),
+  );
 });

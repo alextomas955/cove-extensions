@@ -6,7 +6,7 @@ import type { SceneDetailView } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
-import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   OPEN_IN_WHISPARR,
@@ -45,13 +45,16 @@ export function ReadScene({
   const checkingSetup = setup.kind === "checking";
   const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
 
-  const verbLine = scene.verbIsLatest ? actionLine(scene.press, view) : null;
-  const line = scene.verbIsLatest
-    ? verbLine
+  const line = scene.pressIsLatest
+    ? actionLine(scene.press, view)
     : fileLinkLine(scene.linkPress, scene.linkRun, view.source);
+  const searching =
+    scene.pressIsLatest &&
+    scene.press.kind === "answered" &&
+    scene.press.answer.searchIsWithWhisparr;
 
   // Not drawn for controls that cannot be pressed.
-  const captions = setup.kind === "ready" ? captionsFor(offered, verbLine) : [];
+  const captions = setup.kind === "ready" ? captionsFor(offered, searching) : [];
 
   return (
     <>
@@ -75,7 +78,16 @@ export function ReadScene({
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
       {view.download !== null && <Download download={view.download} />}
-      {isHeld(view.state) && <SceneFacts view={view} />}
+      {isHeld(view.state) && (
+        <SceneFacts
+          view={view}
+          profileChange={
+            canChange && setup.kind === "ready"
+              ? { reason: blocked, onChoose: (profile) => scene.act({ profile }) }
+              : null
+          }
+        />
+      )}
       {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
           <div className="flex gap-2">
@@ -152,9 +164,11 @@ function SceneFooter({
   );
 }
 
-function captionsFor(offered: SceneControls, verbLine: Outcome | null): string[] {
-  const download = verbLine === null || verbLine.mark === "problem" ? offered.caption : null;
-  return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
+// Search can download the scene, which the line of a search that runs says already.
+function captionsFor(offered: SceneControls, searching: boolean): string[] {
+  return [searching ? null : offered.caption, offered.excludeCaption].filter(
+    (sentence) => sentence !== null,
+  );
 }
 
 function partNotRead(view: SceneDetailView): string | null {

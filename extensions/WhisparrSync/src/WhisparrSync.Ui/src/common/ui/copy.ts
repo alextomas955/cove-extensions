@@ -66,8 +66,11 @@ export const RUN_RESULT_NOT_READ =
 
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
-export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
-  "New scenes can download. Older scenes go on Whisparr's exclusion list.";
+/** Only a studio's older scenes are excluded. */
+export const NEW_RELEASES_DETAIL: Record<WhisparrEntityKind, string> = {
+  studio: "New scenes can download. Older scenes go on Whisparr's exclusion list.",
+  performer: "New scenes can download. This does not monitor older scenes.",
+};
 
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
@@ -119,6 +122,11 @@ export const SOURCE_NAME: Record<MetadataSource, string> = {
   stashDb: "StashDB",
   thePornDb: "ThePornDB",
 };
+
+/** @param source null where the answer named none */
+export function sourceName(source: MetadataSource | null): string {
+  return source === null ? "the metadata source" : SOURCE_NAME[source];
+}
 
 // Cove keeps the IDs of a scene on its video.
 const holderOf = (noun: EntityNoun) => (noun === "scene" ? "video" : noun);
@@ -274,21 +282,47 @@ function addsTheMissingOnes(count: number, kind: WhisparrEntityKind): string[] {
   return count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`];
 }
 
-/** Only a studio has a narrower scope to go back to. */
 export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
     ...addsTheMissingOnes(count, kind),
     "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
-    ...(kind === "studio" ? [`${SCOPE_FUTURE_SCENES} does not stop the older ones.`] : []),
+    `${SCOPE_FUTURE_SCENES} does not stop the older ones.`,
   ].join(" ");
 }
 
-export function newReleasesConfirmation(count: number): string {
+/** @param source the name of the metadata source */
+export function newReleasesConfirmation(
+  count: number,
+  kind: WhisparrEntityKind,
+  source: string,
+): string {
   return [
-    ...addsTheMissingOnes(count, "studio"),
-    `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`,
+    ...addsTheMissingOnes(count, kind),
+    kind === "studio"
+      ? `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`
+      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download.`,
   ].join(" ");
 }
+
+export const QUALITY_PROFILE = "Quality profile";
+
+export const QUALITY_PROFILES_NOT_READ = "Cove could not read the quality profiles from Whisparr.";
+
+/** @param cutoff null where the profile allows no upgrades */
+export function profileUpgrades(cutoff: string | null): string {
+  return cutoff === null ? "No upgrades" : `Upgrades until ${cutoff}`;
+}
+
+/** @param use what Whisparr uses the profile for */
+export function profileChanged(name: string, use: string): string {
+  return `${QUALITY_PROFILE}: ${name}. ${use}`;
+}
+
+export function profileGone(name: string): string {
+  return `Nothing was changed. ${name} is no longer in Whisparr. Choose another quality profile.`;
+}
+
+export const PROFILE_REFUSED = `Nothing was changed. ${WHISPARR_REFUSED_THE_READ}`;
 
 export const READ_IS_STALE = "Cove could not read this again. These are the last values it read.";
 

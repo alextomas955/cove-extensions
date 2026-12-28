@@ -54,7 +54,7 @@ internal sealed class SetupCheck(
         if (connection is not null || resolution.Binding is not { } connected)
         {
             items.AddRange(AfterTheConnection.Select(NotRun));
-            return await ReadingAsync(items, null, null).ConfigureAwait(false);
+            return await ReadingAsync(items, null, null, null).ConfigureAwait(false);
         }
 
         var instance = targets.ClientFor(connected);
@@ -126,10 +126,13 @@ internal sealed class SetupCheck(
                 SetupFailureReason.MonitorNewItemsOff,
                 SetupFailureReason.MonitorNewItemsUnreadable)));
 
-        return await ReadingAsync(items, naming, mediaManagement).ConfigureAwait(false);
+        return await ReadingAsync(items, source, naming, mediaManagement).ConfigureAwait(false);
 
         async Task<SetupReading> ReadingAsync(
-            IReadOnlyList<SetupCheckItem> read, RenamingFlags? naming, MediaManagementSettings? mediaManagement)
+            IReadOnlyList<SetupCheckItem> read,
+            MetadataSource? metadataSource,
+            RenamingFlags? naming,
+            MediaManagementSettings? mediaManagement)
         {
             var stored = await options.LoadAsync(ct).ConfigureAwait(false);
             return new SetupReading(
@@ -144,7 +147,8 @@ internal sealed class SetupCheck(
                         naming,
                         mediaManagement is { RenamesFolders: true }),
                     SelectionInput.MaxEntityIdsPerRequest,
-                    SelectionInput.MaxSceneSearchIdsPerRequest));
+                    SelectionInput.MaxSceneSearchIdsPerRequest,
+                    metadataSource));
         }
     }
 

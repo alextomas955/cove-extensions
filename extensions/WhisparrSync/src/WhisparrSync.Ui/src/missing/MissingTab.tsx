@@ -8,12 +8,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_CONFIGURE_PERMISSION } from "../common/ui/copy";
+import { CHANGE_NEEDS_CONFIGURE_PERMISSION, sourceName } from "../common/ui/copy";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
-import { showUnmatchedVideos, THE_METADATA_SOURCE, unmatchedVideosLine } from "./missingCopy";
+import { showUnmatchedVideos, unmatchedVideosLine } from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { addFailure } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
@@ -68,7 +68,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const { page } = list;
   const names = {
-    provider: page?.providerName ?? THE_METADATA_SOURCE,
+    provider: page?.providerName ?? sourceName(null),
     kind,
     entity: `this ${kind}`,
   };
@@ -214,6 +214,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         {choosingAt !== null && (
           <MissingEntryDialog
             kind={kind}
+            source={names.provider}
             anchor={choosingAt}
             onChoose={(mode) => {
               setChoosingAt(null);

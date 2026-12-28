@@ -33,7 +33,6 @@ function posts(): HostCall[] {
   return callsTo("POST", BULK);
 }
 
-const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 
 function labels(): string[] {
@@ -211,11 +210,19 @@ test.each([
   },
   {
     entityType: "performers",
-    row: MONITOR,
-    sent: { verb: "monitor", scope: null },
-    title: "Monitor 2 performers",
+    row: SCOPE_FUTURE_SCENES,
+    sent: { verb: "monitor", scope: "futureScenes" },
+    title: "Monitor new releases of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
+      "Whisparr adds the performers it does not have. Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download.",
+  },
+  {
+    entityType: "performers",
+    row: SCOPE_ALL_SCENES,
+    sent: { verb: "monitor", scope: "allScenes" },
+    title: "Monitor all scenes of 2 performers",
+    states:
+      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
   },
   {
     entityType: "studios",
