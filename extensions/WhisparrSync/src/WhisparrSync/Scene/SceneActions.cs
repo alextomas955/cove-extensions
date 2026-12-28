@@ -118,98 +118,43 @@ internal sealed class SceneActions(
             return Refused(RefusalKind.SceneIsAlreadyInThatState);
         }
 
-        return await SetHeldMonitoredAsync(
-            ground.Row.InstanceId, monitored, ground.Resolved.Target, ct).ConfigureAwait(false);
+        return Refused(await ground.Resolved
+            .SetMonitoredAsync(ground.Row.InstanceId, monitored, ct).ConfigureAwait(false));
     }
 
-    private static async Task<SceneActionResult> SetHeldMonitoredAsync(
-        int? instanceId, bool monitored, WhisparrTarget target, CancellationToken ct)
-    {
-        if (instanceId is not { } sceneId)
-        {
-            return Refused(RefusalKind.InstanceRefused);
-        }
-
-        return Classified(target.Counted(
-            await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false)));
-    }
-
-    // Whisparr downloads a monitored scene even while it is on the exclusion list, so the scene is
-    // unmonitored as well. An entry that a date gate made does not keep the scene from being added,
-    // so it is turned into the user's own.
     private async Task<SceneActionResult> ExcludeAsync(
         int coveId,
         WhisparrTarget? connected,
         IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
         CancellationToken ct)
     {
-        var (ground, refusal) = await scenes.GroundExclusionAsync(
-            coveId, connected, ct).ConfigureAwait(false);
-        if (ground is null)
+        var (resolved, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        if (resolved is null)
         {
             return Refused(refusal);
         }
 
-        var target = ground.Resolved.Target;
-        var remoteId = ground.Resolved.RemoteId;
-        if ((selection ?? await SceneReader.ReadHeldAsync([remoteId], target, ct).ConfigureAwait(false))
+        if ((selection
+                ?? await SceneReader.ReadHeldAsync([resolved.RemoteId], resolved.Target, ct).ConfigureAwait(false))
             is not { } held)
         {
             return Refused(RefusalKind.DidNotReachWhisparr);
         }
 
-        var excludedByAPerson = ground.Held.ByAPerson;
-
-        // Unmonitored first: a failure after it leaves a scene that downloads nothing by itself and
-        // still offers Exclude, where an excluded scene offers no way to unmonitor it.
-        if (held.TryGetValue(remoteId, out var card) && card.Monitored is not false)
-        {
-            var unmonitored = await SetHeldMonitoredAsync(
-                card.InstanceId, monitored: false, target, ct).ConfigureAwait(false);
-            if (excludedByAPerson || unmonitored.Refusal.Kind is not RefusalKind.None)
-            {
-                return unmonitored;
-            }
-        }
-        else if (excludedByAPerson)
-        {
-            return Refused(RefusalKind.SceneIsAlreadyExcluded);
-        }
-
         var title = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false);
-
-        var excluded = target.Counted(
-            await (ground.Held.ExclusionId is { } exclusionId
-                ? target.Instance.TakeOverSceneExclusionAsync(exclusionId, remoteId, title, ct)
-                : target.Instance.AddSceneExclusionAsync(remoteId, title, ct)).ConfigureAwait(false));
-
-        return Classified(excluded);
+        return Refused(await resolved
+            .ExcludeAsync(held.GetValueOrDefault(resolved.RemoteId), title, ct).ConfigureAwait(false));
     }
 
-    // The exclusion is addressed by its row's own identifier, so the list is read first.
     private async Task<SceneActionResult> RemoveExclusionAsync(
         int coveId,
         WhisparrTarget? connected,
         CancellationToken ct)
     {
-        var (ground, refusal) = await scenes.GroundExclusionAsync(
-            coveId, connected, ct)
-            .ConfigureAwait(false);
-        if (ground is null)
-        {
-            return Refused(refusal);
-        }
-
-        if (ground.Held.ExclusionId is not { } exclusionId)
-        {
-            return Refused(RefusalKind.SceneIsNotExcluded);
-        }
-
-        var removed = ground.Resolved.Target.Counted(
-            await ground.Resolved.Target.Instance.RemoveSceneExclusionAsync(exclusionId, ct)
-                .ConfigureAwait(false));
-
-        return Classified(removed);
+        var (resolved, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        return Refused(resolved is null
+            ? refusal
+            : await resolved.RemoveExclusionAsync(ct).ConfigureAwait(false));
     }
 
     // The one action here that can make Whisparr download. The answer claims only that Whisparr

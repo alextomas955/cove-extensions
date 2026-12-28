@@ -1,3 +1,4 @@
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -23,6 +24,20 @@ public sealed class SceneExclusionRouteTests
         Assert.Equal("POST exclusions", sent.ToString());
         Assert.Equal(ExampleLibrary.OwnedScene, sent.Json!["foreignId"]!.GetValue<string>());
         Assert.Equal("Scene 3", sent.Json["movieTitle"]!.GetValue<string>());
+    }
+
+    // Whisparr takes no entry with an empty title.
+    [Theory]
+    [InlineData(true, "Owned Scene")]
+    [InlineData(false, "Scene " + ExampleLibrary.OwnedScene)]
+    public async Task AVideoWithNoTitleIsNamedAsWhisparrNamesItOrByItsId(bool held, string title)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
+        await host.Library.ChangeAsync<Video>(1, video => video.Title = " ");
+
+        await PressAsync(host, Exclude);
+
+        Assert.Equal(title, Assert.Single(host.Whisparr.Writes).Json!["movieTitle"]!.GetValue<string>());
     }
 
     // Whisparr downloads a monitored scene that is on the exclusion list too, and the tab offers no

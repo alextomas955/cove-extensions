@@ -9,7 +9,8 @@ namespace WhisparrSync.Whisparr;
 /// the entry and <c>Path</c> the folder it records it at. <c>Hidden</c> is true for a performer
 /// Whisparr knows only from a scene's credits and keeps off its own lists.
 /// </summary>
-internal sealed record WhisparrHeldCard(bool? Monitored, bool? HasFile, int? InstanceId, string? Path, bool? Hidden)
+internal sealed record WhisparrHeldCard(
+    bool? Monitored, bool? HasFile, int? InstanceId, string? Path, bool? Hidden, string? Title)
 {
     internal WhisparrEntityState State
         => Monitored switch
@@ -56,7 +57,8 @@ internal static class HeldCardProjector
                     Flag(entry, "hasFile"),
                     PositiveId(entry),
                     Text(entry, "path"),
-                    HiddenIn(entry));
+                    HiddenIn(entry),
+                    Text(entry, "title"));
             }
         }
 

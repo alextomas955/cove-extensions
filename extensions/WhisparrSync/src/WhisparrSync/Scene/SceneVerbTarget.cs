@@ -39,4 +39,69 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
 
         static bool? IsNamed(SceneExclusionLookup? listed) => listed is null ? null : listed.ExclusionId is not null;
     }
+
+    /// <param name="instanceId">Whisparr's own id of the scene's row.</param>
+    internal async Task<Refusal> SetMonitoredAsync(int? instanceId, bool monitored, CancellationToken ct)
+        => instanceId is { } sceneId
+            ? Refusal.OfWrite(Target.Counted(
+                await Target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false)))
+            : RefusalKind.InstanceRefused;
+
+    /// <summary>
+    /// Unmonitors the scene, then puts it on Whisparr's exclusion list. Answers <see
+    /// cref="RefusalKind.SceneIsAlreadyExcluded"/> where both were so already.
+    /// </summary>
+    /// <param name="held">What Whisparr holds for the scene, and null only where it was read and
+    /// Whisparr holds none. A read that failed is not a null here.</param>
+    /// <param name="title">Names the entry in Whisparr's list. A blank one takes the title Whisparr
+    /// has for the scene.</param>
+    // Whisparr downloads a monitored scene even while it is on the exclusion list, so the scene is
+    // unmonitored as well. An entry that a date gate made does not keep the scene from being added,
+    // so it is turned into the user's own.
+    internal async Task<Refusal> ExcludeAsync(WhisparrHeldCard? held, string? title, CancellationToken ct)
+    {
+        if ((await FindExclusionAsync(ct).ConfigureAwait(false)).Value is not { } listed)
+        {
+            return RefusalKind.DidNotReachWhisparr;
+        }
+
+        // Unmonitored first: a failure after it leaves a scene that downloads nothing by itself and
+        // still offers Exclude, where an excluded scene offers no way to unmonitor it.
+        if (held is { Monitored: not false })
+        {
+            var unmonitored = await SetMonitoredAsync(held.InstanceId, monitored: false, ct).ConfigureAwait(false);
+            if (listed.ByAPerson || unmonitored.Kind is not RefusalKind.None)
+            {
+                return unmonitored;
+            }
+        }
+        else if (listed.ByAPerson)
+        {
+            return RefusalKind.SceneIsAlreadyExcluded;
+        }
+
+        var named = string.IsNullOrWhiteSpace(title) ? held?.Title : title;
+        return Refusal.OfWrite(Target.Counted(
+            await (listed.ExclusionId is { } exclusionId
+                ? Target.Instance.TakeOverSceneExclusionAsync(exclusionId, RemoteId, named, ct)
+                : Target.Instance.AddSceneExclusionAsync(RemoteId, named, ct)).ConfigureAwait(false)));
+    }
+
+    /// <summary>
+    /// Leaves the scene unmonitored. Answers <see cref="RefusalKind.SceneIsNotExcluded"/> where the
+    /// list does not name it.
+    /// </summary>
+    // The exclusion is addressed by its row's own identifier, so the list is read first.
+    internal async Task<Refusal> RemoveExclusionAsync(CancellationToken ct)
+    {
+        if ((await FindExclusionAsync(ct).ConfigureAwait(false)).Value is not { } listed)
+        {
+            return RefusalKind.DidNotReachWhisparr;
+        }
+
+        return listed.ExclusionId is { } exclusionId
+            ? Refusal.OfWrite(Target.Counted(
+                await Target.Instance.RemoveSceneExclusionAsync(exclusionId, ct).ConfigureAwait(false)))
+            : RefusalKind.SceneIsNotExcluded;
+    }
 }
