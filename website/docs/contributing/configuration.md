@@ -69,7 +69,7 @@ Both are in `Directory.Build.props`. Each extension builds against the version i
 one extension's minimum leaves the others alone.
 
 Raise `minCoveVersion` only when the extension needs something from that Cove version. Users below it
-cannot load the extension. Never change it to make a version check pass.
+cannot install the extension. Never change it to make a version check pass.
 
 ### The Cove test image
 

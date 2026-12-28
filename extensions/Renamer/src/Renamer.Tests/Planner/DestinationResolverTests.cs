@@ -178,6 +178,25 @@ public sealed class DestinationResolverTests
         }
     }
 
+    // Both lists hold plain ids, so a mix-up of the two would compile.
+    [Fact]
+    public void ExcludedTagsAndStudios_AreEachMatchedAgainstTheirOwnKind()
+    {
+        var taggedSeven = Entity(tags: [(Anime, "Anime")]);
+        var studioSeven = Entity(studioId: Anime);
+
+        static RouteCategory Resolve(RenamerEntity entity, RenamerOptions options)
+            => DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance)).Category;
+
+        var byTag = new RenamerOptions { ExcludeTagIds = [Anime] };
+        Assert.Equal(RouteCategory.Excluded, Resolve(taggedSeven, byTag));
+        Assert.Equal(RouteCategory.Unmatched, Resolve(studioSeven, byTag));
+
+        var byStudio = new RenamerOptions { ExcludeStudioIds = [Anime] };
+        Assert.Equal(RouteCategory.Excluded, Resolve(studioSeven, byStudio));
+        Assert.Equal(RouteCategory.Unmatched, Resolve(taggedSeven, byStudio));
+    }
+
     // Settings saved before the switches existed read back as null.
     [Theory]
     [InlineData(null, true)]
