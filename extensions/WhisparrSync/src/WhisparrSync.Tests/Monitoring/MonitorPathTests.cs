@@ -224,6 +224,21 @@ public sealed class MonitorPathTests
     }
 
     [Fact]
+    public async Task ABrowserThatLeavesAfterWhisparrTookMonitorAllScenesStillQueuesTheLinking()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        using var left = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Put, "performer/editor") ? left.CancelAsync() : Task.CompletedTask;
+
+        await host.RunRouteAsync(
+            "entity/{kind}/{coveId}/monitor", new { kind = "performer", coveId = "1" }, AllScenes, left.Token);
+
+        Assert.True(left.IsCancellationRequested);
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", Assert.Single(host.Jobs.Enqueued).Type);
+        Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
+    }
+
+    [Fact]
     public async Task MonitorOfAStudioThatIsAlreadyMonitoredAtThatScopeSendsNoWrite()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);

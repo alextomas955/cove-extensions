@@ -1,10 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
-using Cove.Core.Auth;
 using Cove.Core.Entities;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -287,7 +283,8 @@ public sealed class LibraryStatusRouteTests
             }
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunRouteAsync(host, kind, card, left.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.RunRouteAsync(
+            "library/{kind}/status", new { kind }, new { coveIds = new[] { card } }, left.Token));
 
         Assert.Empty(Log(host));
     }
@@ -369,23 +366,6 @@ public sealed class LibraryStatusRouteTests
         WhisparrSyncHost host, string kind, params int[] coveIds)
         => await host.PostAsync<LibraryStatusView>($"library/{kind}/status", new { coveIds });
 
-    // The route as Cove runs it, awaited to its end. A test client that gives up does not say when the
-    // server is done.
-    private static async Task RunRouteAsync(
-        WhisparrSyncHost host, string kind, int coveId, CancellationToken left)
-    {
-        using var scope = host.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Set(host.Caller);
-        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider, RequestAborted = left };
-        context.Request.RouteValues["kind"] = kind;
-        context.Request.ContentType = "application/json";
-        context.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new { coveIds = new[] { coveId } }));
-        context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
-        await host.Routes
-            .Single(route => route.RoutePattern.RawText!.EndsWith("library/{kind}/status", StringComparison.Ordinal))
-            .RequestDelegate!(context);
-    }
-
     private static async Task AddIdentifierAsync(
         WhisparrSyncHost host, int videoId, string endpoint, string remoteId)
     {
@@ -407,9 +387,4 @@ public sealed class LibraryStatusRouteTests
             .Json!.AsArray().Select(id => id!.GetValue<string>())];
 
     private static List<string> Log(WhisparrSyncHost host) => [.. host.Log.Lines.Select(line => line.Message)];
-
-    private sealed class HasBody : IHttpRequestBodyDetectionFeature
-    {
-        public bool CanHaveBody => true;
-    }
 }

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Data;
@@ -7,6 +8,7 @@ using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
@@ -195,6 +197,25 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         => await ReadAsync<T>(await Http.PutAsJsonAsync(Route(below), body, Ct));
 
     /// <summary>
+    /// Runs one route as Cove does and ends when the route does. Cancelling <paramref name="left"/> is a
+    /// browser that leaves.
+    /// </summary>
+    /// <remarks>A test client that gives up does not say when the server is done.</remarks>
+    public async Task RunRouteAsync(string route, object values, object body, CancellationToken left)
+    {
+        using var scope = CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Set(Caller);
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider, RequestAborted = left };
+        context.Request.RouteValues = new RouteValueDictionary(values);
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(body));
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
+        await Routes
+            .Single(one => one.RoutePattern.RawText!.EndsWith(route, StringComparison.Ordinal))
+            .RequestDelegate!(context);
+    }
+
+    /// <summary>
     /// Runs every queued job, and each job those jobs queue. Cancelling <paramref name="stopping"/>
     /// while one runs is a user who cancels it in Cove.
     /// </summary>
@@ -377,6 +398,11 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         last.InnerHandler?.Dispose();
         last.InnerHandler = Whisparr;
         return outermost;
+    }
+
+    private sealed class HasBody : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => true;
     }
 
     private sealed class NoScanProgress : Cove.Plugins.IJobProgress

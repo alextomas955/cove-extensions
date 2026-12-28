@@ -71,6 +71,23 @@ public sealed class MissingTrackTests
         Assert.All(host.Whisparr.Scenes, scene => Assert.False(scene["monitored"]!.GetValue<bool>()));
     }
 
+    [Fact]
+    public async Task ABrowserThatLeavesAfterTheAddStillWithdrawsTheEarlierChoiceAndQueuesTheLinking()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false, clock: new WakesAtOnce());
+        await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
+        using var left = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Post, "performer") ? left.CancelAsync() : Task.CompletedTask;
+
+        await host.RunRouteAsync(
+            "missing/track", new { kind = "performer", coveId = "1" }, new { mode = "trackOnly" }, left.Token);
+
+        Assert.True(left.IsCancellationRequested);
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
+        await host.RunJobsAsync();
+        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
+    }
+
     // Whisparr adds a studio itself with a scene of it, and reads in none of its other scenes.
     [Theory]
     [InlineData("studio")]

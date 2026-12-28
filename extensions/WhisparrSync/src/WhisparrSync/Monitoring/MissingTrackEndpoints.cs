@@ -68,14 +68,15 @@ internal sealed class MissingTrackEndpoints(
                 ? TrackEntityAsync(entityKind, coveId, target, EnqueueNextAsync, addCt)
                 : MonitorEntityForItsCatalogueAsync(entityKind, coveId, scope.Value, target, addCt);
 
-        async Task<string?> EnqueueNextAsync()
+        async Task<string?> EnqueueNextAsync(CancellationToken nextCt)
         {
             if (listsFirst)
             {
-                return await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, ct).ConfigureAwait(false);
+                return await MonitorNewReleasesJob.EnqueueAsync(jobs, newReleases, coveId, nextCt)
+                    .ConfigureAwait(false);
             }
 
-            await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
+            await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, nextCt)
                 .ConfigureAwait(false);
             return null;
         }
@@ -149,7 +150,7 @@ internal sealed class MissingTrackEndpoints(
         WhisparrEntityKind kind,
         int coveId,
         WhisparrTarget target,
-        Func<Task<string?>> enqueueNext,
+        Func<CancellationToken, Task<string?>> enqueueNext,
         CancellationToken ct)
     {
         var entity = new MonitoredEntity(kind, coveId);
@@ -163,7 +164,7 @@ internal sealed class MissingTrackEndpoints(
         cache.Forget();
         return TrackAnswer(refusal) with
         {
-            JobId = refusal.Kind is RefusalKind.None ? await enqueueNext().ConfigureAwait(false) : null,
+            JobId = refusal.Kind is RefusalKind.None ? await enqueueNext(ct).ConfigureAwait(false) : null,
         };
     }
 }
