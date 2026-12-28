@@ -34,6 +34,17 @@ internal sealed partial class WhisparrDouble
             ["reason"] = reason,
         });
 
+    public static JsonObject Blocked(int sceneId, string reason)
+        => new()
+        {
+            ["movieId"] = sceneId,
+            ["status"] = "completed",
+            ["trackedDownloadStatus"] = "warning",
+            ["trackedDownloadState"] = "importBlocked",
+            ["statusMessages"] = new JsonArray(
+                new JsonObject { ["title"] = "scene.mkv", ["messages"] = new JsonArray(reason) }),
+        };
+
     public JsonObject HoldsCommand(string name, string ids, int id, string status)
     {
         var row = Run(new JsonObject { ["name"] = name, [ids] = new JsonArray(id) });

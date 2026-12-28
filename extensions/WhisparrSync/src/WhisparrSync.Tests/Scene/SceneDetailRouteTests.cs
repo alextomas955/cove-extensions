@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -179,6 +180,28 @@ public sealed class SceneDetailRouteTests
             $"/api/v5/history?movieIds={scene}&eventType=3&eventType=4&eventType=9&eventType=10"
                 + "&page=1&pageSize=1&sortKey=date&sortDirection=descending",
             Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.PathAndQuery);
+    }
+
+    // Whisparr's own text can hold a path on its disk.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrsReasonIsOnlyForAnAccountThatMayReadFiles(bool mayReadFiles)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayReadFiles ? [Permissions.VideosRead, Permissions.FilesRead] : [Permissions.VideosRead]);
+        var scene = IdOfTheOwnedScene(host);
+        host.Whisparr.History.Add(Ended(scene, "downloadFailed", "Access to '/media/x' is denied.", day: 19));
+
+        Assert.Equal(mayReadFiles, (await ReadAsync(host)).LastDownloadFailure is not null);
+
+        host.Whisparr.Queue.Add(WhisparrDouble.Blocked(scene, "Access to '/media/x' is denied."));
+
+        Assert.Equal(
+            new SceneDownload(
+                SceneDownloadStage.ImportBlocked, null, mayReadFiles ? "Access to '/media/x' is denied." : null),
+            (await ReadAsync(host)).Download);
     }
 
     // A queue that was not read can hold a newer download of the scene.

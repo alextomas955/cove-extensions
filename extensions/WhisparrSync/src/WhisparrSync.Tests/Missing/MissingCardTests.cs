@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -46,6 +47,25 @@ public sealed class MissingCardTests
         Assert.Equal(
             ("b", WhisparrEntityState.Unmonitored, null),
             (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
+    }
+
+    // Whisparr's own text can hold a path on its disk.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrsReasonIsOnlyForAnAccountThatMayReadFiles(bool mayReadFiles)
+    {
+        const string Reason = "Access to '/media/x' is denied.";
+        await using var host = await StartAsync();
+        host.Whisparr.Queue.Add(WhisparrDouble.Blocked(Hold(host, "a")["id"]!.GetValue<int>(), Reason));
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayReadFiles ? [Permissions.VideosRead, Permissions.FilesRead] : [Permissions.VideosRead]);
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(
+            new SceneDownload(SceneDownloadStage.ImportBlocked, null, mayReadFiles ? Reason : null),
+            Assert.Single(page.Cards).Download);
     }
 
     // The queue is read again for each page, for the scenes on that page alone.

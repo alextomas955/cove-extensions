@@ -445,6 +445,9 @@ download. If there is nothing, select **Search** again.
 
 ## The Whisparr icon, the Whisparr tab and library cards
 
+_Whisparr's reason_ is Whisparr's own text, which can hold a folder path. Cove shows it only to an
+account with the permission `files.read`. Without that permission, _The last download failed_ is not shown.
+
 | Message                                                                     | What to do                                                                                                                                                                                                     |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Nothing was monitored. \<number\> scenes skipped (…).**                   | The reason is in the parentheses. For _not in Whisparr_, select **Add** first, then **Monitor**. For _no StashDB ID_, [add the ID](#add-an-id). For _excluded_, select **Remove exclusion** first.             |

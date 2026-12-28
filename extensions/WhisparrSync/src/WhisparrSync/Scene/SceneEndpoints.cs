@@ -52,6 +52,7 @@ internal static class SceneEndpoints
             WhisparrTargets targets,
             SceneReader scenes,
             EntityFiles files,
+            ICurrentPrincipalAccessor principal,
             CancellationToken ct)
     {
         if (coveId < 1)
@@ -91,9 +92,9 @@ internal static class SceneEndpoints
 
         return TypedResults.Ok(view with
         {
-            Download = download,
+            Download = WhisparrText.For(principal.Current, download),
             // A scene in the queue has a newer download than the one that failed.
-            LastDownloadFailure = downloads is not null && download is null
+            LastDownloadFailure = downloads is not null && download is null && WhisparrText.MayRead(principal.Current)
                 ? await target.Instance.ReadLastDownloadFailureAsync(sceneId, ct).ConfigureAwait(false)
                 : null,
             WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),

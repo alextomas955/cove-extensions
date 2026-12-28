@@ -46,7 +46,7 @@ public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhispar
 /// Whisparr downloads a monitored scene in that state again. <c>Source</c> comes only with a
 /// refusal about the scene's own links. <c>QualityProfileId</c> is Whisparr's own id of the scene's
 /// profile. <c>LastDownloadFailure</c> is null while the scene is in the queue, and once a later
-/// download of it was imported.
+/// download of it was imported. An account that may not read files never gets it.
 /// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
