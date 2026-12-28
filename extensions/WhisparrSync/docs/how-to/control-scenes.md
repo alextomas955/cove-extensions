@@ -65,7 +65,7 @@ right of Cove. See [what the figures mean](../settings#what-the-linking-figures-
 | **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                         | No           |
 | **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                       | Yes, at once |
 | **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                        | No           |
-| **Remove exclusion**           | Takes the scene off that list. It does not monitor the scene again.                                                                                                 | No           |
+| **Remove exclusion**           | Takes the scene off that list. A scene in Whisparr stays unmonitored. If Whisparr does not have it, a monitored studio or performer can add it again, monitored.    | No           |
 
 ## Good to know
 

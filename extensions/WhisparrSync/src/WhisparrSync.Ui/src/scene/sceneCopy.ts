@@ -103,5 +103,5 @@ export function sceneSearchConfirmation(count: number): string {
 
 export function sceneExcludeConfirmation(count: number): string {
   const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
-  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again.`;
+  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again. If Whisparr does not have ${them}, a monitored studio or performer can then add ${them} again, monitored.`;
 }

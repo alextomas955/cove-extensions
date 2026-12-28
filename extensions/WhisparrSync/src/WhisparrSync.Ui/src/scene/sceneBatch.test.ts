@@ -230,7 +230,7 @@ test.each([
     verb: "exclude",
     title: "Exclude 2 scenes",
     states:
-      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again.",
+      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again. If Whisparr does not have them, a monitored studio or performer can then add them again, monitored.",
   },
 ])(
   "$label is confirmed with what it does before it posts",
