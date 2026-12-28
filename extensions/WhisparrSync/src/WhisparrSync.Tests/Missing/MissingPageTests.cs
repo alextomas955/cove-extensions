@@ -213,7 +213,39 @@ public sealed class MissingPageTests
         var page = await host.MissingPageAsync();
 
         Assert.Equal((2, 4, complete), (page.InstanceCatalogueCount, page.ProviderCatalogueCount, page.OnlyExcludedAreUnlisted));
+        Assert.Equal(excluded.Contains("a") ? 1 : 2, host.Whisparr.Requests.Count(AsksForExclusions));
         Assert.Equal(complete ? 2 : null, await CountAsync(host));
+    }
+
+    // Whisparr can list a scene that its source has no more, so the counts alone do not say how many
+    // scenes it leaves out.
+    [Theory]
+    [InlineData(false, "x")]
+    [InlineData(true, "x", "y")]
+    public async Task AListWithASceneTheSourceDroppedIsCompleteOnlyWhereEveryUnlistedOneIsExcluded(
+        bool complete, params string[] excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 3, "dropped", "a", "b", "x", "y");
+        host.Whisparr.ProviderScenes.Remove("dropped");
+        host.Whisparr.ProviderSceneCount = 4;
+        foreach (var scene in excluded)
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        Assert.Equal(complete, (await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+    }
+
+    [Fact]
+    public async Task AListWhoseEverySceneIsOwnedIsCompleteWhereTheOthersAreExcluded()
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 1, "a", "x");
+        await host.Library.SceneAsync("a");
+        host.Whisparr.Excludes("x");
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal((0, true), (page.CatalogueSize, page.OnlyExcludedAreUnlisted));
     }
 
     [Theory]
@@ -318,6 +350,8 @@ public sealed class MissingPageTests
     private static bool AsksForIds(SentRequest sent)
         => sent.Query("per_page") == "100"
             || (sent.Address.Host == "stashdb.org" && sent.Json!["query"]!.GetValue<string>().Contains("scenes { id }", StringComparison.Ordinal));
+
+    private static bool AsksForExclusions(SentRequest sent) => sent.Is(HttpMethod.Get, "exclusions");
 
     private static async Task<int?> CountAsync(WhisparrSyncHost host, string kind = "studio")
         => (await host.GetAsync<MissingCountView>($"entity/{kind}/1/missing/count")).Count;

@@ -10,12 +10,14 @@ namespace WhisparrSync.Missing;
 // says something about.
 //
 // Listed is every scene Whisparr lists, and empty where no list was read. Excluded holds the ones its exclusion list took out of
-// the ones the library does not hold, and is null where that list was not read.
+// the ones the library does not hold, and is null where that list was not read. ExclusionListLength is
+// null where the list was not asked for either, because the library holds every scene.
 internal sealed record MissingSet(
     List<WhisparrCatalogueScene>? Remaining,
     MissingRefusalKind Refusal,
     IReadOnlyList<WhisparrCatalogueScene> Listed,
     IReadOnlyList<WhisparrCatalogueScene>? Excluded = null,
+    int? ExclusionListLength = null,
     ResolvedProvider? Provider = null,
     string? ProviderEntityId = null);
 
@@ -74,22 +76,27 @@ internal sealed class MissingSetReader(
         var missing = await MissingAmongAsync(provider.IdentityEndpoint, scenes, ct)
             .ConfigureAwait(false);
 
+        if (missing.Count == 0)
+        {
+            return new MissingSet(missing, MissingRefusalKind.None, scenes, []);
+        }
+
         // Whisparr narrows its exclusion list by one identifier at most, so the whole list is read
         // and reduced to this set's identifiers as it arrives.
         var excluded = await context.Instance
-            .ReduceExclusionsAsync([.. missing.Select(scene => scene.ProviderSceneId)], ct)
+            .ReadExclusionsAsync([.. missing.Select(scene => scene.ProviderSceneId)], ct)
             .ConfigureAwait(false);
 
         // The set is answered without the subtraction, under the refusal that says so. The scenes
         // the user excluded are back in it, and the page states that.
-        if (excluded.Value is not { } named)
+        if (excluded.Value is not { } list)
         {
             return new MissingSet(missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes);
         }
 
-        var byExclusion = missing.ToLookup(scene => named.Contains(scene.ProviderSceneId));
+        var byExclusion = missing.ToLookup(scene => list.Named.Contains(scene.ProviderSceneId));
         return new MissingSet(
-            [.. byExclusion[false]], MissingRefusalKind.None, scenes, [.. byExclusion[true]]);
+            [.. byExclusion[false]], MissingRefusalKind.None, scenes, [.. byExclusion[true]], list.Length);
     }
 
     // Each batch's answer is applied before the next is asked. The whole catalogue is still held
@@ -140,8 +147,8 @@ internal sealed class MissingSetReader(
     // of the source for ever. An exclusion names no studio or performer, so only the source says
     // which scenes the entity has. False also where that was not read.
     //
-    // The number of exclusions is read first. Mostly there are too few of them, and then the source
-    // is not asked: ThePornDB takes few requests in a short time.
+    // The number of exclusions is compared first. Mostly there are too few of them, and then the
+    // source is not asked: ThePornDB takes few requests in a short time.
     internal async Task<bool> OnlyExcludedAreUnlistedAsync(
         MissingPageContext context,
         ProviderCatalogueRequest entity,
@@ -156,8 +163,9 @@ internal sealed class MissingSetReader(
             return false;
         }
 
-        var exclusions = await context.Instance.CountExclusionsAsync(ct).ConfigureAwait(false);
-        if (exclusions.Value is not { } named || named - excluded.Count < unlisted)
+        var exclusions = derived.ExclusionListLength
+            ?? (await context.Instance.ReadExclusionsAsync([], ct).ConfigureAwait(false)).Value?.Length;
+        if (exclusions is not { } length || length - excluded.Count < unlisted)
         {
             return false;
         }
@@ -168,9 +176,15 @@ internal sealed class MissingSetReader(
             return false;
         }
 
+        // Fewer than the count says: a page of the source came back short.
         List<string> left = [.. scenes.Except(derived.Listed.Select(scene => scene.ProviderSceneId))];
+        if (left.Count < unlisted)
+        {
+            return false;
+        }
+
         var leftOut = await context.Instance.ReduceExclusionsAsync(left, ct).ConfigureAwait(false);
-        return leftOut.Value?.Count >= unlisted;
+        return leftOut.Value?.Count == left.Count;
     }
 
     // True where Whisparr is not reading the entity's scenes in and the source counts more than it
