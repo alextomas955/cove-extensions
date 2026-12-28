@@ -171,7 +171,8 @@ stays for longer when:
 - **The file is less than an hour old, or Whisparr was not running.** After that, the next deleted
   video, Cove scan or library sync removes the link.
 - **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
-  link.
+  link after it linked the other file. If the sync says that some files were not linked, correct that
+  first.
 - **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.
 
 To run a library sync, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what

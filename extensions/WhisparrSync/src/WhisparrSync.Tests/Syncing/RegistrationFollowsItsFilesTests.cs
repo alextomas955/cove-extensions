@@ -92,6 +92,74 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Empty(LinksIn(host, 0));
     }
 
+    // The link is the only name of the file Whisparr records for the scene. With it gone, Whisparr would
+    // download the scene again.
+    [Theory]
+    [InlineData("the move is refused")]
+    [InlineData("the move is lost")]
+    [InlineData("no root folder")]
+    public async Task ASceneThatDidNotFollowItsFileToAnotherDriveKeepsItsOldLinkUntilItDoes(string why)
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        var other = host.Whisparr.RootFolders.Single(root => Text(root!.AsObject(), "path") == Other);
+        switch (why)
+        {
+            case "the move is refused":
+                host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put
+                    ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+                    : null;
+                break;
+            case "the move is lost":
+                host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put ? WhisparrDouble.Lost() : null;
+                break;
+            default:
+                await host.PutAsync<JsonObject>(
+                    "addressing/folder-mappings",
+                    new { coveRoot = host.Configuration.CovePaths[1].Path, instancePath = Other });
+                host.Whisparr.RootFolders.Remove(other);
+                break;
+        }
+
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync();
+
+        Assert.Single(LinksIn(host, 0));
+
+        host.Whisparr.Answering = null;
+        if (why == "no root folder")
+        {
+            host.Whisparr.RootFolders.Add(other);
+        }
+
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
+    }
+
+    // Whisparr can go without a root folder for one library path for good, so no sync places every scene.
+    [Fact]
+    public async Task ASceneThatFollowedItsFileLosesItsOldLinkAlsoWhereAnotherSceneCannotBePlaced()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        var unseen = host.AddLibraryFolder("/data3");
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(unseen + "/new/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
+        await host.PutAsync<JsonObject>(
+            "addressing/folder-mappings", new { coveRoot = unseen, instancePath = "/data3" });
+        await host.HoldSetupAsync();
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Contains("1 not added to Whisparr", said, StringComparison.Ordinal);
+        Assert.Contains("1 link removed", said, StringComparison.Ordinal);
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
+    }
+
     [Fact]
     public async Task ALinkAnEarlierSyncLeftInTheOldFolderIsTakenBack()
     {

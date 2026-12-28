@@ -50,7 +50,7 @@ internal static class TreeLinkRemovalGuard
     private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
 
     /// <summary>Null where the name may be removed. Call it only after the run read the library to
-    /// the end.</summary>
+    /// the end, or linked the scene in another folder.</summary>
     /// <remarks><paramref name="read"/> is the identity read at the name itself, null where nothing
     /// was.</remarks>
     internal static TreeNameKept? Decide(
