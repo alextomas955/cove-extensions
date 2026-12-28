@@ -45,6 +45,23 @@ public sealed class DeletedFilesTests
         }
     }
 
+    // The Missing tab holds the list it read last for a short time.
+    [Fact]
+    public async Task TheMissingTabShowsTheSceneOfADeletedFileAsUnmonitoredAtOnce()
+    {
+        await using var host = await StartAsync();
+        await host.Library.StudioAsync(ExampleLibrary.Studio);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        var video = await OwnAsync(host, "a", studio: ExampleLibrary.Studio);
+        Assert.Empty((await host.MissingPageAsync()).Cards);
+        await DeleteAsync(host, video);
+        Assert.Equal(WhisparrEntityState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+
+        Assert.Equal(WhisparrEntityState.Unmonitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
+    }
+
     [Theory]
     [InlineData(DeletedFileBehavior.Unmonitor)]
     [InlineData(DeletedFileBehavior.Exclude)]
@@ -673,9 +690,13 @@ public sealed class DeletedFilesTests
     }
 
     private static async Task<int> OwnAsync(
-        WhisparrSyncHost host, string remoteId, string name = "scene.mp4", bool monitored = true)
+        WhisparrSyncHost host,
+        string remoteId,
+        string name = "scene.mp4",
+        bool monitored = true,
+        string? studio = null)
     {
-        host.Whisparr.Knows(remoteId);
+        host.Whisparr.Knows(remoteId, studio);
         var video = await host.Library.SceneAsync(remoteId);
         await host.AddFileAsync($"{host.LibraryFolder}/{remoteId}/{name}", video);
         await host.SyncLibraryAsync(alsoMonitor: monitored);

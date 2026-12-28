@@ -3,6 +3,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.LinkTree;
+using WhisparrSync.Missing;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Deleting;
@@ -23,6 +24,7 @@ internal sealed class DeletedFilesCleanUp(
     OptionsStore options,
     FilesLeavingTheDisk leaving,
     DeletedFilesState state,
+    InstanceCatalogueCache cache,
     TimeProvider clock)
 {
     // Also how many identifiers one read of the library and one of Whisparr name.
@@ -47,6 +49,9 @@ internal sealed class DeletedFilesCleanUp(
         }
         finally
         {
+            // Left held, the Missing tab would show the flags from before this run. A change that
+            // Whisparr did not confirm can have taken effect.
+            cache.Forget();
             if (!finished)
             {
                 state.Leave();
