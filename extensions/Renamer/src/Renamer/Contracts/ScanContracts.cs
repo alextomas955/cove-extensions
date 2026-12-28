@@ -98,14 +98,13 @@ public sealed record ScanRow(
 public sealed record ScanCursor(RenamerFileKind Kind, int AfterEntityId);
 
 /// <remarks>
-/// <c>Next</c> is null at the end of the library. With <c>BudgetExhausted</c> the request stopped before the
-/// page was full, because it had looked at as many items as one request may.
+/// <c>Next</c> is null at the end of the library. A page can be short, or have no rows, while <c>Next</c> is
+/// set: the request had looked at as many items as one request may.
 /// </remarks>
 public sealed record ScanRowsPage(
     IReadOnlyList<ScanRow> Rows,
     ScanCursor? Next,
-    int EntitiesExamined,
-    bool BudgetExhausted);
+    int EntitiesExamined);
 
 /// <remarks>
 /// Every member is optional. Without <c>Options</c> the saved settings are used, and without <c>Kind</c> and

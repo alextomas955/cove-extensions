@@ -242,6 +242,19 @@ public sealed record RenamerOptions
     /// </summary>
     public bool PreventConsecutiveSegments { get; init; } = true;
 
+    /// <summary>Whether <see cref="StudioDestinations"/> apply.</summary>
+    /// <remarks>
+    /// Null when the user never used the switch. The rules then apply, and the page shows the switch on when
+    /// there are rules.
+    /// </remarks>
+    public bool? RouteByStudio { get; init; }
+
+    /// <summary>Whether <see cref="TagDestinations"/> apply. Null as in <see cref="RouteByStudio"/>.</summary>
+    public bool? RouteByTag { get; init; }
+
+    /// <summary>Whether <see cref="PathDestinations"/> apply. Null as in <see cref="RouteByStudio"/>.</summary>
+    public bool? RouteByPath { get; init; }
+
     /// <summary>Studio id to destination.</summary>
     public Dictionary<int, Destination> StudioDestinations { get; init; } = [];
 

@@ -66,7 +66,6 @@ public sealed class ScanRowPagerTests
         Assert.Equal([1, 5, 7], page.Rows.Select(r => r.EntityId));
         Assert.Equal(new ScanCursor(RenamerFileKind.Video, 7), page.Next);
         Assert.Equal(3, page.EntitiesExamined);
-        Assert.False(page.BudgetExhausted);
     }
 
     [Fact]
@@ -124,7 +123,7 @@ public sealed class ScanRowPagerTests
     }
 
     [Fact]
-    public async Task PageAsync_FilterMatchingNothingWithinTheBudget_ReportsBudgetExhausted_NotAnEmptyEnd()
+    public async Task PageAsync_FilterMatchingNothingWithinTheLimit_ReturnsACursor_NotAnEmptyEnd()
     {
         var port = new FakeRenamerDataPort();
         Seed(port, RenamerFileKind.Video, [.. Enumerable.Range(1, ScanRowPager.MaxEntitiesPerRequest + 10)]);
@@ -133,7 +132,6 @@ public sealed class ScanRowPagerTests
 
         Assert.Empty(page.Rows);
         Assert.NotNull(page.Next);
-        Assert.True(page.BudgetExhausted);
         Assert.Equal(ScanRowPager.MaxEntitiesPerRequest, page.EntitiesExamined);
     }
 
@@ -178,7 +176,6 @@ public sealed class ScanRowPagerTests
 
         Assert.Empty(page.Rows);
         Assert.Null(page.Next);
-        Assert.False(page.BudgetExhausted);
     }
 
     [Fact]

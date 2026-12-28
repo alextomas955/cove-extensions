@@ -59,12 +59,11 @@ function budgetStopped(rows: ScanRow[], afterEntityId: number): ScanRowsPage {
     rows,
     next: { kind: "video", afterEntityId },
     entitiesExamined: 500,
-    budgetExhausted: true,
   };
 }
 
 function finalPage(rows: ScanRow[]): ScanRowsPage {
-  return { rows, next: null, entitiesExamined: 500, budgetExhausted: false };
+  return { rows, next: null, entitiesExamined: 500 };
 }
 
 function jobStatus(over: Partial<RenamerJobStatus>): RenamerJobStatus {

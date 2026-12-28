@@ -14,8 +14,8 @@ public sealed class ScanRowPager(
 
     public const int MaxTake = 500;
 
-    // A narrow filter can pass over many items for each row it finds. At this limit the request ends and says so
-    // (ScanRowsPage.BudgetExhausted), or it could plan the whole library.
+    // A narrow filter can pass over many items for each row it finds. Without this limit one request could plan
+    // the whole library.
     public const int MaxEntitiesPerRequest = 500;
 
     public async Task<ScanRowsPage> PageAsync(
@@ -32,7 +32,7 @@ public sealed class ScanRowPager(
 
         if (StartOf(order, cursor) is not { } start)
         {
-            return new ScanRowsPage([], null, 0, false);
+            return new ScanRowsPage([], null, 0);
         }
 
         var rows = new List<ScanRow>(Math.Min(pageSize, DefaultTake));
@@ -54,18 +54,13 @@ public sealed class ScanRowPager(
 
             // Only between items: the cursor names an item, so all of its files must be on one page. A page can
             // therefore be longer than asked for.
-            if (rows.Count >= pageSize)
+            if (rows.Count >= pageSize || examined >= MaxEntitiesPerRequest)
             {
-                return new ScanRowsPage(rows, new ScanCursor(kind, id), examined, false);
-            }
-
-            if (examined >= MaxEntitiesPerRequest)
-            {
-                return new ScanRowsPage(rows, new ScanCursor(kind, id), examined, true);
+                return new ScanRowsPage(rows, new ScanCursor(kind, id), examined);
             }
         }
 
-        return new ScanRowsPage(rows, null, examined, false);
+        return new ScanRowsPage(rows, null, examined);
     }
 
     private const int IdBatchSize = IRenamerDataPort.LoadChunkSize;

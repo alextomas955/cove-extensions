@@ -56,6 +56,17 @@ test("the host tag selector stores the picked tag's id and renders its name back
 
   await settings.goto();
   await expect(page.getByText("e2e-routed-tag").first()).toBeVisible({ timeout: 30_000 });
+
+  const tagRules = page.getByRole("switch", { name: "Enable Per-tag destinations", exact: true });
+  await tagRules.click();
+  await settings.save();
+
+  const switchedOff = await storedOptions(api);
+  expect(switchedOff.RouteByTag).toBe(false);
+  expect(Object.keys(switchedOff.TagDestinations)).toContain(String(tagId));
+
+  await settings.goto();
+  await expect(tagRules).toHaveAttribute("aria-checked", "false");
 });
 
 test("the host selector offers no way to create a tag from the settings panel", async ({

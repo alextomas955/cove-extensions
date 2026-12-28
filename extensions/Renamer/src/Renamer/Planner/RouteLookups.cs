@@ -22,12 +22,13 @@ public sealed record RouteLookups(
     // A pattern that does not parse is skipped with a log line.
     public static RouteLookups From(RenamerOptions o, ILogger log)
     {
-        var (exact, regexRules) = Split(o.PathDestinations.Select(r => (r.Pattern, r.IsRegex, r.Dest)), log);
+        List<PathDestinationRule> pathRules = o.RouteByPath == false ? [] : o.PathDestinations;
+        var (exact, regexRules) = Split(pathRules.Select(r => (r.Pattern, r.IsRegex, r.Dest)), log);
         var (excludeExact, excludeRegex) = Split(o.ExcludePaths.Select(r => (r.Pattern, r.IsRegex, true)), log);
 
         return new RouteLookups(
-            o.StudioDestinations,
-            o.TagDestinations,
+            o.RouteByStudio == false ? [] : o.StudioDestinations,
+            o.RouteByTag == false ? [] : o.TagDestinations,
             exact,
             regexRules,
             new HashSet<int>(o.ExcludeTagIds),

@@ -147,7 +147,7 @@ public sealed class OptionsPersistenceTests
             return current;
         }
 
-        if (type == typeof(bool))
+        if (type == typeof(bool) || type == typeof(bool?))
         {
             return !(bool)(current ?? false);
         }

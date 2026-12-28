@@ -59,11 +59,12 @@ function buildSaveBar(state: {
   pendingNameMigration: boolean;
   pendingDestinationMigration: boolean;
 }): SaveBarState | null {
-  const blocked: SaveBarState | null = state.pendingNameMigration
-    ? { kind: "blocked", migration: "name" }
-    : state.pendingDestinationMigration
-      ? { kind: "blocked", migration: "destination" }
-      : null;
+  let blocked: SaveBarState | null = null;
+  if (state.pendingNameMigration) {
+    blocked = { kind: "blocked", migration: "name" };
+  } else if (state.pendingDestinationMigration) {
+    blocked = { kind: "blocked", migration: "destination" };
+  }
 
   if (state.saveError !== null) return { kind: "failed", detail: state.saveError };
   if (state.dirty) return blocked ?? { kind: "unsaved" };

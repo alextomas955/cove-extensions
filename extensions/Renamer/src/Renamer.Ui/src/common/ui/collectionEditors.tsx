@@ -208,16 +208,15 @@ export function KeyValueMapEditor<TValue>({
         </div>
       ))}
       {/* Named after its button, to tell its controls from the first row's. */}
-      <div
-        role="group"
+      <fieldset
         aria-label={addLabel}
-        className="flex items-start gap-2 rounded-xl border border-border bg-card p-3"
+        className="flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3"
       >
         <span className="min-w-0 max-w-xs flex-1">{renderKey(draftKey, setDraftKey, keys)}</span>
         <span className="min-w-0 flex-1">{renderValue(pendingValue, setDraftValue)}</span>
         {/* As wide as a row's remove button, so that the columns line up. */}
         <span className="w-4 shrink-0" />
-      </div>
+      </fieldset>
       <Button onClick={add} disabled={draftKey.trim().length === 0 || duplicate}>
         {addLabel}
       </Button>

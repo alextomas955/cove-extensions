@@ -117,7 +117,7 @@ export class RenamerSettingsPage {
   }
 
   liveVideoSampleCard() {
-    return this.page.getByRole("group", { name: "Video", exact: true });
+    return this.page.getByRole("figure", { name: "Video", exact: true });
   }
 
   /**

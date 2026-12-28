@@ -43,12 +43,12 @@ export function DestinationRoutingSection({
 }: Readonly<DestinationRoutingSectionProps>) {
   // The text before Enter commits it, for the advisory.
   const [sidecarLiveInput, setSidecarLiveInput] = useState("");
-  // A folded set still routes, so a set that has rules starts open.
-  const [showStudioRules, setShowStudioRules] = useState(
-    Object.keys(options.studioDestinations).length > 0,
-  );
-  const [showTagRules, setShowTagRules] = useState(Object.keys(options.tagDestinations).length > 0);
-  const [showPathRules, setShowPathRules] = useState(options.pathDestinations.length > 0);
+  // For a switch the user never used. Read once, so that removing the last rule does not turn it off.
+  const [hadRules] = useState({
+    studio: Object.keys(options.studioDestinations).length > 0,
+    tag: Object.keys(options.tagDestinations).length > 0,
+    path: options.pathDestinations.length > 0,
+  });
   const orphaned = useOrphanedRules();
 
   return (
@@ -82,8 +82,8 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Per-studio destinations"
         description="Send a studio's items to their own destination."
-        enabled={showStudioRules}
-        onToggle={setShowStudioRules}
+        enabled={options.routeByStudio ?? hadRules.studio}
+        onToggle={(on) => set("routeByStudio", on)}
       >
         <EntityDestinationsEditor
           entityType="studio"
@@ -97,8 +97,8 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Per-tag destinations"
         description="Send a tag's items to their own destination."
-        enabled={showTagRules}
-        onToggle={setShowTagRules}
+        enabled={options.routeByTag ?? hadRules.tag}
+        onToggle={(on) => set("routeByTag", on)}
       >
         <EntityDestinationsEditor
           entityType="tag"
@@ -112,8 +112,8 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Source-path destinations"
         description="Match a source path to a destination. Exact match or regex, top rule first."
-        enabled={showPathRules}
-        onToggle={setShowPathRules}
+        enabled={options.routeByPath ?? hadRules.path}
+        onToggle={(on) => set("routeByPath", on)}
       >
         <div>
           <ObjectArrayEditor<PathDestinationRule>

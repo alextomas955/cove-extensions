@@ -1540,6 +1540,24 @@
           "preventConsecutiveSegments": {
             "type": "boolean"
           },
+          "routeByStudio": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "routeByTag": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "routeByPath": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "studioDestinations": {
             "type": "object",
             "additionalProperties": {
@@ -1767,8 +1785,7 @@
         "required": [
           "rows",
           "next",
-          "entitiesExamined",
-          "budgetExhausted"
+          "entitiesExamined"
         ],
         "type": "object",
         "properties": {
@@ -1791,9 +1808,6 @@
           "entitiesExamined": {
             "type": "integer",
             "format": "int32"
-          },
-          "budgetExhausted": {
-            "type": "boolean"
           }
         }
       },

@@ -15,14 +15,16 @@ const MESSAGES: Record<PreviewSampleWarning, (sample: PreviewSampleResult) => st
 export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }>) {
   const labelId = useId();
   return (
-    <div
-      role="group"
+    <figure
       aria-labelledby={labelId}
       className="break-words rounded-xl border border-border bg-card p-4"
     >
-      <div id={labelId} className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+      <figcaption
+        id={labelId}
+        className="mb-2 text-xs font-medium uppercase tracking-wide text-muted"
+      >
         {result.sampleLabel}
-      </div>
+      </figcaption>
 
       {result.folder.length > 0 ? (
         <div className="mb-1 text-xs text-secondary">{result.folder.replaceAll("/", " / ")} /</div>
@@ -40,6 +42,6 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
           ))}
         </div>
       ) : null}
-    </div>
+    </figure>
   );
 }

@@ -94,6 +94,11 @@ export function DestinationField({
                 : "This is a folder template, not a path. The whole thing becomes folder names under this destination's root."
             }
           />
+          {value.template.includes("\\") ? (
+            <StatusText kind="warning">
+              Use / between folders. A \ doesn&apos;t start a new folder.
+            </StatusText>
+          ) : null}
           <TemplateAdvisories value={value.template} />
         </>
       )}

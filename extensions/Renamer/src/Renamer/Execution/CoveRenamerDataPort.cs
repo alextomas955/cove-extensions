@@ -163,13 +163,14 @@ public class CoveRenamerDataPort : IRenamerDataPort
         .Include(x => x.TextTags).ThenInclude(tt => tt.Tag)
         .AsSplitQuery();
 
+    // Files are in id order, because the first one decides the source folder and the borrowed title.
     private static RenamerEntity MapVideoEntity(Video v) => new(
         v.Id, RenamerFileKind.Video, v.Title, v.Code, v.Studio?.Name, v.Date, v.Organized,
         [.. v.VideoPerformers
             .Where(p => p.Performer is not null && p.Performer.Name.Length > 0)
             .Select(p => new RenamerPerformer(p.Performer!.Id, p.Performer.Name, p.Performer.Gender?.ToString()))],
         [.. v.VideoTags.Where(t => t.Tag is not null && t.Tag.Name.Length > 0).Select(t => (t.Tag!.Id, t.Tag.Name))],
-        [.. v.Files.Select(MapVideoFile)],
+        [.. v.Files.OrderBy(f => f.Id).Select(MapVideoFile)],
         StudioId: v.StudioId,
         ParentStudios: WalkParentStudios(v.Studio),
         Director: v.Director);
@@ -180,7 +181,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Where(p => p.Performer is not null && p.Performer.Name.Length > 0)
             .Select(p => new RenamerPerformer(p.Performer!.Id, p.Performer.Name, p.Performer.Gender?.ToString()))],
         [.. i.ImageTags.Where(t => t.Tag is not null && t.Tag.Name.Length > 0).Select(t => (t.Tag!.Id, t.Tag.Name))],
-        [.. i.Files.Select(MapImageFile)],
+        [.. i.Files.OrderBy(f => f.Id).Select(MapImageFile)],
         StudioId: i.StudioId,
         ParentStudios: WalkParentStudios(i.Studio));
 
@@ -190,7 +191,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Where(p => p.Performer is not null && p.Performer.Name.Length > 0)
             .Select(p => new RenamerPerformer(p.Performer!.Id, p.Performer.Name, p.Performer.Gender?.ToString()))],
         [.. a.AudioTags.Where(t => t.Tag is not null && t.Tag.Name.Length > 0).Select(t => (t.Tag!.Id, t.Tag.Name))],
-        [.. a.Files.Select(MapAudioFile)],
+        [.. a.Files.OrderBy(f => f.Id).Select(MapAudioFile)],
         StudioId: a.StudioId,
         ParentStudios: WalkParentStudios(a.Studio));
 
@@ -200,7 +201,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Where(p => p.Performer is not null && p.Performer.Name.Length > 0)
             .Select(p => new RenamerPerformer(p.Performer!.Id, p.Performer.Name, p.Performer.Gender?.ToString()))],
         [.. t.TextTags.Where(x => x.Tag is not null && x.Tag.Name.Length > 0).Select(x => (x.Tag!.Id, x.Tag.Name))],
-        [.. t.Files.Select(MapTextFile)],
+        [.. t.Files.OrderBy(f => f.Id).Select(MapTextFile)],
         StudioId: t.StudioId,
         ParentStudios: WalkParentStudios(t.Studio));
 

@@ -178,6 +178,38 @@ public sealed class DestinationResolverTests
         }
     }
 
+    // Settings saved before the switches existed read back as null.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ARuleSet_RoutesUnlessItsSwitchIsOff(bool? on, bool routes)
+    {
+        var dest = new Destination { Root = "R:rule" };
+        var entity = Entity(studioId: First, tags: [(Anime, "Anime")]);
+        RenamerOptions[] sets =
+        [
+            new() { RouteByStudio = on, StudioDestinations = { [First] = dest } },
+            new() { RouteByTag = on, TagDestinations = { [Anime] = dest } },
+            new()
+            {
+                RouteByPath = on,
+                PathDestinations = [new PathDestinationRule { Pattern = "media/in", Dest = dest }],
+            },
+            new()
+            {
+                RouteByPath = on,
+                PathDestinations = [new PathDestinationRule { Pattern = "^media/", IsRegex = true, Dest = dest }],
+            },
+        ];
+
+        Assert.All(sets, options =>
+        {
+            var r = DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance));
+            Assert.Equal(routes ? dest : null, r.Destination);
+        });
+    }
+
     [Fact]
     public void ExactSourcePath_BeatsRegex()
     {
