@@ -160,6 +160,13 @@ internal sealed partial class WhisparrSyncHost
 
     public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
 
+    /// <summary>As a program that has the file open does on Windows, and a folder closed to Cove does
+    /// elsewhere.</summary>
+    public static IDisposable KeptFromRemoval(string path)
+        => OperatingSystem.IsWindows()
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
+            : new ClosedFolder(Path.GetDirectoryName(path)!);
+
     private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
 
     private void RemoveFolders()
@@ -167,6 +174,29 @@ internal sealed partial class WhisparrSyncHost
         foreach (var folder in _folders)
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class ClosedFolder : IDisposable
+    {
+        private readonly string _folder;
+        private readonly UnixFileMode _mode;
+
+        public ClosedFolder(string folder)
+        {
+            _folder = folder;
+            _mode = OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(folder);
+            Set(UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        public void Dispose() => Set(_mode);
+
+        private void Set(UnixFileMode mode)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, mode);
+            }
         }
     }
 }

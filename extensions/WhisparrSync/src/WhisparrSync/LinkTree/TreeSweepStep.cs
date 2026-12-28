@@ -53,11 +53,26 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
 
     /// <summary>
     /// Decides about each name again, because time has passed since <paramref name="folder"/> was
-    /// read. Answers how many links went.
+    /// read. Answers how many links went, and how many the file system did not let go.
     /// </summary>
-    internal int RemoveLinksIn(SweptFolder folder)
-        => NamesIn(folder.Path).Count(name => name.Kept is null
-            && TreeLinkPort.Remove(folder.TreeRoot, name.Path, refusals));
+    internal (int Removed, int StillThere) RemoveLinksIn(SweptFolder folder)
+    {
+        var removed = 0;
+        var stillThere = 0;
+        foreach (var (path, _) in NamesIn(folder.Path).Where(name => name.Kept is null))
+        {
+            if (TreeLinkPort.Remove(folder.TreeRoot, path, refusals))
+            {
+                removed++;
+            }
+            else if (File.Exists(path))
+            {
+                stillThere++;
+            }
+        }
+
+        return (removed, stillThere);
+    }
 
     /// <summary>
     /// Takes back the links of one scene that are left in its folder under another library path, and

@@ -325,6 +325,24 @@ public sealed class DeletedFilesTests
     }
 
     [Fact]
+    public async Task ALinkThatCannotBeRemovedIsReportedAndGoesAfterTheNextScan()
+    {
+        await using var host = await StartAsync();
+        await DeleteAsync(host, await OwnAsync(host, "a"));
+
+        using (WhisparrSyncHost.KeptFromRemoval(Assert.Single(Links(host))))
+        {
+            Assert.Equal(
+                "1 waiting for a later job. 1 scene unmonitored because you deleted its file.",
+                await RunAsync(host));
+        }
+
+        await host.EndLibraryScanAsync();
+        Assert.Equal("1 link removed.", await RunAsync(host));
+        Assert.Empty(Links(host));
+    }
+
+    [Fact]
     public async Task ManyDeletesStartOneJobWhichRunsAlone()
     {
         await using var host = await StartAsync();

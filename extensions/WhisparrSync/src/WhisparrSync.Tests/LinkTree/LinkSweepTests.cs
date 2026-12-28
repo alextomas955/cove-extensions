@@ -140,7 +140,7 @@ public sealed class LinkSweepTests
         var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
 
         string said;
-        using (KeptFromRemoval(link))
+        using (WhisparrSyncHost.KeptFromRemoval(link))
         {
             said = await SyncAsync(host);
         }
@@ -198,33 +198,4 @@ public sealed class LinkSweepTests
 
     private static async Task<string> SyncAsync(WhisparrSyncHost host, CancellationTokenSource? stopping = null)
         => (await host.SyncLibraryAsync(stopping: stopping)).Summaries[^1];
-
-    // As a program that has the file open does on Windows, and a folder closed to Cove does elsewhere.
-    private static IDisposable KeptFromRemoval(string path)
-        => OperatingSystem.IsWindows()
-            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
-            : new ClosedFolder(Path.GetDirectoryName(path)!);
-
-    private sealed class ClosedFolder : IDisposable
-    {
-        private readonly string _folder;
-        private readonly UnixFileMode _mode;
-
-        public ClosedFolder(string folder)
-        {
-            _folder = folder;
-            _mode = OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(folder);
-            Set(UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        }
-
-        public void Dispose() => Set(_mode);
-
-        private void Set(UnixFileMode mode)
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(_folder, mode);
-            }
-        }
-    }
 }

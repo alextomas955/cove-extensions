@@ -168,8 +168,8 @@ stays for longer when:
 
 - **You deleted the file outside Cove.** In Cove, go to **Settings → Operations → Maintenance**. Beside
   **Clean**, select **Run**.
-- **The file is less than an hour old, or Whisparr was not running.** After that, the next deleted
-  video, Cove scan or library sync removes the link.
+- **The file is less than an hour old, Whisparr was not running, or Cove could not remove the link.** The
+  next deleted video, Cove scan or library sync tries again.
 - **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
   link after it linked the other file. If the sync says that some files were not linked, correct that
   first.
