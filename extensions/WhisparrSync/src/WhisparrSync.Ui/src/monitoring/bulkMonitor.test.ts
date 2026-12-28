@@ -215,7 +215,7 @@ test.each([
     sent: { verb: "monitor", scope: "futureScenes" },
     title: "Monitor new releases of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.",
+      "Whisparr adds the performers it does not have. Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.",
   },
   {
     entityType: "performers",

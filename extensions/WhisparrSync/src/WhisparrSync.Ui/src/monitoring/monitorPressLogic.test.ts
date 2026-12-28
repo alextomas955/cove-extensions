@@ -178,26 +178,37 @@ describe("what the control says about a change that started a run", () => {
   );
 });
 
-// The answer names the state before the job, which here is monitored for all scenes.
+// The answer names the state before the job.
 describe("what the control says about the job that monitors a performer's new releases", () => {
-  const press = {
-    kind: "answered",
-    sent: { verb: "monitor", scope: "futureScenes", alreadyShown: false },
-    answer: { refusal: { kind: "none" }, monitored: true, scope: "allScenes", jobId: "job-1" },
-  } as const;
+  const pressBefore = (before: { monitored: boolean; scope: "allScenes" | null }) =>
+    ({
+      kind: "answered",
+      sent: { verb: "monitor", scope: "futureScenes", alreadyShown: false },
+      answer: { refusal: { kind: "none" }, jobId: "job-1", ...before },
+    }) as const;
+  const allScenes = { monitored: true, scope: "allScenes" } as const;
 
   it.each([
     [
+      allScenes,
+      { kind: "underWay", queued: false } as const,
+      "busy",
+      "The job is running. Its result will be in Settings → Operations → Jobs.",
+    ],
+    [
+      { monitored: false, scope: null },
       { kind: "underWay", queued: false } as const,
       "busy",
       "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.",
     ],
     [
+      allScenes,
       { kind: "nothingToDo", line: "Monitored: new releases." } as const,
       "done",
       "Monitored: new releases.",
     ],
     [
+      allScenes,
       {
         kind: "stopped",
         cancelled: false,
@@ -206,8 +217,8 @@ describe("what the control says about the job that monitors a performer's new re
       "problem",
       "Monitor new releases did not finish. Why.",
     ],
-  ])("states %o as the job's own line", (run, mark, sentence) =>
-    expect(noticeOf(press, { kind: "performer", run })).toEqual({ mark, sentence }),
+  ])("where the performer was %o, a job that is %o", (before, run, mark, sentence) =>
+    expect(noticeOf(pressBefore(before), { kind: "performer", run })).toEqual({ mark, sentence }),
   );
 });
 

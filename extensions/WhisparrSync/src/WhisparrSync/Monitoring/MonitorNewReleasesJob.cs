@@ -65,8 +65,10 @@ internal sealed class MonitorNewReleasesJob(
             throw NothingMonitored(refusal, progress);
         }
 
-        await LinkEntityFilesJob.EnqueueAsync(jobs, WhisparrEntityKind.Performer, coveId, markListed: false, ct)
-            .ConfigureAwait(false);
+        // Not the job's token: the choice took effect, so a cancel that came during it does not lose
+        // the linking.
+        await LinkEntityFilesJob.EnqueueAsync(
+            jobs, WhisparrEntityKind.Performer, coveId, markListed: false, CancellationToken.None).ConfigureAwait(false);
         progress.SetSummary(
             "Monitored: new releases."
                 + (newReleases.WasMonitored ? PerformerNewReleases.OlderScenesCanDownload : string.Empty)

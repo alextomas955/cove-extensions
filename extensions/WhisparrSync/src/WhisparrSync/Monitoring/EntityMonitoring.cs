@@ -308,8 +308,8 @@ internal sealed class EntityMonitoring(
         return refusal;
     }
 
-    // Whisparr has to list a performer's older scenes before it is set to want new ones, which takes
-    // too long for a request.
+    // Whisparr has to list the older scenes of a performer it does not monitor before it is set to
+    // want new ones, which takes too long for a request. So every performer goes through the job.
     internal static bool ListsOlderScenesFirst(WhisparrEntityKind kind, MonitorScope scope)
         => kind is WhisparrEntityKind.Performer && scope is MonitorScope.FutureScenes;
 

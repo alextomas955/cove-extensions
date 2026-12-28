@@ -350,7 +350,7 @@ const ALL_SCENES_FOR_ONE =
 const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
 
 const NEW_RELEASES_FOR_ONE_PERFORMER =
-  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, that is every older scene.";
+  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.";
 
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";

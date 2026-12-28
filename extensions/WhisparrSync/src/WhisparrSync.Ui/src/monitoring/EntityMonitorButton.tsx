@@ -104,7 +104,7 @@ function EntityMonitorControl({
       return;
     }
     // All scenes is sent again: it monitors the listed scenes that an earlier job left out. So is
-    // new releases of a performer: what Cove remembers can be from an earlier Whisparr.
+    // new releases of a performer: the page can be older than a change made in Whisparr.
     if (id === "monitorNewReleases" && selected && kind === "studio") return;
     const { scope, confirmation } = MONITOR_ACTIONS[id];
     const ask = { verb, scope };

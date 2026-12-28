@@ -10,16 +10,15 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Monitoring;
 
 /// <summary>
-/// Monitors a performer for new releases only. Whisparr first lists the older scenes, and only then
-/// does the choice take effect.
+/// Monitors a performer for new releases only. Where Whisparr does not monitor the performer yet, it
+/// first lists the older scenes unmonitored, and only then does the choice take effect.
 /// </summary>
 /// <remarks>
 /// A date gate would do it in one write, and put every older scene on Whisparr's exclusion list.
-/// It takes as long as Whisparr's read of the performer, so only a job calls it.
+/// Listing takes as long as Whisparr's read of the performer, so only a job calls this.
 /// <para>
-/// A performer that is not monitored has its older scenes listed unmonitored. One that is monitored
-/// stays so during the read, and Whisparr lists its older scenes monitored, as it would without this.
-/// So a run that stops early leaves either one with the monitoring it had.
+/// For a performer that Whisparr monitors, no field there changes, so the choice is only recorded.
+/// The older scenes keep their monitoring, and Whisparr lists any others monitored.
 /// </para>
 /// </remarks>
 internal sealed class PerformerNewReleases(
@@ -39,14 +38,13 @@ internal sealed class PerformerNewReleases(
     internal const string OlderScenesCanDownload = " Older scenes that Whisparr monitors can still download.";
 
     /// <summary>
-    /// The performer was monitored before the run. Whisparr can have more of its older scenes
-    /// monitored than before, because it lists them so.
+    /// The performer was monitored before the run, so older scenes can be monitored too.
     /// </summary>
     internal bool WasMonitored { get; private set; }
 
     /// <summary>
     /// The metadata source knows no scene of the performer, so nothing shows that the ID is the
-    /// right one.
+    /// right one. Not asked where the performer was monitored.
     /// </summary>
     internal bool SourceListsNoScenes { get; private set; }
 
@@ -90,56 +88,75 @@ internal sealed class PerformerNewReleases(
             return EntityMonitoringView.Refused(Kind, Refusal.OfRead(read));
         }
 
-        var older = new OlderScenes(
-            target, catalogues(source), new ProviderCatalogueRequest(Kind, foreignId));
-
-        // Asked before anything is sent, so a source Cove cannot read leaves Whisparr as it is.
-        if (await older.ReadPageAsync(1, ct).ConfigureAwait(false) is not { } first)
-        {
-            return EntityMonitoringView.Refused(Kind, RefusalKind.SourceScenesNotRead);
-        }
-
-        SourceListsNoScenes = first is { SceneIds.Count: 0, More: false };
         WasMonitored = read.Value is { Monitored: true };
-        if (!WasMonitored)
+        if (read.Value?.ScopeInForce is MonitorScope.FutureScenes)
         {
-            // What is remembered for a performer that is not monitored is from an earlier choice.
-            await chosen.ForgetAsync(foreignId, ct).ConfigureAwait(false);
+            return new MonitorResolution(OnNewReleases, ListedScenesUnmarked: false, AlreadyInThatState: true);
         }
 
-        var listed = read.Value is { } held
-            ? await ListHeldAsync(coveId, press, held, older, target, progress, ct).ConfigureAwait(false)
-            : await AddAndListAsync(coveId, press, older, target, readDefaults, progress, ct).ConfigureAwait(false);
-        if (listed.Value is not { } entityId)
+        var ready = WasMonitored
+            ? OwnIdOf(read.Value)
+            : await ListOlderScenesAsync().ConfigureAwait(false);
+        if (ready.Value is not { } entityId)
         {
-            return EntityMonitoringView.Refused(Kind, listed.Refusal);
+            return EntityMonitoringView.Refused(Kind, ready.Refusal);
         }
 
         var set = await presses.WriteAsync(
             press,
             coveId,
-            async writeCt =>
-            {
-                // Recorded first. A performer that Whisparr then does not monitor reads as
-                // unmonitored whatever is recorded.
-                await chosen.RecordAsync(foreignId, entityId, writeCt).ConfigureAwait(false);
-                return WasMonitored
-                    ? RefusalKind.None
-                    : Refusal.OfWrite(target.Counted(
-                        await target.Instance.SetEntityMonitoredAsync(Kind, entityId, monitored: true, writeCt)
-                            .ConfigureAwait(false)));
-            },
+            // Not the job's token: a cancel part way would report a choice that took effect as one
+            // that did not finish.
+            _ => SetAndReadBackAsync(foreignId, entityId, target, CancellationToken.None),
             ct).ConfigureAwait(false);
-        if (set is not RefusalKind.None)
+        return set is RefusalKind.None ? OnNewReleases : EntityMonitoringView.Refused(Kind, set);
+
+        async Task<Resolved<int?>> ListOlderScenesAsync()
         {
-            return EntityMonitoringView.Refused(Kind, set);
+            var older = new OlderScenes(
+                target, catalogues(source), new ProviderCatalogueRequest(Kind, foreignId));
+
+            // Asked before anything is sent, so a source Cove cannot read leaves Whisparr as it is.
+            if (await older.ReadPageAsync(1, ct).ConfigureAwait(false) is not { } first)
+            {
+                return RefusalKind.SourceScenesNotRead;
+            }
+
+            SourceListsNoScenes = first is { SceneIds.Count: 0, More: false };
+
+            // What is remembered for a performer that is not monitored is from an earlier choice.
+            await chosen.ForgetAsync(foreignId, ct).ConfigureAwait(false);
+            return read.Value is { } held
+                ? await ListHeldAsync(coveId, press, held, older, target, progress, ct).ConfigureAwait(false)
+                : await AddAndListAsync(coveId, press, older, target, readDefaults, progress, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static EntityMonitoringView OnNewReleases
+        => EntityMonitoringView.State(Kind, present: true, monitored: true, MonitorScope.FutureScenes);
+
+    private static Resolved<int?> OwnIdOf(EntityOnInstance? held)
+        => held?.EntityId is { } entityId ? entityId : RefusalKind.InstanceRefused;
+
+    private async Task<RefusalKind> SetAndReadBackAsync(
+        string foreignId, int entityId, WhisparrTarget target, CancellationToken ct)
+    {
+        // Recorded first. A performer that Whisparr then does not monitor reads as unmonitored
+        // whatever is recorded.
+        await chosen.RecordAsync(foreignId, entityId, ct).ConfigureAwait(false);
+        if (!WasMonitored)
+        {
+            var written = Refusal.OfWrite(target.Counted(
+                await target.Instance.SetEntityMonitoredAsync(Kind, entityId, monitored: true, ct)
+                    .ConfigureAwait(false)));
+            if (written is not RefusalKind.None)
+            {
+                return written;
+            }
         }
 
-        return new MonitorResolution(
-            await monitoring.ReadBackMonitoredAsync(Kind, foreignId, MonitorScope.FutureScenes, target, ct)
-                .ConfigureAwait(false),
-            ListedScenesUnmarked: false,
-            AlreadyInThatState: read.Value?.ScopeInForce is MonitorScope.FutureScenes);
+        return (await monitoring.ReadBackMonitoredAsync(Kind, foreignId, MonitorScope.FutureScenes, target, ct)
+            .ConfigureAwait(false)).Refusal.Kind;
     }
 
     // This and ListHeldAsync answer Whisparr's own id of the performer, once every older scene is
@@ -194,9 +211,10 @@ internal sealed class PerformerNewReleases(
         IJobProgress progress,
         CancellationToken ct)
     {
-        if (held.EntityId is not { } entityId)
+        var own = OwnIdOf(held);
+        if (own.Value is not { } entityId)
         {
-            return RefusalKind.InstanceRefused;
+            return own;
         }
 
         // The wait comes before the write below: a read under way saves its older copy of the
@@ -210,18 +228,15 @@ internal sealed class PerformerNewReleases(
             }
         }
 
-        if (!held.Monitored)
+        var tracked = await presses.WriteAsync(
+            press,
+            coveId,
+            async writeCt => Refusal.OfWrite(target.Counted(
+                await target.Instance.TrackHeldEntityAsync(Kind, entityId, writeCt).ConfigureAwait(false))),
+            ct).ConfigureAwait(false);
+        if (tracked is not RefusalKind.None)
         {
-            var tracked = await presses.WriteAsync(
-                press,
-                coveId,
-                async writeCt => Refusal.OfWrite(target.Counted(
-                    await target.Instance.TrackHeldEntityAsync(Kind, entityId, writeCt).ConfigureAwait(false))),
-                ct).ConfigureAwait(false);
-            if (tracked is not RefusalKind.None)
-            {
-                return tracked;
-            }
+            return tracked;
         }
 
         target.Counted(

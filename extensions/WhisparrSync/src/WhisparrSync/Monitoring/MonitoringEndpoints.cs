@@ -133,13 +133,14 @@ internal sealed class MonitoringEndpoints(
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in EntityMonitoring, which a selection reaches too: a selection of
-        // a thousand entities must not become a thousand jobs.
+        // a thousand entities must not become a thousand jobs. Not the caller's token: a browser that
+        // leaves after Whisparr took the choice would lose the linking.
         if (view is { Refusal.Kind: RefusalKind.None, Monitored: true })
         {
             view = view with
             {
                 JobId = await LinkEntityFilesJob.EnqueueAsync(
-                    jobs, entityKind, coveId, listedScenesUnmarked, ct).ConfigureAwait(false),
+                    jobs, entityKind, coveId, listedScenesUnmarked, CancellationToken.None).ConfigureAwait(false),
             };
         }
 

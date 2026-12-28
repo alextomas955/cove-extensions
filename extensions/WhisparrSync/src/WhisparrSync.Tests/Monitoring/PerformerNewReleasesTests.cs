@@ -47,12 +47,11 @@ public sealed class PerformerNewReleasesTests
 
     // Whisparr ends a read as successful also where it did not list every scene.
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task ASceneThatWhisparrDoesNotListLeavesWhatWasMonitored(bool held, bool monitored)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneThatWhisparrDoesNotListLeavesThePerformerUnmonitored(bool held)
     {
-        await using var host = await StartAsync(held, monitored);
+        await using var host = await StartAsync(held, monitored: false);
         host.Whisparr.Knows(LaterScene, performerIds: [ExampleLibrary.Performer], date: "2019-01-01");
         NeverLists(host);
 
@@ -61,9 +60,9 @@ public sealed class PerformerNewReleasesTests
         host.AssertFailed(
             "Monitor new releases did not finish. Whisparr did not list all scenes of this performer. "
                 + "Select Monitor new releases again later.");
-        await AssertAllScenesAsync(host, monitored);
-        Assert.Equal(monitored, Performer(host)["whisparrMonitorNewItems"]!.GetValue<bool>());
-        Assert.Equal(monitored ? 3 : 0, Monitored(host).Count);
+        await AssertAllScenesAsync(host, monitored: false);
+        Assert.False(Performer(host)["whisparrMonitorNewItems"]!.GetValue<bool>());
+        Assert.Empty(Monitored(host));
         Assert.Equal(3, host.Whisparr.Scenes.Count);
     }
 
@@ -76,7 +75,7 @@ public sealed class PerformerNewReleasesTests
     [InlineData("monitor", false)]
     public async Task ALaterChoiceIsNotUndoneByTheJob(string verb, bool listsAll)
     {
-        await using var host = await StartAsync(held: true);
+        await using var host = await StartAsync(held: true, monitored: false);
         host.Whisparr.Knows(LaterScene, performerIds: [ExampleLibrary.Performer], date: "2019-01-01");
         if (!listsAll)
         {
@@ -97,17 +96,14 @@ public sealed class PerformerNewReleasesTests
     public async Task ALaterChoiceThatWhisparrRefusesLeavesTheJobToFinish(string verb)
     {
         await using var host = await StartAsync(held: true, monitored: verb is "unmonitor");
-        host.Whisparr.Knows(LaterScene, performerIds: [ExampleLibrary.Performer], date: "2019-01-01");
-        WhileWhisparrReads(host, async () =>
-        {
-            host.Whisparr.Answering =
-                sent => sent.Is(HttpMethod.Put, "performer/editor") ? WhisparrDouble.Error() : null;
-            var refused = await host.PressEntityAsync(verb, verb is "monitor" ? AllScenes : null, "performer");
-            Assert.Equal(RefusalKind.InstanceRefused, refused.Refusal.Kind);
-            host.Whisparr.Answering = null;
-        });
+        await host.PressEntityAsync("monitor", FutureScenes, "performer");
+        host.Whisparr.Answering =
+            sent => sent.Is(HttpMethod.Put, "performer/editor") ? WhisparrDouble.Error() : null;
+        var refused = await host.PressEntityAsync(verb, verb is "monitor" ? AllScenes : null, "performer");
+        Assert.Equal(RefusalKind.InstanceRefused, refused.Refusal.Kind);
+        host.Whisparr.Answering = null;
 
-        var progress = await PressAndRunAsync(host);
+        var progress = await host.RunJobsAsync();
 
         Assert.StartsWith("Monitored: new releases.", progress.Summaries[0], StringComparison.Ordinal);
         Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
@@ -256,34 +252,49 @@ public sealed class PerformerNewReleasesTests
         Assert.Empty(Monitored(host));
     }
 
+    // No flag changes in Whisparr, so no answer about the older scenes could make a difference.
     [Fact]
-    public async Task APerformerWhoseScenesAreAllListedKeepsWhatIsMonitoredAndSendsNoWrite()
+    public async Task APerformerOnAllScenesIsSetWithNoWriteAndNoReadOfItsScenes()
     {
         await using var host = await StartAsync(held: true);
+        NeverLists(host);
+        host.Whisparr.Answering = sent => sent.Address.Host == "stashdb.org" ? WhisparrDouble.Error() : null;
 
-        await PressAndRunAsync(host);
+        var progress = await PressAndRunAsync(host);
 
+        Assert.Equal("Monitored: new releases." + OlderScenesCanDownload, progress.Summaries[0]);
         Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
         Assert.DoesNotContain(
             host.Whisparr.Writes,
-            sent => sent.Is(HttpMethod.Put, "performer/editor") && sent.Json!["monitored"] is not null);
+            sent => sent.Json?["performerIds"]?.AsArray().Any(id => id!.GetValue<int>() == PerformerId(host)) is true);
         Assert.Equal(2, Monitored(host).Count);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AnOlderSceneThatWhisparrStillHadToListArrivesAsThePerformerWas(bool monitored)
+    [Fact]
+    public async Task APerformerAlreadyOnNewReleasesIsCountedAsAlreadyMonitored()
     {
-        await using var host = await StartAsync(held: true, monitored);
+        await using var host = await StartAsync(held: true);
+        await PressAndRunAsync(host);
+        NeverLists(host);
+
+        await BulkAsync(host, 1);
+        var progress = await host.RunJobsAsync();
+
+        Assert.StartsWith(
+            "Nothing was monitored. 1 performer already monitored.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnOlderSceneThatWhisparrStillHadToListArrivesUnmonitored()
+    {
+        await using var host = await StartAsync(held: true, monitored: false);
         host.Whisparr.Knows(LaterScene, performerIds: [ExampleLibrary.Performer], date: "2019-01-01");
 
         var progress = await PressAndRunAsync(host);
 
-        Assert.Equal(
-            "Monitored: new releases." + (monitored ? OlderScenesCanDownload : ""), progress.Summaries[0]);
+        Assert.Equal("Monitored: new releases.", progress.Summaries[0]);
         Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
-        Assert.Equal(monitored ? 3 : 0, Monitored(host).Count);
+        Assert.Empty(Monitored(host));
         Assert.Equal(3, host.Whisparr.Scenes.Count);
     }
 
@@ -320,7 +331,7 @@ public sealed class PerformerNewReleasesTests
     [Fact]
     public async Task ASourceCoveCannotReadLeavesWhisparrAsItIs()
     {
-        await using var host = await StartAsync(held: true);
+        await using var host = await StartAsync(held: true, monitored: false);
         host.Whisparr.Answering = sent => sent.Address.Host == "stashdb.org" ? WhisparrDouble.Error() : null;
 
         await PressAndRunAsync(host);
@@ -329,7 +340,6 @@ public sealed class PerformerNewReleasesTests
             "Monitor new releases did not finish. Cove could not read the scenes of this performer from the metadata "
                 + "source. Check it in Settings → Data Sources & Data → Metadata Servers.");
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
     }
 
     [Fact]
@@ -360,22 +370,26 @@ public sealed class PerformerNewReleasesTests
         Assert.False((await host.ReadEntityAsync("performer")).Monitored);
     }
 
-    [Fact]
-    public async Task ACancelledJobLeavesAPerformerOnAllScenesAsItWas()
+    // The second row is the read back.
+    [Theory]
+    [InlineData("PUT performer/editor")]
+    [InlineData("GET performer/" + ExampleLibrary.Performer)]
+    public async Task ACancelThatComesWhileNewReleasesAreSetLeavesThemMonitoredAndSaysSo(string request)
     {
-        await using var host = await StartAsync(held: true);
-        host.Whisparr.Knows(LaterScene, performerIds: [ExampleLibrary.Performer], date: "2019-01-01");
+        await using var host = await StartAsync(held: false);
         using var stopping = new CancellationTokenSource();
-        WhileWhisparrReads(host, stopping.CancelAsync);
+        host.Whisparr.Arriving = sent
+            => sent.ToString() == request && host.Whisparr.Writes.Any(write => write.Is(HttpMethod.Put, "performer/editor"))
+                ? stopping.CancelAsync()
+                : Task.CompletedTask;
 
         await host.PressEntityAsync("monitor", FutureScenes, "performer");
         var progress = await host.RunJobsAsync(stopping);
 
-        Assert.Equal(WasCancelled, progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
-        await AssertAllScenesAsync(host, monitored: true);
-        Assert.Equal(3, Monitored(host).Count);
-        Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Put, "performer/editor"));
+        Assert.True(stopping.IsCancellationRequested);
+        Assert.Equal("Monitored: new releases.", progress.Summaries[0]);
+        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
     }
 
     // A wrong ID in Cove reads like a performer without scenes.
@@ -481,24 +495,6 @@ public sealed class PerformerNewReleasesTests
         Performer(host)["whisparrMonitorNewItems"] = true;
 
         Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
-    }
-
-    // Added in Whisparr itself after it was set up again, so what Cove remembers still matches it.
-    [Fact]
-    public async Task WhatCoveRemembersDoesNotEndTheJob()
-    {
-        await using var host = await StartAsync(held: true);
-        await PressAndRunAsync(host);
-        var id = PerformerId(host);
-        host.Whisparr.Performers.Clear();
-        host.Whisparr.Scenes.Clear();
-        host.Whisparr.HoldsPerformer(ExampleLibrary.Performer)["id"] = id;
-        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
-
-        var progress = await PressAndRunAsync(host);
-
-        Assert.Equal("Monitored: new releases." + OlderScenesCanDownload, progress.Summaries[0]);
-        Assert.Equal(2, Monitored(host).Count);
     }
 
     // Set in Whisparr itself. It keeps older scenes out, which is what new releases means there.

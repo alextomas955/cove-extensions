@@ -149,7 +149,7 @@ test("pressing New Releases while it is selected sends nothing and asks nothing"
   expect(notices()).toEqual([]);
 });
 
-// What Cove remembers can be from an earlier Whisparr, and the job then finds out.
+// The page can be older than a change made in Whisparr, which the job reads again.
 test("a performer's New Releases is sent again while it is selected", async () => {
   const user = userEvent.setup();
   answers.read = () =>

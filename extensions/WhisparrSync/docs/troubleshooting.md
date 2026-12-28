@@ -158,30 +158,31 @@ there when you change to **Monitor all scenes**. To get them:
 
 ### New releases of a performer are not monitored
 
-**Monitor new releases** on a performer is a job. It takes effect only after Whisparr lists every older
-scene. When the job ends with _Monitor new releases did not finish._, the rest of the message gives the
-reason:
+**Monitor new releases** on a performer is a job. If the performer was not monitored, it takes effect only
+after Whisparr lists every older scene. When the job ends with _Monitor new releases did not finish._, the
+rest of the message gives the reason:
 
 - **Whisparr did not list all scenes of this performer.** Whisparr can get a scene later than StashDB or
   ThePornDB. Select **Monitor new releases** again later.
 - **Cove could not read the scenes of this performer from the metadata source.** Check the source in
   **Settings → Data Sources & Data → Metadata Servers**, then select **Monitor new releases** again.
 
-The performer keeps the monitoring it had. If all scenes were monitored, older scenes can still download.
-If Cove was closed or restarted during the job, there is no message. Select **Monitor new releases** again.
+The performer keeps the monitoring it had. If Cove was closed or restarted during the job, there is no
+message. Select **Monitor new releases** again.
 
 If the message says that _StashDB lists no scenes for this performer_, the performer's ID in Cove can be
 wrong. Compare it with the performer's page on StashDB or ThePornDB.
 
 ### A performer shows new releases, but older scenes download
 
-Older scenes that Whisparr already monitored can still download. To stop them, open the **Missing** tab,
-select **Unmonitor all listed**, then confirm.
+If all scenes were monitored before, the older scenes stay monitored. Selecting **Monitor new releases**
+again does not change that. See [Stop the older scenes of a
+performer](./how-to/monitor-studio-or-performer#stop-the-older-scenes-of-a-performer).
 
 The menu can also be wrong. Whisparr does not say whether a performer is monitored for new releases or for
 all scenes, so Cove remembers what you selected in Cove. If you set up Whisparr again, or change the
 performer in Whisparr itself, the menu can show **Monitor new releases** while Whisparr monitors all scenes.
-Select the row you want again in Cove.
+The same steps correct that. If you want all scenes, select **Monitor all scenes**.
 
 ### Unmonitor did not stop a download
 
