@@ -147,6 +147,9 @@ deletes nothing in Whisparr.
   or delete one of two copies.
 - **The file is less than an hour old, or Whisparr did not take the change.** The link stays, and the job
   after the next deleted video, the next Cove scan or the next library sync does the work.
+- **You deleted other videos shortly before.** Each job reads all the hard links, which takes time in a
+  large library. A delete soon after a job starts no new one. The next Cove scan, library sync or later
+  delete does the work.
 - **Whisparr downloaded the file into `.wsync` itself, and that file is still there.** Whisparr still has
   the scene and its file, so Cove tells it nothing. Delete the file in Whisparr too. If the scene is
   monitored, unmonitor or exclude it there first.

@@ -379,6 +379,41 @@ public sealed class DeletedFilesTests
         Assert.False(IsMonitored(host, "b"));
     }
 
+    // Reading three folders takes three minutes here.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADeleteSoonAfterALongJobIsLeftForTheNextScanOrALaterDelete(bool scan)
+    {
+        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
+        await using var host = await StartAsync(clock: clock);
+        var first = await OwnAsync(host, "a");
+        var second = await OwnAsync(host, "b");
+        await OwnAsync(host, "c");
+        await DeleteAsync(host, first);
+        clock.PassingAtEachRead = TimeSpan.FromMinutes(1);
+        await RunAsync(host);
+        clock.PassingAtEachRead = TimeSpan.Zero;
+
+        await DeleteAsync(host, second, folder: "b");
+        clock.Ahead += TimeSpan.FromMinutes(15);
+        await ReportDeletedAsync(host);
+        Assert.Single(CleanUps(host));
+
+        if (scan)
+        {
+            await host.EndLibraryScanAsync();
+        }
+        else
+        {
+            clock.Ahead += TimeSpan.FromMinutes(15);
+            await ReportDeletedAsync(host);
+        }
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+        Assert.False(IsMonitored(host, "b"));
+    }
+
     // Cove tells no extension about a video deleted while the extension was turned off.
     [Fact]
     public async Task TheFirstScanAfterAStartHandlesTheDeletesNoOneReported()

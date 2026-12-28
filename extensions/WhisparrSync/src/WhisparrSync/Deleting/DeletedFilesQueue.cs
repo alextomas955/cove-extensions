@@ -20,7 +20,7 @@ internal sealed class DeletedFilesQueue(
     internal Task VideoDeletedAsync(CancellationToken ct)
     {
         state.Leave();
-        return StartAsync(ct);
+        return state.Rests ? Task.CompletedTask : StartAsync(ct);
     }
 
     internal Task ScanEndedAsync(CancellationToken ct) => state.Left ? StartAsync(ct) : Task.CompletedTask;

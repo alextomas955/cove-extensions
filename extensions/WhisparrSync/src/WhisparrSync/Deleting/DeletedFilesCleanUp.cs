@@ -22,7 +22,8 @@ internal sealed class DeletedFilesCleanUp(
     OwnedScenePort library,
     OptionsStore options,
     FilesLeavingTheDisk leaving,
-    DeletedFilesState state)
+    DeletedFilesState state,
+    TimeProvider clock)
 {
     // Also how many identifiers one read of the library and one of Whisparr name.
     private const int FoldersInOneBatch = 100;
@@ -66,6 +67,8 @@ internal sealed class DeletedFilesCleanUp(
         var scenes = new DeletedScenes(
             target.Whisparr, (await options.LoadAsync(ct).ConfigureAwait(false)).DeletedFileBehavior, tally);
         var linksLeft = false;
+        var reading = TimeSpan.Zero;
+        var since = clock.GetTimestamp();
         foreach (var batch in sweep.Folders(ct).Chunk(FoldersInOneBatch))
         {
             foreach (var folder in batch)
@@ -78,11 +81,15 @@ internal sealed class DeletedFilesCleanUp(
                 });
             }
 
+            // Without the time Whisparr takes to answer, which does not grow with the library.
+            reading += clock.GetElapsedTime(since);
             linksLeft |= await RemoveAsync(
                 [.. batch.Where(folder => folder.Removable > 0)], target, scenes, everySceneIsPlaced, tally, ct)
                 .ConfigureAwait(false);
+            since = clock.GetTimestamp();
         }
 
+        state.FoldersRead(reading + clock.GetElapsedTime(since));
         return linksLeft;
     }
 
