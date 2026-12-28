@@ -11,6 +11,8 @@ internal sealed partial class WhisparrInstance
 
     private const string QueuePath = "api/v5/queue";
 
+    private const string SceneHistory = "its history of a scene";
+
     // The events that end a download: imported, failed, ignored, and found by a disk scan. The newest
     // of them says how the last download ended.
     private const string DownloadEnded = "eventType=3&eventType=4&eventType=9&eventType=10";
@@ -72,9 +74,14 @@ internal sealed partial class WhisparrInstance
         var answered = await ContainedAsync(
                 () => transport.SendAsync(
                     binding, HttpMethod.Get, path, body: null, WhisparrTransport.RequestTimeout, ct),
-                RequestLost("its history of a scene"),
+                RequestLost(SceneHistory),
                 ct)
             .ConfigureAwait(false);
+        if (answered.StatusCode is { } status && !answered.Taken)
+        {
+            RequestLost(SceneHistory)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
+        }
+
         return answered.Read(HistoryProjector.DownloadFailureIn).Value;
     }
 }

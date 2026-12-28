@@ -174,10 +174,11 @@ public sealed class SceneDetailRouteTests
                 ? new SceneDownloadFailure(new DateTimeOffset(2026, 12, 19, 20, 0, 0, TimeSpan.Zero), message!)
                 : null,
             (await ReadAsync(host)).LastDownloadFailure);
-        Assert.EndsWith(
-            "&page=1&pageSize=1&sortKey=date&sortDirection=descending",
-            Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.Query,
-            StringComparison.Ordinal);
+        // Whisparr reads an array only from a key that is repeated.
+        Assert.Equal(
+            $"/api/v5/history?movieIds={scene}&eventType=3&eventType=4&eventType=9&eventType=10"
+                + "&page=1&pageSize=1&sortKey=date&sortDirection=descending",
+            Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.PathAndQuery);
     }
 
     // A queue that was not read can hold a newer download of the scene.
@@ -200,10 +201,10 @@ public sealed class SceneDetailRouteTests
     }
 
     [Theory]
-    [InlineData(500, "nope")]
-    [InlineData(200, "{not json")]
-    [InlineData(0, "")]
-    public async Task AHistoryThatWasNotReadLeavesTheRestOfTheSceneShown(int status, string body)
+    [InlineData(500, "nope", "its history of a scene (answered 500)")]
+    [InlineData(200, "{not json", null)]
+    [InlineData(0, "", "its history of a scene (HttpRequestException)")]
+    public async Task AHistoryThatWasNotReadLeavesTheRestOfTheSceneShown(int status, string body, string? logged)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         AnswerWith(host, "history", status, body);
@@ -212,6 +213,15 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal((WhisparrEntityState.Monitored, PageInWhisparr), (view.State, view.WhisparrUrl));
         Assert.Null(view.LastDownloadFailure);
+        var lines = host.Log.Lines.Where(line => line.Message.Contains("history", StringComparison.Ordinal)).ToList();
+        if (logged is null)
+        {
+            Assert.Empty(lines);
+        }
+        else
+        {
+            Assert.Contains(logged, Assert.Single(lines).Message, StringComparison.Ordinal);
+        }
     }
 
     // A browser cannot open an address with no scheme, so the page stays on the address Cove uses.
