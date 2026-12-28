@@ -6,7 +6,8 @@ namespace WhisparrSync.Missing;
 
 internal sealed record InstanceCataloguePage(
     IReadOnlyList<WhisparrCatalogueScene> Scenes,
-    int CatalogueSize);
+    int CatalogueSize,
+    int MonitoredCount);
 
 /// <summary>
 /// Turns the scenes Whisparr lists for one entity into the page the user asked for, with no
@@ -59,7 +60,7 @@ internal static class InstanceCatalogueLogic
             ? []
             : narrowed.Skip((int)skipped).Take(bounded).ToArray();
 
-        return new InstanceCataloguePage(taken, size);
+        return new InstanceCataloguePage(taken, size, narrowed.Count(scene => scene.Monitored));
     }
 
     /// <summary>
@@ -211,7 +212,7 @@ internal static class InstanceCatalogueLogic
             ],
         };
 
-    private static DateOnly? DateOf(WhisparrCatalogueScene scene)
+    internal static DateOnly? DateOf(WhisparrCatalogueScene scene)
         => DateOnly.TryParse(
             scene.ReleaseDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date

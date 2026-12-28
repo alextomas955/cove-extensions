@@ -285,6 +285,7 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
     description: null,
     performers: [],
     state: "notAdded",
+    notReleasedYet: false,
     download: null,
     whisparrUrl: null,
     ...overrides,
@@ -317,6 +318,7 @@ export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPa
   return {
     cards: [],
     catalogueSize: 0,
+    monitoredCount: 0,
     instanceCatalogueCount: 0,
     providerCatalogueCount: null,
     excludedCount: 0,

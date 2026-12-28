@@ -4191,6 +4191,7 @@
           "description",
           "performers",
           "state",
+          "notReleasedYet",
           "download",
           "whisparrUrl"
         ],
@@ -4240,6 +4241,9 @@
           },
           "state": {
             "$ref": "#/components/schemas/WhisparrEntityState"
+          },
+          "notReleasedYet": {
+            "type": "boolean"
           },
           "download": {
             "oneOf": [
@@ -4333,6 +4337,7 @@
         "required": [
           "cards",
           "catalogueSize",
+          "monitoredCount",
           "instanceCatalogueCount",
           "providerCatalogueCount",
           "excludedCount",
@@ -4350,6 +4355,10 @@
             }
           },
           "catalogueSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monitoredCount": {
             "type": "integer",
             "format": "int32"
           },

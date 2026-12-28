@@ -65,6 +65,21 @@ public sealed class MissingPageQueryTests
         Assert.Equal(size, view.CatalogueSize);
     }
 
+    // The tab offers to monitor the whole list, and the page shown can hold no scene that is not
+    // monitored.
+    [Theory]
+    [InlineData("?perPage=1", 3, 1)]
+    [InlineData("?q=pool", 1, 1)]
+    [InlineData("?filters=status:unmonitored", 2, 0)]
+    public async Task TheMonitoredScenesAreCountedOverTheWholeNarrowedList(string query, int size, int monitored)
+    {
+        await using var host = await StartMixedAsync();
+
+        var view = await host.MissingPageAsync(query: query);
+
+        Assert.Equal((size, monitored), (view.CatalogueSize, view.MonitoredCount));
+    }
+
     [Fact]
     public async Task TheMenusOfferWhatTheWholeListHas()
     {

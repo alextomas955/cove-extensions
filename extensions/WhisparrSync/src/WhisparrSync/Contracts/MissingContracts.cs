@@ -99,7 +99,8 @@ public sealed record MissingPerformerChip(string ProviderPerformerId, string Nam
 /// <summary>
 /// <c>SceneUrl</c> is null where the source publishes no address. <c>Download</c> is null where the
 /// queue names no stage for the scene or did not answer. <c>WhisparrUrl</c> is null where Whisparr
-/// lists the scene without holding an entry for it.
+/// lists the scene without holding an entry for it. <c>NotReleasedYet</c> is a release date after
+/// today, so a search cannot find the scene.
 /// </summary>
 public sealed record MissingCard(
     string ProviderSceneId,
@@ -111,6 +112,7 @@ public sealed record MissingCard(
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
     WhisparrEntityState State,
+    bool NotReleasedYet,
     [property: JsonRequired] SceneDownload? Download = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 
@@ -142,7 +144,8 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <remarks>
 /// <c>CatalogueSize</c> is how many scenes the pager pages through: Whisparr's catalogue less what
 /// the library holds and what the user excluded, narrowed by the search and the filters. Under the
-/// excluded status it is the excluded scenes in place of the ones left.
+/// excluded status it is the excluded scenes in place of the ones left. <c>MonitoredCount</c> is how
+/// many of them Whisparr monitors.
 /// <para>
 /// <c>InstanceCatalogueCount</c> and <c>ProviderCatalogueCount</c> are the entity's whole catalogue
 /// as each side counts it. Whisparr builds its catalogue over the minutes after an entity is added,
@@ -152,12 +155,14 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <para>
 /// <c>ExcludedCount</c> covers the whole catalogue, less the scenes the library holds.
 /// <c>UnmatchedVideos</c> is null where every video has an identifier, where the page has no card
-/// and under the excluded status. <c>ProviderName</c> is null on a page refused before Whisparr said which source it reads.
+/// and under the excluded status. <c>ProviderName</c> is null on a page refused before Whisparr said
+/// which source it reads.
 /// </para>
 /// </remarks>
 public sealed record MissingPageView(
     IReadOnlyList<MissingCard> Cards,
     int CatalogueSize,
+    int MonitoredCount,
     int InstanceCatalogueCount,
     int? ProviderCatalogueCount,
     int ExcludedCount,

@@ -39,6 +39,7 @@ public sealed class MissingCardTests
                 "An invented scene.",
                 [new MissingPerformerChip("p-1", "Ada Byron")],
                 WhisparrEntityState.Monitored,
+                NotReleasedYet: false,
                 new SceneDownload(SceneDownloadStage.Downloading, 45),
                 "http://whisparr:6969/movie/a"),
             page.Cards[0],
@@ -46,6 +47,22 @@ public sealed class MissingCardTests
         Assert.Equal(
             ("b", WhisparrEntityState.Unmonitored, null),
             (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
+    }
+
+    // A scene that comes out today can be found today.
+    [Fact]
+    public async Task OnlyAReleaseDateAfterTodayIsNotReleasedYet()
+    {
+        await using var host = await StartAsync(
+            clock: new MovableClock(new DateTimeOffset(2024, 6, 1, 23, 59, 0, TimeSpan.Zero)));
+        Hold(host, "tomorrow", "2024-06-02");
+        Hold(host, "today", "2024-06-01");
+        Hold(host, "yesterday", "2024-05-31");
+        Hold(host, "undated")["releaseDate"] = null;
+
+        Assert.Equal(
+            [("tomorrow", true), ("today", false), ("yesterday", false), ("undated", false)],
+            (await host.MissingPageAsync()).Cards.Select(card => (card.ProviderSceneId, card.NotReleasedYet)));
     }
 
     // The queue is read again for each page, for the scenes on that page alone.
@@ -142,9 +159,9 @@ public sealed class MissingCardTests
         Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host == "stashdb.org");
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb = false)
+    private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb = false, TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync();
+        var host = await WhisparrSyncHost.StartAsync(clock: clock);
         if (fromThePornDb)
         {
             host.TakeScenesFromThePornDb();

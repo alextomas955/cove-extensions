@@ -10,7 +10,8 @@ internal sealed class MissingPagePlanner(
     MissingSetReader sets,
     ProviderCatalogueSource catalogues,
     LibrarySceneIdentityPort library,
-    InstanceCatalogueCache cache)
+    InstanceCatalogueCache cache,
+    TimeProvider clock)
 {
     // Each cover is one request, and ThePornDB takes few in a short time. More than this many would
     // keep the user waiting for the page. The bare cards past it show no cover.
@@ -66,9 +67,11 @@ internal sealed class MissingPagePlanner(
                 .ConfigureAwait(false))
             .Value;
 
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
         List<MissingCard> cards =
         [
-            .. page.Scenes.Select(scene => CardFor(scene, asksForExcluded, catalogue) with
+            .. page.Scenes.Select(scene => CardFor(scene, asksForExcluded, today, catalogue) with
             {
                 Download = scene.InstanceSceneId is { } sceneId ? downloads?.GetValueOrDefault(sceneId) : null,
                 WhisparrUrl = scene.InstanceSceneId is null
@@ -81,6 +84,7 @@ internal sealed class MissingPagePlanner(
         return new MissingPageView(
             cards,
             page.CatalogueSize,
+            page.MonitoredCount,
             derived.Listed,
             counted,
             excluded,
@@ -144,7 +148,7 @@ internal sealed class MissingPagePlanner(
     }
 
     private static MissingCard CardFor(
-        WhisparrCatalogueScene scene, bool excluded, IProviderCatalogue catalogue)
+        WhisparrCatalogueScene scene, bool excluded, DateOnly today, IProviderCatalogue catalogue)
         => new(
             scene.ProviderSceneId,
             scene.Title,
@@ -160,12 +164,14 @@ internal sealed class MissingPagePlanner(
                 (true, _) => WhisparrEntityState.Excluded,
                 (_, true) => WhisparrEntityState.Monitored,
                 _ => WhisparrEntityState.Unmonitored,
-            });
+            },
+            InstanceCatalogueLogic.DateOf(scene) > today);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(
             [],
-            0,
+            CatalogueSize: 0,
+            MonitoredCount: 0,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
             ExcludedCount: 0,
