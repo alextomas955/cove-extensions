@@ -361,9 +361,12 @@ public sealed class SetupCheckTests
     }
 
     // A drive that is not mounted here, while Whisparr still lists its files. A folder made in its place
-    // would look to Cove like a library path that has lost all of its files.
-    [Fact]
-    public async Task ALibraryFolderThatIsGoneFromThisMachineIsNotWritableAndIsNotMade()
+    // would look to Cove like a library path that has lost all of its files, and so would one made in
+    // the empty folder the drive is mounted at.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALibraryFolderWhoseDriveIsNotMountedIsNotWritableAndNothingIsMadeThere(bool mountPointStays)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var folder = host.AddLibraryFolder();
@@ -371,6 +374,11 @@ public sealed class SetupCheckTests
         host.Configuration.CovePaths[0].Path = drive;
         await host.AddFileAsync(drive + "/held/scene.mp4");
         Directory.Move(drive, folder + "/elsewhere");
+        if (mountPointStays)
+        {
+            Directory.CreateDirectory(drive);
+        }
+
         host.Whisparr.Mount(WhisparrDouble.RootFolder, folder + "/elsewhere");
 
         var reading = await ReadAsync(host);
@@ -378,7 +386,8 @@ public sealed class SetupCheckTests
         Assert.Equal(
             Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = drive },
             Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.False(Directory.Exists(drive));
+        Assert.Equal(mountPointStays, Directory.Exists(drive));
+        Assert.False(mountPointStays && Directory.EnumerateFileSystemEntries(drive).Any());
     }
 
     // The check gives the ignore file a second name, and a disk gives one file only so many.

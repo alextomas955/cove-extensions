@@ -148,6 +148,12 @@ internal static partial class TreeLinkPort
         => Streamed(() => Directory.EnumerateFileSystemEntries(folder));
 
     /// <summary>
+    /// What the folder a drive is mounted at is while the drive is not. Cove keeps the records of the
+    /// videos in such a folder, until anything is put in it.
+    /// </summary>
+    public static bool IsMissingOrEmpty(string folder) => !NamesIn(folder).Any();
+
+    /// <summary>
     /// Leaf names, streamed. Empty for a folder that is not there or cannot be read.
     /// </summary>
     public static IEnumerable<string> FoldersIn(string folder)
@@ -224,10 +230,11 @@ internal static partial class TreeLinkPort
     // A new folder on Linux keeps group and other write off, whatever the library folder allows.
     private static void MakeWithItsParentsPermissions(string path)
     {
-        // The drive is not mounted. If the folder were made here, Cove would see a library folder
-        // whose files are all gone.
+        // The drive is not mounted, and the folder it is mounted at is missing or empty. If the
+        // folder were made here, Cove would see a library folder whose files are all gone, and its
+        // Clean would delete the records of every video on that drive.
         var parent = Path.GetDirectoryName(path);
-        if (!Directory.Exists(parent))
+        if (parent is null || IsMissingOrEmpty(parent))
         {
             return;
         }

@@ -309,6 +309,8 @@ The check names the library path.
 
 - **Cove cannot write in the folder.** Give the user that Cove runs as write access to it. If Cove runs
   in Docker, see [Give Cove's container write access](#give-coves-container-write-access).
+- **The drive is not mounted.** Cove makes nothing in a library path that is missing or empty. Mount the
+  drive, then select **Check again**.
 - **The drive does not allow hard links.** Move the library to a drive that does. Drives formatted as
   FAT32 or exFAT do not, and some network shares do not.
 
