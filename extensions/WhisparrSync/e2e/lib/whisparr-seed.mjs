@@ -113,7 +113,7 @@ export async function seedEntity({ container, api, kind, rootFolderPath, ...enti
  * too slow for a catalogue worth paging through.
  *
  * @param {{container: object, api: {get: Function},
- *          scenes: {foreignId: string, title: string,
+ *          scenes: {foreignId: string, title: string, releaseDate?: string,
  *                   performers?: {foreignId: string, name: string}[]}[],
  *          rootFolderPath: string,
  *          monitored?: boolean, studioForeignId?: string, studioTitle?: string,

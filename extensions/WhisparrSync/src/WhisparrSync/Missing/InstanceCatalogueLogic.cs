@@ -23,6 +23,8 @@ internal static class InstanceCatalogueLogic
 
     internal const string TagFacet = "tag";
 
+    internal const string YearFacet = "year";
+
     internal const string StatusFacet = "status";
 
     internal const string MonitoredStatus = "monitored";
@@ -74,6 +76,7 @@ internal static class InstanceCatalogueLogic
     {
         var performers = new Dictionary<string, string>(StringComparer.Ordinal);
         var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var years = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var scene in shown)
         {
             foreach (var performer in scene.Performers)
@@ -85,9 +88,14 @@ internal static class InstanceCatalogueLogic
             {
                 tags.Add(tag);
             }
+
+            if (YearOf(scene) is { } year)
+            {
+                years.Add(year);
+            }
         }
 
-        var menus = new List<MissingFacetMenu>(3);
+        var menus = new List<MissingFacetMenu>(4);
         var statuses = StatusesOf(remaining, excluded);
         if (statuses.Count > 0)
         {
@@ -107,6 +115,12 @@ internal static class InstanceCatalogueLogic
         {
             var values = tags.Select(tag => new MissingFacetValue(tag, tag)).ToArray();
             menus.Add(new MissingFacetMenu(TagFacet, "Tag", values));
+        }
+
+        if (years.Count > 0)
+        {
+            var newestFirst = years.Reverse().Select(year => new MissingFacetValue(year, year)).ToArray();
+            menus.Add(new MissingFacetMenu(YearFacet, "Year", newestFirst));
         }
 
         return menus;
@@ -140,6 +154,7 @@ internal static class InstanceCatalogueLogic
         var needle = titleSearch?.Trim();
         filters.TryGetValue(PerformerFacet, out var performer);
         filters.TryGetValue(TagFacet, out var tag);
+        filters.TryGetValue(YearFacet, out var year);
         filters.TryGetValue(StatusFacet, out var status);
 
         var kept = new List<WhisparrCatalogueScene>(scenes.Count);
@@ -161,6 +176,11 @@ internal static class InstanceCatalogueLogic
             if (tag is { Length: > 0 }
                 && !scene.Tags.Any(
                     named => string.Equals(named, tag, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            if (year is { Length: > 0 } && YearOf(scene) != year)
             {
                 continue;
             }
@@ -217,4 +237,7 @@ internal static class InstanceCatalogueLogic
             scene.ReleaseDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date
             : null;
+
+    private static string? YearOf(WhisparrCatalogueScene scene)
+        => DateOf(scene)?.ToString("yyyy", CultureInfo.InvariantCulture);
 }

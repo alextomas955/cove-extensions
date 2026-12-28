@@ -118,7 +118,7 @@ public sealed record MissingCard(
 
 /// <summary>
 /// A performer's value is the performer's foreign id as Whisparr's scenes list it. A tag's value is
-/// its name.
+/// its name. A scene with no release date has no year.
 /// </summary>
 public sealed record MissingFacetValue(string Value, string Label);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PERFORMER } from "../common/lib/testAnswers";
+import { PERFORMER, YEAR } from "../common/lib/testAnswers";
 import {
   criteriaFor,
   filtersOf,
@@ -70,6 +70,17 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
       ["performer", "Performer"],
       ["status", "Status"],
     ]);
+  });
+
+  it("lists the years as the server orders them, and keeps one with no scene left", () => {
+    expect(criteriaFor([PERFORMER, YEAR], {}).at(-1)).toMatchObject({
+      filterKey: "year",
+      options: [{ label: "2024" }, { label: "2023" }],
+    });
+    expect(criteriaFor([PERFORMER], { year: "2022" }).at(-1)).toMatchObject({
+      filterKey: "year",
+      label: "Year",
+    });
   });
 
   // The server offers Excluded only while a scene is excluded, and Cove's chip names the option.

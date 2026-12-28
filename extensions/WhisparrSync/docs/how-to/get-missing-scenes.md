@@ -78,8 +78,9 @@ A selection covers one page of the list. To see the result, go to **Settings →
 
 ## Monitor the whole list
 
-1. To list only the scenes you want, use the search box or **Filters**. On a studio's page you can
-   filter by performer: select **Performer**, choose one, then select **Apply**.
+1. To list only the scenes you want, use the search box or **Filters**. For example, select **Year**,
+   choose the year of release, then select **Apply**. You can also filter by performer, tag and status.
+   A scene with no release date is in no year.
 2. Above the cards, select **Monitor all listed**.
 3. Read the confirmation. It says how many scenes it covers, on every page, and warns you if some can
    be scenes you already have.

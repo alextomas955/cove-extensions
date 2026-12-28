@@ -13,6 +13,7 @@ import {
   ADD_ALL_SCENES_TO_WHISPARR,
   exclusionWasRemoved,
   mayHaveScene,
+  MISSING_MONITOR_ALL,
   OPEN_THE_VIDEO,
   sceneWasExcluded,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
@@ -182,6 +183,58 @@ test("a scene whose file is in the library under a video without an ID is not mo
   await expect(missingCards(page).getByText("Monitored", { exact: true })).toHaveCount(2);
   await expect(message).toHaveCount(0);
   expect(await monitoredOnInstance(instance, [owned])).toEqual([true]);
+});
+
+test("the list filtered to a year keeps it over a reload, and Monitor all listed takes only that year", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { instance, remoteId, run, studio, studioName, whisparr } = connected;
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const cards = missingCards(page);
+
+  const dates = ["2024-01-01", "2024-12-31", "2023-06-15", undefined];
+  const scenes = dates.map((releaseDate) => ({
+    foreignId: randomUUID(),
+    title: `Scene of ${releaseDate ?? "no date"} ${run}`,
+    ...(releaseDate === undefined ? {} : { releaseDate }),
+  }));
+  await whisparr.seedScenes({ scenes, studioForeignId: remoteId, studioTitle: studioName });
+
+  await visit(
+    page,
+    `${baseUrl}/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+  await expect(cards).toHaveCount(4, { timeout: CATALOGUE_BUDGET_MS });
+
+  await button("Filters").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Year", exact: true }).click();
+  const years = dialog.getByRole("combobox");
+  await expect(years.getByRole("option")).toHaveText(["Select...", "2024", "2023"]);
+  await years.selectOption("2024");
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(page).toHaveURL((url) => url.searchParams.get("wsmFilters") === "year:2024");
+
+  await page.reload();
+  await missingTab(page).click();
+  await expect(button("Remove filter: Year")).toBeVisible();
+  await expect(cards).toHaveCount(2);
+
+  await button(MISSING_MONITOR_ALL).click();
+  await dialog.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true }).click();
+  await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(2, {
+    timeout: GESTURE_BUDGET_MS,
+  });
+  expect(await monitoredOnInstance(instance, scenes)).toEqual([true, true, false, false]);
+
+  await button("Remove filter: Year").click();
+  await expect(cards).toHaveCount(4);
 });
 
 test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and comes back from the Excluded list", async ({

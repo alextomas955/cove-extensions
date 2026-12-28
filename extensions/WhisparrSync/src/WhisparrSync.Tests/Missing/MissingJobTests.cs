@@ -260,16 +260,19 @@ public sealed class MissingJobTests
     [Theory]
     [InlineData("?q=pool", "a", "c")]
     [InlineData("?filters=status:unmonitored&q=pool", "a")]
+    [InlineData("?filters=year:2024", "b", "c")]
     [InlineData("?q=%20%20&filters=%20", "a", "b", "c")]
     public async Task EveryListedSceneIsTheOnesTheTabShows(string narrowing, params string[] shown)
     {
         await using var host = await MissingJobs.StartAsync();
-        foreach (var (scene, title, monitored) in new[]
+        foreach (var (scene, title, date, monitored) in new[]
         {
-            ("a", "A Pool Party", false), ("b", "Something Else", false), ("c", "Poolside", true),
+            ("a", "A Pool Party", "2023-01-01", false),
+            ("b", "Something Else", "2024-01-01", false),
+            ("c", "Poolside", "2024-01-01", true),
         })
         {
-            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio, title: title), monitored);
+            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio, title: title, date: date), monitored);
         }
 
         var page = await host.MissingPageAsync(query: narrowing);
