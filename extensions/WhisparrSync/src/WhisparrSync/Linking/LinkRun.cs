@@ -33,8 +33,16 @@ internal sealed record LinkRun
     // Links whose file left the library, or is linked under another library path now.
     internal int LinksRemoved { get; init; }
 
-    // Links whose file changed too recently to decide about.
+    // Links whose file changed too recently to decide about, or that only a library sync removes.
     internal int LinksWaiting { get; init; }
+
+    // Scenes whose files were deleted, and that no video in Cove has any more.
+    internal int ScenesUnmonitored { get; init; }
+
+    internal int ScenesExcluded { get; init; }
+
+    // The ones Whisparr did not take the change for. Their links are kept.
+    internal int ScenesNotChanged { get; init; }
 
     internal int FoldersCreated { get; init; }
 
@@ -100,6 +108,9 @@ internal sealed record LinkRun
             NamesNotComposedHere = NamesNotComposedHere + other.NamesNotComposedHere,
             LinksRemoved = LinksRemoved + other.LinksRemoved,
             LinksWaiting = LinksWaiting + other.LinksWaiting,
+            ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
+            ScenesExcluded = ScenesExcluded + other.ScenesExcluded,
+            ScenesNotChanged = ScenesNotChanged + other.ScenesNotChanged,
             FoldersCreated = FoldersCreated + other.FoldersCreated,
             LinksMade = LinksMade + other.LinksMade,
             LinksAlreadyThere = LinksAlreadyThere + other.LinksAlreadyThere,

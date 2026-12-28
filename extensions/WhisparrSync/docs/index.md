@@ -25,6 +25,9 @@ library.
   Whisparr's download queue and the last import.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or
   renamed.
+- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked, Cove [unmonitors
+  its scene in Whisparr](./whisparr-sync/settings#when-you-delete-a-file-in-cove), so Whisparr does not
+  download it again.
 
 ## Words used here
 

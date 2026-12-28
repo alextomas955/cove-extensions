@@ -162,15 +162,33 @@ still download. To stop those too, open the **Missing** tab and select **Unmonit
 
 ### A deleted file still takes space
 
-Cove keeps a [hard link](./how-to/link-your-files#what-changes-on-disk) for each linked file. When you
-delete the file, or move it to another drive, the hard link keeps the old space until the next library
-sync.
+Cove keeps a [hard link](./how-to/link-your-files#what-changes-on-disk) for each linked file. After you
+delete a video, the job **Clean up after deleted files** removes the link and frees the space. The link
+stays for longer when:
 
-To free the space now, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what
-would sync**, then **Sync library to Whisparr**. A link that changed in the last hour waits for a later
-sync.
+- **You deleted the file outside Cove.** In Cove, go to **Settings → Operations → Maintenance**. Beside
+  **Clean**, select **Run**.
+- **The file is less than an hour old, or Whisparr was not running.** After that, the next deleted
+  video, Cove scan or library sync removes the link.
+- **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
+  link.
+- **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.
 
-If Whisparr downloaded the file into `.wsync` itself, delete the file in Whisparr too.
+To run a library sync, go to **Library sync** at the bottom of the Whisparr Sync page. Select **Count what
+would sync**, then **Sync library to Whisparr**. You can do this also when the card says that there is
+nothing to add.
+
+### Whisparr downloads a scene you deleted
+
+Whisparr downloads a monitored scene that has no file. Cove unmonitors a scene after you delete its last
+file, unless [When you delete a file in Cove](./settings#when-you-delete-a-file-in-cove) is **Leave it
+monitored**. Whisparr can still download it when:
+
+- **You selected Monitor all scenes afterwards.** That monitors the scene again. Choose **Exclude it** to
+  keep deleted scenes out.
+- **You deleted the file outside Cove, and ran a library sync before Clean.** Run **Clean** first.
+- **Cove did not link the file.** Cove cannot tell which scene it was for. Unmonitor or exclude the scene
+  before you delete it.
 
 ### Renamer does not rename a download
 
@@ -397,6 +415,7 @@ Whisparr, check that Whisparr is running.
 | **Nothing under \<folder\> was linked: Cove cannot write inside that library path.**                                                                         | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                     |
 | **Some files were not linked: they are on a different drive from the top of their library path. Nothing was copied.**                                        | A hard link works only on one drive, and Cove keeps the links in the top folder of the library path. Move the files to that drive.                                                                                                                                                                                     |
 | **Some files were not linked: they are not on disk, or Cove cannot write to them.**                                                                          | For files that are gone, go to **Settings → Operations → Maintenance** in Cove and, beside **Clean**, select **Run**. For the others, on Linux, Cove must be able to write a file to link it. This is usually a file that Whisparr downloaded as another user. Give both users a group with write access to the files. |
+| **Whisparr did not change 2 scenes whose files you deleted. …** or **Whisparr did not change 2 more. …**                                                     | Check that Whisparr is running, then run a [library sync](./settings#library-sync). If the message stays, look for the reason in Whisparr, under **System → Log Files**.                                                                                                                                               |
 | **Some files were not imported: Whisparr gave no quality for them.**                                                                                         | Check that Whisparr is running and can open the files. For a `.webm` file, Whisparr also needs **Analyze video files** on, in **Settings → Media Management**.                                                                                                                                                         |
 | **Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.**                                                        | Whisparr downloaded a file into a `.wsync` folder, and Cove could not put it in your library. Cove never deletes it. Copy it into a library path yourself, then scan the library.                                                                                                                                      |
 | **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. For a studio, select **Monitor all scenes** again. For a performer, select **Monitor all listed** on its **Missing** tab.                                                                                                    |

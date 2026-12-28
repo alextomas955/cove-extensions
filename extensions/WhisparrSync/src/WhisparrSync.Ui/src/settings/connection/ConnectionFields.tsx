@@ -18,9 +18,10 @@ import {
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   KEY_WILL_BE_REMOVED_ON_SAVE,
+  webAddressNeeded,
 } from "./connectionCopy";
 import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
-import { isAddressEdit, isBareName, webAddressRefusal } from "../addressLogic";
+import { addressOnPageHost, isAddressEdit, webAddressRefusal } from "../addressLogic";
 import { invalidFieldOf } from "./connectLogic";
 import { isFirstRun } from "../settingsDraftLogic";
 import type { UseSettingsDraft } from "../useSettingsDraft";
@@ -45,9 +46,13 @@ export function ConnectionFields({
   const { keyIsSet } = settings.connection;
   const invalid = invalidFieldOf(form.testPress);
   const webAddressErrorId = useId();
+  const webAddressNeededId = useId();
   const removalId = useId();
-  // Read as the field is left, so the disclosure does not open and close while a name is typed.
-  const [leftAddress, setLeftAddress] = useState(draft.address);
+  // Held while the field has the focus, so nothing opens or closes while a name is typed.
+  const [heldAddress, setHeldAddress] = useState<string | null>(null);
+  const linkAddress = heldAddress ?? draft.address;
+  const openableAddress = addressOnPageHost(linkAddress, window.location.hostname);
+  const needsWebAddress = openableAddress !== null && draft.webAddress.trim() === "";
   const webAddressError = webAddressRefusal(draft.webAddress);
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
@@ -61,7 +66,7 @@ export function ConnectionFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div onBlur={() => setLeftAddress(draft.address)}>
+        <div onFocus={() => setHeldAddress(draft.address)} onBlur={() => setHeldAddress(null)}>
           <Field
             label={CONNECT_ADDRESS}
             helper={isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER}
@@ -117,7 +122,7 @@ export function ConnectionFields({
 
       <Disclosure
         summary={CONNECT_WEB_ADDRESS_SUMMARY}
-        defaultOpen={settings.webAddress !== "" || isBareName(leftAddress)}
+        defaultOpen={settings.webAddress !== "" || openableAddress !== null}
       >
         <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>
           {(id, helperId) => (
@@ -126,6 +131,7 @@ export function ConnectionFields({
               describedBy={idList(
                 helperId,
                 webAddressError === null ? undefined : webAddressErrorId,
+                needsWebAddress ? webAddressNeededId : undefined,
               )}
               invalid={webAddressError === null ? undefined : true}
               value={draft.webAddress}
@@ -138,6 +144,11 @@ export function ConnectionFields({
             <StatusText kind="error">{webAddressError}</StatusText>
           </p>
         )}
+        {needsWebAddress ? (
+          <div id={webAddressNeededId} className="mt-1">
+            <RefusalNotice reason={webAddressNeeded(linkAddress.trim(), openableAddress)} />
+          </div>
+        ) : null}
       </Disclosure>
     </>
   );

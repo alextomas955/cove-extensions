@@ -6,6 +6,7 @@ import { ROW_CANCEL, ROW_CHANGE, ROW_CLOSE } from "../settingsCopy";
 export function ConnectionRow({
   name,
   value,
+  note,
   edited = false,
   onDiscard,
   children,
@@ -13,6 +14,8 @@ export function ConnectionRow({
   name: string;
   /** What is stored, not what is typed. */
   value: string;
+  /** Under the value, and only while the row is closed. */
+  note?: ReactNode;
   /** The form holds an edit that nothing else on the page names, so the row stays open over it. */
   edited?: boolean;
   onDiscard?: () => void;
@@ -50,6 +53,12 @@ export function ConnectionRow({
           </button>
         </div>
       </div>
+      {open || note === undefined ? null : (
+        <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
+          <div className="hidden sm:block" />
+          <div className="min-w-0 pt-1 sm:col-span-2">{note}</div>
+        </div>
+      )}
       {open ? (
         <div ref={form} className="space-y-4 pt-4">
           {children}

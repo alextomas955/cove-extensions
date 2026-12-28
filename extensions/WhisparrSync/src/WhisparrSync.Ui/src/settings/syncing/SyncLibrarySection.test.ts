@@ -18,6 +18,7 @@ import { answerSettingsPage, createSetupQueryClient } from "../../common/lib/tes
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
+  type DeletedFileBehavior,
   type SetupCheckView,
   type SyncPreviewRead,
   type SyncPreviewView,
@@ -33,7 +34,7 @@ import {
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOTHING_IDENTIFIED,
-  SYNC_NOTHING_LEFT_TO_SYNC,
+  SYNC_ONLY_CHECKS_DELETED_FILES,
   SYNC_COUNT,
   SYNC_COUNT_AGAIN,
   SYNC_COUNT_DID_NOT_FINISH,
@@ -79,8 +80,12 @@ const STARTING: UseSyncLibrary["press"] = {
 
 function section({
   setupReason = null,
+  deletedFileBehavior = "unmonitor",
   ...overrides
-}: Partial<UseSyncLibrary> & { setupReason?: string | null }) {
+}: Partial<UseSyncLibrary> & {
+  setupReason?: string | null;
+  deletedFileBehavior?: DeletedFileBehavior;
+}) {
   return createElement(SyncLibrarySection, {
     sync: {
       lastSyncedAt: null,
@@ -99,6 +104,7 @@ function section({
       ...overrides,
     },
     now: NOW,
+    deletedFileBehavior,
     setupReason,
     connectionReason: null,
   });
@@ -478,12 +484,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
 const CONTENT: AsyncRegionState = { status: "content", outage: false };
 
-const EVERY_SYNC_REASON = [
-  SYNC_IS_STARTING,
-  SYNC_IS_COUNTING,
-  SYNC_NOTHING_LEFT_TO_SYNC,
-  SYNC_NOTHING_IDENTIFIED,
-];
+const EVERY_SYNC_REASON = [SYNC_IS_STARTING, SYNC_IS_COUNTING, SYNC_NOTHING_IDENTIFIED];
 
 function reasonsStated(): string[] {
   const name = syncButton().getAttribute("aria-label") ?? "";
@@ -556,7 +557,7 @@ describe("the confirmation in front of the run", () => {
       await userEvent.click(syncButton());
 
       const opened = confirmDialog();
-      expect(opened.textContent).toContain(syncConfirmation(COUNTS, monitorAlso));
+      expect(opened.textContent).toContain(syncConfirmation(COUNTS, monitorAlso, "unmonitor"));
       expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
       expect(hostCalls).toEqual([]);
@@ -564,6 +565,29 @@ describe("the confirmation in front of the run", () => {
       expect(started).not.toHaveBeenCalled();
     },
   );
+
+  test("with nothing left to add it can still be pressed, and says that it checks for deleted files", async () => {
+    const started = vi.fn();
+    const inSync = {
+      counts: { ...COUNTS, notYetThere: 0, alreadyThere: 4444 },
+      preview: CONTENT,
+      deletedFileBehavior: "exclude" as const,
+      sync: started,
+    };
+    const { rerender } = render(section({ ...inSync, monitorAlso: true }));
+    expect(screen.queryByText(SYNC_ONLY_CHECKS_DELETED_FILES)).toBeNull();
+    rerender(section(inSync));
+    expect(
+      screen.getByText("Nothing to add. The sync only checks for deleted files."),
+    ).toBeDefined();
+
+    await userEvent.click(syncButton());
+    const opened = confirmDialog();
+    expect(opened.textContent).toContain("and Whisparr excludes their scenes.");
+    await userEvent.click(within(opened).getByRole("button", { name: SYNC_LIBRARY }));
+
+    expect(started).toHaveBeenCalledOnce();
+  });
 
   test("cancelling closes it and changes nothing", async () => {
     const started = vi.fn();

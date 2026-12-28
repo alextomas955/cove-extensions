@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { expect, test, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { STORED_SETTINGS } from "../common/lib/testAnswers";
@@ -96,6 +96,36 @@ test("each replacement choice says what the scene plays, and choosing one report
 
   await userEvent.click(keepNew);
   expect(chosen).toHaveBeenCalledExactlyOnceWith({ upgradeBehavior: "replace" });
+});
+
+test("each choice for a deleted file says what Whisparr then does, and choosing one reports it", async () => {
+  const chosen = vi.fn();
+  render(card({ edit: chosen }));
+
+  const group = screen.getByRole("radiogroup", {
+    name: "When you delete a file in Cove",
+    description:
+      "Only when Cove has no other video of the scene. Files that Whisparr downloaded stay in Whisparr.",
+  });
+  const radio = (name: string, description: string) =>
+    within(group).getByRole<HTMLInputElement>("radio", { name, description });
+  const unmonitor = radio(
+    "Unmonitor the scene",
+    'Whisparr does not download it again. "Monitor all scenes" on a studio or performer can monitor it again.',
+  );
+  const exclude = radio(
+    "Exclude it",
+    "Whisparr does not add or download it until you remove the exclusion.",
+  );
+  const keep = radio("Leave it monitored", "Whisparr can download it again.");
+  expect([unmonitor.checked, exclude.checked, keep.checked]).toEqual([true, false, false]);
+
+  await userEvent.click(exclude);
+  await userEvent.click(keep);
+  expect(chosen.mock.calls).toEqual([
+    [{ deletedFileBehavior: "exclude" }],
+    [{ deletedFileBehavior: "keepMonitored" }],
+  ]);
 });
 
 test("the scan choice is a switch with its own name and help, and flipping it reports the new state", async () => {

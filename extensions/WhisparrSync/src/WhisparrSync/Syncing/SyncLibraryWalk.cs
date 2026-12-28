@@ -3,6 +3,7 @@ using System.Globalization;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -20,7 +21,8 @@ internal sealed class SyncLibraryWalk(
     LibrarySceneIdentityPort library,
     SceneTreeLinking scenes,
     ReportedRootPort reportedRoots,
-    TreeSweepStep sweep)
+    TreeSweepStep sweep,
+    DeletedFilesCleanUp deletedFiles)
 {
     internal async Task<SyncLibraryRun> RunAsync(
         SyncLibraryAim aim, IJobProgress progress, CancellationToken ct)
@@ -41,7 +43,8 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
-            pass.Tally.Add(LinksTakenBack(ct));
+            pass.Tally.Add(
+                await deletedFiles.RunAsync(aim.Target, afterLibraryWalk: true, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);
@@ -216,17 +219,6 @@ internal sealed class SyncLibraryWalk(
             { Held: { HasFile: false, InstanceId: { } heldId } } => heldId,
             _ => null,
         };
-
-    private LinkRun LinksTakenBack(CancellationToken ct)
-    {
-        var swept = sweep.Sweep(ct);
-        return new LinkRun
-        {
-            NamesNotComposedHere = swept.NotComposedHere,
-            LinksRemoved = swept.Removed,
-            LinksWaiting = swept.WaitingToSettle,
-        };
-    }
 
     private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, bool Links)
     {

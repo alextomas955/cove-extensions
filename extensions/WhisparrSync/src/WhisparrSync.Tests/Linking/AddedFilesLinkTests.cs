@@ -47,10 +47,7 @@ public sealed class AddedFilesLinkTests
         await host.EndLibraryScanAsync();
         await host.EndLibraryScanAsync();
 
-        Assert.Equal(
-            jobs,
-            host.Jobs.Enqueued.Count(job =>
-                job.Type == $"ext:{host.Extension.Id}:link-added-files" && job.Exclusive));
+        Assert.Equal(jobs, LinkJobs(host));
     }
 
     [Fact]
@@ -144,7 +141,7 @@ public sealed class AddedFilesLinkTests
             progress.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         await host.EndLibraryScanAsync();
-        Assert.Single(host.Jobs.Enqueued);
+        Assert.Equal(1, LinkJobs(host));
     }
 
     [Fact]
@@ -219,7 +216,7 @@ public sealed class AddedFilesLinkTests
             StringComparison.Ordinal);
         Assert.Equal([One, Two, Three], ScenesRead(host));
         await host.EndLibraryScanAsync();
-        Assert.Equal(scans, host.Jobs.Enqueued.Count);
+        Assert.Equal(scans, LinkJobs(host));
     }
 
     [Theory]
@@ -314,9 +311,9 @@ public sealed class AddedFilesLinkTests
         host.Whisparr.Answering = null;
         Assert.Equal(OneLinked, await ScanAndRunAsync(host));
         Assert.Equal([Two], ScenesRead(host));
-        var jobs = host.Jobs.Enqueued.Count;
+        var jobs = LinkJobs(host);
         await host.EndLibraryScanAsync();
-        Assert.Equal(jobs, host.Jobs.Enqueued.Count);
+        Assert.Equal(jobs, LinkJobs(host));
     }
 
     // Many saves can fail within one short outage.
@@ -677,6 +674,11 @@ public sealed class AddedFilesLinkTests
     private static Task SaveAsync(WhisparrSyncHost host, int scene)
         => host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", scene), Ct);
 
+    // The first scan with links in the library also starts the job that cleans up after deletes.
+    private static int LinkJobs(WhisparrSyncHost host)
+        => host.Jobs.Enqueued.Count(job =>
+            job.Type == $"ext:{host.Extension.Id}:link-added-files" && job.Exclusive);
+
     private static async Task<string> RunAsync(WhisparrSyncHost host)
     {
         host.Whisparr.Forget();
@@ -704,31 +706,5 @@ public sealed class AddedFilesLinkTests
     {
         var files = (await host.StoredOptionsAsync()).LinkAfterScan!.Files;
         return (files.AddedAtUtc.UtcDateTime, files.FailedAt?.Runs ?? 0);
-    }
-
-    // Ends every wait at once, after what a case says happens during it.
-    private sealed class WaitingClock : TimeProvider
-    {
-        public Func<Task>? OnWait { get; set; }
-
-        public TimeSpan Ahead { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
-
-        public override ITimer CreateTimer(
-            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-            => base.CreateTimer(
-                state => _ = EndAsync(callback, state), state, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
-
-        private async Task EndAsync(TimerCallback callback, object? state)
-        {
-            if (OnWait is { } onWait)
-            {
-                OnWait = null;
-                await onWait();
-            }
-
-            callback(state);
-        }
     }
 }

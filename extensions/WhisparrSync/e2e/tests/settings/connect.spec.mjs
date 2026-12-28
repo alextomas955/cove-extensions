@@ -82,11 +82,17 @@ test("the page reports a wrong key, and one Connect stores the connection and co
   expect(status.json?.version, `${STATUS_PATH} answered ${status.status}`).toBe(PINNED_VERSION);
 
   const address = whisparr.internalBaseUrl;
+  // The alias of the Whisparr container, which only the containers beside it resolve.
+  const cannotOpen = page.getByText(`Your browser probably cannot open ${address}`);
+  const webAddress = page.getByLabel("Whisparr web address", { exact: true });
   const panel = await openPanel(page, baseUrl);
 
   await test.step("a wrong key reads as a refused key, not as an unreachable address", async () => {
     await panel.addressField.fill(address);
     await panel.keyField.fill(WRONG_KEY);
+    await expect(cannotOpen, "no web address was asked for").toContainText(
+      "Enter the address you use to open Whisparr in your browser",
+    );
     await panel.connectButton.click();
 
     await expect(page.getByText("Whisparr refused the API key.")).toBeVisible({
@@ -149,6 +155,30 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await expect(reloaded.callbackField).toHaveValue(registered.coveAddress, {
       timeout: ANSWER_BUDGET_MS,
     });
+  });
+
+  await test.step("the closed row warns about the address until a web address is saved", async () => {
+    const closeRow = page.getByRole("button", {
+      name: "Close Whisparr address and API key",
+      exact: true,
+    });
+    await closeRow.click();
+    await expect(cannotOpen).toContainText('so "Open in Whisparr" fails. Select Change');
+    const example = /such as (http\S+)\.$/.exec(await cannotOpen.innerText())?.[1] ?? "";
+    expect(example).toBe(`http://${new URL(baseUrl).hostname}:${new URL(address).port}`);
+
+    await panel.connectionRow.click();
+    await webAddress.fill(whisparr.baseUrl);
+    await expect(cannotOpen).toHaveCount(0);
+    await panel.saveButton.click();
+    await expect(page.getByText("Settings saved.", { exact: true })).toBeVisible();
+
+    await openPanel(page, baseUrl);
+    await expect(webAddress).toHaveValue(whisparr.baseUrl);
+    await closeRow.click();
+    await expect(panel.connectionRow).toBeVisible();
+    await expect(cannotOpen).toHaveCount(0);
+    await panel.connectionRow.click();
   });
 
   await test.step("the page's last control is reachable at full scroll while the bar is shown", async () => {

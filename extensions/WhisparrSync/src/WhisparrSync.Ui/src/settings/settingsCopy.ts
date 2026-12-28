@@ -82,6 +82,25 @@ export const UPGRADE_KEEPS_BOTH_FILES =
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
   "The scene plays the new file. An old file that Cove linked stays in your library folder.";
 
+export const DELETED_TITLE = "When you delete a file in Cove";
+
+export const DELETED_HELPER =
+  "Only when Cove has no other video of the scene. Files that Whisparr downloaded stay in Whisparr.";
+
+export const DELETED_UNMONITOR = "Unmonitor the scene";
+
+export const DELETED_UNMONITOR_CONSEQUENCE =
+  'Whisparr does not download it again. "Monitor all scenes" on a studio or performer can monitor it again.';
+
+export const DELETED_EXCLUDE = "Exclude it";
+
+export const DELETED_EXCLUDE_CONSEQUENCE =
+  "Whisparr does not add or download it until you remove the exclusion.";
+
+export const DELETED_KEEP_MONITORED = "Leave it monitored";
+
+export const DELETED_KEEP_MONITORED_CONSEQUENCE = "Whisparr can download it again.";
+
 export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 
 export const PERFORMERS_HELPER =
@@ -125,6 +144,7 @@ export const UNSAVED_FIELD_NAME = {
   qualityProfile: "the quality profile",
   // A label that reads as a clause is quoted.
   upgradeBehavior: `"${UPGRADE_TITLE}"`,
+  deletedFileBehavior: `"${DELETED_TITLE}"`,
   linkAfterScan: "linking new files after a scan",
   performersInWhisparr: `"${PERFORMERS_TITLE}"`,
 };

@@ -3,19 +3,22 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.LinkTree;
 
-internal sealed record TreeSweep(
-    int Removed,
+/// <summary>
+/// One scene's folder as it was just read. <c>Removable</c> counts the links whose file has no name
+/// left in the library.
+/// </summary>
+/// <remarks>
+/// <c>RemoteId</c> is null where the folder's name does not say which scene it is for.
+/// <c>HoldsALinkInUse</c> is whether another link here still has its library file.
+/// </remarks>
+internal sealed record SweptFolder(
+    string TreeRoot,
+    string Path,
+    string? RemoteId,
+    int Removable,
     int WaitingToSettle,
-    int NotComposedHere)
-{
-    internal static TreeSweep Nothing { get; } = new(0, 0, 0);
-
-    internal TreeSweep Plus(TreeSweep other)
-        => new TreeSweep(
-            Removed + other.Removed,
-            WaitingToSettle + other.WaitingToSettle,
-            NotComposedHere + other.NotComposedHere);
-}
+    int NotComposedHere,
+    bool HoldsALinkInUse);
 
 /// <summary>
 /// Takes back the links whose library files are gone, or are linked elsewhere now. A pass of its
@@ -24,28 +27,37 @@ internal sealed record TreeSweep(
 /// </summary>
 internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, FileRefusalLog refusals)
 {
-    // Only for a walk that reached the end of the library. One that stopped settles nothing about
-    // the files it did not reach.
-    internal TreeSweep Sweep(CancellationToken ct)
+    /// <summary>
+    /// Every folder in the trees of every library path, streamed. Whisparr imports into folders of
+    /// its own naming here too, and the guard keeps every name in those.
+    /// </summary>
+    internal IEnumerable<SweptFolder> Folders(CancellationToken ct)
     {
-        var swept = TreeSweep.Nothing;
-        try
+        foreach (var coveRoot in roots.Read())
         {
-            foreach (var coveRoot in roots.Read())
+            if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot)
             {
-                if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot)
+                continue;
+            }
+
+            foreach (var folder in TreeLinkPort.FoldersIn(treeRoot))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (PathText.CandidateUnder(treeRoot, folder) is { } path)
                 {
-                    swept = swept.Plus(Swept(treeRoot, ct));
+                    yield return Read(treeRoot, path, TreePathGuard.RemoteIdIn(folder));
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // What was taken back had no library file, so there is nothing to undo.
-        }
-
-        return swept;
     }
+
+    /// <summary>
+    /// Decides about each name again, because time has passed since <paramref name="folder"/> was
+    /// read. Answers how many links went.
+    /// </summary>
+    internal int RemoveLinksIn(SweptFolder folder)
+        => NamesIn(folder.Path).Count(name => name.Kept is null
+            && TreeLinkPort.Remove(folder.TreeRoot, name.Path, refusals));
 
     /// <summary>
     /// Takes back the links to the files of one scene that are left in its folder under another
@@ -100,70 +112,49 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     : (FileIdentity?)null)
             .OfType<FileIdentity>()];
 
-    // Whisparr imports into folders of its own naming here too. The guard keeps every name in
-    // those.
-    private TreeSweep Swept(string treeRoot, CancellationToken ct)
+    private SweptFolder Read(string treeRoot, string path, string? remoteId)
     {
-        var swept = TreeSweep.Nothing;
-        foreach (var folder in TreeLinkPort.FoldersIn(treeRoot))
-        {
-            ct.ThrowIfCancellationRequested();
-
-            if (PathText.CandidateUnder(treeRoot, folder) is { } entityFolder)
-            {
-                swept = swept.Plus(SweptFolder(treeRoot, entityFolder, ct));
-            }
-        }
-
-        return swept;
-    }
-
-    private TreeSweep SweptFolder(
-        string treeRoot,
-        string entityFolder,
-        CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        var removed = 0;
+        var removable = 0;
         var waitingToSettle = 0;
         var notComposedHere = 0;
-
-        foreach (var name in TreeLinkPort.NamesIn(entityFolder))
+        var holdsALinkInUse = false;
+        foreach (var (_, kept) in NamesIn(path))
         {
-            ct.ThrowIfCancellationRequested();
-
-            if (PathText.CandidateUnder(entityFolder, name) is not { } namePath)
-            {
-                continue;
-            }
-
-            var kept = TreeLinkRemovalGuard.Decide(
-                entityFolder, namePath, TreeLinkPort.Identify(namePath), now);
-
             switch (kept)
             {
+                case null:
+                    removable++;
+                    break;
                 case TreeNameKept.NotComposedHere:
                     notComposedHere++;
-                    continue;
+                    break;
                 case TreeNameKept.WaitingToSettle:
                     waitingToSettle++;
-                    continue;
+                    break;
                 case TreeNameKept.StillNamedElsewhere:
+                    holdsALinkInUse = true;
+                    break;
                 case TreeNameKept.OutsideTheEntityFolder:
                 case TreeNameKept.IdentityCouldNotBeRead:
-                    continue;
-                case null:
                     break;
                 default:
                     throw new UnreachableException();
             }
-
-            if (TreeLinkPort.Remove(treeRoot, namePath, refusals))
-            {
-                removed++;
-            }
         }
 
-        return new TreeSweep(removed, waitingToSettle, notComposedHere);
+        return new SweptFolder(
+            treeRoot, path, remoteId, removable, waitingToSettle, notComposedHere, holdsALinkInUse);
+    }
+
+    private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var name in TreeLinkPort.NamesIn(folder))
+        {
+            if (PathText.CandidateUnder(folder, name) is { } path)
+            {
+                yield return (path, TreeLinkRemovalGuard.Decide(folder, path, TreeLinkPort.Identify(path), now));
+            }
+        }
     }
 }

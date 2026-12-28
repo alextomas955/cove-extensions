@@ -28,7 +28,9 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { TRY_AGAIN } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionRow } from "./connection/ConnectionRow";
+import { openInWhisparrFails } from "./connection/connectionCopy";
 import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
 import { FolderPrompts } from "./library-paths/FolderAgreementSection";
 import { ImportBanner } from "./import-banner/ImportBanner";
@@ -39,7 +41,7 @@ import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
 import { WebhookForm } from "./webhook/WebhookForm";
-import { whisparrBase } from "./addressLogic";
+import { addressOnPageHost, whisparrBase } from "./addressLogic";
 import { hasFailed } from "./changeFailureLogic";
 import { needOf } from "./library-paths/folderAgreementLogic";
 import {
@@ -217,6 +219,12 @@ function Connected({
   );
   if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
+  const { address } = settings.connection;
+  const openableAddress =
+    form.draft.webAddress.trim() === ""
+      ? addressOnPageHost(address, window.location.hostname)
+      : null;
+
   const syncCard = useRef<HTMLDivElement>(null);
   const neverSynced = sync.lastSyncedAt === null && !sync.syncRunning;
   const coveAddress = registration.view?.coveAddress ?? "";
@@ -259,7 +267,15 @@ function Connected({
           <SectionCard title={CONNECT_TITLE}>
             <div>
               {/* The save bar names an edit of the connection, so its row closes over one. */}
-              <ConnectionRow name={CONNECT_ROW_TITLE} value={settings.connection.address}>
+              <ConnectionRow
+                name={CONNECT_ROW_TITLE}
+                value={address}
+                note={
+                  openableAddress === null ? undefined : (
+                    <RefusalNotice reason={openInWhisparrFails(address, openableAddress)} />
+                  )
+                }
+              >
                 {connectionControls}
               </ConnectionRow>
               {!registers && (
@@ -286,6 +302,7 @@ function Connected({
             <SyncLibrarySection
               sync={sync}
               now={now}
+              deletedFileBehavior={settings.deletedFileBehavior}
               setupReason={setupBlockReason(setup.state)}
               connectionReason={connectionReason}
             />

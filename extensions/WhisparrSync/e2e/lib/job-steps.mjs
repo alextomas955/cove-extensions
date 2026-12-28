@@ -1,7 +1,8 @@
 import { expect } from "@cove-extensions/e2e";
-import { attemptUntil } from "@cove-extensions/e2e/poll";
+import { hostJobs } from "@cove-extensions/e2e/cove-api";
+import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
-import { extensionRoute } from "./contract.mjs";
+import { EXTENSION_ID, extensionRoute } from "./contract.mjs";
 
 const JOB_BUDGET_MS = 120_000;
 const LIBRARY_RUN_BUDGET_MS = 240_000;
@@ -49,4 +50,25 @@ export async function runLibrary(api, label) {
     `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
   ).toBe("none");
   return await followJob(api, started.json?.jobId, label, { timeoutMs: LIBRARY_RUN_BUDGET_MS });
+}
+
+const cleanUpsIn = async (api) =>
+  (await hostJobs(api)).filter((job) => job.type === `ext:${EXTENSION_ID}:clean-up-deleted-files`);
+
+/**
+ * Runs `act`, waits for the clean-up it starts, and answers what each run said. A delete during a
+ * run starts another one.
+ */
+export async function cleanUpAfter(api, label, act) {
+  const earlier = new Set((await cleanUpsIn(api)).map((job) => job.id));
+  await act();
+  const started = await pollUntil(
+    async () => (await cleanUpsIn(api)).filter((job) => !earlier.has(job.id)),
+    (jobs) => jobs.length > 0 && jobs.every((job) => SETTLED_JOB_STATES.includes(job.status)),
+    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label: `the clean-up after ${label}` },
+  );
+  const ended = await Promise.all(
+    started.map((job) => followJob(api, job.id, `the clean-up after ${label}`)),
+  );
+  return ended.map((job) => job.summary);
 }
