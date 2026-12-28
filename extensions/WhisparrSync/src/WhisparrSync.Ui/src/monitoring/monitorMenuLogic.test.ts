@@ -122,7 +122,7 @@ describe("the scope pair", () => {
 // Whether a new read can answer differently. The kinds left out are about a scene, and no read of a
 // studio or performer answers them.
 const REFUSED_READS: Record<
-  Exclude<RefusalKind, "none" | `scene${string}` | `whisparr${string}`>,
+  Exclude<RefusalKind, "none" | "libraryMayHaveScene" | `scene${string}` | `whisparr${string}`>,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],

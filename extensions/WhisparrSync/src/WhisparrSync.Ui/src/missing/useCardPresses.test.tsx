@@ -79,6 +79,32 @@ test("a search that found no entry says to monitor the scene first, and reads th
   expect(callsTo("GET", MISSING)).toHaveLength(2);
 });
 
+test("a press that Cove stopped changes nothing until the user goes on with it", async () => {
+  const user = userEvent.setup();
+  const route = `${MISSING}/${CARD.providerSceneId}/monitor` as const;
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", route, (call) =>
+    call.query.get("anyway") === "true"
+      ? missingActionResult()
+      : missingActionResult({
+          state: "notAdded",
+          refusal: refusal("libraryMayHaveScene"),
+          ownedCopy: { videoId: 41, title: "Road camp" },
+        }),
+  );
+  const card = await screen.findByRole("article");
+
+  await user.click(within(card).getByRole("button", { name: /^Monitor / }));
+  const goOn = await within(card).findByRole("button", { name: /^Monitor anyway / });
+  expect(within(card).queryByText("Monitored")).toBeNull();
+
+  onRoute("GET", MISSING, missingPage({ cards: [{ ...CARD, state: "monitored" }] }));
+  await user.click(goOn);
+  expect(await within(card).findByText("Monitored")).toBeDefined();
+  expect(within(card).queryByText(/^You may already have this scene/)).toBeNull();
+  expect(callsTo("POST", route)).toHaveLength(2);
+});
+
 // The change can reach Whisparr and its answer not come back, so the page is read to find out.
 test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
   ["whose answer was lost", errorAnswer(500)],

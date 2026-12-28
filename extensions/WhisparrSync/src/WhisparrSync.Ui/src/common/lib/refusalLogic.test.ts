@@ -37,6 +37,8 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
   sceneIsAlreadyInThatState: null,
+  // The card that is answered this words it, because it names the video.
+  libraryMayHaveScene: null,
 };
 
 const REFUSED_READ =

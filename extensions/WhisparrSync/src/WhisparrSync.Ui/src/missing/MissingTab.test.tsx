@@ -34,7 +34,7 @@ test("says which videos cannot be matched and links to them on the entity's Vide
 
   const link = await screen.findByRole("link", { name: "Show these videos" });
   expect(link.parentElement?.textContent).toBe(
-    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. Show these videos",
+    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research. Show these videos",
   );
   const address = new URL(link.getAttribute("href") ?? "", "http://cove");
   expect(address.pathname).toBe("/studios/7");

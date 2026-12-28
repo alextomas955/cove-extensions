@@ -5,12 +5,13 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import type { ReactNode } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import { ArrowDown, Check, CircleAlert, Clock, ExternalLink, Film, User } from "lucide-react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { InAppLink } from "../common/ui/PlaceSentence";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
@@ -23,10 +24,12 @@ import type {
   WhisparrEntityState,
 } from "../wire";
 import {
+  anyway,
   deselectSceneName,
   downloadLine,
   exclusionOfSceneSuffix,
   NOT_RELEASED_YET,
+  OPEN_THE_VIDEO,
   openInWhisparrName,
   openSceneName,
   sceneInWhisparrSuffix,
@@ -40,11 +43,13 @@ import {
   DOWNLOAD_VARIANT,
   monitorToggleVerb,
   overflowChipCount,
+  stoppedPress,
   visiblePerformerChips,
   type CardMetaRow,
   type CardPress,
+  type StoppedPress,
 } from "./missingCardLogic";
-import type { PressCard } from "./useCardPresses";
+import type { PressCard, PressCardAnyway } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: Cove's glass style declares a `border` shorthand on
@@ -73,6 +78,11 @@ const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-bor
 
 const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
 
+const SMALL_BUTTON_CLASS = `items-center rounded border border-border px-2 py-1 text-xs text-secondary hover:border-accent/50 hover:text-foreground aria-disabled:opacity-60 ${FOCUS_RING}`;
+
+// The padding of the line above, its mark and the gap after the mark, so both start at its text.
+const UNDER_THE_LINE = { paddingLeft: "32px", paddingRight: "10px" };
+
 // Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 
@@ -85,6 +95,7 @@ export function MissingCard({
   lastPress,
   inARun,
   onPress,
+  onPressAnyway,
   setupReason,
 }: Readonly<{
   card: MissingCardView;
@@ -97,16 +108,21 @@ export function MissingCard({
   lastPress: CardPress | undefined;
   inARun: boolean;
   onPress: PressCard;
+  onPressAnyway: PressCardAnyway;
   setupReason: string | null;
 }>) {
   const rows = deriveCardRows(card);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
-  const line = cardPressLine(lastPress, card.state);
+  const line = cardPressLine(lastPress, card.state, provider);
+  const stopped = stoppedPress(lastPress, card.state);
+  const monitorControl = useRef<HTMLButtonElement>(null);
+  const searchControl = useRef<HTMLButtonElement>(null);
   const toggle = monitorToggleVerb(pillState, lastPress);
   const working = inARun || (sent !== null && sent !== "search");
-  const action = (verb: MissingBulkVerb, nameSuffix: string) => (
+  const action = (verb: MissingBulkVerb, nameSuffix: string, control?: Ref<HTMLButtonElement>) => (
     <DisabledControl
+      ref={control}
       name={VERB_LABEL[verb]}
       nameSuffix={nameSuffix}
       glyph={VERB_GLYPH[verb]}
@@ -171,8 +187,8 @@ export function MissingCard({
             action("removeExclusion", exclusionOfSceneSuffix(card.title))
           ) : (
             <>
-              {action(toggle, sceneInWhisparrSuffix(card.title))}
-              {action("search", searchSceneSuffix(card.title))}
+              {action(toggle, sceneInWhisparrSuffix(card.title), monitorControl)}
+              {action("search", searchSceneSuffix(card.title), searchControl)}
               {action("exclude", sceneInWhisparrSuffix(card.title))}
             </>
           )}
@@ -191,7 +207,47 @@ export function MissingCard({
         </div>
       </div>
       <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+      {stopped === null ? null : (
+        <StoppedActions
+          stopped={stopped}
+          title={card.title}
+          reason={setupReason ?? (inARun ? WAITING_FOR_WHISPARR : null)}
+          onAnyway={() => {
+            // The pressed control leaves the card, which would drop the keyboard's place.
+            (stopped.verb === "search" ? searchControl : monitorControl).current?.focus();
+            onPressAnyway(stopped.verb, card);
+          }}
+        />
+      )}
     </article>
+  );
+}
+
+function StoppedActions({
+  stopped: { verb, video },
+  title,
+  reason,
+  onAnyway,
+}: Readonly<{
+  stopped: StoppedPress;
+  title: string;
+  reason: string | null;
+  onAnyway: () => void;
+}>) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pb-2 text-xs" style={UNDER_THE_LINE}>
+      {video === null ? null : (
+        <InAppLink href={`/video/${String(video.videoId)}`}>{OPEN_THE_VIDEO}</InAppLink>
+      )}
+      <DisabledControl
+        name={anyway(verb)}
+        nameSuffix={verb === "search" ? searchSceneSuffix(title) : sceneInWhisparrSuffix(title)}
+        variant="plain"
+        reason={reason}
+        className={SMALL_BUTTON_CLASS}
+        onClick={onAnyway}
+      />
+    </div>
   );
 }
 

@@ -49,6 +49,7 @@ function mountCard(
   props: {
     lastPress?: CardPress;
     onPress?: (verb: MissingBulkVerb, providerSceneId: string) => void;
+    onPressAnyway?: (verb: MissingBulkVerb, providerSceneId: string) => void;
     selected?: boolean;
     setupReason?: string | null;
     inARun?: boolean;
@@ -67,6 +68,7 @@ function mountCard(
         lastPress: props.lastPress,
         inARun: props.inARun ?? false,
         onPress: (verb, scene) => props.onPress?.(verb, scene.providerSceneId),
+        onPressAnyway: (verb, scene) => props.onPressAnyway?.(verb, scene.providerSceneId),
         setupReason: props.setupReason ?? null,
       }),
     ),
@@ -262,6 +264,56 @@ test("a refusal that names the settings path is drawn as an error and links to t
   expect(link.closest("[role='status']")?.querySelector("svg")?.style.color).toBe(
     "var(--color-amber-400)",
   );
+});
+
+test.each([
+  ["monitor", "Monitor anyway", `Monitor anyway ${TITLE} in Whisparr`, VERBS[0]],
+  ["search", "Search anyway", `Search anyway for ${TITLE}`, VERBS[1]],
+] as const)(
+  "a stopped %s names the video, links to it and offers to go on",
+  async (verb, drawn, name, control) => {
+    const sent: string[][] = [];
+    const container = mountCard(
+      {},
+      {
+        lastPress: answered(verb, {
+          state: "notAdded",
+          refusal: refusal("libraryMayHaveScene"),
+          ownedCopy: { videoId: 41, title: "Road camp" },
+        }),
+        onPressAnyway: (...press) => sent.push(press),
+      },
+    );
+    const card = within(container);
+
+    expect(card.getByRole("status").textContent).toBe(
+      'You may already have this scene. The video "Road camp" has the same file fingerprint, but no StashDB ID.',
+    );
+    expect(card.getByText("Not added")).toBeDefined();
+    expect(card.getByRole("link", { name: "Open the video" }).getAttribute("href")).toBe(
+      "/video/41",
+    );
+    const goOn = card.getByRole("button", { name });
+    expect(goOn.textContent).toBe(drawn);
+
+    await userEvent.click(goOn);
+    expect(sent).toEqual([[verb, SCENE_ID]]);
+    // The control that was pressed leaves the card once the press is on its way.
+    expect(document.activeElement).toBe(named(container, control));
+  },
+);
+
+test("a stopped press over a video the caller may not see names none and links to none", () => {
+  const container = mountCard(
+    {},
+    { lastPress: answered("monitor", { refusal: refusal("libraryMayHaveScene") }) },
+  );
+
+  expect(within(container).getByRole("status").textContent).toBe(
+    "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
+  );
+  expect(within(container).queryByRole("link", { name: "Open the video" })).toBeNull();
+  expect(named(container, `Monitor anyway ${TITLE} in Whisparr`)).not.toBeNull();
 });
 
 test("a description from the source is drawn as text, never as markup", () => {

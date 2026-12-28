@@ -64,7 +64,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const running = runningOf(presses.run, run);
   const held = running !== null || startedNothing(presses.run);
   const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
-  const pressCard = useCardPresses(kind, coveId, dispatch);
+  const { pressCard, pressCardAnyway } = useCardPresses(kind, coveId, dispatch);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
@@ -173,6 +173,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           running={running}
           narrowing={view}
           onPress={pressCard}
+          onPressAnyway={pressCardAnyway}
           setupReason={setupReason}
         />
       )}

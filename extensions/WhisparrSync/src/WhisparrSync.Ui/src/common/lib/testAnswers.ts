@@ -300,6 +300,7 @@ export function missingActionResult(
     state: "monitored",
     refusal: refusal("none"),
     searchIsWithWhisparr: false,
+    ownedCopy: null,
     ...overrides,
   };
 }

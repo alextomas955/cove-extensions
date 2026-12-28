@@ -153,6 +153,11 @@ describe("what is stated beneath the action row", () => {
     sceneIsNotExcluded: null,
     sceneIsAlreadyExcluded: null,
     sceneIsAlreadyInThatState: null,
+    libraryMayHaveScene: {
+      sentence:
+        "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
+      mark: "problem",
+    },
   };
 
   // Both names hold a pattern that a replacement string would treat as special.
@@ -164,6 +169,7 @@ describe("what is stated beneath the action row", () => {
             refusal: refusal(kind, { goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
           }),
           "notAdded",
+          "StashDB",
         ),
         kind,
       ).toEqual(EXPECTED[kind]);
@@ -173,7 +179,11 @@ describe("what is stated beneath the action row", () => {
   // Whisparr can have unmonitored the scene before it refused to exclude it.
   it("does not say that nothing was changed for an Exclude Whisparr refused", () =>
     expect(
-      cardPressLine(answered("exclude", { refusal: refusal("instanceRefused") }), "monitored"),
+      cardPressLine(
+        answered("exclude", { refusal: refusal("instanceRefused") }),
+        "monitored",
+        "StashDB",
+      ),
     ).toEqual({ sentence: WHISPARR_REFUSED_THE_READ, mark: "problem" }));
 
   it.each<[string, CardPress | undefined, ReturnType<typeof cardPressLine>]>([
@@ -194,7 +204,17 @@ describe("what is stated beneath the action row", () => {
       answered("search"),
       { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" },
     ],
-  ])("states %s", (_, press, line) => expect(cardPressLine(press, "notAdded")).toEqual(line));
+  ])("states %s", (_, press, line) =>
+    expect(cardPressLine(press, "notAdded", "StashDB")).toEqual(line),
+  );
+
+  // The scene can be monitored in Whisparr itself, or from another page, after Cove stopped a press.
+  it("says no more of a stopped Monitor once the scene is monitored", () => {
+    const stopped = answered("monitor", { refusal: refusal("libraryMayHaveScene") }, true);
+
+    expect(cardPressLine(stopped, "unmonitored", "StashDB")).not.toBeNull();
+    expect(cardPressLine(stopped, "monitored", "StashDB")).toBeNull();
+  });
 });
 
 describe("the state the card draws, and which way its monitor control acts", () =>

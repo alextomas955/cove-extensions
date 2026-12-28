@@ -21,15 +21,15 @@ test("the progress of an add states the one figure there is where the source gav
 test.each([
   [
     { count: 40, total: 153 },
-    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing.",
+    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.",
   ],
   [
     { count: 1, total: 153 },
-    "1 of your 153 videos has no StashDB ID. Cove cannot match it, so it can show here as missing.",
+    "1 of your 153 videos has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
   ],
   [
     { count: 1, total: 1 },
-    "1 of your 1 video has no StashDB ID. Cove cannot match it, so it can show here as missing.",
+    "1 of your 1 video has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
   ],
 ])(
   "the sentence for videos that cannot be matched agrees with their number: %o",

@@ -55,6 +55,8 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
   sceneIsAlreadyInThatState: null,
+  // Only the card of the Missing tab is answered this, and it names the video.
+  libraryMayHaveScene: null,
 };
 
 /**

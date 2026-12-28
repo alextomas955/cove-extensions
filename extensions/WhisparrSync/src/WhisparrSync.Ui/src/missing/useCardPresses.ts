@@ -15,7 +15,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { failedPressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-import type { CardPress } from "./missingCardLogic";
+import type { CardPress, StoppableVerb } from "./missingCardLogic";
 import {
   exclusionChangedBy,
   pageWithout,
@@ -38,11 +38,18 @@ const CARD_VERBS = {
  */
 export type PressCard = (verb: MissingBulkVerb, scene: PressedScene) => void;
 
+/** Goes on with a press that Cove stopped because the library may already have the scene. */
+export type PressCardAnyway = (verb: StoppableVerb, scene: PressedScene) => void;
+
+type SentPress =
+  | { readonly verb: MissingBulkVerb; readonly scene: PressedScene; readonly anyway: false }
+  | { readonly verb: StoppableVerb; readonly scene: PressedScene; readonly anyway: true };
+
 export function useCardPresses(
   kind: WhisparrEntityKind,
   coveId: number,
   dispatch: Dispatch<MissingEvent>,
-): PressCard {
+): { pressCard: PressCard; pressCardAnyway: PressCardAnyway } {
   const queryClient = useQueryClient();
   const markPagesStale = useMarkPagesStale(kind, coveId);
   const rereadSetup = useRereadSetupOnRefusal();
@@ -52,13 +59,13 @@ export function useCardPresses(
   // One mutation for every card, so each press is kept by its scene and not by the mutation, which
   // holds the last one alone.
   const { mutate } = useMutation({
-    mutationFn: async ({ verb, scene }: { verb: MissingBulkVerb; scene: PressedScene }) =>
-      (
-        await CARD_VERBS[verb]({
-          path: { kind, coveId, providerSceneId: scene.providerSceneId },
-          throwOnError: true,
-        })
-      ).data,
+    mutationFn: async (sent: SentPress) => {
+      const path = { kind, coveId, providerSceneId: sent.scene.providerSceneId };
+      const { data } = sent.anyway
+        ? await CARD_VERBS[sent.verb]({ path, query: { anyway: true }, throwOnError: true })
+        : await CARD_VERBS[sent.verb]({ path, throwOnError: true });
+      return data;
+    },
     meta: OWN_FEEDBACK,
     onMutate: ({ verb, scene }) => cardIs(scene, { kind: "inFlight", sent: verb }),
     onSuccess: (answer, { verb, scene }) => {
@@ -82,5 +89,10 @@ export function useCardPresses(
     onSettled: markPagesStale,
   });
 
-  return (verb, { providerSceneId, title }) => mutate({ verb, scene: { providerSceneId, title } });
+  return {
+    pressCard: (verb, { providerSceneId, title }) =>
+      mutate({ verb, scene: { providerSceneId, title }, anyway: false }),
+    pressCardAnyway: (verb, { providerSceneId, title }) =>
+      mutate({ verb, scene: { providerSceneId, title }, anyway: true }),
+  };
 }

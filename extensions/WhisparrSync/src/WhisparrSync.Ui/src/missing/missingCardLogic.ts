@@ -11,6 +11,7 @@ import type { Outcome } from "../common/ui/OutcomeLine";
 import type {
   MissingBulkVerb,
   MissingCard,
+  MissingOwnedCopy,
   MissingPerformerChip,
   MissingSceneActionResult,
   Refusal,
@@ -18,7 +19,7 @@ import type {
   SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
-import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
+import { mayHaveScene, MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
 const PERFORMER_CHIP_LIMIT = 4;
 
@@ -60,6 +61,16 @@ export interface CardPress {
   readonly readSince: boolean;
 }
 
+/** Each one can download the scene, so Cove stops it where the library may already have the file. */
+export type StoppableVerb = Extract<MissingBulkVerb, "monitor" | "search">;
+
+/** A press that Cove stopped. The user can go on with it. */
+export interface StoppedPress {
+  readonly verb: StoppableVerb;
+  /** Null where the caller may not see the video. */
+  readonly video: MissingOwnedCopy | null;
+}
+
 // A search leaves the state as it was. Only the answer says what a scene is once its exclusion is
 // removed.
 const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
@@ -96,6 +107,17 @@ function refusedLine(verb: MissingBulkVerb, refusal: Refusal): Outcome | null {
   }
 }
 
+/** Null where no press was stopped, and once the page shows what the press asked for. */
+export function stoppedPress(
+  card: CardPress | undefined,
+  onPage: WhisparrEntityState,
+): StoppedPress | null {
+  if (card?.press.kind !== "answered") return null;
+  const { sent, answer } = card.press;
+  if (answer.refusal.kind !== "libraryMayHaveScene" || ASKED_FOR[sent] === onPage) return null;
+  return sent === "monitor" || sent === "search" ? { verb: sent, video: answer.ownedCopy } : null;
+}
+
 /**
  * @param onPage the state the page names. A press whose answer was lost and that this state shows
  * as made has nothing to say
@@ -103,7 +125,10 @@ function refusedLine(verb: MissingBulkVerb, refusal: Refusal): Outcome | null {
 export function cardPressLine(
   card: CardPress | undefined,
   onPage: WhisparrEntityState,
+  provider: string,
 ): Outcome | null {
+  const stopped = stoppedPress(card, onPage);
+  if (stopped !== null) return problem(mayHaveScene(stopped.video?.title ?? null, provider));
   switch (card?.press.kind) {
     case undefined:
     case "atRest":
