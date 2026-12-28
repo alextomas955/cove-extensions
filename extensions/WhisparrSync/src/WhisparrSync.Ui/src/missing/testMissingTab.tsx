@@ -13,7 +13,7 @@ import {
 import { callsTo, onRoute } from "../common/lib/testHost";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
-import type { AccessView, MissingPageView, MonitorScope, SetupCheckView } from "../wire";
+import type { AccessView, MissingPageView, SetupCheckView } from "../wire";
 import { WhisparrStudioMissingTab } from "./MissingTab";
 
 export const MISSING = "entity/studio/7/missing";
@@ -40,7 +40,6 @@ export function addProgress(listed: string, counted: string): string {
  */
 export function tabOver(
   view: MissingPageView,
-  scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
   access: AccessView = FULL_ACCESS,
@@ -49,7 +48,7 @@ export function tabOver(
   onRoute(
     "GET",
     "entity/studio/7/monitoring",
-    monitoringView({ monitored: true, scope, readsCatalogue: true }),
+    monitoringView({ monitored: true, scope: "allScenes", readsCatalogue: true }),
   );
   window.history.replaceState({}, "", address);
   const client = createSetupQueryClient(setup, access);
@@ -101,7 +100,7 @@ export const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A sc
 export function tabFilteredTo2024(
   wholeList: () => MissingPageView | Promise<MissingPageView>,
 ): void {
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=year%3A2024");
+  tabOver(missingPage(), "/studios/7?wsmFilters=year%3A2024");
   onRoute("GET", MISSING, (call) =>
     call.query.has("filters")
       ? missingPage({

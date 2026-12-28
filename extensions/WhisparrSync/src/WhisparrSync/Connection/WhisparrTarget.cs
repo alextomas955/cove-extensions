@@ -25,6 +25,10 @@ internal sealed record WhisparrTarget(
 
     internal UnansweredRequests Unanswered { get; } = new();
 
+    // How long the presses through this target can still wait for a refresh that Whisparr runs by itself.
+    // A run over a selection shares it, so it does not wait for the whole read of a studio.
+    internal TimeSpan PressWaitLeft { get; set; } = TimeSpan.FromSeconds(30);
+
     internal RefusalKind SourceRefusal
         => SourceRead.Taken ? RefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
 

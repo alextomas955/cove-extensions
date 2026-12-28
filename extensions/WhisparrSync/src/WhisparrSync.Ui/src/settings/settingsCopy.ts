@@ -84,8 +84,7 @@ export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
 
 export const DELETED_TITLE = "When you delete a file in Cove";
 
-export const DELETED_HELPER =
-  "Only when Cove has no other video of the scene. Files that Whisparr downloaded stay in Whisparr.";
+export const DELETED_HELPER = "Only when Cove has no other video of the scene.";
 
 export const DELETED_UNMONITOR = "Unmonitor the scene";
 

@@ -21,7 +21,6 @@ namespace WhisparrSync.Monitoring;
 internal sealed class MissingTrackEndpoints(
     WhisparrTargets targets,
     EntityMonitoring monitoring,
-    NewReleasesPresses newReleases,
     EntityJobs jobs,
     IExtensionServiceScopeFactory scopes,
     InstanceCatalogueCache cache)
@@ -54,39 +53,12 @@ internal sealed class MissingTrackEndpoints(
             return TypedResults.Ok(TrackAnswer(RefusalKind.NotConfigured));
         }
 
-        // A performer that is to want new releases is tracked first, which is the first step of the
-        // job that does the rest.
-        MonitorScope? scope = request.Mode is MissingEntryMode.TrackOnly ? null : ScopeOf(request.Mode);
-        var listsFirst = scope is { } asked && EntityMonitoring.ListsOlderScenesFirst(entityKind, asked);
         // Not the request's token: a browser that leaves after Whisparr took the add would lose the
         // job that follows.
-        return TypedResults.Ok(listsFirst
-            ? await newReleases.OpenAsync(
-                [coveId],
-                press => TrackEntityAsync(
-                    entityKind,
-                    coveId,
-                    target,
-                    (write, writeCt) => newReleases.WriteAsync(press, coveId, write, writeCt),
-                    async nextCt => await MonitorNewReleasesJob.EnqueueAsync(jobs, press, coveId, nextCt)
-                        .ConfigureAwait(false),
-                    CancellationToken.None),
-                result => result.JobId).ConfigureAwait(false)
-            : await newReleases.ChooseOtherwiseAsync(
-                entityKind, coveId, AddAsync, result => result.Refusal.Kind, ct).ConfigureAwait(false));
-
-        Task<MissingTrackResult> AddAsync(CancellationToken addCt)
-            => scope is { } monitored
-                ? MonitorEntityForItsCatalogueAsync(entityKind, coveId, monitored, target, addCt)
-                : TrackEntityAsync(
-                    entityKind, coveId, target, (write, writeCt) => write(writeCt), LinkFilesAsync, addCt);
-
-        async Task<string?> LinkFilesAsync(CancellationToken nextCt)
-        {
-            await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, nextCt)
-                .ConfigureAwait(false);
-            return null;
-        }
+        return TypedResults.Ok(await (request.Mode is MissingEntryMode.TrackOnly
+            ? TrackEntityAsync(entityKind, coveId, target, CancellationToken.None)
+            : MonitorEntityForItsCatalogueAsync(
+                entityKind, coveId, ScopeOf(request.Mode), target, CancellationToken.None)).ConfigureAwait(false));
     }
 
     // The operation and the linking job of the entity's monitor button, so the two cannot behave
@@ -99,7 +71,7 @@ internal sealed class MissingTrackEndpoints(
         CancellationToken ct)
     {
         var entity = new MonitoredEntity(kind, coveId);
-        var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
+        var (view, _) = await monitoring.MonitorAsync(
             entity,
             target,
             scope,
@@ -118,7 +90,7 @@ internal sealed class MissingTrackEndpoints(
 
         if (view.Monitored)
         {
-            await LinkEntityFilesJob.EnqueueAsync(jobs, kind, coveId, listedScenesUnmarked, ct)
+            await LinkEntityFilesJob.EnqueueAsync(jobs, kind, coveId, scope is MonitorScope.AllScenes, ct)
                 .ConfigureAwait(false);
         }
 
@@ -157,8 +129,6 @@ internal sealed class MissingTrackEndpoints(
         WhisparrEntityKind kind,
         int coveId,
         WhisparrTarget target,
-        Func<Func<CancellationToken, Task<RefusalKind>>, CancellationToken, Task<RefusalKind>> writeHeld,
-        Func<CancellationToken, Task<string?>> enqueueNext,
         CancellationToken ct)
     {
         var entity = new MonitoredEntity(kind, coveId);
@@ -166,14 +136,15 @@ internal sealed class MissingTrackEndpoints(
             entity,
             target,
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
-            writeHeld,
             ct).ConfigureAwait(false);
 
         // What is held can predate the entity, and would answer that Whisparr still has nothing.
         cache.Forget();
-        return TrackAnswer(refusal) with
+        if (refusal.Kind is RefusalKind.None)
         {
-            JobId = refusal.Kind is RefusalKind.None ? await enqueueNext(ct).ConfigureAwait(false) : null,
-        };
+            await LinkEntityFilesJob.EnqueueAsync(jobs, kind, coveId, markListed: false, ct).ConfigureAwait(false);
+        }
+
+        return TrackAnswer(refusal);
     }
 }

@@ -116,6 +116,13 @@ export const namingSettings = (instance) =>
 export const changeNaming = (instance, change) =>
   changeSettings(instance, NAMING_ROUTE, namingSettings, change);
 
+const HOST_ROUTE = "/api/v5/config/host";
+
+export const hostSettings = (instance) => instanceRead(instance, HOST_ROUTE, "settings", isObject);
+
+export const changeHostSettings = (instance, change) =>
+  changeSettings(instance, HOST_ROUTE, hostSettings, change);
+
 /** Null when the instance holds none. */
 export async function whisparrEntity(api, kind, foreignId) {
   const route = `/api/v5/${kind}/${encodeURIComponent(foreignId)}`;

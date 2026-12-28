@@ -112,4 +112,7 @@ export const SYNC_ALSO_MONITORS_EACH = "Whisparr monitors each one.";
 
 export const SYNC_NOTHING_MONITORED_OR_DOWNLOADED = "Nothing is monitored or downloaded.";
 
+export const SYNC_CAN_TAKE_HOURS =
+  "A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.";
+
 export const SYNC_MONITORED_MAY_UPGRADE = "Whisparr may then download better copies of them.";

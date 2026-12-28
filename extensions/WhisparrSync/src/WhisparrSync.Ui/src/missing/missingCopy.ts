@@ -64,8 +64,6 @@ export const GRID_SENTENCE = {
     `${provider} has no scenes for ${entity}. Check the ID under "Remote IDs" in its Edit dialog.`,
   scenesNotAddedYet: ({ provider, entity }) =>
     `Whisparr has not added the scenes ${provider} has for ${entity} yet. Select Refresh later.`,
-  onlyNewReleasesFollowed: ({ entity }) =>
-    `Whisparr monitors only new releases for ${entity}. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.`,
   noScenesMatchTheseFilters: () => "No scenes match these filters.",
   noTitlesMatch: () => "No titles match that search.",
   listNotLoaded: () => `Cove could not read this list. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
@@ -94,10 +92,6 @@ export const GRID_SENTENCE = {
     `Cove could not read Whisparr's exclusion list, so it cannot show the excluded scenes. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   readIsStale: () => `${READ_IS_STALE} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
 } satisfies Record<string, (names: ListNames) => string>;
-
-export function onlyNewReleasesListed(entity: string): string {
-  return `Whisparr monitors only new releases for ${entity}. Older scenes can be absent from this list.`;
-}
 
 /** Whisparr lists a studio's own scenes and never its sub-studios'. */
 export const THIS_STUDIO_ONLY =
@@ -169,9 +163,6 @@ export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
 export function addsWithoutMonitoring(entity: string): string {
   return `Whisparr adds ${entity} and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded.`;
 }
-
-export const ADD_TO_WHISPARR_NOT_CONFIRMED =
-  "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
 
 /** Videos that cannot be matched to a scene, for want of the source's ID. */
 interface UnmatchedVideos {

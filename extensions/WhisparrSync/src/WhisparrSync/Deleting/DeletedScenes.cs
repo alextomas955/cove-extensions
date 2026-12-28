@@ -27,6 +27,11 @@ internal sealed class DeletedScenes(WhisparrTarget target, DeletedFileBehavior b
     }
 
     /// <summary>
+    /// Null where Whisparr has no file for the scene, was not read, or is not to be told.
+    /// </summary>
+    internal string? FileInWhisparr(string remoteId) => _held?.GetValueOrDefault(remoteId)?.FilePath;
+
+    /// <summary>
     /// Whether the links of the scene may go: Whisparr took the change, needs none, or is not to be
     /// told.
     /// </summary>

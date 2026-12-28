@@ -274,6 +274,22 @@ public sealed class DeletedFilesTests
     }
 
     [Fact]
+    public async Task ASceneOfWhichOneFileIsStillInTheLibraryIsNotToldAndTheOtherLinkGoes()
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        await host.AddFileAsync(host.LibraryFolder + "/a/second.mp4", video);
+        await host.SyncLibraryAsync();
+        Assert.Equal(2, Links(host).Count);
+
+        await DeleteAsync(host, video);
+
+        Assert.Equal("1 link removed.", await RunAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Single(Links(host));
+    }
+
+    [Fact]
     public async Task ALinkCoveCannotReadStaysAndIsLookedAtAgainAfterTheNextScan()
     {
         await using var host = await StartAsync();

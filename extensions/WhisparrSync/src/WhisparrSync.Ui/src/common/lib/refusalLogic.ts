@@ -19,6 +19,7 @@ import {
   callerMayNotReach,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
+  START_DATE_HAS_NO_TAG,
   type RefusalNames,
   severalLinksFromTheInstanceSource,
   WHISPARR_REFUSED_THE_READ,
@@ -57,11 +58,7 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   sceneIsAlreadyInThatState: null,
   // Only the card of the Missing tab is answered this, and it names the video.
   libraryMayHaveScene: null,
-  // Only a job ends with these, and its own line says why.
-  scenesNotAllListed: null,
-  sourceScenesNotRead: null,
-  // The read after the action shows the later choice.
-  monitoringChangedSince: null,
+  startDateHasNoTag: START_DATE_HAS_NO_TAG,
 };
 
 /**

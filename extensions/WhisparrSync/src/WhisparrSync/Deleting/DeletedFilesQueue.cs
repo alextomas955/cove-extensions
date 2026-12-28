@@ -10,24 +10,32 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.Deleting;
 
 /// <summary>
-/// Starts the job that takes back the links to deleted files. Cove names a deleted video only after
-/// its rows are gone, so the job looks for the links and not for the video. One job still waiting
-/// to start therefore covers every video deleted before it.
+/// Starts the job that tells Whisparr of deleted files and takes back their links. Cove names a
+/// deleted video only after its rows are gone, so the job looks for what the video left and not for
+/// the video. One job still waiting to start therefore covers every video deleted before it.
 /// </summary>
 internal sealed class DeletedFilesQueue(
     JobQueue jobs, SetupReadingHold setup, DeletedFilesState state, IExtensionServiceScopeFactory scopes)
 {
-    internal Task VideoDeletedAsync(CancellationToken ct)
+    internal Task VideoSavedAsync(int videoId, CancellationToken ct)
+        => RunAsSystem.RunInSystemScopeAsync(
+            scopes, services => services.GetRequiredService<DownloadedScenePort>().VideoSavedAsync(videoId, ct));
+
+    internal async Task VideoDeletedAsync(int videoId, CancellationToken ct)
     {
         state.Leave();
-        return state.Rests ? Task.CompletedTask : StartAsync(ct);
+        await RunAsSystem.RunInSystemScopeAsync(
+            scopes, services => services.GetRequiredService<DeletedDownloads>().VideoDeletedAsync(videoId, ct))
+            .ConfigureAwait(false);
+        await StartAsync(videoId, readsLinks: !state.Rests, ct).ConfigureAwait(false);
     }
 
-    internal Task ScanEndedAsync(CancellationToken ct) => state.Left ? StartAsync(ct) : Task.CompletedTask;
+    internal Task ScanEndedAsync(CancellationToken ct)
+        => state.Left ? StartAsync(videoId: null, readsLinks: true, ct) : Task.CompletedTask;
 
     // Only a held setup reading is consulted, because a fresh one would make a scan wait for
     // Whisparr.
-    private async Task StartAsync(CancellationToken ct)
+    private async Task StartAsync(int? videoId, bool readsLinks, CancellationToken ct)
     {
         if (setup.HeldNotReady || jobs.Find(CleanUpDeletedFilesJob.JobId, JobStatus.Pending) is not null)
         {
@@ -36,8 +44,15 @@ internal sealed class DeletedFilesQueue(
 
         await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (await services.GetRequiredService<CredentialPort>().BindingAsync(ct).ConfigureAwait(false) is null
-                || !services.GetRequiredService<TreeSweepStep>().Folders(ct).Any())
+            if (await services.GetRequiredService<CredentialPort>().BindingAsync(ct).ConfigureAwait(false) is null)
+            {
+                return;
+            }
+
+            var hasLinks = readsLinks && services.GetRequiredService<TreeSweepStep>().Folders(ct).Any();
+            if (!hasLinks
+                && !await services.GetRequiredService<DownloadedScenePort>().AnyDeletedAsync(videoId, ct)
+                    .ConfigureAwait(false))
             {
                 return;
             }
@@ -46,7 +61,7 @@ internal sealed class DeletedFilesQueue(
                 [JobStatus.Pending],
                 CleanUpDeletedFilesJob.JobId,
                 "Clean up after deleted files",
-                (job, progress, token) => job.RunAsync(progress, token),
+                (job, progress, token) => job.RunAsync(readsLinks, progress, token),
                 exclusive: true);
         }).ConfigureAwait(false);
     }

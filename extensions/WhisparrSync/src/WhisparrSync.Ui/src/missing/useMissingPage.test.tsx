@@ -59,12 +59,7 @@ test("Refresh reads the instance's list again, and the first read takes the held
 // The server answers every read from a held setup reading that found Whisparr unreachable, so the
 // setup is read again before the list.
 test("Refresh reads the setup again, then the list and the entity's monitoring", async () => {
-  tabOver(
-    missingPage(),
-    "allScenes",
-    "/studios/7",
-    setupFailing({ kind: "connection", reason: "unreachable" }),
-  );
+  tabOver(missingPage(), "/studios/7", setupFailing({ kind: "connection", reason: "unreachable" }));
   answerSetupReadAgain(SETUP_READY);
   await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
   expect((await screen.findByRole("note")).textContent).toBe(

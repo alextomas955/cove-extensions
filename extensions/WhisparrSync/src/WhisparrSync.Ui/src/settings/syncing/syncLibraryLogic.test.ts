@@ -49,17 +49,17 @@ const PRESSABLE: SyncControlState = {
 describe("the confirmation names the figures and the consequence", () => {
   it("names what it covers and what it skips, and that it monitors and downloads nothing", () =>
     expect(syncConfirmation(LIBRARY, false, "unmonitor")).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it("names what monitoring does", () =>
     expect(syncConfirmation(LIBRARY, true, "unmonitor")).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () =>
     expect(syncConfirmation(ONE_SCENE, false, "unmonitor")).toBe(
-      "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored or downloaded.",
+      "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored or downloaded. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it("names the source the skipped scenes have no ID from", () =>
@@ -76,12 +76,12 @@ describe("the confirmation names the figures and the consequence", () => {
         "unmonitor",
       ),
     ).toBe(
-      "Adds 4 new scenes to Whisparr and links your files to them, skipping 1 with no ThePornDB ID. Nothing is monitored or downloaded.",
+      "Adds 4 new scenes to Whisparr and links your files to them, skipping 1 with no ThePornDB ID. Nothing is monitored or downloaded. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it("covers only the linking where everything is already in Whisparr", () =>
     expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false, "unmonitor")).toBe(
-      "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
+      "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it.each([

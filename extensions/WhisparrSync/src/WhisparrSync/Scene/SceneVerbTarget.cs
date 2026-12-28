@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -43,8 +44,8 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
     /// <param name="instanceId">Whisparr's own id of the scene's row.</param>
     internal async Task<Refusal> SetMonitoredAsync(int? instanceId, bool monitored, CancellationToken ct)
         => instanceId is { } sceneId
-            ? Refusal.OfWrite(Target.Counted(
-                await Target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false)))
+            ? await SceneWrites.PressAsync(
+                Target, new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored)), ct).ConfigureAwait(false)
             : RefusalKind.InstanceRefused;
 
     /// <summary>

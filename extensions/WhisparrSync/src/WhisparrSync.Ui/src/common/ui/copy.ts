@@ -66,15 +66,8 @@ export const RUN_RESULT_NOT_READ =
 
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
-/** Only a studio's older scenes are excluded. */
-export const NEW_RELEASES_DETAIL: Record<WhisparrEntityKind, string> = {
-  studio: "New scenes can download. Older scenes go on Whisparr's exclusion list.",
-  performer: "New scenes can download. This does not monitor older scenes.",
-};
-
-/** For a performer that is not monitored. The job reports its own end. */
-export const READS_PERFORMER_SCENES_FIRST =
-  "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.";
+export const NEW_RELEASES_DETAIL =
+  "New scenes can download. Older scenes are added without monitoring.";
 
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
@@ -212,7 +205,11 @@ export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata sour
 export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
 
 export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
-  "Whisparr accepted the change but does not show it yet. Reload the page.";
+  "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
+
+/** The two names are the labels in Whisparr. */
+export const START_DATE_HAS_NO_TAG =
+  'Cove could not fill in the tag names that Monitor new releases needs. In Whisparr\'s Settings → General, enter one under "Exclude Studio\'s after date Scenes Tag" and one under "Exclude Performer\'s after date Scenes Tag", then try again.';
 
 export const WHISPARR_REFUSED_THE_READ =
   "Whisparr refused the request. The reason is in Whisparr's System → Log Files.";
@@ -309,17 +306,10 @@ export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): 
   ].join(" ");
 }
 
-/** @param source the name of the metadata source */
-export function newReleasesConfirmation(
-  count: number,
-  kind: WhisparrEntityKind,
-  source: string,
-): string {
+export function newReleasesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
     ...addsTheMissingOnes(count, kind),
-    kind === "studio"
-      ? `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`
-      : `Scenes that ${source} adds from now on can download when your indexers offer them. Scenes already on ${source} are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.`,
+    "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
   ].join(" ");
 }
 

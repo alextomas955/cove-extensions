@@ -43,8 +43,8 @@ public sealed class BulkLinkingTests
     [InlineData("futureScenes", "2 studios monitored. No files were linked. " + WebhookIsGone)]
     [InlineData(
         "allScenes",
-        "Nothing was monitored. 2 studios already monitored. No files were linked and the older scenes were not "
-            + "monitored. " + WebhookIsGone)]
+        "Nothing was monitored. 2 studios already monitored. No files were linked, and older scenes "
+            + "may not be monitored. " + WebhookIsGone)]
     public async Task ASetupThatIsUndoneByTheLinkStepLeavesTheFilesAloneAndSaysSo(string scope, string summary)
     {
         await using var host = await StartWithTwoStudiosAsync();
@@ -106,7 +106,7 @@ public sealed class BulkLinkingTests
 
     // The second count is a cancel at the last requests of the first studio, before the second is begun.
     [Theory]
-    [InlineData("GET notification", 0, "2 studios monitored. No files were linked. The job was cancelled.")]
+    [InlineData("GET notification", 0, "2 studios monitored. No files were linked, and older scenes may not be monitored. The job was cancelled.")]
     [InlineData(
         "PUT performer/editor",
         1,

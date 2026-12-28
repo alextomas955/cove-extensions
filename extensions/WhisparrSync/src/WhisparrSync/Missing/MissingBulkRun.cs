@@ -32,6 +32,12 @@ internal sealed record MissingBulkRun(MissingBulkRunOutcome Outcome, Refusal Ref
 
     internal RunEnding Ending { get; init; }
 
+    internal bool FoundNoneToMark
+        => Outcome is MissingBulkRunOutcome.NothingToMark
+            || (Outcome is MissingBulkRunOutcome.ScenesOffered
+                && Ending is RunEnding.Reached
+                && Scenes[SceneRegistration.AlreadyHeld] == Scenes.Offered);
+
     internal bool NothingWorked
         => Outcome is MissingBulkRunOutcome.EverySceneFailed
             or MissingBulkRunOutcome.NotStarted

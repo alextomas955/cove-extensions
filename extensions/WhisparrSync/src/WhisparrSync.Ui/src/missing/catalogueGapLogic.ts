@@ -9,18 +9,7 @@
 import type { EntityMonitoringView, MissingPageView } from "../wire";
 import type { ShortList } from "./missingCopy";
 
-export type EntityCatalogueReading = Pick<
-  EntityMonitoringView,
-  "kind" | "scope" | "readsCatalogue"
->;
-
-/**
- * Whether Whisparr excludes every scene the entity released before a date. It does so for a studio
- * under new releases only. A performer under it has the older scenes listed, unmonitored.
- */
-export function excludesOlderScenes(entity: EntityCatalogueReading | undefined): boolean {
-  return entity?.kind === "studio" && entity.scope === "futureScenes";
-}
+export type EntityCatalogueReading = Pick<EntityMonitoringView, "readsCatalogue">;
 
 export const REREAD_MS = 15_000;
 
@@ -103,8 +92,7 @@ export interface OpenGap {
 }
 
 /**
- * Null where Whisparr excludes the older scenes, because its list then never reaches the source's
- * count. Null also where nothing says why the list is short.
+ * Null also where nothing says why the list is short.
  *
  * @param view the page's own counts of the whole catalogue, before any subtraction or narrowing
  * @param entity undefined before the entity's monitoring read has answered
@@ -115,7 +103,7 @@ export function catalogueGap(
   watch: ArrivalWatch | null,
 ): CatalogueGap | null {
   if (!carriesCounts(view)) return null;
-  if (entity === undefined || excludesOlderScenes(entity)) return null;
+  if (entity === undefined) return null;
 
   const listed = view.instanceCatalogueCount;
   const counted = view.providerCatalogueCount;

@@ -68,12 +68,15 @@ public sealed class ImportRefusalTests
         Assert.Equal(writes, host.Store.SetCallCount);
     }
 
-    // Two library folders hold the file at the same place and size.
+    // Two library folders hold the file at the same place and size, and no file Cove has scanned says
+    // which of them Whisparr's root folder is.
     [Fact]
     public async Task AFileFoundInTwoLibraryFoldersIsListedAndNoneOfThemIsTaken()
     {
         await using var host = await StartAsync();
         var first = host.LibraryFolder;
+        await host.Library.ForgetFileAsync(first + "/held/scene.mp4");
+        host.Clock.Advance(FolderAgreementCache.Lifetime);
         var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
         var second = host.AddLibraryFolder("/another");
         Directory.CreateDirectory(second + "/arrived");

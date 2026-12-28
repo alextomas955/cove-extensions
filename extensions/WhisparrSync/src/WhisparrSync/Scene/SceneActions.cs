@@ -144,9 +144,11 @@ internal sealed class SceneActions(
             return notOffered;
         }
 
-        return Refusal.OfWrite(target.Counted(
-            await target.Instance.SetSceneQualityProfileAsync(sceneId, qualityProfileId, ct)
-                .ConfigureAwait(false)));
+        return await SceneWrites.PressAsync(
+                target,
+                new SceneWrite(sceneId, ground.Resolved.RemoteId, SceneSetting.QualityProfile(qualityProfileId)),
+                ct)
+            .ConfigureAwait(false);
     }
 
     private async Task<SceneActionResult> ExcludeAsync(

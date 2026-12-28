@@ -15,6 +15,9 @@ internal static class WhisparrSettingsProjector
 
     internal const string RenameFoldersSetting = "autoRenameFolders";
 
+    internal static readonly string[] StartDateTagSettings =
+        ["whisparrAlwaysExcludeStudiosAfterTag", "whisparrAlwaysExcludePerformersAfterTag"];
+
     internal static string MemberOf(SetupSetting setting)
         => setting switch
         {

@@ -9,9 +9,9 @@ public sealed class ProviderSceneTests
     // The provider shows a scene at another address than the one its catalogue is read from.
     [Theory]
     [InlineData(false, ExampleLibrary.OtherScene, "https://stashdb.org/scenes/" + ExampleLibrary.OtherScene)]
-    [InlineData(true, ExampleLibrary.OtherScene, "https://theporndb.net/movies/" + ExampleLibrary.OtherScene)]
+    [InlineData(true, ExampleLibrary.OtherScene, "https://theporndb.net/scenes/" + ExampleLibrary.OtherScene)]
     [InlineData(false, "../users", "https://stashdb.org/scenes/..%2Fusers")]
-    [InlineData(true, "../users", "https://theporndb.net/movies/..%2Fusers")]
+    [InlineData(true, "../users", "https://theporndb.net/scenes/..%2Fusers")]
     public async Task ACardLinksToThePageOfItsSceneAndToNoOther(bool fromThePornDb, string sceneId, string link)
     {
         await using var host = await StartAsync(fromThePornDb, sceneId);

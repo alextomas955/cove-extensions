@@ -30,4 +30,7 @@ internal sealed class FilesLeavingTheDisk(DbContext db, TimeProvider clock)
 
         return await leaving.AnyAsync(ct).ConfigureAwait(false);
     }
+
+    internal Task<bool> IncludesAsync(string path, CancellationToken ct)
+        => db.Set<PendingPhysicalFileDeletion>().AnyAsync(file => file.Path == path, ct);
 }

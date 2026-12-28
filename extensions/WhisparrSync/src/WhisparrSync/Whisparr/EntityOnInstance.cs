@@ -17,9 +17,7 @@ namespace WhisparrSync.Whisparr;
 /// an entity that has it. Null where it was not stated.
 /// </para>
 /// <para>
-/// <c>Scope</c> is null where it is unknown. For a performer it is what Whisparr's fields say, and
-/// they are the same for new releases and for all scenes, so a caller also reads what Cove
-/// remembers.
+/// <c>Scope</c> is null where it is unknown.
 /// </para>
 /// </remarks>
 internal sealed record EntityOnInstance(

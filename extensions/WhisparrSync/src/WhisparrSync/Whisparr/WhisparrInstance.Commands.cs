@@ -54,7 +54,7 @@ internal sealed partial class WhisparrInstance
             {
                 await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
-                    if (Pending(row, command, ids, entityId))
+                    if (PendingIds(row, command, ids).Contains(entityId))
                     {
                         return (bool?)true;
                     }
@@ -66,11 +66,80 @@ internal sealed partial class WhisparrInstance
             ct);
     }
 
-    // The status is Whisparr's lowercase enum name.
-    private static bool Pending(JsonObject row, string command, string ids, int entityId)
+    /// <summary>
+    /// The refresh that Whisparr has queued or running for each of <paramref name="sceneIds"/>. A scene
+    /// with none is left out. A refresh of every scene at once does not count.
+    /// </summary>
+    public Task<WhisparrAnswer<SceneRefreshes>> ReadSceneRefreshesAsync(
+        IReadOnlyCollection<int> sceneIds, CancellationToken ct)
+        => RowsAsync(
+            CommandPath,
+            async rows =>
+            {
+                var refreshes = new Dictionary<int, SceneRefresh>();
+                var catalogueReads = new Dictionary<int, string?>();
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
+                {
+                    if (AddsScenes(row) && WhisparrPayloadReader.PositiveId(row) is { } commandId)
+                    {
+                        catalogueReads[commandId] = SceneRefreshedBy(row);
+                    }
+
+                    foreach (var sceneId in PendingIds(row, "RefreshMovie", "movieIds").Where(sceneIds.Contains))
+                    {
+                        var isRunning = WhisparrPayloadReader.Text(row, "status") == Started
+                            || refreshes.GetValueOrDefault(sceneId) is SceneRefresh.Running;
+                        refreshes[sceneId] = isRunning ? SceneRefresh.Running : SceneRefresh.Queued;
+                    }
+                }
+
+                return new SceneRefreshes(refreshes, catalogueReads);
+            },
+            RequestLost(CommandList),
+            ct);
+
+    private static bool AddsScenes(JsonObject row)
+        => WhisparrPayloadReader.Text(row, "status") == Started
+            && WhisparrPayloadReader.Text(row, "name")
+                is WhisparrBodyProjector.RefreshStudiosCommand
+                    or WhisparrBodyProjector.RefreshPerformersCommand
+                    or "LegacyMigrationImport";
+
+    // Whisparr's own words, which it does not translate.
+    private static string? SceneRefreshedBy(JsonObject row)
+        => WhisparrPayloadReader.Text(row, "message") is { } message
+            && message.StartsWith(RefreshingScene, StringComparison.Ordinal)
+                ? message[RefreshingScene.Length..]
+                : null;
+
+    private const string RefreshingScene = "Updating info for ";
+
+    // Whisparr's own names of the statuses.
+    private const string Queued = "queued";
+
+    private const string Started = "started";
+
+    private static IEnumerable<int> PendingIds(JsonObject row, string command, string ids)
         => WhisparrPayloadReader.Text(row, "name") == command
-            && WhisparrPayloadReader.Text(row, "status") is "queued" or "started"
+            && WhisparrPayloadReader.Text(row, "status") is Queued or Started
             && row["body"] is JsonObject body
             && body[ids] is JsonArray named
-            && named.Any(one => one is JsonValue value && value.TryGetValue<int>(out var id) && id == entityId);
+                ? named.OfType<JsonValue>().Select(value => value.TryGetValue<int>(out var id) ? id : 0)
+                : [];
+}
+
+/// <summary>
+/// <c>Own</c> is the refresh of each scene that has a command for it. <c>CatalogueReads</c> has the commands
+/// that read a studio or performer now, by their id. Such a command also refreshes the scenes that it adds,
+/// one after the other, and names none of them but the one it is at. The value is the title of that one, and
+/// null where the command is at something else.
+/// </summary>
+internal sealed record SceneRefreshes(
+    IReadOnlyDictionary<int, SceneRefresh> Own, IReadOnlyDictionary<int, string?> CatalogueReads);
+
+internal enum SceneRefresh
+{
+    None,
+    Queued,
+    Running,
 }

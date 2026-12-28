@@ -9,10 +9,6 @@ const WITH_A_CARD: Partial<MissingPageView> = { cards: [missingCard()], catalogu
 
 const FAILED = { reading: false, failed: true };
 
-const NEW_RELEASES: Partial<GridSituation> = {
-  entity: { kind: "studio", scope: "futureScenes", readsCatalogue: true },
-};
-
 function figures(listed: number, counted: number | null): Partial<MissingPageView> {
   return { instanceCatalogueCount: listed, providerCatalogueCount: counted };
 }
@@ -114,23 +110,11 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "noScenesMatchTheseFilters" },
   ],
   ["a search that matches nothing", {}, { searchActive: true }, { kind: "noTitlesMatch" }],
-  ["a source that counts no scene", figures(0, 0), NEW_RELEASES, { kind: "sourceListsNoScenes" }],
-  [
-    "a studio monitored for new releases only",
-    figures(0, 3806),
-    NEW_RELEASES,
-    { kind: "onlyNewReleasesFollowed" },
-  ],
-  [
-    "a performer monitored for new releases only, with every older scene owned",
-    figures(12, 12),
-    { entity: { kind: "performer", scope: "futureScenes", readsCatalogue: true } },
-    { kind: "nothingMissing" },
-  ],
+  ["a source that counts no scene", figures(0, 0), {}, { kind: "sourceListsNoScenes" }],
   [
     "a studio whose scenes Whisparr was not asked for",
     figures(2, 154),
-    { entity: { kind: "studio", scope: null, readsCatalogue: false } },
+    { entity: { readsCatalogue: false } },
     { kind: "statedByTheNotice" },
   ],
   [
@@ -143,7 +127,7 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
   [
     "a studio whose scenes Whisparr was not asked for, with every listed scene excluded",
     { ...figures(2, 154), excludedCount: 2 },
-    { entity: { kind: "studio", scope: null, readsCatalogue: false } },
+    { entity: { readsCatalogue: false } },
     { kind: "nothingMissingButExcluded" },
   ],
   [
@@ -181,7 +165,7 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
       view: page === null ? null : missingPage(page),
       filtersActive: false,
       searchActive: false,
-      entity: { kind: "studio", scope: "allScenes", readsCatalogue: true },
+      entity: { readsCatalogue: true },
       arrival: null,
       ...over,
     }),

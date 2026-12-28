@@ -10,6 +10,7 @@ using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
+using IJobUnit = Cove.Core.Interfaces.IJobUnit;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Missing;
@@ -18,7 +19,7 @@ namespace WhisparrSync.Missing;
 // says why a scene Whisparr holds no row for cannot be added. Changes is false for a scene that Mark
 // would send nothing for.
 internal sealed record SceneMarking(
-    Func<string, CancellationToken, Task<SceneRegistration>>? Mark, Refusal Refusal = default)
+    Func<string, CancellationToken, Task<WrittenScene>>? Mark, Refusal Refusal = default)
 {
     internal MissingBulkRun Instead { get; private init; } = MissingBulkRun.NotStarted(Refusal);
 
@@ -57,14 +58,14 @@ internal sealed class SceneMarker(
             var marking = await (batch.Verb is MissingBulkVerb.Exclude or MissingBulkVerb.RemoveExclusion
                 ? AimAtExclusionsAsync(batch, target, ct)
                 : AimAsync(batch, target, ct)).ConfigureAwait(false);
-            if (marking.Mark is null || target.Source is not { } source)
+            if (marking.Mark is null)
             {
                 return marking.Instead;
             }
 
             return (batch.Selected ?? await ReadListedAsync(batch, target, ct).ConfigureAwait(false))
                 is { } scenes
-                    ? await MarkAsync(scenes, marking, source, batch.LeavesOutCopies, progress, ct)
+                    ? await MarkAsync(scenes, marking, target, batch.LeavesOutCopies, progress, ct)
                         .ConfigureAwait(false)
                     : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
         }
@@ -86,7 +87,7 @@ internal sealed class SceneMarker(
     private async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
         SceneMarking marking,
-        MetadataSource source,
+        WhisparrTarget target,
         bool leavesOutCopies,
         IJobProgress? progress,
         CancellationToken ct)
@@ -97,44 +98,84 @@ internal sealed class SceneMarker(
             return new MissingBulkRun(MissingBulkRunOutcome.NothingToMark);
         }
 
-        var tally = new RegistrationTally();
-        (int Count, string? NotAnsweredBy) uncheckedScenes = default;
+        var run = new Marked(marking, new SceneWrites(target), progress);
         var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
-        var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
+        var outcome = ending is RunEnding.Reached && run.Tally.EveryOneFailed
             ? MissingBulkRunOutcome.EverySceneFailed
             : MissingBulkRunOutcome.ScenesOffered;
         return new MissingBulkRun(outcome, marking.Refusal)
         {
             Ending = ending,
-            Scenes = tally,
-            Unchecked = uncheckedScenes,
+            Scenes = run.Tally,
+            Unchecked = run.Unchecked,
         };
 
         async Task MarkEachAsync()
         {
             progress?.DeclareUnitCount(leavesOutCopies ? scenes.Count + 1 : scenes.Count);
             var batches = copies.InBatchesAsync(
-                source, scenes, scene => leavesOutCopies && marking.Changes(scene), ct);
-            await foreach (var (batch, owned, notAnsweredBy) in batches.ConfigureAwait(false))
+                target.Source!.Value, scenes, scene => leavesOutCopies && marking.Changes(scene), ct);
+            try
             {
-                foreach (var providerSceneId in batch)
+                await foreach (var batch in batches.ConfigureAwait(false))
                 {
-                    ct.ThrowIfCancellationRequested();
-                    using var unit = progress?.StartUnit(providerSceneId);
-                    var registration = owned.Contains(providerSceneId)
-                        ? SceneRegistration.MayBeOwned
-                        : await marking.Mark!(providerSceneId, ct).ConfigureAwait(false);
-                    tally.Record(registration);
-                    if (notAnsweredBy is not null && registration is SceneRegistration.Registered)
-                    {
-                        uncheckedScenes = (uncheckedScenes.Count + 1, notAnsweredBy);
-                    }
-
-                    unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
+                    await run.MarkAsync(batch, ct).ConfigureAwait(false);
                 }
             }
+            finally
+            {
+                await run.Writes.SettleAsync(ct).ConfigureAwait(false);
+            }
 
-            ReportLibraryCheck(leavesOutCopies, progress, uncheckedScenes.Count);
+            ReportLibraryCheck(leavesOutCopies, progress, run.Unchecked.Count);
+        }
+    }
+
+    private sealed class Marked(SceneMarking marking, SceneWrites writes, IJobProgress? progress)
+    {
+        internal RegistrationTally Tally { get; } = new();
+
+        internal (int Count, string? NotAnsweredBy) Unchecked { get; private set; }
+
+        internal SceneWrites Writes => writes;
+
+        internal async Task MarkAsync(CheckedBatch batch, CancellationToken ct)
+        {
+            foreach (var providerSceneId in batch.Scenes)
+            {
+                ct.ThrowIfCancellationRequested();
+                using var unit = progress?.StartUnit(providerSceneId);
+                var marked = batch.Copies.Contains(providerSceneId)
+                    ? SceneRegistration.MayBeOwned
+                    : await marking.Mark!(providerSceneId, ct).ConfigureAwait(false);
+                if (marked.Unsettled is not { } unsettled)
+                {
+                    Record(marked.Registration, batch.NotAnsweredBy, unit);
+                    continue;
+                }
+
+                writes.Hold(unsettled, ended =>
+                {
+                    // Cove keeps a unit that was not completed, so this goes on with the same one.
+                    using var sameUnit = progress?.StartUnit(providerSceneId);
+                    Record(ended, batch.NotAnsweredBy, sameUnit);
+                });
+                if (writes.IsFull)
+                {
+                    await writes.SettleAsync(ct).ConfigureAwait(false);
+                }
+            }
+        }
+
+        private void Record(SceneRegistration registration, string? notAnsweredBy, IJobUnit? unit)
+        {
+            Tally.Record(registration);
+            if (notAnsweredBy is not null && registration is SceneRegistration.Registered)
+            {
+                Unchecked = (Unchecked.Count + 1, notAnsweredBy);
+            }
+
+            unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
         }
     }
 
@@ -178,15 +219,15 @@ internal sealed class SceneMarker(
         return marking with
         {
             Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
-                ? Task.FromResult(SceneRegistration.Excluded)
+                ? Task.FromResult<WrittenScene>(SceneRegistration.Excluded)
                 : mark(providerSceneId, markCt),
             Changes = scene => !excluded.Contains(scene) && marking.Changes(scene),
         };
     }
 
     // The user can exclude a scene while the run waits for the fingerprints.
-    private static Func<string, CancellationToken, Task<SceneRegistration>> UnlessExcludedSince(
-        Func<string, CancellationToken, Task<SceneRegistration>> mark,
+    private static Func<string, CancellationToken, Task<WrittenScene>> UnlessExcludedSince(
+        Func<string, CancellationToken, Task<WrittenScene>> mark,
         Func<string, bool> changes,
         WhisparrTarget target)
         => async (providerSceneId, markCt) =>
@@ -232,7 +273,7 @@ internal sealed class SceneMarker(
         var removes = batch.Verb == MissingBulkVerb.RemoveExclusion;
         return new SceneMarking(MarkAsync);
 
-        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
+        async Task<WrittenScene> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
             target.Unanswered.ThrowIfStopped();
 
@@ -292,7 +333,7 @@ internal sealed class SceneMarker(
             Changes = scene => IsToChange(held.Value?.GetValueOrDefault(scene), monitored, adding.Value is not null),
         };
 
-        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
+        async Task<WrittenScene> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
             target.Unanswered.ThrowIfStopped();
 
@@ -304,7 +345,7 @@ internal sealed class SceneMarker(
                 }
 
                 return adding.Value is { } add
-                    ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
+                    ? Offered(providerSceneId, await add(providerSceneId, markCt).ConfigureAwait(false))
                     : SceneRegistration.NotAdded;
             }
 
@@ -315,16 +356,27 @@ internal sealed class SceneMarker(
                 return SceneRegistration.AlreadyHeld;
             }
 
-            return SceneRegistrar.Classify(
-                target.Counted(
-                    await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, markCt)
-                        .ConfigureAwait(false)));
+            return await SceneWrites.SendAsync(
+                    target,
+                    new SceneWrite(sceneId, providerSceneId, SceneSetting.Monitored(monitored)),
+                    markCt)
+                .ConfigureAwait(false);
         }
 
         // An add Whisparr turns down because it already holds the scene neither reads nor sets that
         // scene's monitored flag, so the run counts it as refused.
-        static SceneRegistration Offered(SceneRegistration added)
-            => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
+        static WrittenScene Offered(string providerSceneId, AddedScene added)
+        {
+            if (added is { Taken: true, Entry: { Monitored: false, EntityId: var sceneId } })
+            {
+                return new WrittenScene(
+                    SceneRegistration.Registered,
+                    new SceneWrite(sceneId, providerSceneId, SceneSetting.Monitored(true)));
+            }
+
+            var registration = SceneRegistrar.Classify(added);
+            return registration is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : registration;
+        }
     }
 
     private static bool IsToChange(WhisparrCatalogueScene? row, bool monitored, bool canAdd)
@@ -332,7 +384,7 @@ internal sealed class SceneMarker(
 
     // The caller answers for the exclusion list. Composed once for the run, because composing
     // counts files in the library.
-    private async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeAddAsync(
+    private async Task<Resolved<Func<string, CancellationToken, Task<AddedScene>>>> ComposeAddAsync(
         MonitoredEntity owner, WhisparrTarget target, CancellationToken runCt)
     {
         var defaults = await adds
@@ -344,10 +396,8 @@ internal sealed class SceneMarker(
         }
 
         var registrar = new SceneRegistrar(target);
-        return new Func<string, CancellationToken, Task<SceneRegistration>>(async (providerSceneId, markCt)
-            => SceneRegistrar.Classify(
-                await registrar.AddAsync(providerSceneId, monitored: true, composeWith, folder: null, markCt)
-                    .ConfigureAwait(false)));
+        return new Func<string, CancellationToken, Task<AddedScene>>((providerSceneId, markCt)
+            => registrar.AddAsync(providerSceneId, monitored: true, composeWith, folder: null, markCt));
     }
 
     // The same request as the grid's read, so the run marks what the user was looking at. No order

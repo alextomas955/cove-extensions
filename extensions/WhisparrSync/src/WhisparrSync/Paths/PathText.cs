@@ -31,6 +31,15 @@ internal static class PathText
             .ThenByDescending(root => PrefixOf(path).StartsWith(PrefixOf(root), StringComparison.Ordinal))
             .FirstOrDefault();
 
+    /// <summary>
+    /// The first folder below <paramref name="root"/> on the way to <paramref name="path"/>, or the root
+    /// where the path is directly in it.
+    /// </summary>
+    internal static string FirstFolderBelow(string root, string path)
+        => TailBelow(path, root) is { } tail && tail.IndexOf('/') is var cut and >= 0
+            ? Normalize(path)[..^(tail.Length - cut)]
+            : root;
+
     // Null when the path is not below the root. Compared without case, because both strings come
     // from one system describing its own files.
     internal static string? TailBelow(string path, string root)

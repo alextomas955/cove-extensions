@@ -13,11 +13,13 @@ internal sealed class WatchedQueries : IObserver<DiagnosticListener>, IObserver<
     private readonly string _database;
     private readonly string _text;
     private readonly List<IDisposable> _subscriptions = [];
+    private Action? _beforeTheFirst;
     private readonly ConcurrentQueue<int> _asked = new();
     private int _open;
 
-    public WatchedQueries(WhisparrSyncHost host, string text)
+    public WatchedQueries(WhisparrSyncHost host, string text, Action? beforeTheFirst = null)
     {
+        _beforeTheFirst = beforeTheFirst;
         using var db = host.NewContext();
         _database = db.Database.GetConnectionString()!;
         _text = text;
@@ -40,7 +42,14 @@ internal sealed class WatchedQueries : IObserver<DiagnosticListener>, IObserver<
 
     public void OnNext(KeyValuePair<string, object?> value)
     {
-        if (value.Value is CommandExecutedEventData executed && IsWatched(executed.Context, executed.Command))
+        if (_beforeTheFirst is not null
+            && value.Value is CommandEventData executing and not CommandEndEventData
+            && value.Key == RelationalEventId.CommandExecuting.Name
+            && IsWatched(executing.Context, executing.Command))
+        {
+            Interlocked.Exchange(ref _beforeTheFirst, null)?.Invoke();
+        }
+        else if (value.Value is CommandExecutedEventData executed && IsWatched(executed.Context, executed.Command))
         {
             _asked.Enqueue(executed.Command.Parameters.Count);
             Interlocked.Increment(ref _open);

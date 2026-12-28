@@ -8,7 +8,7 @@ description: Use Whisparr from inside Cove. Monitor studios, performers and scen
 
 Whisparr Sync connects Cove to Whisparr v5, so that you can use Whisparr from inside Cove. Monitor
 studios, performers and scenes, find the scenes you are missing, and get the downloads added to your
-library.
+library. It handles scenes only, not JAV or feature movies.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor, search for and exclude it.](./img/missing-scenes.jpg)
 
@@ -25,9 +25,9 @@ library.
   Whisparr's download queue and the last import.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or
   renamed.
-- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked, Cove [unmonitors
-  its scene in Whisparr](./whisparr-sync/settings#when-you-delete-a-file-in-cove), so Whisparr does not
-  download it again.
+- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from
+  Whisparr, Cove [unmonitors its scene
+  there](./whisparr-sync/settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again.
 
 ## Words used here
 

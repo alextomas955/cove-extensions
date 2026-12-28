@@ -11,8 +11,8 @@ the scenes you are missing, and get the downloads added to your library.
   Whisparr has and you do not.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or renamed.
-- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked, Cove unmonitors its
-  scene in Whisparr, so Whisparr does not download it again. You can also exclude it, or leave it monitored.
+- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from
+  Whisparr, Cove unmonitors its scene there, so Whisparr does not download it again. You can also exclude it, or leave it monitored.
 
 ## Requirements
 

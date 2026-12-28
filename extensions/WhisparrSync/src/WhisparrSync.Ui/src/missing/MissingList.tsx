@@ -3,14 +3,13 @@ import { createPortal } from "react-dom";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
-import { excludesOlderScenes, type CatalogueGap } from "./catalogueGapLogic";
+import type { CatalogueGap } from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
   catalogueStoppedShort,
   exclusionWasRemoved,
   MISSING_SEARCH,
   MISSING_TITLE,
-  onlyNewReleasesListed,
   sceneWasExcluded,
   SELECT_SHOWN,
 } from "./missingCopy";
@@ -174,12 +173,11 @@ function leftSentence({ title, by, state }: SceneThatLeft): string {
 
 /** Null for a grid with no cards, which states its own reason. */
 function lineAboveCards(
-  { page, entity }: PageRead,
+  { page }: PageRead,
   entityName: string,
   gap: CatalogueGap | null,
 ): string | null {
   if (page === null || page.cards.length === 0) return null;
-  if (excludesOlderScenes(entity)) return onlyNewReleasesListed(entityName);
   switch (gap?.cause) {
     case "canStillGrow":
       return catalogueCanStillGrow(gap, entityName);

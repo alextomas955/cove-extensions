@@ -26,23 +26,25 @@ function fingerprintsOf(variables) {
   );
 }
 
-// The performers whose new scene is out. See newSceneIsOut in provider-stub.mjs.
+// The studios and performers whose new scene is out. See newSceneIsOut in provider-stub.mjs.
 const withANewScene = new Set();
 
-// The scenes of a performer whose id asks for some, or undefined where it asks for none.
-function scenesOfPerformer(id) {
-  if (id?.startsWith("cove-e2e-cast-") !== true) return undefined;
+// The scenes of a studio or performer whose id asks for some, or undefined where it asks for none.
+function scenesOf(id) {
+  if (!/^cove-e2e-(?:cast|site)-/.test(id ?? "")) return undefined;
   const older = [`${id}-older-1`, `${id}-older-2`];
   return withANewScene.has(id) ? [`${id}-new`, ...older] : older;
 }
 
+const askedAbout = ({ input }) => (input.performers ?? input.studios)?.value[0];
+
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
-    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    const scenes = scenesOf(askedAbout(variables));
     return { queryScenes: { count: scenes?.length ?? PAGE.count } };
   }
   if (query.includes("EntitySceneIds")) {
-    const scenes = scenesOfPerformer(variables.input.performers?.value[0]);
+    const scenes = scenesOf(askedAbout(variables));
     return scenes === undefined
       ? {}
       : { queryScenes: { count: scenes.length, scenes: scenes.map((id) => ({ id })) } };
@@ -59,13 +61,28 @@ function answer({ query, variables }) {
 }
 
 // The studio that a scene's id names, or undefined where it names none.
-const studioOf = (id) => /^cove-e2e-of-(.+)$/.exec(id)?.[1];
+const studioOf = (id) =>
+  /^cove-e2e-of-(.+)$/.exec(id)?.[1] ?? /^(cove-e2e-site-.+)-(?:older-\d|new)$/.exec(id)?.[1];
 
-// The performer that a scene's id names, or undefined where it names none.
-const performerOf = (id) => /^(cove-e2e-cast-.+)-(?:older-\d|new)$/.exec(id)?.[1];
+// The performer that a scene's id names, or undefined where it names none. See sceneIdOf in
+// provider-stub.mjs for the second one. Whisparr reads each performer too, and the refresh of the scene
+// fails where the stub does not answer.
+const performerOf = (id) =>
+  /^(cove-e2e-cast-.+)-(?:older-\d|new)$/.exec(id)?.[1] ??
+  (isAnsweredLate(id) ? `cove-e2e-cast-in-${id}` : undefined);
+
+// As late as the real service answers, so that Whisparr's refresh of the scene is still running when the
+// extension has the answer to its add.
+const LATE_MS = 1_000;
+const isAnsweredLate = (id) => id.startsWith("cove-e2e-of-cove-e2e-site-");
 
 function whisparrPerformer(id) {
   return { name: `Performer ${id}`, foreignIds: { stashId: id }, images: [], hasJav: false };
+}
+
+function whisparrStudio(id) {
+  const title = id?.startsWith("cove-e2e-site-") ? `Studio ${id}` : "Cove E2E Stub Studio";
+  return { title, foreignIds: { stashId: id }, images: [], hasJav: false };
 }
 
 // The two answers Whisparr's own metadata read acts on: the scene, and that no such scene exists.
@@ -73,14 +90,15 @@ function whisparrPerformer(id) {
 function whisparrScene(id) {
   if (id.startsWith("cove-e2e-unknown-")) return undefined;
   const performer = performerOf(id);
+  const releaseDate = id.endsWith("-new") ? "2100-01-01" : "2020-01-01";
   return {
     foreignIds: { stashId: id },
     itemType: "scene",
     title: `Scene ${id}`,
-    releaseDate: "2020-01-01",
-    releaseDateUtc: "2020-01-01T00:00:00Z",
-    year: 2020,
-    studio: { title: "Cove E2E Stub Studio", foreignIds: { stashId: studioOf(id) } },
+    releaseDate,
+    releaseDateUtc: `${releaseDate}T00:00:00Z`,
+    year: Number(releaseDate.slice(0, 4)),
+    studio: whisparrStudio(studioOf(id)),
     images: [],
     genres: [],
     // Whisparr lists a scene under a performer by its credits.
@@ -88,20 +106,15 @@ function whisparrScene(id) {
   };
 }
 
-function answerWhisparrPerformer(id, part) {
-  const scenes = scenesOfPerformer(id);
-  if (scenes === undefined) return { status: 500, body: {} };
-  if (part === undefined) {
-    return { status: 200, body: whisparrPerformer(id) };
-  }
-  const listed = id.startsWith("cove-e2e-cast-partly-") ? scenes.slice(0, 1) : scenes;
-  const items = listed.map((scene) => whisparrScene(scene));
-  return { status: 200, body: { total: items.length, items, pending: [] } };
-}
-
 function answerWhisparr(path) {
-  const performer = /^\/whisparr\/performer\/([^/]+)(\/scenes\/full)?$/.exec(path);
-  if (performer !== null) return answerWhisparrPerformer(performer[1], performer[2]);
+  const [, kind, listedId, part] =
+    /^\/whisparr\/(performer|site)\/([^/]+)(\/scenes\/full)?$/.exec(path) ?? [];
+  const scenes = scenesOf(listedId);
+  if (scenes !== undefined) {
+    const items = scenes.map((scene) => whisparrScene(scene));
+    const owner = kind === "site" ? whisparrStudio(listedId) : whisparrPerformer(listedId);
+    return { status: 200, body: part ? { total: items.length, items, pending: [] } : owner };
+  }
   const id = /^\/whisparr\/scene\/([^/]+)$/.exec(path)?.[1];
   // Every read the stub does not serve fails outright. On a 404 Whisparr marks what it holds as
   // deleted, and on a 503 it waits and asks again.
@@ -115,7 +128,8 @@ createServer((request, response) => {
   if (pathname.startsWith("/whisparr/")) {
     const { status, body } = answerWhisparr(pathname);
     response.writeHead(status, { "content-type": "application/json" });
-    response.end(JSON.stringify(body));
+    const late = isAnsweredLate(pathname.slice("/whisparr/scene/".length));
+    setTimeout(() => response.end(JSON.stringify(body)), late ? LATE_MS : 0);
     return;
   }
   if (pathname.startsWith("/new-scene-of/")) {

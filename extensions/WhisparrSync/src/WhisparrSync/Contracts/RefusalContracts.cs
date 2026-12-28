@@ -73,24 +73,16 @@ public enum RefusalKind
     InstanceHoldsNoSuchEntity,
 
     /// <summary>
-    /// Whisparr accepted the change, and the read after it does not show it. Something can have
-    /// changed.
+    /// Whisparr accepted the change, and the read after it does not show it, or Whisparr can still undo
+    /// it. Something can have changed.
     /// </summary>
     InstanceDidNotReportTheChange,
 
     /// <summary>
-    /// Whisparr's list of a performer lacks a scene the metadata source has. Set to want new
-    /// scenes, Whisparr would want that one too when it lists it.
+    /// Whisparr's settings hold no tag name for a start date, and Cove could not fill one in. Whisparr
+    /// would put the scenes older than the date on its exclusion list, so no start date was set.
     /// </summary>
-    ScenesNotAllListed,
-
-    /// <summary>Cove could not read a performer's scenes from the metadata source.</summary>
-    SourceScenesNotRead,
-
-    /// <summary>
-    /// The user chose another monitoring for the performer after this one, so the later choice stands.
-    /// </summary>
-    MonitoringChangedSince,
+    StartDateHasNoTag,
 
     WhisparrHasNoEntryForScene,
 

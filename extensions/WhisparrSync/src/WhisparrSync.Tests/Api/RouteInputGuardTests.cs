@@ -39,7 +39,6 @@ public sealed class RouteInputGuardTests
     // first member.
     [Theory]
     [InlineData("entity/studio/1/monitor", """{"scope":7}""")]
-    [InlineData("entity/studio/1/scope", """{"scope":7}""")]
     [InlineData("entity/studio/1/missing/track", """{"mode":7}""")]
     [InlineData("entity/studio/1/missing/track", "{}")]
     [InlineData("entity/studio/1/missing/bulk-monitor", """{"verb":7,"providerSceneIds":["a"]}""")]

@@ -15,11 +15,13 @@ public sealed class MissingTrackTests
     [InlineData("studio", MissingEntryMode.MonitorNewReleases, true, true)]
     [InlineData("studio", MissingEntryMode.MonitorAllScenes, true, false)]
     [InlineData("performer", MissingEntryMode.TrackOnly, false, false)]
+    [InlineData("performer", MissingEntryMode.MonitorNewReleases, true, true)]
     [InlineData("performer", MissingEntryMode.MonitorAllScenes, true, false)]
     public async Task EachWayAddsItOnceAsksForItsScenesAndQueuesTheLinkingOfItsFiles(
         string kind, MissingEntryMode mode, bool wantsNew, bool hasDate)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.NamesStartDateTags("mine");
         host.Whisparr.Forget();
 
         var result = await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = Spelled(mode) });
@@ -51,112 +53,19 @@ public sealed class MissingTrackTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr wants nothing of it until the job has seen that each older scene is listed.
-    [Fact]
-    public async Task APerformerAddedForNewReleasesListsItsScenesFirstAndTheJobMonitorsIt()
+    [Theory]
+    [InlineData("performer", "monitorNewReleases")]
+    [InlineData("studio", "trackOnly")]
+    public async Task ABrowserThatLeavesAfterTheAddStillQueuesTheJobThatFollows(string kind, string mode)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
-        host.Whisparr.Forget();
-
-        var result = await host.PostAsync<MissingTrackResult>(
-            "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
-
-        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added, RefusalKind.None, host.LastJob.Id), result);
-        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
-        Assert.Equal(["POST performer", "POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
-
-        await host.RunJobsAsync();
-
-        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync("performer")).Scope);
-        Assert.All(host.Whisparr.Scenes, scene => Assert.False(scene["monitored"]!.GetValue<bool>()));
-    }
-
-    [Fact]
-    public async Task ABrowserThatLeavesAfterTheAddStillWithdrawsTheEarlierChoiceAndQueuesTheLinking()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: false, clock: new WakesAtOnce());
-        await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
-        using var left = new CancellationTokenSource();
-        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Post, "performer") ? left.CancelAsync() : Task.CompletedTask;
-
-        await host.RunRouteAsync(
-            "missing/track", new { kind = "performer", coveId = "1" }, new { mode = "trackOnly" }, left.Token);
-
-        Assert.True(left.IsCancellationRequested);
-        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
-        await host.RunJobsAsync();
-        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
-    }
-
-    // The job is queued only after Whisparr answered, which can take a while.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task UnmonitorPressedBeforeTheJobIsQueuedIsTheLaterChoice(bool onTheMissingTab)
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: false, clock: new WakesAtOnce());
-        var pressed = false;
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (!pressed
-                && (onTheMissingTab
-                    ? sent.Is(HttpMethod.Post, "performer")
-                    : sent.Is(HttpMethod.Get, "performer/" + ExampleLibrary.Performer)))
-            {
-                pressed = true;
-                await host.PressEntityAsync("unmonitor", kind: "performer");
-            }
-        };
-
-        if (onTheMissingTab)
-        {
-            await host.PostAsync<MissingTrackResult>(
-                "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
-        }
-        else
-        {
-            await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
-        }
-
-        await host.RunJobsAsync();
-
-        Assert.True(pressed);
-        Assert.False((await host.ReadEntityAsync("performer")).Monitored);
-    }
-
-    // The add turns off the monitoring of a performer that Whisparr already has.
-    [Fact]
-    public async Task MonitorAllScenesPressedWhileAHeldPerformerIsReadIsTheLaterChoice()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false, clock: new WakesAtOnce());
-        var read = host.Whisparr.HoldBack(HttpMethod.Get, "performer/" + ExampleLibrary.Performer);
-        var adding = host.PostAsync<MissingTrackResult>(
-            "entity/performer/1/missing/track", new { mode = "monitorNewReleases" });
-        await read.Asked;
-        await host.PressEntityAsync("monitor", new { scope = "allScenes" }, "performer");
-        read.Release();
-
-        var result = await adding;
-        await host.RunJobsAsync();
-
-        Assert.Equal(
-            new MissingTrackResult(MissingTrackOutcome.NotAdded, RefusalKind.MonitoringChangedSince), result);
-        Assert.Equal(MonitorScope.AllScenes, (await host.ReadEntityAsync("performer")).Scope);
-    }
-
-    [Theory]
-    [InlineData("performer", "monitorNewReleases", "monitor-new-releases")]
-    [InlineData("studio", "trackOnly", "link-files")]
-    public async Task ABrowserThatLeavesAfterTheAddStillQueuesTheJobThatFollows(string kind, string mode, string job)
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: false, clock: new WakesAtOnce());
         using var left = new CancellationTokenSource();
         host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Post, kind) ? left.CancelAsync() : Task.CompletedTask;
 
         await host.RunRouteAsync("missing/track", new { kind, coveId = "1" }, new { mode }, left.Token);
 
         Assert.True(left.IsCancellationRequested);
-        Assert.Equal($"ext:{host.Extension.Id}:{job}", host.LastJob.Type);
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
     }
 
     // Whisparr adds a studio itself with a scene of it, and reads in none of its other scenes.

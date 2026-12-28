@@ -145,7 +145,7 @@ test("offers the search row last and neither of the other two secondary actions"
 
   await screen.findByRole("menuitem", { name: UNMONITOR });
   expect(labels()).toEqual([
-    `${SCOPE_FUTURE_SCENES}New scenes can download. Older scenes go on Whisparr's exclusion list.`,
+    `${SCOPE_FUTURE_SCENES}New scenes can download. Older scenes are added without monitoring.`,
     `${SCOPE_ALL_SCENES}New and older scenes can download.`,
     `${UNMONITOR}Scenes already monitored can still download.`,
     `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches now and downloads what it finds.`,
@@ -199,7 +199,7 @@ test.each([
     sent: { verb: "monitor", scope: "futureScenes" },
     title: "Monitor new releases of 2 studios",
     states:
-      "Whisparr adds the studios it does not have. New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.",
+      "Whisparr adds the studios it does not have. New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
   },
   {
     entityType: "studios",
@@ -215,7 +215,7 @@ test.each([
     sent: { verb: "monitor", scope: "futureScenes" },
     title: "Monitor new releases of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.",
+      "Whisparr adds the performers it does not have. New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
   },
   {
     entityType: "performers",

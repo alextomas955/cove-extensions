@@ -36,14 +36,14 @@ internal sealed class SyncLibraryWalk(
             pass.Tally.Add(LinkRun.RootsUnread);
         }
 
-        var walked = new Walked(aim, pass, Links: instanceRoots is not null);
+        var walked = new Walked(aim, pass, new SceneWrites(pass.Whisparr), Links: instanceRoots is not null);
         var ending = await RunReport.EndingOfAsync(() => OfferEachAsync(walked, progress, ct), ct)
             .ConfigureAwait(false);
 
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
-            pass.Tally.Add(await deletedFiles.RunAsync(aim.Target, ct).ConfigureAwait(false));
+            pass.Tally.Add(await deletedFiles.RunAsync(aim.Target, readsLinks: true, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);
@@ -79,35 +79,74 @@ internal sealed class SyncLibraryWalk(
         // The linking has the last unit.
         progress.DeclareUnitCount(total + 1);
 
-        await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            var line = string.Create(
-                CultureInfo.InvariantCulture, $"Scene {walked.Scenes.Offered + 1:N0} of {total:N0}");
-            using var unit = progress.StartUnit(scene.RemoteId, line);
-
-            var placed = walked.Links && scene.Folder is { } folder
-                ? await scenes.PlaceAsync(walked.Pass, folder, scene.RemoteId, onlyFile: null, ct)
-                    .ConfigureAwait(false)
-                : SceneInTree.Nowhere;
-            var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
-            walked.Scenes.Record(answered.Registration);
-
-            // The others have no entry in Whisparr that is known to be there.
-            if (walked.Aim.AlsoMonitor
-                && answered.Registration
-                    is SceneRegistration.Registered or SceneRegistration.AlreadyHeld or SceneRegistration.Moved)
+            await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
             {
-                walked.Monitoring = walked.Monitoring.Plus(
-                    WouldDownloadAFileTheLibraryHas(scene, answered)
-                        ? SceneMonitorTally.NotMonitored
-                        : await OwnedSceneOffer.MonitorAsync(
-                                walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
-                            .ConfigureAwait(false));
+                ct.ThrowIfCancellationRequested();
+                await OfferAsync(walked, scene, total, progress, ct).ConfigureAwait(false);
             }
-
-            unit.Complete(RegistrationTally.UnitOutcomeOf(answered.Registration), line);
         }
+        finally
+        {
+            await walked.Writes.SettleAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task OfferAsync(
+        Walked walked, LibrarySceneInFolder scene, int total, IJobProgress progress, CancellationToken ct)
+    {
+        var line = string.Create(
+            CultureInfo.InvariantCulture, $"Scene {walked.Scenes.Offered + 1:N0} of {total:N0}");
+        using var unit = progress.StartUnit(scene.RemoteId, line);
+
+        var placed = walked.Links && scene.Folder is { } folder
+            ? await scenes.PlaceAsync(walked.Pass, folder, scene.RemoteId, onlyFile: null, ct)
+                .ConfigureAwait(false)
+            : SceneInTree.Nowhere;
+        var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
+        walked.Scenes.Record(answered.Registration);
+
+        // The others have no entry in Whisparr that is known to be there.
+        if (walked.Aim.AlsoMonitor
+            && answered.Registration
+                is SceneRegistration.Registered or SceneRegistration.AlreadyHeld or SceneRegistration.Moved)
+        {
+            await MonitorAsync(walked, scene, answered, ct).ConfigureAwait(false);
+        }
+
+        unit.Complete(RegistrationTally.UnitOutcomeOf(answered.Registration), line);
+    }
+
+    private static async Task MonitorAsync(
+        Walked walked, LibrarySceneInFolder scene, SyncRegistration answered, CancellationToken ct)
+    {
+        if (WouldDownloadAFileTheLibraryHas(scene, answered))
+        {
+            walked.Monitoring = walked.Monitoring.Plus(SceneMonitorTally.NotMonitored);
+            return;
+        }
+
+        var written = answered is { Registration: SceneRegistration.Registered, Entry.EntityId: var added }
+            ? new WrittenScene(
+                SceneRegistration.Registered,
+                new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true)))
+            : await OwnedSceneOffer.MonitorAsync(walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
+                .ConfigureAwait(false);
+        if (written.Unsettled is not { } unsettled)
+        {
+            Count(written.Registration);
+            return;
+        }
+
+        walked.Writes.Hold(unsettled, Count);
+        if (walked.Writes.IsFull)
+        {
+            await walked.Writes.SettleAsync(ct).ConfigureAwait(false);
+        }
+
+        void Count(SceneRegistration ended)
+            => walked.Monitoring = walked.Monitoring.Plus(SceneMonitorTally.For(ended));
     }
 
     // Whisparr downloads a monitored scene that has no file. A scene that did not get its file in
@@ -125,7 +164,7 @@ internal sealed class SyncLibraryWalk(
     private async Task<SyncRegistration> RegisterAsync(
         Walked walked, string remoteId, SceneInTree placed, CancellationToken ct)
     {
-        var (aim, pass, _) = walked;
+        var (aim, pass, _, _) = walked;
 
         // Whisparr copies a file it cannot link, so a scene in this library path is not added.
         if (placed.LibraryPathWithNoRootFolder is { } libraryPath)
@@ -229,7 +268,7 @@ internal sealed class SyncLibraryWalk(
             _ => null,
         };
 
-    private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, bool Links)
+    private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, SceneWrites Writes, bool Links)
     {
         internal RegistrationTally Scenes { get; } = new();
 

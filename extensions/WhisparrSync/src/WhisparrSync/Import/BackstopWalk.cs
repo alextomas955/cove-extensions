@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
@@ -10,7 +11,12 @@ namespace WhisparrSync.Import;
 // Where the last pass stopped: the newest record's date, and the highest id a pass has taken.
 internal readonly record struct BackstopMark(DateTimeOffset At, long? NewestRecordId);
 
-internal sealed class BackstopWalk(ImportCore core, ArrivedScenes arrived, ILogger<BackstopWalk> log)
+internal sealed class BackstopWalk(
+    ImportCore core,
+    ArrivedScenes arrived,
+    DeliveredIdentities identities,
+    DownloadedScenePort downloads,
+    ILogger<BackstopWalk> log)
 {
     // Caps one response, not the walk. A cap on the pages would drop unread history and then move
     // the mark past it.
@@ -22,6 +28,9 @@ internal sealed class BackstopWalk(ImportCore core, ArrivedScenes arrived, ILogg
         BackstopMark mark,
         CancellationToken ct)
     {
+        // No record older than the mark is read again.
+        await downloads.ForgetDeletedBeforeAsync(mark.At, ct).ConfigureAwait(false);
+
         var contained = 0;
         var refused = false;
         var performersListed = true;
@@ -114,16 +123,22 @@ internal sealed class BackstopWalk(ImportCore core, ArrivedScenes arrived, ILogg
             else if (record.Import is { Path: { } path } import)
             {
                 var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
-                var outcome = await IngestRecordAsync(
-                        new ImportCandidate(source, path, null, import.RemoteId)
-                        {
-                            RecordedSize = import.Size,
-                            RecordedAt = record.At,
-                            ReadByAnEarlierPass = again,
-                            FollowsANewerRefusal = newerPageRefused,
-                        },
-                        ct)
-                    .ConfigureAwait(false);
+                var candidate = new ImportCandidate(source, path, null, import.RemoteId)
+                {
+                    RecordedSize = import.Size,
+                    RecordedAt = record.At,
+                    ReadByAnEarlierPass = again,
+                    FollowsANewerRefusal = newerPageRefused,
+                };
+
+                // Before the file is looked for. A deleted one would be listed as not found, and one
+                // that is still on disk would bring the video back.
+                if (await identities.WasDeletedSinceAsync(candidate, record.At, ct).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
+                var outcome = await IngestRecordAsync(candidate, ct).ConfigureAwait(false);
                 switch (outcome)
                 {
                     case ImportOutcome.HeldForMetadataServer:

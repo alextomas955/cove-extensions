@@ -92,6 +92,19 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     }
 
     /// <summary>
+    /// Whether a link of the scene, under any library path, has a file with another name. That name is
+    /// taken as the library's own.
+    /// </summary>
+    internal bool HasAFileInTheLibrary(string remoteId)
+        => roots.Read()
+            .Select(coveRoot => TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot
+                ? TreePathGuard.EntityFolderIn(treeRoot, remoteId)
+                : null)
+            .OfType<string>()
+            .SelectMany(folder => NamesIn(folder, remoteId))
+            .Any(name => name.Kept is TreeNameKept.StillNamedElsewhere);
+
+    /// <summary>
     /// Takes back the links of one scene that are left in its folder under another library path.
     /// Answers how many went, how many the file system did not let go that share their file with a
     /// link in <paramref name="entityFolder"/>, and how many have a file that could not be read.

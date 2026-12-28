@@ -35,16 +35,23 @@ internal sealed class RecordingJobProgress : IJobProgress
 
     public void DeclareUnitCount(int totalUnits) => DeclaredUnitCounts.Add(totalUnits);
 
+    // Cove keeps a unit that was not completed, and goes on with it where it is started again.
     public IJobUnit StartUnit(string unitId, string? label = null)
     {
+        var open = Units.FindIndex(one => one.UnitId == unitId && one.Outcome is null);
+
         // Cove shows the units of a job against the count it declared, such as 5 of 4.
         Assert.True(
-            DeclaredUnitCounts is not [.., var declared] || Units.Count < declared,
+            open >= 0 || DeclaredUnitCounts is not [.., var declared] || Units.Count < declared,
             $"The unit {unitId} is more than the job declared.");
         SummaryWasOverwritten = Summaries.Count > 0;
         var unit = new RecordedUnit();
-        Units.Add(new ReportedUnit(unitId, null));
-        var index = Units.Count - 1;
+        if (open < 0)
+        {
+            Units.Add(new ReportedUnit(unitId, null));
+        }
+
+        var index = open < 0 ? Units.Count - 1 : open;
         unit.OnComplete = (outcome, message) =>
             Units[index] = Units[index] with { Outcome = outcome, Message = message };
         unit.OnDispose = () => Units[index] = Units[index] with { Disposed = true };

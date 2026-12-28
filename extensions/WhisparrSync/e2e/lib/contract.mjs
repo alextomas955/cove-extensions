@@ -27,7 +27,7 @@ export const SETTINGS_PAGE_PATH = "/settings/whisparr-sync";
 
 export const SECRET_HEADER = "X-Cove-Whisparr-Sync-Secret";
 
-/** The agent the pinned build sends, copied from a real delivery. */
+/** The agent of the captured delivery below. */
 export const USER_AGENT = "Whisparr/5.0.0.320 (alpine 3.23.8)";
 
 /**
@@ -72,5 +72,5 @@ const FIXTURES = join(
   "Fixtures",
 );
 
-/** The import delivery the pinned build really sent, captured beside the backend tests. */
+/** An import delivery a real Whisparr sent, captured beside the backend tests. */
 export const CAPTURED_DELIVERY = join(FIXTURES, "whisparr-v5-5.0.0.320-download-delivery.json");

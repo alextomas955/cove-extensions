@@ -27,6 +27,8 @@ internal sealed partial class WhisparrInstance(
 {
     internal WhisparrBinding Binding => binding;
 
+    internal TimeProvider Clock => clock;
+
     // Relative, so they compose onto a base address with a path of its own, such as a reverse-proxy
     // subpath.
     internal const string ExclusionsPath = "api/v5/exclusions";

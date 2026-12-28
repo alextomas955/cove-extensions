@@ -10,22 +10,8 @@ namespace WhisparrSync.Connection;
 /// </summary>
 internal sealed record HeldEntity(string ForeignId, int EntityId, EntityOnInstance State);
 
-internal sealed class HeldEntityReader(EntityIdentityPort identities, NewReleasesPerformerPort newReleases)
+internal sealed class HeldEntityReader(EntityIdentityPort identities)
 {
-    // The one read of a studio or performer that states its scope: Whisparr's fields alone say that
-    // a performer monitored for new releases is monitored for all scenes.
-    internal async Task<WhisparrAnswer<EntityOnInstance>> ReadOnInstanceAsync(
-        WhisparrEntityKind kind, string foreignId, WhisparrTarget target, CancellationToken ct)
-    {
-        var read = target.Counted(
-            await target.Instance.ReadEntityAsync(kind, foreignId, ct).ConfigureAwait(false));
-        return kind is WhisparrEntityKind.Performer
-            && read.Value is { ScopeInForce: MonitorScope.AllScenes, EntityId: { } entityId } held
-            && await newReleases.HoldsAsync(foreignId, entityId, ct).ConfigureAwait(false)
-                ? read with { Value = held with { Scope = MonitorScope.FutureScenes } }
-                : read;
-    }
-
     // Identity is resolved first, so a refusal costs no request.
     internal async Task<Resolved<HeldEntity>> ReadAsync(
         WhisparrEntityKind kind,
@@ -41,7 +27,8 @@ internal sealed class HeldEntityReader(EntityIdentityPort identities, NewRelease
             return identity.Refusal;
         }
 
-        var read = await ReadOnInstanceAsync(kind, named, target, ct).ConfigureAwait(false);
+        var read = target.Counted(
+            await target.Instance.ReadEntityAsync(kind, named, ct).ConfigureAwait(false));
         if (read.NotFound)
         {
             return RefusalKind.InstanceHoldsNoSuchEntity;

@@ -58,7 +58,7 @@ internal sealed class BulkLinking(
             || ListsNotRead
             || Marking is { Scenes.Failed: > 0 };
 
-    // Some entity was monitored while the scenes Whisparr already listed for it stayed unmonitored.
+    // Some entity was asked for all its scenes, and Whisparr can list some of them unmonitored.
     internal bool MarksListed => _unmarked.Count > 0;
 
     internal bool StoppedAnswering
@@ -71,10 +71,10 @@ internal sealed class BulkLinking(
     // Held apart because Marking sums the runs, and a run that read no list adds nothing to it.
     internal bool ListsNotRead { get; private set; }
 
-    internal void Monitored(int coveId, bool listedScenesUnmarked)
+    internal void Monitored(int coveId, bool marksListed)
     {
         _monitored.Add(coveId);
-        if (listedScenesUnmarked)
+        if (marksListed)
         {
             _unmarked.Add(coveId);
         }
@@ -165,7 +165,7 @@ internal sealed class BulkLinking(
                     progress: null,
                     ct)
                 .ConfigureAwait(false);
-            if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
+            if (run.FoundNoneToMark)
             {
                 continue;
             }

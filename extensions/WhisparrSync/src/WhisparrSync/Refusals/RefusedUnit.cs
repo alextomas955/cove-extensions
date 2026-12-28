@@ -20,8 +20,7 @@ internal static class RefusedUnit
                 or RefusalKind.InstanceRefused
                 or RefusalKind.AnswerTooLargeToRead
                 or RefusalKind.MetadataSourceNotRead
-                or RefusalKind.ScenesNotAllListed
-                or RefusalKind.SourceScenesNotRead
+                or RefusalKind.StartDateHasNoTag
                 or RefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
             RefusalKind.NotConfigured
                 or RefusalKind.CallerMayNotReachThisEntity
@@ -36,8 +35,7 @@ internal static class RefusedUnit
                 or RefusalKind.WhisparrHasNoEntryForScene
                 or RefusalKind.WhisparrIsNotMonitoringThisScene
                 or RefusalKind.SceneIsExcluded
-                or RefusalKind.LibraryMayHaveScene
-                or RefusalKind.MonitoringChangedSince => JobUnitOutcome.Skipped,
+                or RefusalKind.LibraryMayHaveScene => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };

@@ -86,8 +86,9 @@ through it. When you delete a linked file in Whisparr, only the hard link goes. 
 - **You can rename a file, or move it on the same drive.** The hard link follows it.
 - **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again.
 - **When you delete a file in Cove, its hard link goes too.** Cove first [unmonitors the scene in
-  Whisparr](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. In the
-  settings you can choose to exclude it, or to leave it monitored.
+  Whisparr](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. It does
+  this also for a file that Whisparr downloaded and that has no link. In the settings you can choose to
+  exclude the scene, or to leave it monitored.
 - **Some deleted files keep their disk space for a while.** See [A deleted file still takes
   space](../troubleshooting#a-deleted-file-still-takes-space).
 - **You need permission to configure extensions, `extensions.configure`.** Without it these actions do

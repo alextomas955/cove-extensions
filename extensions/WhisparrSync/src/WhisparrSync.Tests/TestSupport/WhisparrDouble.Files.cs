@@ -20,10 +20,11 @@ internal sealed partial class WhisparrDouble
             _ => null,
         };
 
-    // An absent folder answers as an empty one, with its parent beside it.
+    // An absent folder answers as an empty one, with its parent beside it. A Whisparr on Windows is
+    // asked with its own separator.
     private JsonObject Listing(string directory)
     {
-        var folder = directory.TrimEnd('/');
+        var folder = directory.Replace('\\', '/').TrimEnd('/');
         var real = OnThisMachine(folder) is { } mounted && Directory.Exists(mounted)
             ? new DirectoryInfo(mounted)
             : null;

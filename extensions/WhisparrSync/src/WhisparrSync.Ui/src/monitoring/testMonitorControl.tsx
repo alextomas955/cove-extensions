@@ -34,7 +34,7 @@ const ENTITIES_MOUNTED = [
   "performer/7",
   "performer/42",
 ] as const;
-const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
+const CHANGES = ["monitor", "unmonitor", "search-all-monitored"] as const;
 
 export const STARTED: AddMyScenesEnqueued = {
   jobId: "job-1",

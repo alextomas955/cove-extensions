@@ -273,12 +273,13 @@ public sealed class MissingPageTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task EveryPageOfTheSourceIsReadToTellWhetherOnlyExcludedScenesAreLeftOut(bool fromThePornDb)
+    [InlineData(false, 250)]
+    [InlineData(true, 60)]
+    public async Task EveryPageOfTheSourceIsReadToTellWhetherOnlyExcludedScenesAreLeftOut(
+        bool fromThePornDb, int scenes)
     {
-        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 1, Numbered(250));
-        foreach (var scene in Numbered(250).Skip(1))
+        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 1, Numbered(scenes));
+        foreach (var scene in Numbered(scenes).Skip(1))
         {
             host.Whisparr.Excludes(scene);
         }
@@ -297,7 +298,7 @@ public sealed class MissingPageTests
     [Theory]
     [InlineData(false, 4, 2)]
     [InlineData(false, 501, 500)]
-    [InlineData(true, 501, 500)]
+    [InlineData(true, 126, 125)]
     public async Task TheSourceIsNotAskedForItsScenesWhereThatCannotAnswerOrIsTooMuch(
         bool fromThePornDb, int scenes, int excluded)
     {
@@ -379,7 +380,7 @@ public sealed class MissingPageTests
     private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(at => $"s-{at}")];
 
     private static bool AsksForIds(SentRequest sent)
-        => sent.Query("per_page") == "100"
+        => sent.Query("per_page") == "25"
             || (sent.Address.Host == "stashdb.org" && sent.Json!["query"]!.GetValue<string>().Contains("scenes { id }", StringComparison.Ordinal));
 
     private static bool AsksForExclusions(SentRequest sent) => sent.Is(HttpMethod.Get, "exclusions");

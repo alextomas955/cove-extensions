@@ -53,16 +53,13 @@ internal sealed class SkippedReasons
             RefusalKind.ChosenQualityProfileGone => (null, "with no quality profile"),
             RefusalKind.NotConfigured => ("Whisparr is not connected", "without a connection to Whisparr"),
             RefusalKind.LibraryMayHaveScene => ("maybe in your library", "maybe in your library"),
-            RefusalKind.MonitoringChangedSince
-                => ("changed after the job was started", "changed after the job was started"),
             RefusalKind.None
                 or RefusalKind.DidNotReachWhisparr
                 or RefusalKind.InstanceRefused
                 or RefusalKind.AnswerTooLargeToRead
                 or RefusalKind.MetadataSourceNotRead
                 or RefusalKind.InstanceDidNotReportTheChange
-                or RefusalKind.ScenesNotAllListed
-                or RefusalKind.SourceScenesNotRead
+                or RefusalKind.StartDateHasNoTag
                 or RefusalKind.WhisparrAlreadyHoldsThisScene
                 or RefusalKind.SceneIsNotExcluded
                 or RefusalKind.SceneIsAlreadyExcluded
