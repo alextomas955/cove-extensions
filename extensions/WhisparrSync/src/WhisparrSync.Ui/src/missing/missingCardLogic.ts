@@ -23,7 +23,7 @@ import { mayHaveScene, MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from ".
 
 const PERFORMER_CHIP_LIMIT = 4;
 
-/** The accent is a download that still moves by itself. The other two wait for the user. */
+/** The accent is a download with no problem. The other two wait for the user. */
 export const DOWNLOAD_VARIANT = {
   queued: "accent",
   downloading: "accent",
@@ -38,8 +38,16 @@ export const DOWNLOAD_VARIANT = {
   importFailed: "red",
 } as const satisfies Record<SceneDownloadStage, string>;
 
-export function downloadIsUnderWay(download: SceneDownload | null): boolean {
-  return download !== null && DOWNLOAD_VARIANT[download.stage] === "accent";
+/** A queued, pending or paused one can stay as it is for days. */
+const MOVING_STAGES: readonly SceneDownloadStage[] = [
+  "downloading",
+  "waitingToImport",
+  "importing",
+  "downloaded",
+];
+
+export function downloadIsMoving(download: SceneDownload | null): boolean {
+  return download !== null && MOVING_STAGES.includes(download.stage);
 }
 
 export interface CardMetaRow {

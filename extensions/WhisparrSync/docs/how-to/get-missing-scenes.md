@@ -106,8 +106,8 @@ To bring a scene back:
 1. Select **Filters → Status → Excluded**, then **Apply**. The list shows only the excluded scenes.
 2. On the card, select the curved arrow, **Remove exclusion**. For several scenes, select their
    checkboxes, then select **Remove exclusion** in the bar.
-3. Select **Clear all** beside the filter to see the missing scenes again. The scene is in the list, not
-   monitored.
+3. Select **Clear all** beside the filter to see the missing scenes again. The scene is in the list. It is
+   not monitored, unless it was still monitored in Whisparr.
 
 The filter shows only excluded scenes that Whisparr still has. To bring back another one, go to
 **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there. Then open the
@@ -115,9 +115,11 @@ studio or performer in Whisparr and select **Refresh & Scan**.
 
 ## Good to know
 
-- **A video with no ID can show as missing.** Cove warns you only when StashDB knows the fingerprint of
-  your file. If it does not, Whisparr can download a scene you already have. Add the ID first. See
-  [Videos with no ID](../troubleshooting#videos-with-no-id).
+- **A video with no ID can show as missing.** Cove warns you only for the buttons on the **Missing** tab,
+  and only when StashDB answers and knows the fingerprint of your file. If not, Whisparr can download a
+  scene you already have. Add the ID first. See [Videos with no
+  ID](../troubleshooting#videos-with-no-id).
+- **The number on the tab does not update by itself.** Open the page again to update it.
 - **A parent studio does not list the scenes of its sub-studios.** Open the page of the sub-studio.
   Cove's **Include sub-studio content** does not change this tab.
 - **You need permission to configure extensions, `extensions.configure`.** Without it you can read the

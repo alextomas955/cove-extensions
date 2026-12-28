@@ -266,8 +266,12 @@ export function sceneWasExcluded(title: string): string {
   return `"${title}" is excluded. To bring it back, select ${EXCLUDED_FILTER}, then ${VERB_LABEL.removeExclusion}.`;
 }
 
-export function exclusionWasRemoved(title: string): string {
-  return `"${title}" is no longer excluded. Removing an exclusion does not monitor the scene.`;
+/** @param stillMonitored a scene that was excluded in Whisparr itself can still be monitored there */
+export function exclusionWasRemoved(title: string, stillMonitored = false): string {
+  const then = stillMonitored
+    ? "Whisparr monitors it and can download it."
+    : "Removing an exclusion does not monitor the scene.";
+  return `"${title}" is no longer excluded. ${then}`;
 }
 
 /** Such as "Downloading 45%". */

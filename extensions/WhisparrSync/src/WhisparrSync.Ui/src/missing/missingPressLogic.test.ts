@@ -99,6 +99,9 @@ test.each<[string, MissingEvent[], boolean]>([
   ["a card downloads", [queued("downloading")], true],
   ["a file left the queue and is still to be imported", [queued("importing"), landed()], true],
   ["a download waits for the user", [queued("importBlocked")], false],
+  ["a download is paused", [queued("paused")], false],
+  ["a download waits out a delay", [queued("pending")], false],
+  ["a download waits its turn", [queued("queued")], false],
 ])("whether the list is read by itself after %s", (_, events, follows) => {
   const state = after(...events);
   expect(followsDownloads(state, 119_999)).toBe(follows);
@@ -115,26 +118,36 @@ test("a card that leaves the list takes itself out of the page's counts", () => 
     excludedCount: 2,
   });
 
-  expect(pageWithout(page, { ...PRESSED, by: "exclude" })).toEqual({
+  const excluded = { ...PRESSED, by: "exclude", state: "excluded" } as const;
+  const back = { ...PRESSED, by: "removeExclusion", state: "unmonitored" } as const;
+  expect(pageWithout(page, excluded)).toEqual({
     ...page,
     cards: [other],
     catalogueSize: 11,
     monitoredCount: 3,
     excludedCount: 3,
   });
-  expect(pageWithout(page, { ...PRESSED, by: "removeExclusion" }).excludedCount).toBe(1);
+  expect(pageWithout(page, back).excludedCount).toBe(1);
   const without = missingPage({ cards: [other], catalogueSize: 12 });
-  expect(pageWithout(without, { ...PRESSED, by: "exclude" })).toBe(without);
+  expect(pageWithout(without, excluded)).toBe(without);
 });
 
 test("the last scene that left is reported on the list it left, until a run is started", () => {
-  const excluded = after(cardPress(answered("exclude"))).left;
+  const excluded = after(cardPress(answered("exclude", { state: "excluded" }))).left;
   const page = missingPage();
-  expect(sceneToReport(excluded, page, false)).toEqual({ ...PRESSED, by: "exclude" });
+  expect(sceneToReport(excluded, page, false)).toEqual({
+    ...PRESSED,
+    by: "exclude",
+    state: "excluded",
+  });
   expect(sceneToReport(excluded, page, true)).toBeNull();
 
-  const back = after(cardPress(answered("removeExclusion"))).left;
-  expect(sceneToReport(back, page, true)).toEqual({ ...PRESSED, by: "removeExclusion" });
+  const back = after(cardPress(answered("removeExclusion", { state: "monitored" }))).left;
+  expect(sceneToReport(back, page, true)).toEqual({
+    ...PRESSED,
+    by: "removeExclusion",
+    state: "monitored",
+  });
   expect(sceneToReport(back, page, false)).toBeNull();
 
   const again = missingPage({ cards: [missingCard({ providerSceneId: SCENE })] });

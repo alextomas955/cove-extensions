@@ -33,7 +33,8 @@ If they are not there:
 ### A search finds nothing
 
 _Whisparr is searching for this scene._ means only that the search started. If the badge does not
-change after a few minutes, look in Whisparr:
+change after a few minutes, select **Refresh** on the **Missing** tab. If it still does not change, look
+in Whisparr:
 
 1. **Settings → Indexers** has at least one indexer, a site that Whisparr searches.
 2. **Settings → Download Clients** has a download client, the program that downloads.

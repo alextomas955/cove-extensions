@@ -17,8 +17,8 @@ import { failedPressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { CardPress, StoppableVerb } from "./missingCardLogic";
 import {
-  exclusionChangedBy,
   pageWithout,
+  sceneThatLeft,
   type MissingEvent,
   type PressedScene,
 } from "./missingPressLogic";
@@ -72,13 +72,13 @@ export function useCardPresses(
       const press: CardPress["press"] = { kind: "answered", sent: verb, answer };
       cardIs(scene, press);
       if (answer.searchIsWithWhisparr) dispatch({ type: "searchSent", at: Date.now() });
-      const by = exclusionChangedBy(press);
-      if (by === null) return;
+      const left = sceneThatLeft(scene, press);
+      if (left === null) return;
       // The read that follows can take seconds, and until then the card would offer its old
       // actions.
       queryClient.setQueriesData<MissingPageView>(
         { queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }) },
-        (page) => page && pageWithout(page, { ...scene, by }),
+        (page) => page && pageWithout(page, left),
       );
     },
     onError: (error, { verb, scene }) => {

@@ -135,12 +135,17 @@ function SceneLeftLine({ left }: Readonly<{ left: SceneThatLeft | null }>) {
     }
   }, [sceneId]);
 
-  const sentence = left?.by === "exclude" ? sceneWasExcluded : exclusionWasRemoved;
   return (
     <div ref={line} tabIndex={-1} className={`focus:outline-none ${left === null ? "" : "mb-2"}`}>
-      <OutcomeLine outcome={left && { mark: "done", sentence: sentence(left.title) }} />
+      <OutcomeLine outcome={left && { mark: "done", sentence: leftSentence(left) }} />
     </div>
   );
+}
+
+function leftSentence({ title, by, state }: SceneThatLeft): string {
+  return by === "exclude"
+    ? sceneWasExcluded(title)
+    : exclusionWasRemoved(title, state === "monitored");
 }
 
 /** Null for a grid with no cards, which states its own reason. */

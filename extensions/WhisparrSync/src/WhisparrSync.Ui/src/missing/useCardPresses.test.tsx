@@ -186,32 +186,35 @@ test("an Exclude that Whisparr refused leaves the card and says why on it", asyn
   expect(screen.queryByText(/is excluded/)).toBeNull();
 });
 
-test("Remove exclusion takes the card off the excluded scenes, and says the scene is not monitored", async () => {
-  tabOver(
-    missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
-    "allScenes",
-    EXCLUDED_LIST,
-  );
-  onRoute(
-    "POST",
-    `${MISSING}/${CARD.providerSceneId}/remove-exclusion`,
-    missingActionResult({ state: "unmonitored" }),
-  );
-  await screen.findByRole("article");
-  expect(screen.queryByRole("button", { name: /all listed/ })).toBeNull();
-  onRoute("GET", MISSING, missingPage());
+// A scene that was excluded in Whisparr itself can still be monitored there.
+test.each([
+  ["unmonitored", "Removing an exclusion does not monitor the scene."],
+  ["monitored", "Whisparr monitors it and can download it."],
+] as const)(
+  "Remove exclusion takes the card off the excluded scenes, and says of one left %s: %s",
+  async (state, says) => {
+    tabOver(
+      missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
+      "allScenes",
+      EXCLUDED_LIST,
+    );
+    onRoute(
+      "POST",
+      `${MISSING}/${CARD.providerSceneId}/remove-exclusion`,
+      missingActionResult({ state }),
+    );
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button", { name: /all listed/ })).toBeNull();
+    onRoute("GET", MISSING, missingPage());
 
-  await userEvent
-    .setup()
-    .click(screen.getByRole("button", { name: `Remove exclusion of ${CARD.title} in Whisparr` }));
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: `Remove exclusion of ${CARD.title} in Whisparr` }));
 
-  expect(
-    await screen.findByText(
-      `"${CARD.title}" is no longer excluded. Removing an exclusion does not monitor the scene.`,
-    ),
-  ).toBeDefined();
-  expect(screen.queryByRole("article")).toBeNull();
-});
+    expect(await screen.findByText(`"${CARD.title}" is no longer excluded. ${says}`)).toBeDefined();
+    expect(screen.queryByRole("article")).toBeNull();
+  },
+);
 
 test("Remove exclusion for the ticked excluded scenes is sent without a confirmation", async () => {
   const user = userEvent.setup();

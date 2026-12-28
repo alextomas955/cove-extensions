@@ -1,6 +1,6 @@
-import type { MissingBulkVerb, MissingCard, MissingPageView } from "../wire";
+import type { MissingBulkVerb, MissingCard, MissingPageView, WhisparrEntityState } from "../wire";
 import { watchArrival, watchFromAsk, type ArrivalWatch } from "./catalogueGapLogic";
-import { downloadIsUnderWay, type CardPress } from "./missingCardLogic";
+import { downloadIsMoving, type CardPress } from "./missingCardLogic";
 import { startedNothing, type RunPress } from "./missingRunLogic";
 
 /** The scene of a card. */
@@ -11,6 +11,8 @@ type ExclusionVerb = Extract<MissingBulkVerb, "exclude" | "removeExclusion">;
 
 export interface SceneThatLeft extends PressedScene {
   readonly by: ExclusionVerb;
+  /** What the press answered. A scene can still be monitored once its exclusion is removed. */
+  readonly state: WhisparrEntityState;
 }
 
 export interface MissingPresses {
@@ -22,7 +24,8 @@ export interface MissingPresses {
   /** The last scene that a card's own press took off the list. */
   readonly left: SceneThatLeft | null;
   /**
-   * When a search was last sent or a download last seen, in epoch milliseconds. Null before either.
+   * When a search was last sent or a download last seen to move, in epoch milliseconds. Null before
+   * either.
    */
   readonly downloadsAsOf: number | null;
   /** Null before a read landed. */
@@ -54,12 +57,11 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
   switch (event.type) {
     case "cardPress": {
       const { scene, press } = event;
-      const by = exclusionChangedBy(press);
       return {
         ...state,
         cards: new Map(state.cards).set(scene.providerSceneId, { press, readSince: false }),
         // Kept through the next press, so the cards do not move under the pointer.
-        left: by === null ? state.left : { ...scene, by },
+        left: sceneThatLeft(scene, press) ?? state.left,
       };
     }
     case "runPress":
@@ -71,7 +73,7 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
         // What a run reported outlasts the read that its end sets off. A press that started none
         // was about the page this one replaces.
         run: startedNothing(state.run) ? NO_PRESSES.run : state.run,
-        downloadsAsOf: event.page.cards.some(({ download }) => downloadIsUnderWay(download))
+        downloadsAsOf: event.page.cards.some(({ download }) => downloadIsMoving(download))
           ? event.readAt
           : state.downloadsAsOf,
         arrival: watchArrival(state.arrival, event.page, event.readAt),
@@ -84,9 +86,14 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
 }
 
 /** Null for a press that left the scene on its list. */
-export function exclusionChangedBy(press: CardPress["press"]): ExclusionVerb | null {
+export function sceneThatLeft(
+  scene: PressedScene,
+  press: CardPress["press"],
+): SceneThatLeft | null {
   if (press.kind !== "answered" || press.answer.refusal.kind !== "none") return null;
-  return press.sent === "exclude" || press.sent === "removeExclusion" ? press.sent : null;
+  return press.sent === "exclude" || press.sent === "removeExclusion"
+    ? { ...scene, by: press.sent, state: press.answer.state }
+    : null;
 }
 
 /** A held page as the next read answers it once the scene left the list. */
