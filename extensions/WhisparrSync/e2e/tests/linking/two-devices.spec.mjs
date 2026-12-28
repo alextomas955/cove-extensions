@@ -1,15 +1,15 @@
 // A hard link cannot cross a filesystem, so the link made before a file changes drive keeps the old
-// bytes on the first drive until the next run takes that name back.
+// bytes on the first drive.
 //
-// Only Cove mounts the other drive, so no root there matches one of Whisparr's and no tree is built
-// on it.
+// Only Cove mounts the other drive, so Whisparr goes on recording the scene at the old link. With that
+// link gone it would download a monitored scene again.
 import { expect } from "@cove-extensions/e2e";
 import { fileOf } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
-import { runLibrary } from "../../lib/job-steps.mjs";
+import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,
@@ -27,7 +27,7 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true });
 
-test("a file that changes drive leaves a name behind, and that name is taken back with the bytes it was holding", async ({
+test("a file that moves to a drive Whisparr does not see keeps its old link, and the bytes go when the video is deleted", async ({
   api,
   connected,
   isolatedCove,
@@ -86,14 +86,23 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
 
   expect(
     await namesIn(cove, entityFolder),
-    `the name on ${COVE_SHARED} is still there, holding every byte of the file that left`,
-  ).toEqual([]);
-  expect(
-    (await distinctMediaUnder(cove, COVE_SHARED)) + (await distinctMediaUnder(cove, OTHER_DRIVE)),
-    "the file that was left behind is still on disk, so nothing was freed",
-  ).toBe(heldBefore - 1);
+    "the file Whisparr records for a scene Cove still has is gone",
+  ).toEqual(linked);
   expect(
     await mediaUnder(cove, OTHER_DRIVE),
-    `the library's own copy went with the name that was taken back`,
+    "the library's own copy went with the move",
   ).toContain(moved.path);
+
+  await cleanUpAfter(api, "the delete of the video", async () => {
+    const deleted = await api.delete(
+      `/api/videos/${String(owned.video.id)}?deleteFile=true&deleteGenerated=true`,
+    );
+    expect(deleted.status, `Cove would not delete the video: ${deleted.text}`).toBeLessThan(300);
+  });
+
+  expect(await namesIn(cove, entityFolder), "the old link outlived its video").toEqual([]);
+  expect(
+    (await distinctMediaUnder(cove, COVE_SHARED)) + (await distinctMediaUnder(cove, OTHER_DRIVE)),
+    "a copy of the file is still on disk, so its space is not free",
+  ).toBe(heldBefore - 2);
 });
