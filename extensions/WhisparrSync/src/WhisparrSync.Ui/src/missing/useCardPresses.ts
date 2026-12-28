@@ -2,7 +2,9 @@ import { type Dispatch } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import {
+  whisparrSyncExcludeMissingScene,
   whisparrSyncMonitorMissingScene,
+  whisparrSyncRemoveMissingSceneExclusion,
   whisparrSyncSearchMissingScene,
   whisparrSyncUnmonitorMissingScene,
   type MissingBulkVerb,
@@ -19,6 +21,8 @@ const CARD_VERBS = {
   monitor: whisparrSyncMonitorMissingScene,
   unmonitor: whisparrSyncUnmonitorMissingScene,
   search: whisparrSyncSearchMissingScene,
+  exclude: whisparrSyncExcludeMissingScene,
+  removeExclusion: whisparrSyncRemoveMissingSceneExclusion,
 } satisfies Record<MissingBulkVerb, unknown>;
 
 /**

@@ -37,11 +37,14 @@ export interface CardPress {
   readonly readSince: boolean;
 }
 
-// A search leaves the state as it was.
+// A search leaves the state as it was. Only the answer says what a scene is once its exclusion is
+// removed.
 const ASKED_FOR: Record<MissingBulkVerb, WhisparrEntityState | null> = {
   monitor: "monitored",
   unmonitor: "unmonitored",
   search: null,
+  exclude: "excluded",
+  removeExclusion: null,
 };
 
 const problem = (sentence: string): Outcome => ({ sentence, mark: "problem" });

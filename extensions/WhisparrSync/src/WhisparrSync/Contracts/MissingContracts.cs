@@ -86,6 +86,12 @@ public enum MissingRefusalKind
     /// not, so the page also carries the scenes the user excluded.
     /// </summary>
     WhisparrExclusionsNotRead,
+
+    /// <summary>
+    /// The excluded scenes were asked for and the exclusion list was not read, so which they are is
+    /// not known. The page is empty for that reason alone.
+    /// </summary>
+    WhisparrExcludedScenesNotRead,
 }
 
 public sealed record MissingPerformerChip(string ProviderPerformerId, string Name);
@@ -115,8 +121,10 @@ public sealed record MissingCard(
 public sealed record MissingFacetValue(string Value, string Label);
 
 /// <summary>
-/// The values of every scene the tab lists as missing. The page shown, the title search and a
-/// picked value do not narrow them. A facet with no value is absent.
+/// The values of every scene the tab lists as missing, or of every excluded one where those were
+/// asked for. The page shown, the title search and a picked value do not narrow them. A facet with
+/// no value is absent. The status facet offers the excluded scenes where there is at least one, and
+/// the other two states where both are listed.
 /// </summary>
 public sealed record MissingFacetMenu(
     string Key,
@@ -133,7 +141,8 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <summary>One page of an entity's catalogue, as the tab reads it.</summary>
 /// <remarks>
 /// <c>CatalogueSize</c> is how many scenes the pager pages through: Whisparr's catalogue less what
-/// the library holds and what the user excluded, narrowed by the search and the filters.
+/// the library holds and what the user excluded, narrowed by the search and the filters. Under the
+/// excluded status it is the excluded scenes in place of the ones left.
 /// <para>
 /// <c>InstanceCatalogueCount</c> and <c>ProviderCatalogueCount</c> are the entity's whole catalogue
 /// as each side counts it. Whisparr builds its catalogue over the minutes after an entity is added,
@@ -142,8 +151,8 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// </para>
 /// <para>
 /// <c>ExcludedCount</c> covers the whole catalogue, less the scenes the library holds.
-/// <c>UnmatchedVideos</c> is null where every video has an identifier and where the page has no
-/// card. <c>ProviderName</c> is null on a page refused before Whisparr said which source it reads.
+/// <c>UnmatchedVideos</c> is null where every video has an identifier, where the page has no card
+/// and under the excluded status. <c>ProviderName</c> is null on a page refused before Whisparr said which source it reads.
 /// </para>
 /// </remarks>
 public sealed record MissingPageView(
@@ -182,6 +191,11 @@ public enum MissingBulkVerb
     /// downloads what it finds.
     /// </summary>
     Search,
+
+    /// <summary>Stops monitoring each scene too.</summary>
+    Exclude,
+
+    RemoveExclusion,
 }
 
 /// <summary>

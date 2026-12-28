@@ -26,6 +26,10 @@ internal static class InstanceCatalogueLogic
 
     internal const string MonitoredStatus = "monitored";
     internal const string UnmonitoredStatus = "unmonitored";
+    internal const string ExcludedStatus = "excluded";
+
+    internal static bool AsksForExcluded(IReadOnlyDictionary<string, string> filters)
+        => filters.GetValueOrDefault(StatusFacet) == ExcludedStatus;
 
     internal static List<WhisparrCatalogueScene> NarrowedInOrder(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
@@ -59,22 +63,18 @@ internal static class InstanceCatalogueLogic
     }
 
     /// <summary>
-    /// The facet menus this catalogue fills. A facet it carries no value for is left out, and the
-    /// status menu is offered only where it holds scenes of both states.
+    /// The facet menus the scenes in <paramref name="shown"/> fill, and the status menu over the
+    /// whole set. A facet with no value is left out.
     /// </summary>
     internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
-        IReadOnlyList<WhisparrCatalogueScene> scenes)
+        IReadOnlyList<WhisparrCatalogueScene> shown,
+        IReadOnlyList<WhisparrCatalogueScene> remaining,
+        int excluded)
     {
         var performers = new Dictionary<string, string>(StringComparer.Ordinal);
         var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        var monitored = 0;
-        foreach (var scene in scenes)
+        foreach (var scene in shown)
         {
-            if (scene.Monitored)
-            {
-                monitored++;
-            }
-
             foreach (var performer in scene.Performers)
             {
                 performers.TryAdd(performer.ForeignId, performer.Name);
@@ -87,15 +87,10 @@ internal static class InstanceCatalogueLogic
         }
 
         var menus = new List<MissingFacetMenu>(3);
-        if (monitored > 0 && monitored < scenes.Count)
+        var statuses = StatusesOf(remaining, excluded);
+        if (statuses.Count > 0)
         {
-            menus.Add(new MissingFacetMenu(
-                StatusFacet,
-                "Status",
-                [
-                    new MissingFacetValue(MonitoredStatus, "Monitored"),
-                    new MissingFacetValue(UnmonitoredStatus, "Unmonitored"),
-                ]));
+            menus.Add(new MissingFacetMenu(StatusFacet, "Status", statuses));
         }
 
         if (performers.Count > 0)
@@ -114,6 +109,26 @@ internal static class InstanceCatalogueLogic
         }
 
         return menus;
+    }
+
+    // A state every remaining scene is in narrows nothing, so the two are offered together or not
+    // at all.
+    private static List<MissingFacetValue> StatusesOf(
+        IReadOnlyList<WhisparrCatalogueScene> remaining, int excluded)
+    {
+        var statuses = new List<MissingFacetValue>(3);
+        if (remaining.Any(scene => scene.Monitored) && remaining.Any(scene => !scene.Monitored))
+        {
+            statuses.Add(new MissingFacetValue(MonitoredStatus, "Monitored"));
+            statuses.Add(new MissingFacetValue(UnmonitoredStatus, "Unmonitored"));
+        }
+
+        if (excluded > 0)
+        {
+            statuses.Add(new MissingFacetValue(ExcludedStatus, "Excluded"));
+        }
+
+        return statuses;
     }
 
     private static List<WhisparrCatalogueScene> Narrowed(

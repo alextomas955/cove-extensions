@@ -61,6 +61,7 @@ const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   whisparrCatalogueTooLarge: { failed: true, noAnswerIsPossible: true },
   // The catalogue was read and only the exclusions were not, so the cards are still worth showing.
   whisparrExclusionsNotRead: { replacesTheGrid: false },
+  whisparrExcludedScenesNotRead: { failed: true },
   readIsStale: { replacesTheGrid: false },
 };
 

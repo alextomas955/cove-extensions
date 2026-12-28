@@ -114,9 +114,13 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("monitor"), ChecksEntity: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("unmonitor"), ChecksEntity: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("search"), Searches: true, ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("exclude"), ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("removeExclusion"), ChecksEntity: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/monitor", ChecksEntity: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor", ChecksEntity: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/search", Searches: true, ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/exclude", ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/remove-exclusion", ChecksEntity: true),
 
         new(RouteTier.Configure, "POST", "scene/{coveId}/add"),
         new(RouteTier.Configure, "POST", "scene/{coveId}/monitor"),

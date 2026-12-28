@@ -95,6 +95,64 @@ public sealed class MissingPageQueryTests
         Assert.Empty((await host.MissingPageAsync()).Facets);
     }
 
+    // The user finds an excluded scene again only through this value, so one is enough to offer it.
+    [Theory]
+    [InlineData("a", "monitored,unmonitored,excluded")]
+    [InlineData("b,c", "excluded")]
+    [InlineData("a,b,c", "excluded")]
+    public async Task TheStatusMenuOffersTheExcludedScenesWhereThereAreAny(string excluded, string offered)
+    {
+        await using var host = await StartMixedAsync();
+        Hold(host, "d", "Monitored too")["monitored"] = true;
+        foreach (var scene in excluded.Split(','))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        var status = (await host.MissingPageAsync()).Facets.Single(menu => menu.Key == "status");
+
+        Assert.Equal(offered, string.Join(',', status.Values.Select(value => value.Value)));
+    }
+
+    [Theory]
+    [InlineData("", 2, "a", "b")]
+    [InlineData("&perPage=1&page=2", 2, "b")]
+    [InlineData("&q=kitchen", 1, "b")]
+    [InlineData(",performer:p-2", 1, "a")]
+    public async Task TheExcludedScenesAreListedByThemselvesAndNarrowedLikeTheOthers(
+        string query, int size, params string[] shown)
+    {
+        await using var host = await StartMixedAsync();
+        host.Whisparr.Excludes("a");
+        host.Whisparr.Excludes("b");
+
+        var view = await host.MissingPageAsync(query: "?filters=status:excluded" + query);
+
+        Assert.Equal(shown, IdsOn(view));
+        Assert.All(view.Cards, card => Assert.Equal(WhisparrEntityState.Excluded, card.State));
+        Assert.Equal((size, 2), (view.CatalogueSize, view.ExcludedCount));
+        Assert.Equal(
+            ["Ada Byron", "Mia"],
+            view.Facets.Single(menu => menu.Key == "performer").Values.Select(value => value.Label));
+        Assert.Equal(["Comedy", "Drama, with music"], view.Facets.Single(menu => menu.Key == "tag").Values.Select(value => value.Label));
+    }
+
+    // An empty list would say that nothing is excluded.
+    [Theory]
+    [InlineData("", MissingRefusalKind.WhisparrExclusionsNotRead, 3)]
+    [InlineData("?filters=status:excluded", MissingRefusalKind.WhisparrExcludedScenesNotRead, 0)]
+    public async Task ExcludedScenesThatCouldNotBeReadAreNotShownAsNone(
+        string query, MissingRefusalKind refusal, int cards)
+    {
+        await using var host = await StartMixedAsync();
+        host.Whisparr.Excludes("a");
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") ? WhisparrDouble.Error() : null;
+
+        var view = await host.MissingPageAsync(query: query);
+
+        Assert.Equal((refusal, cards), (view.Refusal, view.Cards.Count));
+    }
+
     // A size above the limit is refused and not lowered: the user would take the shorter page for
     // the one that was asked for.
     [Theory]

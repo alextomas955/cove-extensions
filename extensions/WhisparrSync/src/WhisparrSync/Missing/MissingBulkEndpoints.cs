@@ -87,7 +87,8 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
         => StartAsync(
             route,
             principal,
-            readable: true,
+            // Whisparr would download the excluded scenes that a monitoring run took.
+            readable: !InstanceCatalogueLogic.AsksForExcluded(MissingFilterForm.Read(narrowing.Filters)),
             entity => EnqueueMarkAsync(
                 entity,
                 MissingBulkJob.ListJobId,
@@ -110,6 +111,8 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             {
                 MissingBulkVerb.Monitor => "Monitor ",
                 MissingBulkVerb.Unmonitor => "Unmonitor ",
+                MissingBulkVerb.Exclude => "Exclude ",
+                MissingBulkVerb.RemoveExclusion => "Remove the exclusion of ",
                 MissingBulkVerb.Search => throw new UnreachableException(),
                 _ => throw new UnreachableException(),
             } + scenes,

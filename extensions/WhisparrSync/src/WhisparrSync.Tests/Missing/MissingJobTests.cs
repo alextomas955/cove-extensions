@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -88,6 +89,80 @@ public sealed class MissingJobTests
         Assert.False(MissingJobs.IsMonitored(host, "kept-out"));
         Assert.Equal(verb == "monitor" ? 1 : 0, host.Whisparr.Writes.Count);
         AssertEnded(host, progress, JobStatus.Completed, line);
+    }
+
+    // The route refuses this list. The run answers for itself, because what it takes is downloaded.
+    [Fact]
+    public async Task ARunOverTheExcludedScenesMonitorsNone()
+    {
+        await using var host = await MissingJobs.StartAsync("a", "kept-out");
+        host.Whisparr.Excludes("kept-out");
+        host.Whisparr.Forget();
+        using var scope = host.CreateScope();
+        var progress = new RecordingJobProgress();
+
+        await scope.ServiceProvider.GetRequiredService<MissingBulkJob>().RunAsync(
+            new MissingBulkBatch(WhisparrEntityKind.Studio, 1, MissingBulkVerb.Monitor, Filters: "status:excluded"),
+            progress,
+            TestContext.Current.CancellationToken);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.False(MissingJobs.IsMonitored(host, "kept-out"));
+    }
+
+    [Fact]
+    public async Task ExcludingTheTickedScenesUnmonitorsEachFirstAndLeavesOutTheOnesExcludedAlready()
+    {
+        await using var host = await MissingJobs.StartAsync("quiet", "out");
+        MissingJobs.Holds(host, "loud", monitored: true);
+        host.Whisparr.Knows("new", ExampleLibrary.Studio);
+        host.Whisparr.Excludes("out");
+
+        var progress = await MissingJobs.RunAsync(
+            host, MissingJobs.Ticked, "exclude", "loud", "quiet", "out", "new", "quiet");
+
+        Assert.Equal(
+            [$"PATCH movie/{MissingJobs.NumberOf(host, "loud")}", "POST exclusions", "POST exclusions", "POST exclusions"],
+            host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.False(MissingJobs.IsMonitored(host, "loud"));
+        Assert.Equal(
+            ["loud", "new", "out", "quiet"],
+            host.Whisparr.Exclusions.Select(row => row["foreignId"]!.GetValue<string>()).Order(StringComparer.Ordinal));
+        Assert.All(host.Whisparr.Exclusions, row => Assert.NotEmpty(row["movieTitle"]!.GetValue<string>()));
+        AssertEnded(host, progress, JobStatus.Completed, "3 scenes excluded, 1 already excluded.");
+        Assert.Empty((await host.MissingPageAsync()).Cards);
+    }
+
+    [Theory]
+    [InlineData("out,out-2", "2 scenes removed from the exclusion list.")]
+    [InlineData("out,a", "1 scene removed from the exclusion list, 1 already not excluded.")]
+    public async Task RemovingTheExclusionOfTheTickedScenesListsThemAgain(string ticked, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("a", "out", "out-2");
+        host.Whisparr.Excludes("out");
+        host.Whisparr.Excludes("out-2");
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "removeExclusion", ticked.Split(','));
+
+        Assert.All(host.Whisparr.Writes, sent => Assert.Equal(HttpMethod.Delete, sent.Method));
+        AssertEnded(host, progress, JobStatus.Completed, line);
+        Assert.Subset(
+            (await host.MissingPageAsync()).Cards.Select(card => card.ProviderSceneId).ToHashSet(StringComparer.Ordinal),
+            ticked.Split(',').ToHashSet(StringComparer.Ordinal));
+    }
+
+    // Which of them Whisparr monitors is not known, and an excluded scene that stays monitored is
+    // downloaded.
+    [Fact]
+    public async Task NoTickedSceneIsExcludedWhereWhisparrsScenesWereNotRead()
+    {
+        await using var host = await MissingJobs.StartAsync("a");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "exclude", "a");
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.StartsWith("Nothing was excluded.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // Whisparr turns down an add of a scene it has, so a job that worked from the list the tab was drawn

@@ -38,19 +38,26 @@ internal sealed class MissingPagePlanner(
             return Refused(derived.Refusal, catalogue);
         }
 
+        var asksForExcluded = InstanceCatalogueLogic.AsksForExcluded(request.Filters);
+        if ((asksForExcluded ? derived.Excluded : remaining) is not { } listed)
+        {
+            return Refused(MissingRefusalKind.WhisparrExcludedScenesNotRead, catalogue);
+        }
+
         var counted = await catalogue
             .ReadCatalogueSizeAsync(new ProviderCatalogueRequest(request.Kind, providerEntityId), ct)
             .ConfigureAwait(false);
 
         var page = InstanceCatalogueLogic.PageOf(
-            remaining,
+            listed,
             request.Page,
             request.PerPage,
             request.Sort,
             request.TitleSearch,
-            request.Filters);
+            asksForExcluded ? WithoutStatus(request.Filters) : request.Filters);
 
-        var menus = InstanceCatalogueLogic.FacetsOf(remaining);
+        var excluded = derived.Excluded?.Count ?? 0;
+        var menus = InstanceCatalogueLogic.FacetsOf(listed, remaining, excluded);
 
         // Asked for the page's own scenes after the slice, so the read is bounded by one page. An
         // answer that names no stage states no download, and the page stands without it.
@@ -61,7 +68,7 @@ internal sealed class MissingPagePlanner(
 
         List<MissingCard> cards =
         [
-            .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
+            .. page.Scenes.Select(scene => CardFor(scene, asksForExcluded, catalogue) with
             {
                 Download = scene.InstanceSceneId is { } sceneId ? downloads?.GetValueOrDefault(sceneId) : null,
                 WhisparrUrl = scene.InstanceSceneId is null
@@ -76,8 +83,8 @@ internal sealed class MissingPagePlanner(
             page.CatalogueSize,
             derived.Listed,
             counted,
-            derived.Excluded,
-            cards.Count == 0
+            excluded,
+            cards.Count == 0 || asksForExcluded
                 ? null
                 : await UnmatchedVideosAsync(request, context.Source, provider.IdentityEndpoint, ct)
                     .ConfigureAwait(false),
@@ -85,6 +92,11 @@ internal sealed class MissingPagePlanner(
             menus,
             catalogue.ProviderName);
     }
+
+    private static Dictionary<string, string> WithoutStatus(IReadOnlyDictionary<string, string> filters)
+        => filters
+            .Where(filter => filter.Key != InstanceCatalogueLogic.StatusFacet)
+            .ToDictionary(StringComparer.Ordinal);
 
     private async Task<MissingUnmatchedVideos?> UnmatchedVideosAsync(
         MissingPageRequest request, MetadataSource source, string identityEndpoint, CancellationToken ct)
@@ -131,7 +143,8 @@ internal sealed class MissingPagePlanner(
         }
     }
 
-    private static MissingCard CardFor(WhisparrCatalogueScene scene, IProviderCatalogue catalogue)
+    private static MissingCard CardFor(
+        WhisparrCatalogueScene scene, bool excluded, IProviderCatalogue catalogue)
         => new(
             scene.ProviderSceneId,
             scene.Title,
@@ -142,7 +155,12 @@ internal sealed class MissingPagePlanner(
             scene.Description,
             [.. scene.Performers.Select(
                 performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
-            scene.Monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored);
+            (excluded, scene.Monitored) switch
+            {
+                (true, _) => WhisparrEntityState.Excluded,
+                (_, true) => WhisparrEntityState.Monitored,
+                _ => WhisparrEntityState.Unmonitored,
+            });
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

@@ -119,6 +119,70 @@ public sealed class MissingSceneActionTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // Whisparr downloads a monitored scene that is on the exclusion list too.
+    [Theory]
+    [InlineData("studio", true)]
+    [InlineData("studio", false)]
+    [InlineData("performer", true)]
+    public async Task ExcludingASceneUnmonitorsItFirstAndMovesItToTheExcludedOnes(string kind, bool monitored)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
+        Assert.Single((await host.MissingPageAsync(kind)).Cards);
+        host.Whisparr.Forget();
+
+        var result = await ActAsync(host, "exclude", kind);
+
+        Assert.Equal(new MissingSceneActionResult(WhisparrEntityState.Excluded, RefusalKind.None, SearchIsWithWhisparr: false), result);
+        var row = host.Whisparr.SceneRow(Scene);
+        Assert.Equal(
+            monitored ? [$"PATCH movie/{row["id"]}", "POST exclusions"] : ["POST exclusions"],
+            host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.False(row["monitored"]!.GetValue<bool>());
+        Assert.Equal(
+            (Scene, row["title"]!.GetValue<string>()),
+            (host.Whisparr.Exclusions[0]["foreignId"]!.GetValue<string>(), host.Whisparr.Exclusions[0]["movieTitle"]!.GetValue<string>()));
+        Assert.Empty((await host.MissingPageAsync(kind)).Cards);
+        Assert.Equal(
+            [(Scene, WhisparrEntityState.Excluded)],
+            (await host.MissingPageAsync(kind, query: "?filters=status:excluded")).Cards
+                .Select(card => (card.ProviderSceneId, card.State)));
+    }
+
+    // The card was drawn before somebody excluded the scene in Whisparr.
+    [Fact]
+    public async Task ASceneThatIsExcludedAlreadyIsAnsweredAsExcluded()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Whisparr.Excludes(Scene);
+
+        Assert.Equal(
+            new MissingSceneActionResult(WhisparrEntityState.Excluded, RefusalKind.None, SearchIsWithWhisparr: false),
+            await ActAsync(host, "exclude"));
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // The scene can be monitored in Whisparr and excluded, and then the card must not say it is not.
+    [Theory]
+    [InlineData(true, true, true, WhisparrEntityState.Monitored)]
+    [InlineData(true, true, false, WhisparrEntityState.Unmonitored)]
+    [InlineData(true, false, false, WhisparrEntityState.NotAdded)]
+    [InlineData(false, true, false, WhisparrEntityState.Unmonitored)]
+    public async Task RemovingAnExclusionAnswersTheStateTheSceneHasInWhisparr(
+        bool excluded, bool held, bool monitored, WhisparrEntityState state)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored);
+        if (excluded)
+        {
+            host.Whisparr.Excludes(Scene);
+        }
+
+        var result = await ActAsync(host, "remove-exclusion");
+
+        Assert.Equal(new MissingSceneActionResult(state, RefusalKind.None, SearchIsWithWhisparr: false), result);
+        Assert.Empty(host.Whisparr.Exclusions);
+        Assert.Equal(excluded ? 1 : 0, host.Whisparr.Writes.Count);
+    }
+
     // Neither list says anything about the scene when it was not read.
     [Theory]
     [InlineData("monitor", "movie", Failure.Lost)]
@@ -130,10 +194,14 @@ public sealed class MissingSceneActionTests
     [InlineData("search", "movie", Failure.Lost)]
     [InlineData("search", "movie", Failure.Error)]
     [InlineData("search", "exclusions", Failure.Error)]
+    [InlineData("exclude", "movie/list", Failure.Lost)]
+    [InlineData("exclude", "movie/list", Failure.Error)]
+    [InlineData("exclude", "exclusions", Failure.Error)]
+    [InlineData("remove-exclusion", "exclusions", Failure.Error)]
     public async Task AReadThatDidNotArriveStopsTheAction(string verb, string route, Failure failure)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: verb == "unmonitor");
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, route) ? AnswerOf(failure) : null;
+        host.Whisparr.Answering = sent => sent.Route == route ? AnswerOf(failure) : null;
 
         Assert.Equal(Refused(RefusalKind.DidNotReachWhisparr), await ActAsync(host, verb));
         Assert.Empty(host.Whisparr.Writes);
@@ -146,11 +214,14 @@ public sealed class MissingSceneActionTests
     [InlineData("monitor", false, "POST", Failure.Error, RefusalKind.InstanceRefused)]
     [InlineData("search", true, "POST", Failure.Lost, RefusalKind.DidNotReachWhisparr)]
     [InlineData("search", true, "POST", Failure.Error, RefusalKind.InstanceRefused)]
+    [InlineData("exclude", true, "POST", Failure.Lost, RefusalKind.DidNotReachWhisparr)]
+    [InlineData("exclude", true, "POST", Failure.Error, RefusalKind.InstanceRefused)]
     public async Task AWriteThatWasNotTakenIsSentOnceAndSaysWhatHappened(
         string verb, bool held, string method, Failure failure, RefusalKind expected)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
-        host.Whisparr.Answering = sent => sent.Method.Method == method ? AnswerOf(failure) : null;
+        host.Whisparr.Answering = sent
+            => sent.Method.Method == method && sent.Route != "movie/list" ? AnswerOf(failure) : null;
 
         Assert.Equal(Refused(expected), await ActAsync(host, verb));
         Assert.Single(host.Whisparr.Writes);
@@ -288,6 +359,8 @@ public sealed class MissingSceneActionTests
     [InlineData("monitor")]
     [InlineData("unmonitor")]
     [InlineData("search")]
+    [InlineData("exclude")]
+    [InlineData("remove-exclusion")]
     public async Task ASceneOfAStudioCoveHidesFromTheCallerIsRefusedAndNothingIsSent(string verb)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);

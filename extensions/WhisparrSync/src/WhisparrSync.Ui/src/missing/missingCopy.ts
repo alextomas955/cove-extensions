@@ -83,6 +83,8 @@ export const GRID_SENTENCE = {
     `Whisparr lists more scenes for ${entity} than Cove can read, so Cove cannot show which are missing.`,
   whisparrExclusionsNotRead: () =>
     `Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
+  whisparrExcludedScenesNotRead: () =>
+    `Cove could not read Whisparr's exclusion list, so it cannot show the excluded scenes. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   readIsStale: () => `${READ_IS_STALE} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
 } satisfies Record<string, (names: ListNames) => string>;
 

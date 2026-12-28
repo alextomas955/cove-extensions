@@ -6,6 +6,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
+using WhisparrSync.Scene;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -47,7 +48,9 @@ internal sealed class SceneMarker(
                 return MissingBulkRun.NotStarted(RefusalKind.NotConfigured);
             }
 
-            var marking = await AimAsync(batch, target, ct).ConfigureAwait(false);
+            var marking = await (batch.Verb is MissingBulkVerb.Exclude or MissingBulkVerb.RemoveExclusion
+                ? AimAtExclusionsAsync(batch, target, ct)
+                : AimAsync(batch, target, ct)).ConfigureAwait(false);
             if (marking.Mark is not { } mark)
             {
                 return marking.Instead;
@@ -132,6 +135,45 @@ internal sealed class SceneMarker(
                 ? Task.FromResult(SceneRegistration.Excluded)
                 : mark(providerSceneId, markCt),
         };
+    }
+
+    // What Whisparr holds is read once for the run. A read that did not arrive cannot say which
+    // scenes are monitored, and an excluded scene that stays monitored is downloaded.
+    private static async Task<SceneMarking> AimAtExclusionsAsync(
+        MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
+    {
+        if (target.Source is null)
+        {
+            return SceneMarking.NotStarted(target.SourceRefusal);
+        }
+
+        if (batch.Verb == MissingBulkVerb.RemoveExclusion)
+        {
+            return new SceneMarking((providerSceneId, markCt)
+                => MarkAsync(providerSceneId, scene => scene.RemoveExclusionAsync(markCt)));
+        }
+
+        List<string> selected = [.. batch.Selected!.Distinct(StringComparer.Ordinal)];
+        return await SceneReader.ReadHeldAsync(selected, target, runCt).ConfigureAwait(false) is { } held
+            ? new SceneMarking((providerSceneId, markCt) => MarkAsync(
+                providerSceneId,
+                scene => scene.ExcludeAsync(held.GetValueOrDefault(providerSceneId), title: null, markCt)))
+            : SceneMarking.ScenesNotRead;
+
+        async Task<SceneRegistration> MarkAsync(
+            string providerSceneId, Func<SceneVerbTarget, Task<Refusal>> act)
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            return await act(new SceneVerbTarget(target, providerSceneId)).ConfigureAwait(false) switch
+            {
+                { Kind: RefusalKind.None } => SceneRegistration.Registered,
+                { Kind: RefusalKind.SceneIsAlreadyExcluded or RefusalKind.SceneIsNotExcluded }
+                    => SceneRegistration.AlreadyHeld,
+                { Kind: RefusalKind.InstanceRefused } => SceneRegistration.Refused,
+                _ => SceneRegistration.Unanswered,
+            };
+        }
     }
 
     // Marking changes the flag of the row Whisparr already holds. The catalogue is read once for

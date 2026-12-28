@@ -12,17 +12,19 @@ import type { MissingRun } from "./missingRunLogic";
 const VERB_BOX =
   "items-center gap-1 rounded px-2 py-0.5 text-xs aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent";
 
+type SelectionVerb = Extract<MissingBulkVerb, "monitor" | "unmonitor" | "search">;
+
 // Cove's own bar tints the verbs that change an item in the accent, and the one that downloads
 // cyan. The cyan is inherited from a wrapper, which follows a light theme where Cove's class does
 // not.
-const VERB_CLASS: Record<MissingBulkVerb, string> = {
+const VERB_CLASS: Record<SelectionVerb, string> = {
   monitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
   unmonitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
   search: `${VERB_BOX} hover:bg-cyan-900/20`,
 };
 
 // The two verbs that download are confirmed first.
-type Confirmed = Exclude<MissingBulkVerb, "unmonitor">;
+type Confirmed = Exclude<SelectionVerb, "unmonitor">;
 
 const CONFIRMATION: Record<Confirmed, (count: number) => string> = {
   monitor: sceneMonitorConfirmation,
@@ -46,7 +48,7 @@ export function MissingSelectionActions({
   const spinning = running?.kind === "scenes" ? running.verb : null;
   const [confirming, setConfirming] = useState<Confirmed | null>(null);
 
-  const verbControl = (verb: MissingBulkVerb, onPress: () => void): ReactNode => {
+  const verbControl = (verb: SelectionVerb, onPress: () => void): ReactNode => {
     const control = (
       <DisabledControl
         name={VERB_LABEL[verb]}

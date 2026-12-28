@@ -9,13 +9,13 @@ namespace WhisparrSync.Missing;
 // no set, which is not the same as an empty one. A set answered beside a refusal is one the refusal
 // says something about.
 //
-// Listed is how many scenes Whisparr lists, and Excluded how many its exclusion list took out of
-// the ones the library does not hold.
+// Listed is how many scenes Whisparr lists. Excluded holds the ones its exclusion list took out of
+// the ones the library does not hold, and is null where that list was not read.
 internal sealed record MissingSet(
     List<WhisparrCatalogueScene>? Remaining,
     MissingRefusalKind Refusal,
     int Listed = 0,
-    int Excluded = 0,
+    IReadOnlyList<WhisparrCatalogueScene>? Excluded = null,
     ResolvedProvider? Provider = null,
     string? ProviderEntityId = null);
 
@@ -88,11 +88,9 @@ internal sealed class MissingSetReader(
                 missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes.Count);
         }
 
-        List<WhisparrCatalogueScene> kept = named.Count == 0
-            ? missing
-            : [.. missing.Where(scene => !named.Contains(scene.ProviderSceneId))];
+        var byExclusion = missing.ToLookup(scene => named.Contains(scene.ProviderSceneId));
         return new MissingSet(
-            kept, MissingRefusalKind.None, scenes.Count, missing.Count - kept.Count);
+            [.. byExclusion[false]], MissingRefusalKind.None, scenes.Count, [.. byExclusion[true]]);
     }
 
     // Each batch's answer is applied before the next is asked. The whole catalogue is still held
@@ -160,7 +158,8 @@ internal sealed class MissingSetReader(
 
     // Every scene the grid draws for the request's narrowing, in the grid's order. Null where the
     // set could not be derived whole. An exclusion list that did not arrive counts as that, because
-    // the set would then hold scenes the user excluded.
+    // the set would then hold scenes the user excluded. A run monitors what it is handed, so an
+    // excluded scene is never in the answer, also where the filter asks for the excluded ones.
     internal async Task<IReadOnlyList<string>?> NarrowedSceneIdsAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
