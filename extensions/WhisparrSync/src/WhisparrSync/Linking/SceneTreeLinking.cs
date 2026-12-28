@@ -26,11 +26,56 @@ internal sealed class SceneTreeLinking(
             ? ReachingRoot.From(onInstance, pass.InstanceRoots)
             : null;
 
+        if (reached is null
+            && onlyFile is null
+            && !inLibrary.Unanswered
+            && await ReachedCopyAsync(pass, folder, remoteId, ct).ConfigureAwait(false) is { } copy)
+        {
+            (folder, reached) = copy;
+        }
+
         return await InTreeAsync(pass, folder, remoteId, onlyFile, reached, ct).ConfigureAwait(false)
             ?? new SceneInTree(new EntityPlacement(reached, null), null, inLibrary.Unanswered)
             {
                 LibraryPathWithNoRootFolder = reached is null ? inLibrary.LibraryPath : null,
             };
+    }
+
+    // A scene can have files in several library paths, and the folder it came with can be in one that
+    // Whisparr cannot use.
+    private async Task<(string Folder, string Reached)?> ReachedCopyAsync(
+        LinkPass pass, string folder, string remoteId, CancellationToken ct)
+    {
+        var tried = PathText.MostSpecificRoot(folder, pass.Target.CoveRoots);
+        foreach (var coveRoot in pass.Target.CoveRoots.Where(root => root != tried))
+        {
+            // Known for each library path after the first scene, so the database is not asked about a path
+            // that Whisparr does not see.
+            var agreed = await addressing.AgreedRootAsync(pass.Whisparr.Instance, coveRoot, ct)
+                .ConfigureAwait(false);
+            if (agreed.InstancePath is null)
+            {
+                continue;
+            }
+
+            var file = await library
+                .SceneFilePathsUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
+                .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (file is null || PathText.FolderOf(file) is not { } other)
+            {
+                continue;
+            }
+
+            var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, other, ct)
+                .ConfigureAwait(false);
+            if (addressed.InstancePath is { } onInstance
+                && ReachingRoot.From(onInstance, pass.InstanceRoots) is { } reached)
+            {
+                return (other, reached);
+            }
+        }
+
+        return null;
     }
 
     // Null where the folder is in no library path, where no folder could be made, or where Whisparr

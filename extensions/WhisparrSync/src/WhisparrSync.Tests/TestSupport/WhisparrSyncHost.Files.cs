@@ -19,11 +19,13 @@ internal sealed partial class WhisparrSyncHost
     /// </summary>
     /// <remarks>
     /// Whisparr starts with one root folder, at <see cref="WhisparrDouble.RootFolder"/>. A case that
-    /// gives the folder another path adds a root folder there itself.
+    /// gives the folder another path adds a root folder there itself. <paramref name="prefix"/> starts the
+    /// folder's name, for a case that depends on the order of two library folders.
     /// </remarks>
-    public string AddLibraryFolder(string instancePath = WhisparrDouble.RootFolder)
+    public string AddLibraryFolder(
+        string instancePath = WhisparrDouble.RootFolder, string prefix = "whisparrsync-")
     {
-        var folder = Directory.CreateTempSubdirectory("whisparrsync-").FullName.Replace('\\', '/');
+        var folder = Directory.CreateTempSubdirectory(prefix).FullName.Replace('\\', '/');
         _folders.Add(folder);
         Configuration.CovePaths.Add(new CovePath { Path = folder });
         Whisparr.Mount(instancePath, folder);
