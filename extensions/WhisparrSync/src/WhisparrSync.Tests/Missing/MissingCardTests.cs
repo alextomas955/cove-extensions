@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -125,6 +126,23 @@ public sealed class MissingCardTests
         Assert.Equal((MissingRefusalKind.None, "ThePornDB"), (page.Refusal, page.ProviderName));
         Assert.Equal([Picture + "whisparr", Picture + "b", null], page.Cards.Select(card => card.CoverUrl));
         Assert.Equal(["/scenes/b", "/scenes/c"], PicturesAskedFor(host).Order());
+    }
+
+    // The user corrects the key in Cove and turns back to the page.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task APictureThatWasNotReadIsAskedForAgain(HttpStatusCode failure)
+    {
+        await using var host = await StartAsync(fromThePornDb: true);
+        Hold(host, "a");
+        host.Whisparr.ThePornDbScenes["a"] = new JsonObject { ["poster"] = Picture + "a" };
+        host.Whisparr.Answering = sent => sent.Route == "/scenes/a" ? WhisparrDouble.Json(failure, "{}") : null;
+        Assert.Null(Assert.Single((await host.MissingPageAsync()).Cards).CoverUrl);
+
+        host.Whisparr.Answering = null;
+
+        Assert.Equal(Picture + "a", Assert.Single((await host.MissingPageAsync()).Cards).CoverUrl);
     }
 
     // ThePornDB takes few requests at once, and each picture is one. The count beside the cards takes two.

@@ -100,6 +100,7 @@ internal interface IProviderCatalogue
 /// </summary>
 internal interface IReadsSceneCover
 {
+    /// <summary>Empty for a scene with no picture, and null where that was not read.</summary>
     Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct);
 }
 

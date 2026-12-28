@@ -121,7 +121,7 @@ internal sealed class MissingPagePlanner(
     // cover pictures leaves the list as composed.
     private static async Task FillCoversAsync(
         List<MissingCard> cards,
-        ConcurrentDictionary<string, string?> held,
+        ConcurrentDictionary<string, string> held,
         IProviderCatalogue catalogue,
         CancellationToken ct)
     {
@@ -142,12 +142,17 @@ internal sealed class MissingPagePlanner(
         await Task.WhenAll(bare.Select(at => cards[at].ProviderSceneId)
                 .Where(scene => !held.ContainsKey(scene))
                 .Select(async scene =>
-                    held[scene] = await reading.ReadSceneCoverAsync(scene, ct).ConfigureAwait(false)))
+                {
+                    if (await reading.ReadSceneCoverAsync(scene, ct).ConfigureAwait(false) is { } cover)
+                    {
+                        held[scene] = cover;
+                    }
+                }))
             .ConfigureAwait(false);
 
         foreach (var at in bare)
         {
-            if (held[cards[at].ProviderSceneId] is { Length: > 0 } cover)
+            if (held.GetValueOrDefault(cards[at].ProviderSceneId) is { Length: > 0 } cover)
             {
                 cards[at] = cards[at] with { CoverUrl = cover };
             }

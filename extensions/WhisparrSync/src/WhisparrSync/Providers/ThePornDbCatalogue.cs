@@ -93,7 +93,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     // `background` is the widescreen picture, served by the provider. `image` has the same shape
     // but is on the studio's site, which refuses some requests. `poster` is tall, so a card crops
-    // most of it, and it comes last. Null is a scene with no picture and a read that failed alike.
+    // most of it, and it comes last.
     public async Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
     {
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
@@ -101,12 +101,15 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return null;
         }
 
-        var entity = await EntityAsync(resolved, ScenesRoute, providerSceneId, ct)
-            .ConfigureAwait(false);
+        var answered = await OneAsync(resolved, ScenesRoute, providerSceneId, ct).ConfigureAwait(false);
+        if (answered.Outcome is ProviderOutcome.Refused)
+        {
+            return string.Empty;
+        }
 
-        return entity is null
-            ? null
-            : Sized(entity.Value, "background") ?? ProviderLookup.Text(entity.Value, "poster");
+        return EntityIn(answered) is { } scene
+            ? Sized(scene, "background") ?? ProviderLookup.Text(scene, "poster") ?? string.Empty
+            : null;
     }
 
     // The sized variants of one picture, narrowest first past the card's own width. The address is
@@ -167,9 +170,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
 
         var id = providerSceneIds.Single();
-        var answered = await AskAsync(
-                resolved, $"{ScenesRoute}/{Uri.EscapeDataString(id)}", string.Empty, ct)
-            .ConfigureAwait(false);
+        var answered = await OneAsync(resolved, ScenesRoute, id, ct).ConfigureAwait(false);
         if (answered.Outcome is ProviderOutcome.Refused)
         {
             return [];
@@ -243,25 +244,21 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         string property,
         CancellationToken ct)
     {
-        var entity = await EntityAsync(resolved, collection, storedId, ct)
-            .ConfigureAwait(false);
-
-        return entity is null ? null : Identifier(entity.Value, property);
+        var answered = await OneAsync(resolved, collection, storedId, ct).ConfigureAwait(false);
+        return EntityIn(answered) is { } entity ? Identifier(entity, property) : null;
     }
 
-    private async Task<JsonElement?> EntityAsync(
+    // Refused where the provider does not have it.
+    private Task<ProviderSend> OneAsync(
         ResolvedProvider resolved, string collection, string storedId, CancellationToken ct)
-    {
-        var answered = await AskAsync(
-                resolved, $"{collection}/{Uri.EscapeDataString(storedId)}", string.Empty, ct)
-            .ConfigureAwait(false);
+        => AskAsync(resolved, $"{collection}/{Uri.EscapeDataString(storedId)}", string.Empty, ct);
 
-        return answered.Body is { } body
+    private static JsonElement? EntityIn(ProviderSend answered)
+        => answered.Body is { } body
             && body.TryGetProperty("data", out var entity)
             && entity.ValueKind == JsonValueKind.Object
                 ? entity
                 : null;
-    }
 
     private async Task<ProviderIdentityLookup> SearchExactAsync(
         ResolvedProvider resolved, WhisparrEntityKind kind, string term, CancellationToken ct)
