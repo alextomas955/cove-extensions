@@ -21,9 +21,11 @@ internal sealed record MonitorResolution(
 
 /// <summary>
 /// Reads and changes whether Whisparr monitors one studio or performer. A click and a selection
-/// both come through here, so the two cannot behave differently.
+/// both come through here, so the two cannot behave differently. <see cref="PerformerNewReleases"/>
+/// monitors a performer for new releases.
 /// </summary>
-internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntityReader entities)
+internal sealed class EntityMonitoring(
+    EntityIdentityPort identities, HeldEntityReader entities, NewReleasesPerformerPort newReleases)
 {
     internal async Task<EntityMonitoringView> ReadAsync(
         WhisparrEntityKind kind,
@@ -39,8 +41,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
             return EntityMonitoringView.Unidentified(kind, identity.Refusal.Kind, target.Source);
         }
 
-        var read = target.Counted(
-            await target.Instance.ReadEntityAsync(kind, foreignId, ct).ConfigureAwait(false));
+        var read = await entities.ReadOnInstanceAsync(kind, foreignId, target, ct).ConfigureAwait(false);
 
         // Not held is not a refusal: the entity is simply not monitored yet.
         if (read.NotFound)
@@ -53,6 +54,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
             {
                 WhisparrUrl = WhisparrWebPage.Entity(target.PageAddress, kind, foreignId),
                 ReadsCatalogue = held.ReadsCatalogue,
+                QualityProfileId = held.QualityProfileId,
             }
             : EntityMonitoringView.Refused(kind, Refusal.OfRead(read));
     }
@@ -74,8 +76,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
             return EntityMonitoringView.Unidentified(kind, identity.Refusal.Kind, target.Source);
         }
 
-        var read = target.Counted(
-            await target.Instance.ReadEntityAsync(kind, foreignId, ct).ConfigureAwait(false));
+        var read = await entities.ReadOnInstanceAsync(kind, foreignId, target, ct).ConfigureAwait(false);
         if (read.Value is { } held)
         {
             return await MonitorHeldEntityAsync(kind, foreignId, held, scope, target, ct)
@@ -110,7 +111,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
     // then wants what arrives. It leaves an unset field alone, so the profile, root folder and tags
     // stay. Whisparr reads a catalogue by itself only on an add and on its daily refresh, so this
     // asks for one.
-    private static async Task<MonitorResolution> MonitorHeldEntityAsync(
+    private async Task<MonitorResolution> MonitorHeldEntityAsync(
         WhisparrEntityKind kind,
         string foreignId,
         EntityOnInstance held,
@@ -124,7 +125,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         }
 
         var wasMonitored = held.Monitored;
-        var changesScope = ExpressesAScope(kind) && held.Scope != scope;
+        var changesScope = held.Scope != scope;
 
         if (wasMonitored && !changesScope)
         {
@@ -134,20 +135,27 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
                     present: true,
                     monitored: true,
                     held.Scope),
-                CoversTheBackCatalogue(kind, scope),
+                scope is MonitorScope.AllScenes,
                 AlreadyInThatState: true);
         }
 
         var sent = target.Counted(
-            await ((wasMonitored, changesScope) switch
+            await ((kind, wasMonitored, changesScope) switch
             {
-                (true, _) => target.Instance.SetStudioScopeAsync(entityId, scope, ct),
-                (_, true) => target.Instance.MonitorStudioAtAsync(entityId, scope, ct),
+                (WhisparrEntityKind.Studio, true, _)
+                    => target.Instance.SetStudioScopeAsync(entityId, scope, ct),
+                (WhisparrEntityKind.Studio, _, true)
+                    => target.Instance.MonitorStudioAtAsync(entityId, scope, ct),
                 _ => target.Instance.SetEntityMonitoredAsync(kind, entityId, monitored: true, ct),
             }).ConfigureAwait(false));
         if (!sent.Taken)
         {
             return EntityMonitoringView.Refused(kind, Refusal.OfWrite(sent));
+        }
+
+        if (kind is WhisparrEntityKind.Performer)
+        {
+            await newReleases.ForgetAsync(foreignId, ct).ConfigureAwait(false);
         }
 
         var view = await ReadBackMonitoredAsync(kind, foreignId, scope, target, ct)
@@ -165,7 +173,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
                 await target.Instance.RefreshCatalogueAsync(kind, entityId, ct).ConfigureAwait(false));
         }
 
-        return new MonitorResolution(view, CoversTheBackCatalogue(kind, scope));
+        return new MonitorResolution(view, scope is MonitorScope.AllScenes);
     }
 
     // Whisparr queues this read itself when it adds an entity, except for a studio while its
@@ -185,29 +193,24 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         }
     }
 
-    // A performer has no scope, so monitoring one always covers its back catalogue.
-    private static bool CoversTheBackCatalogue(WhisparrEntityKind kind, MonitorScope scope)
-        => !ExpressesAScope(kind) || scope == MonitorScope.AllScenes;
-
     // Only a later read shows that a write took effect: Whisparr answers an add it did not
     // understand with a created status and an echo without the monitored field.
     //
     // A failed read answers InstanceDidNotReportTheChange, because the other kinds say nothing
-    // happened and a write was already accepted here. So does a studio read back at another scope.
+    // happened and a write was already accepted here. So does an entity read back at another scope.
     // An answer past the read bound keeps its own kind, which claims nothing about the change.
-    private static async Task<EntityMonitoringView> ReadBackMonitoredAsync(
+    internal async Task<EntityMonitoringView> ReadBackMonitoredAsync(
         WhisparrEntityKind kind,
         string foreignId,
         MonitorScope scope,
         WhisparrTarget target,
         CancellationToken ct)
     {
-        var read = target.Counted(
-            await target.Instance.ReadEntityAsync(kind, foreignId, ct).ConfigureAwait(false));
+        var read = await entities.ReadOnInstanceAsync(kind, foreignId, target, ct).ConfigureAwait(false);
 
-        if (read.Value is { Monitored: true } held && (held.Scope is null || held.Scope == scope))
+        if (read.Value?.ScopeInForce == scope)
         {
-            return EntityMonitoringView.State(kind, present: true, monitored: true, held.Scope);
+            return EntityMonitoringView.State(kind, present: true, monitored: true, scope);
         }
 
         return EntityMonitoringView.Refused(
@@ -217,9 +220,10 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
                 : RefusalKind.InstanceDidNotReportTheChange);
     }
 
-    // Only the studio resource has the field that carries a narrower scope.
-    internal static bool ExpressesAScope(WhisparrEntityKind kind)
-        => kind == WhisparrEntityKind.Studio;
+    // Whisparr has to list a performer's older scenes before it is set to want new ones, which takes
+    // too long for a request.
+    internal static bool ListsOlderScenesFirst(WhisparrEntityKind kind, MonitorScope scope)
+        => kind is WhisparrEntityKind.Performer && scope is MonitorScope.FutureScenes;
 
     internal async Task<MonitorResolution> UnmonitorAsync(
         WhisparrEntityKind kind,
@@ -231,22 +235,28 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         var view = await ChangeHeldAsync(kind, coveId, target, Unmonitoring, ct).ConfigureAwait(false);
         return new MonitorResolution(view, ListedScenesUnmarked: false, alreadyUnmonitored);
 
-        async Task<EntityMonitoringView> Unmonitoring(
-            int entityId, bool monitored, CancellationToken changeCt)
+        async Task<EntityMonitoringView> Unmonitoring(HeldEntity held, CancellationToken changeCt)
         {
-            if (!monitored)
+            if (!held.State.Monitored)
             {
                 alreadyUnmonitored = true;
                 return EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
             }
 
             var flipped = target.Counted(
-                await target.Instance.SetEntityMonitoredAsync(kind, entityId, monitored: false, changeCt)
+                await target.Instance.SetEntityMonitoredAsync(kind, held.EntityId, monitored: false, changeCt)
                     .ConfigureAwait(false));
+            if (!flipped.Taken)
+            {
+                return EntityMonitoringView.Refused(kind, Refusal.OfWrite(flipped));
+            }
 
-            return flipped.Taken
-                ? EntityMonitoringView.State(kind, present: true, monitored: false, scope: null)
-                : EntityMonitoringView.Refused(kind, Refusal.OfWrite(flipped));
+            if (kind is WhisparrEntityKind.Performer)
+            {
+                await newReleases.ForgetAsync(held.ForeignId, changeCt).ConfigureAwait(false);
+            }
+
+            return EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
         }
     }
 
@@ -256,7 +266,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         WhisparrEntityKind kind,
         int coveId,
         WhisparrTarget target,
-        Func<int, bool, CancellationToken, Task<EntityMonitoringView>> change,
+        Func<HeldEntity, CancellationToken, Task<EntityMonitoringView>> change,
         CancellationToken ct)
     {
         var reading = await entities.ReadAsync(kind, coveId, target, ct)
@@ -264,9 +274,7 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
 
         return reading switch
         {
-            { Value: { } entity } => await change(
-                    entity.EntityId, entity.State.Monitored, ct)
-                .ConfigureAwait(false),
+            { Value: { } entity } => await change(entity, ct).ConfigureAwait(false),
             { Refusal.Kind: RefusalKind.InstanceHoldsNoSuchEntity }
                 => EntityMonitoringView.State(kind, present: false, monitored: false, scope: null),
             _ => NotHeldBecause(kind, reading.Refusal, target),

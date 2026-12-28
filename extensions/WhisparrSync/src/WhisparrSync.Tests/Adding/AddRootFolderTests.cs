@@ -88,7 +88,7 @@ public sealed class AddRootFolderTests
 
         await host.AddFileAsync(one + "/other/4.mp4", other);
         await host.HoldSetupAsync();
-        await host.PressEntityAsync("monitor", kind: kind);
+        await host.PressEntityAsync("monitor", new { scope = "allScenes" }, kind);
 
         Assert.Equal([expected], RootFoldersNamed(host));
     }

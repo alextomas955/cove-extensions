@@ -94,7 +94,7 @@ public sealed class WhisparrInstanceRequestTests
         """{"studioIds":[ID],"name":"RefreshStudios"}""")]
     [InlineData(
         "performer",
-        """{"performerIds":[ID],"monitored":true,"whisparrMonitorNewItems":false}""",
+        """{"performerIds":[ID],"monitored":true,"whisparrMonitorNewItems":false,"searchOnAdd":false,"afterDate":""}""",
         """{"performerIds":[ID],"name":"RefreshPerformers"}""")]
     public async Task TrackingAHeldEntityNamesItOnceForTheEditAndOnceForTheRefresh(
         string kind, string edit, string refresh)

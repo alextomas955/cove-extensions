@@ -28,6 +28,11 @@ internal static class SceneEndpoints
         MapAction(
             endpoints, "remove-exclusion", "WhisparrSyncRemoveSceneExclusion", SceneBatchVerb.RemoveExclusion);
         MapAction(endpoints, "search", "WhisparrSyncSearchScene", SceneBatchVerb.Search);
+
+        endpoints.MapPost("/scene/{coveId}/quality-profile", ChangeQualityProfileAsync)
+            .WithName("WhisparrSyncSetSceneQualityProfile")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequiresSetup();
     }
 
     private static void MapAction(
@@ -106,6 +111,24 @@ internal static class SceneEndpoints
         var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await actions.ActAsync(verb, coveId, connected, selection: null, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<Results<Ok<QualityProfileChangeResult>, BadRequest>> ChangeQualityProfileAsync(
+        int coveId,
+        QualityProfileChangeRequest request,
+        WhisparrTargets targets,
+        SceneActions actions,
+        CancellationToken ct)
+    {
+        if (coveId < 1 || request.QualityProfileId < 1)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
+        return TypedResults.Ok(new QualityProfileChangeResult(await actions
+            .ChangeQualityProfileAsync(coveId, request.QualityProfileId, connected, ct)
+            .ConfigureAwait(false)));
     }
 
     private static SceneDetailView NothingWasSent(RefusalKind refusal)

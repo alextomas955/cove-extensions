@@ -45,8 +45,7 @@ internal sealed class MissingTrackEndpoints(
     {
         var (_, coveId) = route;
 
-        if (!RouteInput.TryReadEntity(route, out var entityKind)
-            || (request.Mode is MissingEntryMode.MonitorNewReleases && !EntityMonitoring.ExpressesAScope(entityKind)))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -61,12 +60,22 @@ internal sealed class MissingTrackEndpoints(
             return TypedResults.Ok(TrackAnswer(target.SourceRefusal));
         }
 
+        // A performer that is to want new releases is tracked first, which is the first step of the
+        // job that does the rest.
+        MonitorScope? scope = request.Mode is MissingEntryMode.TrackOnly ? null : ScopeOf(request.Mode);
+        var listsFirst = scope is { } asked && EntityMonitoring.ListsOlderScenesFirst(entityKind, asked);
         return TypedResults.Ok(
-            request.Mode is MissingEntryMode.TrackOnly
-                ? await TrackEntityAsync(entityKind, coveId, target, source, ct)
-                    .ConfigureAwait(false)
-                : await MonitorEntityForItsCatalogueAsync(
-                    entityKind, coveId, ScopeOf(request.Mode), target, ct)
+            scope is null || listsFirst
+                ? await TrackEntityAsync(
+                    entityKind,
+                    coveId,
+                    target,
+                    source,
+                    () => listsFirst
+                        ? MonitorNewReleasesJob.EnqueueAsync(jobs, coveId, ct)
+                        : LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct),
+                    ct).ConfigureAwait(false)
+                : await MonitorEntityForItsCatalogueAsync(entityKind, coveId, scope.Value, target, ct)
                     .ConfigureAwait(false));
     }
 
@@ -133,7 +142,7 @@ internal sealed class MissingTrackEndpoints(
     }
 
     // Adds the entity so Whisparr tracks its catalogue and wants none of it. An entity Whisparr
-    // already holds is turned into a tracked one. The files in the library are then linked, so
+    // already holds is turned into a tracked one. The job then links the files in the library, so
     // Whisparr does not list the scenes the user has as missing.
     private async Task<MissingTrackResult>
         TrackEntityAsync(
@@ -141,6 +150,7 @@ internal sealed class MissingTrackEndpoints(
             int coveId,
             WhisparrTarget target,
             MetadataSource source,
+            Func<Task<string>> enqueueNext,
             CancellationToken ct)
     {
         var identity = await identities
@@ -159,8 +169,7 @@ internal sealed class MissingTrackEndpoints(
             cache.Forget();
             if (refusal is RefusalKind.None)
             {
-                await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
-                    .ConfigureAwait(false);
+                await enqueueNext().ConfigureAwait(false);
             }
 
             return TrackAnswer(refusal);
@@ -191,8 +200,7 @@ internal sealed class MissingTrackEndpoints(
 
         // What is held predates the entity, and would answer that Whisparr still has nothing.
         cache.Forget();
-        await LinkEntityFilesJob.EnqueueAsync(jobs, entityKind, coveId, markListed: false, ct)
-            .ConfigureAwait(false);
+        await enqueueNext().ConfigureAwait(false);
         return TrackAnswer(RefusalKind.None);
     }
 

@@ -85,6 +85,8 @@ internal sealed partial class WhisparrDouble
                 return AddScene(sent.Json!.AsObject());
             case "POST movie/list":
                 return Ok(ListOf(Scenes.Where(scene => Names(sent, scene))));
+            case "PUT movie/editor":
+                return EditEntities(sent.Json!.AsObject(), Scenes, "movieIds");
             case "GET moviefile":
                 return Ok(ListOf(SceneFiles.Where(file => Spelled(Number(file, "movieId")) == sent.Query("movieId"))));
         }

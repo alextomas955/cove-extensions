@@ -37,7 +37,7 @@ public sealed class SceneDetailRouteTests
             new SceneDetailView(
                 RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", "Any", cutoffName,
                 ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false,
-                WhisparrUrl: PageInWhisparr),
+                QualityProfileId: 1, WhisparrUrl: PageInWhisparr),
             await ReadAsync(host));
     }
 
@@ -122,7 +122,7 @@ public sealed class SceneDetailRouteTests
             new SceneDetailView(
                 RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", null, null,
                 ProfileReadDidNotComplete: true, Source: null, CoveFileNotInWhisparr: false,
-                WhisparrUrl: PageInWhisparr),
+                QualityProfileId: 1, WhisparrUrl: PageInWhisparr),
             await ReadAsync(host));
     }
 

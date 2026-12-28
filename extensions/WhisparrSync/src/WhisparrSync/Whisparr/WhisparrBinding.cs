@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace WhisparrSync.Whisparr;
@@ -79,6 +80,16 @@ internal sealed record WhisparrBinding
     /// path counts. The key does not: a changed key at the same address is the same Whisparr.
     /// </summary>
     internal string Instance => BaseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/');
+
+    /// <summary>
+    /// Names one entry of this Whisparr: a digest of the key, then the entry's id. An entry made
+    /// again after a delete has another id, and a new Whisparr has another key, so neither matches
+    /// a stored name. Whisparr's API leaves the entry's added date empty.
+    /// </summary>
+    internal string EntryName(int? entryId)
+        => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ApiKey)))}:{entryId}");
 
     public override string ToString()
         => new StringBuilder(nameof(WhisparrBinding))

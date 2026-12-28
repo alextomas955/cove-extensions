@@ -17,31 +17,27 @@ namespace WhisparrSync.Whisparr;
 /// an entity that has it. Null where it was not stated.
 /// </para>
 /// <para>
-/// <c>Scope</c> is null where it is unknown, and always for a performer, because this extension
-/// sets no date gate on one.
+/// <c>Scope</c> is null where it is unknown. For a performer it is what Whisparr's fields say, and
+/// they are the same for new releases and for all scenes, so a caller also reads what Cove
+/// remembers.
 /// </para>
 /// </remarks>
-internal sealed record EntityOnInstance(int? EntityId, bool Monitored, bool? ReadsCatalogue, MonitorScope? Scope)
+internal sealed record EntityOnInstance(
+    int? EntityId, bool Monitored, bool? ReadsCatalogue, MonitorScope? Scope, int? QualityProfileId)
 {
     internal MonitorScope? ScopeInForce => Monitored ? Scope : null;
 
-    internal static EntityOnInstance In(WhisparrEntityKind kind, string body)
+    internal static EntityOnInstance In(string body)
         => ObjectIn(body) is { } entity
             ? new EntityOnInstance(
                 PositiveId(entity),
                 WhisparrPayloadReader.Monitored(entity) == true,
                 Flag(entity, "monitored"),
-                ScopeIn(kind, entity))
-            : new EntityOnInstance(null, false, null, null);
+                ScopeIn(entity),
+                PositiveId(entity, "qualityProfileId"))
+            : new EntityOnInstance(null, false, null, null, null);
 
-    // Only the presence of the gate is read, never its date. No gate is the wider scope.
-    private static MonitorScope? ScopeIn(WhisparrEntityKind kind, JsonObject entity)
-    {
-        if (kind != WhisparrEntityKind.Studio)
-        {
-            return null;
-        }
-
-        return entity["afterDate"] is null ? MonitorScope.AllScenes : MonitorScope.FutureScenes;
-    }
+    // Only the presence of the date gate is read, never its date. No gate is the wider scope.
+    private static MonitorScope ScopeIn(JsonObject entity)
+        => entity["afterDate"] is null ? MonitorScope.AllScenes : MonitorScope.FutureScenes;
 }

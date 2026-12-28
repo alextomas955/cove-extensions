@@ -17,7 +17,7 @@ public sealed class QualityProfileRouteTests
             ? WhisparrDouble.Json(
                 HttpStatusCode.OK,
                 """
-                [{"id":4,"name":"Any","upgradeAllowed":true,"items":[{"quality":{"id":1}}]},
+                [{"id":4,"name":"Any","upgradeAllowed":true,"cutoff":1,"items":[{"quality":{"id":1,"name":"SDTV"}}]},
                  {"id":1,"name":"HD-1080p"},{"id":0,"name":"None"}]
                 """)
             : null;
@@ -26,7 +26,7 @@ public sealed class QualityProfileRouteTests
             host.Route("adding/quality-profiles"), TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            """{"address":"http://whisparr:6969","qualityProfiles":[{"id":4,"name":"Any"},{"id":1,"name":"HD-1080p"}],"defaultQualityProfileId":4}""",
+            """{"address":"http://whisparr:6969","qualityProfiles":[{"id":4,"name":"Any","cutoffName":"SDTV"},{"id":1,"name":"HD-1080p","cutoffName":null}],"defaultQualityProfileId":4}""",
             offered);
     }
 

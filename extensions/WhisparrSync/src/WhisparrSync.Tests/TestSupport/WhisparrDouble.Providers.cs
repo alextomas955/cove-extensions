@@ -25,6 +25,12 @@ internal sealed partial class WhisparrDouble
     /// <summary>How many scenes each provider counts for whatever studio or performer it is asked for.</summary>
     public int ProviderSceneCount { get; set; }
 
+    /// <summary>
+    /// Scenes the providers list and Whisparr's own metadata does not name yet. They list each scene
+    /// Whisparr knows too.
+    /// </summary>
+    public List<KnownScene> OnlyProvidersList { get; } = [];
+
     /// <summary>The scenes ThePornDB answers one by one, by identifier. It knows no other.</summary>
     public Dictionary<string, JsonObject> ThePornDbScenes { get; } = new(StringComparer.Ordinal);
 
@@ -41,6 +47,18 @@ internal sealed partial class WhisparrDouble
 
         var query = Text(sent.Json!.AsObject(), "query")!;
         var variables = sent.Json!["variables"]!;
+        if (query.Contains("scenes { id }", StringComparison.Ordinal))
+        {
+            var input = variables["input"]!.AsObject();
+            var listed = ProviderScenes(input["performers"]!["value"]![0]!.GetValue<string>());
+            var size = Number(input, "per_page");
+            return Data("queryScenes", new JsonObject
+            {
+                ["count"] = listed.Count,
+                ["scenes"] = ListOf(listed.Skip((Number(input, "page") - 1) * size).Take(size)),
+            });
+        }
+
         if (query.Contains("queryScenes(", StringComparison.Ordinal))
         {
             return Data("queryScenes", new JsonObject { ["count"] = ProviderSceneCount });
@@ -95,10 +113,26 @@ internal sealed partial class WhisparrDouble
             ? Json(HttpStatusCode.NotFound, "{}")
             : Ok(new JsonObject { ["data"] = row.DeepClone() });
 
+    private List<JsonObject> ProviderScenes(string performerId)
+        => [.. _known.Values.Concat(OnlyProvidersList)
+            .Where(scene => scene.PerformerIds.Contains(performerId))
+            .Select(scene => new JsonObject { ["id"] = scene.ForeignId })];
+
     private HttpResponseMessage ThePornDbCount(SentRequest sent)
     {
         var page = Fixture("theporndb-2026-09-scenes-page.json")["response"]!.AsObject();
         var size = int.Parse(sent.Query("per_page")!, CultureInfo.InvariantCulture);
+        if (size > 1)
+        {
+            var performer = ThePornDbRows(WhisparrEntityKind.Performer)
+                .Single(row => Spelled(Number(row, "_id")) == sent.Query("performer_id"));
+            var listed = ProviderScenes(Text(performer, "id")!);
+            var asked = int.Parse(sent.Query("page")!, CultureInfo.InvariantCulture);
+            page["data"] = ListOf(listed.Skip((asked - 1) * size).Take(size));
+            page["meta"]!["last_page"] = Math.Max(1, (listed.Count + size - 1) / size);
+            return Ok(page);
+        }
+
         page["data"] = ListOf(page["data"]!.AsArray().OfType<JsonObject>().Take(Math.Min(size, ProviderSceneCount)));
         page["meta"]!["per_page"] = size;
         page["meta"]!["total"] = ProviderSceneCount;

@@ -31,7 +31,7 @@ internal sealed class MonitoringBulkJob(
     {
         var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
-        var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
+        var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress, progress), progress, ct)
             .ConfigureAwait(false);
         if (run.Ending is RunEnding.Reached)
         {
@@ -59,13 +59,7 @@ internal sealed class MonitoringBulkJob(
             return SummaryCounts.CancelledBehindASearch;
         }
 
-        var line = CountsLineOf(
-            run,
-            batch.Kind,
-            batch.Verb,
-            acting.AlreadyInThatState,
-            acting.RefusedByWhisparr,
-            linking.NotLinkedBecause is null ? linking.Summary : null);
+        var line = CountsLineOf(run, batch.Kind, batch.Verb);
         if (linking.NotLinkedBecause is { } refused)
         {
             line += " " + LinkAiming.NothingLinkedSentence(linking.MarksListed) + " " + refused;
@@ -91,15 +85,12 @@ internal sealed class MonitoringBulkJob(
     // The linking is reported apart from the monitor counts, because a monitor that worked while
     // linking was passed over is not a refused one. Linking runs after every monitor, so a stop
     // while linking is stated on the linking line.
-    private static string CountsLineOf(
-        SelectionCounts run,
-        WhisparrEntityKind kind,
-        MonitorBulkVerb verb,
-        int alreadyInThatState,
-        int refused,
-        LinkRun? linking = null)
+    private string CountsLineOf(SelectionCounts run, WhisparrEntityKind kind, MonitorBulkVerb verb)
     {
-        var changed = run.Succeeded - alreadyInThatState;
+        var refused = acting.RefusedByWhisparr;
+        var notListed = acting.ScenesNotAllListed;
+        var notRead = acting.SourceScenesNotRead;
+        var changed = run.Succeeded - acting.AlreadyInThatState;
 
         var noun = kind == WhisparrEntityKind.Studio
             ? new CountedNoun("studio", "studios")
@@ -125,14 +116,23 @@ internal sealed class MonitoringBulkJob(
                 noun,
                 changed,
                 run.Ending,
-                (alreadyInThatState, "already " + done),
+                (acting.AlreadyInThatState, "already " + done),
                 (run.Skipped, "skipped"),
                 (refused, SummaryCounts.RefusedByWhisparr),
-                (run.Failed - refused, SummaryCounts.NotConfirmed));
+                (notListed, $"not monitored (Whisparr did not list all {Their(notListed)} scenes)"),
+                (notRead, $"not monitored (Cove could not read {Their(notRead)} scenes from the metadata source)"),
+                (run.Failed - refused - notListed - notRead, SummaryCounts.NotConfirmed));
+
+        if (notListed > 0)
+        {
+            line += notListed == 1 ? " Try that one again later." : " Try those again later.";
+        }
 
         return line
-            + (linking is { } linked
+            + (linking is { NotLinkedBecause: null, Summary: { } linked }
                 ? " " + LinkSummary.Of(linked)
                 : string.Empty);
+
+        static string Their(int count) => count == 1 ? "its" : "their";
     }
 }

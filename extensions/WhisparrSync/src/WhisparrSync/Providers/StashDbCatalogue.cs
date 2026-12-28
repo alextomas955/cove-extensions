@@ -52,6 +52,14 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         }
         """;
 
+    private const int ScenePageSize = 100;
+
+    private const string SceneIdsQuery = """
+        query EntitySceneIds($input: SceneQueryInput!) {
+          queryScenes(input: $input) { count scenes { id } }
+        }
+        """;
+
     private const string StudioByNameQuery = """
         query FindStudioByName($name: String!) {
           findStudio(name: $name) { id name }
@@ -79,10 +87,23 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
+        var answered = await AskAsync(CountQuery, Scope(request, page: 1, pageSize: 1), ct).ConfigureAwait(false);
         return answered.Body is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
             : null;
+    }
+
+    public async Task<ProviderScenePage?> ReadScenePageAsync(
+        ProviderCatalogueRequest request, int page, CancellationToken ct)
+    {
+        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ScenePageSize), ct)
+            .ConfigureAwait(false);
+        return answered.Body is { } data
+            && data.TryGetProperty("queryScenes", out var result)
+            && ProviderLookup.Number(result, "count") is { } count
+            && ProviderLookup.Ids(result, "scenes") is { } sceneIds
+                ? new ProviderScenePage(sceneIds, More: page * ScenePageSize < count)
+                : null;
     }
 
     // StashDB finds a studio by its exact name. A performer's search result is filtered here, and
@@ -96,15 +117,14 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
 
-    // A studio counts its own scenes, not those of its child studios. One row is asked for, because
-    // only the count beside the rows is read.
-    private static JsonObject Scope(ProviderCatalogueRequest request)
+    // A studio counts its own scenes, not those of its child studios.
+    private static JsonObject Scope(ProviderCatalogueRequest request, int page, int pageSize)
         => new()
         {
             ["input"] = new JsonObject
             {
-                ["page"] = 1,
-                ["per_page"] = 1,
+                ["page"] = page,
+                ["per_page"] = pageSize,
                 ["sort"] = SortByDate,
                 ["direction"] = DescendingFirst,
                 [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),

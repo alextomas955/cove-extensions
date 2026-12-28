@@ -63,7 +63,8 @@ public sealed record MonitorBulkRequest(
 /// <c>Source</c> comes only with a refusal about the entity's own links. <c>WhisparrUrl</c> comes
 /// only with a read. <c>JobId</c> is the run a monitor or a wider scope started, and null where
 /// none started. No count is given: an entity just added reports a catalogue of zero until Whisparr
-/// refreshes it.
+/// refreshes it. <c>QualityProfileId</c> comes only with a read, and Whisparr gives the profile to
+/// each scene it adds for the entity.
 /// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
@@ -76,7 +77,8 @@ public sealed record EntityMonitoringView(
     MetadataSource? Source,
     [property: JsonRequired] string? WhisparrUrl = null,
     [property: JsonRequired] bool? ReadsCatalogue = null,
-    [property: JsonRequired] string? JobId = null)
+    [property: JsonRequired] string? JobId = null,
+    [property: JsonRequired] int? QualityProfileId = null)
 {
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
         => new(kind, null, false, refusal, null, null);

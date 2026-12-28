@@ -18,12 +18,12 @@ internal sealed partial class WhisparrInstance
                 (WhisparrApi.PerformerApi api) => api.GetPerformerByIdAsync(Named(foreignId), ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false);
-        return answered.Read(body => EntityOnInstance.In(kind, body));
+        return answered.Read(EntityOnInstance.In);
     }
 
     /// <summary>
-    /// Monitors at <paramref name="scope"/>, which applies to a studio only: this extension sets no
-    /// date gate on a performer.
+    /// Monitors at <paramref name="scope"/>, which applies to a studio only. A performer is added
+    /// for all scenes: this extension sets no date gate on one.
     /// </summary>
     public async Task<WhisparrAnswer<int?>> AddMonitoredEntityAsync(
         WhisparrEntityKind kind,
@@ -43,8 +43,9 @@ internal sealed partial class WhisparrInstance
         }).ConfigureAwait(false)).Read(EntityIdIn);
 
     /// <summary>
-    /// Setting it true also makes Whisparr want new scenes and turns search-on-add off. Setting it
-    /// false changes nothing already wanted. Every other field stays.
+    /// Setting it true also makes Whisparr want new scenes and turns search-on-add off, and takes
+    /// the date gate off a performer. Setting it false changes nothing already wanted. Every other
+    /// field stays.
     /// </summary>
     public async Task<WhisparrAnswer> SetEntityMonitoredAsync(
         WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct)
@@ -75,6 +76,34 @@ internal sealed partial class WhisparrInstance
                 sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct),
             ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Whisparr gives the profile to each scene it adds for the entity from then on. The scenes it
+    /// has keep theirs, and it searches for nothing.
+    /// </summary>
+    public async Task<WhisparrAnswer> SetEntityQualityProfileAsync(
+        WhisparrEntityKind kind, int entityId, int qualityProfileId, CancellationToken ct)
+        => await (kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
+                (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
+                    WhisparrBodyProjector.SetStudioQualityProfile(entityId, qualityProfileId), ct), ct),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
+                (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
+                    WhisparrBodyProjector.SetPerformerQualityProfile(entityId, qualityProfileId), ct), ct),
+            _ => throw NoRouteFor(kind),
+        }).ConfigureAwait(false);
+
+    /// <summary>
+    /// <paramref name="sceneId"/> is Whisparr's own identifier. Whisparr judges the next release it
+    /// finds by the profile, and searches for nothing.
+    /// </summary>
+    public async Task<WhisparrAnswer> SetSceneQualityProfileAsync(
+        int sceneId, int qualityProfileId, CancellationToken ct)
+        => await GeneratedSendAsync(
+            (WhisparrApi.MovieEditorApi api) => api.PutMovieEditorAsync(
+                WhisparrBodyProjector.SetSceneQualityProfile(sceneId, qualityProfileId), ct), ct)
+            .ConfigureAwait(false);
 
     /// <summary>
     /// One write, never <see cref="SetStudioScopeAsync"/> followed by <see

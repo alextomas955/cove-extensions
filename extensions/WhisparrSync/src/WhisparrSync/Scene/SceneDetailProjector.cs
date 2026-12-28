@@ -42,6 +42,7 @@ internal static class SceneDetailProjector
             Source: null,
             CoveFileNotInWhisparr: coveHoldsAFile
                 && row.State is WhisparrEntityState.Monitored or WhisparrEntityState.Unmonitored
-                && row.HasFile is false);
+                && row.HasFile is false,
+            QualityProfileId: row.QualityProfileId);
     }
 }

@@ -44,7 +44,8 @@ public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhispar
 /// <para>
 /// <c>CoveFileNotInWhisparr</c> says that the library holds a file and Whisparr's entry has none.
 /// Whisparr downloads a monitored scene in that state again. <c>Source</c> comes only with a
-/// refusal about the scene's own links.
+/// refusal about the scene's own links. <c>QualityProfileId</c> is Whisparr's own id of the scene's
+/// profile.
 /// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
@@ -57,6 +58,7 @@ public sealed record SceneDetailView(
     bool ProfileReadDidNotComplete,
     MetadataSource? Source,
     bool CoveFileNotInWhisparr,
+    [property: JsonRequired] int? QualityProfileId = null,
     [property: JsonRequired] SceneDownload? Download = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 

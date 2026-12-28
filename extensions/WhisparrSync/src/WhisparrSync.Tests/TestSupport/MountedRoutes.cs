@@ -105,6 +105,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/link-files"),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/scope", FutureScenes),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/quality-profile", new { qualityProfileId = 4 }),
 
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "trackOnly" }),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "monitorNewReleases" }),
@@ -125,6 +126,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "scene/{coveId}/remove-exclusion"),
         new(RouteTier.Configure, "POST", "scene/{coveId}/link-file"),
         new(RouteTier.Configure, "POST", "scene/{coveId}/search", Searches: true),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/quality-profile", new { qualityProfileId = 4 }),
 
         new(RouteTier.Configure, "POST", "scenes/batch", Scenes("add")),
         new(RouteTier.Configure, "POST", "scenes/batch", Scenes("monitor")),

@@ -21,9 +21,9 @@ public sealed class MonitorPathTests
     // wrong table names something Whisparr knows. The body names four more, and none is sent.
     [Theory]
     [InlineData("studio", ExampleLibrary.Studio, MonitorScope.FutureScenes)]
-    [InlineData("performer", ExampleLibrary.Performer, null)]
+    [InlineData("performer", ExampleLibrary.Performer, MonitorScope.AllScenes)]
     public async Task MonitorAddsWhatWhisparrDoesNotHoldAndReadsItBack(
-        string kind, string foreignId, MonitorScope? scope)
+        string kind, string foreignId, MonitorScope scope)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(
             held: false, clock: new MovableClock(new DateTimeOffset(2026, 9, 2, 14, 30, 5, TimeSpan.Zero)));
@@ -35,7 +35,7 @@ public sealed class MonitorPathTests
             "monitor",
             new
             {
-                scope = "futureScenes",
+                scope = scope is MonitorScope.AllScenes ? "allScenes" : "futureScenes",
                 foreignId = "00000000-0000-0000-0000-000000000000",
                 remoteId = ExampleLibrary.OtherScene,
                 studioId = 999,
@@ -207,15 +207,16 @@ public sealed class MonitorPathTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
 
-        var view = await host.PressEntityAsync("monitor", FutureScenes, "performer");
+        var view = await host.PressEntityAsync("monitor", AllScenes, "performer");
 
-        Assert.Equal((RefusalKind.None, true, null), (view.Refusal.Kind, view.Monitored, view.Scope));
+        Assert.Equal(
+            (RefusalKind.None, true, MonitorScope.AllScenes), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
             [ReadPerformer, "PUT performer/editor", ReadPerformer, "POST command"],
             Sent(host));
         var id = host.Whisparr.Performers[0]["id"]!.GetValue<int>();
         Assert.Equal(
-            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false}""",
+            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false,"afterDate":""}""",
             host.Whisparr.Writes[0].Body);
         var refresh = host.Whisparr.Writes[^1].Json!;
         Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
@@ -362,7 +363,7 @@ public sealed class MonitorPathTests
         Assert.Equal(asked == "futureScenes", row["afterDate"] is not null);
     }
 
-    // Only a studio has the date a scope is kept in.
+    // A performer changes its scope with the monitor route.
     [Theory]
     [InlineData("performer", "futureScenes")]
     [InlineData("studio", null)]
