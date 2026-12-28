@@ -3,7 +3,7 @@
  * `disabled`, so it keeps focus and a screen reader reads its reason. It draws its own `<button>`
  * because the shared `Button` takes no `aria-*`, `ref` or class.
  */
-import type { ReactNode, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { BUTTON_CLASS, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import { nameWithReason } from "./copy";
@@ -22,6 +22,7 @@ export function DisabledControl({
   busy = false,
   showReason = false,
   className,
+  style,
   ref,
 }: Readonly<{
   /** Announced first, and drawn unless only the glyph is. */
@@ -45,6 +46,7 @@ export function DisabledControl({
    */
   showReason?: boolean;
   className?: string;
+  style?: CSSProperties;
   ref?: Ref<HTMLButtonElement>;
 }>) {
   const unavailable = reason !== null;
@@ -64,6 +66,7 @@ export function DisabledControl({
         className={[box, variant === "plain" ? null : BUTTON_CLASS[variant], className]
           .filter((part) => part != null)
           .join(" ")}
+        style={style}
         onClick={(event) => {
           if (!unavailable) onClick(event.currentTarget);
         }}

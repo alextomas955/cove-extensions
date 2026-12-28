@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Mime;
 using System.Text;
 using System.Text.Json;
@@ -52,6 +53,12 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         }
         """;
 
+    private const string SceneIdsQuery = """
+        query EntitySceneIds($input: SceneQueryInput!) {
+          queryScenes(input: $input) { count scenes { id } }
+        }
+        """;
+
     private const string StudioByNameQuery = """
         query FindStudioByName($name: String!) {
           findStudio(name: $name) { id name }
@@ -79,10 +86,26 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
+        var answered = await AskAsync(CountQuery, Scope(request, page: 1, pageSize: 1), ct).ConfigureAwait(false);
         return answered.Body is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
             : null;
+    }
+
+    public Task<ReadScenePage?> OpenScenesAsync(ProviderCatalogueRequest request, CancellationToken ct)
+        => Task.FromResult<ReadScenePage?>((page, pageCt) => ReadScenePageAsync(request, page, pageCt));
+
+    private async Task<ProviderScenePage?> ReadScenePageAsync(
+        ProviderCatalogueRequest request, int page, CancellationToken ct)
+    {
+        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ProviderScenePages.PerPage), ct)
+            .ConfigureAwait(false);
+        return answered.Body is { } data
+            && data.TryGetProperty("queryScenes", out var result)
+            && ProviderLookup.Number(result, "count") is { } count
+            && ProviderLookup.Ids(result, "scenes") is { } sceneIds
+                ? new ProviderScenePage(sceneIds, More: page * ProviderScenePages.PerPage < count)
+                : null;
     }
 
     // StashDB finds a studio by its exact name. A performer's search result is filtered here, and
@@ -96,15 +119,42 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
 
-    // A studio counts its own scenes, not those of its child studios. One row is asked for, because
-    // only the count beside the rows is read.
-    private static JsonObject Scope(ProviderCatalogueRequest request)
+    // Well under the size an answer is read to: a popular scene has hundreds of fingerprints.
+    public int ScenesPerFingerprintRead => 40;
+
+    // One field for each scene, because the query that takes a list of them is younger and not every
+    // server has it. A scene it does not know is answered as null and with no error.
+    public async Task<IReadOnlyList<SceneFingerprint>?> ReadFingerprintsAsync(
+        IReadOnlyList<string> providerSceneIds, CancellationToken ct)
+    {
+        var variables = new JsonObject();
+        var declared = new List<string>();
+        var fields = new StringBuilder();
+        for (var at = 0; at < providerSceneIds.Count; at++)
+        {
+            variables[$"id{at}"] = providerSceneIds[at];
+            declared.Add($"$id{at}: ID!");
+            fields.Append(CultureInfo.InvariantCulture, $"  s{at}: findScene(id: $id{at}) {{ ...Hashes }}\n");
+        }
+
+        var query = $"query MissingFingerprints({string.Join(", ", declared)}) {{\n{fields}}}\n"
+            + "fragment Hashes on Scene { fingerprints { hash algorithm duration } }";
+        var answered = await AskAsync(query, variables, ct).ConfigureAwait(false);
+        return answered.Body is { } data
+            ? [.. providerSceneIds.SelectMany((id, at) => data.TryGetProperty($"s{at}", out var scene)
+                ? ProviderLookup.Fingerprints(id, scene, "fingerprints", "algorithm")
+                : [])]
+            : null;
+    }
+
+    // A studio counts its own scenes, not those of its child studios.
+    private static JsonObject Scope(ProviderCatalogueRequest request, int page, int pageSize)
         => new()
         {
             ["input"] = new JsonObject
             {
-                ["page"] = 1,
-                ["per_page"] = 1,
+                ["page"] = page,
+                ["per_page"] = pageSize,
                 ["sort"] = SortByDate,
                 ["direction"] = DescendingFirst,
                 [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),

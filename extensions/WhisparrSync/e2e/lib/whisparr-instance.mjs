@@ -136,6 +136,9 @@ export const sceneResource = async (api, foreignId) =>
     )
   )[0];
 
+/** Each names its scene in `foreignId`. */
+export const exclusionsOf = (api) => instanceRead(api, "/api/v5/exclusions", "list", isList);
+
 const isHistoryPage = (json) =>
   Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);
 const historyRoute = (pageSize) =>
@@ -188,6 +191,15 @@ export async function ownedEntryHoldsFile(api, entryId) {
     (json) => Number.isInteger(json?.sizeOnDisk),
   );
   return entry.sizeOnDisk > 0;
+}
+
+/** The quality profile `id` names, and another one that the instance offers. */
+export async function profilesBeside(api, id) {
+  const offered = await instanceRead(api, "/api/v5/qualityprofile", "list", isList);
+  return {
+    current: offered.find((profile) => profile.id === id),
+    other: offered.find((profile) => profile.id !== id),
+  };
 }
 
 /** Throws unless the instance holds exactly one scene. */

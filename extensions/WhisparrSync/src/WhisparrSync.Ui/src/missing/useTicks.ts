@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useMultiSelect } from "@cove/runtime/components";
 
 import type { MissingPageView } from "../wire";
+import type { MissingView } from "./missingUrlLogic";
 
 export type Ticks = ReturnType<typeof useTicks>;
 
@@ -10,12 +11,21 @@ export type Ticks = ReturnType<typeof useTicks>;
  * once a run that changed every ticked scene is over. Any other run keeps them, because the
  * selection bar states its result
  */
-export function useTicks(page: MissingPageView | null, nothingToSay: boolean) {
+export function useTicks(page: MissingPageView | null, view: MissingView, nothingToSay: boolean) {
   const onPage = useMemo(() => (page?.cards ?? []).map((card) => card.providerSceneId), [page]);
   const items = useMemo(() => onPage.map((id) => ({ id })), [onPage]);
 
-  // The hook's preserve-on-items-change stays false, so a tick always means a scene on screen.
-  const { selectedIds, toggle, selectIds, selectNone } = useMultiSelect(items);
+  // A card can leave the list while others are ticked, and those stay ticked.
+  const {
+    selectedIds: ticked,
+    toggle,
+    selectIds,
+    selectNone,
+  } = useMultiSelect(items, { preserveOnItemsChange: true, resetKey: JSON.stringify(view) });
+  const selectedIds = useMemo(
+    () => new Set(onPage.filter((id) => ticked.has(id))),
+    [onPage, ticked],
+  );
 
   useEffect(() => {
     if (nothingToSay) selectNone();

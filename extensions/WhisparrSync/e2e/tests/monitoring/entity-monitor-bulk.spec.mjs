@@ -12,6 +12,7 @@ import {
   chooserPanel,
   confirmAction,
   selectFirstCards,
+  selectionResult,
 } from "../../lib/page-steps.mjs";
 import {
   searching,
@@ -92,6 +93,10 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
     entitiesRefused: 0,
     entitiesPassedOver: 0,
   });
+  await expect(
+    selectionResult(page, `${SCOPE_FUTURE_SCENES} of 2 studios: 2 studios monitored.`),
+    "the page does not say how the run ended",
+  ).toBeVisible({ timeout: ENQUEUE_BUDGET_MS });
   expect(await monitoredOnInstance()).toEqual([true, true]);
   expect(searching((await whisparrActivity(instance)).commandNames)).toEqual([]);
 });

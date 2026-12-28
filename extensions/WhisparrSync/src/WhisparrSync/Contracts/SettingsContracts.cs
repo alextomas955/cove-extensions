@@ -20,6 +20,7 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// </summary>
 /// <remarks>
 /// <c>UpgradeBehavior</c> is what a delivery that names a different file does to the item.
+/// <c>DeletedFileBehavior</c> is what Whisparr is told when the file of a scene is deleted in Cove.
 /// <c>WebAddress</c> is where a browser opens Whisparr, and blank where the links use the
 /// connection's address. A null <c>QualityProfile</c> is no choice: an add then takes the default.
 /// The view does not say whether Whisparr still has the chosen profile.
@@ -27,6 +28,7 @@ public sealed record WhisparrSyncConnectionSettingsView(
 public sealed record WhisparrSyncSettingsView(
     WhisparrSyncConnectionSettingsView Connection,
     UpgradeBehavior UpgradeBehavior,
+    DeletedFileBehavior DeletedFileBehavior,
     string WebAddress,
     bool LinkAfterScan,
     PerformersInWhisparr PerformersInWhisparr,
@@ -67,6 +69,7 @@ public sealed record WhisparrSyncConnectionSaveRequest(
 public sealed record WhisparrSyncSettingsSaveRequest(
     WhisparrSyncConnectionSaveRequest? Connection,
     UpgradeBehavior? UpgradeBehavior = null,
+    DeletedFileBehavior? DeletedFileBehavior = null,
     string? WebAddress = null,
     bool? LinkAfterScan = null,
     PerformersInWhisparr? PerformersInWhisparr = null,

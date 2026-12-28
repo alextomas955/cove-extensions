@@ -92,9 +92,14 @@ export const ListPage: typeof Host.ListPage = ({
         ))}
       {renderOperations?.()}
       {selectedIds.size === 0 ? null : (
-        <fieldset aria-label="Selection actions">
-          <span>{selectedIds.size} selected</span>
-          {selectionMetadata}
+        <div // NOSONAR
+          role="group"
+          aria-label="Selection actions"
+        >
+          <div>
+            <span>{selectedIds.size} selected</span>
+            {selectionMetadata}
+          </div>
           <button type="button" onClick={onSelectAll}>
             {selectAllLabel}
           </button>
@@ -105,7 +110,7 @@ export const ListPage: typeof Host.ListPage = ({
             Deselect all
           </button>
           {selectionActions}
-        </fieldset>
+        </div>
       )}
       {settled && lastPage > 1 ? (
         <button
@@ -123,8 +128,18 @@ export const ListPage: typeof Host.ListPage = ({
 };
 
 // Cove's own range selection is not modelled.
-export function useMultiSelect() {
+export function useMultiSelect(
+  items: readonly { readonly id: string }[],
+  { preserveOnItemsChange = false, resetKey = "" } = {},
+) {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const listed = preserveOnItemsChange ? "" : items.map(({ id }) => id).join();
+  const key = `${resetKey} ${listed}`;
+  const [tracked, setTracked] = useState(key);
+  if (tracked !== key) {
+    setTracked(key);
+    setSelectedIds(new Set());
+  }
   return {
     selectedIds,
     toggle: (id: string) => setSelectedIds(new Set([...selectedIds, id])),

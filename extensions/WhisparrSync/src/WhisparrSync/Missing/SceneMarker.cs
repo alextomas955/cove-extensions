@@ -6,17 +6,23 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
+using WhisparrSync.Scene;
+using WhisparrSync.Whisparr;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Missing;
 
 // Mark is null where the run cannot start, and Instead is how that run ends. Beside a Mark, Refusal
-// says why a scene Whisparr holds no row for cannot be added.
+// says why a scene Whisparr holds no row for cannot be added. Changes is false for a scene that Mark
+// would send nothing for.
 internal sealed record SceneMarking(
     Func<string, CancellationToken, Task<SceneRegistration>>? Mark, Refusal Refusal = default)
 {
     internal MissingBulkRun Instead { get; private init; } = MissingBulkRun.NotStarted(Refusal);
+
+    internal Func<string, bool> Changes { get; init; } = _ => true;
 
     internal static SceneMarking ScenesNotRead { get; } =
         new(Mark: null) { Instead = new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead) };
@@ -30,6 +36,7 @@ internal sealed class SceneMarker(
     AddDefaultsResolver adds,
     ProviderEndpointPort endpoints,
     MissingSetReader sets,
+    OwnedCopies copies,
     InstanceCatalogueCache cache)
 {
     // progress is null where the marking is one step of a run that reports units of its own: Cove
@@ -47,15 +54,18 @@ internal sealed class SceneMarker(
                 return MissingBulkRun.NotStarted(RefusalKind.NotConfigured);
             }
 
-            var marking = await AimAsync(batch, target, ct).ConfigureAwait(false);
-            if (marking.Mark is not { } mark)
+            var marking = await (batch.Verb is MissingBulkVerb.Exclude or MissingBulkVerb.RemoveExclusion
+                ? AimAtExclusionsAsync(batch, target, ct)
+                : AimAsync(batch, target, ct)).ConfigureAwait(false);
+            if (marking.Mark is null || target.Source is not { } source)
             {
                 return marking.Instead;
             }
 
             return (batch.Selected ?? await ReadListedAsync(batch, target, ct).ConfigureAwait(false))
                 is { } scenes
-                    ? await MarkAsync(scenes, mark, marking.Refusal, progress, ct).ConfigureAwait(false)
+                    ? await MarkAsync(scenes, marking, source, batch.LeavesOutCopies, progress, ct)
+                        .ConfigureAwait(false)
                     : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -71,11 +81,13 @@ internal sealed class SceneMarker(
     }
 
     // Repeats are dropped first: a selection can carry one identifier twice, which would issue two
-    // adds.
-    private static async Task<MissingBulkRun> MarkAsync(
+    // adds. The source is asked about a batch just before its scenes are marked, so a long run starts
+    // at once and one that is stopped has asked for nothing it did not use.
+    private async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
-        Func<string, CancellationToken, Task<SceneRegistration>> mark,
-        Refusal addRefusal,
+        SceneMarking marking,
+        MetadataSource source,
+        bool leavesOutCopies,
         IJobProgress? progress,
         CancellationToken ct)
     {
@@ -86,24 +98,56 @@ internal sealed class SceneMarker(
         }
 
         var tally = new RegistrationTally();
+        (int Count, string? NotAnsweredBy) uncheckedScenes = default;
         var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
         var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
             ? MissingBulkRunOutcome.EverySceneFailed
             : MissingBulkRunOutcome.ScenesOffered;
-        return new MissingBulkRun(outcome, addRefusal) { Ending = ending, Scenes = tally };
+        return new MissingBulkRun(outcome, marking.Refusal)
+        {
+            Ending = ending,
+            Scenes = tally,
+            Unchecked = uncheckedScenes,
+        };
 
         async Task MarkEachAsync()
         {
-            progress?.DeclareUnitCount(scenes.Count);
-            foreach (var providerSceneId in scenes)
+            progress?.DeclareUnitCount(leavesOutCopies ? scenes.Count + 1 : scenes.Count);
+            var batches = copies.InBatchesAsync(
+                source, scenes, scene => leavesOutCopies && marking.Changes(scene), ct);
+            await foreach (var (batch, owned, notAnsweredBy) in batches.ConfigureAwait(false))
             {
-                ct.ThrowIfCancellationRequested();
-                using var unit = progress?.StartUnit(providerSceneId);
-                var registration = await mark(providerSceneId, ct).ConfigureAwait(false);
-                tally.Record(registration);
-                unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
+                foreach (var providerSceneId in batch)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    using var unit = progress?.StartUnit(providerSceneId);
+                    var registration = owned.Contains(providerSceneId)
+                        ? SceneRegistration.MayBeOwned
+                        : await marking.Mark!(providerSceneId, ct).ConfigureAwait(false);
+                    tally.Record(registration);
+                    if (notAnsweredBy is not null && registration is SceneRegistration.Registered)
+                    {
+                        uncheckedScenes = (uncheckedScenes.Count + 1, notAnsweredBy);
+                    }
+
+                    unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
+                }
             }
+
+            ReportLibraryCheck(leavesOutCopies, progress, uncheckedScenes.Count);
         }
+    }
+
+    // The tab shows no result of a run whose every unit succeeded, so the check is a unit too.
+    private static void ReportLibraryCheck(bool wasAskedFor, IJobProgress? progress, int leftUnchecked)
+    {
+        if (!wasAskedFor)
+        {
+            return;
+        }
+
+        using var unit = progress?.StartUnit("library-check");
+        unit?.Complete(leftUnchecked == 0 ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped);
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run
@@ -114,10 +158,15 @@ internal sealed class SceneMarker(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
         var marking = await ComposeAsync(batch, target, runCt).ConfigureAwait(false);
-        if (marking.Mark is not { } mark
-            || batch is not { Verb: MissingBulkVerb.Monitor, Selected: { } selected })
+        if (marking.Mark is null || batch.Verb != MissingBulkVerb.Monitor)
         {
             return marking;
+        }
+
+        var mark = UnlessExcludedSince(marking.Mark, marking.Changes, target);
+        if (batch.Selected is not { } selected)
+        {
+            return marking with { Mark = mark };
         }
 
         var exclusions = await target.Instance.ReduceExclusionsAsync(selected, runCt).ConfigureAwait(false);
@@ -131,7 +180,77 @@ internal sealed class SceneMarker(
             Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
                 ? Task.FromResult(SceneRegistration.Excluded)
                 : mark(providerSceneId, markCt),
+            Changes = scene => !excluded.Contains(scene) && marking.Changes(scene),
         };
+    }
+
+    // The user can exclude a scene while the run waits for the fingerprints.
+    private static Func<string, CancellationToken, Task<SceneRegistration>> UnlessExcludedSince(
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
+        Func<string, bool> changes,
+        WhisparrTarget target)
+        => async (providerSceneId, markCt) =>
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            if (!changes(providerSceneId))
+            {
+                return await mark(providerSceneId, markCt).ConfigureAwait(false);
+            }
+
+            // An answer here does not start the count of lost requests again: the writes between
+            // these reads can be the ones that are lost.
+            var exclusion = await target.Instance.FindSceneExclusionAsync(providerSceneId, markCt)
+                .ConfigureAwait(false);
+            if (exclusion.Value is not { } listed)
+            {
+                target.Unanswered.NotAnswered();
+                return SceneRegistration.Unanswered;
+            }
+
+            return listed.ExclusionId is null
+                ? await mark(providerSceneId, markCt).ConfigureAwait(false)
+                : SceneRegistration.Excluded;
+        };
+
+    // What Whisparr holds is read once for the run. A read that did not arrive cannot say which
+    // scenes are monitored, and Whisparr downloads a monitored scene, excluded or not.
+    private static async Task<SceneMarking> AimAtExclusionsAsync(
+        MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
+    {
+        if (target.Source is null)
+        {
+            return SceneMarking.NotStarted(target.SourceRefusal);
+        }
+
+        List<string> selected = [.. batch.Selected!.Distinct(StringComparer.Ordinal)];
+        if (await SceneReader.ReadHeldAsync(selected, target, runCt).ConfigureAwait(false) is not { } held)
+        {
+            return SceneMarking.ScenesNotRead;
+        }
+
+        var removes = batch.Verb == MissingBulkVerb.RemoveExclusion;
+        return new SceneMarking(MarkAsync);
+
+        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            var scene = new SceneVerbTarget(target, providerSceneId);
+            var row = held.GetValueOrDefault(providerSceneId);
+            return await (removes
+                ? scene.RemoveExclusionAsync(markCt)
+                : scene.ExcludeAsync(row, title: null, markCt)).ConfigureAwait(false) switch
+            {
+                { Kind: RefusalKind.None } when removes && row is { Monitored: true }
+                    => SceneRegistration.StillMonitored,
+                { Kind: RefusalKind.None } => SceneRegistration.Registered,
+                { Kind: RefusalKind.SceneIsAlreadyExcluded or RefusalKind.SceneIsNotExcluded }
+                    => SceneRegistration.AlreadyHeld,
+                { Kind: RefusalKind.InstanceRefused } => SceneRegistration.Refused,
+                _ => SceneRegistration.Unanswered,
+            };
+        }
     }
 
     // Marking changes the flag of the row Whisparr already holds. The catalogue is read once for
@@ -168,7 +287,10 @@ internal sealed class SceneMarker(
             return SceneMarking.ScenesNotRead;
         }
 
-        return new SceneMarking(MarkAsync, adding.Refusal);
+        return new SceneMarking(MarkAsync, adding.Refusal)
+        {
+            Changes = scene => IsToChange(held.Value?.GetValueOrDefault(scene), monitored, adding.Value is not null),
+        };
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
@@ -204,6 +326,9 @@ internal sealed class SceneMarker(
         static SceneRegistration Offered(SceneRegistration added)
             => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
+
+    private static bool IsToChange(WhisparrCatalogueScene? row, bool monitored, bool canAdd)
+        => row is { InstanceSceneId: not null } ? row.Monitored != monitored : canAdd;
 
     // The caller answers for the exclusion list. Composed once for the run, because composing
     // counts files in the library.

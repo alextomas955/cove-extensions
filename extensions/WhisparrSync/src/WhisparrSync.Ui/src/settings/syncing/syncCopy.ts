@@ -1,4 +1,4 @@
-import type { MetadataSource } from "../../wire";
+import type { DeletedFileBehavior, MetadataSource } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { SOURCE_NAME, counted, groupThousands } from "../../common/ui/copy.ts";
 
@@ -58,8 +58,18 @@ export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
 
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
-export const SYNC_NOTHING_LEFT_TO_SYNC =
-  "Every identified scene in your library is already in Whisparr, with a file.";
+export const SYNC_ONLY_CHECKS_DELETED_FILES =
+  "Nothing to add. The sync only checks for deleted files.";
+
+/** By what the user chose for a scene whose file is deleted. */
+export const SYNC_CONFIRM_DELETED_FILES: Record<DeletedFileBehavior, string> = {
+  unmonitor:
+    "Nothing is left to add. Cove checks for files that you deleted, and Whisparr stops monitoring their scenes. Nothing is downloaded.",
+  exclude:
+    "Nothing is left to add. Cove checks for files that you deleted, and Whisparr excludes their scenes. Nothing is downloaded.",
+  keepMonitored:
+    "Nothing is left to add. Cove checks for files that you deleted and removes its links to them.",
+};
 
 export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.";
 

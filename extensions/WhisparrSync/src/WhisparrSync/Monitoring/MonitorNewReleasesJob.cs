@@ -1,0 +1,92 @@
+using WhisparrSync.Adding;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
+using WhisparrSync.Linking;
+using WhisparrSync.Missing;
+using WhisparrSync.Providers;
+using WhisparrSync.Refusals;
+
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
+
+namespace WhisparrSync.Monitoring;
+
+/// <summary>Monitors one performer for new releases only.</summary>
+internal sealed class MonitorNewReleasesJob(
+    SetupRecheck setup,
+    WhisparrTargets targets,
+    PerformerNewReleases newReleases,
+    AddDefaultsResolver adds,
+    InstanceCatalogueCache cache,
+    EntityJobs jobs)
+{
+    internal const string JobId = "monitor-new-releases";
+
+    private const string DidNotFinish = "Monitor new releases did not finish.";
+
+    internal static Task<string> EnqueueAsync(
+        EntityJobs jobs, NewReleasesPress press, int coveId, CancellationToken ct)
+        => jobs.EnqueueAsync<MonitorNewReleasesJob>(
+            new MonitoredEntity(WhisparrEntityKind.Performer, coveId),
+            JobId,
+            "Monitor new releases",
+            (job, progress, runCt) => job.RunAsync(coveId, press, progress, runCt),
+            ct);
+
+    internal async Task RunAsync(
+        int coveId, NewReleasesPress press, IJobProgress progress, CancellationToken ct)
+    {
+        var checkedAddress = await setup.RequireAsync(progress, ct, DidNotFinish).ConfigureAwait(false);
+        if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
+        {
+            throw NothingMonitored(RefusalKind.NotConfigured, progress);
+        }
+
+        var refusal = default(Refusal);
+        var ending = await RunReport.EndingOfAsync(MonitorAsync, ct).ConfigureAwait(false);
+
+        // What is held can be from before Whisparr read the performer's scenes.
+        cache.Forget();
+
+        if (ending is not RunEnding.Reached)
+        {
+            new RunReport(SummaryCounts.AfterASentence(DidNotFinish, ending), ending).End(progress, ct);
+        }
+
+        if (refusal.Kind is RefusalKind.MonitoringChangedSince)
+        {
+            progress.SetSummary(RunRefusal.SentenceFor(refusal));
+            return;
+        }
+
+        if (refusal.Kind is not RefusalKind.None)
+        {
+            throw NothingMonitored(refusal, progress);
+        }
+
+        // Not the job's token: the choice took effect, so a cancel that came during it does not lose
+        // the linking.
+        await LinkEntityFilesJob.EnqueueAsync(
+            jobs, WhisparrEntityKind.Performer, coveId, markListed: false, CancellationToken.None).ConfigureAwait(false);
+        progress.SetSummary(
+            "Monitored: new releases."
+                + (newReleases.WasMonitored ? PerformerNewReleases.OlderScenesCanDownload : string.Empty)
+                + (newReleases.SourceListsNoScenes && target.Source is { } source
+                    ? $" {MetadataSourceName.Of(source)} lists no scenes for this performer. Check the ID in Cove."
+                    : string.Empty));
+
+        async Task MonitorAsync()
+            => refusal = (await newReleases.MonitorAsync(
+                coveId,
+                press,
+                target,
+                addCt => adds.ForEntityInRunAsync(
+                    target, new MonitoredEntity(WhisparrEntityKind.Performer, coveId), addCt),
+                progress,
+                ct).ConfigureAwait(false)).View.Refusal;
+    }
+
+    private static InvalidOperationException NothingMonitored(Refusal refusal, IJobProgress progress)
+        => RunReport.NothingDone(DidNotFinish + " " + RunRefusal.SentenceFor(refusal), progress);
+}

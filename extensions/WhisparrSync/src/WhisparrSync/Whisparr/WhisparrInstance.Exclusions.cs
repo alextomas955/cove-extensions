@@ -4,6 +4,12 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
+/// <summary>
+/// Whisparr's exclusion list, reduced to the scenes it was asked about. <c>Length</c> counts every
+/// entry.
+/// </summary>
+internal sealed record ExclusionList(IReadOnlySet<string> Named, int Length);
+
 internal sealed partial class WhisparrInstance
 {
     // The reasons Whisparr writes on the row it makes when it turns down a scene for its release
@@ -57,21 +63,30 @@ internal sealed partial class WhisparrInstance
     public async Task<WhisparrAnswer<IReadOnlySet<string>>> ReduceExclusionsAsync(
         IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
     {
-        var asked = WhisparrPayloadReader.CallerSpellings(providerSceneIds);
-
-        if (asked.Count == 0)
+        if (providerSceneIds.Count == 0)
         {
             return new WhisparrAnswer<IReadOnlySet<string>>(
                 WhisparrOutcome.Accepted, null, new HashSet<string>(StringComparer.Ordinal));
         }
 
-        return await RowsAsync<IReadOnlySet<string>>(
+        return (await ReadExclusionsAsync(providerSceneIds, ct).ConfigureAwait(false)).Read(list => list.Named);
+    }
+
+    /// <summary>The same with the length of the list, so it is read where no scene is asked about
+    /// too.</summary>
+    public Task<WhisparrAnswer<ExclusionList>> ReadExclusionsAsync(
+        IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
+    {
+        var asked = WhisparrPayloadReader.CallerSpellings(providerSceneIds);
+        return RowsAsync(
             ExclusionsPath,
             async rows =>
             {
                 var excluded = new HashSet<string>(StringComparer.Ordinal);
+                var length = 0;
                 await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
+                    length++;
                     if (WhisparrPayloadReader.Text(row, "foreignId") is { Length: > 0 } named
                         && asked.TryGetValue(named, out var asAsked))
                     {
@@ -79,10 +94,10 @@ internal sealed partial class WhisparrInstance
                     }
                 }
 
-                return excluded;
+                return new ExclusionList(excluded, length);
             },
             RequestLost(Exclusions),
-            ct).ConfigureAwait(false);
+            ct);
     }
 
     /// <summary>

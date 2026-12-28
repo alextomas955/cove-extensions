@@ -44,7 +44,11 @@ add it:
 3. In the search box, enter `Whisparr`, then select **Whisparr Sync**.
 4. Select **Done**. The widget is at the bottom of the home page.
 
-   ![On Cove's home page, Customize, Add Widget, a search for Whisparr, then Done. The widget shows the queue and the last import.](../img/add-widget.webp)
+   ![On Cove's home page, Customize, Add Widget, a search for Whisparr, then Done. The widget shows the queue, the last import and links to Whisparr.](../img/add-widget.webp)
+
+**Queue**, **Wanted** and **Calendar** in the widget open those pages in Whisparr, in a new tab. If they
+do not open, enter the address that your browser uses for Whisparr in
+[**Whisparr web address**](../settings#whisparr-address-and-api-key).
 
 ## Good to know
 

@@ -148,6 +148,21 @@ test("Change opens the connection form at its first field, and Close keeps the s
   ).toBeDefined();
 });
 
+test("the closed connection row says that a browser cannot open a container name, until a web address is entered", async () => {
+  const warning =
+    'Your browser probably cannot open http://whisparr:6969, so "Open in Whisparr" fails. Select Change, then enter a Whisparr web address, such as http://localhost:6969.';
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  expect(await screen.findByText(warning)).toBeDefined();
+
+  await user.click(screen.getByRole("button", { name: "Change Whisparr address and API key" }));
+  expect(screen.queryByText(warning)).toBeNull();
+  await user.type(screen.getByLabelText("Whisparr web address"), "http://localhost:6969");
+  await user.click(screen.getByRole("button", { name: "Close Whisparr address and API key" }));
+
+  expect(screen.queryByText(warning)).toBeNull();
+});
+
 test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
   answerSetup(setupFailing({ kind: "connection", reason: "keyRejected" }));
   render(withQueryClient(<WhisparrSyncPage />));
@@ -956,8 +971,8 @@ test("Whisparr's own messages in the status card link to its status page", async
 
 const TWO_PROFILES = qualityProfiles({
   qualityProfiles: [
-    { id: 1, name: "Any" },
-    { id: 4, name: "HD-1080p" },
+    { id: 1, name: "Any", cutoffName: null },
+    { id: 4, name: "HD-1080p", cutoffName: "WEBDL-1080p" },
   ],
 });
 
@@ -1000,7 +1015,10 @@ test("a profile the server did not take leaves the form, and the page reads the 
   onRoute(
     "GET",
     "adding/quality-profiles",
-    qualityProfiles({ address: moved.address, qualityProfiles: [{ id: 1, name: "Everything" }] }),
+    qualityProfiles({
+      address: moved.address,
+      qualityProfiles: [{ id: 1, name: "Everything", cutoffName: null }],
+    }),
   );
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 

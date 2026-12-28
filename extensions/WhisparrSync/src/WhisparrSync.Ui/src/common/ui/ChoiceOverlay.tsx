@@ -25,7 +25,8 @@ export type RowIcon = (props: Readonly<{ className: string }>) => ReactNode;
 export interface ChoiceRow {
   readonly key: string;
   readonly label: string;
-  readonly icon: RowIcon;
+  /** Left out where only the radio marks tell the rows apart. */
+  readonly icon?: RowIcon;
   /** What the row does that its name does not say. Read as the row's description. */
   readonly detail: string | null;
   /** Why the row cannot be chosen, or null where it can. */
@@ -54,6 +55,8 @@ const HEADING_CLASS = "text-xs font-medium uppercase tracking-wide text-secondar
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
 
+// With no colour of its own the border takes the colour of the text. Cove's border tokens are too
+// faint to show a circle.
 const RADIO_CLASS = "mt-1 h-3.5 w-3.5 shrink-0 rounded-full border";
 
 function Separator() {
@@ -80,7 +83,7 @@ function Row<TRow extends ChoiceRow>({
   if (row.checked !== undefined) {
     radio = (
       <span
-        className={`${RADIO_CLASS} ${row.checked ? "border-accent bg-accent" : "border-border"}`}
+        className={`${RADIO_CLASS} ${row.checked ? "border-accent bg-accent" : "text-secondary"}`}
       />
     );
   } else if (radioColumn) {
@@ -104,7 +107,7 @@ function Row<TRow extends ChoiceRow>({
       className={reason === null ? rowClass : `${rowClass} opacity-60`}
     >
       {radio}
-      <row.icon className={GLYPH_CLASS} />
+      {row.icon !== undefined && <row.icon className={GLYPH_CLASS} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{row.label}</span>
         {detail !== null && (

@@ -1,4 +1,5 @@
-import { dateSentence, hoursAgo, JUST_NOW, minutesAgo } from "./settingsCopy";
+import { dayOf } from "../common/ui/copy";
+import { hoursAgo, JUST_NOW, minutesAgo } from "./settingsCopy";
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -11,9 +12,7 @@ export function describeInstant(iso: string, nowMs: number): string {
   const at = Date.parse(iso);
   const elapsed = nowMs - at;
   if (elapsed >= DAY_MS) {
-    // The user's calendar day, not UTC's.
-    const when = new Date(at);
-    return dateSentence(when.getDate(), when.getMonth(), when.getFullYear());
+    return dayOf(new Date(at));
   }
 
   if (elapsed < MINUTE_MS) {

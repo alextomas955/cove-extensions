@@ -2,12 +2,11 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
-import { VERB_LABEL } from "../common/ui/copy";
+import { sceneExcludeConfirmation, VERB_LABEL } from "../common/ui/copy";
 import {
   SCENE_BATCH_DETAIL,
   sceneBatchMonitorConfirmation,
   sceneBatchTitle,
-  sceneExcludeConfirmation,
   sceneSearchConfirmation,
   searchLimitReason,
 } from "./sceneCopy";
@@ -51,14 +50,13 @@ export async function sceneBatchSelected(
     title: sceneBatchTitle(verb, count),
     confirmation: CONFIRMATION[verb]?.(count) ?? null,
     destructive: false,
-    isSearch: verb === "search",
     start: () =>
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));
 
-  return runOverSelection("video", coveIds, (maxSearched) => {
-    if (maxSearched === null || count <= maxSearched) return rows;
-    const reason = searchLimitReason(maxSearched);
-    return rows.map((row) => (row.isSearch ? { ...row, detail: reason, reason } : row));
+  return runOverSelection("video", coveIds, (setup) => {
+    if (setup === null || count <= setup.limits.maxSearched) return rows;
+    const reason = searchLimitReason(setup.limits.maxSearched);
+    return rows.map((row) => (row.key === "search" ? { ...row, detail: reason, reason } : row));
   });
 }

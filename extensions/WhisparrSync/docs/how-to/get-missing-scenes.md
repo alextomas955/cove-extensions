@@ -8,7 +8,7 @@ description: See which scenes of a studio or performer you do not have, and have
 See which scenes of a studio or performer you do not have, and have Whisparr download the ones you
 want. A scene in Whisparr is a video in Cove.
 
-![The Missing tab listing a studio's scenes, each marked Unmonitored, with buttons to monitor it, search for it and open it in Whisparr.](../img/missing-scenes.jpg)
+![The Missing tab listing a studio's scenes, each marked Unmonitored, with buttons to monitor it, search for it, exclude it and open it in Whisparr.](../img/missing-scenes.jpg)
 
 ## Open the Missing tab
 
@@ -17,7 +17,8 @@ want. A scene in Whisparr is a video in Cove.
    row to the left to reach it.
 3. If the tab says that Whisparr does not have the studio or performer, select **Add to Whisparr…**,
    then **Add without monitoring**. This downloads nothing. The other choices in the menu start to
-   [monitor](./monitor-studio-or-performer) it, which can download scenes.
+   [monitor](./monitor-studio-or-performer) it, which can download scenes. For a performer, **Monitor
+   new releases** is a job, and the tab says if it could not finish.
 
    ![From the Studios page, a studio is opened. Its last tab, Missing, then Add to Whisparr and Add without monitoring fill the list.](../img/open-missing-tab.webp)
 
@@ -30,15 +31,20 @@ growing](../troubleshooting#the-list-is-incomplete-or-stops-growing). If the stu
 releases**, [older scenes can be missing from the
 list](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
+To read more about a scene, select its picture or its title. The scene opens at StashDB, in a new tab.
+The small icon after the title marks this.
+
 ## Download one scene
 
-The buttons are three icons at the bottom right of the card. Move the pointer over one to
-read its name.
+The buttons are the icons at the bottom right of the card. Move the pointer over one to read its name.
 
 1. Select the bookmark, **Monitor**. The badge at the left changes to a green **Monitored**. Whisparr
    now downloads the scene by itself when one of your indexers, the sites it searches, offers it.
 2. To look for it now, select the magnifying glass, **Search**.
-3. Select **Refresh** above the cards to see how far the download is.
+3. Wait. The badge shows how far the download is, and updates by itself.
+   When a download failed or Whisparr could not import it, the card shows Whisparr's own reason while
+   the download is in Whisparr's queue. To see the reason after that, open **Activity → History** in
+   Whisparr. See [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
 4. When the download is finished, open the **Videos** page. The scene is there.
 
 ![On a card of the Missing tab, Monitor, then Search is selected. The badge shows the download, then the video is in Cove.](../img/download-demo.webp)
@@ -48,6 +54,17 @@ The picture is shortened. A real download can take minutes or hours.
 _Whisparr is searching for this scene._ means only that the search started. If nothing downloads, see [A
 search finds nothing](../troubleshooting#a-search-finds-nothing).
 
+_Not released yet_ on a card means that the release date is in the future. You can monitor the scene
+now. Whisparr then downloads it when one of your indexers offers it.
+
+_You may already have this scene._ on a card means that a video in your library has the same file
+fingerprint as the scene, but no ID. Cove did not ask Whisparr for the scene yet.
+
+1. Select **Open the video** and compare it with the scene.
+2. If it is the same scene, [add the ID](../troubleshooting#videos-with-no-id) to the video. The scene
+   then leaves the list.
+3. If it is not, or you want another copy, select **Monitor anyway** or **Search anyway**.
+
 ## Download several scenes
 
 1. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
@@ -55,29 +72,61 @@ search finds nothing](../troubleshooting#a-search-finds-nothing).
 2. In the bar above the cards, select **Monitor**, then confirm.
 3. To look for the scenes now, select **Search**, then confirm.
 
-   ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor and Search.](../img/missing-selected.jpg)
+   ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor, Search and Exclude.](../img/missing-selected.jpg)
+
+**Monitor** and **Search** skip the scenes that you may already have, and a line above the cards says how
+many. To see which video it is, select the same button on the card. If StashDB does not send the file
+fingerprints, Cove cannot check. It then goes on, and the line says how many scenes it did not check.
 
 A selection covers one page of the list. To see the result, go to **Settings → Operations → Jobs**.
 **Settings** is the gear icon at the top right of Cove.
 
 ## Monitor the whole list
 
-1. To list only the scenes you want, use the search box or **Filters**. On a studio's page you can
-   filter by performer: select **Performer**, choose one, then select **Apply**.
+1. To list only the scenes you want, use the search box or **Filters**. For example, select **Year**,
+   choose the year of release, then select **Apply**. You can also filter by performer, tag and status.
+   A scene with no release date is in no year.
 2. Above the cards, select **Monitor all listed**.
 3. Read the confirmation. It says how many scenes it covers, on every page, and warns you if some can
    be scenes you already have.
 4. Confirm.
 
+**Monitor all listed** also skips the scenes that you may already have, when Cove can check them.
+
+**Monitor all listed** does not show when Whisparr already monitors every scene in the list.
 **Unmonitor all listed** does the reverse and deletes nothing.
+
+## Exclude a scene you do not want
+
+An excluded scene leaves the list. Whisparr stops monitoring it and does not add it again. No file is
+deleted.
+
+1. On the card, select the crossed circle, **Exclude**. It acts at once.
+2. To exclude several scenes, select their checkboxes. In the bar above the cards, select **Exclude**,
+   then confirm.
+
+To bring a scene back:
+
+1. Select **Filters → Status → Excluded**, then **Apply**. The list shows only the excluded scenes.
+2. On the card, select the curved arrow, **Remove exclusion**. For several scenes, select their
+   checkboxes, then select **Remove exclusion** in the bar.
+3. Select **Clear all** beside the filter to see the missing scenes again. The scene is in the list. It is
+   not monitored, unless it was still monitored in Whisparr. Whisparr can then download it, and a
+   message on the tab says so.
+
+The filter shows only excluded scenes that Whisparr still has. To bring back another one, go to
+**Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there. Then open the
+studio or performer in Whisparr and select **Refresh & Scan**. If Whisparr monitors that studio or
+performer, it adds the scene again, monitored, and can download it.
 
 ## Good to know
 
-- **A video with no ID can show as missing.** If you monitor it, Whisparr can download a scene you
-  already have. Add the ID first. See [Videos with no ID](../troubleshooting#videos-with-no-id).
+- **A video with no ID can show as missing.** Cove warns you only for the buttons on the **Missing** tab,
+  and only when StashDB answers and knows the fingerprint of your file. If not, Whisparr can download a
+  scene you already have. Add the ID first. See [Videos with no
+  ID](../troubleshooting#videos-with-no-id).
+- **The number on the tab does not update by itself.** Open the page again to update it.
 - **A parent studio does not list the scenes of its sub-studios.** Open the page of the sub-studio.
-- **You can hide a missing scene for good.** On its card, select the third icon, **Open in Whisparr**.
-  In Whisparr, select **Delete**. Turn on **Add List Exclusion**, leave **Delete Movie Folder** off,
-  then select **Delete**.
+  Cove's **Include sub-studio content** does not change this tab.
 - **You need permission to configure extensions, `extensions.configure`.** Without it you can read the
   list, but the buttons are unavailable.

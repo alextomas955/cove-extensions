@@ -13,6 +13,8 @@ public sealed class MissingJobRouteTests
     [InlineData("studio/1", MissingJobs.Ticked, "monitor", 100, "Monitor 100 scenes, Studio 1")]
     [InlineData("studio/1", MissingJobs.Ticked, "unmonitor", 1, "Unmonitor 1 scene, Studio 1")]
     [InlineData("performer/1", MissingJobs.Ticked, "search", 2, "Search 2 scenes, Performer 2")]
+    [InlineData("studio/1", MissingJobs.Ticked, "exclude", 2, "Exclude 2 scenes, Studio 1")]
+    [InlineData("studio/1", MissingJobs.Ticked, "removeExclusion", 1, "Remove the exclusion of 1 scene, Studio 1")]
     [InlineData("studio/1", MissingJobs.MonitorAll, null, 0, "Monitor every listed scene, Studio 1")]
     [InlineData("performer/1", MissingJobs.UnmonitorAll, null, 0, "Unmonitor every listed scene, Performer 2")]
     [InlineData("studio/404", MissingJobs.Ticked, "monitor", 1, "Monitor 1 scene, one studio")]
@@ -45,6 +47,20 @@ public sealed class MissingJobRouteTests
         var answered = await host.PostRawAsync("entity/studio/1/missing/" + route, Body("monitor", 1));
 
         Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // Whisparr would download the scenes the user excluded.
+    [Theory]
+    [InlineData(MissingJobs.MonitorAll)]
+    [InlineData(MissingJobs.UnmonitorAll)]
+    public async Task EveryExcludedSceneIsNotAListToMonitorOrUnmonitor(string route)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+
+        var answered = await host.PostRawAsync($"entity/studio/1/missing/{route}?filters=tag:a,status:excluded");
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);
     }
 

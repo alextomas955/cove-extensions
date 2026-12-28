@@ -53,8 +53,8 @@ public enum WhisparrEntityState
     Unmonitored,
 
     /// <summary>
-    /// The scene is on Whisparr's exclusion list. Only a library card and the scene tab report it,
-    /// because the Missing tab leaves an excluded scene out.
+    /// The scene is on Whisparr's exclusion list. The Missing tab reports it only for the scenes it
+    /// lists under its excluded status, and leaves them out of every other list.
     /// </summary>
     Excluded,
 

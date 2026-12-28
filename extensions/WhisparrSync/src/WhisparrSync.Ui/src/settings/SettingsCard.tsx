@@ -7,10 +7,18 @@ import {
   Toggle,
 } from "@cove-extensions/ui-shared";
 
-import type { PerformersInWhisparr, UpgradeBehavior } from "../wire";
+import type { DeletedFileBehavior, PerformersInWhisparr, UpgradeBehavior } from "../wire";
 import { MarkedLine } from "../common/ui/MarkedLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import {
+  DELETED_EXCLUDE,
+  DELETED_EXCLUDE_CONSEQUENCE,
+  DELETED_HELPER,
+  DELETED_KEEP_MONITORED,
+  DELETED_KEEP_MONITORED_CONSEQUENCE,
+  DELETED_TITLE,
+  DELETED_UNMONITOR,
+  DELETED_UNMONITOR_CONSEQUENCE,
   PERFORMERS_HELPER,
   PERFORMERS_IN_EVERY_SCENE,
   PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
@@ -54,6 +62,20 @@ const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
   },
 ];
 
+const DELETED_CHOICES: readonly Choice<DeletedFileBehavior>[] = [
+  {
+    value: "unmonitor",
+    label: DELETED_UNMONITOR,
+    consequence: DELETED_UNMONITOR_CONSEQUENCE,
+  },
+  { value: "exclude", label: DELETED_EXCLUDE, consequence: DELETED_EXCLUDE_CONSEQUENCE },
+  {
+    value: "keepMonitored",
+    label: DELETED_KEEP_MONITORED,
+    consequence: DELETED_KEEP_MONITORED_CONSEQUENCE,
+  },
+];
+
 const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
   {
     value: "inScenesYouOwn",
@@ -88,6 +110,13 @@ export function SettingsCard({
         choices={UPGRADE_CHOICES}
         value={draft.upgradeBehavior}
         onChange={(upgradeBehavior) => edit({ upgradeBehavior })}
+      />
+      <ChoiceRow
+        title={DELETED_TITLE}
+        help={DELETED_HELPER}
+        choices={DELETED_CHOICES}
+        value={draft.deletedFileBehavior}
+        onChange={(deletedFileBehavior) => edit({ deletedFileBehavior })}
       />
       {/* On a narrow page the switch shares the line of the name, with the help below both. */}
       <div className={`${ROW_CLASS} grid grid-cols-3 gap-x-6 gap-y-1`}>

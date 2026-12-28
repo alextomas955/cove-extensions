@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -25,8 +26,24 @@ internal sealed partial class WhisparrDouble
     /// <summary>How many scenes each provider counts for whatever studio or performer it is asked for.</summary>
     public int ProviderSceneCount { get; set; }
 
+    /// <summary>The identifiers each provider lists for whatever studio or performer it is asked for.</summary>
+    public List<string> ProviderScenes { get; } = [];
+
+    /// <summary>
+    /// Scenes the providers list and Whisparr's own metadata does not name yet. They list each scene
+    /// Whisparr knows too.
+    /// </summary>
+    public List<KnownScene> OnlyProvidersList { get; } = [];
+
     /// <summary>The scenes ThePornDB answers one by one, by identifier. It knows no other.</summary>
     public Dictionary<string, JsonObject> ThePornDbScenes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The hashes both providers have for a scene, by identifier. They know no other scene. A length of
+    /// null is one the provider does not state.
+    /// </summary>
+    public Dictionary<string, (string Algorithm, string Hash, int? Duration)[]> SceneHashes { get; }
+        = new(StringComparer.Ordinal);
 
     /// <summary>Names a studio or a performer in both providers. A name can be given to several.</summary>
     public void ProvidersKnow(WhisparrEntityKind kind, string name, string id) => _named.Add((kind, name, id));
@@ -41,9 +58,32 @@ internal sealed partial class WhisparrDouble
 
         var query = Text(sent.Json!.AsObject(), "query")!;
         var variables = sent.Json!["variables"]!;
+        if (query.Contains("scenes { id }", StringComparison.Ordinal))
+        {
+            var input = variables["input"]!.AsObject();
+            var listed = ScenesOf(input["performers"]?["value"]?[0]?.GetValue<string>());
+            var size = Number(input, "per_page");
+            return Data("queryScenes", new JsonObject
+            {
+                ["count"] = listed.Count,
+                ["scenes"] = ListOf(listed.Skip((Number(input, "page") - 1) * size).Take(size)),
+            });
+        }
+
         if (query.Contains("queryScenes(", StringComparison.Ordinal))
         {
             return Data("queryScenes", new JsonObject { ["count"] = ProviderSceneCount });
+        }
+
+        if (query.Contains("MissingFingerprints(", StringComparison.Ordinal))
+        {
+            return Ok(new JsonObject
+            {
+                ["data"] = new JsonObject(Regex.Matches(query, @"(s\d+): findScene\(id: \$(id\d+)\)").Select(field
+                    => KeyValuePair.Create<string, JsonNode?>(
+                        field.Groups[1].Value,
+                        HashesOf(variables[field.Groups[2].Value]!.GetValue<string>(), "fingerprints", "algorithm")))),
+            });
         }
 
         if (query.Contains("queryPerformers(", StringComparison.Ordinal))
@@ -64,6 +104,19 @@ internal sealed partial class WhisparrDouble
             : Unknown(sent);
     }
 
+    private JsonObject? HashesOf(string scene, string list, string algorithm)
+        => SceneHashes.TryGetValue(scene, out var hashes)
+            ? new JsonObject
+            {
+                [list] = ListOf(hashes.Select(one => new JsonObject
+                {
+                    ["hash"] = one.Hash,
+                    [algorithm] = one.Algorithm,
+                    ["duration"] = one.Duration,
+                })),
+            }
+            : null;
+
     private static HttpResponseMessage Data(string member, JsonObject? answer)
         => Ok(new JsonObject { ["data"] = new JsonObject { [member] = answer?.DeepClone() } });
 
@@ -78,7 +131,7 @@ internal sealed partial class WhisparrDouble
         return (parts[0], parts.ElementAtOrDefault(1)) switch
         {
             ("scenes", null) => ThePornDbCount(sent),
-            ("scenes", { } id) => ThePornDbRow(ThePornDbScenes.GetValueOrDefault(id)),
+            ("scenes", { } id) => ThePornDbRow(ThePornDbScenes.GetValueOrDefault(id) ?? HashesOf(id, "hashes", "type")),
             ("sites", { } id) => ThePornDbRow(
                 ThePornDbRows(WhisparrEntityKind.Studio).FirstOrDefault(row => Text(row, "uuid") == id)),
             ("performers", { } id) => ThePornDbRow(
@@ -95,10 +148,29 @@ internal sealed partial class WhisparrDouble
             ? Json(HttpStatusCode.NotFound, "{}")
             : Ok(new JsonObject { ["data"] = row.DeepClone() });
 
+    private List<JsonObject> ScenesOf(string? performerId)
+        => [.. (ProviderScenes.Count > 0
+                ? ProviderScenes
+                : _known.Values.Concat(OnlyProvidersList)
+                    .Where(scene => performerId is not null && scene.PerformerIds.Contains(performerId))
+                    .Select(scene => scene.ForeignId))
+            .Select(id => new JsonObject { ["id"] = id })];
+
     private HttpResponseMessage ThePornDbCount(SentRequest sent)
     {
         var page = Fixture("theporndb-2026-09-scenes-page.json")["response"]!.AsObject();
         var size = int.Parse(sent.Query("per_page")!, CultureInfo.InvariantCulture);
+        if (size > 1)
+        {
+            var performer = ThePornDbRows(WhisparrEntityKind.Performer)
+                .SingleOrDefault(row => Spelled(Number(row, "_id")) == sent.Query("performer_id"));
+            var listed = ScenesOf(performer is null ? null : Text(performer, "id"));
+            var asked = int.Parse(sent.Query("page")!, CultureInfo.InvariantCulture);
+            page["data"] = ListOf(listed.Skip((asked - 1) * size).Take(size));
+            page["meta"]!["last_page"] = Math.Max(1, (listed.Count + size - 1) / size);
+            return Ok(page);
+        }
+
         page["data"] = ListOf(page["data"]!.AsArray().OfType<JsonObject>().Take(Math.Min(size, ProviderSceneCount)));
         page["meta"]!["per_page"] = size;
         page["meta"]!["total"] = ProviderSceneCount;

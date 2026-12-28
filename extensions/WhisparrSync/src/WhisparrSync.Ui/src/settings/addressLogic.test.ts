@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from "vitest";
 
 import { STORED_SETTINGS } from "../common/lib/testAnswers";
-import { isAddressEdit, isBareName, webAddressRefusal, whisparrBase } from "./addressLogic";
+import { addressOnPageHost, isAddressEdit, webAddressRefusal, whisparrBase } from "./addressLogic";
 
 describe("deciding whether a result still describes the field", () => {
   it("reports no edit for a change that does not move the address", () => {
@@ -36,16 +36,23 @@ test.each([
 );
 
 test.each([
-  { address: "http://whisparr:6969", bare: true },
-  { address: "http://whisparr", bare: true },
-  { address: "http://localhost:6969", bare: false },
-  { address: "http://192.168.1.10:6969", bare: false },
-  { address: "https://whisparr.example", bare: false },
-  { address: "whisparr", bare: false },
-  { address: "", bare: false },
-])("the address '$address' is a bare name: $bare", ({ address, bare }) =>
-  expect(isBareName(address)).toBe(bare),
+  { address: "http://whisparr:6969", shown: "http://192.168.1.10:6969" },
+  { address: " HTTP://Whisparr:6969/base ", shown: "HTTP://192.168.1.10:6969/base" },
+  { address: "http://whisparr", shown: "http://192.168.1.10" },
+  { address: "http://localhost:6969", shown: null },
+  { address: "http://192.168.1.10:6969", shown: null },
+  { address: "http://[::1]:6969", shown: null },
+  { address: "https://whisparr.example", shown: null },
+  { address: "whisparr", shown: null },
+  { address: "", shown: null },
+])("a page at 192.168.1.10 replaces '$address' by $shown", ({ address, shown }) =>
+  expect(addressOnPageHost(address, "192.168.1.10")).toBe(shown),
 );
+
+test("a browser that opened Cove by a bare name can open Whisparr by the same one", () => {
+  expect(addressOnPageHost("http://NAS:6969", "nas")).toBeNull();
+  expect(addressOnPageHost("http://whisparr:6969", "nas")).toBe("http://nas:6969");
+});
 
 test.each([
   { webAddress: "", refused: false },

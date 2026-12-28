@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Cove.Sdk;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
@@ -33,9 +35,13 @@ internal sealed class MissingCardEndpoints(
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
-            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+            ([AsParameters] MissingSceneRoute scene, bool? anyway, ICurrentPrincipalAccessor principal,
              MissingCardEndpoints cards, CancellationToken ct)
-                => cards.ActAsync(scene, principal, cards.MonitorAsync, ct))
+                => cards.ActAsync(
+                    scene,
+                    principal,
+                    (verb, owning, actCt) => cards.MonitorAsync(verb, owning, principal, anyway ?? false, actCt),
+                    ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -49,10 +55,30 @@ internal sealed class MissingCardEndpoints(
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/search",
+            ([AsParameters] MissingSceneRoute scene, bool? anyway, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.ActAsync(
+                    scene,
+                    principal,
+                    (verb, _, actCt) => cards.SearchAsync(verb, principal, anyway ?? false, actCt),
+                    ct))
+            .WithName("WhisparrSyncSearchMissingScene")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequiresSetup();
+
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/exclude",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              MissingCardEndpoints cards, CancellationToken ct)
-                => cards.ActAsync(scene, principal, cards.SearchAsync, ct))
-            .WithName("WhisparrSyncSearchMissingScene")
+                => cards.ActAsync(scene, principal, cards.ExcludeAsync, ct))
+            .WithName("WhisparrSyncExcludeMissingScene")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequiresSetup();
+
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/remove-exclusion",
+            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.ActAsync(scene, principal, RemoveExclusionAsync, ct))
+            .WithName("WhisparrSyncRemoveMissingSceneExclusion")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
@@ -70,7 +96,7 @@ internal sealed class MissingCardEndpoints(
             return TypedResults.BadRequest();
         }
 
-        if (!await EntityReach.CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.MayReadAsync(authz, principal.Current, owning, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }
@@ -83,13 +109,23 @@ internal sealed class MissingCardEndpoints(
     }
 
     private async Task<MissingSceneActionResult> MonitorAsync(
-        SceneVerbTarget scene, MonitoredEntity owning, CancellationToken ct)
+        SceneVerbTarget scene,
+        MonitoredEntity owning,
+        ICurrentPrincipalAccessor principal,
+        bool anyway,
+        CancellationToken ct)
     {
         if (scene.Target.Source is null)
         {
             return CardRefused(RefusalKind.DidNotReachWhisparr);
         }
 
+        if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
+        {
+            return owned;
+        }
+
+        // Read after the fingerprints: the user can exclude the scene while the source is slow.
         if (await scene.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
             is var excluded and not RefusalKind.None)
         {
@@ -173,18 +209,25 @@ internal sealed class MissingCardEndpoints(
     // The one action here that can make Whisparr download. The command names Whisparr's own scene
     // id and the browser holds only the provider's, so the scene is read first.
     private async Task<MissingSceneActionResult> SearchAsync(
-        SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
+        SceneVerbTarget scene, ICurrentPrincipalAccessor principal, bool anyway, CancellationToken ct)
     {
         if (await scene.ReadRowAsync(ct).ConfigureAwait(false) is not { } row)
         {
             return CardRefused(RefusalKind.DidNotReachWhisparr);
         }
 
-        if (row.State != WhisparrEntityState.NotAdded
-            && await scene.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
-                is var excluded and not RefusalKind.None)
+        if (row.State != WhisparrEntityState.NotAdded)
         {
-            return CardRefused(excluded);
+            if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
+            {
+                return owned;
+            }
+
+            if (await scene.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
+                is var excluded and not RefusalKind.None)
+            {
+                return CardRefused(excluded);
+            }
         }
 
         var outcome = await SceneSearch.SearchRowAsync(row, scene.Target, ct).ConfigureAwait(false);
@@ -210,6 +253,81 @@ internal sealed class MissingCardEndpoints(
             SceneSearchOutcome.DidNotReach => CardRefused(RefusalKind.DidNotReachWhisparr),
             SceneSearchOutcome.Declined => CardRefused(RefusalKind.InstanceRefused),
             _ => throw new UnreachableException(),
+        };
+    }
+
+    private async Task<MissingSceneActionResult> ExcludeAsync(
+        SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
+    {
+        if (scene.Target.Source is null
+            || await SceneReader.ReadHeldAsync([scene.RemoteId], scene.Target, ct).ConfigureAwait(false)
+                is not { } held)
+        {
+            return CardRefused(RefusalKind.DidNotReachWhisparr);
+        }
+
+        var refusal = await scene
+            .ExcludeAsync(held.GetValueOrDefault(scene.RemoteId), title: null, ct).ConfigureAwait(false);
+
+        // The scene is unmonitored first, so that write can have been made where the next was not.
+        cache.Forget();
+
+        return refusal.Kind is RefusalKind.None or RefusalKind.SceneIsAlreadyExcluded
+            ? new MissingSceneActionResult(
+                WhisparrEntityState.Excluded, RefusalKind.None, SearchIsWithWhisparr: false)
+            : CardRefused(refusal);
+    }
+
+    // The state is the row's own, because a scene that was excluded in Whisparr can still be
+    // monitored there.
+    private static async Task<MissingSceneActionResult> RemoveExclusionAsync(
+        SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
+    {
+        if (scene.Target.Source is null)
+        {
+            return CardRefused(RefusalKind.DidNotReachWhisparr);
+        }
+
+        var refusal = await scene.RemoveExclusionAsync(ct).ConfigureAwait(false);
+        if (refusal.Kind is not (RefusalKind.None or RefusalKind.SceneIsNotExcluded))
+        {
+            return CardRefused(refusal);
+        }
+
+        var row = await scene.ReadRowAsync(ct).ConfigureAwait(false);
+        return new MissingSceneActionResult(
+            row?.State ?? WhisparrEntityState.StatusUnknown, RefusalKind.None, SearchIsWithWhisparr: false);
+    }
+
+    // Null where the press goes on. The videos are found as System, so the press also stops for one
+    // that the caller may not see, and then the answer names none.
+    private async Task<MissingSceneActionResult?> OwnedCopyOfAsync(
+        SceneVerbTarget scene, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    {
+        if (scene.Target.Source is not { } source)
+        {
+            return null;
+        }
+
+        var caller = principal.Current;
+        var copy = await RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<OwnedCopies>().OfAsync(
+                    source,
+                    scene.RemoteId,
+                    (videos, checkCt) => EntityAuthorization.AllowedOnlyAsync(
+                        authz, caller, EntityKinds.Video, Permissions.VideosRead, videos, checkCt),
+                    ct))
+            .ConfigureAwait(false);
+
+        if (copy is null)
+        {
+            return null;
+        }
+
+        return CardRefused(RefusalKind.LibraryMayHaveScene) with
+        {
+            OwnedCopy = copy.Named is { } named ? new MissingOwnedCopy(named.VideoId, named.Title) : null,
         };
     }
 

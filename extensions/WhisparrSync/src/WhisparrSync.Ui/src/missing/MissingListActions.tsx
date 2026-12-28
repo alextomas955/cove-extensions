@@ -33,6 +33,7 @@ export function MissingListActions({
   onMarkAll,
   list,
   provider,
+  showsExcluded,
   setupReason,
   running,
 }: Readonly<{
@@ -42,6 +43,8 @@ export function MissingListActions({
   onMarkAll: (verb: MarkAllVerb) => void;
   list: Pick<PageRead, "read" | "page" | "pageIsOutgoing">;
   provider: string;
+  /** Whether the list is the one of the excluded scenes, where only Refresh applies. */
+  showsExcluded: boolean;
   setupReason: string | null;
   running: MissingRun | null;
 }>) {
@@ -50,8 +53,13 @@ export function MissingListActions({
 
   const runReason = running === null ? null : WAITING_FOR_WHISPARR;
   const monitorAllReason = setupReason ?? runReason ?? listReason(list);
+  const allMonitored =
+    page !== null && page.catalogueSize > 0 && page.monitoredCount === page.catalogueSize;
+  const offered = { monitor: !showsExcluded && !allMonitored, unmonitor: !showsExcluded };
   // Dropped rather than hidden, so it does not come back by itself over the next list.
-  if (confirming !== null && monitorAllReason !== null) setConfirming(null);
+  if (confirming !== null && (monitorAllReason !== null || !offered[confirming])) {
+    setConfirming(null);
+  }
 
   return (
     <div className="relative flex flex-wrap items-center gap-2 p-0.5 sm:min-h-9">
@@ -64,18 +72,22 @@ export function MissingListActions({
         reason={read.reading ? MISSING_LIST_IS_BEING_READ : null}
         onPress={onRefresh}
       />
-      <ListAction
-        name={MISSING_MONITOR_ALL}
-        glyph={VERB_GLYPH.monitor}
-        reason={monitorAllReason}
-        onPress={() => setConfirming("monitor")}
-      />
-      <ListAction
-        name={MISSING_UNMONITOR_ALL}
-        glyph={VERB_GLYPH.unmonitor}
-        reason={monitorAllReason}
-        onPress={() => setConfirming("unmonitor")}
-      />
+      {offered.monitor && (
+        <ListAction
+          name={MISSING_MONITOR_ALL}
+          glyph={VERB_GLYPH.monitor}
+          reason={monitorAllReason}
+          onPress={() => setConfirming("monitor")}
+        />
+      )}
+      {offered.unmonitor && (
+        <ListAction
+          name={MISSING_UNMONITOR_ALL}
+          glyph={VERB_GLYPH.unmonitor}
+          reason={monitorAllReason}
+          onPress={() => setConfirming("unmonitor")}
+        />
+      )}
 
       {confirming !== null && page !== null && (
         <PortaledConfirm

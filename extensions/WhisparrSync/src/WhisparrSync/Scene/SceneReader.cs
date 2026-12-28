@@ -8,8 +8,6 @@ namespace WhisparrSync.Scene;
 
 internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row);
 
-internal sealed record SceneExclusionGround(SceneVerbTarget Resolved, SceneExclusionLookup Held);
-
 internal sealed class SceneReader(EntityIdentityPort identities)
 {
     // The identity comes from the library's own stored row and is bounded here, the last point
@@ -60,25 +58,6 @@ internal sealed class SceneReader(EntityIdentityPort identities)
 
         return await resolved.ReadRowAsync(ct).ConfigureAwait(false) is { } row
             ? (new SceneGround(resolved, row), RefusalKind.None)
-            : (null, RefusalKind.DidNotReachWhisparr);
-    }
-
-    // The scene is not read, because an exclusion does not depend on whether Whisparr holds it now.
-    internal async Task<(SceneExclusionGround? Ground, RefusalKind Refusal)>
-        GroundExclusionAsync(
-            int coveId,
-            WhisparrTarget? connected,
-            CancellationToken ct)
-    {
-        var (resolved, refusal) = await ResolveAsync(
-            coveId, connected, ct).ConfigureAwait(false);
-        if (resolved is null)
-        {
-            return (null, refusal);
-        }
-
-        return (await resolved.FindExclusionAsync(ct).ConfigureAwait(false)).Value is { } held
-            ? (new SceneExclusionGround(resolved, held), RefusalKind.None)
             : (null, RefusalKind.DidNotReachWhisparr);
     }
 

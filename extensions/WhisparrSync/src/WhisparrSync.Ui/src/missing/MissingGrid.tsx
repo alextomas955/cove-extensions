@@ -4,7 +4,7 @@ import type { MissingCard as MissingCardView } from "../wire";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./missingCardLogic";
 import { runCovers, type MissingRun, type RunNarrowing } from "./missingRunLogic";
-import type { PressCard } from "./useCardPresses";
+import type { PressCard, PressCardAnyway } from "./useCardPresses";
 import type { Ticks } from "./useTicks";
 
 export function MissingGrid({
@@ -15,6 +15,7 @@ export function MissingGrid({
   running,
   narrowing,
   onPress,
+  onPressAnyway,
   setupReason,
 }: Readonly<{
   cards: readonly MissingCardView[];
@@ -25,6 +26,7 @@ export function MissingGrid({
   running: MissingRun | null;
   narrowing: RunNarrowing;
   onPress: PressCard;
+  onPressAnyway: PressCardAnyway;
   setupReason: string | null;
 }>) {
   return (
@@ -41,6 +43,7 @@ export function MissingGrid({
           lastPress={presses.get(card.providerSceneId)}
           inARun={runCovers(running, card.providerSceneId, narrowing)}
           onPress={onPress}
+          onPressAnyway={onPressAnyway}
           setupReason={setupReason}
         />
       ))}

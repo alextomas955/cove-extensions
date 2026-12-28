@@ -61,6 +61,25 @@ public sealed class ArrivalPlacementTests
         Assert.False(File.Exists(library + "/drive/" + Name));
     }
 
+    // The drive of a library path, or of a folder in one, is not mounted. With a name in its empty
+    // folder, Cove would take every other file of that drive for deleted.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhereTheFolderOfTheSceneIsEmptyNothingIsPutThere(bool isALibraryPath)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var unmounted = isALibraryPath ? host.AddLibraryFolder("/data2") : host.LibraryFolder + "/drive";
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        File.Delete(await host.AddFileAsync(unmounted + "/scene.mp4", scene));
+        var download = await DownloadAsync(host, ExampleLibrary.OtherScene);
+
+        await DeliverAsync(host, ExampleLibrary.OtherScene, download);
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(unmounted));
+        Assert.Equal(host.LibraryFolder + "/" + Name, Assert.Single(host.Scans.Imported).Path);
+    }
+
     [Fact]
     public async Task WhereTheOnlyFileOfTheSceneIsInTheFolderForLinksTheDownloadGoesToTheTopOfTheLibraryFolder()
     {

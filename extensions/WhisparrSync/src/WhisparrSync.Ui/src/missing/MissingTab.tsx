@@ -8,18 +8,25 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_CONFIGURE_PERMISSION } from "../common/ui/copy";
+import { CHANGE_NEEDS_CONFIGURE_PERMISSION, sourceName } from "../common/ui/copy";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
-import { showUnmatchedVideos, THE_METADATA_SOURCE, unmatchedVideosLine } from "./missingCopy";
+import {
+  showUnmatchedVideos,
+  THIS_STUDIO_ONLY,
+  unmatchedVideosLine,
+  WHISPARR_NOT_REACHED_OLDER_LIST,
+} from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { addFailure } from "./missingEntryLogic";
+import { addFailure, newReleasesOutcome } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
 import { MissingList } from "./MissingList";
 import { MissingListActions } from "./MissingListActions";
-import { afterEvent, NO_PRESSES } from "./missingPressLogic";
+import { showsExcludedScenes } from "./missingFindFilter";
+import { afterEvent, NO_PRESSES, sceneToReport } from "./missingPressLogic";
 import { runningOf, runOutcome, startedNothing } from "./missingRunLogic";
 import {
   gridAnswer,
@@ -27,13 +34,15 @@ import {
   listNotReadSentence,
   lookOf,
   reasonSentence,
+  type GridAnswer,
+  type MissingLayout,
 } from "./missingStatesLogic";
 import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";
 import { useMissingPage } from "./useMissingPage";
 import { missingRuns, useMissingRun } from "./useMissingRun";
-import { useMissingUrlState } from "./useMissingUrlState";
+import { useIncludesSubStudios, useMissingUrlState } from "./useMissingUrlState";
 import { useTicks } from "./useTicks";
 
 export function WhisparrStudioMissingTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -46,6 +55,7 @@ export function WhisparrPerformerMissingTab({ entityId }: Readonly<{ entityId: n
 
 function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
+  const includesSubStudios = useIncludesSubStudios();
   const queryClient = useQueryClient();
   const [presses, dispatch] = useReducer(afterEvent, NO_PRESSES, (none) => ({
     ...none,
@@ -55,8 +65,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const { run, send } = useMissingRun(kind, coveId, presses.run, dispatch);
   const running = runningOf(presses.run, run);
   const held = running !== null || startedNothing(presses.run);
-  const list = useMissingPage(kind, coveId, view, presses.arrival, held, dispatch);
-  const pressCard = useCardPresses(kind, coveId, dispatch);
+  const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
+  const { pressCard, pressCardAnyway } = useCardPresses(kind, coveId, dispatch);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
@@ -65,15 +75,17 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const { canChange, canOpenSettings } = useAccess();
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
+  const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
 
   const { page } = list;
   const names = {
-    provider: page?.providerName ?? THE_METADATA_SOURCE,
+    provider: page?.providerName ?? sourceName(null),
     kind,
     entity: `this ${kind}`,
   };
   const outcome = runOutcome(presses.run, run);
-  const ticks = useTicks(page, running === null && outcome === null);
+  const ticks = useTicks(page, view, running === null && outcome === null);
+  const showsExcluded = showsExcludedScenes(view.filters);
   const adding = entryAdd.press.kind === "inFlight";
   const addFailed = addFailure(entryAdd.press, {
     kind,
@@ -82,12 +94,15 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     refusalIsStated: setupReason !== null,
   });
 
+  const newReleases = newReleasesOutcome(entryAdd.run);
+
   const gap = page === null ? null : catalogueGap(page, list.entity, presses.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
   const searchActive = view.q !== "";
   const answer = gridAnswer({
     read: list.read,
     readRefused: list.readRefused,
+    whisparrIsDown,
     view: page,
     filtersActive,
     searchActive,
@@ -110,6 +125,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       }
       list={list}
       provider={names.provider}
+      showsExcluded={showsExcluded}
       setupReason={setupReason}
       running={running}
     />
@@ -120,8 +136,10 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       <StatedReason
         kind={answer.kind}
         sentence={reasonSentence(answer, names)}
-        onClearFilters={filtersActive ? () => changeView({ filters: {} }) : null}
-        onClearSearch={searchActive ? () => changeView({ q: "" }) : null}
+        filtersActive={filtersActive}
+        searchActive={searchActive}
+        onClearFilters={() => changeView({ filters: {} })}
+        onClearSearch={() => changeView({ q: "" })}
         add={{
           onAdd: (anchor) => {
             setChoosingAt(anchor);
@@ -134,16 +152,16 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       />
     );
 
-  const standsAlone =
-    answer !== null && (answer.kind === "statedByTheNotice" || lookOf(answer.kind).replacesTheGrid);
-
   const content = (
     <>
+      {kind === "studio" && includesSubStudios && layout === "list" && (
+        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
+      )}
       {page?.unmatchedVideos != null && layout !== "reasonAlone" && (
         <UnmatchedVideosLine videos={page.unmatchedVideos} provider={names.provider} />
       )}
       {stated}
-      {!standsAlone && (
+      {!standsAlone(answer) && (
         <MissingGrid
           cards={page?.cards ?? []}
           provider={names.provider}
@@ -152,6 +170,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           running={running}
           narrowing={view}
           onPress={pressCard}
+          onPressAnyway={pressCardAnyway}
           setupReason={setupReason}
         />
       )}
@@ -161,6 +180,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   return (
     <CoveLinksContext value={canOpenSettings}>
       <div>
+        <OutcomeLine
+          outcome={newReleases}
+          size="sm"
+          className={newReleases === null ? undefined : "mb-3"}
+        />
         {layout !== "reasonAlone" && (
           <>
             {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
@@ -174,18 +198,17 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 onAdd={() => entryAdd.add("trackOnly")}
               />
             )}
-            {/* Stated once for the tab. A disabled control carries it off screen. */}
-            {setupReason !== null && (
-              <div className="mb-3">
-                <RefusalNotice reason={setupReason} />
-              </div>
-            )}
-            {/* Cove's own panel for a failed list takes no sentence of ours. */}
-            {listNotRead !== null && (
-              <p role="alert" className="mb-3 text-sm text-secondary">
-                {listNotRead}
-              </p>
-            )}
+            <ListNotices
+              notices={noticesFor({
+                answer,
+                hasPage: page !== null,
+                layout,
+                whisparrIsDown,
+                canChange,
+                setupReason,
+              })}
+              listNotRead={listNotRead}
+            />
           </>
         )}
         {layout === "list" ? (
@@ -199,6 +222,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
             ticks={ticks}
             running={running}
             outcome={outcome}
+            left={sceneToReport(presses.left, page, showsExcluded)}
             onSend={send}
             toolbar={toolbar}
             setupReason={setupReason}
@@ -214,6 +238,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         {choosingAt !== null && (
           <MissingEntryDialog
             kind={kind}
+            source={names.provider}
             anchor={choosingAt}
             onChoose={(mode) => {
               setChoosingAt(null);
@@ -223,6 +248,58 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         )}
       </div>
     </CoveLinksContext>
+  );
+}
+
+function standsAlone(answer: GridAnswer): boolean {
+  return (
+    answer !== null && (answer.kind === "statedByTheNotice" || lookOf(answer.kind).replacesTheGrid)
+  );
+}
+
+function noticesFor({
+  answer,
+  hasPage,
+  layout,
+  whisparrIsDown,
+  canChange,
+  setupReason,
+}: {
+  readonly answer: GridAnswer;
+  readonly hasPage: boolean;
+  readonly layout: MissingLayout;
+  readonly whisparrIsDown: boolean;
+  readonly canChange: boolean;
+  readonly setupReason: string | null;
+}): string[] {
+  const showsOlderList = whisparrIsDown && hasPage && layout === "list";
+  // Where the panel in place of the list says that Whisparr is down, nothing else says it.
+  const whisparrIsStated = showsOlderList || answer?.kind === "whisparrNotReached";
+  return [
+    canChange && whisparrIsStated ? null : setupReason,
+    showsOlderList ? WHISPARR_NOT_REACHED_OLDER_LIST : null,
+  ].filter((notice) => notice !== null);
+}
+
+function ListNotices({
+  notices,
+  listNotRead,
+}: Readonly<{ notices: readonly string[]; listNotRead: string | null }>) {
+  return (
+    <>
+      {/* Stated once for the tab. A disabled control carries it off screen. */}
+      {notices.map((notice) => (
+        <div key={notice} className="mb-3">
+          <RefusalNotice reason={notice} />
+        </div>
+      ))}
+      {/* Cove's own panel for a failed list takes no sentence of ours. */}
+      {listNotRead !== null && (
+        <p role="alert" className="mb-3 text-sm text-secondary">
+          {listNotRead}
+        </p>
+      )}
+    </>
   );
 }
 

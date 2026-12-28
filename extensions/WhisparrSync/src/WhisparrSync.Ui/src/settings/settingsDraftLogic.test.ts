@@ -145,6 +145,12 @@ describe("what one save writes", () => {
       { upgradeBehavior: "replace" },
     ],
     [
+      "what a delete does",
+      { deletedFileBehavior: "exclude" },
+      '"When you delete a file in Cove" is not saved yet.',
+      { deletedFileBehavior: "exclude" },
+    ],
+    [
       "linking after a scan",
       { linkAfterScan: true },
       "Linking new files after a scan is not saved yet.",

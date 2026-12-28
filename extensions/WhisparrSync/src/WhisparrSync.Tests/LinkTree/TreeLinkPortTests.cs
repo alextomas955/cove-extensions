@@ -211,6 +211,18 @@ public sealed class TreeLinkPortTests : IDisposable
             line => Assert.EndsWith(": DirectoryNotFoundException", line.Message, StringComparison.Ordinal));
     }
 
+    // What the folder a drive is mounted at answers while the drive is not. Cove protects the videos
+    // of an empty library folder, and takes them for deleted once anything is in it.
+    [Fact]
+    public void NothingIsMadeInALibraryFolderThatHoldsNothing()
+    {
+        Assert.False(TreeLinkPort.WriteIgnore(At("tree"), _refusals));
+        Assert.Equal(FolderEnsured.NotThere, TreeLinkPort.EnsureFolder(At("scene"), _refusals));
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
+        Assert.Equal(2, _log.Lines.Count);
+    }
+
     [Fact]
     public void AFolderMadeUnderAFolderOthersCanWriteInLetsThemWriteInItToo()
     {
@@ -223,6 +235,7 @@ public sealed class TreeLinkPortTests : IDisposable
         const UnixFileMode Shared = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
             | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute;
         File.SetUnixFileMode(_root, Shared);
+        Place("scene.mp4");
         var tree = At("tree");
 
         Assert.True(TreeLinkPort.WriteIgnore(tree, _refusals));
@@ -257,6 +270,7 @@ public sealed class TreeLinkPortTests : IDisposable
     [Fact]
     public void TheIgnoreFileIsWrittenOnceAndNotRewritten()
     {
+        Place("scene.mp4");
         var tree = At("tree");
         Assert.True(TreeLinkPort.WriteIgnore(tree, _refusals));
 

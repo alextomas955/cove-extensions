@@ -40,6 +40,17 @@ internal static class TreePathGuard
     public static string? EntityFolderIn(string treeRoot, string remoteId)
         => PathText.CandidateUnder(treeRoot, FolderNameFor(remoteId));
 
+    /// <summary>
+    /// The identifier a scene's folder is named for, or null where the name was shortened or is not
+    /// this extension's.
+    /// </summary>
+    /// <remarks>
+    /// A short name with a digest reads as an identifier too. No scene carries that one, so what is
+    /// asked about it finds nothing.
+    /// </remarks>
+    public static string? RemoteIdIn(string folderName)
+        => string.Equals(FolderNameFor(folderName), folderName, StringComparison.Ordinal) ? folderName : null;
+
     /// <summary>Null where the composition would leave the folder.</summary>
     public static string? LinkPathIn(
         string entityFolder, FileIdentity identity, string libraryFilePath)
@@ -67,16 +78,13 @@ internal static class TreePathGuard
     /// a restart.
     /// </remarks>
     public static bool IsComposedName(string name, FileIdentity identity)
-    {
-        var extension = Path.GetExtension(name);
-        var spelled = name[..^extension.Length];
-        var divider = spelled.IndexOf('-', StringComparison.Ordinal);
-        return extension.Length > 1
-            && divider > 0
-            && spelled.AsSpan(0, divider).IndexOfAnyExcept(HexDigits) < 0
-            && string.Equals(
-                spelled[(divider + 1)..], InHex(identity.Number), StringComparison.OrdinalIgnoreCase);
-    }
+        => string.Equals(NumberSpelledIn(name), InHex(identity.Number), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the name can be a link's, where the identity of its file could not be read. Never enough to
+    /// remove it.
+    /// </summary>
+    public static bool HasTheFormOfALink(string name) => NumberSpelledIn(name) is not null;
 
     /// <summary>
     /// Null where the path is in no tree. A tree is only at the top of a library root, so a folder
@@ -102,6 +110,20 @@ internal static class TreePathGuard
 
     public static string? IgnoreFileIn(string treeRoot)
         => PathText.CandidateUnder(treeRoot, IgnoreFileName);
+
+    private static string? NumberSpelledIn(string name)
+    {
+        var extension = Path.GetExtension(name);
+        var spelled = name[..^extension.Length];
+        var divider = spelled.IndexOf('-', StringComparison.Ordinal);
+        return extension.Length > 1
+            && divider > 0
+            && divider < spelled.Length - 1
+            && spelled.AsSpan(0, divider).IndexOfAnyExcept(HexDigits) < 0
+            && spelled.AsSpan(divider + 1).IndexOfAnyExcept(HexDigits) < 0
+                ? spelled[(divider + 1)..]
+                : null;
+    }
 
     private static string Spelled(FileIdentity identity)
         => InHex(identity.Volume) + "-" + InHex(identity.Number);

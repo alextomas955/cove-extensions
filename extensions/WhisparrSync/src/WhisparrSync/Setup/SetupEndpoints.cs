@@ -45,8 +45,9 @@ internal static class SetupEndpoints
     }
 
     private static async Task<Ok<SetupCheckView>> ReadSetupAsync(
-        SetupReadingHold hold, CancellationToken ct)
-        => TypedResults.Ok((await hold.ReadAsync(ct).ConfigureAwait(false)).View);
+        SetupReadingHold hold, ICurrentPrincipalAccessor principal, CancellationToken ct)
+        => TypedResults.Ok(
+            For(principal.Current, (await hold.ReadAsync(ct).ConfigureAwait(false)).View));
 
     private static async Task<Ok<SetupCheckView>> CheckSetupAsync(
         WhisparrRenaming renaming,
@@ -98,6 +99,14 @@ internal static class SetupEndpoints
     }
 
     private static async Task<Ok<SetupCheckView>> ReadSetupAgainAsync(
-        SetupReadingHold hold, CancellationToken ct)
-        => TypedResults.Ok((await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View);
+        SetupReadingHold hold, ICurrentPrincipalAccessor principal, CancellationToken ct)
+        => TypedResults.Ok(
+            For(principal.Current, (await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View));
+
+    // The folders are for the settings page. An account that cannot configure the extension reads
+    // only whether each check passed.
+    private static SetupCheckView For(CovePrincipal? caller, SetupCheckView view)
+        => caller?.Has(Permissions.ExtensionsConfigure) is true
+            ? view
+            : view with { Items = [.. view.Items.Select(item => item with { Subject = null })] };
 }

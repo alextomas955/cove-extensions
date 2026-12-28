@@ -15,6 +15,7 @@ internal static class SettingsProjector
         => new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
+            options.DeletedFileBehavior,
             options.WhisparrWebAddress,
             options.LinkAfterScan is not null,
             options.PerformersInWhisparr,
@@ -58,6 +59,7 @@ internal static class SettingsProjector
         {
             Connection = ApplyToConnection(stored.Connection, request, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
+            DeletedFileBehavior = request.DeletedFileBehavior ?? stored.DeletedFileBehavior,
             WhisparrWebAddress = request.WebAddress is { } web
                 ? WhisparrBinding.NormaliseAddress(web)
                 : stored.WhisparrWebAddress,

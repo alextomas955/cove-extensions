@@ -3,11 +3,10 @@
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { expect } from "@cove-extensions/e2e";
 import { fileOf } from "@cove-extensions/e2e/cove-api";
-import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED } from "../../lib/contract.mjs";
-import { runLibrary } from "../../lib/job-steps.mjs";
+import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,
@@ -98,33 +97,17 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   expect(linked, `no name in ${entityFolder} spells the identity of ${gone.path}`).toContain(
     goneLink,
   );
-  const deleted = await api.delete(
-    `/api/videos/${String(second.id)}?deleteFile=true&deleteGenerated=true`,
-  );
-  expect(
-    deleted.status,
-    `Cove would not delete the video: ${String(deleted.text).slice(0, 300)}`,
-  ).toBeLessThan(300);
-  // Polled, because Cove deletes the file some time after it answers.
-  const { settled } = await attemptUntil(
-    async (_signal, record) => {
-      const read = await identityOf(cove, gone.path);
-      record(read === null ? "gone" : JSON.stringify(read));
-      return read === null ? { value: true } : null;
-    },
-    {
-      timeoutMs: 60_000,
-      intervalMs: 2_000,
-      label: "the host deleting the file it was told to",
-    },
-  );
-  expect(settled, `Cove left ${gone.path} where it was`).toBe(true);
-  expect(
-    (await identityOf(cove, `${entityFolder}/${goneLink}`))?.names,
-    "the link is not the last name the deleted file has, so removing it would free nothing",
-  ).toBe(1);
-
-  await runLibrary(api, "the pass after the deletion");
+  // Deleting a video starts the pass by itself, once Cove has deleted the file.
+  await cleanUpAfter(api, "the deletion", async () => {
+    const deleted = await api.delete(
+      `/api/videos/${String(second.id)}?deleteFile=true&deleteGenerated=true`,
+    );
+    expect(
+      deleted.status,
+      `Cove would not delete the video: ${String(deleted.text).slice(0, 300)}`,
+    ).toBeLessThan(300);
+  });
+  expect(await identityOf(cove, gone.path), `Cove left ${gone.path} where it was`).toBeNull();
 
   expect(
     await namesIn(cove, entityFolder),
@@ -151,20 +134,15 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   ).not.toBeNull();
 
   // The entity's last file, which takes the entity out of any walk over what the library holds. The
-  // row and the file go separately, because Cove's record still names the path from before the rename.
-  const lastLink = linkNameOf(await identityOf(cove, whereItActuallyIs), ".mp4");
-  const emptied = await api.delete(`/api/videos/${String(owned.video.id)}`);
-  expect(
-    emptied.status,
-    `Cove would not delete the video: ${String(emptied.text).slice(0, 300)}`,
-  ).toBeLessThan(300);
+  // file goes first, because Cove's record still names the path from before the rename.
   await removeOnDisk(cove, whereItActuallyIs);
-  expect(
-    (await identityOf(cove, `${entityFolder}/${lastLink}`))?.names,
-    "the link is not the last name the file has, so removing it would free nothing",
-  ).toBe(1);
-
-  await runLibrary(api, "the pass after the entity's last file went");
+  await cleanUpAfter(api, "the entity's last file going", async () => {
+    const emptied = await api.delete(`/api/videos/${String(owned.video.id)}`);
+    expect(
+      emptied.status,
+      `Cove would not delete the video: ${String(emptied.text).slice(0, 300)}`,
+    ).toBeLessThan(300);
+  });
 
   expect(
     await namesIn(cove, entityFolder),

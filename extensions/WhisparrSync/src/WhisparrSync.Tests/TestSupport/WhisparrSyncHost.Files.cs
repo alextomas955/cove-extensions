@@ -133,6 +133,24 @@ internal sealed partial class WhisparrSyncHost
         => Assert.Equal(
             LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));
 
+    /// <summary>Puts a name in the folder that has the form of a link, and whose file cannot be read.</summary>
+    /// <remarks>Windows opens no folder as a file. Elsewhere, a symbolic link to nothing is not
+    /// followed.</remarks>
+    public static string PutALinkCoveCannotRead(string folder)
+    {
+        var path = folder + "/1-2.mp4";
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(path);
+        }
+        else
+        {
+            File.CreateSymbolicLink(path, path + ".gone");
+        }
+
+        return path;
+    }
+
     /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)
@@ -160,6 +178,13 @@ internal sealed partial class WhisparrSyncHost
 
     public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
 
+    /// <summary>As a program that has the file open does on Windows, and a folder closed to Cove does
+    /// elsewhere.</summary>
+    public static IDisposable KeptFromRemoval(string path)
+        => OperatingSystem.IsWindows()
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
+            : new ClosedFolder(Path.GetDirectoryName(path)!);
+
     private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
 
     private void RemoveFolders()
@@ -167,6 +192,29 @@ internal sealed partial class WhisparrSyncHost
         foreach (var folder in _folders)
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class ClosedFolder : IDisposable
+    {
+        private readonly string _folder;
+        private readonly UnixFileMode _mode;
+
+        public ClosedFolder(string folder)
+        {
+            _folder = folder;
+            _mode = OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(folder);
+            Set(UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        public void Dispose() => Set(_mode);
+
+        private void Set(UnixFileMode mode)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(_folder, mode);
+            }
         }
     }
 }

@@ -32,6 +32,13 @@ beforeEach(() => {
 // within eleven hours of it reads the same date.
 const LAST_IMPORT = "2026-03-14T12:00:00Z";
 
+// Below the URL base Whisparr is served under.
+const PAGES = {
+  queue: "https://media.example/whisparr/activity/queue",
+  wanted: "https://media.example/whisparr/wanted/missing",
+  calendar: "https://media.example/whisparr/calendar",
+};
+
 const NOT_CONNECTED = setupFailing({ kind: "connection", reason: "notConfigured" });
 
 const UNREACHABLE = setupFailing({ kind: "connection", reason: "unreachable" });
@@ -57,14 +64,39 @@ function rows(): string[] {
 }
 
 test("a set up instance states its queue and the last import", async () => {
-  mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT });
+  mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT, pages: PAGES });
 
   await screen.findByText("3 items");
   expect(rows()).toEqual(["Queue: 3 items", "Last import: 14 Mar 2026"]);
 });
 
+test.each([
+  ["the setup is finished", undefined, 3],
+  ["the setup could not be read", errorAnswer(500), 3],
+  ["the queue could not be read", undefined, null],
+])("the widget opens Whisparr's own pages in a new tab: %s", async (_, setup, queueCount) => {
+  mount({ queueCount, lastImportAtUtc: null, pages: PAGES });
+  if (setup !== undefined) onRoute("GET", "setup", setup);
+
+  await screen.findByRole("link", { name: "Open Queue in Whisparr" });
+
+  const links = screen.getAllByRole("link").filter((link) => link.hasAttribute("target"));
+  expect(
+    links.map((link) => [
+      link.getAttribute("aria-label"),
+      link.textContent,
+      link.getAttribute("href"),
+    ]),
+  ).toEqual([
+    ["Open Queue in Whisparr", "Queue", PAGES.queue],
+    ["Open Wanted in Whisparr", "Wanted", PAGES.wanted],
+    ["Open Calendar in Whisparr", "Calendar", PAGES.calendar],
+  ]);
+  expect(links.map((link) => link.getAttribute("rel"))).toEqual(Array(3).fill("noreferrer"));
+});
+
 test("the values stay pending until the setup answers, so no notice replaces them", async () => {
-  mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT });
+  mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT, pages: PAGES });
   onRoute("GET", "setup", neverAnswers);
 
   await screen.findByRole("link", { name: "Open settings" });
@@ -72,6 +104,7 @@ test("the values stay pending until the setup answers, so no notice replaces the
   await act(() => Promise.resolve());
 
   expect(rows()).toEqual(["Queue: …", "Last import: …"]);
+  expect(screen.queryByText("Open in Whisparr")).toBeNull();
 });
 
 const RENAMING_WENT_OFF = "Cove turned off Whisparr's file renaming because Renamer is on.";
@@ -83,7 +116,7 @@ test.each([
   "the widget says that Whisparr's renaming went off until it is dismissed: %s",
   async (acknowledged, times) => {
     mount(
-      { queueCount: 3, lastImportAtUtc: null },
+      { queueCount: 3, lastImportAtUtc: null, pages: PAGES },
       setupRenaming({ renamerActive: true, renameScenesTurnedOff: true, acknowledged }),
     );
 
@@ -97,7 +130,7 @@ test.each([
   [1, "1 item"],
   [1234, "1,234 items"],
 ])("a queue of %i reads: %s", async (queueCount, value) => {
-  mount({ queueCount, lastImportAtUtc: null });
+  mount({ queueCount, lastImportAtUtc: null, pages: PAGES });
 
   expect(await screen.findByText(value)).not.toBeNull();
 });
@@ -112,7 +145,7 @@ test.each([
   ],
 ])("only the notice stands in the widget: %s %s", async (title, body, setup) => {
   const user = userEvent.setup();
-  mount({ queueCount: 3, lastImportAtUtc: null }, setup);
+  mount({ queueCount: 3, lastImportAtUtc: null, pages: PAGES }, setup);
 
   const notice = await screen.findByRole("region", { name: title });
   await user.click(await within(notice).findByRole("button", { name: "Open settings" }));
@@ -124,7 +157,7 @@ test.each([
 });
 
 test("a setup that could not be read is not shown as unfinished", async () => {
-  mount({ queueCount: 3, lastImportAtUtc: null });
+  mount({ queueCount: 3, lastImportAtUtc: null, pages: PAGES });
   onRoute("GET", "setup", errorAnswer(500));
 
   await screen.findByText("3 items");
@@ -133,7 +166,7 @@ test("a setup that could not be read is not shown as unfinished", async () => {
 });
 
 test("an account that may not read the setup gets one sentence and no way to the settings", async () => {
-  mount({ queueCount: 3, lastImportAtUtc: null });
+  mount({ queueCount: 3, lastImportAtUtc: null, pages: PAGES });
   onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
 
   await screen.findByText(
@@ -149,12 +182,12 @@ test("an account that may not read the setup gets one sentence and no way to the
 test("Try again reads the setup again, is unavailable meanwhile, and reads the queue after it", async () => {
   const user = userEvent.setup();
   const answer = Promise.withResolvers<SetupCheckView>();
-  mount({ queueCount: null, lastImportAtUtc: null }, UNREACHABLE);
+  mount({ queueCount: null, lastImportAtUtc: null, pages: PAGES }, UNREACHABLE);
   const notice = await screen.findByRole("region", { name: "Cove could not reach Whisparr" });
   expect(notice.textContent).toContain("Check that Whisparr is running.");
   expect(await screen.findByRole("link", { name: "Open settings" })).toBeTruthy();
   onRoute("POST", "setup/read-again", () => answer.promise);
-  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
+  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null, pages: PAGES });
 
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
   const waiting = await screen.findByRole("button", {
@@ -178,11 +211,11 @@ test("a failed read while the setup is incomplete is not read again", async () =
 
 test("a queue not read while Whisparr was unreachable is read again once the setup passes", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  mount({ queueCount: null, lastImportAtUtc: null }, UNREACHABLE);
+  mount({ queueCount: null, lastImportAtUtc: null, pages: PAGES }, UNREACHABLE);
   await screen.findByText("Cove could not reach Whisparr");
 
   answerSetup(SETUP_READY);
-  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
+  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null, pages: PAGES });
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   await screen.findByText("Could not read");
   await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -191,7 +224,11 @@ test("a queue not read while Whisparr was unreachable is read again once the set
 });
 
 test.each([
-  ["Whisparr gave no count", { queueCount: null, lastImportAtUtc: null }, "Last import: None yet"],
+  [
+    "Whisparr gave no count",
+    { queueCount: null, lastImportAtUtc: null, pages: PAGES },
+    "Last import: None yet",
+  ],
   ["the route failed", errorAnswer(500), "Last import: Could not read"],
 ])("a queue that was not read is not shown as empty: %s", async (_, reply, lastImport) => {
   mount(reply);
@@ -221,7 +258,7 @@ test("a queue route that keeps failing is asked at growing waits, then left", as
 
 test("the header link opens this extension's settings tab", async () => {
   const user = userEvent.setup();
-  mount({ queueCount: 0, lastImportAtUtc: null });
+  mount({ queueCount: 0, lastImportAtUtc: null, pages: PAGES });
 
   await user.click(await screen.findByRole("link", { name: "Open settings" }));
 
@@ -234,7 +271,7 @@ test.each([
 ])(
   "an account Cove does not show the settings tab to is offered no way to it on %s",
   async (_, setup, shown) => {
-    mount({ queueCount: 0, lastImportAtUtc: null }, setup, false);
+    mount({ queueCount: 0, lastImportAtUtc: null, pages: PAGES }, setup, false);
 
     await screen.findByText(shown);
     await waitFor(() => expect(callsTo("GET", "access")).toHaveLength(1));

@@ -50,9 +50,18 @@ internal static class RunRefusal
             RefusalKind.MetadataSourceNotRead => SourceNotRead,
             RefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
+            RefusalKind.InstanceDidNotReportTheChange
+                => "Whisparr accepted the change, but Cove could not confirm it.",
+            RefusalKind.ScenesNotAllListed
+                => "Whisparr did not list all scenes of this performer. Select Monitor new releases again later.",
+            RefusalKind.SourceScenesNotRead
+                => "Cove could not read the scenes of this performer from the metadata source. Check it in "
+                    + "Settings → Data Sources & Data → Metadata Servers.",
+            RefusalKind.CallerMayNotReachThisEntity
+                => "The account that started this job may no longer see this studio or performer.",
+            RefusalKind.MonitoringChangedSince
+                => "The monitoring of this performer was changed after this job was started.",
             RefusalKind.None
-                or RefusalKind.CallerMayNotReachThisEntity
-                or RefusalKind.InstanceDidNotReportTheChange
                 or RefusalKind.WhisparrHasNoEntryForScene
                 or RefusalKind.WhisparrAlreadyHoldsThisScene
                 or RefusalKind.WhisparrIsNotMonitoringThisScene
@@ -60,6 +69,7 @@ internal static class RunRefusal
                 or RefusalKind.SceneIsNotExcluded
                 or RefusalKind.SceneIsAlreadyExcluded
                 or RefusalKind.SceneIsAlreadyInThatState
+                or RefusalKind.LibraryMayHaveScene
                 => throw new ArgumentException($"No run ends on {refusal.Kind}.", nameof(refusal)),
             _ => throw new UnreachableException(),
         };

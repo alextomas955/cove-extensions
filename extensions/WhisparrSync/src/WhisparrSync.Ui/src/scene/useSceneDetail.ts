@@ -3,13 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
+  whisparrSyncGetQualityProfilesQueryKey,
   whisparrSyncGetSceneDetailOptions,
   whisparrSyncGetSceneDetailQueryKey,
   whisparrSyncLinkSceneFile,
   whisparrSyncMonitorScene,
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
+  whisparrSyncSetSceneQualityProfile,
   whisparrSyncUnmonitorScene,
+  type SceneActionResult,
   type SceneBatchVerb,
   type SceneDetailView,
 } from "../wire";
@@ -21,7 +24,7 @@ import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { LinkFilePress, ScenePress } from "./scenePressLogic";
+import type { LinkFilePress, SceneAsk, ScenePress } from "./scenePressLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
@@ -29,9 +32,9 @@ export interface SceneDetail {
   readonly readRefused: boolean;
   readonly view: SceneDetailView | null;
   readonly press: ScenePress;
-  /** The last verb came after the last Link my file press and after what that press started. */
-  readonly verbIsLatest: boolean;
-  readonly act: (verb: SceneBatchVerb) => void;
+  /** The last press came after the last Link my file press and after what that press started. */
+  readonly pressIsLatest: boolean;
+  readonly act: (ask: SceneAsk) => void;
   readonly readAgain: () => void;
   readonly linkPress: LinkFilePress;
   readonly linkRun: Run | null;
@@ -47,6 +50,19 @@ const SCENE_VERBS = {
   exclude: whisparrSyncExcludeScene,
   removeExclusion: whisparrSyncRemoveSceneExclusion,
 } satisfies Record<SceneBatchVerb, unknown>;
+
+async function send(coveId: number, ask: SceneAsk): Promise<SceneActionResult> {
+  const path = { coveId };
+  if (typeof ask === "string") {
+    return (await SCENE_VERBS[ask]({ path, throwOnError: true })).data;
+  }
+  const { data } = await whisparrSyncSetSceneQualityProfile({
+    path,
+    body: { qualityProfileId: ask.profile.id },
+    throwOnError: true,
+  });
+  return { ...data, searchIsWithWhisparr: false };
+}
 
 const FILE_IMPORT_REREAD_MS = 2_000;
 
@@ -64,13 +80,14 @@ export function useSceneDetail(coveId: number): SceneDetail {
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
     });
+    // A profile that was chosen can be gone from Whisparr.
+    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
     // The badges on Cove's cards are not in the query cache.
     announceCardsChanged("video", [coveId]);
   }, [queryClient, coveId]);
 
   const mutation = useMutation({
-    mutationFn: async (verb: SceneBatchVerb) =>
-      (await SCENE_VERBS[verb]({ path: { coveId }, throwOnError: true })).data,
+    mutationFn: (ask: SceneAsk) => send(coveId, ask),
     meta: OWN_FEEDBACK,
     // After a failure too: Exclude can unmonitor the scene and then get no answer. Not awaited, so
     // the controls are released when the verb is answered.
@@ -117,8 +134,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     press: pressOf(mutation),
-    verbIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
-    act: (verb) => mutation.mutate(verb),
+    pressIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
+    act: (ask) => mutation.mutate(ask),
     readAgain: () => setupAgain.readAgain(() => void query.refetch()),
     linkPress,
     linkRun,

@@ -10,14 +10,27 @@ import {
 } from "./catalogueGapLogic";
 
 function figures(instanceCatalogueCount: number, providerCatalogueCount: number | null) {
-  return { refusal: "none", instanceCatalogueCount, providerCatalogueCount } as const;
+  return {
+    refusal: "none",
+    instanceCatalogueCount,
+    providerCatalogueCount,
+    onlyExcludedAreUnlisted: false,
+  } as const;
 }
 
 const SHORT = figures(340, 1205);
 
-const ALL_SCENES: EntityCatalogueReading = { scope: "allScenes", readsCatalogue: true };
-const NEW_RELEASES: EntityCatalogueReading = { scope: "futureScenes", readsCatalogue: true };
-const NOT_ASKED: EntityCatalogueReading = { scope: null, readsCatalogue: false };
+const ALL_SCENES: EntityCatalogueReading = {
+  kind: "studio",
+  scope: "allScenes",
+  readsCatalogue: true,
+};
+const NEW_RELEASES: EntityCatalogueReading = {
+  kind: "studio",
+  scope: "futureScenes",
+  readsCatalogue: true,
+};
+const NOT_ASKED: EntityCatalogueReading = { kind: "studio", scope: null, readsCatalogue: false };
 
 // The pace the tab reads at on its own.
 function readsAnswering(...counts: number[]): ArrivalWatch | null {
@@ -55,18 +68,33 @@ describe("why Whisparr's list is short of the source's", () => {
     ).toBe("notAsked");
   });
 
+  it("says nothing, and stops rereading, once only excluded scenes are absent", () => {
+    const complete = { ...figures(40, 41), onlyExcludedAreUnlisted: true };
+
+    expect(catalogueGap(complete, ALL_SCENES, null)).toBeNull();
+    expect(catalogueGap(complete, NOT_ASKED, null)).toBeNull();
+    expect(keepsRereading(complete, ALL_SCENES, null)).toBe(false);
+  });
+
   it("says nothing where the source answered no figure", () =>
     expect(catalogueGap(figures(340, null), ALL_SCENES, null)).toBeNull());
 
   it("says nothing where the source counts nothing", () =>
     expect(catalogueGap(figures(0, 0), ALL_SCENES, null)).toBeNull());
 
-  it("says nothing under new releases only, whose older scenes Whisparr excludes", () =>
+  it("says nothing for a studio under new releases only, whose older scenes Whisparr excludes", () =>
     expect(catalogueGap(figures(0, 3806), NEW_RELEASES, null)).toBeNull());
+
+  it("waits for the older scenes of a performer under new releases only, which Whisparr lists", () => {
+    const performer = { ...NEW_RELEASES, kind: "performer" } as const;
+
+    expect(catalogueGap(figures(0, 2), performer, null)?.cause).toBe("canStillGrow");
+    expect(keepsRereading(figures(0, 2), performer, null)).toBe(true);
+  });
 
   it("says nothing before the scope has been read, or where that read failed", () => {
     expect(catalogueGap(SHORT, undefined, null)).toBeNull();
-    expect(catalogueGap(SHORT, { scope: null, readsCatalogue: null }, null)).toBeNull();
+    expect(catalogueGap(SHORT, { ...NOT_ASKED, readsCatalogue: null }, null)).toBeNull();
   });
 
   it("says nothing once Whisparr lists at least what the source counts", () => {

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
-import type { SyncPreviewView } from "../../wire";
+import type { DeletedFileBehavior, SyncPreviewView } from "../../wire";
 import { problemIn, startFailure } from "../../common/lib/run";
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
@@ -23,6 +23,7 @@ import {
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOT_YET_IN_WHISPARR,
+  SYNC_ONLY_CHECKS_DELETED_FILES,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
   SYNC_SHOW_SKIPPED_VIDEOS,
@@ -37,18 +38,26 @@ import {
 } from "./syncCopy";
 import { hasFailed } from "../changeFailureLogic";
 import { describeInstant } from "../relativeTimeLogic";
-import { skippedVideosHref, syncConfirmation, syncDisabledReason } from "./syncLibraryLogic";
+import {
+  onlyChecksDeletedFiles,
+  skippedVideosHref,
+  syncConfirmation,
+  syncDisabledReason,
+} from "./syncLibraryLogic";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSyncLibrary } from "./useSyncLibrary";
 
 export function SyncLibrarySection({
   sync,
   now,
+  deletedFileBehavior,
   setupReason,
   connectionReason,
 }: Readonly<{
   sync: UseSyncLibrary;
   now: number;
+  /** As stored. */
+  deletedFileBehavior: DeletedFileBehavior;
   setupReason: string | null;
   connectionReason: string | null;
 }>) {
@@ -67,9 +76,7 @@ export function SyncLibrarySection({
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
   const syncReason =
-    counts === null
-      ? null
-      : syncDisabledReason({ setupReason, starting, counting, counts, monitorAlso });
+    counts === null ? null : syncDisabledReason({ setupReason, starting, counting, counts });
   const countFinished =
     lastPress === "count" &&
     !counting &&
@@ -113,6 +120,11 @@ export function SyncLibrarySection({
                 onClick={() => setConfirming(true)}
               />
             )}
+            {counts !== null &&
+              syncReason === null &&
+              onlyChecksDeletedFiles(counts, monitorAlso) && (
+                <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
+              )}
             <DisabledControl
               name={counts === null && !recountFailed ? SYNC_COUNT : SYNC_COUNT_AGAIN}
               variant={counts === null && lastSyncedAt === null ? "primary" : "ghost"}
@@ -165,7 +177,7 @@ export function SyncLibrarySection({
       {confirming && counts !== null && (
         <PortaledConfirm
           label={SYNC_LIBRARY}
-          message={syncConfirmation(counts, monitorAlso)}
+          message={syncConfirmation(counts, monitorAlso, deletedFileBehavior)}
           destructive={false}
           onConfirm={() => {
             setConfirming(false);

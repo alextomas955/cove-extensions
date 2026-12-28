@@ -85,6 +85,16 @@ public sealed class TreeLinkRemovalGuardTests
         Assert.Equal(TreeNameKept.IdentityCouldNotBeRead, verdict);
     }
 
+    // Windows cannot read a folder in there as a file.
+    [Theory]
+    [InlineData("Extras")]
+    [InlineData("Studio-Name.mp4")]
+    [InlineData("72-.mp4")]
+    public void ANameThatIsNoLinksIsNotSaidToWaitWhereItCouldNotBeRead(string name)
+        => Assert.Equal(
+            TreeNameKept.NotComposedHere,
+            TreeLinkRemovalGuard.Decide(EntityFolder, EntityFolder + "/" + name, read: null, Now));
+
     [Fact]
     public void ANameChangedInsideTheSettleWindowIsKeptAndReportedAsWaiting()
     {

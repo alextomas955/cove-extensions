@@ -8,6 +8,8 @@ import { PlaceSentence } from "./PlaceSentence";
 
 export interface NoticeText {
   readonly title: string;
+  /** What Whisparr wrote, in a paragraph before the body. It can hold a long path. */
+  readonly quoted?: string;
   readonly body: string | null;
 }
 
@@ -57,6 +59,11 @@ export function Notice({
           <Heading id={titleId} className={NOTICE_TITLE_CLASS}>
             {text.title}
           </Heading>
+          {text.quoted === undefined ? null : (
+            <p className="text-sm text-secondary" style={{ overflowWrap: "anywhere" }}>
+              {text.quoted}
+            </p>
+          )}
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
               <PlaceSentence sentence={text.body} onFollow={onFollow} />

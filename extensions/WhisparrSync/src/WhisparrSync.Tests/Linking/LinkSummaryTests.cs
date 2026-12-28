@@ -72,6 +72,11 @@ public sealed class LinkSummaryTests
         ["0 imported by Whisparr, 4 links removed."] = new LinkRun { LinksRemoved = 4 },
         ["0 imported by Whisparr, 2 waiting for a later job."]
             = new LinkRun { LinksWaiting = 2 },
+        ["0 imported by Whisparr, 6 links removed. 6 scenes excluded because you deleted their files."]
+            = new LinkRun { LinksRemoved = 6, ScenesExcluded = 6 },
+        ["0 imported by Whisparr, 4 links removed. 4 scenes unmonitored because you deleted their files. "
+            + "Whisparr did not change 2 more. The next sync tries again."]
+            = new LinkRun { LinksRemoved = 4, ScenesUnmonitored = 4, ScenesNotChanged = 2 },
     };
 
     public static TheoryData<string> Lines => [.. Runs.Keys];

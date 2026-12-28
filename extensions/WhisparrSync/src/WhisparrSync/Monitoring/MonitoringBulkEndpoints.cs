@@ -16,16 +16,17 @@ internal static class MonitoringBulkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entities/bulk-monitor", BulkMonitorEnqueue)
+        endpoints.MapPost("/entities/bulk-monitor", BulkMonitorEnqueueAsync)
             .WithName("WhisparrSyncBulkMonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
-    private static Results<Accepted<JobEnqueued>, BadRequestProblem> BulkMonitorEnqueue(
+    private static async Task<Results<Accepted<JobEnqueued>, BadRequestProblem>> BulkMonitorEnqueueAsync(
         MonitorBulkRequest request,
         ICurrentPrincipalAccessor principal,
-        JobQueue jobs)
+        JobQueue jobs,
+        NewReleasesPresses newReleases)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -74,14 +75,26 @@ internal static class MonitoringBulkEndpoints
             ? JobQueue.Selected(entityIds.Length, "studio", "studios")
             : JobQueue.Selected(entityIds.Length, "performer", "performers");
 
-        // Exclusive, so two batches over overlapping selections do not send overlapping adds.
-        var jobId = jobs.Enqueue<MonitoringBulkJob>(
-            MonitoringBulkJob.JobId,
-            $"{rowLabel}, {selected}",
-            (job, progress, ct) => job.RunAsync(batch, progress, ct),
-            exclusive: true);
+        // Another verb over a selection needs no word to a job before it, because it runs after it.
+        var jobId = verb is MonitorBulkVerb.Monitor
+            && EntityMonitoring.ListsOlderScenesFirst(kind, batch.ScopeOrDefault)
+                ? await newReleases
+                    .OpenAsync(
+                        entityIds,
+                        press => Task.FromResult(Enqueue(batch with { NewReleases = press })),
+                        started => started)
+                    .ConfigureAwait(false)
+                : Enqueue(batch);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
+
+        // Exclusive, so two batches over overlapping selections do not send overlapping adds.
+        string Enqueue(MonitorBulkBatch enqueued)
+            => jobs.Enqueue<MonitoringBulkJob>(
+                MonitoringBulkJob.JobId,
+                $"{rowLabel}, {selected}",
+                (job, progress, ct) => job.RunAsync(enqueued, progress, ct),
+                exclusive: true);
     }
 
     // Matched against the constants the registration declares, which are what the selection bar

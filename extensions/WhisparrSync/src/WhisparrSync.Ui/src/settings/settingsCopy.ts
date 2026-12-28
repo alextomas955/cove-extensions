@@ -82,6 +82,25 @@ export const UPGRADE_KEEPS_BOTH_FILES =
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
   "The scene plays the new file. An old file that Cove linked stays in your library folder.";
 
+export const DELETED_TITLE = "When you delete a file in Cove";
+
+export const DELETED_HELPER =
+  "Only when Cove has no other video of the scene. Files that Whisparr downloaded stay in Whisparr.";
+
+export const DELETED_UNMONITOR = "Unmonitor the scene";
+
+export const DELETED_UNMONITOR_CONSEQUENCE =
+  'Whisparr does not download it again. "Monitor all scenes" on a studio or performer can monitor it again.';
+
+export const DELETED_EXCLUDE = "Exclude it";
+
+export const DELETED_EXCLUDE_CONSEQUENCE =
+  "Whisparr does not add or download it until you remove the exclusion.";
+
+export const DELETED_KEEP_MONITORED = "Leave it monitored";
+
+export const DELETED_KEEP_MONITORED_CONSEQUENCE = "Whisparr can download it again.";
+
 export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 
 export const PERFORMERS_HELPER =
@@ -125,6 +144,7 @@ export const UNSAVED_FIELD_NAME = {
   qualityProfile: "the quality profile",
   // A label that reads as a clause is quoted.
   upgradeBehavior: `"${UPGRADE_TITLE}"`,
+  deletedFileBehavior: `"${DELETED_TITLE}"`,
   linkAfterScan: "linking new files after a scan",
   performersInWhisparr: `"${PERFORMERS_TITLE}"`,
 };
@@ -165,14 +185,6 @@ export function hoursAgo(count: number): string {
   return `${counted(count, "hour")} ago`;
 }
 
-/** Not the locale formatter, so an instant reads the same everywhere. */
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** @param monthIndex counted from zero, as the platform counts it */
-export function dateSentence(day: number, monthIndex: number, year: number): string {
-  return `${String(day)} ${MONTHS[monthIndex]} ${String(year)}`;
-}
-
 export const WIDGET_TITLE = "Whisparr Sync";
 
 export const WIDGET_SETUP = "Setup";
@@ -209,6 +221,17 @@ export const WIDGET_NOT_READ = "Could not read";
 export const WIDGET_NO_IMPORT = "None yet";
 
 export const WIDGET_OPEN_SETTINGS = "Open settings";
+
+/** The names Whisparr's own menu gives them. */
+export const WIDGET_WHISPARR_PAGES = {
+  queue: "Queue",
+  wanted: "Wanted",
+  calendar: "Calendar",
+} as const;
+
+export function openPageInWhisparr(page: string): string {
+  return `Open ${page} in Whisparr`;
+}
 
 export function fullAddressNeeded(field: string): string {
   return `Enter the full ${field}, with http:// or https://.`;

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
@@ -53,8 +54,53 @@ public sealed class BulkCallerReachTests
         host.Caller = WhisparrSyncHost.CallerHolding("*");
         var progress = await host.RunJobsAsync();
 
-        Assert.Equal("Nothing was monitored. 1 studio skipped.", progress.Summaries[^1]);
+        Assert.Equal(
+            "Nothing was monitored. 1 studio skipped (no access for your Cove account).", progress.Summaries[^1]);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route.StartsWith("studio", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("entity/performer/1/monitor", "futureScenes")]
+    [InlineData("entity/performer/1/monitor", "allScenes")]
+    [InlineData("entity/performer/1/missing/monitor-all", null)]
+    public async Task AJobOnOnePerformerDoesNothingOnceItsCallerMayNoLongerSeeThePerformer(string route, string? scope)
+    {
+        await using var host = await StartForAConfiguringCallerAsync(monitored: false);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.PerformersRead);
+        (await host.Http.PostAsJsonAsync(host.Route(route), new { scope }, TestContext.Current.CancellationToken))
+            .EnsureSuccessStatusCode();
+        host.Authorization.Denied.Add((EntityKinds.Performer, 1));
+        host.Whisparr.Forget();
+
+        // Whoever asks for a page next is not who asked for the job.
+        host.Caller = WhisparrSyncHost.CallerHolding("*");
+        var progress = await host.RunJobsAsync();
+
+        Assert.Equal(
+            "The account that started this job may no longer see this studio or performer.", progress.Summaries[^1]);
+        Assert.Empty(host.Whisparr.Requests);
+    }
+
+    [Fact]
+    public async Task TheLinkingThatFollowsAJobIsForTheCallerOfThatJob()
+    {
+        await using var host = await StartForAConfiguringCallerAsync(monitored: false);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.PerformersRead);
+        await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Put, "performer/editor"))
+            {
+                host.Authorization.Denied.Add((EntityKinds.Performer, 1));
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.RunJobsAsync();
+
+        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
+        host.AssertFailed("The account that started this job may no longer see this studio or performer.");
     }
 
     [Fact]

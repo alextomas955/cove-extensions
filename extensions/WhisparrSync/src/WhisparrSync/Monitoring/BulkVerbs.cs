@@ -7,6 +7,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
@@ -19,6 +20,7 @@ internal sealed class BulkVerbs(
     WhisparrTargets targets,
     HeldEntityReader entities,
     EntityMonitoring monitoring,
+    PerformerNewReleases newReleases,
     AddDefaultsResolver adds,
     BulkLinking linking)
 {
@@ -30,6 +32,8 @@ internal sealed class BulkVerbs(
 
     internal NotAddedReasons NotAdded { get; } = new();
 
+    internal SkippedReasons Skipped { get; } = new();
+
     internal bool CancelledBehindASearch { get; private set; }
 
     // Entities that needed no change, which their units report as succeeded.
@@ -37,8 +41,19 @@ internal sealed class BulkVerbs(
 
     internal int RefusedByWhisparr { get; private set; }
 
+    // Performers not set to new releases, because their older scenes would have been wanted.
+    internal int ScenesNotAllListed { get; private set; }
+
+    internal int SourceScenesNotRead { get; private set; }
+
+    // Set to new releases while they were monitored, so their older scenes stay monitored.
+    internal bool OlderScenesCanDownload { get; private set; }
+
+    internal int WithNoScenesAtSource { get; private set; }
+
     // The search command takes an id array, so the whole selection is one call.
-    internal Selection<RefusalKind> SelectionOf(MonitorBulkBatch batch, string? checkedAddress)
+    internal Selection<RefusalKind> SelectionOf(
+        MonitorBulkBatch batch, string? checkedAddress, IJobProgress progress)
         => new()
         {
             Ids = batch.EntityIds,
@@ -56,7 +71,7 @@ internal sealed class BulkVerbs(
                 resolved.Unanswered.ThrowIfStopped();
                 return batch.Verb == MonitorBulkVerb.SearchAllMonitored
                     ? await NameOneAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false)
-                    : await ActOnOneAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false);
+                    : await ActOnOneAsync(batch, coveId, resolved, progress, entityCt).ConfigureAwait(false);
             },
             Together = runCt => Target is { } resolved
                 ? SearchNamedAsync(batch.Kind, resolved, runCt)
@@ -69,7 +84,15 @@ internal sealed class BulkVerbs(
     private JobUnitOutcome Settle(RefusalKind refusal)
     {
         RefusedByWhisparr += refusal is RefusalKind.InstanceRefused ? 1 : 0;
-        return RefusedUnit.OutcomeOf(refusal);
+        ScenesNotAllListed += refusal is RefusalKind.ScenesNotAllListed ? 1 : 0;
+        SourceScenesNotRead += refusal is RefusalKind.SourceScenesNotRead ? 1 : 0;
+        var outcome = RefusedUnit.OutcomeOf(refusal);
+        if (outcome is JobUnitOutcome.Skipped)
+        {
+            Skipped.Note(refusal);
+        }
+
+        return outcome;
     }
 
     // An entity Whisparr does not hold is not sent: the command fails on the first id Whisparr does
@@ -107,10 +130,14 @@ internal sealed class BulkVerbs(
     }
 
     private async Task<RefusalKind> ActOnOneAsync(
-        MonitorBulkBatch batch, int coveId, WhisparrTarget resolved, CancellationToken entityCt)
+        MonitorBulkBatch batch,
+        int coveId,
+        WhisparrTarget resolved,
+        IJobProgress progress,
+        CancellationToken entityCt)
     {
         var (view, listedScenesUnmarked, alreadyInThatState) =
-            await SendAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false);
+            await SendAsync(batch, coveId, resolved, progress, entityCt).ConfigureAwait(false);
 
         // The route for one entity answers this as the entity's state. In a selection it is an
         // entity the run could not act on.
@@ -137,16 +164,22 @@ internal sealed class BulkVerbs(
 
     // A refusal is answered per entity and does not fail the batch.
     private async Task<MonitorResolution> SendAsync(
-        MonitorBulkBatch batch, int coveId, WhisparrTarget resolved, CancellationToken entityCt)
+        MonitorBulkBatch batch,
+        int coveId,
+        WhisparrTarget resolved,
+        IJobProgress progress,
+        CancellationToken entityCt)
     {
         var entity = new MonitoredEntity(batch.Kind, coveId);
 
         return batch.Verb switch
         {
+            MonitorBulkVerb.Monitor when batch.NewReleases is { } press
+                => await NewReleasesAsync(press).ConfigureAwait(false),
             MonitorBulkVerb.Monitor => await monitoring.MonitorAsync(
                 entity,
                 resolved,
-                batch.Scope ?? MonitorScope.FutureScenes,
+                batch.ScopeOrDefault,
                 addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
                 entityCt).ConfigureAwait(false),
             MonitorBulkVerb.Unmonitor => await monitoring.UnmonitorAsync(
@@ -155,5 +188,23 @@ internal sealed class BulkVerbs(
                 => throw new InvalidOperationException("One command searches the whole selection."),
             _ => throw new UnreachableException(),
         };
+
+        async Task<MonitorResolution> NewReleasesAsync(NewReleasesPress press)
+        {
+            var resolution = await newReleases.MonitorAsync(
+                coveId,
+                press,
+                resolved,
+                addCt => adds.ForEntityInRunAsync(resolved, entity, addCt),
+                progress,
+                entityCt).ConfigureAwait(false);
+            if (resolution.View.Refusal.Kind is RefusalKind.None)
+            {
+                WithNoScenesAtSource += newReleases.SourceListsNoScenes ? 1 : 0;
+                OlderScenesCanDownload |= newReleases.WasMonitored;
+            }
+
+            return resolution;
+        }
     }
 }

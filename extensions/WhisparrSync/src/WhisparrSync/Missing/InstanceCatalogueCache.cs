@@ -1,7 +1,33 @@
+using System.Collections.Concurrent;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
+
+/// <summary>
+/// One read of an entity's catalogue from Whisparr, with what the metadata source has said of it
+/// since. It is held and dropped as one.
+/// </summary>
+internal sealed class HeldCatalogue(WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> listed)
+{
+    // Boxed, because two requests can read and write it at once.
+    private object? _sourceSize;
+
+    internal WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> Listed => listed;
+
+    /// <summary>Null where the source was not asked, or gave no count.</summary>
+    internal int? SourceSize
+    {
+        get => (int?)_sourceSize;
+        set => _sourceSize = value;
+    }
+
+    /// <summary>Null where the source was not asked, or did not give them all.</summary>
+    internal IReadOnlyList<string>? SourceScenes { get; set; }
+
+    /// <summary>By scene. Empty for a scene with no picture.</summary>
+    internal ConcurrentDictionary<string, string> Covers { get; } = new(StringComparer.Ordinal);
+}
 
 /// <summary>
 /// Holds the catalogue last read from Whisparr, so the count beside a tab, the page under it and a
@@ -22,14 +48,13 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     private readonly Lock _gate = new();
 
     private (string Instance, MetadataSource Source, WhisparrEntityKind Kind,
-        string ForeignId, DateTimeOffset HeldAt,
-        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> Answer)? _held;
+        string ForeignId, DateTimeOffset HeldAt, HeldCatalogue Catalogue)? _held;
 
     // How many times what is held was dropped. A read that a drop overtook describes Whisparr from
     // before the write the drop followed, so it is not held.
     private int _dropped;
 
-    private WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>? Held(
+    private HeldCatalogue? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
         lock (_gate)
@@ -40,14 +65,14 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
                 && entry.Kind == kind
                 && string.Equals(entry.ForeignId, foreignId, StringComparison.Ordinal)
                 && clock.GetUtcNow() - entry.HeldAt < Lifetime
-                    ? entry.Answer
+                    ? entry.Catalogue
                     : null;
         }
     }
 
     // A list too large to read is held as that refusal: each read would stream the whole list again
     // to refuse it.
-    internal async Task<WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>> ReadAsync(
+    internal async Task<HeldCatalogue> ReadAsync(
         WhisparrBinding binding,
         WhisparrInstance instance,
         MetadataSource source,
@@ -61,19 +86,20 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
 
         var dropped = Volatile.Read(ref _dropped);
-        var answered = await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
-        if (answered.Outcome is WhisparrOutcome.Accepted or WhisparrOutcome.TooLarge)
+        var read = new HeldCatalogue(
+            await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false));
+        if (read.Listed.Outcome is WhisparrOutcome.Accepted or WhisparrOutcome.TooLarge)
         {
             lock (_gate)
             {
                 if (_dropped == dropped)
                 {
-                    _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), answered);
+                    _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), read);
                 }
             }
         }
 
-        return answered;
+        return read;
     }
 
     internal void Forget()

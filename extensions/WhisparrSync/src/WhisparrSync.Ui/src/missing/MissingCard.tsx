@@ -5,27 +5,40 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import type { ReactNode } from "react";
-import { ArrowDown, Check, CircleAlert, ExternalLink, Film, User } from "lucide-react";
-import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
+import { useRef, type ReactNode, type Ref } from "react";
+import {
+  ArrowDown,
+  Check,
+  CircleAlert,
+  Clock,
+  ExternalLink,
+  Film,
+  TriangleAlert,
+  User,
+} from "lucide-react";
+import { hueColor, StatusPill, useLightScheme } from "@cove-extensions/ui-shared";
 
-import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { InAppLink } from "../common/ui/PlaceSentence";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { VERB_LABEL, WAITING_FOR_WHISPARR, whisparrsReason } from "../common/ui/copy";
 import type {
+  MissingBulkVerb,
   MissingCard as MissingCardView,
   MissingPerformerChip,
   SceneDownload,
-  SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
 import {
+  anyway,
   deselectSceneName,
   downloadLine,
+  exclusionOfSceneSuffix,
+  NOT_RELEASED_YET,
+  OPEN_THE_VIDEO,
   openInWhisparrName,
   openSceneName,
   sceneInWhisparrSuffix,
@@ -36,13 +49,16 @@ import {
   cardPressLine,
   deriveCardRows,
   displayedState,
+  DOWNLOAD_VARIANT,
   monitorToggleVerb,
   overflowChipCount,
+  stoppedPress,
   visiblePerformerChips,
   type CardMetaRow,
   type CardPress,
+  type StoppedPress,
 } from "./missingCardLogic";
-import type { PressCard } from "./useCardPresses";
+import type { PressCard, PressCardAnyway } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: Cove's glass style declares a `border` shorthand on
@@ -60,9 +76,9 @@ const CARD_BODY_CLASS =
   "card-body px-2.5 pt-2 pb-2 border-t border-border/50 flex-1 flex flex-col gap-1.5 min-h-0";
 
 const CARD_TITLE_CLASS =
-  "card-title font-semibold text-foreground line-clamp-2 group-hover:text-accent transition-colors leading-snug";
+  "card-title font-semibold text-foreground group-hover:text-accent transition-colors leading-snug";
 
-const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
+const CARD_META_CLASS = "mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
@@ -71,19 +87,10 @@ const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-bor
 
 const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
 
-const DOWNLOAD_VARIANT: Record<SceneDownloadStage, StatusPillVariant> = {
-  queued: "accent",
-  downloading: "accent",
-  paused: "accent",
-  pending: "accent",
-  waitingToImport: "accent",
-  importing: "accent",
-  downloaded: "accent",
-  importBlocked: "amber",
-  warning: "amber",
-  downloadFailed: "red",
-  importFailed: "red",
-};
+const SMALL_BUTTON_CLASS = `items-center rounded border border-border px-2 py-1 text-xs text-secondary hover:border-accent/50 hover:text-foreground aria-disabled:opacity-60 ${FOCUS_RING}`;
+
+// The padding of the line above, its mark and the gap after the mark, so both start at its text.
+const UNDER_THE_LINE = { paddingLeft: "32px", paddingRight: "10px" };
 
 // Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
@@ -97,6 +104,7 @@ export function MissingCard({
   lastPress,
   inARun,
   onPress,
+  onPressAnyway,
   setupReason,
 }: Readonly<{
   card: MissingCardView;
@@ -109,15 +117,32 @@ export function MissingCard({
   lastPress: CardPress | undefined;
   inARun: boolean;
   onPress: PressCard;
+  onPressAnyway: PressCardAnyway;
   setupReason: string | null;
 }>) {
   const rows = deriveCardRows(card);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
-  const line = cardPressLine(lastPress, card.state);
+  const line = cardPressLine(lastPress, card.state, provider);
+  const stopped = stoppedPress(lastPress, card.state);
+  const monitorControl = useRef<HTMLButtonElement>(null);
+  const searchControl = useRef<HTMLButtonElement>(null);
   const toggle = monitorToggleVerb(pillState, lastPress);
-  // The pill would claim the state asked for before Whisparr has answered.
-  const working = inARun || sent === "monitor" || sent === "unmonitor";
+  const working = inARun || (sent !== null && sent !== "search");
+  const action = (verb: MissingBulkVerb, nameSuffix: string, control?: Ref<HTMLButtonElement>) => (
+    <DisabledControl
+      ref={control}
+      name={VERB_LABEL[verb]}
+      nameSuffix={nameSuffix}
+      glyph={VERB_GLYPH[verb]}
+      glyphOnly
+      variant="plain"
+      busy={sent === verb}
+      reason={setupReason ?? (sent === verb || inARun ? WAITING_FOR_WHISPARR : null)}
+      className={FOOTER_CONTROL_CLASS}
+      onClick={() => onPress(verb, card)}
+    />
+  );
 
   return (
     <article className={`${CARD_CLASS} ${selected ? SELECTED_CLASS : "border-border"}`}>
@@ -141,14 +166,17 @@ export function MissingCard({
       </div>
       <div className={CARD_BODY_CLASS}>
         <div>
-          <h3 className={CARD_TITLE_CLASS} title={card.title}>
+          <h3 className={CARD_TITLE_CLASS}>
             <AtTheSource
               url={card.sceneUrl}
               title={card.title}
               provider={provider}
-              className={FOCUS_RING}
+              className={`flex items-start gap-1.5 ${FOCUS_RING}`}
+              mark={
+                <ExternalLink className="mt-1 h-3 w-3 shrink-0 text-muted" aria-hidden="true" />
+              }
             >
-              {card.title}
+              <span className="min-w-0 line-clamp-2">{card.title}</span>
             </AtTheSource>
           </h3>
           {rows.meta === null ? null : <CardMeta meta={rows.meta} />}
@@ -158,54 +186,91 @@ export function MissingCard({
           <p className="text-xs text-secondary line-clamp-2 leading-snug">{rows.description}</p>
         )}
       </div>
+      {/* Above the footer, so the footers of a row line up. */}
+      {card.download?.reason != null && <DownloadReason reason={card.download.reason} />}
+      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+      {stopped === null ? null : (
+        <StoppedActions
+          stopped={stopped}
+          title={card.title}
+          reason={setupReason ?? (inARun ? WAITING_FOR_WHISPARR : null)}
+          onAnyway={() => {
+            // The pressed control leaves the card, which would drop the keyboard's place.
+            (stopped.verb === "search" ? searchControl : monitorControl).current?.focus();
+            onPressAnyway(stopped.verb, card);
+          }}
+        />
+      )}
       <div className={CARD_FOOTER_CLASS}>
-        <div className="mr-auto flex min-w-0">
+        <div className="flex min-w-0">
           <CardPill working={working} state={pillState} download={card.download} />
         </div>
-        <CardAction
-          label={VERB_LABEL[toggle]}
-          nameSuffix={sceneInWhisparrSuffix(card.title)}
-          glyph={VERB_GLYPH[toggle]}
-          waiting={sent === toggle}
-          inARun={inARun}
-          setupReason={setupReason}
-          onPress={() => onPress(toggle, card.providerSceneId)}
-        />
-        <CardAction
-          label={VERB_LABEL.search}
-          nameSuffix={searchSceneSuffix(card.title)}
-          glyph={VERB_GLYPH.search}
-          waiting={sent === "search"}
-          inARun={inARun}
-          setupReason={setupReason}
-          onPress={() => onPress("search", card.providerSceneId)}
-        />
-        {card.whisparrUrl === null ? null : (
-          <a
-            href={card.whisparrUrl}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={openInWhisparrName(card.title)}
-            title={openInWhisparrName(card.title)}
-            className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </a>
-        )}
+        {/* One item, so a narrow card wraps all of them and never one alone. */}
+        <div className="ml-auto flex shrink-0 items-center">
+          {card.state === "excluded" ? (
+            action("removeExclusion", exclusionOfSceneSuffix(card.title))
+          ) : (
+            <>
+              {action(toggle, sceneInWhisparrSuffix(card.title), monitorControl)}
+              {action("search", searchSceneSuffix(card.title), searchControl)}
+              {action("exclude", sceneInWhisparrSuffix(card.title))}
+            </>
+          )}
+          {card.whisparrUrl === null ? null : (
+            <a
+              href={card.whisparrUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={openInWhisparrName(card.title)}
+              title={openInWhisparrName(card.title)}
+              className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </div>
-      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
     </article>
   );
 }
 
-// The name is stated because the cover carries no text and the title does not say that the link
-// leaves Cove. A source that named no address leaves the children unwrapped.
+function StoppedActions({
+  stopped: { verb, video },
+  title,
+  reason,
+  onAnyway,
+}: Readonly<{
+  stopped: StoppedPress;
+  title: string;
+  reason: string | null;
+  onAnyway: () => void;
+}>) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pb-2 text-xs" style={UNDER_THE_LINE}>
+      {video === null ? null : (
+        <InAppLink href={`/video/${String(video.videoId)}`}>{OPEN_THE_VIDEO}</InAppLink>
+      )}
+      <DisabledControl
+        name={anyway(verb)}
+        nameSuffix={verb === "search" ? searchSceneSuffix(title) : sceneInWhisparrSuffix(title)}
+        variant="plain"
+        reason={reason}
+        className={SMALL_BUTTON_CLASS}
+        onClick={onAnyway}
+      />
+    </div>
+  );
+}
+
+// The name is stated because the title does not say where the link leads. A source that named no
+// address leaves the children unwrapped.
 function AtTheSource({
   url,
   title,
   provider,
   hidden = false,
   className,
+  mark,
   children,
 }: Readonly<{
   url: string | null;
@@ -214,11 +279,15 @@ function AtTheSource({
   /** Kept out of the tab order and the accessibility tree, for a second link to one address. */
   hidden?: boolean;
   className: string;
+  /** Drawn after the children, only where there is a link. */
+  mark?: ReactNode;
   children: ReactNode;
 }>) {
   if (url === null) {
     return children;
   }
+
+  const name = openSceneName(title, provider);
 
   return (
     <a
@@ -227,43 +296,13 @@ function AtTheSource({
       rel="noreferrer"
       aria-hidden={hidden ? "true" : undefined}
       tabIndex={hidden ? -1 : undefined}
-      aria-label={hidden ? undefined : openSceneName(title, provider)}
+      aria-label={hidden ? undefined : name}
+      title={name}
       className={className}
     >
       {children}
+      {mark}
     </a>
-  );
-}
-
-function CardAction({
-  label,
-  nameSuffix,
-  glyph,
-  waiting,
-  inARun,
-  setupReason,
-  onPress,
-}: Readonly<{
-  label: string;
-  nameSuffix: string;
-  glyph: RowIcon;
-  waiting: boolean;
-  inARun: boolean;
-  setupReason: string | null;
-  onPress: () => void;
-}>) {
-  return (
-    <DisabledControl
-      name={label}
-      nameSuffix={nameSuffix}
-      glyph={glyph}
-      glyphOnly
-      variant="plain"
-      busy={waiting}
-      reason={setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null)}
-      className={FOOTER_CONTROL_CLASS}
-      onClick={onPress}
-    />
   );
 }
 
@@ -271,6 +310,12 @@ function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
   return (
     <div className={CARD_META_CLASS}>
       {meta.releaseDate === null ? null : <span>{meta.releaseDate}</span>}
+      {meta.notReleasedYet && (
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-secondary">
+          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {NOT_RELEASED_YET}
+        </span>
+      )}
       {meta.studioName === null ? null : <span className="truncate">{meta.studioName}</span>}
     </div>
   );
@@ -292,6 +337,24 @@ function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {
     <StatusPill variant={variant} icon={<Icon className="h-3.5 w-3.5" aria-hidden="true" />}>
       {downloadLine(download)}
     </StatusPill>
+  );
+}
+
+function DownloadReason({ reason }: Readonly<{ reason: string }>) {
+  const light = useLightScheme();
+  const text = whisparrsReason(reason);
+  return (
+    <p className="flex items-start gap-2 px-2.5 pb-2 text-xs text-secondary">
+      <TriangleAlert
+        className="mt-0.5 h-3.5 w-3.5 shrink-0"
+        style={{ color: hueColor("amber", light) }}
+        aria-hidden="true"
+      />
+      {/* The reason can hold a long path. */}
+      <span className="min-w-0 line-clamp-4" style={{ overflowWrap: "anywhere" }} title={text}>
+        {text}
+      </span>
+    </p>
   );
 }
 

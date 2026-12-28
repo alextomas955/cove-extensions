@@ -3,8 +3,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import {
+  jobStatus,
   missingActionResult,
   missingPage,
   permissionDenial,
@@ -78,6 +79,32 @@ test("a search that found no entry says to monitor the scene first, and reads th
   expect(callsTo("GET", MISSING)).toHaveLength(2);
 });
 
+test("a press that Cove stopped changes nothing until the user goes on with it", async () => {
+  const user = userEvent.setup();
+  const route = `${MISSING}/${CARD.providerSceneId}/monitor` as const;
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", route, (call) =>
+    call.query.get("anyway") === "true"
+      ? missingActionResult()
+      : missingActionResult({
+          state: "notAdded",
+          refusal: refusal("libraryMayHaveScene"),
+          ownedCopy: { videoId: 41, title: "Road camp" },
+        }),
+  );
+  const card = await screen.findByRole("article");
+
+  await user.click(within(card).getByRole("button", { name: /^Monitor / }));
+  const goOn = await within(card).findByRole("button", { name: /^Monitor anyway / });
+  expect(within(card).queryByText("Monitored")).toBeNull();
+
+  onRoute("GET", MISSING, missingPage({ cards: [{ ...CARD, state: "monitored" }] }));
+  await user.click(goOn);
+  expect(await within(card).findByText("Monitored")).toBeDefined();
+  expect(within(card).queryByText(/^You may already have this scene/)).toBeNull();
+  expect(callsTo("POST", route)).toHaveLength(2);
+});
+
 // The change can reach Whisparr and its answer not come back, so the page is read to find out.
 test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
   ["whose answer was lost", errorAnswer(500)],
@@ -112,6 +139,102 @@ test.each<[string, MissingSceneActionResult | ReturnType<typeof errorAnswer>]>([
     expect(within(card).queryByText(line)).toBeNull();
   },
 );
+
+const EXCLUDED_LIST = "/studios/7?wsmFilters=status%3Aexcluded";
+
+test("Exclude takes the card and its count off the list before the list is read again, and says where it went", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/exclude`,
+    missingActionResult({ state: "excluded" }),
+  );
+  await user.click(await screen.findByRole("button", { name: `Select ${NEIGHBOUR.title}` }));
+  onRoute("GET", MISSING, neverAnswers);
+
+  await user.click(screen.getByRole("button", { name: `Exclude ${CARD.title} in Whisparr` }));
+
+  const line = await screen.findByText(
+    `"${CARD.title}" is excluded. To bring it back, select Filters → Status → Excluded, then Remove exclusion.`,
+  );
+  expect(line.closest("[role='status']")).not.toBeNull();
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByText("1 in all")).toBeDefined();
+  expect(document.activeElement?.contains(line)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  // The ticks of the other cards stay.
+  expect(screen.getByRole("button", { name: `Deselect ${NEIGHBOUR.title}` })).toBeDefined();
+});
+
+test("an Exclude that Whisparr refused leaves the card and says why on it", async () => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/exclude`,
+    missingActionResult({ state: "notAdded", refusal: refusal("instanceRefused") }),
+  );
+  const card = await screen.findByRole("article");
+
+  await userEvent.setup().click(within(card).getByRole("button", { name: /^Exclude / }));
+
+  expect(
+    await within(card).findByText(
+      "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/is excluded/)).toBeNull();
+});
+
+// A scene that was excluded in Whisparr itself can still be monitored there.
+test.each([
+  ["unmonitored", "Removing an exclusion does not monitor the scene."],
+  ["monitored", "Whisparr monitors it and can download it."],
+] as const)(
+  "Remove exclusion takes the card off the excluded scenes, and says of one left %s: %s",
+  async (state, says) => {
+    tabOver(
+      missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
+      "allScenes",
+      EXCLUDED_LIST,
+    );
+    onRoute(
+      "POST",
+      `${MISSING}/${CARD.providerSceneId}/remove-exclusion`,
+      missingActionResult({ state }),
+    );
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button", { name: /all listed/ })).toBeNull();
+    onRoute("GET", MISSING, missingPage());
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: `Remove exclusion of ${CARD.title} in Whisparr` }));
+
+    expect(await screen.findByText(`"${CARD.title}" is no longer excluded. ${says}`)).toBeDefined();
+    expect(screen.queryByRole("article")).toBeNull();
+  },
+);
+
+test("Remove exclusion for the ticked excluded scenes is sent without a confirmation", async () => {
+  const user = userEvent.setup();
+  tabOver(
+    missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
+    "allScenes",
+    EXCLUDED_LIST,
+  );
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+
+  await user.click(screen.getByRole("button", { name: "Remove exclusion" }));
+
+  await waitFor(() => expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toHaveLength(1));
+  expect(callsTo("POST", `${MISSING}/bulk-monitor`)[0]?.body).toEqual({
+    providerSceneIds: [CARD.providerSceneId],
+    verb: "removeExclusion",
+  });
+});
 
 const RENAMING_FAILS = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
 

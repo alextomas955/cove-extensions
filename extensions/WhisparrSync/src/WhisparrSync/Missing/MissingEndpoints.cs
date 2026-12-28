@@ -106,8 +106,10 @@ internal sealed class MissingEndpoints(
         => new(
             Cards: [],
             CatalogueSize: 0,
+            MonitoredCount: 0,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
+            OnlyExcludedAreUnlisted: false,
             ExcludedCount: 0,
             UnmatchedVideos: null,
             refusal,

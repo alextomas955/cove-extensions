@@ -8,11 +8,11 @@ description: Have Whisparr download the scenes of a studio or performer when you
 Have Whisparr download the scenes of a studio or performer by itself, when one of your indexers offers
 them. An indexer is a site that Whisparr searches.
 
-:::warning[If you want older scenes too, do not select Monitor new releases]
+:::warning[If you want older scenes of a studio too, do not select Monitor new releases]
 
-**Monitor new releases** puts the older scenes that Whisparr does not have on its exclusion list, the
-list of scenes it never adds. **Monitor all scenes** does not bring them back. You must remove them from
-that list by hand, in Whisparr.
+On a studio, **Monitor new releases** puts the older scenes that Whisparr does not have on its exclusion
+list, the list of scenes it never adds. **Monitor all scenes** does not bring them back. You must remove
+them from that list by hand, in Whisparr. On a performer, it excludes nothing.
 
 :::
 
@@ -40,8 +40,38 @@ not appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
 1. Open the performer's page in Cove.
 2. At the top right, select the round Whisparr icon, directly left of **Edit**.
-3. Select **Monitor**. This covers every scene of the performer, new and older.
-4. Read the confirmation, then select **Monitor**.
+3. Select **Monitor all scenes** to get new and older scenes. Select **Monitor new releases** to get
+   only the scenes that your metadata source, StashDB or ThePornDB, adds from now on.
+4. Read the confirmation, then select the same label again.
+
+**Monitor new releases** is a job. What it does depends on what was monitored before:
+
+- **The performer was not monitored.** Whisparr first lists the older scenes and leaves them unmonitored.
+  For a performer with many scenes, this can take several minutes.
+- **All scenes were monitored.** The older scenes stay monitored and can still download, also the ones that
+  Whisparr adds to its list later. To stop them, see [Stop the older scenes of a
+  performer](#stop-the-older-scenes-of-a-performer).
+
+Until the job ends, the icon shows what was monitored before. To see the result, go to **Settings →
+Operations → Jobs**.
+
+If you change your mind before the job ends, select **Unmonitor** or **Monitor all scenes** in the same
+menu. The job then leaves your later choice. If you reloaded the page, or started the job for several
+performers, the menu can be without **Unmonitor**. To stop the job then, cancel it in **Settings →
+Operations → Jobs**.
+
+If the job says that _Whisparr did not list all scenes of this performer_, see [New releases of a
+performer are not monitored](../troubleshooting#new-releases-of-a-performer-are-not-monitored).
+
+### Stop the older scenes of a performer
+
+If all scenes of a performer are monitored and you want only the new ones:
+
+1. In the same menu, select **Unmonitor**.
+2. Select **Monitor new releases**, then confirm. Whisparr then adds the older scenes that it does not have
+   yet unmonitored.
+3. When the job ends, open the **Missing** tab, select **Unmonitor all listed**, then confirm. This stops the
+   older scenes that Whisparr already monitored.
 
 ## Monitor several at once
 
@@ -53,8 +83,21 @@ not appear](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
 4. Select a row. If a confirmation opens, read it, then confirm. **Unmonitor** starts at once, without a
    confirmation.
 
-To see the result, go to **Settings → Operations → Jobs**. **Settings** is the gear icon at the top right
-of Cove. For studios that are new to Whisparr, the job can take hours.
+A line above the cards gives the result when the job ends. For studios that are new to Whisparr, the job
+can take hours. If you left the page, go to **Settings → Operations → Jobs**. **Settings** is the gear icon
+at the top right of Cove.
+
+## Change the quality profile
+
+The quality profile decides which files Whisparr accepts and when it gets a better one.
+
+1. On the studio's or performer's page, open the same menu and select **Quality profile**. The row is
+   there when Whisparr has the studio or performer.
+2. Select a profile. It changes at once.
+
+Whisparr uses it for the scenes it adds from now on. Scenes already in Whisparr keep their profile. To
+change one of those, see [Change the quality profile of a
+scene](./control-scenes#change-the-quality-profile-of-a-scene).
 
 ## Search for the monitored scenes now
 
@@ -73,8 +116,17 @@ files for scenes you have.
 
 ## Good to know
 
+- **An older scene can count as new.** For a performer, a scene is new when StashDB or ThePornDB adds
+  it, whatever its release date is.
 - **Monitor all scenes can download many scenes.** If you select **Monitor new releases** later, the
   older ones do not stop.
+- **Monitor all scenes does not check for videos with no ID.** Whisparr can download a scene you already
+  have. Add the IDs first. See [Videos with no ID](../troubleshooting#videos-with-no-id).
+- **A studio or performer added without monitoring can come first.** If a new scene also has a studio or
+  another performer that you added without monitoring, Whisparr can add it through that one, unmonitored.
+  To get the scene, select **Monitor** on it in the **Missing** tab.
+- **A source can merge two performers.** Whisparr can then add the other one with the same setting, and
+  older scenes of that performer can download.
 - **New scenes need Monitor New Items.** If the setup check warns about it, turn it on in Whisparr's
   **Settings → General**.
 - **You need permission to configure extensions, `extensions.configure`.** Without it the menu has no

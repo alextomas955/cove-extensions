@@ -37,6 +37,7 @@ public sealed partial class WhisparrSync
         HealthEndpoints.Map(Slice());
         ActivityEndpoints.Map(Slice());
         MonitoringEndpoints.Map(Slice());
+        EntityQualityProfileEndpoints.Map(Slice());
         EntityLinkEndpoints.Map(Slice());
         AddMyScenesEndpoints.Map(Slice());
         MonitoringBulkEndpoints.Map(Slice());

@@ -55,6 +55,10 @@ public sealed class MissingPageQueryTests
     [InlineData("?filters=status:monitored", 1, "a")]
     [InlineData("?filters=status:unmonitored&perPage=1", 2, "b")]
     [InlineData("?filters=performer:p-1,status:unmonitored", 1, "b")]
+    [InlineData("?filters=year:2024", 2, "a", "b")]
+    [InlineData("?filters=year:2024&perPage=1&page=2", 2, "b")]
+    [InlineData("?filters=performer:p-2,year:2023", 1, "c")]
+    [InlineData("?filters=year:202", 0)]
     public async Task ASearchAndAFilterNarrowTheWholeList(string query, int size, params string[] shown)
     {
         await using var host = await StartMixedAsync();
@@ -63,6 +67,21 @@ public sealed class MissingPageQueryTests
 
         Assert.Equal(shown, IdsOn(view));
         Assert.Equal(size, view.CatalogueSize);
+    }
+
+    // The tab offers to monitor the whole list, and the page shown can hold no scene that is not
+    // monitored.
+    [Theory]
+    [InlineData("?perPage=1", 3, 1)]
+    [InlineData("?q=pool", 1, 1)]
+    [InlineData("?filters=status:unmonitored", 2, 0)]
+    public async Task TheMonitoredScenesAreCountedOverTheWholeNarrowedList(string query, int size, int monitored)
+    {
+        await using var host = await StartMixedAsync();
+
+        var view = await host.MissingPageAsync(query: query);
+
+        Assert.Equal((size, monitored), (view.CatalogueSize, view.MonitoredCount));
     }
 
     [Fact]
@@ -77,6 +96,7 @@ public sealed class MissingPageQueryTests
                 ("status", "monitored,unmonitored", "Monitored,Unmonitored"),
                 ("performer", "p-1,p-2", "Ada Byron,Mia"),
                 ("tag", "Comedy,Drama, with music", "Comedy,Drama, with music"),
+                ("year", "2024,2023", "2024,2023"),
             ],
             menus.Select(menu => (
                 menu.Key,
@@ -89,10 +109,88 @@ public sealed class MissingPageQueryTests
     public async Task AMenuThatNarrowsNothingIsNotOffered()
     {
         await using var host = await StartAsync();
-        Hold(host, "a", "Scene a");
-        Hold(host, "b", "Scene b");
+        Hold(host, "a", "Scene a")["releaseDate"] = null;
+        Hold(host, "b", "Scene b")["releaseDate"] = null;
 
         Assert.Empty((await host.MissingPageAsync()).Facets);
+    }
+
+    [Theory]
+    [InlineData("", "newer", "older", "undated")]
+    [InlineData("?filters=year:2024", "newer")]
+    [InlineData("?filters=year:2021", "older")]
+    public async Task ASceneWithNoReleaseDateIsInNoYear(string query, params string[] shown)
+    {
+        await using var host = await StartAsync();
+        Hold(host, "older", "Alpha", "2021-12-31");
+        Hold(host, "newer", "Gamma", "2024-01-01");
+        Hold(host, "undated", "Beta")["releaseDate"] = null;
+
+        var view = await host.MissingPageAsync(query: query);
+
+        Assert.Equal(shown, IdsOn(view));
+        Assert.Equal(["2024", "2021"], view.Facets.Single(menu => menu.Key == "year").Values.Select(value => value.Value));
+    }
+
+    // The user finds an excluded scene again only through this value, so one is enough to offer it.
+    [Theory]
+    [InlineData("a", "monitored,unmonitored,excluded")]
+    [InlineData("b,c", "excluded")]
+    [InlineData("a,b,c", "excluded")]
+    public async Task TheStatusMenuOffersTheExcludedScenesWhereThereAreAny(string excluded, string offered)
+    {
+        await using var host = await StartMixedAsync();
+        Hold(host, "d", "Monitored too")["monitored"] = true;
+        foreach (var scene in excluded.Split(','))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        var status = (await host.MissingPageAsync()).Facets.Single(menu => menu.Key == "status");
+
+        Assert.Equal(offered, string.Join(',', status.Values.Select(value => value.Value)));
+    }
+
+    [Theory]
+    [InlineData("", 2, "a", "b")]
+    [InlineData("&perPage=1&page=2", 2, "b")]
+    [InlineData("&q=kitchen", 1, "b")]
+    [InlineData(",performer:p-2", 1, "a")]
+    [InlineData(",year:2024", 2, "a", "b")]
+    [InlineData(",year:2023", 0)]
+    public async Task TheExcludedScenesAreListedByThemselvesAndNarrowedLikeTheOthers(
+        string query, int size, params string[] shown)
+    {
+        await using var host = await StartMixedAsync();
+        host.Whisparr.Excludes("a");
+        host.Whisparr.Excludes("b");
+
+        var view = await host.MissingPageAsync(query: "?filters=status:excluded" + query);
+
+        Assert.Equal(shown, IdsOn(view));
+        Assert.All(view.Cards, card => Assert.Equal(WhisparrEntityState.Excluded, card.State));
+        Assert.Equal((size, 2), (view.CatalogueSize, view.ExcludedCount));
+        Assert.Equal(
+            ["Ada Byron", "Mia"],
+            view.Facets.Single(menu => menu.Key == "performer").Values.Select(value => value.Label));
+        Assert.Equal(["Comedy", "Drama, with music"], view.Facets.Single(menu => menu.Key == "tag").Values.Select(value => value.Label));
+        Assert.Equal(["2024"], view.Facets.Single(menu => menu.Key == "year").Values.Select(value => value.Label));
+    }
+
+    // An empty list would say that nothing is excluded.
+    [Theory]
+    [InlineData("", MissingRefusalKind.WhisparrExclusionsNotRead, 3)]
+    [InlineData("?filters=status:excluded", MissingRefusalKind.WhisparrExcludedScenesNotRead, 0)]
+    public async Task ExcludedScenesThatCouldNotBeReadAreNotShownAsNone(
+        string query, MissingRefusalKind refusal, int cards)
+    {
+        await using var host = await StartMixedAsync();
+        host.Whisparr.Excludes("a");
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") ? WhisparrDouble.Error() : null;
+
+        var view = await host.MissingPageAsync(query: query);
+
+        Assert.Equal((refusal, cards), (view.Refusal, view.Cards.Count));
     }
 
     // A size above the limit is refused and not lowered: the user would take the shorter page for
@@ -137,7 +235,7 @@ public sealed class MissingPageQueryTests
         var host = await StartAsync();
         Describe(Hold(host, "a", "By the Pool", "2024-03-01"), true, "Comedy", ("p-1", "Ada Byron"), ("p-2", "Mia"));
         Describe(Hold(host, "b", "In the Kitchen", "2024-02-01"), false, "Drama, with music", ("p-1", "Ada Byron"));
-        Describe(Hold(host, "c", "On the Roof", "2024-01-01"), false, "comedy", ("p-2", "Mia"));
+        Describe(Hold(host, "c", "On the Roof", "2023-01-01"), false, "comedy", ("p-2", "Mia"));
         return host;
     }
 

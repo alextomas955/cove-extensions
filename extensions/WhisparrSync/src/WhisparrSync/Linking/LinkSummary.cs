@@ -46,8 +46,41 @@ internal static class LinkSummary
     private const string LinksRefusedSentence =
         "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
-    // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
     internal static string Of(LinkRun run)
+        => WithDeletedScenes(LinkedIn(run), run, "The next sync tries again.");
+
+    internal static string OfCleanUp(LinkRun run)
+    {
+        const string triesAgain = "The next Cove scan or library sync tries again.";
+        var counts = DeletedFilesIn(string.Empty, run);
+        if (counts.Length > 0)
+        {
+            return WithDeletedScenes(SummaryCounts.Closed(counts, run.Ending), run, triesAgain);
+        }
+
+        var scenes = WithDeletedScenes(string.Empty, run, triesAgain);
+        return SummaryCounts.AfterASentence(
+            scenes.Length == 0 ? "No link to a deleted file was found." : scenes, run.Ending);
+    }
+
+    private static string WithDeletedScenes(string line, LinkRun run, string triesAgain)
+    {
+        line = Carrying(line, run.ScenesUnmonitored, Deleted(run.ScenesUnmonitored, "unmonitored"));
+        line = Carrying(line, run.ScenesExcluded, Deleted(run.ScenesExcluded, "excluded"));
+
+        var whose = run.ScenesNotChanged == 1 ? "whose file you deleted" : "whose files you deleted";
+        var others = run.ScenesUnmonitored + run.ScenesExcluded > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{run.ScenesNotChanged:N0} more")
+            : $"{CountedNoun.Scene.Counted(run.ScenesNotChanged)} {whose}";
+        return Carrying(line, run.ScenesNotChanged, $"Whisparr did not change {others}. {triesAgain}");
+    }
+
+    private static string Deleted(int scenes, string done)
+        => $"{CountedNoun.Scene.Counted(scenes)} {done} because you deleted "
+            + (scenes == 1 ? "its file." : "their files.");
+
+    // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
+    private static string LinkedIn(LinkRun run)
     {
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
@@ -56,8 +89,7 @@ internal static class LinkSummary
             && run.FilesRefused == 0
             && run.FoldersCreated == 0
             && run.Linked == 0
-            && run.LinksRemoved == 0
-            && run.LinksWaiting == 0
+            && DeletedFilesIn(string.Empty, run).Length == 0
             && run.PerformersListed == 0;
         if (didNothing && reasons.Length > 0)
         {
@@ -93,9 +125,7 @@ internal static class LinkSummary
             "scene " + SummaryCounts.NotConfirmed,
             "scenes " + SummaryCounts.NotConfirmed);
         counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
-        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
-        counts = Figured(
-            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
+        counts = DeletedFilesIn(counts, run);
         counts = Figured(
             counts,
             run.PerformersListed,
@@ -103,6 +133,13 @@ internal static class LinkSummary
             "performers listed in Whisparr");
 
         return SummaryCounts.Closed(counts, run.Ending);
+    }
+
+    private static string DeletedFilesIn(string counts, LinkRun run)
+    {
+        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
+        return Figured(
+            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
     }
 
     private static string ReasonsIn(LinkRun run)

@@ -33,7 +33,11 @@ public sealed record SceneBatchRequest(
 /// False with no refusal is a search Whisparr accepted and that read did not confirm. It says
 /// nothing about a download.
 /// </summary>
-public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr);
+public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr)
+{
+    // Only for the summary of a selection. A click reads the scene again.
+    internal bool StillMonitored { get; init; }
+}
 
 /// <summary>What Whisparr holds for one scene, as the scene tab reads it. The tab draws no row for
 /// a null.</summary>
@@ -44,7 +48,9 @@ public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhispar
 /// <para>
 /// <c>CoveFileNotInWhisparr</c> says that the library holds a file and Whisparr's entry has none.
 /// Whisparr downloads a monitored scene in that state again. <c>Source</c> comes only with a
-/// refusal about the scene's own links.
+/// refusal about the scene's own links. <c>QualityProfileId</c> is Whisparr's own id of the scene's
+/// profile. <c>LastDownloadFailure</c> is null while the scene is in the queue, and once a later
+/// download of it was imported. An account that may not read files never gets it.
 /// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
@@ -57,7 +63,9 @@ public sealed record SceneDetailView(
     bool ProfileReadDidNotComplete,
     MetadataSource? Source,
     bool CoveFileNotInWhisparr,
+    [property: JsonRequired] int? QualityProfileId = null,
     [property: JsonRequired] SceneDownload? Download = null,
+    [property: JsonRequired] SceneDownloadFailure? LastDownloadFailure = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 
 /// <summary>

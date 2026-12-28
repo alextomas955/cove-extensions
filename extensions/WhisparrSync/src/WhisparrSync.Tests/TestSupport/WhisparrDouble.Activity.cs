@@ -34,6 +34,17 @@ internal sealed partial class WhisparrDouble
             ["reason"] = reason,
         });
 
+    public static JsonObject Blocked(int sceneId, string reason)
+        => new()
+        {
+            ["movieId"] = sceneId,
+            ["status"] = "completed",
+            ["trackedDownloadStatus"] = "warning",
+            ["trackedDownloadState"] = "importBlocked",
+            ["statusMessages"] = new JsonArray(
+                new JsonObject { ["title"] = "scene.mkv", ["messages"] = new JsonArray(reason) }),
+        };
+
     public JsonObject HoldsCommand(string name, string ids, int id, string status)
     {
         var row = Run(new JsonObject { ["name"] = name, [ids] = new JsonArray(id) });
@@ -55,7 +66,7 @@ internal sealed partial class WhisparrDouble
             case "GET queue":
                 return Ok(Paged("GET queue", sent, Queue));
             case "GET history":
-                return Ok(Paged("GET history", sent, History));
+                return Ok(Paged("GET history", sent, HistoryFor(sent)));
             case "GET exclusions":
                 return Ok(ListOf(Exclusions.Where(row =>
                     sent.Query("stashId") is not { } named || Text(row, "foreignId") == named)));
@@ -92,6 +103,23 @@ internal sealed partial class WhisparrDouble
 
         Exclusions.RemoveAll(row => Id(row) == id);
         return Json(HttpStatusCode.OK, "null");
+    }
+
+    // Whisparr takes event types as numbers and answers their names.
+    private JsonArray HistoryFor(SentRequest sent)
+    {
+        var scenes = sent.Query("movieIds")?.Split(',');
+        var events = sent.Query("eventType")?.Split(',').Select(number => number switch
+        {
+            "3" => "downloadFolderImported",
+            "4" => "downloadFailed",
+            "9" => "downloadIgnored",
+            "10" => "diskScanImported",
+            _ => throw new InvalidOperationException($"No name is written down for event type {number}."),
+        }).ToList();
+        return ListOf(History.OfType<JsonObject>().Where(row =>
+            scenes?.Contains(row["movieId"]!.ToString()) != false
+            && events?.Contains(Text(row, "eventType")!) != false));
     }
 
     // Finished as soon as it is sent. A case about a command still running puts one in Commands

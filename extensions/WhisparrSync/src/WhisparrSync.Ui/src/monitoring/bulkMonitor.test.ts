@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, afterEach, beforeEach } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
@@ -14,6 +14,7 @@ import {
   runToEnd,
   statedBox,
 } from "../common/lib/testSelection";
+import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
 import type { BulkJobStatus } from "../wire";
@@ -33,7 +34,6 @@ function posts(): HostCall[] {
   return callsTo("POST", BULK);
 }
 
-const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 
 function labels(): string[] {
@@ -57,7 +57,7 @@ const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
 beforeEach(() => {
   testIndex++;
   jobId = `job-${testIndex}`;
-  window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
+  window.history.pushState(null, "", `/studios-${String(testIndex)}`);
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
   onRoute("GET", jobStatusRoute(), jobStatus("completed"));
@@ -211,11 +211,19 @@ test.each([
   },
   {
     entityType: "performers",
-    row: MONITOR,
-    sent: { verb: "monitor", scope: null },
-    title: "Monitor 2 performers",
+    row: SCOPE_FUTURE_SCENES,
+    sent: { verb: "monitor", scope: "futureScenes" },
+    title: "Monitor new releases of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
+      "Whisparr adds the performers it does not have. Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.",
+  },
+  {
+    entityType: "performers",
+    row: SCOPE_ALL_SCENES,
+    sent: { verb: "monitor", scope: "allScenes" },
+    title: "Monitor all scenes of 2 performers",
+    states:
+      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
   },
   {
     entityType: "studios",
@@ -277,14 +285,13 @@ test.each([
     "Whisparr stopped answering.",
   ],
 ])(
-  "a run that left part of the selection %s states its result over the selection",
+  "a run that left part of the selection %s states its result on the page",
   async (_named, status, line) => {
     onRoute("GET", jobStatusRoute(), status);
 
     await monitorTwoStudios();
 
-    expect(await resultOverSelection(2)).toEqual(["Unmonitor 2 studios", line]);
-    await chooseRow(BULK_CLOSE);
+    expect(await resultOverSelection("studio")).toEqual(["Unmonitor 2 studios", line]);
   },
 );
 
@@ -298,20 +305,20 @@ test("a search over every selected entity says that it started", async () => {
   await answerDialog(ACTION_SEARCH_ALL_MONITORED);
   await expect(running).resolves.toEqual({});
 
-  expect(await resultOverSelection(2)).toEqual(["Search all monitored scenes of 2 studios", line]);
-  await chooseRow(BULK_CLOSE);
+  expect(await resultOverSelection("studio")).toEqual([
+    "Search all monitored scenes of 2 studios",
+    line,
+  ]);
 });
 
-test("a run that ends after the reader moved to another page states nothing there", async () => {
+test("a run that ends after the reader moved to another page states nothing, there or after a return", async () => {
   onRoute("GET", jobStatusRoute(), jobEnded({ entitiesApplied: 1, entitiesRefused: 1 }));
-  const start = window.location.href;
+  const start = window.location.pathname;
 
   await monitorTwoStudios();
-  window.history.pushState(null, "", "/studios?page=2");
-  try {
-    await runToEnd(jobId);
-    expect(document.body.textContent).toBe("");
-  } finally {
-    window.history.pushState(null, "", start);
-  }
+  window.history.pushState(null, "", "/performers");
+  await runToEnd(jobId);
+  window.history.pushState(null, "", start);
+
+  expect(renderHook(() => useSelectionResult("studio")).result.current).toBeNull();
 });

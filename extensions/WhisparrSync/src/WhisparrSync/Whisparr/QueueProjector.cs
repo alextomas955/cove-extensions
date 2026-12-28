@@ -45,13 +45,15 @@ internal static class QueueProjector
     private static SceneDownload? DownloadOf(JsonObject row)
     {
         var status = Text(row, "status");
-        if (Text(row, "trackedDownloadStatus") == "error")
+        var health = Text(row, "trackedDownloadStatus");
+        if (health == "error")
         {
             return new SceneDownload(
                 status == "completed"
                     ? SceneDownloadStage.ImportFailed
                     : SceneDownloadStage.DownloadFailed,
-                null);
+                null,
+                ReasonIn(row));
         }
 
         var stage = status switch
@@ -62,11 +64,15 @@ internal static class QueueProjector
             "queued" => SceneDownloadStage.Queued,
             "paused" => SceneDownloadStage.Paused,
             "downloading" => SceneDownloadStage.Downloading,
+
+            // Some imports that Whisparr cannot make keep the step they were at, and only the warning
+            // says so. It also stands while Whisparr tries the import again.
             "completed" => Text(row, "trackedDownloadState") switch
             {
-                "importPending" => SceneDownloadStage.WaitingToImport,
                 "importing" => SceneDownloadStage.Importing,
                 "importBlocked" => SceneDownloadStage.ImportBlocked,
+                _ when health == "warning" => SceneDownloadStage.ImportBlocked,
+                "importPending" => SceneDownloadStage.WaitingToImport,
                 _ => SceneDownloadStage.Downloaded,
             },
             _ => (SceneDownloadStage?)null,
@@ -78,7 +84,24 @@ internal static class QueueProjector
         }
 
         var showsProgress = read is SceneDownloadStage.Downloading or SceneDownloadStage.Paused;
-        return new SceneDownload(read, showsProgress ? PercentOf(row) : null);
+        var needsAttention = read
+            is SceneDownloadStage.DownloadFailed or SceneDownloadStage.ImportBlocked or SceneDownloadStage.Warning;
+        return new SceneDownload(
+            read, showsProgress ? PercentOf(row) : null, needsAttention ? ReasonIn(row) : null);
+    }
+
+    // An import explains itself in the messages, and a download client in errorMessage. An entry with
+    // a title and no messages is only a heading.
+    private static string? ReasonIn(JsonObject row)
+    {
+        var messages = (row["statusMessages"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .SelectMany(entry => entry["messages"] as JsonArray ?? [])
+            .OfType<JsonValue>()
+            .Select(message => message.TryGetValue<string>(out var text) ? text : null)
+            .Where(text => !string.IsNullOrWhiteSpace(text));
+        var reason = string.Join(' ', messages);
+        return reason.Length > 0 ? reason : NonBlankText(row, "errorMessage");
     }
 
     private static int? PercentOf(JsonObject row)

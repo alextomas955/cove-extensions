@@ -2,7 +2,7 @@
  * Not Cove's own `useListUrlState`, which keeps the view under plain keys such as `q` and `page`.
  * Cove deletes those from the address on every change of tab.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { readMissingView, writeMissingView, type MissingView } from "./missingUrlLogic";
 
@@ -17,6 +17,14 @@ function followAddress(listener: () => void): () => void {
     window.removeEventListener("popstate", listener);
     window.removeEventListener(HOST_LOCATION_CHANGE, listener);
   };
+}
+
+// Cove's "Include sub-studio content" control, as its studio page reads it from the address.
+const includesSubStudios = () =>
+  new URLSearchParams(window.location.search).get("includeSubStudios") === "true";
+
+export function useIncludesSubStudios(): boolean {
+  return useSyncExternalStore(followAddress, includesSubStudios);
 }
 
 /**

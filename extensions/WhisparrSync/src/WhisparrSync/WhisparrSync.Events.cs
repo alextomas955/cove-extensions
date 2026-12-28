@@ -1,4 +1,5 @@
 using Cove.Plugins;
+using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync;
@@ -9,13 +10,22 @@ public sealed partial class WhisparrSync
     private AddedFilesLinkQueue AddedFiles
         => _addedFiles ?? throw new InvalidOperationException("The extension is not initialized.");
 
+    private DeletedFilesQueue DeletedFiles
+        => _deletedFiles ?? throw new InvalidOperationException("The extension is not initialized.");
+
     /// <summary>
     /// Cove calls this inside its own scan job, after the scan has saved what it found, and logs a
     /// throw as this extension failing. The job is exclusive, so it starts once the scan has ended.
     /// </summary>
-    public override Task ScanAsync(ScanContext context, CancellationToken ct = default)
-        => AddedFiles.ScanEndedAsync(ct);
+    public override async Task ScanAsync(ScanContext context, CancellationToken ct = default)
+    {
+        await DeletedFiles.ScanEndedAsync(ct).ConfigureAwait(false);
+        await AddedFiles.ScanEndedAsync(ct).ConfigureAwait(false);
+    }
 
     protected override void DefineEventHandlers()
-        => OnUpdated("video", (updated, ct) => AddedFiles.VideoSavedAsync(updated.EntityId, ct));
+    {
+        OnUpdated("video", (updated, ct) => AddedFiles.VideoSavedAsync(updated.EntityId, ct));
+        OnDeleted("video", (_, ct) => DeletedFiles.VideoDeletedAsync(ct));
+    }
 }

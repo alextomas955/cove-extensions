@@ -8,25 +8,38 @@ import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   jobStatus,
+  missingActionResult,
   missingCard,
   missingPage,
   PERFORMER,
+  refusal,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
   nameWithReason,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
   SETTINGS_PATH,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WORKING_IN_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  MISSING_MONITOR_ALL,
+  MISSING_UNMONITOR_ALL,
+  NOT_RELEASED_YET,
+  THIS_STUDIO_ONLY,
+  anyway,
+  exclusionWasRemoved,
+  mayHaveScene,
+  missingExcludeConfirmation,
+} from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 /** @import { ApiClient, Locator, Page } from "@cove-extensions/e2e" */
-/** @import { MissingPageView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */
+/** @import { MissingCard, MissingPageView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */
 
 const SEARCH = "sunrise";
 const SORT = "title";
@@ -70,7 +83,6 @@ async function openTheTab(
     }),
   );
 
-  await answerRoute(page, "GET", "setup", () => SETUP_READY);
   for (const { id } of parent === null ? [studio] : [studio, parent]) {
     await answerRoute(page, "GET", `entity/studio/${String(id)}/missing`, (query) => {
       const size = Number(query.get("perPage"));
@@ -84,15 +96,26 @@ async function openTheTab(
     });
   }
 
+  await openTheTabOf(page, baseUrl, studio.id, `wsmPerPage=${String(pageSize)}`);
+  await expect(missingCards(page)).toHaveCount(pageSize);
+  return studio;
+}
+
+/**
+ * @param {Page} page
+ * @param {string} baseUrl
+ * @param {number} studioId
+ * @param {string} query
+ */
+async function openTheTabOf(page, baseUrl, studioId, query) {
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
   await visit(
     page,
-    `${baseUrl}/studio/${String(studio.id)}?wsmPerPage=${String(pageSize)}`,
+    `${baseUrl}/studio/${String(studioId)}?${query}`,
     missingTab(page),
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(missingCards(page)).toHaveCount(pageSize);
-  return studio;
 }
 
 /** @param {Page} page */
@@ -103,12 +126,16 @@ const sortControl = (page) => page.getByLabel("Primary sort", { exact: true });
 const performerInForce = (page) =>
   page.getByRole("button", { name: "Remove filter: Performer", exact: true });
 
-/** @param {Page} page */
-async function filterByPerformer(page) {
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+/**
+ * @param {Page} page
+ * @param {string} facet
+ * @param {string} value
+ */
+async function filterBy(page, facet, value) {
+  await page.getByRole("button", { name: /^Filters/ }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Performer", exact: true }).click();
-  await dialog.getByRole("combobox").selectOption(PERFORMER.values[0].value);
+  await dialog.getByRole("tab", { name: facet, exact: true }).click();
+  await dialog.getByRole("combobox").selectOption(value);
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
 }
 
@@ -129,7 +156,7 @@ test("the search, the ordering and the filter survive a reload and a change of t
   await searchField(page).fill(SEARCH);
   await expect(page).toHaveURL((url) => url.searchParams.get("wsmQ") === SEARCH);
   await sortControl(page).selectOption(SORT);
-  await filterByPerformer(page);
+  await filterBy(page, PERFORMER.label, PERFORMER.values[0].value);
   await expect(page).toHaveURL((url) => url.searchParams.has("wsmFilters"));
 
   await page.reload();
@@ -266,11 +293,24 @@ for (const [width, height] of [
     await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("failed", { summary }));
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();
+    const bar = page.getByRole("group", { name: "Selection actions" });
+    const verbs = await Promise.all(
+      [VERB_LABEL.monitor, VERB_LABEL.search].map((name) =>
+        bar.getByRole("button", { name, exact: true }).boundingBox(),
+      ),
+    );
+    expect(verbs[1]?.y, "Search stands out of line with Monitor").toBe(verbs[0]?.y);
     await page.getByRole("button", { name: "Monitor", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
 
     await expect(page.getByText(summary, { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(missingCards(page).first()).not.toBeInViewport();
+    const [line, drawnBar] = await Promise.all(
+      [bar.getByRole("status").filter({ hasText: summary }), bar].map((part) => part.boundingBox()),
+    );
+    expect(line?.width, "the result does not have the width of the bar").toBeGreaterThan(
+      (drawnBar?.width ?? Infinity) * 0.9,
+    );
   });
 }
 
@@ -363,4 +403,211 @@ test("a place named inside a sentence is underlined, so it is not told from the 
 
   const place = page.getByRole("link", { name: SETTINGS_PATH, exact: true }).first();
   await expect(place).toHaveCSS("text-decoration-line", "underline");
+});
+
+/** @param {Partial<MissingCard>} overrides */
+const scene = (overrides) =>
+  missingCard({
+    providerSceneId: randomUUID(),
+    sceneUrl: "https://source.invalid/scene",
+    releaseDate: "2019-04-02",
+    studioName: "Lantern Field Studio",
+    ...overrides,
+  });
+
+const IN_WHISPARR = { whisparrUrl: "http://whisparr.invalid/movie/1" };
+
+// Cove pins the selection bar at the bottom of a narrow window, and its dialogs take the width there is.
+test("in a narrow window a scene is excluded from the selection bar and brought back from its card", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const route = /** @type {const} */ (`entity/studio/${String(studio.id)}/missing`);
+  const tents = scene({ title: "Two Tents by a Road", ...IN_WHISPARR });
+  const facets = [
+    { key: "status", label: "Status", values: [{ value: "excluded", label: "Excluded" }] },
+  ];
+  let answer = missingPage({ cards: [tents], catalogueSize: 1, facets });
+  await answerRoute(page, "GET", route, () => answer);
+  await answerRoute(page, "POST", `${route}/bulk-monitor`, () => ({ jobId: "job-1" }));
+  await answerRoute(page, "GET", "job-status/job-1", () =>
+    jobStatus("completed", { entitiesApplied: 1 }),
+  );
+  await answerRoute(page, "POST", `${route}/${tents.providerSceneId}/remove-exclusion`, () =>
+    missingActionResult({ state: "unmonitored" }),
+  );
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  /** @param {string} name */
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const cards = missingCards(page);
+
+  await button(`Select ${tents.title}`).click();
+  await button(VERB_LABEL.exclude).click();
+  const dialog = page.getByRole("dialog");
+  for (const paragraph of missingExcludeConfirmation(1).split("\n\n")) {
+    await expect(dialog.getByText(paragraph)).toBeInViewport({ ratio: 1 });
+  }
+  answer = missingPage({ excludedCount: 1, facets });
+  await dialog.getByRole("button", { name: VERB_LABEL.exclude, exact: true }).click();
+  await expect(cards).toHaveCount(0);
+
+  answer = missingPage({
+    cards: [{ ...tents, state: "excluded" }],
+    catalogueSize: 1,
+    excludedCount: 1,
+    facets,
+  });
+  await filterBy(page, "Status", "excluded");
+  await expect(cards.getByText("Excluded", { exact: true })).toBeVisible();
+
+  answer = missingPage();
+  await button(`Remove exclusion of ${tents.title} in Whisparr`).click();
+  await expect(page.getByText(exclusionWasRemoved(tents.title), { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
+// Cove sets the width of a card, and its stylesheet has to declare what wraps and what does not.
+test("on the narrowest card the actions stay on one row, and the marks of a card are drawn", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const percent = 45;
+  const lamps = scene({ title: "Lamps on a Pier" });
+  const listed = missingPage({
+    cards: [
+      scene({
+        title: "Two Tents by a Road, and a Third One Farther Along the Same Road",
+        state: "monitored",
+        notReleasedYet: true,
+        ...IN_WHISPARR,
+      }),
+      scene({
+        title: "Boats at Low Tide",
+        state: "monitored",
+        download: { stage: "downloading", percent, reason: null },
+        ...IN_WHISPARR,
+      }),
+      lamps,
+    ],
+    catalogueSize: 3,
+    monitoredCount: 2,
+    providerName: "StashDB",
+  });
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, () => listed);
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  const cards = missingCards(page);
+  await expect(cards).toHaveCount(3);
+  await page.getByRole("slider").first().fill("0");
+  await expect(page.getByTitle("Card size: 225px")).toBeVisible();
+
+  for (const card of await cards.all()) {
+    const actions = card.getByRole("button", { name: /Whisparr$|^Search for/ });
+    const tops = await actions.evaluateAll((all) =>
+      all.map((one) => one.getBoundingClientRect().top),
+    );
+    expect(tops).toHaveLength(3);
+    expect(new Set(tops).size, `the actions stand on rows ${tops.join(", ")}`).toBe(1);
+  }
+
+  const upcoming = cards.first();
+  await expect(upcoming.getByText(NOT_RELEASED_YET, { exact: true })).toBeVisible();
+  const mark = upcoming.getByRole("heading").locator("svg");
+  const title = upcoming.getByRole("heading").getByText(/^Two Tents/);
+  const [drawnMark, drawnTitle] = [await mark.boundingBox(), await title.boundingBox()];
+  expect(drawnMark?.width).toBe(12);
+  expect(drawnMark?.x).toBeGreaterThanOrEqual((drawnTitle?.x ?? 0) + (drawnTitle?.width ?? 0));
+
+  const video = { videoId: 41, title: "Boats and Lamps Seen From the Old Pier at Night" };
+  await answerRoute(
+    page,
+    "POST",
+    `entity/studio/${String(studio.id)}/missing/${lamps.providerSceneId}/search`,
+    () =>
+      missingActionResult({
+        state: "notAdded",
+        refusal: refusal("libraryMayHaveScene"),
+        ownedCopy: video,
+      }),
+  );
+  const stopped = cards.last();
+  await stopped.getByRole("button", { name: /^Search for/ }).click();
+  const message = stopped.getByText(mayHaveScene(video.title, "StashDB"), { exact: true });
+  await expect(message).toBeVisible();
+  const [card, text, link, goOn] = await Promise.all(
+    [
+      stopped,
+      message,
+      stopped.getByRole("link", { name: "Open the video" }),
+      stopped.getByRole("button", { name: new RegExp(`^${anyway("search")}`) }),
+    ].map((part) => part.boundingBox()),
+  );
+  expect(link?.x).toBeCloseTo(text?.x ?? 0, 0);
+  const actionRows = await Promise.all(
+    (await cards.all()).map((one) =>
+      one.getByRole("button", { name: /^Search for/ }).boundingBox(),
+    ),
+  );
+  expect(
+    new Set(actionRows.map((row) => row?.y)).size,
+    "a message moved the actions of its card out of line with the others",
+  ).toBe(1);
+  expect((goOn?.x ?? 0) + (goOn?.width ?? 0)).toBeLessThanOrEqual(
+    (card?.x ?? 0) + (card?.width ?? 0),
+  );
+});
+
+test("Cove's own Include sub-studio content control adds the line on what the list covers", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const parent = await seedCoveStudio(api, { name: `Parent ${randomUUID().slice(0, 8)}` });
+  await openTheTab(page, baseUrl, api, { parent });
+  await openTheTabOf(page, baseUrl, parent.id, "");
+  await expect(missingCards(page).first()).toBeVisible();
+  await expect(page.getByText(THIS_STUDIO_ONLY, { exact: true })).toHaveCount(0);
+
+  await page.getByText("Include sub-studio content", { exact: true }).click();
+
+  await expect(page.getByText(THIS_STUDIO_ONLY, { exact: true })).toBeVisible();
+});
+
+test("after a search the card shows its download by itself", async ({ page, baseUrl, api }) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const route = /** @type {const} */ (`entity/studio/${String(studio.id)}/missing`);
+  const tents = scene({ title: "Two Tents by a Road", state: "monitored", ...IN_WHISPARR });
+  let searched = false;
+  await answerRoute(page, "GET", route, () => {
+    const download = searched
+      ? { stage: /** @type {const} */ ("downloading"), percent: 45, reason: null }
+      : null;
+    return missingPage({
+      cards: [{ ...tents, download }],
+      catalogueSize: 1,
+      monitoredCount: 1,
+    });
+  });
+  await answerRoute(page, "POST", `${route}/${tents.providerSceneId}/search`, () =>
+    missingActionResult({ searchIsWithWhisparr: true }),
+  );
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  await expect(missingCards(page)).toHaveCount(1);
+  // Every listed scene is monitored.
+  await expect(page.getByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeVisible();
+  await expect(page.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Search for ${tents.title}`, exact: true }).click();
+  await expect(page.getByText(SCENE_SEARCH_IS_WITH_WHISPARR, { exact: true })).toBeVisible();
+  searched = true;
+
+  await expect(missingCards(page).getByText("Downloading 45%", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 });

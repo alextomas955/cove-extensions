@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -39,6 +41,7 @@ public sealed class MissingCardTests
                 "An invented scene.",
                 [new MissingPerformerChip("p-1", "Ada Byron")],
                 WhisparrEntityState.Monitored,
+                NotReleasedYet: false,
                 new SceneDownload(SceneDownloadStage.Downloading, 45),
                 "http://whisparr:6969/movie/a"),
             page.Cards[0],
@@ -46,6 +49,41 @@ public sealed class MissingCardTests
         Assert.Equal(
             ("b", WhisparrEntityState.Unmonitored, null),
             (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
+    }
+
+    // A scene that comes out today can be found today.
+    [Fact]
+    public async Task OnlyAReleaseDateAfterTodayIsNotReleasedYet()
+    {
+        await using var host = await StartAsync(
+            clock: new MovableClock(new DateTimeOffset(2024, 6, 1, 23, 59, 0, TimeSpan.Zero)));
+        Hold(host, "tomorrow", "2024-06-02");
+        Hold(host, "today", "2024-06-01");
+        Hold(host, "yesterday", "2024-05-31");
+        Hold(host, "undated")["releaseDate"] = null;
+
+        Assert.Equal(
+            [("tomorrow", true), ("today", false), ("yesterday", false), ("undated", false)],
+            (await host.MissingPageAsync()).Cards.Select(card => (card.ProviderSceneId, card.NotReleasedYet)));
+    }
+
+    // Whisparr's own text can hold a path on its disk.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrsReasonIsOnlyForAnAccountThatMayReadFiles(bool mayReadFiles)
+    {
+        const string Reason = "Access to '/media/x' is denied.";
+        await using var host = await StartAsync();
+        host.Whisparr.Queue.Add(WhisparrDouble.Blocked(Hold(host, "a")["id"]!.GetValue<int>(), Reason));
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayReadFiles ? [Permissions.VideosRead, Permissions.FilesRead] : [Permissions.VideosRead]);
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(
+            new SceneDownload(SceneDownloadStage.ImportBlocked, null, mayReadFiles ? Reason : null),
+            Assert.Single(page.Cards).Download);
     }
 
     // The queue is read again for each page, for the scenes on that page alone.
@@ -110,6 +148,23 @@ public sealed class MissingCardTests
         Assert.Equal(["/scenes/b", "/scenes/c"], PicturesAskedFor(host).Order());
     }
 
+    // The user corrects the key in Cove and turns back to the page.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task APictureThatWasNotReadIsAskedForAgain(HttpStatusCode failure)
+    {
+        await using var host = await StartAsync(fromThePornDb: true);
+        Hold(host, "a");
+        host.Whisparr.ThePornDbScenes["a"] = new JsonObject { ["poster"] = Picture + "a" };
+        host.Whisparr.Answering = sent => sent.Route == "/scenes/a" ? WhisparrDouble.Json(failure, "{}") : null;
+        Assert.Null(Assert.Single((await host.MissingPageAsync()).Cards).CoverUrl);
+
+        host.Whisparr.Answering = null;
+
+        Assert.Equal(Picture + "a", Assert.Single((await host.MissingPageAsync()).Cards).CoverUrl);
+    }
+
     // ThePornDB takes few requests at once, and each picture is one. The count beside the cards takes two.
     [Theory]
     [InlineData(5, 5)]
@@ -142,9 +197,9 @@ public sealed class MissingCardTests
         Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host == "stashdb.org");
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb = false)
+    private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb = false, TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync();
+        var host = await WhisparrSyncHost.StartAsync(clock: clock);
         if (fromThePornDb)
         {
             host.TakeScenesFromThePornDb();

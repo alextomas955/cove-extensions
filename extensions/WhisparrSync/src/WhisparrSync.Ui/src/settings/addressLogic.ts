@@ -19,10 +19,18 @@ export function isAddressEdit(previous: string, next: string): boolean {
   return normaliseAddress(previous) !== normaliseAddress(next);
 }
 
-/** A bare name, such as a container's, resolves only for the other containers on its network. */
-export function isBareName(address: string): boolean {
-  const host = /^https?:\/\/([^/:?#]+)/i.exec(address.trim())?.[1] ?? "";
-  return /^[^.[]+$/.test(host) && host.toLowerCase() !== "localhost";
+/**
+ * The same address on the host of the Cove page, or null where the browser can probably open it as
+ * it is. A bare name, such as a container's, resolves only for the other containers on its network.
+ *
+ * @param pageHost the host this page is open at, which the browser does reach
+ */
+export function addressOnPageHost(address: string, pageHost: string): string | null {
+  const [start = "", scheme = "", host = ""] =
+    /^(https?:\/\/)([^/:?#]+)/i.exec(address.trim()) ?? [];
+  const rest = address.trim().slice(start.length);
+  const opens = [pageHost.toLowerCase(), "localhost"].includes(host.toLowerCase());
+  return opens || !/^[^.[]+$/.test(host) ? null : `${scheme}${pageHost}${rest}`;
 }
 
 export function webAddressRefusal(webAddress: string): string | null {

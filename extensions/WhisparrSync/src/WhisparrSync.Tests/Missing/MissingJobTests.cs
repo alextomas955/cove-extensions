@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -31,8 +32,8 @@ public sealed class MissingJobTests
             host.Whisparr.Writes.Select(sent => sent.ToString()).Order(StringComparer.Ordinal));
         Assert.All(["a", "b", "c"], scene => Assert.Equal(monitor, MissingJobs.IsMonitored(host, scene)));
         AssertEnded(host, progress, JobStatus.Completed, line);
-        Assert.Equal([3], progress.DeclaredUnitCounts);
-        Assert.Equal(["a", "b", "c"], progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
+        Assert.Equal([monitor ? 4 : 3], progress.DeclaredUnitCounts);
+        Assert.Equal(["a", "b", "c"], MissingJobs.SceneUnits(progress).Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
         Assert.All(progress.Units, unit => Assert.True(unit.Disposed));
     }
 
@@ -88,6 +89,110 @@ public sealed class MissingJobTests
         Assert.False(MissingJobs.IsMonitored(host, "kept-out"));
         Assert.Equal(verb == "monitor" ? 1 : 0, host.Whisparr.Writes.Count);
         AssertEnded(host, progress, JobStatus.Completed, line);
+    }
+
+    // The route refuses this list. The run answers for itself, because what it takes is downloaded.
+    [Fact]
+    public async Task ARunOverTheExcludedScenesMonitorsNone()
+    {
+        await using var host = await MissingJobs.StartAsync("a", "kept-out");
+        host.Whisparr.Excludes("kept-out");
+        host.Whisparr.Forget();
+        using var scope = host.CreateScope();
+        var progress = new RecordingJobProgress();
+
+        await scope.ServiceProvider.GetRequiredService<MissingBulkJob>().RunAsync(
+            new MissingBulkBatch(WhisparrEntityKind.Studio, 1, MissingBulkVerb.Monitor, Filters: "status:excluded"),
+            progress,
+            TestContext.Current.CancellationToken);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.False(MissingJobs.IsMonitored(host, "kept-out"));
+    }
+
+    [Fact]
+    public async Task ExcludingTheTickedScenesUnmonitorsEachFirstAndLeavesOutTheOnesExcludedAlready()
+    {
+        await using var host = await MissingJobs.StartAsync("quiet", "out");
+        MissingJobs.Holds(host, "loud", monitored: true);
+        host.Whisparr.Knows("new", ExampleLibrary.Studio);
+        host.Whisparr.Excludes("out");
+
+        var progress = await MissingJobs.RunAsync(
+            host, MissingJobs.Ticked, "exclude", "loud", "quiet", "out", "new", "quiet");
+
+        Assert.Equal(
+            [$"PATCH movie/{MissingJobs.NumberOf(host, "loud")}", "POST exclusions", "POST exclusions", "POST exclusions"],
+            host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.False(MissingJobs.IsMonitored(host, "loud"));
+        Assert.Equal(
+            ["loud", "new", "out", "quiet"],
+            host.Whisparr.Exclusions.Select(row => row["foreignId"]!.GetValue<string>()).Order(StringComparer.Ordinal));
+        Assert.All(host.Whisparr.Exclusions, row => Assert.NotEmpty(row["movieTitle"]!.GetValue<string>()));
+        AssertEnded(host, progress, JobStatus.Completed, "3 scenes excluded, 1 already excluded.");
+        Assert.Empty((await host.MissingPageAsync()).Cards);
+    }
+
+    [Theory]
+    [InlineData("out,out-2", "2 scenes removed from the exclusion list.")]
+    [InlineData("out,a", "1 scene removed from the exclusion list, 1 already not excluded.")]
+    public async Task RemovingTheExclusionOfTheTickedScenesListsThemAgain(string ticked, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("a", "out", "out-2");
+        host.Whisparr.Excludes("out");
+        host.Whisparr.Excludes("out-2");
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "removeExclusion", ticked.Split(','));
+
+        Assert.All(host.Whisparr.Writes, sent => Assert.Equal(HttpMethod.Delete, sent.Method));
+        AssertEnded(host, progress, JobStatus.Completed, line);
+        Assert.Subset(
+            (await host.MissingPageAsync()).Cards.Select(card => card.ProviderSceneId).ToHashSet(StringComparer.Ordinal),
+            ticked.Split(',').ToHashSet(StringComparer.Ordinal));
+    }
+
+    // A scene that was excluded in Whisparr itself can still be monitored there. The tab shows no line of
+    // a job whose every unit succeeded.
+    [Theory]
+    [InlineData("loud,quiet", "2 scenes removed from the exclusion list. Whisparr still monitors 1 scene and can download it.")]
+    [InlineData("loud,loud-2", "2 scenes removed from the exclusion list. Whisparr still monitors 2 scenes and can download them.")]
+    public async Task RemovingTheExclusionOfAMonitoredSceneSaysThatWhisparrCanDownloadIt(string ticked, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("quiet");
+        MissingJobs.Holds(host, "loud", monitored: true);
+        MissingJobs.Holds(host, "loud-2", monitored: true);
+        foreach (var scene in ticked.Split(','))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "removeExclusion", ticked.Split(','));
+
+        Assert.Empty(host.Whisparr.Exclusions);
+        AssertEnded(host, progress, JobStatus.Completed, line);
+        Assert.All(progress.Units, unit => Assert.Equal(
+            unit.UnitId == "quiet" ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped, unit.Outcome));
+    }
+
+    // Which of them Whisparr monitors is not known, and an excluded scene that stays monitored is
+    // downloaded.
+    [Theory]
+    [InlineData("exclude", "Nothing was excluded.")]
+    [InlineData("removeExclusion", "Nothing was removed from the exclusion list.")]
+    public async Task NoExclusionIsChangedWhereWhisparrsScenesWereNotRead(string verb, string line)
+    {
+        await using var host = await MissingJobs.StartAsync("a");
+        if (verb == "removeExclusion")
+        {
+            host.Whisparr.Excludes("a");
+        }
+
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, verb, "a");
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.StartsWith(line, Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
 
     // Whisparr turns down an add of a scene it has, so a job that worked from the list the tab was drawn
@@ -179,21 +284,25 @@ public sealed class MissingJobTests
         Assert.Equal(verb == "monitor", MissingJobs.IsMonitored(host, "a"));
     }
 
-    // The tab can be narrowed, and the user presses for what it shows. The provider's own count is
-    // for a page, and each request to a provider is counted against the user's key.
+    // The tab can be narrowed, and the user presses for what it shows. Each request to a provider is
+    // counted against the user's key, so it is asked only about the scenes the run would change, and
+    // not for its own count, which is for a page.
     [Theory]
     [InlineData("?q=pool", "a", "c")]
     [InlineData("?filters=status:unmonitored&q=pool", "a")]
+    [InlineData("?filters=year:2024", "b", "c")]
     [InlineData("?q=%20%20&filters=%20", "a", "b", "c")]
     public async Task EveryListedSceneIsTheOnesTheTabShows(string narrowing, params string[] shown)
     {
         await using var host = await MissingJobs.StartAsync();
-        foreach (var (scene, title, monitored) in new[]
+        foreach (var (scene, title, date, monitored) in new[]
         {
-            ("a", "A Pool Party", false), ("b", "Something Else", false), ("c", "Poolside", true),
+            ("a", "A Pool Party", "2023-01-01", false),
+            ("b", "Something Else", "2024-01-01", false),
+            ("c", "Poolside", "2024-01-01", true),
         })
         {
-            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio, title: title), monitored);
+            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio, title: title, date: date), monitored);
         }
 
         var page = await host.MissingPageAsync(query: narrowing);
@@ -202,8 +311,12 @@ public sealed class MissingJobTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(shown, page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal));
-        Assert.Equal(shown, progress.Units.Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
-        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        Assert.Equal(shown, MissingJobs.SceneUnits(progress).Select(unit => unit.UnitId).Order(StringComparer.Ordinal));
+        var asked = Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host != "whisparr").Json!;
+        Assert.Contains("fingerprints", asked["query"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(
+            shown.Where(scene => scene != "c"),
+            asked["variables"]!.AsObject().Select(scene => scene.Value!.GetValue<string>()).Order(StringComparer.Ordinal));
     }
 
     // A list that did not arrive is not one with nothing in it, and without the exclusions the job
@@ -284,8 +397,8 @@ public sealed class MissingJobTests
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a", "b");
 
         AssertEnded(host, progress, status, line);
-        Assert.Equal(taken, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Succeeded));
-        Assert.Equal(2 - taken, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
+        Assert.Equal(taken, MissingJobs.SceneUnits(progress).Count(unit => unit.Outcome == JobUnitOutcome.Succeeded));
+        Assert.Equal(2 - taken, MissingJobs.SceneUnits(progress).Count(unit => unit.Outcome == JobUnitOutcome.Failed));
     }
 
     // Whisparr refused none of the scenes it could not be given, so its log has no reason.

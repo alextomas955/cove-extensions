@@ -110,6 +110,35 @@ internal static class SummaryCounts
         string searchedFor, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
         => WithOthers($"Whisparr is searching for {searchedFor}.", ending, others);
 
+    // Not one of the figures, because it also says where the user finds the video. The verb names the
+    // card's button.
+    internal static string MayBeOwned(int count, string verb)
+        => count switch
+        {
+            0 => string.Empty,
+            1 => $" 1 skipped because you may already have it. {ToSeeTheVideo(verb)}",
+            _ => string.Create(
+                CultureInfo.InvariantCulture,
+                $" {count:N0} skipped because you may already have them. {ToSeeTheVideo(verb)}"),
+        };
+
+    private static string ToSeeTheVideo(string verb) => $"To see the video, select {verb} on the card.";
+
+    // For a run that removed exclusions.
+    internal static string StillMonitored(int count)
+        => count switch
+        {
+            0 => string.Empty,
+            1 => " Whisparr still monitors 1 scene and can download it.",
+            _ => $" Whisparr still monitors {CountedNoun.Scene.Counted(count)} and can download them.",
+        };
+
+    internal static string Unchecked((int Count, string? NotAnsweredBy) scenes)
+        => scenes.Count == 0
+            ? string.Empty
+            : $" Cove could not check {CountedNoun.Scene.Counted(scenes.Count)} against your library, because "
+                + $"{scenes.NotAnsweredBy} did not send the file fingerprints.";
+
     internal static string WithOthers(
         string sentence, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
     {
@@ -126,6 +155,14 @@ internal static class SummaryCounts
             ? AfterASentence(sentence, ending)
             : sentence + " " + Closed(string.Join(", ", stated), ending);
     }
+
+    // A line that counts nothing but refusals says it already, and so can the linking.
+    internal static string WithWhereTheReasonIs(string summary, int refused, RunEnding ending)
+        => refused > 0
+            && ending is RunEnding.Reached
+            && !summary.Contains(RunRefusal.ReasonIsInItsLog, StringComparison.Ordinal)
+                ? summary + " " + RunRefusal.ReasonIsInItsLog
+                : summary;
 
     internal static string Closed(string counts, RunEnding ending)
         => counts + ending switch

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -193,6 +194,128 @@ public sealed class MissingPageTests
         Assert.Equal(expected, await CountAsync(host, kind));
     }
 
+    // Whisparr never adds a scene on its exclusion list, so its count stays below the one of the source.
+    [Theory]
+    [InlineData(false, true, "x", "y")]
+    [InlineData(true, true, "x", "y")]
+    [InlineData(false, false, "x", "of-another-studio")]
+    [InlineData(true, false, "x", "of-another-studio")]
+    [InlineData(false, false, "a", "x")]
+    public async Task AListThatLacksOnlyExcludedScenesIsComplete(
+        bool fromThePornDb, bool complete, params string[] excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 2, "a", "b", "x", "y");
+        foreach (var scene in excluded)
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal((2, 4, complete), (page.InstanceCatalogueCount, page.ProviderCatalogueCount, page.OnlyExcludedAreUnlisted));
+        Assert.Equal(excluded.Contains("a") ? 1 : 2, host.Whisparr.Requests.Count(AsksForExclusions));
+        Assert.Equal(complete ? 2 : null, await CountAsync(host));
+    }
+
+    // Whisparr can list a scene that its source has no more, so the counts alone do not say how many
+    // scenes it leaves out.
+    [Theory]
+    [InlineData(false, "x")]
+    [InlineData(true, "x", "y")]
+    public async Task AListWithASceneTheSourceDroppedIsCompleteOnlyWhereEveryUnlistedOneIsExcluded(
+        bool complete, params string[] excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 3, "dropped", "a", "b", "x", "y");
+        host.Whisparr.ProviderScenes.Remove("dropped");
+        host.Whisparr.ProviderSceneCount = 4;
+        foreach (var scene in excluded)
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        Assert.Equal(complete, (await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+    }
+
+    // Whisparr keeps a scene that its source deleted, and marks it. Counted, it would stand in for one
+    // that Whisparr does not have.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneWhisparrMarksAsDeletedAtTheSourceDoesNotHideAnotherThatIsAbsent(bool excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 3, "dropped", "a", "b", "y");
+        host.Whisparr.SceneRow("dropped")["status"] = "deleted";
+        host.Whisparr.ProviderScenes.Remove("dropped");
+        host.Whisparr.ProviderSceneCount = 3;
+        if (excluded)
+        {
+            host.Whisparr.Excludes("y");
+        }
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(["dropped", "a", "b"], IdsOn(page));
+        Assert.Equal(
+            (2, 3, excluded), (page.InstanceCatalogueCount, page.ProviderCatalogueCount, page.OnlyExcludedAreUnlisted));
+        Assert.Equal(excluded ? 3 : null, await CountAsync(host));
+    }
+
+    [Fact]
+    public async Task AListWhoseEverySceneIsOwnedIsCompleteWhereTheOthersAreExcluded()
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb: false, listed: 1, "a", "x");
+        await host.Library.SceneAsync("a");
+        host.Whisparr.Excludes("x");
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal((0, true), (page.CatalogueSize, page.OnlyExcludedAreUnlisted));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EveryPageOfTheSourceIsReadToTellWhetherOnlyExcludedScenesAreLeftOut(bool fromThePornDb)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 1, Numbered(250));
+        foreach (var scene in Numbered(250).Skip(1))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        Assert.True((await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+        Assert.Equal(3, host.Whisparr.Requests.Count(AsksForIds));
+
+        var lost = 0;
+        host.Whisparr.Answering = sent => AsksForIds(sent) && Interlocked.Increment(ref lost) == 2
+            ? WhisparrDouble.Json(HttpStatusCode.Forbidden, "{}")
+            : null;
+        Assert.False((await host.MissingPageAsync(query: "?fresh=true")).OnlyExcludedAreUnlisted);
+    }
+
+    // Each page is a request the user waits for, and ThePornDB takes few in a short time.
+    [Theory]
+    [InlineData(false, 4, 2)]
+    [InlineData(false, 501, 500)]
+    [InlineData(true, 501, 500)]
+    public async Task TheSourceIsNotAskedForItsScenesWhereThatCannotAnswerOrIsTooMuch(
+        bool fromThePornDb, int scenes, int excluded)
+    {
+        await using var host = await StartWithSourceAsync(fromThePornDb, listed: 1, Numbered(scenes));
+        foreach (var scene in Numbered(scenes).Skip(1).Take(excluded))
+        {
+            host.Whisparr.Excludes(scene);
+        }
+
+        Assert.False((await host.MissingPageAsync()).OnlyExcludedAreUnlisted);
+        Assert.Equal(
+            fromThePornDb ? [$"/sites/{ExampleLibrary.Studio}", "/scenes"] : ["/graphql"],
+            host.Whisparr.Requests
+                .Where(sent => sent.Address.Host is "stashdb.org" or "api.theporndb.net")
+                .Select(sent => sent.Address.AbsolutePath)
+                .Where(path => !path.StartsWith("/scenes/", StringComparison.Ordinal)));
+    }
+
     // The tab shows no figure and no reason, so the log is the one place that says what went wrong.
     [Theory]
     [InlineData("/works")]
@@ -228,6 +351,38 @@ public sealed class MissingPageTests
 
         return host;
     }
+
+    // A studio Whisparr has and does not monitor, with the first of the scenes its source lists.
+    private static async Task<WhisparrSyncHost> StartWithSourceAsync(
+        bool fromThePornDb, int listed, params string[] scenes)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        if (fromThePornDb)
+        {
+            host.TakeScenesFromThePornDb();
+        }
+
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", ExampleLibrary.Studio);
+        await host.Library.StudioAsync(
+            ExampleLibrary.Studio, fromThePornDb ? "theporndb.net/graphql" : LibrarySeed.StashDb);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio)["monitored"] = false;
+        foreach (var scene in scenes.Take(listed))
+        {
+            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio));
+        }
+
+        host.Whisparr.ProviderScenes.AddRange(scenes);
+        host.Whisparr.ProviderSceneCount = scenes.Length;
+        return host;
+    }
+
+    private static string[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(at => $"s-{at}")];
+
+    private static bool AsksForIds(SentRequest sent)
+        => sent.Query("per_page") == "100"
+            || (sent.Address.Host == "stashdb.org" && sent.Json!["query"]!.GetValue<string>().Contains("scenes { id }", StringComparison.Ordinal));
+
+    private static bool AsksForExclusions(SentRequest sent) => sent.Is(HttpMethod.Get, "exclusions");
 
     private static async Task<int?> CountAsync(WhisparrSyncHost host, string kind = "studio")
         => (await host.GetAsync<MissingCountView>($"entity/{kind}/1/missing/count")).Count;

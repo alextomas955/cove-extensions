@@ -73,10 +73,24 @@ public enum RefusalKind
     InstanceHoldsNoSuchEntity,
 
     /// <summary>
-    /// Whisparr accepted the change, and the read after it does not show it. The only refusal after
-    /// which something can have changed.
+    /// Whisparr accepted the change, and the read after it does not show it. Something can have
+    /// changed.
     /// </summary>
     InstanceDidNotReportTheChange,
+
+    /// <summary>
+    /// Whisparr's list of a performer lacks a scene the metadata source has. Set to want new
+    /// scenes, Whisparr would want that one too when it lists it.
+    /// </summary>
+    ScenesNotAllListed,
+
+    /// <summary>Cove could not read a performer's scenes from the metadata source.</summary>
+    SourceScenesNotRead,
+
+    /// <summary>
+    /// The user chose another monitoring for the performer after this one, so the later choice stands.
+    /// </summary>
+    MonitoringChangedSince,
 
     WhisparrHasNoEntryForScene,
 
@@ -100,6 +114,12 @@ public enum RefusalKind
     SceneIsAlreadyExcluded,
 
     SceneIsAlreadyInThatState,
+
+    /// <summary>
+    /// A video of the library has the same file fingerprint and no identifier from the metadata
+    /// source, so Whisparr could download the scene a second time. A press can ask to go on.
+    /// </summary>
+    LibraryMayHaveScene,
 }
 
 /// <summary>
@@ -127,6 +147,10 @@ public readonly record struct Refusal(
                 => RefusalKind.InstanceRefused,
             _ => throw new UnreachableException(),
         };
+
+    // For a read whose answer could not be used, so it is never None.
+    internal static RefusalKind OfUnusableRead(WhisparrAnswer answer)
+        => OfRead(answer) is var refusal and not RefusalKind.None ? refusal : RefusalKind.InstanceRefused;
 
     internal static RefusalKind OfWrite(WhisparrAnswer answer)
         => answer.Taken ? RefusalKind.None : OfRead(answer);

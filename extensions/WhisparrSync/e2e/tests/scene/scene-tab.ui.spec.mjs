@@ -17,6 +17,7 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
+import { sceneProfileControl } from "../../../src/WhisparrSync.Ui/src/scene/sceneCopy.ts";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -114,8 +115,17 @@ test("a long name truncates inside its block on a narrow page", async ({ page, b
   await visit(page, `${baseUrl}/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
   await whisparrTab(page).click();
 
-  for (const name of [LONG_PROFILE_NAME, LONG_CUTOFF_NAME]) {
-    const value = page.getByTitle(name, { exact: true });
+  // The profile is a button, which cuts the text inside it.
+  const drawn = [
+    {
+      name: LONG_PROFILE_NAME,
+      value: page
+        .getByRole("button", { name: sceneProfileControl(LONG_PROFILE_NAME), exact: true })
+        .getByText(LONG_PROFILE_NAME, { exact: true }),
+    },
+    { name: LONG_CUTOFF_NAME, value: page.getByTitle(LONG_CUTOFF_NAME, { exact: true }) },
+  ];
+  for (const { name, value } of drawn) {
     await expect(value).toHaveText(name);
     const layout = await value.evaluate((element) => {
       const block = /** @type {Element} */ (element.closest("dl"));
@@ -132,6 +142,30 @@ test("a long name truncates inside its block on a narrow page", async ({ page, b
       pastColumn: false,
     });
   }
+});
+
+test("Whisparr's reason with a long path wraps inside the notice on a narrow page", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const reason = `Access to the path '/media/${"a-folder-named-at-length-".repeat(8)}' is denied.`;
+  const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
+    sceneDetail({
+      state: "monitored",
+      download: { stage: "importBlocked", percent: null, reason },
+    }),
+  );
+
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await visit(page, `${baseUrl}/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
+  await whisparrTab(page).click();
+
+  const notice = page.getByRole("region", { name: "Unable to import automatically", exact: true });
+  await expect(notice).toContainText(`Whisparr's reason: ${reason}`);
+  expect(await notice.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 });
 
 // Cove keeps the tab open and gives it another video, so nothing of the page is built again.

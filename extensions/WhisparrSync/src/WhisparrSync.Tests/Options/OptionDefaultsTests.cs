@@ -17,6 +17,10 @@ public sealed class OptionDefaultsTests
         => Assert.Equal(UpgradeBehavior.Add, new WhisparrSyncOptions().UpgradeBehavior);
 
     [Fact]
+    public void TheDeletedFileBehaviorDefaultsToUnmonitor()
+        => Assert.Equal(DeletedFileBehavior.Unmonitor, new WhisparrSyncOptions().DeletedFileBehavior);
+
+    [Fact]
     public void ThePerformersInWhisparrDefaultToThoseInScenesYouOwn()
         => Assert.Equal(PerformersInWhisparr.InScenesYouOwn, new WhisparrSyncOptions().PerformersInWhisparr);
 
@@ -46,6 +50,7 @@ public sealed class OptionDefaultsTests
         {
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
+            DeletedFileBehavior = DeletedFileBehavior.Exclude,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
             RecordsContained = 2,
             InstanceSettings = new()

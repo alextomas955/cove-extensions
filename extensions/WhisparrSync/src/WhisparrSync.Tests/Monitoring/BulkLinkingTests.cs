@@ -28,8 +28,8 @@ public sealed class BulkLinkingTests
         var progress = await host.RunSelectionAsync("monitor", [1, unnamed, 2], "allScenes");
 
         Assert.Equal(
-            "2 studios monitored, 1 skipped. 2 folders created, 2 files linked, 2 imported by Whisparr, 2 performers "
-                + "listed in Whisparr.",
+            "2 studios monitored, 1 skipped (no StashDB ID). 2 folders created, 2 files linked, 2 imported by "
+                + "Whisparr, 2 performers listed in Whisparr.",
             progress.Summaries[^1]);
         var links = WhisparrSyncHost.LinksIn(library);
         Assert.Equal(2, links.Count);

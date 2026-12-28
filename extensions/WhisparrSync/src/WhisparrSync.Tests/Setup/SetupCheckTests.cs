@@ -1,4 +1,5 @@
 using System.Net;
+using Cove.Core.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -42,9 +43,31 @@ public sealed class SetupCheckTests
             reading.Items.Select(item => (item.Kind, item.Subject)));
         Assert.All(reading.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
         Assert.Equal((1000, 100), (reading.MaxSelected, reading.MaxSearched));
+        Assert.Equal(MetadataSource.StashDb, reading.Source);
         Assert.Equal(
             [".coveignore", "scene.mp4"],
             Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFoldersAreOnlyForAnAccountThatMayConfigure(bool mayConfigure)
+    {
+        await using var host = await FinishedAsync();
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayConfigure
+                ? [Permissions.VideosRead, Permissions.ExtensionsConfigure]
+                : [Permissions.VideosRead]);
+
+        foreach (var reading in new[]
+        {
+            await ReadAsync(host), await host.PostAsync<SetupCheckView>("setup/read-again"),
+        })
+        {
+            Assert.True(reading.Ready);
+            Assert.Equal(mayConfigure, reading.Items.Any(item => item.Subject is not null));
+        }
     }
 
     // A reinstalled Whisparr answers at the same address with the other source locked, and Cove has
@@ -59,6 +82,7 @@ public sealed class SetupCheckTests
         var reading = await CheckAgainAsync(host);
 
         Assert.NotEqual(SetupCheckState.Passed, Single(reading, SetupCheckKind.MetadataServer).State);
+        Assert.Equal(MetadataSource.ThePornDb, reading.Source);
     }
 
     [Fact]
@@ -361,9 +385,12 @@ public sealed class SetupCheckTests
     }
 
     // A drive that is not mounted here, while Whisparr still lists its files. A folder made in its place
-    // would look to Cove like a library path that has lost all of its files.
-    [Fact]
-    public async Task ALibraryFolderThatIsGoneFromThisMachineIsNotWritableAndIsNotMade()
+    // would look to Cove like a library path that has lost all of its files, and so would one made in
+    // the empty folder the drive is mounted at.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALibraryFolderWhoseDriveIsNotMountedIsNotWritableAndNothingIsMadeThere(bool mountPointStays)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var folder = host.AddLibraryFolder();
@@ -371,6 +398,11 @@ public sealed class SetupCheckTests
         host.Configuration.CovePaths[0].Path = drive;
         await host.AddFileAsync(drive + "/held/scene.mp4");
         Directory.Move(drive, folder + "/elsewhere");
+        if (mountPointStays)
+        {
+            Directory.CreateDirectory(drive);
+        }
+
         host.Whisparr.Mount(WhisparrDouble.RootFolder, folder + "/elsewhere");
 
         var reading = await ReadAsync(host);
@@ -378,7 +410,8 @@ public sealed class SetupCheckTests
         Assert.Equal(
             Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = drive },
             Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.False(Directory.Exists(drive));
+        Assert.Equal(mountPointStays, Directory.Exists(drive));
+        Assert.False(mountPointStays && Directory.EnumerateFileSystemEntries(drive).Any());
     }
 
     // The check gives the ignore file a second name, and a disk gives one file only so many.

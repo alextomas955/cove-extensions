@@ -6,6 +6,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
@@ -70,8 +71,18 @@ public sealed partial class WhisparrSync
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<WhisparrTargets>();
         services.AddScoped<HeldEntityReader>();
+        services.AddScoped<NewReleasesPerformerPort>();
+        services.AddScoped<CatalogueReadWait>();
         // Held per scope, a locked metadata source would be asked for again on every request.
         services.AddSingleton<MetadataSourcePort>();
+
+        // Deleting
+        services.AddScoped<DeletedFilesCleanUp>();
+        services.AddScoped<FilesLeavingTheDisk>();
+        services.AddScoped<CleanUpDeletedFilesJob>();
+        services.AddSingleton<DeletedFilesQueue>();
+        // Remembers between jobs whether links were left behind.
+        services.AddSingleton<DeletedFilesState>();
 
         // Identity
         services.AddScoped<EntityIdentityPort>();
@@ -103,6 +114,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<LibrarySceneIdentityPort>();
         services.AddScoped<EntityFiles>();
         services.AddScoped<OwnedScenePort>();
+        services.AddScoped<FileHashPort>();
 
         // Linking
         services.AddSingleton<LinkingSizes>();
@@ -142,6 +154,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<MissingBulkEndpoints>();
         services.AddScoped<MissingCardEndpoints>();
         services.AddScoped<HeldSceneRows>();
+        services.AddScoped<OwnedCopies>();
         services.AddScoped<SceneMarker>();
         services.AddScoped<MissingBulkJob>();
         services.AddScoped<MissingSearchJob>();
@@ -150,6 +163,10 @@ public sealed partial class WhisparrSync
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<MonitoringEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
+        services.AddSingleton<SerialGate<NewReleasesPresses>>();
+        services.AddSingleton<NewReleasesPresses>();
+        services.AddScoped<PerformerNewReleases>();
+        services.AddScoped<MonitorNewReleasesJob>();
         services.AddScoped<BulkVerbs>();
         services.AddScoped<BulkLinking>();
         services.AddScoped<MonitoringBulkJob>();

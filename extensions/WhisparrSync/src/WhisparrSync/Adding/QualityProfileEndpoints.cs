@@ -31,7 +31,7 @@ internal static class QualityProfileEndpoints
             instance?.Binding.Instance,
             profiles is null
                 ? null
-                : [.. profiles.Offered.Select(held => new QualityProfileChoice(held.Id, held.Name))],
+                : [.. profiles.Offered.Select(held => new QualityProfileOffer(held.Id, held.Name, held.CutoffName))],
             profiles?.First?.Id));
     }
 }

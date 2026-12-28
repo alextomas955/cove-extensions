@@ -59,7 +59,10 @@ export function useMissingRun(
     onSuccess: (answer, run) => {
       const press: RunPress = { kind: "answered", sent: run, answer };
       dispatch({ type: "runPress", press });
-      missingRuns.started(queryClient, [kind, coveId], press, markPagesStale);
+      missingRuns.started(queryClient, [kind, coveId], press, () => {
+        if (run.verb === "search") dispatch({ type: "searchSent", at: Date.now() });
+        markPagesStale();
+      });
     },
     onError: (error, run) => {
       void rereadSetup(error);

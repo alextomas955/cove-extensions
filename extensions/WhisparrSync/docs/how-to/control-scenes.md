@@ -26,6 +26,19 @@ If a box says **Whisparr does not have your file**, [link the file](./link-your-
 before you monitor or search. If the tab says that the video has no StashDB ID, [add the
 ID](../troubleshooting#add-an-id).
 
+When a download failed or its import is blocked, the tab shows Whisparr's own reason. See [what the
+messages mean](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+
+## Change the quality profile of a scene
+
+The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
+
+1. On the tab, select the name beside **Quality profile**.
+2. Select another profile. It changes at once.
+
+Whisparr uses it for the next release it finds, also to replace a file it has. It does not search now.
+To look for a file at once, select **Search**.
+
 ## Control several scenes
 
 1. Open the **Videos** page.
@@ -34,24 +47,26 @@ ID](../troubleshooting#add-an-id).
 3. In the bar above the cards, select **Whisparr**, near the right end.
 4. Select an action. If a confirmation opens, read it, then confirm.
 
-   ![Two videos are selected on the Videos page. In the bar above them, Whisparr, then Monitor, turns their badges green.](../img/select-videos.webp)
+   ![Two videos are selected on the Videos page. In the bar above them, Whisparr, then Monitor, turns their badges green, and a line gives the result.](../img/select-videos.webp)
 
 The badges in the picture show only when you [turn them on](./show-status-on-cards).
 
-If something was skipped or refused, a panel says so when the job ends. To see every result, go to
-**Settings → Operations → Jobs**. **Settings** is the gear icon at the top right of Cove. See
-[what the figures mean](../settings#what-the-linking-figures-mean).
+A line above the cards gives the result when the job ends, such as _4 scenes monitored, 1 skipped (not
+in Whisparr)._ After **Remove exclusion**, it also says how many of the scenes Whisparr still monitors and
+can download. It stays until you select **Dismiss**, start another action or leave the page. The results
+of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top right
+of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
 
 ## What each button does
 
-| Button                         | What it does                                                                                                                                                        | Can download |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| **Add to Whisparr** or **Add** | Adds the scene, unmonitored, with the [Quality profile](../settings#quality-profile) from the settings.                                                             | No           |
-| **Monitor**                    | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: **Add** the others first. | Yes, later   |
-| **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                         | No           |
-| **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                       | Yes, at once |
-| **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                        | No           |
-| **Remove exclusion**           | Takes the scene off that list. It does not monitor the scene again.                                                                                                 | No           |
+| Button                         | What it does                                                                                                                                                                                                                | Can download                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| **Add to Whisparr** or **Add** | Adds the scene, unmonitored, with the [Quality profile](../settings#quality-profile) from the settings.                                                                                                                     | No                                  |
+| **Monitor**                    | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: **Add** the others first.                                                         | Yes, later                          |
+| **Unmonitor**                  | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                                                                                 | No                                  |
+| **Search**                     | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                                                                               | Yes, at once                        |
+| **Exclude**                    | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                                                                                | No                                  |
+| **Remove exclusion**           | Takes the scene off that list. Whisparr does not start to monitor it, but it can download a scene that it still monitors. If Whisparr does not have the scene, a monitored studio or performer can add it again, monitored. | Yes, later, if Whisparr monitors it |
 
 ## Good to know
 

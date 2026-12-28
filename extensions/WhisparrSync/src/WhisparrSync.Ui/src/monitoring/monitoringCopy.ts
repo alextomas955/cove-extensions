@@ -48,9 +48,23 @@ export function stoppedMonitoringResult(noun: WhisparrEntityKind): string {
   return `Whisparr stopped monitoring this ${noun}.`;
 }
 
+export const NEW_RELEASES_WITHDRAWN =
+  "New releases will not be monitored. This performer stays unmonitored.";
+
 /** A scope change on an entity Whisparr stopped monitoring after the menu read it. */
 export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
   return `Whisparr does not monitor this ${noun} now. Select the row again to monitor it.`;
+}
+
+export const ENTITY_PROFILE_USE = "Used for scenes Whisparr adds from now on.";
+
+export const ENTITY_PROFILE_EXPLANATION = `${ENTITY_PROFILE_USE} Scenes already in Whisparr keep their profile.`;
+
+/** @param name null where Cove did not read it */
+export function entityProfileDetail(name: string | null): string {
+  return name === null
+    ? "For scenes Whisparr adds from now on."
+    : `${name}, for scenes Whisparr adds from now on.`;
 }
 
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";

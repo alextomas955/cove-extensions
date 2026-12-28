@@ -18,7 +18,13 @@ public enum MissingTrackOutcome
     NotConfirmed,
 }
 
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome, Refusal Refusal);
+/// <summary>
+/// <c>JobId</c> is the job that monitors a performer's new releases once Whisparr lists its older
+/// scenes. It is null for every other way.
+/// </summary>
+// JsonRequired says in the wire document that an answer always carries the member.
+public sealed record MissingTrackResult(
+    MissingTrackOutcome Outcome, Refusal Refusal, [property: JsonRequired] string? JobId = null);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingEntryMode
@@ -86,6 +92,12 @@ public enum MissingRefusalKind
     /// not, so the page also carries the scenes the user excluded.
     /// </summary>
     WhisparrExclusionsNotRead,
+
+    /// <summary>
+    /// The excluded scenes were asked for and the exclusion list was not read, so which they are is
+    /// not known. The page is empty for that reason alone.
+    /// </summary>
+    WhisparrExcludedScenesNotRead,
 }
 
 public sealed record MissingPerformerChip(string ProviderPerformerId, string Name);
@@ -93,7 +105,8 @@ public sealed record MissingPerformerChip(string ProviderPerformerId, string Nam
 /// <summary>
 /// <c>SceneUrl</c> is null where the source publishes no address. <c>Download</c> is null where the
 /// queue names no stage for the scene or did not answer. <c>WhisparrUrl</c> is null where Whisparr
-/// lists the scene without holding an entry for it.
+/// lists the scene without holding an entry for it. <c>NotReleasedYet</c> is a release date after
+/// today, so a search cannot find the scene.
 /// </summary>
 public sealed record MissingCard(
     string ProviderSceneId,
@@ -105,18 +118,21 @@ public sealed record MissingCard(
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
     WhisparrEntityState State,
+    bool NotReleasedYet,
     [property: JsonRequired] SceneDownload? Download = null,
     [property: JsonRequired] string? WhisparrUrl = null);
 
 /// <summary>
 /// A performer's value is the performer's foreign id as Whisparr's scenes list it. A tag's value is
-/// its name.
+/// its name. A scene with no release date has no year.
 /// </summary>
 public sealed record MissingFacetValue(string Value, string Label);
 
 /// <summary>
-/// The values of every scene the tab lists as missing. The page shown, the title search and a
-/// picked value do not narrow them. A facet with no value is absent.
+/// The values of every scene the tab lists as missing, or of every excluded one where those were
+/// asked for. The page shown, the title search and a picked value do not narrow them. A facet with
+/// no value is absent. The status facet offers the excluded scenes where there is at least one, and
+/// the other two states where both are listed.
 /// </summary>
 public sealed record MissingFacetMenu(
     string Key,
@@ -133,24 +149,32 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <summary>One page of an entity's catalogue, as the tab reads it.</summary>
 /// <remarks>
 /// <c>CatalogueSize</c> is how many scenes the pager pages through: Whisparr's catalogue less what
-/// the library holds and what the user excluded, narrowed by the search and the filters.
+/// the library holds and what the user excluded, narrowed by the search and the filters. Under the
+/// excluded status it is the excluded scenes in place of the ones left. <c>MonitoredCount</c> is how
+/// many of them Whisparr monitors.
 /// <para>
 /// <c>InstanceCatalogueCount</c> and <c>ProviderCatalogueCount</c> are the entity's whole catalogue
 /// as each side counts it. Whisparr builds its catalogue over the minutes after an entity is added,
-/// so it lists fewer scenes than the provider until then. A null <c>ProviderCatalogueCount</c> is a
-/// provider that gave no figure, not one that counts zero.
+/// so it lists fewer scenes than the provider until then. A scene the provider deleted and Whisparr
+/// still lists is in neither figure. A null <c>ProviderCatalogueCount</c> is a provider that gave no
+/// figure, not one that counts zero. <c>OnlyExcludedAreUnlisted</c> is true where Whisparr lists fewer
+/// and every scene it leaves out is on its exclusion list, which it never adds. False also where that
+/// was not worked out: it is read only for a catalogue of a few pages.
 /// </para>
 /// <para>
 /// <c>ExcludedCount</c> covers the whole catalogue, less the scenes the library holds.
-/// <c>UnmatchedVideos</c> is null where every video has an identifier and where the page has no
-/// card. <c>ProviderName</c> is null on a page refused before Whisparr said which source it reads.
+/// <c>UnmatchedVideos</c> is null where every video has an identifier, where the page has no card
+/// and under the excluded status. <c>ProviderName</c> is null on a page refused before Whisparr said
+/// which source it reads.
 /// </para>
 /// </remarks>
 public sealed record MissingPageView(
     IReadOnlyList<MissingCard> Cards,
     int CatalogueSize,
+    int MonitoredCount,
     int InstanceCatalogueCount,
     int? ProviderCatalogueCount,
+    bool OnlyExcludedAreUnlisted,
     int ExcludedCount,
     MissingUnmatchedVideos? UnmatchedVideos,
     MissingRefusalKind Refusal,
@@ -165,10 +189,18 @@ public sealed record MissingCountView(int? Count);
 
 /// <summary>
 /// <c>SearchIsWithWhisparr</c> is true once a search has been read back as accepted. False with no
-/// refusal is a search Whisparr accepted without that confirmation.
+/// refusal is a search Whisparr accepted without that confirmation. <c>OwnedCopy</c> is null beside
+/// every refusal but <see cref="RefusalKind.LibraryMayHaveScene"/>, and there too where the account
+/// may see none of the videos.
 /// </summary>
 public sealed record MissingSceneActionResult(
-    WhisparrEntityState State, Refusal Refusal, bool SearchIsWithWhisparr);
+    WhisparrEntityState State,
+    Refusal Refusal,
+    bool SearchIsWithWhisparr,
+    [property: JsonRequired] MissingOwnedCopy? OwnedCopy = null);
+
+/// <summary>The first video with the scene's file fingerprint that the account may see.</summary>
+public sealed record MissingOwnedCopy(int VideoId, string Title);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingBulkVerb
@@ -182,6 +214,11 @@ public enum MissingBulkVerb
     /// downloads what it finds.
     /// </summary>
     Search,
+
+    /// <summary>Stops monitoring each scene too.</summary>
+    Exclude,
+
+    RemoveExclusion,
 }
 
 /// <summary>

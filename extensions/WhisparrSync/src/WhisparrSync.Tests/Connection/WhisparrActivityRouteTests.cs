@@ -10,6 +10,11 @@ public sealed class WhisparrActivityRouteTests
 {
     private static readonly DateTimeOffset LastImport = new(2026, 12, 14, 21, 5, 0, TimeSpan.Zero);
 
+    private static readonly WhisparrPageLinks Pages = new(
+        WhisparrDouble.Address + "/activity/queue",
+        WhisparrDouble.Address + "/wanted/missing",
+        WhisparrDouble.Address + "/calendar");
+
     // Whisparr's own queue badge counts the downloads that name no scene too.
     [Fact]
     public async Task TheQueueCountIsTheOneOfWhisparrsBadgeBesideTheLastImport()
@@ -20,7 +25,7 @@ public sealed class WhisparrActivityRouteTests
         host.Whisparr.Queue.Add(new JsonObject { ["id"] = 2 });
         host.Whisparr.Queue.Add(new JsonObject { ["id"] = 3 });
 
-        Assert.Equal(new WhisparrActivityView(3, LastImport), await ReadAsync(host));
+        Assert.Equal(new WhisparrActivityView(3, LastImport, Pages), await ReadAsync(host));
     }
 
     [Fact]
@@ -29,8 +34,23 @@ public sealed class WhisparrActivityRouteTests
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         await StoreLastImportAsync(host);
 
-        Assert.Equal(new WhisparrActivityView(null, LastImport), await ReadAsync(host));
+        Assert.Equal(new WhisparrActivityView(null, LastImport, null), await ReadAsync(host));
         Assert.Empty(host.Whisparr.Requests);
+    }
+
+    // The path of the address is Whisparr's URL base.
+    [Fact]
+    public async Task ThePagesAreLinkedOnTheWebAddressTheUserEntered()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.StoreOptionsAsync(new WhisparrSyncOptions { WhisparrWebAddress = "https://media.example/whisparr/" });
+
+        Assert.Equal(
+            new WhisparrPageLinks(
+                "https://media.example/whisparr/activity/queue",
+                "https://media.example/whisparr/wanted/missing",
+                "https://media.example/whisparr/calendar"),
+            (await ReadAsync(host)).Pages);
     }
 
     // A count of zero states an empty queue.
@@ -46,7 +66,7 @@ public sealed class WhisparrActivityRouteTests
             ? WhisparrDouble.Lost()
             : WhisparrDouble.Json((HttpStatusCode)status, body);
 
-        Assert.Equal(new WhisparrActivityView(null, null), await ReadAsync(host));
+        Assert.Equal(new WhisparrActivityView(null, null, Pages), await ReadAsync(host));
     }
 
     private static Task<WhisparrActivityView> ReadAsync(WhisparrSyncHost host)

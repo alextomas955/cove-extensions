@@ -68,6 +68,7 @@ export const SETUP_READY: SetupCheckView = {
   },
   maxSelected: 1000,
   maxSearched: 100,
+  source: "stashDb",
 };
 
 /**
@@ -103,6 +104,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
     lastReachableAtUtc: null,
   },
   upgradeBehavior: "add",
+  deletedFileBehavior: "unmonitor",
   webAddress: "",
   linkAfterScan: false,
   performersInWhisparr: "inScenesYouOwn",
@@ -112,6 +114,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
 export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
   connection: null,
   upgradeBehavior: null,
+  deletedFileBehavior: null,
   webAddress: null,
   linkAfterScan: null,
   performersInWhisparr: null,
@@ -126,7 +129,7 @@ export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSetting
 export function qualityProfiles(overrides: Partial<QualityProfilesView> = {}): QualityProfilesView {
   return {
     address: "http://whisparr:6969",
-    qualityProfiles: [{ id: 1, name: "Any" }],
+    qualityProfiles: [{ id: 1, name: "Any", cutoffName: null }],
     defaultQualityProfileId: 1,
     ...overrides,
   };
@@ -209,6 +212,7 @@ export function monitoringView(
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
+    qualityProfileId: null,
     ...overrides,
   };
 }
@@ -231,7 +235,9 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
     profileReadDidNotComplete: false,
     source: null,
     coveFileNotInWhisparr: false,
+    qualityProfileId: null,
     download: null,
+    lastDownloadFailure: null,
     whisparrUrl: null,
     ...overrides,
   };
@@ -285,6 +291,7 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
     description: null,
     performers: [],
     state: "notAdded",
+    notReleasedYet: false,
     download: null,
     whisparrUrl: null,
     ...overrides,
@@ -299,6 +306,7 @@ export function missingActionResult(
     state: "monitored",
     refusal: refusal("none"),
     searchIsWithWhisparr: false,
+    ownedCopy: null,
     ...overrides,
   };
 }
@@ -308,6 +316,7 @@ export function trackResult(overrides: Partial<MissingTrackResult> = {}): Missin
   return {
     outcome: "added",
     refusal: refusal("none"),
+    jobId: null,
     ...overrides,
   };
 }
@@ -317,8 +326,10 @@ export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPa
   return {
     cards: [],
     catalogueSize: 0,
+    monitoredCount: 0,
     instanceCatalogueCount: 0,
     providerCatalogueCount: null,
+    onlyExcludedAreUnlisted: false,
     excludedCount: 0,
     unmatchedVideos: null,
     refusal: "none",

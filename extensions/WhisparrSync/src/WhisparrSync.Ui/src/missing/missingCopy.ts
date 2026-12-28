@@ -1,12 +1,16 @@
 import type { SceneDownload, WhisparrEntityKind } from "../wire";
+import type { StoppableVerb } from "./missingCardLogic";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
+  COULD_NOT_REACH_WHISPARR,
   counted,
   DOWNLOAD_STAGE,
   groupThousands,
   NO_INSTANCE_CONNECTED,
   READ_IS_STALE,
+  sceneExcludeConfirmation,
   severalIdsFrom,
+  VERB_LABEL,
 } from "../common/ui/copy.ts";
 
 export interface ListNames {
@@ -15,9 +19,6 @@ export interface ListNames {
   /** Such as "this studio". */
   readonly entity: string;
 }
-
-/** Used before any page has answered. */
-export const THE_METADATA_SOURCE = "the metadata source";
 
 export const MISSING_TITLE = "Missing";
 
@@ -48,12 +49,17 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 export const MISSING_CLEAR_SEARCH = "Clear search";
 
+const EXCLUDED_FILTER = "Filters → Status → Excluded";
+
+/** For a list that was read before Whisparr stopped. */
+export const WHISPARR_NOT_REACHED_OLDER_LIST = `${COULD_NOT_REACH_WHISPARR} These are the last values Cove read. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
+
 export const GRID_SENTENCE = {
   // Only for a check that did succeed.
   nothingMissing: ({ provider, entity }) => `You own every scene ${provider} has for ${entity}.`,
   nothingWhisparrListsIsMissing: ({ entity }) => `You own every scene Whisparr has for ${entity}.`,
   nothingMissingButExcluded: ({ entity }) =>
-    `You own every scene Whisparr has for ${entity}, except the ones on its Import List Exclusions.`,
+    `You own every scene Whisparr has for ${entity}, except the excluded ones. To see those, select ${EXCLUDED_FILTER}.`,
   sourceListsNoScenes: ({ provider, entity }) =>
     `${provider} has no scenes for ${entity}. Check the ID under "Remote IDs" in its Edit dialog.`,
   scenesNotAddedYet: ({ provider, entity }) =>
@@ -77,18 +83,25 @@ export const GRID_SENTENCE = {
   noInstanceConnected: () => NO_INSTANCE_CONNECTED,
   entityNotInWhisparr: ({ entity }) =>
     `Whisparr does not have ${entity}. Add it to see which of its scenes you do not have.`,
+  whisparrNotReached: () => `${COULD_NOT_REACH_WHISPARR} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   whisparrCatalogueNotRead: ({ entity }) =>
     `Cove could not read the scenes Whisparr has for ${entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   whisparrCatalogueTooLarge: ({ entity }) =>
     `Whisparr lists more scenes for ${entity} than Cove can read, so Cove cannot show which are missing.`,
   whisparrExclusionsNotRead: () =>
     `Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
+  whisparrExcludedScenesNotRead: () =>
+    `Cove could not read Whisparr's exclusion list, so it cannot show the excluded scenes. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   readIsStale: () => `${READ_IS_STALE} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
 } satisfies Record<string, (names: ListNames) => string>;
 
 export function onlyNewReleasesListed(entity: string): string {
   return `Whisparr monitors only new releases for ${entity}. Older scenes can be absent from this list.`;
 }
+
+/** Whisparr lists a studio's own scenes and never its sub-studios'. */
+export const THIS_STUDIO_ONLY =
+  "This list covers this studio only. Each sub-studio has its own Missing tab.";
 
 export interface ShortList {
   readonly listed: number;
@@ -166,19 +179,38 @@ interface UnmatchedVideos {
   readonly total: number;
 }
 
-// "40 of your 153 videos have no StashDB ID".
+// "40 of your 153 videos have no StashDB ID", as part of a sentence.
 function videosWithoutAnId({ count, total }: UnmatchedVideos, provider: string): string {
-  return `${groupThousands(count)} of your ${groupThousands(total)} ${total === 1 ? "video" : "videos"} ${count === 1 ? "has" : "have"} no ${provider} ID`;
+  if (count === total) {
+    return total === 1
+      ? `your video has no ${provider} ID`
+      : `none of your ${groupThousands(total)} videos has a ${provider} ID`;
+  }
+  return `${groupThousands(count)} of your ${groupThousands(total)} videos ${count === 1 ? "has" : "have"} no ${provider} ID`;
 }
 
 export function unmatchedVideosLine(videos: UnmatchedVideos, provider: string): string {
+  const without = videosWithoutAnId(videos, provider);
+  const stated = without.charAt(0).toUpperCase() + without.slice(1);
   return videos.count === 1
-    ? `${videosWithoutAnId(videos, provider)}. Cove cannot match it, so it can show here as missing.`
-    : `${videosWithoutAnId(videos, provider)}. Cove cannot match them, so some of them can show here as missing.`;
+    ? `${stated}. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.`
+    : `${stated}. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.`;
 }
 
 export function showUnmatchedVideos(count: number): string {
   return count === 1 ? "Show this video" : "Show these videos";
+}
+
+/** @param title null where the caller may not see the video */
+export function mayHaveScene(title: string | null, provider: string): string {
+  const video = title === null ? "A video in your library" : `The video "${title}"`;
+  return `You may already have this scene. ${video} has the same file fingerprint, but no ${provider} ID.`;
+}
+
+export const OPEN_THE_VIDEO = "Open the video";
+
+export function anyway(verb: StoppableVerb): string {
+  return `${VERB_LABEL[verb]} anyway`;
 }
 
 export function canDownloadOwnedScenes(
@@ -223,11 +255,28 @@ export function sceneMonitorConfirmation(count: number): string {
   ].join(" ");
 }
 
+export const NOT_RELEASED_YET = "Not released yet";
+
 export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 
-/** The tab has no control that removes an exclusion. */
-export const MISSING_SCENE_IS_EXCLUDED =
-  "This scene is excluded in Whisparr. Remove its exclusion there first.";
+export function missingExcludeConfirmation(count: number): string {
+  const [leave, them] = count === 1 ? ["It leaves", "it"] : ["They leave", "them"];
+  return `This covers ${counted(count, "scene")}. ${sceneExcludeConfirmation(count)}\n\n${leave} this list. To see ${them}, select ${EXCLUDED_FILTER}.`;
+}
+
+export const MISSING_SCENE_IS_EXCLUDED = `This scene is excluded. To remove the exclusion, select ${EXCLUDED_FILTER}.`;
+
+export function sceneWasExcluded(title: string): string {
+  return `"${title}" is excluded. To bring it back, select ${EXCLUDED_FILTER}, then ${VERB_LABEL.removeExclusion}.`;
+}
+
+/** @param stillMonitored a scene that was excluded in Whisparr itself can still be monitored there */
+export function exclusionWasRemoved(title: string, stillMonitored = false): string {
+  const then = stillMonitored
+    ? "Whisparr monitors it and can download it."
+    : "Removing an exclusion does not monitor the scene.";
+  return `"${title}" is no longer excluded. ${then}`;
+}
 
 /** Such as "Downloading 45%". */
 export function downloadLine(download: SceneDownload): string {
@@ -246,6 +295,10 @@ export function deselectSceneName(title: string): string {
 /** Announced after a control's label, so one card's control is told from the next. */
 export function sceneInWhisparrSuffix(title: string): string {
   return `${title} in Whisparr`;
+}
+
+export function exclusionOfSceneSuffix(title: string): string {
+  return `of ${title} in Whisparr`;
 }
 
 export function searchSceneSuffix(title: string): string {

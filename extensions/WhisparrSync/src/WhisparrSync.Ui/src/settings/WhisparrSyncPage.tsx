@@ -28,7 +28,9 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { TRY_AGAIN } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionRow } from "./connection/ConnectionRow";
+import { openInWhisparrFails } from "./connection/connectionCopy";
 import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
 import { FolderPrompts } from "./library-paths/FolderAgreementSection";
 import { ImportBanner } from "./import-banner/ImportBanner";
@@ -39,7 +41,7 @@ import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
 import { WebhookForm } from "./webhook/WebhookForm";
-import { whisparrBase } from "./addressLogic";
+import { addressOnPageHost, whisparrBase } from "./addressLogic";
 import { hasFailed } from "./changeFailureLogic";
 import { needOf } from "./library-paths/folderAgreementLogic";
 import {
@@ -217,6 +219,7 @@ function Connected({
   );
   if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
+  const { address } = settings.connection;
   const syncCard = useRef<HTMLDivElement>(null);
   const neverSynced = sync.lastSyncedAt === null && !sync.syncRunning;
   const coveAddress = registration.view?.coveAddress ?? "";
@@ -259,7 +262,11 @@ function Connected({
           <SectionCard title={CONNECT_TITLE}>
             <div>
               {/* The save bar names an edit of the connection, so its row closes over one. */}
-              <ConnectionRow name={CONNECT_ROW_TITLE} value={settings.connection.address}>
+              <ConnectionRow
+                name={CONNECT_ROW_TITLE}
+                value={address}
+                note={unopenableAddressNote(address, form.draft.webAddress)}
+              >
                 {connectionControls}
               </ConnectionRow>
               {!registers && (
@@ -286,6 +293,7 @@ function Connected({
             <SyncLibrarySection
               sync={sync}
               now={now}
+              deletedFileBehavior={settings.deletedFileBehavior}
               setupReason={setupBlockReason(setup.state)}
               connectionReason={connectionReason}
             />
@@ -317,4 +325,13 @@ function saveOutcome(save: UseSettingsDraft["savePress"]): SaveOutcome {
   return save.answer.qualityProfileRefused
     ? { kind: "partlySaved", message: QUALITY_PROFILE_NOT_SAVED }
     : { kind: "saved", message: SETTINGS_SAVED };
+}
+
+/** Undefined where a browser can open Whisparr at the address the links use. */
+function unopenableAddressNote(address: string, webAddress: string) {
+  if (webAddress.trim() !== "") return undefined;
+  const openable = addressOnPageHost(address, window.location.hostname);
+  return openable === null ? undefined : (
+    <RefusalNotice reason={openInWhisparrFails(address, openable)} />
+  );
 }

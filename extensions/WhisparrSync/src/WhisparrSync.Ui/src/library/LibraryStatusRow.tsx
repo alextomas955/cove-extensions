@@ -4,12 +4,14 @@
  */
 import { useEffect, useState } from "react";
 
+import { stateSelectionResult, useSelectionResult } from "../common/lib/selectionResultStore";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetupReadAgain } from "../common/lib/useSetup";
 import { TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
+import { ResultLine } from "../common/ui/ResultLine";
 import {
   FILE_MARKER,
   NOT_LINKED_MARKER,
@@ -34,10 +36,30 @@ type KindProps = Props & Readonly<{ kind: LibraryCardKind }>;
 function LibraryStatusRow(props: Readonly<KindProps>) {
   // Held here, so help the user opened stays open after the status was hidden and shown again.
   const [helpOpen, setHelpOpen] = useState(false);
+  const statusOn = useLibraryStatusOn();
   return (
-    useLibraryStatusOn() && (
-      <ShownStatusRow {...props} helpOpen={helpOpen} onToggleHelp={() => setHelpOpen(!helpOpen)} />
-    )
+    <>
+      {statusOn && (
+        <ShownStatusRow
+          {...props}
+          helpOpen={helpOpen}
+          onToggleHelp={() => setHelpOpen(!helpOpen)}
+        />
+      )}
+      <SelectionResultLine kind={props.kind} />
+    </>
+  );
+}
+
+function SelectionResultLine({ kind }: Readonly<{ kind: LibraryCardKind }>) {
+  const result = useSelectionResult(kind);
+  const { canOpenSettings } = useAccess(result !== null);
+  return (
+    <CoveLinksContext value={canOpenSettings}>
+      <div className={result === null ? undefined : "mx-1 mt-1"}>
+        <ResultLine result={result} onDismiss={() => stateSelectionResult(null)} />
+      </div>
+    </CoveLinksContext>
   );
 }
 

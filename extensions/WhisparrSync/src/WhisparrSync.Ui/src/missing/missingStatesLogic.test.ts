@@ -10,7 +10,7 @@ const WITH_A_CARD: Partial<MissingPageView> = { cards: [missingCard()], catalogu
 const FAILED = { reading: false, failed: true };
 
 const NEW_RELEASES: Partial<GridSituation> = {
-  entity: { scope: "futureScenes", readsCatalogue: true },
+  entity: { kind: "studio", scope: "futureScenes", readsCatalogue: true },
 };
 
 function figures(listed: number, counted: number | null): Partial<MissingPageView> {
@@ -59,6 +59,43 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "providerUnreachable" },
   ],
   [
+    "excluded scenes that were not read",
+    { refusal: "whisparrExcludedScenesNotRead" },
+    { filtersActive: true },
+    { kind: "whisparrExcludedScenesNotRead" },
+  ],
+  [
+    "a first read that failed while Whisparr is down",
+    null,
+    { read: { ...FAILED, hasContent: false }, whisparrIsDown: true },
+    { kind: "whisparrNotReached" },
+  ],
+  [
+    "a list Whisparr did not answer while it is down",
+    { refusal: "whisparrCatalogueNotRead" },
+    { whisparrIsDown: true },
+    { kind: "whisparrNotReached" },
+  ],
+  // The notice above the list says that Whisparr is down.
+  [
+    "an older list on screen while Whisparr is down",
+    { ...WITH_A_CARD, refusal: "whisparrExclusionsNotRead" },
+    { whisparrIsDown: true },
+    null,
+  ],
+  [
+    "an older list on screen after a failed read, while Whisparr is down",
+    WITH_A_CARD,
+    { read: { ...FAILED, hasContent: true }, whisparrIsDown: true },
+    null,
+  ],
+  [
+    "a source that did not answer while Whisparr is down",
+    { refusal: "providerUnreachable" },
+    { whisparrIsDown: true },
+    { kind: "providerUnreachable" },
+  ],
+  [
     "exclusions that were not read, with cards to warn about",
     { ...WITH_A_CARD, refusal: "whisparrExclusionsNotRead" },
     {},
@@ -85,9 +122,15 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     { kind: "onlyNewReleasesFollowed" },
   ],
   [
+    "a performer monitored for new releases only, with every older scene owned",
+    figures(12, 12),
+    { entity: { kind: "performer", scope: "futureScenes", readsCatalogue: true } },
+    { kind: "nothingMissing" },
+  ],
+  [
     "a studio whose scenes Whisparr was not asked for",
     figures(2, 154),
-    { entity: { scope: null, readsCatalogue: false } },
+    { entity: { kind: "studio", scope: null, readsCatalogue: false } },
     { kind: "statedByTheNotice" },
   ],
   [
@@ -95,6 +138,13 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     figures(2, 154),
     arrival({ listed: 2, adding: true }),
     { kind: "statedByTheNotice" },
+  ],
+  // Filters, the way back to an excluded scene, stands only where there is a list.
+  [
+    "a studio whose scenes Whisparr was not asked for, with every listed scene excluded",
+    { ...figures(2, 154), excludedCount: 2 },
+    { entity: { kind: "studio", scope: null, readsCatalogue: false } },
+    { kind: "nothingMissingButExcluded" },
   ],
   [
     "a count that can still grow",
@@ -127,10 +177,11 @@ it.each<[string, Partial<MissingPageView> | null, Partial<GridSituation>, GridAn
     gridAnswer({
       read: { reading: false, failed: false, hasContent: true },
       readRefused: false,
+      whisparrIsDown: false,
       view: page === null ? null : missingPage(page),
       filtersActive: false,
       searchActive: false,
-      entity: { scope: "allScenes", readsCatalogue: true },
+      entity: { kind: "studio", scope: "allScenes", readsCatalogue: true },
       arrival: null,
       ...over,
     }),

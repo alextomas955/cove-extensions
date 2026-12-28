@@ -60,6 +60,9 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
 
     public bool Unreachable { get; set; }
 
+    /// <summary>The key Whisparr takes. A user can have it make a new one.</summary>
+    public string KeyInUse { get; set; } = ApiKey;
+
     /// <summary>Every request sent so far, to Whisparr or to a metadata provider.</summary>
     public IReadOnlyList<SentRequest> Requests
     {
@@ -196,7 +199,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
         };
 
     private HttpResponseMessage Answer(SentRequest sent)
-        => sent.ApiKey == ApiKey
+        => sent.ApiKey == KeyInUse
             ? Settings(sent) ?? Entities(sent) ?? SceneRoutes(sent) ?? Files(sent) ?? Activity(sent)
                 ?? Unknown(sent)
             : new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("") };

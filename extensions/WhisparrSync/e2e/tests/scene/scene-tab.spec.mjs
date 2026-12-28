@@ -13,6 +13,7 @@ import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   fileRowsAfter,
   instanceRead,
+  profilesBeside,
   sceneResource,
   searching,
   whisparrActivity,
@@ -189,10 +190,20 @@ test.describe("scene tab", () => {
     const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });
     await openSceneTab(page, baseUrl, id);
     await expectState(page, instance, remoteId, UNMONITORED);
-    const { qualityProfileId } = await sceneResource(instance, remoteId);
-    const profile = await instance.get(`/api/v5/qualityprofile/${String(qualityProfileId)}`);
-    expect(profile.status, `the instance answered: ${profile.text}`).toBe(200);
-    await expect(page.getByTitle(profile.json.name, { exact: true })).toBeVisible();
+
+    await test.step("change the quality profile, which leaves every other field alone", async () => {
+      const before = await sceneResource(instance, remoteId);
+      const { current, other } = await profilesBeside(instance, before.qualityProfileId);
+      await sceneControl(page, `Quality profile: ${current.name}. Change`).click();
+      const panel = page.getByRole("menu", { name: "Quality profile", exact: true });
+      await panel.getByRole("menuitemradio", { name: other.name, exact: true }).click();
+      await expect(sceneControl(page, `Quality profile: ${other.name}. Change`)).toBeVisible({
+        timeout: REGION_BUDGET_MS,
+      });
+      const after = await sceneResource(instance, remoteId);
+      expect(after.qualityProfileId).toBe(other.id);
+      expect(differingPaths(before, after)).toEqual(["qualityProfileId"]);
+    });
 
     await test.step("monitor, which leaves every other field alone", async () => {
       const before = await sceneResource(instance, remoteId);

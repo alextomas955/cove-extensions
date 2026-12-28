@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
+
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
+import { createSetupQueryClient } from "../common/lib/testSetup";
 import {
   FULL_ACCESS,
+  jobStatus,
   missingPage,
   monitoringView,
   permissionDenial,
@@ -21,6 +25,7 @@ import {
   type RefusalKind,
   type SetupCheckView,
 } from "../wire";
+import { WhisparrPerformerMissingTab } from "./MissingTab";
 import {
   addProgress,
   addWithoutMonitoring,
@@ -267,6 +272,46 @@ test("an add sends the way the person confirmed", async () => {
       { mode: "monitorNewReleases" },
     ]),
   );
+});
+
+const NEVER_FINISHED = "Monitor new releases did not finish. The job was cancelled.";
+
+// The add takes at once, and the job behind it can end hours later, also while the tab is closed.
+test("the tab says while the new releases of a performer are not monitored yet, and why they never were", async () => {
+  const user = userEvent.setup();
+  const track = "entity/performer/7/missing/track";
+  const monitoring = "entity/performer/7/monitoring";
+  onRoute("GET", "entity/performer/7/missing", missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", monitoring, monitoringView({ kind: "performer", present: false }));
+  onRoute("POST", track, trackResult({ jobId: "job-1" }));
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  fakeClock();
+  const client = createSetupQueryClient(SETUP_READY, FULL_ACCESS);
+  const open = () =>
+    render(withQueryClient(<WhisparrPerformerMissingTab entityId={7} />, client)).unmount;
+  const close = open();
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Monitor new releases/ }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor new releases" }),
+  );
+  expect(
+    await screen.findByText(/^Whisparr reads the scenes of this performer first/),
+  ).toBeDefined();
+
+  close();
+  open();
+  expect(
+    await screen.findByText(/^Whisparr reads the scenes of this performer first/),
+  ).toBeDefined();
+
+  const reads = callsTo("GET", monitoring).length;
+  onRoute("GET", "job-status/job-1", jobStatus("cancelled", { summary: NEVER_FINISHED }));
+  await advance(10_000);
+
+  expect(await screen.findByText(NEVER_FINISHED)).toBeDefined();
+  expect(callsTo("GET", monitoring).length).toBeGreaterThan(reads);
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.

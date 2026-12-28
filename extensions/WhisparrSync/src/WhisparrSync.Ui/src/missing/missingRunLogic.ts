@@ -7,7 +7,7 @@ import type { MissingView } from "./missingUrlLogic";
 export type RunNarrowing = Pick<MissingView, "q" | "filters">;
 
 /** Neither downloads by itself. */
-export type MarkAllVerb = Exclude<MissingBulkVerb, "search">;
+export type MarkAllVerb = Extract<MissingBulkVerb, "monitor" | "unmonitor">;
 
 /** Names the scenes it covers, or the narrowing whose every scene it covers. */
 export type MissingRun =

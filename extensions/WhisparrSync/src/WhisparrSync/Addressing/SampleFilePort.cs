@@ -1,5 +1,6 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
@@ -19,8 +20,8 @@ internal sealed class SampleFilePort(DbContext db)
     internal const int FilesLookedAt = 100;
 
     /// <summary>
-    /// Null where the root holds no video file. That root is not misconfigured: it has nothing to
-    /// offer Whisparr.
+    /// Null where the root holds no video file and no link to one. That root is not misconfigured: it
+    /// has nothing to offer Whisparr.
     /// </summary>
     public async Task<SampleFile?> ReadSampleFileAsync(
         string coveRoot, IReadOnlyList<string> coveRoots, CancellationToken ct)
@@ -38,6 +39,22 @@ internal sealed class SampleFilePort(DbContext db)
         // have it either. Where none is on disk the first is answered, because Whisparr may reach
         // files this machine cannot.
         return first.FirstOrDefault(file => FilePathPort.Probe(file.Path).Size == file.Size)
-            ?? first.FirstOrDefault();
+            ?? first.FirstOrDefault()
+            ?? FirstLinkUnder(coveRoot);
     }
+
+    // The link to the last video of a root stays after the video is deleted, until a job that needs
+    // the root's path in Whisparr removes it.
+    private static SampleFile? FirstLinkUnder(string coveRoot)
+        => TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot
+            ? PathsIn(treeRoot, TreeLinkPort.FoldersIn(treeRoot))
+                .SelectMany(folder => PathsIn(folder, TreeLinkPort.NamesIn(folder)))
+                .Where(path => TreeLinkPort.Identify(path) is { } file
+                    && TreePathGuard.IsComposedName(Path.GetFileName(path), file.Identity))
+                .Select(path => FilePathPort.Probe(path).Size is { } size ? new SampleFile(path, size) : null)
+                .FirstOrDefault(link => link is not null)
+            : null;
+
+    private static IEnumerable<string> PathsIn(string folder, IEnumerable<string> names)
+        => names.Select(name => PathText.CandidateUnder(folder, name)).OfType<string>();
 }

@@ -124,6 +124,14 @@ export const chooserPanel = (page, selected) =>
 export const confirmAction = (page, label) =>
   page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
 
+/**
+ * The line on a list page that says how a job over the selection ended.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ * @param {string} text
+ */
+export const selectionResult = (page, text) => page.getByRole("status").filter({ hasText: text });
+
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();
 
 /** @param {import("@cove-extensions/e2e").Page} page */

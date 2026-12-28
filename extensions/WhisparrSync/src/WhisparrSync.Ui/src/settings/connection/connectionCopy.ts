@@ -43,6 +43,16 @@ export const CONNECT_WEB_ADDRESS_SUMMARY = "My browser opens Whisparr at a diffe
 export const CONNECT_WEB_ADDRESS_HELPER =
   "Links from Cove to Whisparr's pages open this address. Enter it with http:// or https://. Leave blank to use the Whisparr address.";
 
+/** @param example an address of the kind to enter */
+export function webAddressNeeded(address: string, example: string): string {
+  return `Your browser probably cannot open ${address}. Enter the address you use to open Whisparr in your browser, such as ${example}.`;
+}
+
+/** For the closed row, whose button opens the field. */
+export function openInWhisparrFails(address: string, example: string): string {
+  return `Your browser probably cannot open ${address}, so "Open in Whisparr" fails. Select Change, then enter a Whisparr web address, such as ${example}.`;
+}
+
 /** The key goes at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
 

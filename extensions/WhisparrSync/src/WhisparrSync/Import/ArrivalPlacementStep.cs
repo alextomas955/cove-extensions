@@ -110,12 +110,15 @@ internal static class ArrivalPlacementStep
             .Distinct(StringComparer.Ordinal);
 
     // An item whose own file is inside a tree is passed over, because a file placed beside it stays
-    // out of reach of Cove's scan.
+    // out of reach of Cove's scan. So is an item whose folder holds nothing, because a drive that is
+    // not mounted leaves its folder so. With a name put there, Cove would take every other file of the
+    // drive for deleted.
     private static string? BesideTheItemsOwnFile(
         string? held, IReadOnlyList<string> coveRoots, string name)
         => string.IsNullOrWhiteSpace(held)
             || TreePathGuard.IsInsideATree(held, coveRoots)
             || PathText.FolderOf(held) is not { } folder
+            || TreeLinkPort.IsMissingOrEmpty(folder)
                 ? null
                 : PathText.CandidateUnder(folder, name);
 
