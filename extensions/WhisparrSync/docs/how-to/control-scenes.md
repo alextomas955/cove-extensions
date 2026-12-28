@@ -26,6 +26,16 @@ If a box says **Whisparr does not have your file**, [link the file](./link-your-
 before you monitor or search. If the tab says that the video has no StashDB ID, [add the
 ID](../troubleshooting#add-an-id).
 
+## Change the quality profile of a scene
+
+The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
+
+1. On the tab, select the name beside **Quality profile**.
+2. Select another profile. It changes at once.
+
+Whisparr uses it for the next release it finds, also to replace a file it has. It does not search now.
+To look for a file at once, select **Search**.
+
 ## Control several scenes
 
 1. Open the **Videos** page.

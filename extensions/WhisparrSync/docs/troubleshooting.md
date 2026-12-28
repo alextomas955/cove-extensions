@@ -131,8 +131,9 @@ Replace `media` with your group. Whisparr imports the download the next time it 
 ### Whisparr does not replace a file with a better one
 
 The scene's quality profile does not allow upgrades, or the file already has the quality shown as
-**Upgrades until** on the video's **Whisparr** tab. Change the profile in Whisparr, under **Settings →
-Profiles**.
+**Upgrades until** on the video's **Whisparr** tab. [Choose another
+profile](./how-to/control-scenes#change-the-quality-profile-of-a-scene) for the scene, or change the
+profile itself in Whisparr, under **Settings → Profiles**.
 
 ### Older scenes of a studio do not appear
 
@@ -145,6 +146,17 @@ there when you change to **Monitor all scenes**. To get them:
    scenes.
 4. In Whisparr, open the studio and select **Refresh & Scan**.
 5. Back on the **Missing** tab, select **Refresh**.
+
+### New releases of a performer are not monitored
+
+**Monitor new releases** on a performer is a job. It turns new scenes on only after Whisparr lists every
+older scene, so that none of them downloads. When the job ends with _New releases are not monitored._,
+nothing new downloads. The rest of the message gives the reason:
+
+- **Whisparr did not list all scenes of this performer.** Whisparr can get a scene later than StashDB or
+  ThePornDB. Select **Monitor new releases** again later.
+- **Cove could not read the scenes of this performer from the metadata source.** Check the source in
+  **Settings → Data Sources & Data → Metadata Servers**, then select **Monitor new releases** again.
 
 ### Unmonitor did not stop a download
 
@@ -391,7 +403,7 @@ Whisparr, check that Whisparr is running.
 | **Some files were not linked: they are not on disk, or Cove cannot write to them.**                                                                          | For files that are gone, go to **Settings → Operations → Maintenance** in Cove and, beside **Clean**, select **Run**. For the others, on Linux, Cove must be able to write a file to link it. This is usually a file that Whisparr downloaded as another user. Give both users a group with write access to the files. |
 | **Some files were not imported: Whisparr gave no quality for them.**                                                                                         | Check that Whisparr is running and can open the files. For a `.webm` file, Whisparr also needs **Analyze video files** on, in **Settings → Media Management**.                                                                                                                                                         |
 | **Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.**                                                        | Whisparr downloaded a file into a `.wsync` folder, and Cove could not put it in your library. Cove never deletes it. Copy it into a library path yourself, then scan the library.                                                                                                                                      |
-| **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. For a studio, select **Monitor all scenes** again. For a performer, select **Monitor all listed** on its **Missing** tab.                                                                                                    |
+| **No files were linked and the older scenes were not monitored.**                                                                                            | A setup check failed. The studio or performer itself is monitored already. Fix the check. Then select **Monitor all scenes** again.                                                                                                                                                                                    |
 | **Some scene lists could not be read.**                                                                                                                      | Select the same row again.                                                                                                                                                                                                                                                                                             |
 | **Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next scan tries their files again.**                          | Do nothing. If the message comes back after three scans, select **Link my file** on the scene that Cove's log names, and **Link my files** on the studios of your new files.                                                                                                                                           |
 
@@ -414,9 +426,9 @@ Whisparr, then run this again._
 Start Whisparr, then run the job again. Nothing is added twice. A scene counted as _not confirmed by
 Whisparr_ got no answer, so Whisparr can have it already.
 
-If you started the job with **Monitor all scenes** on a studio, select that row again. If you started it
-with **Monitor** on a performer, select **Monitor all listed** on its **Missing** tab. If you started it
-with **Monitor new releases**, select **Link my files**.
+If you started the job with **Monitor all scenes**, select that row again. If you started it with
+**Monitor new releases**, select **Link my files** on a studio, and **Monitor new releases** again on a
+performer.
 
 ### Whisparr accepted a search that Cove could not confirm
 

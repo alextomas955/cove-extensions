@@ -112,6 +112,10 @@ puts back what is stored.
 If you delete the chosen profile in Whisparr, the list says _no longer in Whisparr_. Cove then adds
 nothing until you choose another one.
 
+This setting changes nothing that is already in Whisparr. To change the profile there, see [a studio or
+performer](./how-to/monitor-studio-or-performer#change-the-quality-profile) or [a
+scene](./how-to/control-scenes#change-the-quality-profile-of-a-scene).
+
 ### When Whisparr replaces a file
 
 Cove deletes no file with either choice. With **Keep both files**, the scene plays the old file until
