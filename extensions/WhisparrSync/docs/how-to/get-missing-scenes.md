@@ -53,6 +53,14 @@ search finds nothing](../troubleshooting#a-search-finds-nothing).
 _Not released yet_ on a card means that the release date is in the future. You can monitor the scene
 now. Whisparr then downloads it when one of your indexers offers it.
 
+_You may already have this scene._ on a card means that a video in your library has the same file
+fingerprint as the scene, but no ID. Cove did not ask Whisparr for the scene yet.
+
+1. Select **Open the video** and compare it with the scene.
+2. If it is the same scene, [add the ID](../troubleshooting#videos-with-no-id) to the video. The scene
+   then leaves the list.
+3. If it is not, or you want another copy, select **Monitor anyway** or **Search anyway**.
+
 ## Download several scenes
 
 1. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
@@ -61,6 +69,9 @@ now. Whisparr then downloads it when one of your indexers offers it.
 3. To look for the scenes now, select **Search**, then confirm.
 
    ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor and Search.](../img/missing-selected.jpg)
+
+**Monitor** and **Search** skip the scenes that you may already have, and a line above the cards says how
+many. To see which video it is, select the same button on the card.
 
 A selection covers one page of the list. To see the result, go to **Settings → Operations → Jobs**.
 **Settings** is the gear icon at the top right of Cove.
@@ -73,6 +84,8 @@ A selection covers one page of the list. To see the result, go to **Settings →
 3. Read the confirmation. It says how many scenes it covers, on every page, and warns you if some can
    be scenes you already have.
 4. Confirm.
+
+**Monitor all listed** also skips the scenes that you may already have.
 
 **Monitor all listed** does not show when Whisparr already monitors every scene in the list.
 **Unmonitor all listed** does the reverse and deletes nothing.
@@ -100,8 +113,9 @@ studio or performer in Whisparr and select **Refresh & Scan**.
 
 ## Good to know
 
-- **A video with no ID can show as missing.** If you monitor it, Whisparr can download a scene you
-  already have. Add the ID first. See [Videos with no ID](../troubleshooting#videos-with-no-id).
+- **A video with no ID can show as missing.** Cove warns you only when StashDB knows the fingerprint of
+  your file. If it does not, Whisparr can download a scene you already have. Add the ID first. See
+  [Videos with no ID](../troubleshooting#videos-with-no-id).
 - **A parent studio does not list the scenes of its sub-studios.** Open the page of the sub-studio.
   Cove's **Include sub-studio content** does not change this tab.
 - **You need permission to configure extensions, `extensions.configure`.** Without it you can read the

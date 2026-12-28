@@ -49,8 +49,16 @@ tab as a scene you do not have, and Whisparr can then download it again. A line 
 these videos, such as _40 of your 153 videos have no StashDB ID._
 
 1. On that line, select **Show these videos**. The **Videos** tab opens with only those videos.
-2. [Add the ID](#add-an-id) to each video.
-3. Back on the **Missing** tab, select **Refresh**.
+2. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
+   other videos.
+3. In the bar above the cards, select **Research**. Under **Sources**, select the one Whisparr uses,
+   StashDB or ThePornDB, then select **Research** at the bottom of the dialog.
+4. When the job is finished, go back to the **Missing** tab and select **Refresh**.
+
+Research matches a video by its file fingerprint and adds the ID when it is sure enough. If it finds few
+matches, go to **Settings → Operations → Scan & Generate** and generate **Perceptual hashes (phash)**,
+then select **Research** again. For a video it still does not match, use the
+[Tagger](#add-ids-with-the-tagger) or [add the ID](#add-an-id) yourself.
 
 ### Cove asks you to sign in after you connect {#connecting-signs-you-out}
 
