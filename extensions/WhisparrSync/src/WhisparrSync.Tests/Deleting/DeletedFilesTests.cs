@@ -150,6 +150,29 @@ public sealed class DeletedFilesTests
         Assert.Single(host.Whisparr.Writes);
     }
 
+    // Cove finds a library path in Whisparr by a file in it, and holds the answer only for a time.
+    [Fact]
+    public async Task TheLastVideoOfALibraryPathIsHandledToo()
+    {
+        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
+        await using var host = await StartAsync(clock: clock);
+        host.Whisparr.HoldsRootFolder("/config/second");
+        var second = host.AddLibraryFolder("/config/second");
+        host.Whisparr.Knows("a");
+        var video = await host.Library.SceneAsync("a");
+        var file = await host.AddFileAsync(second + "/a/scene.mp4", video);
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync(alsoMonitor: true);
+        clock.Ahead += TimeSpan.FromHours(1);
+
+        await ForgetAsync(host, video);
+        File.Delete(file);
+        await ReportDeletedAsync(host, video);
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+        Assert.Empty(WhisparrSyncHost.LinksIn(second));
+    }
+
     // Its name does not say whether Cove has imported it.
     [Fact]
     public async Task ADownloadOfWhisparrsIsNoEvidenceOfADelete()
