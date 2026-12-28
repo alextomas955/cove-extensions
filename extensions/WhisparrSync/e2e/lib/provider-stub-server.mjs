@@ -1,4 +1,4 @@
-// The server the provider stub runs inside its container, with the captured page beside it.
+// The server that provider-stub.mjs runs in its container, with the captured page beside it.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 
@@ -27,6 +27,9 @@ function answer({ query, variables }) {
   return {};
 }
 
+// The studio that a scene's id names, or undefined where it names none.
+const studioOf = (id) => /^cove-e2e-of-(.+)$/.exec(id)?.[1];
+
 // The two answers Whisparr's own metadata read acts on: the scene, and that no such scene exists.
 // Whisparr fails on a scene whose lists or studio are absent.
 function whisparrScene(id) {
@@ -38,7 +41,7 @@ function whisparrScene(id) {
     releaseDate: "2020-01-01",
     releaseDateUtc: "2020-01-01T00:00:00Z",
     year: 2020,
-    studio: { title: "Cove E2E Stub Studio" },
+    studio: { title: "Cove E2E Stub Studio", foreignIds: { stashId: studioOf(id) } },
     images: [],
     genres: [],
     credits: [],

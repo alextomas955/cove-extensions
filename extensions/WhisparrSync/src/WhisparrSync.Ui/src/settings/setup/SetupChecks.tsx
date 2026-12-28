@@ -1,4 +1,3 @@
-/** The checks of the setup, listed: what each found and what to change. */
 import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -16,7 +15,7 @@ import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
 import { Disclosure } from "../Disclosure";
 import { isDrawnAsFailed, sentenceFor } from "./setupStatusLogic";
-import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "../settingsCopy";
+import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "./setupCopy";
 
 export function PassedChecks({
   items,
@@ -42,7 +41,6 @@ export function PassedChecks({
 // A check can hold one row per folder, so its kind alone does not key a row.
 const keyOf = (item: SetupCheckItem) => `${item.kind}:${item.subject ?? ""}`;
 
-/** One row per check: its name and what to change. */
 export function CheckList({
   items,
   reasonOf,
@@ -82,11 +80,7 @@ function CheckPill({ item }: Readonly<{ item: SetupCheckItem }>) {
   ) : null;
 }
 
-/**
- * What to change. A place in Whisparr's settings that it names links to that page.
- *
- * @param failed whether this is the lead of a step that failed, which is drawn as a failure
- */
+/** @param failed whether this is the lead of a step that failed, which is drawn as a failure */
 export function Reason({
   item,
   address,
@@ -95,7 +89,7 @@ export function Reason({
 }: Readonly<{ item: SetupCheckItem; address: string; whisparrBase: string; failed: boolean }>) {
   const sentence = sentenceFor(item, address);
   if (sentence === null) return null;
-  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks />;
+  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
     <div className="flex items-start gap-2">
       <HueText hue="red">

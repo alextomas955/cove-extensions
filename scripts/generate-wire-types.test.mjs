@@ -1,8 +1,4 @@
-// Every case drives a fixture extensions/catalog.json in a temp dir and injects the document-to-types
-// step, so this file needs nothing installed - the property the catalog-validation job depends on.
-//
-// The fixture entry's names deliberately differ from any real extension's, so a passing case proves
-// the resolution came from the catalog rather than from a name baked into the generator.
+// The generator itself is replaced, because CI runs these tests with nothing installed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,35 +11,22 @@ const ID = "com.example.fixture";
 const NAME = "Fixture";
 const EXT_PATH = "extensions/" + NAME;
 const UI_PATH = EXT_PATH + "/src/" + NAME + ".Ui";
-const DOC_PATH = EXT_PATH + "/wire/openapi.json"; // derived, never declared in the catalog
+const DOC_PATH = EXT_PATH + "/wire/openapi.json";
 
 function fixtureRoot({
-  entry = {},
+  manifest = { jsBundle: "index.mjs" },
   writeDocument = true,
   paths = {},
-  writeClientConfig = true,
 } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "generate-wire-types-"));
-  const catalogEntry = {
-    name: NAME,
-    id: ID,
-    path: EXT_PATH,
-    uiPath: UI_PATH,
-    ...entry,
-  };
-  fs.mkdirSync(path.join(root, "extensions"), { recursive: true });
+  const catalogEntry = { name: NAME, id: ID, path: EXT_PATH, tagPrefix: "fixture/" };
+  const manifestDir = path.join(root, EXT_PATH, "src", NAME);
+  fs.mkdirSync(manifestDir, { recursive: true });
+  fs.writeFileSync(path.join(manifestDir, "extension.json"), JSON.stringify(manifest));
   fs.writeFileSync(
     path.join(root, "extensions", "catalog.json"),
     JSON.stringify({ schemaVersion: 1, extensions: [catalogEntry] }, null, 2),
   );
-  if (writeClientConfig) {
-    // The generated client takes its fetch from here, so the generator refuses an entry without it.
-    fs.mkdirSync(path.join(root, UI_PATH, "src", "common", "lib"), { recursive: true });
-    fs.writeFileSync(
-      path.join(root, UI_PATH, "src", "common", "lib", "wireClient.ts"),
-      "export const createClientConfig = (c) => c;\n",
-    );
-  }
   if (writeDocument) {
     fs.mkdirSync(path.join(root, EXT_PATH, "wire"), { recursive: true });
     fs.writeFileSync(path.join(root, DOC_PATH), JSON.stringify({ openapi: "3.1.1", paths }));
@@ -57,6 +40,8 @@ function recordingGenerate() {
     calls,
     generate: (step) => {
       calls.push(step);
+      // The real step makes the directory it writes.
+      fs.mkdirSync(step.outputPath, { recursive: true });
       return Promise.resolve();
     },
   };
@@ -67,7 +52,7 @@ function silent() {
   return { lines, log: (line) => lines.push(line) };
 }
 
-test("a declaring entry is generated from, with the document as input and the UI's wire module as output", async () => {
+test("an entry with a UI is generated from, with the document as input and the UI's wire module as output", async () => {
   const root = fixtureRoot();
   try {
     const { calls, generate } = recordingGenerate();
@@ -78,13 +63,9 @@ test("a declaring entry is generated from, with the document as input and the UI
     assert.deepEqual(result.failures, []);
     assert.equal(calls.length, 1);
 
-    // The arguments, not merely that it was called: a call count passes just as happily when the
-    // generator is pointed at the wrong document or writes to the wrong path.
     assert.equal(calls[0].documentPath, path.join(root, DOC_PATH));
     assert.equal(calls[0].outputPath, path.join(root, UI_PATH, "src", "wire"));
-    // The plugin list, not merely that one was passed: the client entry carries the path to the
-    // module that binds the host's authenticated fetch, and without it the generated client would
-    // call `fetch` directly and every request would answer 401.
+    // The client entry names the module that binds Cove's fetch.
     assert.deepEqual(
       calls[0].plugins.map((plugin) => (typeof plugin === "string" ? plugin : plugin.name)),
       ["@hey-api/typescript", "@hey-api/client-fetch", "@hey-api/sdk", "@tanstack/react-query"],
@@ -92,13 +73,7 @@ test("a declaring entry is generated from, with the document as input and the UI
     const clientPlugin = calls[0].plugins.find(
       (plugin) => typeof plugin !== "string" && plugin.name === "@hey-api/client-fetch",
     );
-    // Without the extension: the generator echoes this path into the import it writes into
-    // client.gen.ts, and a generated `.ts` import compiles only with allowImportingTsExtensions
-    // turned on for the whole bundle.
-    assert.equal(
-      clientPlugin.runtimeConfigPath,
-      path.join(root, UI_PATH, "src", "common", "lib", "wireClient"),
-    );
+    assert.equal(clientPlugin.runtimeConfigPath, "@cove-extensions/ui-shared/extensionRequest");
     assert.equal(calls[0].entry.id, ID);
 
     assert.match(lines.join("\n"), /Examined 1 catalog entry; generated from 1 of 1/);
@@ -107,8 +82,32 @@ test("a declaring entry is generated from, with the document as input and the UI
   }
 });
 
-test("a catalog whose entries declare no uiPath says so rather than exiting quietly", async () => {
-  const root = fixtureRoot({ entry: { uiPath: undefined } });
+test("each route is written with its method, its path after the prefix and its answer", async () => {
+  const url = `/api/extensions/${ID}/things/{id}`;
+  const root = fixtureRoot({
+    paths: {
+      [url]: { get: { operationId: "FixtureGetThing" }, put: { operationId: "FixtureSaveThing" } },
+    },
+  });
+  try {
+    const { generate } = recordingGenerate();
+    await generateWireTypes({ root, generate, log: () => {} });
+
+    const written = fs.readFileSync(path.join(root, UI_PATH, "src/wire/routes.gen.ts"), "utf8");
+    assert.deepEqual(
+      written.split("\n").filter((line) => line.startsWith("  | ")),
+      [
+        '  | { method: "GET"; path: "things/{id}"; answer: Wire.FixtureGetThingResponse }',
+        '  | { method: "PUT"; path: "things/{id}"; answer: Wire.FixtureSaveThingResponse }',
+      ],
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a catalog whose entries have no UI says so rather than exiting quietly", async () => {
+  const root = fixtureRoot({ manifest: {} });
   try {
     const { calls, generate } = recordingGenerate();
     const { lines, log } = silent();
@@ -117,7 +116,7 @@ test("a catalog whose entries declare no uiPath says so rather than exiting quie
 
     assert.equal(result.ok, true);
     assert.equal(calls.length, 0);
-    assert.match(lines.join("\n"), /no entry declares a uiPath/);
+    assert.match(lines.join("\n"), /no entry has a UI/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -162,24 +161,6 @@ test("--extension scopes the run to one entry, and an unknown id is a failure", 
     assert.equal(miss.ok, false);
     assert.equal(missed.calls.length, 0);
     assert.match(miss.failures[0], /no catalog entry matches id\/name: com\.example\.absent/);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("a UI with no client config module is refused rather than generated against a bare fetch", async () => {
-  const root = fixtureRoot({ writeClientConfig: false });
-  try {
-    const { calls, generate } = recordingGenerate();
-    const { log } = silent();
-
-    const result = await generateWireTypes({ root, generate, log });
-
-    assert.equal(result.ok, false);
-    // Refused before the generator runs: the output it would write binds its fetch to that module,
-    // and a client left on the global one answers 401 for every request.
-    assert.equal(calls.length, 0);
-    assert.match(result.failures[0], /wireClient\.ts must exist/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -4,11 +4,10 @@
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { expect } from "@cove-extensions/e2e";
-import { pollUntil } from "@cove-extensions/e2e/poll";
+import { hostJobEnd, videosIn } from "@cove-extensions/e2e/cove-api";
 
 import { ownFile, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
@@ -17,7 +16,7 @@ import {
   whisparrCaller,
 } from "../../lib/delivery-steps.mjs";
 import { importRefusals } from "../../lib/extension-state.mjs";
-import { hostJobs, runLibrary } from "../../lib/job-steps.mjs";
+import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   distinctMediaUnder,
   IGNORE_FILE,
@@ -30,7 +29,7 @@ import { entryPath } from "../../lib/whisparr-instance.mjs";
 
 const TREE_ROOT = `${COVE_SHARED}/${TREE_FOLDER}`;
 
-/** The one folder every file below sits in. It is Whisparr's only root folder, so the tree is outside it. */
+/** This is Whisparr's only root folder, so the tree is outside it. */
 const FOLDER = `${COVE_SHARED}/media`;
 
 /** The names of each scene's files. Neither a studio nor a date can be parsed out of any of them. */
@@ -47,7 +46,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ instanceMount: COVE_SHARED, setupReady: false });
 
-/** Seeds one scene on Whisparr per entry of FILES_PER_SCENE, and its files in Cove. */
 async function seedLayout({ api, connected, isolatedCove }) {
   const { run, studio, whisparr } = connected;
   const scenes = [];
@@ -122,12 +120,8 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   );
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text.slice(0, 300)}`).toBeLessThan(400);
-  const scanned = await pollUntil(
-    async () => (await hostJobs(api)).find((job) => job.id === scan.json.jobId)?.status,
-    (status) => ["completed", "failed", "cancelled"].includes(status),
-    { timeoutMs: SCAN_BUDGET_MS, intervalMs: 2_000, label: "Cove's own library scan to finish" },
-  );
-  expect(scanned).toBe("completed");
+  const scanned = await hostJobEnd(api, scan.json.jobId, { timeoutMs: SCAN_BUDGET_MS });
+  expect(scanned.status, JSON.stringify(scanned)).toBe("completed");
   expect(await videoIdsIn(api), "the scan found the names in the tree").toEqual(videoIds);
 
   // Whisparr reports back a file the run handed it, whose bytes the library already holds.

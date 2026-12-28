@@ -127,8 +127,8 @@ public sealed class WhisparrRenamingTests
             await RecordedAsync(host));
     }
 
-    // Whisparr may have taken the write, so the record stands. Without it the person would never be
-    // told that Cove turned their setting off.
+    // Whisparr may have taken the write, so the record stands. Without it the user would never be
+    // told that Cove turned the setting off.
     [Theory]
     [InlineData(NotTaken.FailsWhileAnswering)]
     [InlineData(NotTaken.DropsTheConnection)]
@@ -144,8 +144,8 @@ public sealed class WhisparrRenamingTests
         Assert.Equal(LogLevel.Warning, Assert.Single(host.Log.Lines).Level);
     }
 
-    // The record belongs to the instance the request goes to. A record written against another
-    // address would offer that one a change Cove never made to it.
+    // The record belongs to the Whisparr the request goes to. Another one would be offered a change
+    // Cove never made to it.
     [Fact]
     public async Task AnAddressSavedWhileWhisparrAnswersStopsTheWrite()
     {
@@ -192,7 +192,6 @@ public sealed class WhisparrRenamingTests
             new WhisparrRenamingView(false, false, true, false, Acknowledged: false),
             (await host.GetAsync<SetupCheckView>("setup")).Renaming);
 
-        // Leaving it off is the person's answer, so it is not offered a second time.
         Assert.Equal(new RenamingActionResult(RenamingActionOutcome.Done, NothingToOffer), await ActAsync(host, "leaveOff"));
         Assert.Null(await RecordedAsync(host));
 
@@ -202,7 +201,7 @@ public sealed class WhisparrRenamingTests
         Assert.Single(host.Whisparr.Writes);
     }
 
-    // The page can still show Renamer as on when the person dismisses the notice.
+    // The page can still show Renamer as on when the user dismisses the notice.
     [Fact]
     public async Task DismissingTheNoticeAfterRenamerWentOffKeepsTheOffer()
     {
@@ -317,7 +316,6 @@ public sealed class WhisparrRenamingTests
 
     private static readonly WhisparrRenamingView NothingToOffer = new(false, false, false, false, false);
 
-    // Beside an active Renamer, over an instance with these settings on.
     private static async Task<WhisparrSyncHost> StartAsync(
         bool movies = false, bool scenes = false, bool folders = false)
     {
@@ -326,7 +324,7 @@ public sealed class WhisparrRenamingTests
         SetNaming(host, movies, scenes);
         host.Whisparr.MediaManagement["autoRenameFolders"] = folders;
 
-        // Members no build this product knows declares.
+        // Members that no Whisparr known here declares.
         host.Whisparr.Naming["laterFormat"] = new JsonObject { ["kept"] = "{Scene Title}" };
         host.Whisparr.MediaManagement["laterFormat"] = "kept";
         return host;
@@ -378,7 +376,7 @@ public sealed class WhisparrRenamingTests
         }
     }
 
-    // An instance whose stored formats no longer validate.
+    // A Whisparr whose stored formats no longer validate.
     private static Func<SentRequest, HttpResponseMessage?> Refusing(string routes)
         => sent => sent.Method == HttpMethod.Put && sent.Route.StartsWith(routes, StringComparison.Ordinal)
             ? WhisparrDouble.Json(HttpStatusCode.BadRequest, """[{"propertyName":"StandardSceneFormat"}]""")

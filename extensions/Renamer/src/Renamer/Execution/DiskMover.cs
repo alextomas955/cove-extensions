@@ -1,22 +1,11 @@
+using static Renamer.Planner.PathOps;
+
 namespace Renamer.Execution;
 
-// The same-volume disk tier of the executor: a classifying wrapper over System.IO.File. It performs
-// the primary file move and the sidecar moves, classifies a failure into a result without throwing
-// out, and offers a best-effort rollback that reverses a successful move so the disk can be restored
-// when a later database save fails.
-//
-// Safety contract:
-// - Every move goes through Movers.MoveNoClobber, so an existing destination is not overwritten.
-// - A locked source or a permission failure is caught and reported. Whatever process holds the lock is
-//   never touched: this class references no OS process API.
-// - A sidecar whose target already exists is left untouched and recorded as a warning.
+// Moves within one volume. Never throws for an IO or permission error and never overwrites a file.
 public static class DiskMover
 {
-    // Moves the primary file, creating the destination directory when needed, then moves each planned
-    // sidecar without clobbering. A locked source returns Locked and an occupied destination returns
-    // TargetExists; the atomic move raises one IOException for both, so they are told apart by testing
-    // the destination. In either case the primary move did not happen and no sidecar is touched. A
-    // permission failure returns PermissionDenied.
+    // When the primary file does not move, no sidecar is touched.
     public static MoveResult Move(string oldFull, string newFull, IReadOnlyList<SidecarMove>? sidecars = null)
     {
         try
@@ -26,11 +15,10 @@ public static class DiskMover
         }
         catch (IOException ex)
         {
-            // The exception cannot say which cause it carries, so the destination is tested. The
-            // message is never read; see MoveOutcome.TargetExists.
+            // A taken target and a locked source raise the same exception.
             return File.Exists(newFull)
                 ? new MoveResult(false, MoveOutcome.TargetExists, [], [], $"target exists, not overwritten: {ex.Message}")
-                : new MoveResult(false, MoveOutcome.Locked, [], [], $"source locked/in-use: {ex.Message}");
+                : new MoveResult(false, MoveOutcome.Locked, [], [], $"the file could not be moved: {ex.Message}");
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -47,11 +35,9 @@ public static class DiskMover
         return new MoveResult(true, MoveOutcome.Moved, moved, warnings, null);
     }
 
-    // Runs after the primary file has moved, so a sidecar that cannot move is a warning, never a
-    // failure. A pre-existing target is left untouched.
     private static void MoveSidecar(SidecarMove sc, List<SidecarMove> moved, List<string> warnings)
     {
-        if (File.Exists(sc.To))
+        if (IsTakenByAnotherFile(sc.From, sc.To))
         {
             warnings.Add($"sidecar target exists, skipped: {sc.To}");
             return;
@@ -73,15 +59,11 @@ public static class DiskMover
         }
     }
 
-    // Reverses a successful Move: the primary file goes back to oldFull and every moved sidecar back to
-    // its source. Best-effort, so a secondary failure such as the old slot being re-occupied is
-    // reported in the returned warnings and never thrown, and a failed save's cleanup cannot crash the
-    // batch. The warnings are empty when the restore was clean.
+    // Never throws; the warnings say what could not be restored.
     public static IReadOnlyList<string> Rollback(string oldFull, string newFull, IReadOnlyList<SidecarMove> movedSidecars)
     {
         var warnings = new List<string>();
 
-        // Sidecars go back in reverse move order, then the primary file.
         for (int i = movedSidecars.Count - 1; i >= 0; i--)
         {
             var sc = movedSidecars[i];
@@ -92,7 +74,6 @@ public static class DiskMover
         return warnings;
     }
 
-    // Records a failure as a warning and never throws.
     private static void SafeMoveBack(string from, string to, List<string> warnings)
     {
         try
@@ -102,7 +83,7 @@ public static class DiskMover
                 warnings.Add($"rollback source missing, cannot restore: {from}");
                 return;
             }
-            if (File.Exists(to))
+            if (IsTakenByAnotherFile(from, to))
             {
                 warnings.Add($"rollback target re-occupied, leaving as-is: {to}");
                 return;
@@ -115,4 +96,7 @@ public static class DiskMover
             warnings.Add($"rollback move failed {from} -> {to}: {ex.Message}");
         }
     }
+
+    // Where case does not matter, a move that changes only case finds its own file at the target.
+    private static bool IsTakenByAnotherFile(string from, string to) => File.Exists(to) && !PathsEqual(from, to);
 }

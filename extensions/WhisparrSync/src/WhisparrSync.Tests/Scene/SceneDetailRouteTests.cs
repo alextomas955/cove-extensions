@@ -1,12 +1,10 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// What the scene's own tab reads.
 public sealed class SceneDetailRouteTests
 {
     private const string PageInWhisparr = "http://whisparr:6969/movie/" + ExampleLibrary.OwnedScene;
@@ -37,7 +35,7 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             new SceneDetailView(
-                SceneRefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", "Any", cutoffName,
+                RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", "Any", cutoffName,
                 ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false,
                 WhisparrUrl: PageInWhisparr),
             await ReadAsync(host));
@@ -73,7 +71,7 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             new SceneDetailView(
-                SceneRefusalKind.None, WhisparrEntityState.NotAdded, null, null, null,
+                RefusalKind.None, WhisparrEntityState.NotAdded, null, null, null,
                 ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false),
             await ReadAsync(host));
     }
@@ -105,7 +103,7 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             new SceneDetailView(
-                SceneRefusalKind.DidNotReachWhisparr, WhisparrEntityState.StatusUnknown, null, null, null,
+                RefusalKind.DidNotReachWhisparr, WhisparrEntityState.StatusUnknown, null, null, null,
                 ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false),
             await ReadAsync(host));
     }
@@ -122,7 +120,7 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             new SceneDetailView(
-                SceneRefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", null, null,
+                RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", null, null,
                 ProfileReadDidNotComplete: true, Source: null, CoveFileNotInWhisparr: false,
                 WhisparrUrl: PageInWhisparr),
             await ReadAsync(host));
@@ -151,7 +149,7 @@ public sealed class SceneDetailRouteTests
 
         var view = await ReadAsync(host);
 
-        Assert.Equal((SceneRefusalKind.None, WhisparrEntityState.Monitored), (view.Refusal, view.State));
+        Assert.Equal((RefusalKind.None, WhisparrEntityState.Monitored), (view.Refusal, view.State));
         Assert.Equal(answers ? new SceneDownload(SceneDownloadStage.Downloading, 45) : null, view.Download);
     }
 
@@ -167,7 +165,6 @@ public sealed class SceneDetailRouteTests
         Assert.Equal(page, (await ReadAsync(host)).WhisparrUrl);
     }
 
-    // The reader is told which source the link is missing from.
     [Fact]
     public async Task ASceneLinkedOnlyInTheOtherSourceNamesTheSourceWhisparrUses()
     {
@@ -177,7 +174,7 @@ public sealed class SceneDetailRouteTests
         var view = await ReadAsync(host, scene);
 
         Assert.Equal(
-            (SceneRefusalKind.NoIdentityInThisNamespace, MetadataSource.StashDb), (view.Refusal, view.Source));
+            (RefusalKind.NoIdentityInThisNamespace, MetadataSource.StashDb), (view.Refusal, view.Source));
     }
 
     private static Task<SceneDetailView> ReadAsync(WhisparrSyncHost host, int scene = 1)

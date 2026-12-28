@@ -1,4 +1,3 @@
-/** The scene tab for a scene whose read answered: its notices, its controls and its lines. */
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
@@ -7,7 +6,7 @@ import type { SceneDetailView } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
-import { MarkedOutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   OPEN_IN_WHISPARR,
@@ -28,14 +27,12 @@ const QUIET_BUTTON_CLASS =
 export function ReadScene({
   scene,
   view,
-  coveLinks,
   canChange,
   setup,
   tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
-  coveLinks: boolean;
   canChange: boolean;
   setup: SetupState;
   tryAgain: (() => void) | null;
@@ -61,14 +58,12 @@ export function ReadScene({
       {offered.explanation !== null && (
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
-      {unread !== null && (
-        <SceneProblem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />
-      )}
+      {unread !== null && <SceneProblem reason={unread} onTryAgain={tryAgain} />}
       {canChange && setup.sentence !== null && !checkingSetup && (
-        <SceneProblem reason={setup.sentence} coveLinks={coveLinks} />
+        <SceneProblem reason={setup.sentence} />
       )}
       {file !== null && (
-        <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
+        <Notice tone={file.tone} text={file.text}>
           <DisabledControl
             name={underWay?.controlName ?? SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
@@ -79,7 +74,7 @@ export function ReadScene({
         </Notice>
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
-      {view.download !== null && <Download download={view.download} coveLinks={coveLinks} />}
+      {view.download !== null && <Download download={view.download} />}
       {isHeld(view.state) && <SceneFacts view={view} />}
       {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
@@ -89,9 +84,7 @@ export function ReadScene({
                 // One control that changes its name, so it keeps focus through the press.
                 key={control.verb === "unmonitor" ? "monitor" : control.verb}
                 name={control.label}
-                onClick={() => {
-                  scene.act(control.verb);
-                }}
+                onClick={() => scene.act(control.verb)}
                 variant={control.variant}
                 fill
                 reason={blocked}
@@ -114,7 +107,7 @@ export function ReadScene({
             underWay !== null && <span className="sr-only">{underWay.sentence}</span>
           )}
         </p>
-        <MarkedOutcomeLine outcome={line} coveLinks={coveLinks} />
+        <OutcomeLine outcome={line} size="sm" />
       </div>
       <SceneFooter
         whisparrUrl={view.whisparrUrl}
@@ -122,9 +115,7 @@ export function ReadScene({
           canChange && offered.offersExclude ? (
             <DisabledControl
               name={VERB_LABEL.exclude}
-              onClick={() => {
-                scene.act("exclude");
-              }}
+              onClick={() => scene.act("exclude")}
               variant="plain"
               className={QUIET_BUTTON_CLASS}
               reason={blocked}
@@ -161,13 +152,11 @@ function SceneFooter({
   );
 }
 
-// What a search can download is not drawn over the line that says a search started.
 function captionsFor(offered: SceneControls, verbLine: Outcome | null): string[] {
   const download = verbLine === null || verbLine.mark === "problem" ? offered.caption : null;
   return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
 }
 
-/** The part of Whisparr's answer that did not arrive, or null where all of it did. */
 function partNotRead(view: SceneDetailView): string | null {
   if (view.state === "statusUnknown") return statusNotRead("scene");
   return view.profileReadDidNotComplete ? SCENE_PROFILE_NOT_READ : null;

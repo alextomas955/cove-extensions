@@ -1,18 +1,19 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files of one scene Whisparr has, and gives them to that scene's entry.</summary>
-/// <remarks>
-/// A scene Whisparr does not have is never added, so a scope that left it out stays in force. The files
-/// go to the entry by Whisparr's own number for it, never by what Whisparr reads out of a file name.
-/// </remarks>
-internal sealed class SceneHandOver(SceneTreeLinking scenes)
+/// <summary>
+/// Links the files of one scene and gives them to its entry in Whisparr. A scene Whisparr does not
+/// have is never added, so a scope that left it out stays in force. The files go to the entry by
+/// Whisparr's own number for it, never by what Whisparr reads out of a file name.
+/// </summary>
+internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep)
 {
-    // Answers null where Whisparr's answers settled the scene, a stated refusal included. Otherwise it
-    // names what a later try may get past: the library path where the answer missing was about that
-    // path, which every scene in it shares, and the scene's ID where it was about the scene.
+    // Answers null where Whisparr's answers settled the scene, a refusal included. Otherwise it
+    // names what a later try may get past: the library path where the missing answer was about that
+    // path, which every scene in it shares, and else the scene's ID.
     //
     // onlyFile is the one library file to link and import, null for every file of the scene.
     internal async Task<string?> HandOverAsync(
@@ -26,7 +27,7 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
             return remoteId;
         }
 
-        if (held.State is MissingSceneState.NotAdded)
+        if (held.State is WhisparrEntityState.NotAdded)
         {
             pass.Tally.Add(new LinkRun { ScenesWithoutAnEntry = 1 });
             return null;
@@ -56,8 +57,8 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
             return null;
         }
 
-        // Files given to an entry recorded elsewhere would be copied rather than linked, so none follow a
-        // move that did not happen.
+        // Files given to an entry recorded elsewhere would be copied, so none follow a move that
+        // did not happen.
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
         if (relocated.Act is not (RelocationAct.AlreadyThere or RelocationAct.Moved))
         {
@@ -65,12 +66,16 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes)
             return relocated.Answer is { NotAnswered: true } ? remoteId : null;
         }
 
+        pass.Tally.Add(new LinkRun
+        {
+            LinksRemoved = sweep.SweepLeftBehind(remoteId, addressed.EntityFolder, pass.Target.CoveRoots),
+        });
+
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;
-        return await FolderImport.SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile, ct)
-            .ConfigureAwait(false)
-                ? remoteId
-                : null;
+        var imported = await FolderImport.SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile, ct)
+            .ConfigureAwait(false);
+        return imported.Unanswered ? remoteId : null;
     }
 
     private static LinkRun NotMoved(TreeRelocation relocated)

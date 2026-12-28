@@ -7,9 +7,8 @@ public sealed class UndoTerminalClassifierTests
     [Fact]
     public void ExactlyOneReasonIsTerminal_AndItIsTheFileLeavingTheLibrary()
     {
-        // The asymmetry is the safety property: a reason wrongly called terminal retires the row that
-        // holds the user's only route back to their file, while a reason wrongly called retryable costs
-        // one row that the retention window sweeps anyway.
+        // A wrong "final" deletes the user's only record of the old path. A wrong "retry" costs one row that the
+        // retention window removes.
         var terminal = Enum.GetValues<UndoStopReason>().Where(UndoTerminalClassifier.IsTerminal);
 
         Assert.Equal([UndoStopReason.FileNoLongerInLibrary], terminal);

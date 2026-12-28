@@ -2,20 +2,11 @@
 // browser and the API client.
 import { randomUUID } from "node:crypto";
 
-import { createApiClient } from "@cove-extensions/e2e";
+import { setMetadataServers } from "@cove-extensions/e2e/cove-api";
+import { extensionFromCatalog } from "@cove-extensions/e2e/resolve-extension";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
-import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
-import {
-  EXTENSION_ID as RENAMER_ID,
-  RENAMER_EXTENSION,
-} from "../../../Renamer/e2e/lib/renamer-fixtures.mjs";
-import {
-  configureMetadataServers,
-  startProviderStub,
-  STASHDB_STUB_SERVER,
-  WHISPARR_METADATA_URL,
-} from "./provider-stub.mjs";
+import { startProviderStub, STASHDB_STUB_SERVER, WHISPARR_METADATA_URL } from "./provider-stub.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   SETUP_CHECK_ROUTE,
@@ -23,6 +14,8 @@ import {
   WHISPARR_ROOT,
 } from "./contract.mjs";
 import { sharedBetweenBothProducts } from "./tree-steps.mjs";
+import { startWhisparr } from "./whisparr-fixture.mjs";
+import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 import { changeMediaManagement, changeNaming, whisparrEntity } from "./whisparr-instance.mjs";
 import {
   connectWhisparr,
@@ -31,15 +24,18 @@ import {
   isolatedCoveFixture,
 } from "./whisparr-sync-fixtures.mjs";
 
+const RENAMER = extensionFromCatalog("Renamer");
+export const RENAMER_ROUTE = RENAMER.route;
+
 /**
- * The budget a spec taking these fixtures runs under. Configured per describe, because a budget
- * raised inside a test body does not cover the fixtures, which start the containers.
+ * The budget for a spec that takes these fixtures. Set it per describe, because a budget raised
+ * inside a test body does not cover the fixtures.
  */
 export const SPEC_BUDGET_MS = 300_000;
 
 /**
- * Collects a stop per resource and unwinds them newest first: the installation stops last and removes
- * the shared volume, and Docker removes no volume a container still mounts.
+ * Stops its resources newest first. The installation stops after them and removes the shared
+ * volume, and Docker removes no volume a container still mounts.
  */
 export function cleanupStack() {
   const registered = [];
@@ -62,15 +58,11 @@ export function cleanupStack() {
 }
 
 /**
- * Registers one file with Cove inside a folder the instance also reaches, and puts it under the
- * studio. The extension hands the instance only files Cove holds, so a file merely placed on disk is
- * not offered.
+ * Registers one file with Cove, under `studio`, in a folder the instance also reaches. The
+ * extension offers the instance only files that Cove holds.
  *
- * `destDir` is the instance's spelling, because it comes out of the instance's own catalogue. The
- * file is written and registered at Cove's spelling of that same directory.
- *
- * The instance reads and links as its own user, and Cove builds its tree on the same volume, so both
- * are given write access.
+ * `destDir` is the instance's spelling of the folder, and the file is registered at Cove's spelling
+ * of it. Both products write this volume as their own user, so both get write access.
  */
 export async function ownFile({
   api,
@@ -83,10 +75,7 @@ export async function ownFile({
   identity,
 }) {
   const onInstance = instanceMount ?? isolatedCove.sharedPath;
-  const video = await seedVideo({
-    container: isolatedCove.container,
-    baseUrl: isolatedCove.baseUrl,
-    token: isolatedCove.token,
+  const video = await seedVideo(isolatedCove, {
     destDir: `${isolatedCove.sharedPath}${destDir.slice(onInstance.length)}`,
     destName,
   });
@@ -107,7 +96,7 @@ export async function ownFile({
 }
 
 /**
- * Seeds one scene on the instance and one file for it in Cove. The scene comes first because the
+ * Seeds one scene on the instance and one file for it in Cove. The scene comes first, because the
  * instance attaches a file only to an entry it already holds.
  */
 async function ownMedia({ api, isolatedCove, whisparr, instanceMount, studio, run }) {
@@ -138,11 +127,12 @@ async function ownMedia({ api, isolatedCove, whisparr, instanceMount, studio, ru
 }
 
 /**
- * Where the instance's catalogue is rooted, and where the library's own volume is mounted in it.
+ * Where the instance's catalogue is rooted, and where the library's volume is mounted in it. The
+ * volume is always mounted, because the extension sends nothing to an instance whose root folders
+ * match no Cove library path.
  *
- * The volume is always mounted, because the extension sends nothing to an instance whose root folders
- * agree with no Cove library path. `instanceMount` mounts it at a path other than Cove's, so a path
- * that resolves without being re-rooted is told apart from one the extension re-rooted.
+ * `instanceMount` differs from Cove's path, so a path under it resolves only when the extension
+ * maps it.
  */
 function mediaFor({ ownedMedia, instanceMount }, isolatedCove) {
   const dataVolume = isolatedCove.sharedVolume;
@@ -153,10 +143,9 @@ function mediaFor({ ownedMedia, instanceMount }, isolatedCove) {
   return { rootFolder: `${dataMount}/media`, dataVolume, dataMount };
 }
 
-/** Registers the import webhook with the connected instance. */
 export async function registerWebhook(api, isolatedCove) {
-  // The address is given because the default is derived from the request that registers, and
-  // localhost inside the Whisparr container is Whisparr.
+  // The default address comes from the request that registers, and localhost inside the Whisparr
+  // container is Whisparr.
   const registered = await api.post(CALLBACK_REGISTER_ROUTE, {
     callbackAddress: isolatedCove.internalBaseUrl,
   });
@@ -168,8 +157,8 @@ export async function registerWebhook(api, isolatedCove) {
 }
 
 /**
- * Registers the import webhook, then takes a fresh setup reading and refuses one that is not ready.
- * Cove refuses every request that changes Whisparr until the reading it holds is ready.
+ * Registers the import webhook and takes a fresh setup reading, which must be ready. The extension
+ * refuses every request that changes Whisparr until it holds a ready reading.
  */
 export async function setUpForSync(api, isolatedCove) {
   await registerWebhook(api, isolatedCove);
@@ -187,7 +176,7 @@ const connectedTest = base.extend({
   // Seeds one scene the instance holds and a file for it in the library.
   ownedMedia: [false, { option: true }],
 
-  // The path the instance mounts the library's own volume at, where it is not Cove's.
+  // Where the instance mounts the library's volume, when that is not Cove's path.
   instanceMount: [null, { option: true }],
 
   // Stands in for the metadata service, for Cove and for Whisparr. Off, Cove declares no metadata
@@ -208,26 +197,19 @@ const connectedTest = base.extend({
 
   isolatedCove: isolatedCoveFixture(),
 
-  // The `page` fixture opens `baseUrl`, and the shared `api` fixture is wired to the worker's own
-  // Cove. Overriding one alone leaves the browser and the client on different installations.
+  // Both are overridden, so that the browser and the client use this installation and not the
+  // worker's.
   baseUrl: async ({ isolatedCove }, use) => {
     await use(isolatedCove.baseUrl);
   },
 
-  // Both read through the handle as getters, for the reason createApiClient documents.
   api: async ({ isolatedCove }, use) => {
-    await use(
-      createApiClient(
-        () => isolatedCove.baseUrl,
-        () => isolatedCove.token,
-      ),
-    );
+    await use(isolatedCove.api);
   },
 
   /**
-   * The installation with one Whisparr instance connected to it, and one Cove studio that instance
-   * can identify, held in its catalogue and not monitored. Unless `setupReady` is off, every setup
-   * check passes before the test body runs.
+   * The installation with one Whisparr connected, and one Cove studio that Whisparr holds
+   * unmonitored. Unless `setupReady` is off, every setup check passes before the test body runs.
    */
   connected: async (
     { isolatedCove, api, ownedMedia, instanceMount, stashdbStub, setupReady, whisparrNaming },
@@ -243,7 +225,7 @@ const connectedTest = base.extend({
         const stub = await startProviderStub({ networkName: network });
         cleanup.push("the provider stub", () => stub.stop());
       }
-      await configureMetadataServers(api, stashdbStub ? [STASHDB_STUB_SERVER] : []);
+      await setMetadataServers(api, stashdbStub ? [STASHDB_STUB_SERVER] : []);
 
       const whisparr = await startWhisparr({
         network,
@@ -269,24 +251,22 @@ const connectedTest = base.extend({
       // The root folder check needs a library file the instance can find under its root. Outside every
       // studio, so no entity owns it.
       if (setupReady && owned === null && instanceMount === null) {
-        await seedVideo({
-          container: isolatedCove.container,
-          baseUrl: isolatedCove.baseUrl,
-          token: isolatedCove.token,
+        await seedVideo(isolatedCove, {
           destDir: isolatedCove.sharedPath,
           destName: `Cove E2E Setup Sample ${run}.mp4`,
         });
       }
       await sharedBetweenBothProducts(isolatedCove.container, isolatedCove.sharedPath);
 
-      // Pinned rather than left to the image's defaults, because the setup check reads both. Set
-      // before the connection, which can act on what it reads there.
+      // Set before the connection, which can act on what it reads there. The setup check reads
+      // both.
       const namingAtConnect = await changeNaming(instance, {
         renameMovies: false,
         renameScenes: false,
         ...whisparrNaming,
       });
-      // With no media info stored, Whisparr does not hold a short fixture file back as a sample.
+      // With `enableMediaInfo` off, Whisparr reads no media info from a file already in a scene's
+      // folder, and so accepts one that has no audio track.
       await changeMediaManagement(instance, {
         autoRenameFolders: false,
         copyUsingHardlinks: true,
@@ -318,7 +298,7 @@ const connectedTest = base.extend({
 
 /** Turns the installed Renamer on or off, as its switch on the extensions page does. */
 export async function switchRenamer(api, state) {
-  const route = `/api/extensions/${RENAMER_ID}/${state === "enabled" ? "enable" : "disable"}`;
+  const route = `${RENAMER_ROUTE}/${state === "enabled" ? "enable" : "disable"}`;
   const switched = await api.post(route);
   if (switched.status !== 200) {
     throw new Error(
@@ -331,12 +311,8 @@ export async function switchRenamer(api, state) {
 export const test = connectedTest.extend({
   isolatedCove: async ({ isolatedCove, renamer }, use) => {
     if (renamer !== null) {
-      await isolatedCove.installExtension(RENAMER_EXTENSION);
-      const api = createApiClient(
-        () => isolatedCove.baseUrl,
-        () => isolatedCove.token,
-      );
-      await switchRenamer(api, renamer);
+      await isolatedCove.installExtension(RENAMER);
+      await switchRenamer(isolatedCove.api, renamer);
     }
     await use(isolatedCove);
   },

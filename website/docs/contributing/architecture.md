@@ -11,12 +11,13 @@ extension, read [Extension authoring patterns](./authoring-patterns).
 ## The catalog is the registry
 
 Declare an extension in `extensions/catalog.json`. CI builds, tests and releases every entry, so a new
-entry needs no workflow edit. Read the fields from that file and from
-`scripts/validate-extension-repo.mjs`, which enforces them.
+entry needs no workflow edit. The paths of an extension's projects, manifest, UI and tests are not in
+that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry's `path`, `name` and
+`id`, and `scripts/validate-extension-repo.mjs` fails when a project, the UI folder or the
+`e2e` folder is missing.
 
-- An entry with `uiPath` gets the frontend steps.
-- An entry with `e2ePath` and `e2eProject` gets the end-to-end job. Without them that job skips every
-  step and still reports success.
+- An extension whose `extension.json` declares a `jsBundle` gets the frontend steps.
+- Every extension needs an `e2e` folder. The end-to-end job runs the suite in it.
 - `artifacts` is the exact file set that ships. The packer copies those files and nothing else, and it
   fails when one is missing.
 - Every C# project of an entry must also be in `CoveExtensions.slnx`. The format and analyzer checks
@@ -55,27 +56,27 @@ extension's `.csproj` and a name in the catalog entry's `artifacts`.
 
 ## Shared code
 
-| Folder                                        | What it holds                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                       |
-| `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, never installed. |
-| `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                   |
-| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source. It has no project file.                     |
-| `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                  |
+| Folder                                        | What it holds                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `shared/Cove.Extensions.Shared/`              | C# that ships inside each extension's package.                                          |
+| `shared/ui-shared/`                           | TypeScript, React and the Vite config for every UI. Used as source, with no build step. |
+| `shared/Cove.Extensions.Shared.Testing/`      | C# test helpers that work without a Cove checkout.                                      |
+| `shared/Cove.Extensions.Shared.Testing.Cove/` | C# test helpers that need Cove's source, such as a real `CoveContext`.                  |
+| `shared/Cove.Extensions.Shared.Tests/`        | The tests of the shared C# package.                                                     |
 
 [Extension authoring patterns](./authoring-patterns#shared-code) says what belongs in `shared/`.
 
 Rules for `shared/ui-shared`:
 
-- It has no `node_modules`. Anything it imports must be a host module or come from the UI that uses it.
-  That is why the Vite config takes the React plugin as a parameter.
+- Each UI bundles its source. A package it imports ships in every bundle, unless Cove's import map
+  serves it.
 - `vite/host-externals.json` must name every spelling that Cove's import map serves, such as both
   `react` and `@cove/runtime/react`. A missing spelling is bundled, which ships a second React and
   breaks hooks at runtime with no build error. `scripts/check-host-externals.mjs` checks the list.
-- In the Vite aliases, list a subpath before the bare package name. Vite matches by prefix.
 
-Test projects compile the files in `Cove.Extensions.Shared.Testing.Cove/` directly. Do not turn the
-folder into a project, because that project would then need a Cove checkout too.
+An extension's test project references `Cove.Extensions.Shared.Testing.Cove`, which refuses to build
+without a Cove checkout. Keep that reference out of `Cove.Extensions.Shared.Tests`, because CI runs that
+suite without a checkout.
 
 ## The wire contract
 
@@ -96,8 +97,9 @@ for the commands, and [The wire contract](./authoring-patterns#the-wire-contract
 The docs site is a Docusaurus package in `website/`. Repo-wide pages are in `website/docs/`. Each
 extension's pages are in `extensions/<Name>/docs/`, and the site reads them from there.
 
-A new page needs no sidebar edit. A new extension needs a docs plugin instance, a
-`sidebars-<name>.ts` and an entry in both search arrays, all in or beside
-`website/docusaurus.config.ts`.
+`website/docusaurus.config.ts` builds each extension's docs section, menu item, footer link and search
+entry from `extensions/catalog.json`. The address is the entry's `tagPrefix` without the slash, and the
+label is the `name` in `extension.json`. A new page needs no edit there. A new extension needs only a
+card on the home page, `website/src/pages/index.tsx`.
 
 [Writing docs](./writing-docs) has the link and Markdown rules.

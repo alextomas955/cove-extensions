@@ -1,19 +1,9 @@
-/**
- * The "Filename & folder" card. It owns the `col-span-2` grid cell, so the card sits beside the
- * sticky live-preview column.
- */
 import type { SetOption } from "./useRenamerOptions";
 import type { Ref, RefObject } from "react";
 
 import { type RenamerOptions, type LibraryPathsState } from "./options";
-import {
-  Field,
-  TextInput,
-  SectionCard,
-  CardSection,
-  Chip,
-  StatusText,
-} from "@cove-extensions/ui-shared";
+import { Field, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
+import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
 import { PerKindRows } from "./PerKindRows";
 import { TokenLegend } from "./TokenLegend";
@@ -32,9 +22,7 @@ function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) =
             key={p.label}
             selected={false}
             title={p.filenameTemplate}
-            onClick={() => {
-              onApply(p.filenameTemplate);
-            }}
+            onClick={() => onApply(p.filenameTemplate)}
           >
             {p.label}
           </Chip>
@@ -44,7 +32,7 @@ function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) =
   );
 }
 
-export interface FilenameSectionProps {
+interface FilenameSectionProps {
   options: RenamerOptions;
   set: SetOption;
   insertToken: (token: string) => void;
@@ -52,12 +40,6 @@ export interface FilenameSectionProps {
   folderRef: Ref<HTMLInputElement>;
   activeTemplateRef: RefObject<"filename" | "folder">;
   emptySamples: string[];
-  recoveredFromBadBlob: boolean;
-  /** Save is refused for the stored blob's sake, and the banner below is where a user learns why. */
-  pendingNameMigration: boolean;
-  /** The same refusal for the destination half, which waits on a different thing and says so. */
-  pendingDestinationMigration: boolean;
-  /** Cove's library paths, so the default destination offers them as choices. */
   library: LibraryPathsState;
 }
 
@@ -69,52 +51,19 @@ export function FilenameSection({
   folderRef,
   activeTemplateRef,
   emptySamples,
-  recoveredFromBadBlob,
-  pendingNameMigration,
-  pendingDestinationMigration,
   library,
 }: Readonly<FilenameSectionProps>) {
   return (
-    <div className="col-span-2 space-y-6">
-      {recoveredFromBadBlob ? (
-        <StatusText kind="error">
-          Your saved settings couldn't be read and have been reset to defaults. Review the options
-          below and save to store a clean copy.
-        </StatusText>
-      ) : null}
-
-      {pendingNameMigration ? (
-        <StatusText kind="error">
-          Your tag and performer rules are still stored by name and are waiting for a one-time
-          conversion that runs when Cove starts. Saving is disabled until then, because this page
-          can't show those rules and would replace them. Restart Cove, then reload this page.
-        </StatusText>
-      ) : null}
-
-      {pendingDestinationMigration ? (
-        <StatusText kind="error">
-          Your destination folders are still stored as plain paths and are waiting for a one-time
-          conversion that runs when Cove starts. Saving is disabled until then, because this page
-          can't show those folders and would replace them. The conversion needs at least one library
-          path configured in Cove; add one if there is none, then restart Cove and reload this page.
-        </StatusText>
-      ) : null}
-
+    <div className="col-span-2">
       <SectionCard title="Filename & folder">
         <CardSection title="Filename" description="Pick a preset or write your own.">
-          <PresetRow
-            onApply={(t) => {
-              set("filenameTemplate", t);
-            }}
-          />
+          <PresetRow onApply={(t) => set("filenameTemplate", t)} />
           <Field label="Filename template">
             {(id) => (
               <TextInput
                 id={id}
                 value={options.filenameTemplate}
-                onChange={(v) => {
-                  set("filenameTemplate", v);
-                }}
+                onChange={(v) => set("filenameTemplate", v)}
                 onFocus={() => (activeTemplateRef.current = "filename")}
                 inputRef={filenameRef}
                 mono

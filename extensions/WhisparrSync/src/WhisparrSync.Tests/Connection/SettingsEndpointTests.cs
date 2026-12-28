@@ -5,7 +5,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-// What a save of the settings page keeps and what it clears.
 public sealed class SettingsEndpointTests
 {
     private const string OtherAddress = "http://whisparr-somewhere-else:6969";
@@ -26,7 +25,7 @@ public sealed class SettingsEndpointTests
         const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
         await using var host = await StartAsync();
         await SaveAsync(host, Saving(WhisparrDouble.Address, KeyWriteSignal.Replace, key));
-        var writes = host.Store.Writes;
+        var writes = host.Store.SetCallCount;
 
         var view = await ReadAsync(host);
         var answered = await host.Http.GetStringAsync(host.Route("settings"), Ct);
@@ -34,7 +33,7 @@ public sealed class SettingsEndpointTests
         Assert.Equal(
             new WhisparrSyncConnectionSettingsView(WhisparrDouble.Address, true, Version, Reached), view.Connection);
         Assert.DoesNotContain(key, answered, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(writes, host.Store.Writes);
+        Assert.Equal(writes, host.Store.SetCallCount);
         var stored = string.Join('\n', (await host.Store.GetAllAsync(Ct)).Values);
         Assert.Contains(Version, stored, StringComparison.Ordinal);
         Assert.DoesNotContain(key, stored, StringComparison.OrdinalIgnoreCase);
@@ -70,6 +69,23 @@ public sealed class SettingsEndpointTests
 
         Assert.Equal((true, Version), (view.Connection.KeyIsSet, view.Connection.RecordedVersion));
         Assert.True(WhisparrBinding.IsSameAddress(WhisparrDouble.Address, view.Connection.Address));
+    }
+
+    // Cove lets any account that may configure an extension read its stored settings, and no request
+    // carries what comes before the host.
+    [Fact]
+    public async Task AUserNameAndPasswordInAnAddressAreNeitherStoredNorAnswered()
+    {
+        await using var host = await StartAsync();
+        const string typed = "http://ada:s3cret@whisparr:6969/base/";
+
+        var view = (await SaveAsync(
+            host, Saving(typed, KeyWriteSignal.Keep, null) with { WebAddress = typed })).Settings;
+
+        const string kept = "http://whisparr:6969/base";
+        Assert.Equal((kept, kept), (view.Connection.Address, view.WebAddress));
+        Assert.Equal(kept, (await host.StoredConnectionAsync())?.Address);
+        Assert.Equal(kept, (await host.StoredOptionsAsync()).WhisparrWebAddress);
     }
 
     [Theory]
@@ -157,16 +173,16 @@ public sealed class SettingsEndpointTests
         await SaveAsync(host, Choosing(new(7, "HD Films")));
         var moving = Saving(OtherAddress, KeyWriteSignal.Replace, "a-new-key");
 
-        host.Store.Writing = () => throw new IOException("Cove's store is down.");
+        host.Store.Writing = _ => throw new IOException("Cove's store is down.");
         await Assert.ThrowsAsync<IOException>(() => SaveAsync(host, moving));
-        host.Store.Writing = () => Task.CompletedTask;
+        host.Store.Writing = _ => Task.CompletedTask;
 
         Assert.Equal(OtherAddress, (await host.StoredConnectionAsync())?.Address);
         Assert.Null((await ReadAsync(host)).QualityProfile);
         Assert.Null((await SaveAsync(host, moving)).Settings.QualityProfile);
     }
 
-    // The log tells the person to save the settings again, so that save has to be written whether or
+    // The log tells the user to save the settings again, so that save has to be written whether or
     // not it changes a default.
     [Theory]
     [InlineData(true)]
@@ -193,10 +209,14 @@ public sealed class SettingsEndpointTests
 
         Assert.True((await SaveAsync(host, new(null, LinkAfterScan: true))).Settings.LinkAfterScan);
         Assert.Equal(
-            new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
+            new LinkAfterScanMark
+            {
+                SinceUtc = Now,
+                Files = new AddedFileCursor { AddedAtUtc = Now, FileId = int.MaxValue },
+            },
             (await host.StoredOptionsAsync()).LinkAfterScan);
 
-        var reached = new LinkAfterScanMark { AddedAtUtc = Reached, FileId = 7 };
+        var reached = LinkAfterScanMark.TurnedOnAt(Reached);
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { LinkAfterScan = reached });
         await SaveAsync(host, new(null, LinkAfterScan: true));
         Assert.Equal(reached, (await host.StoredOptionsAsync()).LinkAfterScan);

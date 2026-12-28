@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import OriginalImg from "@theme-original/MDXComponents/Img";
 import type { Props } from "@theme/MDXComponents/Img";
 import styles from "./styles.module.css";
@@ -59,18 +59,19 @@ function Animation(props: Props): ReactNode {
 
 // A canvas draws only the first frame of an animated image.
 function FirstFrame({ src, alt, width }: Props): ReactNode {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const [still, setStill] = useState<string>();
 
   useEffect(() => {
     const image = new Image();
     image.onload = () => {
-      if (!canvas.current) return;
-      canvas.current.width = image.naturalWidth;
-      canvas.current.height = image.naturalHeight;
-      canvas.current.getContext("2d")?.drawImage(image, 0, 0);
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.getContext("2d")?.drawImage(image, 0, 0);
+      setStill(canvas.toDataURL());
     };
     image.src = src ?? "";
   }, [src]);
 
-  return <canvas ref={canvas} role="img" aria-label={alt} style={{ width }} />;
+  return <img src={still} alt={alt} style={{ width }} />;
 }

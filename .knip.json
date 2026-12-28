@@ -5,56 +5,26 @@
       "entry": ["scripts/*.{mjs,cjs}"],
       "project": ["scripts/**/*.{mjs,cjs}"]
     },
-    "extensions/Renamer/src/Renamer.Ui": {
+    "extensions/*/src/*.Ui": {
       "vite": false,
-      "entry": [
-        "src/index.ts",
-        "src/settings/options.ts",
-        "src/common/lib/wireClient.ts",
-        "vite.config.ts"
-      ],
-      "project": ["src/**/*.{ts,tsx}"]
-    },
-    "extensions/WhisparrSync/src/WhisparrSync.Ui": {
-      "vite": false,
-      "entry": ["src/index.ts", "src/common/lib/wireClient.ts", "vite.config.ts"],
+      "entry": ["src/index.ts", "src/testSetupFile.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {
       "entry": [
         "vite/createExtensionViteConfig.ts",
-        "scripts/*.{mjs,cjs}",
         "src/coveRuntime*Stub.{ts,tsx}",
         "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,
-      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts", "scripts/**/*.{mjs,cjs}"],
-      "ignoreDependencies": [
-        "react",
-        "react-dom",
-        "jsdom",
-        "@cove/runtime",
-        "lucide-react",
-        "vite",
-        "vitest",
-        "@testing-library/react",
-        "@testing-library/user-event"
-      ]
+      "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts"]
     },
     "tests/e2e": {
-      "entry": ["**/*.spec.mjs", "lib/**/*.mjs"],
+      "entry": ["lib/**/*.mjs"],
       "project": ["**/*.mjs"]
     },
-    "extensions/Renamer/e2e": {
-      "entry": ["tests/**/*.spec.mjs", "lib/**/*.mjs"],
-      "project": ["**/*.mjs"]
-    },
-    "extensions/ResearchAfterScan/e2e": {
-      "entry": ["lib/*-server.mjs"],
-      "project": ["**/*.mjs"]
-    },
-    "extensions/WhisparrSync/e2e": {
-      "entry": ["lib/*-server.mjs"],
+    "extensions/*/e2e": {
+      "entry": ["lib/*-server.mjs", "lib/images.mjs"],
       "project": ["**/*.mjs"]
     }
   }

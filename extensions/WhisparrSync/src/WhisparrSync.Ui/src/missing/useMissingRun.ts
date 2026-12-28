@@ -1,6 +1,5 @@
-/** The background run over the ticked scenes or over the whole list. */
 import { type Dispatch } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   whisparrSyncMonitorAllMissing,
@@ -11,8 +10,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
 import { failedPressOf } from "../common/lib/pressLogic";
-import { followedRun, type Run } from "../common/lib/run";
-import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
+import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { MissingEvent } from "./missingPressLogic";
 import type { MarkAllVerb, MissingRun, RunPress } from "./missingRunLogic";
@@ -24,8 +22,7 @@ const MARK_ALL_VERBS = {
   unmonitor: whisparrSyncUnmonitorAllMissing,
 } satisfies Record<MarkAllVerb, unknown>;
 
-// The ticked scenes are named. A run over the whole list sends the search and the filters in force
-// and no scene, and the server works out the same list from them.
+// A run over the whole list sends the search and the filters, and the server works out the scenes.
 async function start(path: { kind: WhisparrEntityKind; coveId: number }, run: MissingRun) {
   const { data } =
     run.kind === "scenes"
@@ -42,13 +39,9 @@ async function start(path: { kind: WhisparrEntityKind; coveId: number }, run: Mi
   return data;
 }
 
-/** Holds the last press whose run no visit to the tab has shown the end of. */
 export const missingRuns = keptRuns<RunPress>("missing");
 
-/**
- * @param press the last press that asked for a run
- * @returns the job that press started, or null where it started none, and what starts the next
- */
+/** @returns the job that press started, or null where it started none, and what starts the next */
 export function useMissingRun(
   kind: WhisparrEntityKind,
   coveId: number,
@@ -62,14 +55,11 @@ export function useMissingRun(
   const { mutate } = useMutation({
     mutationFn: (run: MissingRun) => start({ kind, coveId }, run),
     meta: OWN_FEEDBACK,
-    onMutate: (run) => {
-      dispatch({ type: "runPress", press: { kind: "inFlight", sent: run } });
-    },
+    onMutate: (run) => dispatch({ type: "runPress", press: { kind: "inFlight", sent: run } }),
     onSuccess: (answer, run) => {
       const press: RunPress = { kind: "answered", sent: run, answer };
       dispatch({ type: "runPress", press });
-      missingRuns.keep(queryClient, [kind, coveId], press);
-      whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
+      missingRuns.started(queryClient, [kind, coveId], press, markPagesStale);
     },
     onError: (error, run) => {
       void rereadSetup(error);
@@ -77,9 +67,5 @@ export function useMissingRun(
     },
   });
 
-  const jobId = press.kind === "answered" ? press.answer.jobId : null;
-  const run = followedRun(jobId, useQuery(followRunOptions(jobId)));
-  missingRuns.useForgetOnceOver([kind, coveId], run);
-
-  return { run, send: mutate };
+  return { run: missingRuns.useRun([kind, coveId], press).run, send: mutate };
 }

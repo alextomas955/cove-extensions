@@ -6,8 +6,8 @@ namespace WhisparrSync.Whisparr;
 
 internal static class HealthProjector
 {
-    // A row at the ok level is a check that passed, which the instance lists no problem for.
-    // Null where the answer is not a list of rows at all.
+    // A row at the ok level is a check that passed, so it is left out. Null where the answer is not
+    // a list of rows.
     internal static IReadOnlyList<WhisparrHealthMessage>? Messages(string? body)
     {
         if (ArrayIn(body) is not { } rows)

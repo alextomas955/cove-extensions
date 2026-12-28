@@ -1,24 +1,20 @@
 namespace WhisparrSync.Options;
 
-/// <summary>The quality profile the reader chose for what Cove adds, and the Whisparr it is in.</summary>
+/// <summary>
+/// <c>Name</c> is what the profile was called when it was chosen, for a sentence about one Whisparr
+/// no longer has.
+/// </summary>
 /// <remarks>
-/// Whisparr is asked for the profile by <c>Id</c>. <c>Name</c> is what it was called when it was
-/// chosen, for a sentence about a profile Whisparr no longer has.
-/// <para>
-/// The address is stored with the profile because the connection is saved in another table. A save
-/// that moved the connection and then failed leaves this behind. Another Whisparr can have a profile
-/// with the same id and another quality, so it is read through
-/// <see cref="Connection.SettingsProjector.ChosenAt"/>, which compares the address.
-/// </para>
+/// Read it through <see cref="Connection.SettingsProjector.ChosenAt"/>, which compares the address.
+/// The connection is saved in another table, so a save that moved it and then failed leaves this
+/// behind, and another Whisparr can use the same id for another quality.
 /// </remarks>
 internal sealed record ChosenQualityProfile
 {
-    /// <summary>The longest name this keeps.</summary>
     public const int NameMaxLength = 128;
 
     private readonly string _name = "";
 
-    /// <summary>The address of the Whisparr that offered the profile.</summary>
     public string Address { get; init; } = "";
 
     public int Id { get; init; }

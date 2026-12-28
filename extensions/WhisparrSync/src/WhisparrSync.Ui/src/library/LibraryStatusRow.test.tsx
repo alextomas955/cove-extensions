@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   FULL_ACCESS,
   libraryStatus,
   permissionDenial,
   SETUP_READY,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import { STATE_MONITORED, STATE_NOT_ADDED, TRY_AGAIN, WHISPARR_LOGO_NAME } from "../common/ui/copy";
@@ -30,18 +30,10 @@ import {
   answering,
 } from "./testLibraryRow";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-// The notice a page's reason is stated in, found by its title.
 function noticeText(title: string): string {
   return screen.getByRole("region", { name: title }).textContent;
 }
@@ -58,7 +50,6 @@ test("a list page of 40 cards sends nothing while the status is off, and one req
   act(toggleLibraryStatus);
   await answered("video", ids);
 
-  // The one request is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
   expect(idsIn(hostCalls[0])).toEqual(ids);
   expect(rowText()).toContain(`40${STATE_MONITORED}`);
@@ -73,9 +64,7 @@ test("the row is absent until a reader asks for the status", async () => {
     release = requestCardStatus("video", 99);
   });
 
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
+  await waitFor(() => expect(hostCalls).toHaveLength(1));
   expect(idsIn(hostCalls[0])).toEqual([99]);
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
@@ -148,9 +137,7 @@ test("a page Whisparr could not be reached for is read again from the row once W
   ]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-  await waitFor(() => {
-    expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  });
+  await waitFor(() => expect(rowText()).toContain(`1${STATE_MONITORED}`));
   expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
   const reads = hostCalls.filter((call) => call.route !== "access");
   expect(reads.map((call) => `${call.method} ${call.route}`)).toEqual([
@@ -180,9 +167,7 @@ test("a page hidden and shown while its Try again waits for the setup is read ag
   answering([{ state: "monitored", inLibrary: false }]);
   setup.resolve(SETUP_READY);
 
-  await waitFor(() => {
-    expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  });
+  await waitFor(() => expect(rowText()).toContain(`1${STATE_MONITORED}`));
   expect(screen.queryByRole("region")).toBeNull();
 });
 
@@ -200,9 +185,7 @@ test("a page whose status request failed says so on the row and offers to read i
   answering([{ state: "monitored", inLibrary: false }]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-  await waitFor(() => {
-    expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  });
+  await waitFor(() => expect(rowText()).toContain(`1${STATE_MONITORED}`));
 });
 
 test("a page read only in part states why beside its figures, and blames no ID for the rest", async () => {
@@ -233,9 +216,7 @@ test("a page read only in part states why beside its figures, and blames no ID f
   ]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-  await waitFor(() => {
-    expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
-  });
+  await waitFor(() => expect(rowText()).toContain(`1${STATE_NOT_ADDED}`));
   expect(screen.queryByRole("region")).toBeNull();
 });
 
@@ -283,16 +264,14 @@ test.each([
     expect(noticeText("Whisparr is not connected")).toBe(
       "Whisparr is not connectedConnect it in Settings → Extensions → Whisparr Sync.",
     );
-    await waitFor(() => {
+    await waitFor(() =>
       expect(
         screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
-      ).toHaveLength(links);
-    });
+      ).toHaveLength(links),
+    );
   },
 );
 
-// A kind's reason outlives its page. Read on another kind's page, it hid that page's row and blanked
-// its cards while the toolbar control's reason no longer applied.
 test("a refused page left behind does not hide another kind's Not linked page", async () => {
   showBadges();
   await pageOf([null], "noInstanceConnected");
@@ -320,21 +299,17 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   expect(screen.getAllByText(NOT_LINKED_MARKER.label)).toHaveLength(3);
 });
 
-// The host mounts a card slot in its grid display mode only. Turned on in another mode, the status
-// changes nothing on screen unless the row says why.
+// Cove mounts a card slot in its grid display mode only.
 test("a display mode that mounts no card says on the row where the status shows", async () => {
   showBadges();
 
   render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} isLoading={false} />));
 
   const sentence = "Select Grid to see Whisparr status on the cards.";
-  await waitFor(() => {
-    expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`);
-  });
+  await waitFor(() => expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`));
   expect(announced()).toBe(sentence);
 });
 
-// Drawn before the first card, so the row does not appear above cards already on screen.
 test("the row says it is checking while Cove still loads the page", () => {
   showBadges();
 
@@ -363,8 +338,6 @@ test("a group with no status on its cards says where the status shows, not to se
   render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} listKey="groupitems" />));
 
   const sentence = "Whisparr status shows only on video cards in Grid.";
-  await waitFor(() => {
-    expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`);
-  });
+  await waitFor(() => expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`));
   expect(announced()).toBe(sentence);
 });

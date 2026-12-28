@@ -1,5 +1,3 @@
-// The confirm shown before a selected-items rename touches disk: the counts and reasons a user
-// approves it against.
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -12,22 +10,14 @@ const RENAME_ITEM: PreviewItemView = {
   newFullPath: "/lib/Film.mkv",
   status: "rename",
   newBasename: "Film.mkv",
-  targetFolderPath: "/lib",
   reason: null,
   suffixed: false,
   sanitized: false,
   inFlightPathOverflow: false,
-  resolvedDestinationRoot: null,
-  matchedRule: "InPlace",
-  targetVolume: "/",
 };
 
 function summary(overrides: Partial<PreviewSummary> = {}): PreviewSummary {
   return {
-    totalCount: 1,
-    sameVolumeCount: 1,
-    crossVolumeCount: 0,
-    crossVolumeBytes: 0,
     volumePairs: [],
     confirmLevel: "light",
     inFlightPathOverflowCount: 0,
@@ -35,8 +25,7 @@ function summary(overrides: Partial<PreviewSummary> = {}): PreviewSummary {
   };
 }
 
-// The figure a user reads before approving a cross-drive move. Every expectation below is the size
-// written out by hand from the byte count beside it, never computed from the module under test.
+// Written out by hand, and never computed with the module under test.
 const SIZE_CASES: readonly { bytes: number; reads: string }[] = [
   { bytes: 0, reads: "0 B" },
   { bytes: 512, reads: "512 B" },
@@ -48,25 +37,21 @@ const SIZE_CASES: readonly { bytes: number; reads: string }[] = [
 
 for (const { bytes, reads } of SIZE_CASES) {
   test(`a cross-drive batch of ${bytes} bytes reads as ${reads}`, () => {
-    const { text } = buildConfirmSummary(
+    const { message } = buildConfirmSummary(
       [RENAME_ITEM],
       summary({
-        crossVolumeCount: 1,
-        sameVolumeCount: 0,
-        crossVolumeBytes: bytes,
         volumePairs: [{ from: "D:", to: "E:", count: 1, bytes }],
         confirmLevel: "standard",
       }),
     );
     assert.ok(
-      text.includes(`↪ 1 item (${reads}) moves from D: to E:.`),
+      message.includes(`↪ 1 item (${reads}) moves from D: to E:.`),
       `the blast line did not read as ${reads}. Full text:
-${text}`,
+${message}`,
     );
   });
 }
 
-// `undefined` is the call shape with no summary at all.
 const CONFIRM_LEVELS: readonly (ConfirmLevel | undefined)[] = [
   "light",
   "standard",
@@ -75,53 +60,43 @@ const CONFIRM_LEVELS: readonly (ConfirmLevel | undefined)[] = [
 ];
 
 for (const level of CONFIRM_LEVELS) {
-  test(`the ${level ?? "summary-less"} call-to-action promises the undo every rename records`, () => {
-    const { text, willRenameCount } = buildConfirmSummary(
+  test(`the ${level ?? "summary-less"} question promises the undo every rename records`, () => {
+    const { message, willRenameCount } = buildConfirmSummary(
       [RENAME_ITEM],
       level === undefined ? undefined : summary({ confirmLevel: level }),
     );
     assert.equal(willRenameCount, 1);
-    assert.match(text, /You can undo this afterwards\./);
+    assert.match(message, /You can undo this afterwards\./);
   });
 }
 
-// The aggregate field name the server spells for the in-flight overflow count, transcribed by hand from
-// the `InFlightPathOverflowCount` member of `PreviewSummary`, camel-cased by the response serializer.
-// Written out rather than imported, because the failure this guards is silent: a key spelled wrong reads
-// `undefined`, the `?? 0` fallback makes it zero, and the warning the user needed before approving a
-// rename simply never appears.
+// Written out by hand from `PreviewSummary`. A misspelled key reads `undefined`, and the warning
+// would never appear.
 const OVERFLOW_COUNT_WIRE_FIELD = "inFlightPathOverflowCount";
 
 test("a cross-drive batch whose temporary copies will not fit says so before the user approves", () => {
-  const { text } = buildConfirmSummary(
+  const { message } = buildConfirmSummary(
     [RENAME_ITEM],
     summary({ [OVERFLOW_COUNT_WIRE_FIELD]: 3, confirmLevel: "standard" }),
   );
 
-  // The count, the glyph and a remedy the user can act on - never a path list, and never a character
-  // arithmetic the user cannot do anything with.
-  assert.match(text, /⚠ 3 cannot be copied across drives/);
-  assert.match(text, /Shorten the destination folder or the filename template/);
+  assert.match(message, /⚠ 3 cannot be copied across drives/);
+  assert.match(message, /Shorten the destination folder or the filename template/);
 });
 
-// With no summary the count is absent rather than zero, and must still read as no overflow.
 for (const [name, given] of [
   ["a zero count", summary()],
   ["no summary", undefined],
 ] as const) {
   test(`a batch with ${name} says nothing about an overflow`, () => {
-    const { text } = buildConfirmSummary([RENAME_ITEM], given);
-    assert.doesNotMatch(text, /cannot be copied across drives/);
+    const { message } = buildConfirmSummary([RENAME_ITEM], given);
+    assert.doesNotMatch(message, /cannot be copied across drives/);
   });
 }
 
-// The statuses a `/preview` item can actually carry, transcribed by hand from the `RenamerStatus`
-// members the planner emits (`Planner/RenamerPlanner.cs`) rather than from the whole wire union: the
-// rest are executor-only and are produced after this confirm has already been approved.
-//
-// Written out because the failure this guards is silent. A status with no clause is not counted, so the
-// headline the user approves a rename against reads lower than the truth, and where it is the only
-// reason anything was skipped the explanation disappears from the dialog altogether.
+// Written out by hand from the statuses that `Planner/RenamerPlanner.cs` gives. The others come
+// only from the rename itself. A status that is not counted makes the number the user approves too
+// low.
 const PLANNER_SKIP_STATUSES = [
   "skipGated",
   "skipNotOrganized",
@@ -141,73 +116,80 @@ const skipped = (status: string): PreviewItemView =>
 
 for (const status of PLANNER_SKIP_STATUSES) {
   test(`a selection skipped entirely by ${status} says so before the user approves`, () => {
-    const { text, willRenameCount } = buildConfirmSummary(
+    const { message, willRenameCount } = buildConfirmSummary(
       [skipped(status), skipped(status), skipped(status)],
-      summary({ totalCount: 3 }),
+      summary(),
     );
 
     assert.equal(willRenameCount, 0);
-    // The count, inside a skip line. Silence here is the defect: the dialog would state a rename of
-    // nothing and give no reason at all.
-    assert.match(text, /⚠ 3 skipped/);
+    assert.match(message, /⚠ 3 skipped/);
   });
 }
 
 test("every planner skip status is inside the headline count, mixed with a rename", () => {
   const items = [RENAME_ITEM, ...PLANNER_SKIP_STATUSES.map((s) => skipped(s))];
-  const { text, willRenameCount } = buildConfirmSummary(
-    items,
-    summary({ totalCount: items.length }),
-  );
+  const { message, willRenameCount } = buildConfirmSummary(items, summary());
 
   assert.equal(willRenameCount, 1);
-  // One skip per planner status. A tally that omits any of them reads lower than this.
-  assert.match(text, /⚠ 11 skipped/);
+  assert.match(message, /⚠ 11 skipped/);
 });
 
 test("a status this bundle does not know is counted rather than dropped", () => {
-  // A status the running server grew after this bundle shipped. It earns no clause, because inventing
-  // copy for an unknown outcome would be a guess - but the number the user weighs a destructive
-  // operation against must still contain it.
-  const { text } = buildConfirmSummary(
+  // From a server newer than this bundle.
+  const { message } = buildConfirmSummary(
     [RENAME_ITEM, skipped("skipSomethingNewTheServerGrew")],
-    summary({ totalCount: 2 }),
+    summary(),
   );
 
-  assert.match(text, /⚠ 1 skipped/);
+  assert.match(message, /⚠ 1 skipped/);
 });
 
 test("a single-kind skip still collapses to the compact reason form", () => {
-  const { text } = buildConfirmSummary(
+  const { message } = buildConfirmSummary(
     [RENAME_ITEM, skipped("skipExcluded"), skipped("skipExcluded")],
-    summary({ totalCount: 3 }),
+    summary(),
   );
 
-  assert.match(text, /⚠ 2 skipped \(excluded by a rule\)\./);
+  assert.match(message, /⚠ 2 skipped \(an exclude rule matched\)\./);
 });
 
-// Each cause asks the user for something else, so each has its own words in both forms of the line.
 test.each([
   ["skipGated", "needs a required field"],
   ["skipNotOrganized", "not organized"],
   ["skipKindOff", "this kind is excluded in Renamer's settings"],
 ])("%s names its own cause, alone and beside another", (status, reason) => {
-  const alone = buildConfirmSummary([skipped(status), skipped(status)], summary({ totalCount: 2 }));
-  assert.ok(alone.text.includes(`⚠ 2 skipped (${reason}).`), alone.text);
+  const alone = buildConfirmSummary([skipped(status), skipped(status)], summary());
+  assert.ok(alone.message.includes(`⚠ 2 skipped (${reason}).`), alone.message);
 
   const mixed = buildConfirmSummary(
     [skipped(status), skipped(status), skipped("skipTooLong")],
-    summary({ totalCount: 3 }),
+    summary(),
   );
-  assert.ok(mixed.text.includes(`⚠ 3 skipped: ${reason} (2), path too long (1).`), mixed.text);
+  assert.ok(
+    mixed.message.includes(`⚠ 3 skipped: ${reason} (2), path too long (1).`),
+    mixed.message,
+  );
 });
 
 test.each([
-  [1, "Nothing will be renamed: the selected item is skipped or already named correctly."],
-  [2, "Nothing will be renamed: all 2 selected items are skipped or already named correctly."],
+  [1, "The selected item is skipped or already named correctly."],
+  [2, "All 2 selected items are skipped or already named correctly."],
 ])("a selection of %i with nothing to rename says so", (count, sentence) => {
   const items = Array.from({ length: count }, () => skipped("skipExcluded"));
-  const { text } = buildConfirmSummary(items, summary({ totalCount: count }));
+  const { title, message } = buildConfirmSummary(items, summary());
 
-  assert.ok(text.startsWith(sentence), text);
+  assert.equal(title, "Nothing to rename");
+  assert.ok(message.startsWith(sentence), message);
+});
+
+test("the question counts the items, and each example puts the new name under the old one", () => {
+  const { title, message } = buildConfirmSummary([RENAME_ITEM, skipped("skipGated")], summary());
+
+  assert.equal(title, "Rename 1 of 2 selected items?");
+  assert.equal(
+    message,
+    "⚠ 1 skipped (needs a required field).\n\n" +
+      "Examples:\nraw.mkv\n→ Film.mkv\n\n" +
+      "You can undo this afterwards.",
+  );
 });

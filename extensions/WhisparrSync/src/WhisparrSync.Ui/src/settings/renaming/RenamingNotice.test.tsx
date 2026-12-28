@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../../common/lib/testHost";
-import { withQueryClient } from "../../common/lib/testQueryClient";
+import { callsTo, errorAnswer, onRoute } from "../../common/lib/testHost";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   FULL_ACCESS,
   permissionDenial,
@@ -13,18 +13,12 @@ import {
 } from "../../common/lib/testAnswers";
 import { answerSettingsPage, answerSetup } from "../../common/lib/testSetup";
 import type { RenamingActionOutcome, SetupCheckView, WhisparrRenamingView } from "../../wire";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { WhisparrSyncPage } = await import("../WhisparrSyncPage");
+import { WhisparrSyncPage } from "../WhisparrSyncPage";
 
 beforeEach(() => {
-  resetHost();
   answerSettingsPage();
   onRoute("GET", "access", FULL_ACCESS);
 });
-
-afterEach(cleanup);
 
 const NOTHING: WhisparrRenamingView = {
   renamerActive: false,
@@ -52,7 +46,6 @@ const buttonsIn = (notice: HTMLElement) =>
     .queryAllByRole("button")
     .map((button) => button.textContent);
 
-// The server answers an action with what it records afterwards, and the next reading says the same.
 function answerAction(outcome: RenamingActionOutcome, renaming: WhisparrRenamingView) {
   onRoute("POST", "setup/renaming", () => {
     answerSetup(setupRenaming(renaming));
@@ -153,14 +146,10 @@ test.each([
 
     await user.click(screen.getByRole("button", { name: button }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull();
-    });
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull());
     expect(callsTo("POST", "setup/renaming").map((call) => call.body)).toEqual([{ action }]);
     expect(callsTo("GET", "setup")).toHaveLength(2);
-    await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe(says);
-    });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(says));
   },
 );
 
@@ -176,9 +165,9 @@ test.each([
 
   await user.click(screen.getByRole("button", { name: "Turn on Whisparr's renaming" }));
 
-  await waitFor(() => {
-    expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(sentence);
-  });
+  await waitFor(() =>
+    expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(sentence),
+  );
   expect(screen.getByRole("region", { name: "Renamer is off" })).not.toBeNull();
 });
 
@@ -238,12 +227,7 @@ test.each([
 test("while Whisparr is not reached, turning its renaming on is unavailable and leaving it off is not", async () => {
   await openPage(
     {
-      ...setupFailing({
-        kind: "connection",
-        subject: null,
-        reason: "unreachable",
-        agreement: null,
-      }),
+      ...setupFailing({ kind: "connection", reason: "unreachable" }),
       renaming: RENAMER_OFF.renaming,
     },
     "Set up Whisparr Sync",
@@ -270,7 +254,5 @@ test.each([
   onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
   await openPage(setup);
 
-  await waitFor(() => {
-    expect(buttonsIn(screen.getByRole("region", { name: title }))).toEqual([]);
-  });
+  await waitFor(() => expect(buttonsIn(screen.getByRole("region", { name: title }))).toEqual([]));
 });

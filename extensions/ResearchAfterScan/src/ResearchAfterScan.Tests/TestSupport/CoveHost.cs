@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
@@ -21,8 +20,6 @@ internal sealed class CoveHost : IAsyncDisposable
 {
     public const string RunType = "ext:com.alextomas955.researchafterscan:research";
 
-    private static readonly JsonSerializerOptions ManifestJson = new() { PropertyNameCaseInsensitive = true };
-
     // The database is discarded when its last connection closes.
     private readonly SqliteConnection _keptOpen = Open();
     private readonly DbContextOptions<CoveContext> _database;
@@ -33,16 +30,10 @@ internal sealed class CoveHost : IAsyncDisposable
     public CoveHost()
     {
         _database = Use(new DbContextOptionsBuilder<CoveContext>(), _keptOpen).Options;
-        using (var db = NewContext())
-        {
-            db.Database.EnsureCreated();
-        }
+        CoveContextFactory.CreateTables(_keptOpen);
 
         Generate = new Generate(Jobs, NewContext);
         Research = new Research(Jobs, NewContext);
-
-        ((IManifestAware)Extension).ApplyManifest(JsonSerializer.Deserialize<ExtensionManifestFile>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "extension.json")), ManifestJson)!);
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -67,7 +58,8 @@ internal sealed class CoveHost : IAsyncDisposable
             (_, failure) => throw new InvalidOperationException("The container was not built.", failure));
     }
 
-    public global::ResearchAfterScan.ResearchAfterScan Extension { get; } = new();
+    public global::ResearchAfterScan.ResearchAfterScan Extension { get; }
+        = ShippedExtension.Create<global::ResearchAfterScan.ResearchAfterScan>();
 
     public RunningJobService Jobs { get; } = new();
 
@@ -106,7 +98,6 @@ internal sealed class CoveHost : IAsyncDisposable
         Assert.Null(Jobs.GetJob(scan)!.Error);
     }
 
-    /// <summary>Waits for the newest run to end.</summary>
     public async Task<JobInfo> RunEndAsync()
     {
         await WaitUntilAsync(() => Run.Info.Status != JobStatus.Running);
@@ -115,7 +106,7 @@ internal sealed class CoveHost : IAsyncDisposable
 
     public RunningJobService.Job Run => Jobs.OfType(RunType)[^1];
 
-    /// <summary>Adds videos that a run takes, each after <paramref name="change"/>, and answers their ids.</summary>
+    /// <summary>Adds videos that a run takes, each after <paramref name="change"/>.</summary>
     public async Task<List<int>> AddVideosAsync(int count, Action<Video>? change = null)
     {
         await using var db = NewContext();
@@ -179,7 +170,7 @@ internal sealed class CoveHost : IAsyncDisposable
     private static TBuilder Use<TBuilder>(TBuilder options, SqliteConnection database)
         where TBuilder : DbContextOptionsBuilder
     {
-        options.UseSqlite(
+        options.UseCoveSqlite(
             CoveContextFactory.CreateConnection(database.ConnectionString), contextOwnsConnection: true);
         return options;
     }

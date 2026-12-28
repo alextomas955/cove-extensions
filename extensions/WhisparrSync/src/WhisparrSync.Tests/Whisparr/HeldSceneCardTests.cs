@@ -3,8 +3,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// What one read of several scenes says of each. The cards of Cove's library and the job that adds the
-// whole library both use it.
+// The cards of Cove's library and the job that adds the whole library both use this read.
 public sealed class HeldSceneCardTests
 {
     private const string ThePornDbScene = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a83";

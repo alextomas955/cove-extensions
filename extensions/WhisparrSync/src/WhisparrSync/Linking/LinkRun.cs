@@ -3,8 +3,7 @@ using WhisparrSync.Jobs;
 
 namespace WhisparrSync.Linking;
 
-// What one run of linking did. Counts, and lists that name library paths alone. A person makes those
-// by hand, so no member grows with the library.
+// Counts, and lists that name library paths alone, so no member grows with the library.
 internal sealed record LinkRun
 {
     internal RunEnding Ending { get; init; }
@@ -18,22 +17,20 @@ internal sealed record LinkRun
     // One line for each library path whose folders have no known path in Whisparr.
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals { get; init; } = [];
 
-    internal int EntriesLeftUnderAnotherRoot { get; init; }
-
-    // Whisparr's root folders could not be read. An import made without comparing them can copy a file
-    // in full, so nothing was handed over and every other count is zero.
+    // An import made without comparing Whisparr's root folders can copy a file in full, so nothing
+    // was handed over and every other count is zero.
     internal bool RootsCouldNotBeRead { get; init; }
 
     // A file Whisparr already recorded is counted too, though the run did not send it.
     internal int FilesAttached { get; init; }
 
-    // Scenes with an ID that Whisparr has no entry for, so none of their files were handed over.
+    // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
 
-    // Names in the folders Cove keeps links in that Cove did not put there. They are left alone.
+    // Names in the folders for links that Cove did not put there. They are left alone.
     internal int NamesNotComposedHere { get; init; }
 
-    // Links whose file left the library, taken back.
+    // Links whose file left the library, or is linked under another library path now.
     internal int LinksRemoved { get; init; }
 
     // Links whose file changed too recently to decide about.
@@ -48,7 +45,7 @@ internal sealed record LinkRun
     // Files on another drive than the folder for links. Nothing is copied for one.
     internal int LinksOnAnotherDevice { get; init; }
 
-    // Files the filesystem made no link to, and files whose identity could not be read.
+    // Files the file system made no link to, and files whose identity could not be read.
     internal int LinksRefused { get; init; }
 
     // Files handed over that Whisparr did not record.
@@ -81,7 +78,6 @@ internal sealed record LinkRun
             || AddressRefusals.Count > 0
             || RootsWithNoTree.Count > 0
             || LibraryPathsWithNoRootFolder.Count > 0
-            || EntriesLeftUnderAnotherRoot > 0
             || LinksOnAnotherDevice > 0
             || LinksRefused > 0
             || FilesRefused > 0
@@ -89,8 +85,7 @@ internal sealed record LinkRun
 
     internal int Linked => LinksMade + LinksAlreadyThere;
 
-    // The counts add, and a library path that both name is named once. A part that stopped makes the
-    // whole a stopped run.
+    // A part that stopped makes the whole a stopped run.
     internal LinkRun Plus(LinkRun other)
         => new()
         {
@@ -99,7 +94,6 @@ internal sealed record LinkRun
             ScenesRefused = ScenesRefused + other.ScenesRefused,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
-            EntriesLeftUnderAnotherRoot = EntriesLeftUnderAnotherRoot + other.EntriesLeftUnderAnotherRoot,
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
@@ -122,8 +116,9 @@ internal sealed record LinkRun
         };
 }
 
-/// <summary>What a run of linking has done so far.</summary>
-/// <remarks>Written as each part ends, so a run that is stopped still reports what it did.</remarks>
+/// <summary>
+/// Written as each part ends, so a run that is stopped still reports what it did.
+/// </summary>
 internal sealed class LinkTally
 {
     internal LinkRun Total { get; private set; } = new();

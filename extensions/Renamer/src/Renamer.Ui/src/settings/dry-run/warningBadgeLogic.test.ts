@@ -6,13 +6,11 @@ import { render, cleanup } from "@testing-library/react";
 
 import { badgesFor, type Badgeable } from "./warningBadgeLogic";
 import { WarningBadges } from "./WarningBadge";
-import { classifyItem } from "./dryRunLogic";
 import type { RenamerStatus } from "../../wire";
 
-// Every status the wire can carry, keyed by the server's `RenamerStatus`, with the label a user reads
-// for it, written out rather than read from the module's own map. `null` earns no badge.
+// Written out by hand, and not read from the module. `null` gets no badge.
 const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
-  rename: null, // the rename is happening; there is nothing to warn about
+  rename: null,
   move: null,
   noOp: "No change needed",
   skipGated: "Needs a required field",
@@ -24,20 +22,25 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   skipMissingSource: "File missing on disk",
   failed: "Failed and rolled back",
   skipUnanchored: "File is outside your Cove library",
-  skipRootMissing: "The rule's destination is no longer a library path",
+  skipRootMissing: "The rule's destination folder is not available",
   skipNotAllowed: "Destination outside its own root",
   skipTooLong: "Path too long",
   skipPermissionDenied: "Permission denied",
   skipVerifyFailed: "Copy did not verify",
   skipCancelled: "Cancelled",
-  // the batch runner assigns this at move time, so no row a badge is drawn for can carry it
-  skipNoSpace: null,
-  // a dry run leaves an excluded kind out of its walk
-  skipKindOff: null,
+  skipNoSpace: "Not enough free space",
+  skipKindOff: "This kind is excluded in Renamer's settings",
 };
 
 function row(status: RenamerStatus, flags: Partial<Badgeable> = {}): Badgeable {
-  return { status, suffixed: false, sanitized: false, inFlightPathOverflow: false, ...flags };
+  return {
+    status,
+    bucket: status === "rename" || status === "move" ? "willChange" : "attention",
+    suffixed: false,
+    sanitized: false,
+    inFlightPathOverflow: false,
+    ...flags,
+  };
 }
 
 function labels(item: Badgeable): string[] {
@@ -80,10 +83,10 @@ test("a skipped row never claims its name was cleaned, because nothing ran", () 
 });
 
 test("a status this bundle was never built for is surfaced, not hidden and not thrown", () => {
-  // Reachable only against a newer server than the bundle: a locally rebuilt DLL meeting a stale
-  // bundle. Cast because the whole point is a value the type says cannot arrive.
+  // From a server newer than this bundle. Cast, because the type says that it cannot arrive.
   const unknown = {
     status: "skipSomethingNew",
+    bucket: "attention",
     suffixed: false,
     sanitized: false,
   } as unknown as Badgeable;
@@ -92,9 +95,6 @@ test("a status this bundle was never built for is surfaced, not hidden and not t
 
 afterEach(cleanup);
 
-// What `WarningBadges` puts on screen for `item`: the text of each pill in order, and whether it
-// rendered anything at all. A pill carries no role of its own, so they are read off the probe the
-// component is mounted inside rather than queried.
 function renderBadges(item: Badgeable): { labels: string[]; empty: boolean } {
   const { container, unmount } = render(
     createElement("div", { "data-probe": "" }, createElement(WarningBadges, { item })),
@@ -117,13 +117,11 @@ test("WarningBadges renders exactly the labels this module derives", () => {
   }
 });
 
-test("a row with nothing to warn about renders no pill at all", () => {
-  assert.equal(renderBadges(row("rename")).empty, true);
-});
+test("a row with nothing to warn about renders no pill at all", () =>
+  assert.equal(renderBadges(row("rename")).empty, true));
 
 test("the overflow badge is appended whatever the status, because the server sets it deliberately", () => {
-  // Re-testing the status here would let a flag the server did set go unrendered if the two vocabularies
-  // ever drifted, so the flag alone decides.
+  // The flag alone decides, whatever the status is.
   const eitherSide: RenamerStatus[] = ["rename", "skipExcluded"];
   for (const status of eitherSide) {
     const badges = badgesFor(row(status, { inFlightPathOverflow: true }));
@@ -132,43 +130,4 @@ test("the overflow badge is appended whatever the status, because the server set
     assert.equal(last.variant, "red", `status ${status}`);
     assert.equal(last.label, "Too long to copy across drives", `status ${status}`);
   }
-});
-
-// The statuses a scanned row can carry, copied from `Planner/RenamerPlanner.cs`. The rest are set at
-// move time, by the batch runner, only in the run log, or only for a selection.
-const SCAN_ROW_CARRIES: Record<RenamerStatus, boolean> = {
-  rename: true,
-  move: true,
-  noOp: true,
-  skipCollision: true,
-  skipExcluded: true,
-  skipRuleTimedOut: true,
-  skipGated: true,
-  skipNotOrganized: true,
-  skipMissingSource: true,
-  skipNotAllowed: true,
-  skipRootMissing: true,
-  skipTooLong: true,
-  skipUnanchored: true,
-  // Execution/MoveOutcome.cs, at move time
-  skipLocked: false,
-  skipCancelled: false,
-  skipPermissionDenied: false,
-  skipVerifyFailed: false,
-  // Execution/RenamerExecutor.cs, after a disk move whose DB save was rolled back
-  failed: false,
-  // Renamer.Batch.cs, reported through the run log and never becoming an item result
-  skipNoSpace: false,
-  // Renamer.Api.cs drops a disabled kind before the walk, so only a selection meets it
-  skipKindOff: false,
-};
-
-// An attention row's new-name cell is empty, so its badge is the only reason it shows.
-test("every attention status a scanned row can carry earns a badge", () => {
-  const silent = (Object.keys(SCAN_ROW_CARRIES) as RenamerStatus[])
-    .filter((status) => SCAN_ROW_CARRIES[status])
-    .filter((status) => classifyItem({ status }) === "attention")
-    .filter((status) => badgesFor(row(status)).length === 0);
-
-  assert.deepEqual(silent, []);
 });

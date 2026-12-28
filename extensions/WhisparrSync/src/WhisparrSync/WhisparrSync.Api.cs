@@ -15,21 +15,15 @@ using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Syncing;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // Stated, not inferred: an inferred tag falls back to the entry assembly for a handler that
-    // captures nothing, so it would change with the process that emits the wire document.
+    // Stated, because an inferred tag falls back to the entry assembly for a handler that captures
+    // nothing, and would change with the process that emits the wire document.
     private const string WireTag = "WhisparrSync";
 
-    /// <summary>Registers every endpoint, each declaring the gate its own handler re-checks.</summary>
-    /// <remarks>
-    /// The host enforces and audits each declaration before the handler runs, and each handler checks
-    /// the same array again.
-    /// </remarks>
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -60,8 +54,9 @@ public sealed partial class WhisparrSync
         ImportCallbackEndpoints.Map(Slice());
         CallbackEndpoints.Map(Slice());
 
-        // The framework builds the handlers of a group together, at the first request to one of them. A
-        // group for each slice keeps that small for a test, which mounts the routes again each time.
+        // The framework builds the handlers of a group together, at the first request to one of
+        // them. A group for each slice keeps that small for a test, which mounts the routes again
+        // each time.
         RouteGroupBuilder Slice() => endpoints.MapGroup(Identity.RouteBase).WithTags(WireTag);
     }
 }

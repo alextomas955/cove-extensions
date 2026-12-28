@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { missingPage } from "../common/lib/testAnswers";
@@ -21,8 +21,6 @@ import type { MissingPageView } from "../wire";
 const READ: AsyncRead = { reading: false, failed: false, hasContent: true };
 
 const NOT_YET_READ: AsyncRead = { reading: true, failed: false, hasContent: false };
-
-afterEach(cleanup);
 
 interface Over {
   catalogueSize?: number;
@@ -85,7 +83,7 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
   expect(sent).toEqual(["monitor"]);
 });
 
-// Whisparr cannot be told which of the listed scenes the reader has, so it downloads them again.
+// Whisparr cannot be told which of the listed scenes the user has, so it downloads them again.
 test.each([
   [
     41,
@@ -177,7 +175,6 @@ test.each([
   expect(pressed).toBe(0);
 });
 
-// A second run over the same list would overlap the one still marking it.
 test("both whole-catalogue controls wait while a run this browser started is still going", () => {
   mountActions({ catalogueSize: 12, running: RUN });
 
@@ -208,8 +205,7 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
   expect(pressed).toBe(0);
 });
 
-// The figure in the confirmation would be the earlier list's, and the request that follows carries
-// the new narrowing.
+// The confirmation would state the earlier list's figure, and the request would cover the new list.
 test("a list still being read for a new search or filter holds both whole-catalogue controls", () => {
   mountActions({ catalogueSize: 665, pageIsOutgoing: true });
 
@@ -219,8 +215,6 @@ test("a list still being read for a new search or filter holds both whole-catalo
   }
 });
 
-// Confirming sends the search and the filters in force now, so an earlier list's figure must not be
-// there to confirm.
 test("an open confirmation goes while a changed list is read, and stays away once that list is there", async () => {
   const user = userEvent.setup();
   const { rerender } = mountActions({ catalogueSize: 665 });

@@ -6,17 +6,16 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Builds one scene's folder for links.</summary>
-/// <remarks>
-/// In that folder Whisparr renames, replaces and deletes the link, and never the library's own file.
-/// Everything done here goes into the tally of the pass.
-/// </remarks>
+/// <summary>
+/// Builds one scene's folder for links. There Whisparr renames, replaces and deletes the link, and
+/// never the library's own file.
+/// </summary>
 internal sealed class SceneTreeLinking(
     FolderAddressPort addressing, LibrarySceneIdentityPort library, TreeReconcileStep folders)
 {
-    // Where one scene is to be registered: its own folder, or the root folder that reaches its library
-    // folder where no folder of its own could be made. The folder comes before the registration, because
-    // Whisparr reports a file for an entry whose folder is not there.
+    // Where one scene is to be registered: its own folder, or the root folder that reaches its
+    // library folder where no folder of its own could be made. The folder comes before the
+    // registration, because Whisparr reports a file for an entry whose folder is not there.
     //
     // onlyFile is the one library file to link, null for every file of the scene.
     internal async Task<SceneInTree> PlaceAsync(
@@ -27,6 +26,14 @@ internal sealed class SceneTreeLinking(
             ? ReachingRoot.From(onInstance, pass.InstanceRoots)
             : null;
 
+        if (reached is null
+            && onlyFile is null
+            && !inLibrary.Unanswered
+            && await ReachedCopyAsync(pass, folder, remoteId, ct).ConfigureAwait(false) is { } copy)
+        {
+            (folder, reached) = copy;
+        }
+
         return await InTreeAsync(pass, folder, remoteId, onlyFile, reached, ct).ConfigureAwait(false)
             ?? new SceneInTree(new EntityPlacement(reached, null), null, inLibrary.Unanswered)
             {
@@ -34,9 +41,49 @@ internal sealed class SceneTreeLinking(
             };
     }
 
-    // Null where the folder is in no library path, where no folder could be made, or where Whisparr has
-    // no path for it. reached is taken from the library folder, because the folder for links is in none
-    // of the root folders of a library path that has several.
+    // A scene can have files in several library paths, and the folder it came with can be in one that
+    // Whisparr cannot use.
+    private async Task<(string Folder, string Reached)?> ReachedCopyAsync(
+        LinkPass pass, string folder, string remoteId, CancellationToken ct)
+    {
+        var tried = PathText.MostSpecificRoot(folder, pass.Target.CoveRoots);
+        foreach (var coveRoot in pass.Target.CoveRoots.Where(root => root != tried))
+        {
+            // Known for each library path after the first scene, so the database is not asked about a path
+            // that Whisparr does not see.
+            var agreed = await addressing.AgreedRootAsync(pass.Whisparr.Instance, coveRoot, ct)
+                .ConfigureAwait(false);
+            if (agreed.InstancePath is null)
+            {
+                continue;
+            }
+
+            // A library path can hold another one, whose files are not reached through this path.
+            var file = await library
+                .SceneFilePathsUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
+                .FirstOrDefaultAsync(
+                    path => PathText.MostSpecificRoot(path, pass.Target.CoveRoots) == coveRoot, ct)
+                .ConfigureAwait(false);
+            if (file is null || PathText.FolderOf(file) is not { } other)
+            {
+                continue;
+            }
+
+            var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, other, ct)
+                .ConfigureAwait(false);
+            if (addressed.InstancePath is { } onInstance
+                && ReachingRoot.From(onInstance, pass.InstanceRoots) is { } reached)
+            {
+                return (other, reached);
+            }
+        }
+
+        return null;
+    }
+
+    // Null where the folder is in no library path, where no folder could be made, or where Whisparr
+    // has no path for it. reached is taken from the library folder, because the folder for links is
+    // in none of the root folders of a library path that has several.
     private async Task<SceneInTree?> InTreeAsync(
         LinkPass pass, string folder, string remoteId, string? onlyFile, string? reached, CancellationToken ct)
     {

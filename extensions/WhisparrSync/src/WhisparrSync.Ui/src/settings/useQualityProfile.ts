@@ -1,7 +1,3 @@
-/**
- * The quality profile an add names in Whisparr, as the select of the settings card takes it.
- * Whisparr's profiles are read here, and a choice goes into the page's one settings draft.
- */
 import { useQuery } from "@tanstack/react-query";
 
 import { whisparrSyncGetQualityProfilesOptions, type WhisparrSyncSettingsView } from "../wire";
@@ -20,8 +16,7 @@ export function useQualityProfile(
   checkAgainOffered: boolean,
 ): UseQualityProfile {
   const query = useQuery(whisparrSyncGetQualityProfilesOptions());
-  // The profiles of the last read that answered are not kept past one that failed: a profile
-  // Whisparr may no longer have is not offered.
+  // After a failed read the earlier profiles are dropped, because Whisparr may no longer have them.
   const view = query.isError ? null : (query.data ?? null);
 
   const addressEdited = isAddressEdit(settings.connection.address, draft.address);
@@ -35,11 +30,10 @@ export function useQualityProfile(
       addressEdited,
       checkAgainOffered,
     }),
-    choose: (value) => {
+    choose: (value) =>
       edit({
         qualityProfile: profileFor(value, settings.qualityProfile, view),
         qualityProfileAddress: view?.address ?? null,
-      });
-    },
+      }),
   };
 }

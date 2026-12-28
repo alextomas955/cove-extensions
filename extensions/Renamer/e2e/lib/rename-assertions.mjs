@@ -1,33 +1,23 @@
-// A rename is correct only when two independent sources agree on the exact computed name: the Cove
-// DB record and the container filesystem. Asserting one would let a half-applied rename - a DB
-// update with no disk move, or a copy that left the source behind - pass.
+// Checks the database and the disk, because a rename can be done in one and not in the other.
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-/** POSIX basename - container paths are always '/'-separated. */
 export function basename(path) {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** POSIX dirname - container paths are always '/'-separated. */
-export function dirname(path) {
+function dirname(path) {
   const idx = path.lastIndexOf("/");
   return idx <= 0 ? "/" : path.slice(0, idx);
 }
 
-/** Whether a regular file exists at `path` inside the Cove container. */
 export async function fileExists(container, path) {
   return (await container.exec(["test", "-f", path])).exitCode === 0;
 }
 
-/**
- * Asserts one item landed at exactly `expectedPath`: the DB record says so, the file is on disk
- * there, and the path it came from is gone. `route` is the host's collection for the item's kind
- * (`videos`, `images`, `texts`).
- */
+/** `route` is Cove's collection for the kind, such as `videos`. */
 export async function assertLandedAt({ api, container, route, id, expectedPath, originalPath }) {
-  // Polled on having moved at all, not on the expected value: a poll that waits for the answer the
-  // assertion wants reports a wrong-but-settled path as a timeout, naming neither path.
+  // Waits for any move, so a wrong path is reported as that path and not as a timeout.
   const record = await pollUntil(
     () => api.get(`/api/${route}/${id}`).then((r) => r.json),
     (item) => originalPath === expectedPath || item.files[0].path !== originalPath,
@@ -48,48 +38,22 @@ export async function assertLandedAt({ api, container, route, id, expectedPath, 
   }
 }
 
-/**
- * Asserts a video renamed to exactly `expectedBasename`: the DB record's file basename matches, the
- * file exists on disk at that new path, and `originalPath` is gone from disk. Returns the new path.
- */
+/** The rename stays in its folder. Returns the new path. */
 export async function assertRenamedTo({ api, container, videoId, expectedBasename, originalPath }) {
-  // Polled on the basename having changed, so the assertion below is what decides whether it changed
-  // to the right thing, and a wrong name is reported as a comparison rather than as a timeout.
-  const record = await pollUntil(
-    () => api.get(`/api/videos/${videoId}`).then((r) => r.json),
-    (v) => basename(v.files[0].path) !== basename(originalPath),
-    { label: `video ${videoId} to be renamed off "${basename(originalPath)}"` },
-  );
-  const newPath = record.files[0].path;
-
-  expect(
-    basename(newPath),
-    `DB record for video ${videoId} should point at exactly "${expectedBasename}", got "${basename(newPath)}"`,
-  ).toBe(expectedBasename);
-
-  const newOnDisk = await container.exec(["test", "-f", newPath]);
-  expect(
-    newOnDisk.exitCode,
-    `Renamed file "${newPath}" is missing from disk in the Cove container`,
-  ).toBe(0);
-
-  // The old path being gone is proven on disk, never inferred from the DB path.
-  const oldOnDisk = await container.exec(["test", "-f", originalPath]);
-  expect(
-    oldOnDisk.exitCode,
-    `Original path "${originalPath}" still exists on disk after the rename`,
-  ).not.toBe(0);
-
-  return newPath;
+  const expectedPath = `${dirname(originalPath)}/${expectedBasename}`;
+  await assertLandedAt({
+    api,
+    container,
+    route: "videos",
+    id: videoId,
+    expectedPath,
+    originalPath,
+  });
+  return expectedPath;
 }
 
-/**
- * Asserts undo restored the original: the DB record points back at exactly `originalPath`, the file
- * exists on disk there again, and nothing is left at `renamedPath`.
- */
 export async function assertRestoredTo({ api, container, videoId, originalPath, renamedPath }) {
-  // Polled on the name coming back, so the full-path assertion below is what decides. A restore that
-  // put the right name in the wrong folder settles here and is then reported as a path comparison.
+  // Waits for the name only, so a wrong folder is reported as that folder and not as a timeout.
   const record = await pollUntil(
     () => api.get(`/api/videos/${videoId}`).then((r) => r.json),
     (v) => basename(v.files[0].path) === basename(originalPath),
@@ -101,8 +65,10 @@ export async function assertRestoredTo({ api, container, videoId, originalPath, 
     `DB record for video ${videoId} should be restored to exactly "${originalPath}", got "${record.files[0].path}"`,
   ).toBe(originalPath);
 
-  const onDisk = await container.exec(["test", "-f", originalPath]);
-  expect(onDisk.exitCode, `Original file "${originalPath}" is not back on disk after undo`).toBe(0);
+  expect(
+    await fileExists(container, originalPath),
+    `Original file "${originalPath}" is not back on disk after undo`,
+  ).toBe(true);
   expect(
     await fileExists(container, renamedPath),
     `Renamed file "${renamedPath}" is still on disk after undo`,

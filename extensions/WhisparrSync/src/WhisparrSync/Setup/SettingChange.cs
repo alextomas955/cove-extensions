@@ -5,7 +5,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>One change to the settings of an instance, and the read that says whether it stands.</summary>
 internal sealed class SettingChange
 {
     private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrAnswer>> _send;
@@ -39,16 +38,14 @@ internal sealed class SettingChange
                         return stated is null ? null : stated == enabled;
                     }));
 
-    /// <summary>Sends the change and reads it back. Logs one line where it did not land.</summary>
+    /// <summary>Sends the change and reads it back. Logs one line where it was not made.</summary>
     /// <remarks>
-    /// An instance that drops the connection may still have taken the change, so that answers
-    /// <see cref="SettingChangeOutcome.NotAnswered"/>, and so does one that drops it on the read
-    /// back. An accepted change whose read back does not state the setting answers
-    /// <see cref="SettingChangeOutcome.Done"/>.
+    /// A Whisparr that drops the connection may still have taken the change, so that answers <see
+    /// cref="SettingChangeOutcome.NotAnswered"/>. An accepted change whose read back does not state
+    /// the setting answers <see cref="SettingChangeOutcome.Done"/>.
     /// <para>
-    /// Each write sends a whole resource it read just before, so two at once can undo each other. The
-    /// background worker and any number of requests make them, and <paramref name="gate"/> puts them
-    /// one after another.
+    /// Each write sends a whole resource it read just before, so two at once can undo each other.
+    /// <paramref name="gate"/> puts them one after another.
     /// </para>
     /// </remarks>
     public Task<SettingChangeOutcome> ApplyAsync(

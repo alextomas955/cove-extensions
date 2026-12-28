@@ -1,5 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,53 +12,34 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>The stored settings and the test of the connection.</summary>
 internal static class SettingsEndpoints
 {
     private const string SettingsRoute = "/settings";
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/connection/test",
-            (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
-             ConnectionTestRunner runner, CancellationToken ct)
-                => ConnectionTestAsync(request, principal, runner, ct))
+        endpoints.MapPost("/connection/test", ConnectionTestAsync)
             .WithName("WhisparrSyncTestConnection")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
 
-        endpoints.MapGet(SettingsRoute,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, CredentialPort credentials,
-             CancellationToken ct)
-                => ReadSettingsAsync(principal, options, credentials, ct))
+        endpoints.MapGet(SettingsRoute, ReadSettingsAsync)
             .WithName("WhisparrSyncGetSettings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPut(SettingsRoute,
-            (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             CredentialPort credentials, OptionsWriter options, TimeProvider clock,
-             WhisparrRenaming renaming, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, credentials, options, clock, renaming, ct))
+        endpoints.MapPut(SettingsRoute, SaveSettingsAsync)
             .WithName("WhisparrSyncSaveSettings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
     }
 
-    // A request naming neither an address nor a key tests the stored connection, which is the one
-    // call allowed to record what it read: another pair may not reach the stored instance.
-    // The gate is checked before the body is read, so a caller who cannot configure this extension
-    // causes no outbound request and learns nothing about an address of their choosing.
-    private static async Task<Results<Ok<ConnectionTestView>, ForbiddenProblem>> ConnectionTestAsync(
+    // A request with neither an address nor a key tests the stored connection, which is the only
+    // test that may record what it read.
+    private static async Task<Ok<ConnectionTestView>> ConnectionTestAsync(
         ConnectionTestRequest request,
-        ICurrentPrincipalAccessor principal,
         ConnectionTestRunner runner,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         if (!string.IsNullOrWhiteSpace(request.Address) || !string.IsNullOrWhiteSpace(request.ApiKey))
@@ -71,53 +51,38 @@ internal static class SettingsEndpoints
         return TypedResults.Ok(await runner.TestStoredAsync(ct).ConfigureAwait(false));
     }
 
-    // The answer cannot carry an API key: the view has no member that could hold one, and only a
-    // key's presence is read.
-    private static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> ReadSettingsAsync(
-        ICurrentPrincipalAccessor principal,
+    private static async Task<Ok<WhisparrSyncSettingsView>> ReadSettingsAsync(
         OptionsStore options,
         CredentialPort credentials,
         CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(
-                await ProjectSettingsAsync(
-                    await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
-                    .ConfigureAwait(false))
-            : new ForbiddenProblem();
+        => TypedResults.Ok(
+            await ProjectSettingsAsync(
+                await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
+                .ConfigureAwait(false));
 
-    private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
+    private static async Task<Ok<WhisparrSyncSettingsSaveResult>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
-        ICurrentPrincipalAccessor principal,
         CredentialPort credentials,
         OptionsWriter options,
         TimeProvider clock,
         WhisparrRenaming renaming,
         CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
-        // The address is written with the key, in one row, before the options blob. An outbound
-        // request is built from that row alone, so a reader running during this save sees one whole
-        // pair or the other and never the new key beside the instance the old address named. The
-        // blob that follows carries the same address for the page to read.
+        // The address is written with the key, in one row and before the options blob. A request is
+        // built from that row alone, so it never sends the new key to the old address.
         //
-        // The row and the blob move under one hold of the options gate, and the address is read off
-        // the load taken inside it. Written outside, two saves could interleave and leave the row
-        // naming one instance while the blob described another.
+        // The row and the blob are written under one hold of the options gate. Without it, two
+        // saves could leave the row naming one Whisparr and the blob describing another.
         var now = clock.GetUtcNow();
         string? addressBefore = null;
         var persisted = await options
             .MutateAfterAsync(
                 async (_, writeCt) =>
                 {
-                    // The address this save replaces, read inside the gate. It decides whether the
-                    // blob's record still describes the instance it was written against, so a read
-                    // taken before the gate could clear a record the save did not move.
+                    // Read inside the gate. A read before it could clear a record that this save
+                    // did not move.
                     addressBefore = (await credentials.ReadConnectionAsync(writeCt)
                         .ConfigureAwait(false))?.Address;
 
@@ -132,7 +97,7 @@ internal static class SettingsEndpoints
                 ct)
             .ConfigureAwait(false);
 
-        // The worker notices Renamer turning on, not a new instance under a Renamer already on.
+        // The worker notices Renamer turning on, not a new Whisparr under a Renamer already on.
         if (request.Connection is not null)
         {
             await renaming.SettleAsync(ct).ConfigureAwait(false);

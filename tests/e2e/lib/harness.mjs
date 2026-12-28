@@ -1,7 +1,5 @@
-// Brings up an isolated Cove instance, installs an extension into it, and tears it down.
-//
-// Testcontainers' Ryuk sidecar reaps containers, networks and volumes even when the test process is
-// killed rather than exiting gracefully, and it owns health-check waiting.
+// Testcontainers' Ryuk container removes a stack's containers and volumes also when the test
+// process is killed.
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DockerComposeEnvironment, getContainerRuntimeClient, Wait } from "testcontainers";
@@ -11,8 +9,7 @@ import { createApiClient } from "./apiClient.mjs";
 import { networkForSlot } from "./global-setup.mjs";
 import { attemptUntil } from "./poll.mjs";
 import {
-  compareSemver,
-  parseSemver,
+  highestDeclaredFloor,
   readCoveImageReference,
   readExtensionFloors,
 } from "../../../scripts/cove-versions.mjs";
@@ -24,7 +21,7 @@ const COMPOSE_FILE = "docker-compose.yml";
 const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
-const DEFAULT_STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
 const COVE_PORT = 5073;
 
@@ -32,49 +29,19 @@ const COVE_PORT = 5073;
 const STARTED_LOG_LINE = "Cove starting on port";
 
 /**
- * The Cove image an instance boots. The compose file holds no default, so this is the only thing
- * that decides.
+ * Cove silently refuses to load an extension whose `minCoveVersion` is above its own version.
  *
- * A host below an extension's floor does not error: Cove's version gate silently refuses to load
- * the extension, so its routes 404 and every browser spec fails against a Settings page that never
- * gains the extension's tab.
- *
- * @param {string} [image] - an explicit complete reference, which wins over both environment forms.
  * @returns {string} a complete image reference.
  */
-export function resolveCoveImage(image) {
-  if (image) return image;
+export function resolveCoveImage() {
   if (process.env.COVE_E2E_IMAGE) return process.env.COVE_E2E_IMAGE;
-  // registry and repository, never the `repository` field alone: that one is the host-less path, and a
-  // reference missing its registry host resolves to Docker Hub - a real image, from a registry nobody
-  // named.
+  // A reference without its registry host resolves to Docker Hub.
   const { registry, repository } = readCoveImageReference();
-  return `${registry}/${repository}:${process.env.COVE_E2E_TAG || highestDeclaredFloor()}`;
-}
-
-/**
- * The highest `minCoveVersion` declared by a catalog entry that has an e2e suite. One instance
- * serves whichever extensions a run installs into it. An entry without a suite would otherwise
- * raise the host every suite runs against, or fail the whole tier over a manifest no spec reads.
- */
-function highestDeclaredFloor() {
-  let highest = null;
-  const withSuite = (entry) => Boolean(entry.e2ePath && entry.e2eProject);
-  for (const { entry, floor, manifestPath } of readExtensionFloors(withSuite)) {
-    const parsed = parseSemver(floor);
-    if (parsed === null) {
-      throw new Error(
-        `${manifestPath} declares minCoveVersion '${floor}' for '${entry.id ?? entry.name}', which is not a strict X.Y.Z semver version, so no Cove image can be resolved from it.`,
-      );
-    }
-    if (highest === null || compareSemver(parsed, highest) > 0) highest = parsed;
-  }
-  if (highest === null) {
-    throw new Error(
-      "No catalog entry declares both e2ePath and e2eProject, so no Cove image can be resolved from a floor. Name one in COVE_E2E_IMAGE, or register the suite in extensions/catalog.json.",
-    );
-  }
-  return highest.tag;
+  // An entry without a suite must not raise the host that every suite runs against.
+  const tag =
+    process.env.COVE_E2E_TAG ||
+    highestDeclaredFloor(readExtensionFloors((entry) => entry.e2ePath)).floor;
+  return `${registry}/${repository}:${tag}`;
 }
 
 /** Removes a stack whose bring-up threw, so there is no started environment to take down. */
@@ -87,25 +54,20 @@ async function takeDown(projectName, environment) {
 }
 
 /**
- * Brings up an isolated Cove instance. Every instance gets a random compose project name and a
- * random host port, so parallel test runs never collide.
+ * Each instance has a random project name and host port, so parallel runs do not collide.
  *
- * `env` reaches any `${VAR:-default}` substitution in docker-compose.yml - e.g.
- * `{ COVE_E2E_AUTH_ENABLED: 'true' }` for an instance that must enforce real authentication.
- *
- * `image` is a complete reference and overrides every other source.
+ * `env` sets variables that docker-compose.yml substitutes, such as `COVE_E2E_AUTH_ENABLED`.
  */
-export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIMEOUT_MS } = {}) {
+export async function startHarness({ env } = {}) {
   // Before compose, which declares the volume external and refuses to come up without it.
   const sharedVolume = await createSharedVolume();
   const projectName = `testcontainers-${randomUUID()}`;
 
   let environment = new DockerComposeEnvironment(COMPOSE_DIR, COMPOSE_FILE)
     .withProjectName(projectName)
-    .withStartupTimeout(timeoutMs)
-    // Keyed on container names (`<service>-<index>`, the same names getContainer takes below), never
-    // service names: Testcontainers drops a key matching no container with only a log warning, and
-    // leaves whatever it inferred from the image in force. restart() reuses the strategy named here.
+    .withStartupTimeout(STARTUP_TIMEOUT_MS)
+    // Keyed on container names (`<service>-<index>`), because Testcontainers ignores any other key
+    // with only a log warning. `restart()` uses the same strategy.
     .withWaitStrategy(
       "cove-1",
       Wait.forAll([Wait.forHealthCheck(), Wait.forLogMessage(STARTED_LOG_LINE)]),
@@ -113,7 +75,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     .withWaitStrategy("db-1", Wait.forHealthCheck());
 
   const composeEnv = {
-    COVE_E2E_IMAGE: resolveCoveImage(image),
+    COVE_E2E_IMAGE: resolveCoveImage(),
     // Names this stack's containers on a network another stack can be on.
     COVE_E2E_STACK: randomUUID().slice(0, 8),
     COVE_E2E_NETWORK: networkForSlot(),
@@ -130,8 +92,8 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     coveContainer = started.getContainer("cove-1");
     dbContainer = started.getContainer("db-1");
   } catch (failure) {
-    // Testcontainers leaves the stack behind on most failures, such as a container with no host port,
-    // and Docker removes no volume a container still holds, so the stack goes first.
+    // Testcontainers can leave the stack behind after a failure, such as a container with no host
+    // port. Docker removes no volume a container still holds, so the stack goes first.
     await takeDown(projectName, composeEnv).catch(() => {});
     await sharedVolume.remove();
     throw failure;
@@ -140,8 +102,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   let credentials = null;
   let hostPort = coveContainer.getMappedPort(COVE_PORT);
 
-  // `anonymous` carries no token: the endpoints that mint a credential are the ones that must not
-  // present a stale one.
+  // `anonymous` is for the routes that sign in, which must not get a stale token.
   const api = createApiClient(
     () => handle.baseUrl,
     () => handle.token,
@@ -149,54 +110,41 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   const anonymous = createApiClient(() => handle.baseUrl);
 
   const handle = {
-    /** The bootstrapped owner's bearer token. Undefined until `bootstrapOwner()` runs. */
+    /** The owner's bearer token, undefined until `bootstrapOwner()` runs. */
     token: undefined,
+
+    /** A client for this instance as its owner. It follows a restart to the new address and token. */
+    api,
 
     get baseUrl() {
       return `http://${coveContainer.getHost()}:${hostPort}`;
     },
     /**
-     * The address this stack's Cove answers on from inside its network.
-     *
-     * `baseUrl` is a host-published ephemeral port that a sibling container has no route to, and the
-     * bare service name answers for every stack on the network at once. Anything a test asks another
-     * container to call has to use this one.
+     * The address for another container to call. The published port in `baseUrl` is not reachable
+     * from inside the network, and the bare service name answers for every stack on it.
      */
     get internalBaseUrl() {
       return `http://cove-${composeEnv.COVE_E2E_STACK}:${COVE_PORT}`;
     },
-    get containerId() {
-      return coveContainer.getId();
-    },
-    /** The raw Testcontainers container, for helpers that need copyFilesToContainer or exec. */
     get container() {
       return coveContainer;
     },
 
-    /** Installs an extension into the running Cove. Needs the token `bootstrapOwner()` gives. */
-    async installExtension({ repoRoot, publishDir, manifestPath }) {
+    /** Needs the token `bootstrapOwner()` gives. */
+    async installExtension(extension) {
       return await installFromZip({
         baseUrl: handle.baseUrl,
         token: handle.token,
-        repoRoot,
-        publishDir,
-        manifestPath,
-        timeoutMs,
+        extension,
+        timeoutMs: STARTUP_TIMEOUT_MS,
       });
     },
 
     /**
-     * Restarts the Cove container and returns once the host can reach it again with a usable token.
+     * Restarts Cove and returns once it answers on its published port, with a new token. Its
+     * extensions are initialized then, but a background worker may not have done any work.
      *
-     * An installed extension is loaded again only at a host start, so this is the way to reach what it
-     * does over data that is already there.
-     *
-     * `baseUrl` may change across this call: a container published on an ephemeral host port can be
-     * reassigned a new one, so a caller holding a previously-read `baseUrl`, or anything built from
-     * one, must re-read it.
-     *
-     * Returning means the host answers and has initialized its extensions. It does not mean that a
-     * background worker has done any work.
+     * The port can change, so read `baseUrl` again afterwards.
      */
     async restart() {
       await coveContainer.restart();
@@ -208,7 +156,7 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         hostPort = NetworkSettings.Ports[`${COVE_PORT}/tcp`]?.[0]?.HostPort ?? hostPort;
         return handle.baseUrl;
       };
-      await waitForHostReady(readBaseUrl, { timeoutMs });
+      await waitForHostReady(readBaseUrl, { timeoutMs: STARTUP_TIMEOUT_MS });
       // An access token does not survive the restart.
       if (handle.token) {
         await handle.login();
@@ -220,48 +168,41 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
     },
 
     /**
-     * Runs a command inside the database container - the one way to ask the database itself whether
-     * the host really created an extension's tables. A failed extension migration is a host log
-     * line and the load continues, so an extension can be enabled with no table behind it.
+     * Runs a command in the database container. A failed extension migration is only a line in
+     * Cove's log, so only the database shows that an enabled extension has no tables.
      *
-     * `opts` carries the statement, passed through `env` so it can hold quotes, and the credentials
-     * are read from the container's own environment (`sh -c 'psql -U "$POSTGRES_USER" …'`).
-     * Omitting `opts` fails silently, because psql exits 0 on an empty statement.
+     * Pass the statement in `opts.env`, so that it can hold quotes. psql exits 0 on an empty
+     * statement, so a call without `opts` fails silently.
      */
     execDb(command, opts) {
       return dbContainer.exec(command, opts);
     },
 
     /**
-     * Creates the first (owner) account and returns its access token. Required before any
-     * browser-driven test: Cove's frontend hard-gates the whole app behind a first-run setup wizard
-     * whenever no owner account exists, and its "Skip setup for now" button does nothing then.
-     *
-     * `COVE__Auth__Enabled=false` does not lift that gate. The auth-bypass principal serves API
-     * calls, but the UI still reads `GET /api/auth/bootstrap-status`'s `ownerExists` and refuses to
-     * render past the wizard until `POST /api/auth/bootstrap-owner` has run.
+     * Creates the first (owner) account and signs it in. `api` and `installExtension()` use its
+     * token. With authentication on, Cove shows only its owner setup page until this account
+     * exists.
      */
     async bootstrapOwner({ username = "e2e-owner", password = "E2eTestPassword123!" } = {}) {
       const { response, lastError } = await postUntilSettled(
         anonymous,
         "/api/auth/bootstrap-owner",
         { username, password },
-        { timeoutMs },
+        { timeoutMs: STARTUP_TIMEOUT_MS },
       );
 
-      // The host refuses a second bootstrap with a conflict, so a 409 means an earlier attempt
-      // completed on the server after its client-side bound expired.
+      // A 409 means that an earlier attempt completed on the server after its client-side limit
+      // expired.
       if (response?.status === 409) {
-        credentials = { username, password };
-        return await handle.login({ username, password });
+        await handle.login({ username, password });
+        return;
       }
 
       if (!response?.ok) {
-        // Cove answers an unhandled exception with a bare 500 and an empty body, so the thrown
-        // failure says nothing about its own cause without the server's log.
+        // Cove answers an unhandled exception with an empty 500, so only its log names the cause.
         throw new Error(
           [
-            `bootstrapOwner: POST /api/auth/bootstrap-owner did not succeed within ${timeoutMs}ms (last: ${describeAttempt(response, lastError)})`,
+            `bootstrapOwner: POST /api/auth/bootstrap-owner did not succeed within ${STARTUP_TIMEOUT_MS}ms (last: ${describeAttempt(response, lastError)})`,
             "--- cove container log (tail) ---",
             await tailContainerLog(coveContainer),
           ].join("\n"),
@@ -270,7 +211,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
 
       credentials = { username, password };
       handle.token = readToken(response.json, "bootstrapOwner");
-      return response.json;
     },
 
     /** Signs the stored owner credentials in again and replaces `token`. */
@@ -282,38 +222,28 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
         anonymous,
         "/api/auth/login",
         { username, password },
-        { timeoutMs },
+        { timeoutMs: STARTUP_TIMEOUT_MS },
       );
       if (!response?.ok) {
         throw new Error(
-          `login: POST /api/auth/login did not succeed within ${timeoutMs}ms (last: ${describeAttempt(response, lastError)})`,
+          `login: POST /api/auth/login did not succeed within ${STARTUP_TIMEOUT_MS}ms (last: ${describeAttempt(response, lastError)})`,
         );
       }
       credentials = { username, password };
       handle.token = readToken(response.json, "login");
-      return response.json;
     },
 
     /**
-     * Creates a non-owner user Cove's row-level authorization filters actually apply to, and returns
-     * its token without replacing the handle's own.
+     * Creates a user that Cove's row filters apply to, and returns its token without replacing the
+     * handle's own. Those filters let everything through for the owner and for a call with no user.
      *
-     * `CoveContext` short-circuits every one of those filters to true for a principal holding the
-     * `"*"` permission, which Cove's bootstrap grants to the owner role, and for a missing
-     * principal. So neither `bootstrapOwner()`'s token nor an anonymous call can observe row-level
-     * authorization; only a present, under-privileged user does.
-     *
-     * A permission list alone will not produce one. Cove's write permissions declare the matching
-     * read as implied, so a role granted `videos.write` is expanded to hold `videos.read` and reaches
-     * every video read endpoint. A content rule denying read on a kind leaves the permission in place
-     * while making the per-entity SQL predicate answer false, which is the case where a caller gets
-     * 200 and zero rows rather than a 403 naming itself.
+     * A content rule denies the read, because a write permission implies the matching read. The
+     * caller then gets 200 and zero rows, not a 403.
      *
      * @param {object} opts
-     * @param {string[]} opts.permissions - Host permission keys granted to the role, verbatim; this
-     *   helper never adds to them.
-     * @param {string[]} opts.denyReadEntityKinds - Cove entity kinds (its own lowercase vocabulary,
-     *   e.g. `video`) to deny read on for the whole role.
+     * @param {string[]} opts.permissions - Cove permission keys to give the role.
+     * @param {string[]} opts.denyReadEntityKinds - Cove entity kinds, such as `video`, that the role
+     *   may not read.
      * @returns {Promise<{token: string, userId: number, roleId: number, roleName: string,
      *   username: string, password: string}>}
      */
@@ -324,8 +254,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       permissions = [],
       denyReadEntityKinds = [],
     } = {}) {
-      // Creating a role, a content rule and a user require RolesWrite/UsersWrite, which at this
-      // point only the bootstrapped owner holds.
       const asOwner = async (path, body) => {
         const res = await api.post(path, body);
         if (!res.ok) {
@@ -333,8 +261,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
             `createRestrictedUser: POST ${path} failed (${res.status}): ${res.text || "<empty body>"}`,
           );
         }
-        // The shared client reports an unparseable body as `undefined` json. Here that is a
-        // failure: the rest of this helper needs the ids.
         if (res.text && res.json === undefined) {
           throw new Error(
             `createRestrictedUser: POST ${path} answered ${res.status} with a body that is not JSON: ${res.text}`,
@@ -351,9 +277,6 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       const roleId = requireId(role, "id", `createRestrictedUser: POST /api/roles`);
 
       for (const entityKind of denyReadEntityKinds) {
-        // The effect/scope/appliesTo vocabulary is the host's own, lowercase there and matched
-        // case-insensitively. An empty ScopeValue is normalised to `{}`, which a scope of "all"
-        // wants.
         await asOwner("/api/content-rules", {
           RoleId: roleId,
           EntityKind: entityKind,
@@ -377,22 +300,16 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
       return { token, userId, roleId, roleName, username, password };
     },
 
-    /**
-     * The Docker volume this instance mounts at `/shared`, which is also a Cove library path.
-     *
-     * Hand it to a sibling container's own mount so the two see one filesystem. Only a spec that
-     * needs that reaches for it.
-     */
+    /** The Docker volume at `sharedPath`. Another container that mounts it sees the same files. */
     get sharedVolume() {
       return sharedVolume.name;
     },
 
-    /** Where {@link sharedVolume} is mounted inside the Cove container. */
     sharedPath: SHARED_PATH,
 
     async stop() {
-      // The containers first: Docker refuses to remove a volume while one still holds it, and
-      // `removeVolumes` covers only the volumes compose itself created.
+      // Docker removes no volume a container still holds, and `removeVolumes` covers only the
+      // volumes that compose created.
       try {
         await started.down({ removeVolumes: true });
       } finally {
@@ -404,17 +321,15 @@ export async function startHarness({ image, env, timeoutMs = DEFAULT_STARTUP_TIM
   return handle;
 }
 
-// Both auth endpoints this harness posts sit behind the host's strict authentication rate limiter,
-// keyed by client address, so a sub-second retry would spend that budget on the wait itself and turn
-// the outcome into a refusal indistinguishable from the failure being waited out.
+// Cove limits how often one address may call its authentication routes, so a faster retry would end in
+// a refusal of its own.
 const AUTH_RETRY_INTERVAL_MS = 2_000;
 
-// Wide enough to let an attempt that is merely slow finish: the host may be hashing a password
-// while it also migrates its schema. A bound that fires anyway loses no work, because
-// bootstrapOwner's 409 path adopts an attempt the server completed after this gave up on it.
+// Long enough for a Cove that hashes the password while it migrates its schema. bootstrapOwner accepts
+// the 409 that follows when Cove completed an attempt after this limit.
 const AUTH_ATTEMPT_TIMEOUT_MS = 15_000;
 
-/** A status the host may answer while still coming up, as opposed to a verdict on the request. */
+/** A status Cove may answer while it starts, which is no verdict on the request. */
 function isTransientStatus(status) {
   return status >= 500 || status === 429;
 }
@@ -425,18 +340,12 @@ function describeAttempt(response, lastError) {
 }
 
 /**
- * POSTs until the host answers something that is a verdict rather than a symptom of still starting,
- * or the deadline passes. Returns the settled response (null if none arrived) - never throws on a
- * status, so each caller raises an error naming its own operation.
+ * POSTs until Cove answers with a status that is not transient, or until the deadline. The response
+ * is null if there was none.
  *
- * Cove seeds its built-in roles on a background task that host startup neither awaits nor covers
- * with its maintenance gate, so `/health` answers 200 while it runs. `POST /api/auth/bootstrap-owner`
- * inserts the Owner role itself when it is absent, so inside that window two writers race one unique
- * role name and the loser escapes as a bare 500. The role exists by the next attempt.
- *
- * The role's arrival is not observable from here: listing roles requires a permission, an
- * auth-enabled instance answers 401 to the anonymous caller this necessarily is, and no owner yet
- * exists to mint a token from.
+ * Cove adds its built-in roles in the background after `/health` already answers 200. The bootstrap
+ * route adds the Owner role too, so the two can collide, and the route then answers a bare 500. The
+ * next attempt succeeds.
  */
 async function postUntilSettled(
   api,
@@ -466,8 +375,8 @@ async function postUntilSettled(
 }
 
 /**
- * Best-effort tail of a container's own log. Never throws and never hangs: every failure mode
- * degrades to a short note, so a diagnostic cannot fail the run it is trying to explain.
+ * The last lines of a container's log. It never throws and never hangs, so it cannot hide the failure
+ * it is called to explain.
  */
 export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000 } = {}) {
   try {
@@ -475,8 +384,7 @@ export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000
     const chunks = [];
     stream.on("data", (chunk) => chunks.push(chunk.toString()));
     await new Promise((resolve) => {
-      // An uncleared timer and an open stream both hold the event loop open, which reads as the
-      // suite hanging after its last test.
+      // An open timer or stream keeps the process alive after the last test.
       const timer = setTimeout(() => done(), timeoutMs);
       function done() {
         clearTimeout(timer);
@@ -493,8 +401,6 @@ export async function tailContainerLog(container, { lines = 60, timeoutMs = 5000
   }
 }
 
-// Fails with the keys the host returned rather than handing a caller `undefined` to put in a URL,
-// where it reads as a 404 about a missing entity instead of as a wire-shape mismatch.
 function requireId(payload, field, source) {
   const value = payload?.[field];
   if (typeof value !== "number") {
@@ -505,8 +411,6 @@ function requireId(payload, field, source) {
   return value;
 }
 
-// The access token is `token`, not `accessToken`: the wrong field yields `Bearer undefined`, which
-// the host rejects exactly as it rejects no header at all.
 function readToken(response, source) {
   if (typeof response?.token !== "string" || response.token.length === 0) {
     throw new TypeError(
@@ -517,16 +421,12 @@ function readToken(response, source) {
 }
 
 /**
- * Waits until `/health` answers 2xx from the host side. Cove returns 503 there while its database
- * is not connectable and 200 once it is, so any-response-is-ready hands the caller a window in
- * which a browser page's data requests all fail.
+ * Waits until `/health` answers 2xx on the published port. Cove answers 503 until it reaches its
+ * database. The restart's own wait looks only inside the container, while Docker is still binding the
+ * port.
  *
- * The restart's own wait strategy looks only inside the container, at its health check and its log,
- * and says nothing about the host side, where an ephemeral published port is being re-bound at the same
- * moment. A fetch that lands in that gap rejects rather than answering a status.
- *
- * `readBaseUrl` is asked before each attempt. A busy Docker can still report the port from before the
- * restart when the restart returns, and Testcontainers reads the port only once.
+ * `readBaseUrl` is called before each attempt, because a busy Docker can still report the old port when
+ * the restart returns.
  */
 async function waitForHostReady(readBaseUrl, { timeoutMs, intervalMs = 500 }) {
   let baseUrl;

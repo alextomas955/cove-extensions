@@ -1,4 +1,3 @@
-/** The setup card over the reading its host answers, with a registered webhook. */
 import type { ReactNode } from "react";
 
 import {

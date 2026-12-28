@@ -4,8 +4,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// What an import leaves to do for a file that Renamer may rename. Whisparr loses a file that is renamed
-// under the name it records, and downloads it again.
+// Whisparr loses a file that is renamed under the name it records, and downloads it again.
 public sealed class ImportRenamerTests
 {
     private const string Root = WhisparrDouble.RootFolder;

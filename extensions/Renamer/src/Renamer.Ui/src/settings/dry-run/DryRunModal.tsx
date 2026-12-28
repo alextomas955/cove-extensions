@@ -1,13 +1,3 @@
-/**
- * The full-screen "Dry run" modal: scans the whole library, then renders what the scan found with the
- * search and the status filter answered by the server. The footer "Rename N files" button calls the
- * same rename-trigger callback the panel-level "Rename all files" button calls - this modal never
- * talks to the rename-library endpoint through a separate code path.
- *
- * The modal enqueues its own scan and polls its own job. The parent supplies only `onClose`,
- * `onRenameAll` and whether a rename started elsewhere is in flight, so the footer button's disabled
- * and spinner state matches the panel-level button.
- */
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 
@@ -18,26 +8,20 @@ import type { RenameProgress } from "../useRenameLibrary";
 import { DryRunRows } from "./DryRunRows";
 import { ScanProgress } from "./ScanProgress";
 import { useLibraryScan, type ScanDisplay } from "./useLibraryScan";
-import {
-  bucketTotal,
-  formatEta,
-  progressPercent,
-  summaryCounts,
-  type DryRunFilter,
-} from "./dryRunLogic";
+import type { ScanSummaryView } from "../../wire";
+import { formatEta, progressPercent, type DryRunFilter } from "./dryRunLogic";
 
 const TITLE_ID = "rename-dry-run-title";
 const DESC_ID = "rename-dry-run-summary";
 
-// Keystrokes are held back this long before the search reaches the server, because each change starts
-// a fresh walk from the beginning of the library.
+// Each change starts a new walk from the beginning of the library.
 const SEARCH_DEBOUNCE_MS = 350;
 
 const SEGMENTS = [
-  { key: "all", label: "All" },
-  { key: "will-change", label: "Will change" },
-  { key: "attention", label: "Needs attention" },
-  { key: "no-change", label: "No change" },
+  { filter: null, label: "All" },
+  { filter: "willChange", label: "Will change" },
+  { filter: "attention", label: "Needs attention" },
+  { filter: "noChange", label: "No change" },
 ] as const;
 
 export function DryRunModal({
@@ -48,51 +32,35 @@ export function DryRunModal({
   renaming,
   renameProgress,
 }: Readonly<{
-  /** The panel's current options, saved or not, so the scan previews unsaved edits. */
+  /** Saved or not, so that the scan previews unsaved edits. */
   options: RenamerOptions;
-  /**
-   * Whether the panel holds edits that are not saved. The rename runs the saved options, so a dry
-   * run of unsaved ones previews a different operation than the button below would perform.
-   */
+  /** The rename uses the saved options, so a dry run of unsaved ones previews another operation. */
   dirty: boolean;
   onClose: () => void;
-  /** The rename-trigger handler the panel-level button also calls. */
   onRenameAll: () => void;
-  /** True while a rename triggered from either entry point is in flight. */
+  /** True for a rename started here or on the page. */
   renaming: boolean;
-  /**
-   * Live rename-job progress from the panel's existing poll; absent before the first sample, which
-   * falls back to the button spinner. The modal starts no poller of its own for the rename job.
-   */
+  /** Null before the first sample. */
   renameProgress?: RenameProgress | null;
 }>) {
-  const [filter, setFilter] = useState<DryRunFilter>("all");
+  const [filter, setFilter] = useState<DryRunFilter>(null);
   const [search, setSearch] = useState("");
-  // The debounced copy of `search` that actually reaches the server (see SEARCH_DEBOUNCE_MS).
   const [query, setQuery] = useState("");
-  // The exact blob the scan was enqueued with, captured once at open. The row pages are planned with
-  // this same value, so the rows and the summary always describe one dry run; re-reading `options` per
-  // page would let a later panel edit desynchronise the two.
-  const [scanOptionsBlob] = useState(() => JSON.stringify(options));
-  // The rows describe the settings the scan was enqueued with. The panel stays live behind this
-  // modal, so those settings can stop being the ones a rename would use while the rows still show
-  // them: Discard is the sharpest case, because it clears `dirty` without touching the rows.
-  const scanIsStale = scanOptionsBlob !== JSON.stringify(options);
+  // Kept from when the dialog opened, so that the rows and the summary describe one scan.
+  const [scanOptions] = useState(options);
+  // The page behind the dialog stays live. Discard, for one, clears `dirty` and leaves these rows
+  // as they were.
+  const scanIsStale = JSON.stringify(scanOptions) !== JSON.stringify(options);
 
-  const scan = useLibraryScan(scanOptionsBlob);
+  const scan = useLibraryScan(scanOptions);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setQuery(search);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => setQuery(search), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [search]);
 
-  // Counts come from the scan's aggregate, so the segment labels describe the whole scan and do not
-  // move when the filter changes or as rows load.
-  const counts = scan.summary ? summaryCounts(scan.summary) : null;
+  // From the scan's summary, so a count does not move with the filter or as rows load.
+  const counts = scan.summary;
 
   return (
     <Dialog titleId={TITLE_ID} describedById={DESC_ID} pending={renaming} onCancel={onClose}>
@@ -110,7 +78,7 @@ export function DryRunModal({
 
       {scan.error === null && counts !== null && (
         <>
-          {counts.scanned === 0 ? (
+          {counts.totalFiles === 0 ? (
             <p id={DESC_ID} className="py-8 text-center text-sm text-secondary">
               No items match your current settings. Nothing to rename.
             </p>
@@ -118,16 +86,14 @@ export function DryRunModal({
             <>
               <div id={DESC_ID} className="mb-4 flex flex-wrap gap-2">
                 {SEGMENTS.map((seg) => {
-                  const n = bucketTotal(counts, seg.key);
-                  const active = filter === seg.key;
-                  if (n === 0 && seg.key !== "all") return null;
+                  const n = rowsUnder(counts, seg.filter);
+                  const active = filter === seg.filter;
+                  if (n === 0 && seg.filter !== null) return null;
                   return (
                     <button
-                      key={seg.key}
+                      key={seg.label}
                       type="button"
-                      onClick={() => {
-                        setFilter(seg.key);
-                      }}
+                      onClick={() => setFilter(seg.filter)}
                       aria-pressed={active}
                       className={`rounded-lg border px-3 py-1 text-xs font-medium ${
                         active
@@ -141,25 +107,20 @@ export function DryRunModal({
                 })}
               </div>
 
-              {/* Path search, answered by the server as each page is fetched. */}
               <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
                 <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                 <input
                   type="text"
                   value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                  }}
-                  placeholder={filterPlaceholder(bucketTotal(counts, filter))}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={filterPlaceholder(rowsUnder(counts, filter))}
                   aria-label="Filter the dry-run rows"
                   className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
                 />
                 {search ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearch("");
-                    }}
+                    onClick={() => setSearch("")}
                     className="shrink-0 text-xs text-muted hover:text-foreground"
                   >
                     Clear
@@ -168,11 +129,11 @@ export function DryRunModal({
               </div>
 
               <DryRunRows
-                optionsBlob={scanOptionsBlob}
+                options={scanOptions}
                 enabled={scan.summary !== null}
                 query={query}
                 filter={filter}
-                bucketTotal={bucketTotal(counts, filter)}
+                bucketTotal={rowsUnder(counts, filter)}
               />
             </>
           )}
@@ -191,10 +152,8 @@ export function DryRunModal({
         </div>
       ) : null}
 
-      {/* The rename reads the saved settings, while this scan previewed whatever was on screen when
-          it opened. Starting a rename from rows that describe different settings runs an operation
-          nobody previewed - a kind excluded in these rows is renamed anyway. The panel-level button
-          refuses on the same terms. */}
+      {/* The rename uses the saved settings. Started from rows that show other settings, it would
+          rename files that nobody previewed. */}
       {dirty || scanIsStale ? (
         <p className="mt-6 text-sm text-amber-400">
           {dirty
@@ -217,6 +176,10 @@ export function DryRunModal({
       </div>
     </Dialog>
   );
+}
+
+function rowsUnder(counts: ScanSummaryView, filter: DryRunFilter): number {
+  return filter === null ? counts.totalFiles : counts[filter];
 }
 
 function filterPlaceholder(rows: number): string {

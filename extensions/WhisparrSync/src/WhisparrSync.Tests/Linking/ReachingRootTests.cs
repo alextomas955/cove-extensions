@@ -5,9 +5,8 @@ namespace WhisparrSync.Tests.Linking;
 
 public sealed class ReachingRootTests
 {
-    // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts
-    // each under its own leading segment, so a folder is registered on the root sharing that segment
-    // rather than on whichever root the instance happened to list first.
+    // A hard link cannot cross a filesystem. A Whisparr that reaches two of the library's volumes
+    // has each under its own first folder, so the root that shares that folder is the one to use.
     [Fact]
     public void AFolderIsRegisteredOnTheRootThatReachesItsOwnVolume()
     {
@@ -22,8 +21,7 @@ public sealed class ReachingRootTests
             ReachingRoot.From("/disk1/library/Studio", roots));
     }
 
-    // A folder on a volume no declared root sits on answers none, so nothing is registered where a
-    // link would copy the file instead.
+    // Nothing is registered where a link would copy the file instead.
     [Fact]
     public void AFolderNoRootReachesAnswersNone()
     {

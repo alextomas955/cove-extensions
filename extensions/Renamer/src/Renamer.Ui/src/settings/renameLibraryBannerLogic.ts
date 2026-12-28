@@ -1,7 +1,5 @@
-/** The banner a whole-library rename leaves behind. */
-
 import type { LibraryRenameSummaryView } from "../wire";
-import { KIND_LABELS, type RenamableKind } from "./options";
+import { KIND_LABELS } from "./options";
 
 export interface RenameLibraryBanner {
   kind: "success" | "error";
@@ -13,9 +11,8 @@ function files(n: number): string {
 }
 
 /**
- * The banner for a run that completed, worded from the job's own counts, or null when they could not
- * be read. A kind that ran out of destination space stopped early, so that run reads as an error
- * even though the job completed.
+ * Null means that the counts could not be read. A kind that ran out of disk space stopped early, so
+ * that run reads as an error although the job completed.
  */
 export function buildRenameLibraryResult(
   summary: LibraryRenameSummaryView | null,
@@ -35,9 +32,7 @@ export function buildRenameLibraryResult(
   const counts = [`${files(renamed)} renamed`, ...extras].join(", ") + ".";
 
   if (stoppedForSpace.length > 0) {
-    const kinds = stoppedForSpace
-      .map((k) => (k in KIND_LABELS ? KIND_LABELS[k as RenamableKind] : k))
-      .join(", ");
+    const kinds = stoppedForSpace.map((k) => KIND_LABELS[k]).join(", ");
     return {
       kind: "error",
       text: `Rename stopped early: not enough free space for ${kinds}. ${counts} Files renamed before the stop stay renamed.`,
@@ -52,11 +47,8 @@ export function buildRenameLibraryResult(
 }
 
 /**
- * The banner for a rename that failed.
- *
- * `mayHaveRun` is false only where the failure is itself the statement that no rename began, which
- * is a refusal the server answered. Anywhere else the job may have renamed some chunks before it
- * failed or was cancelled, and the banner never says nothing changed.
+ * `mayHaveRun` is false only for a refusal. A job that failed or was cancelled may have renamed
+ * files.
  */
 export function buildRenameLibraryError(detail: string, mayHaveRun: boolean): string {
   return mayHaveRun
@@ -64,13 +56,7 @@ export function buildRenameLibraryError(detail: string, mayHaveRun: boolean): st
     : `Couldn't rename: ${detail}. Nothing was changed; you can try again.`;
 }
 
-/**
- * The banner for a run the UI stopped watching before the job reached a verdict.
- *
- * Deliberately without "Nothing was changed": the job may have renamed thousands of files before it
- * went quiet, and nothing here can tell. Stating that the library is untouched would be a confident
- * falsehood about a destructive operation.
- */
+/** Never says that nothing changed: the job may have renamed files before it went quiet. */
 export function buildRenameLibraryUnconfirmed(detail: string): string {
   return `Couldn't confirm the rename: ${detail}.`;
 }

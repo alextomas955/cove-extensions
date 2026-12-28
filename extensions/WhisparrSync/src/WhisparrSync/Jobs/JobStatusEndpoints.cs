@@ -1,6 +1,5 @@
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,34 +7,44 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Syncing;
 
 namespace WhisparrSync.Jobs;
 
 internal static class JobStatusEndpoints
 {
-    // Every run this extension enqueues, whichever route started it.
     internal static void Map(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/job-status/{jobId}",
-            (string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
-                => BulkJobStatusOf(jobId, principal, jobs, extension))
+        => endpoints.MapGet("/job-status/{jobId}", BulkJobStatusOf)
             .WithName("WhisparrSyncGetJobStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-    // This route exists because Cove gates its own job route on unrestricted read, so a scoped
-    // account is refused there even for a run it started itself.
-    private static Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
+    // Cove's own job route is in no wire document here, so the UI would have no generated type for
+    // it, and it also answers for jobs this extension did not start.
+    private static Results<Ok<BulkJobStatus>, NotFound> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
-        if (!RoutePermissions.MayConfigure(principal))
+        // Not found and not forbidden, because forbidden would confirm that the id names a real
+        // job.
+        return ReadableJob(jobId, principal, jobs, extension) is { } job
+            ? TypedResults.Ok(BulkJobStatus.From(job))
+            : TypedResults.NotFound();
+    }
+
+    // A run is readable by the user who started it. The library sync is readable by every caller of
+    // this route: a press while one runs is answered with its id, whoever started it.
+    private static JobInfo? ReadableJob(
+        string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
+    {
+        if (jobs.GetJob(jobId) is not { } job
+            || !job.Type.StartsWith(extension.JobTypePrefix, StringComparison.Ordinal))
         {
-            return new ForbiddenProblem();
+            return null;
         }
 
-        // A job outside this extension's prefix is answered not found, not forbidden: forbidden
-        // would confirm the id names a real job, which is what the host's gate withholds.
-        var job = jobs.GetJob(jobId);
-        return job is null || !job.Type.StartsWith(extension.JobTypePrefix, StringComparison.Ordinal)
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(BulkJobStatus.From(job));
+        // Cove names no owner where authentication is off. There is one user then.
+        return JobOwner.FromPrincipal(principal.Current) is not { } owner
+            || job.Type == extension.JobTypePrefix + SyncLibraryJob.JobId
+                ? job
+                : jobs.GetJobFor(owner, jobId, includeAll: false);
     }
 }

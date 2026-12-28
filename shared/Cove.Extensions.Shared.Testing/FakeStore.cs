@@ -1,44 +1,46 @@
+using System.Collections.Concurrent;
 using Cove.Plugins;
 
 namespace Cove.Extensions.Shared.Testing;
 
 /// <summary>
-/// In-memory <see cref="IExtensionStore"/> fake (Dictionary-backed, async) so an options/store layer
-/// can be unit-tested without a running Cove host.
+/// An in-memory store. Each hook runs before its operation, and one that throws keeps it from happening.
 /// </summary>
-/// <remarks>
-/// Not thread-safe. A concurrency proof must use <see cref="ConcurrentFakeStore"/> instead.
-/// </remarks>
 public sealed class FakeStore : IExtensionStore
 {
-    private readonly Dictionary<string, string> _d = [];
+    private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
+    private int _setCallCount;
 
-    /// <summary>Number of <see cref="SetAsync"/> calls - lets a test prove a read-only path wrote nothing.</summary>
-    public int SetCallCount { get; private set; }
+    public Func<string, Task> Reading { get; set; } = _ => Task.CompletedTask;
 
-    /// <summary>Every key passed to <see cref="GetAsync"/>, in order, so a test can prove a key was
-    /// never read.</summary>
-    public List<string> GetKeys { get; } = [];
+    public Func<string, Task> Writing { get; set; } = _ => Task.CompletedTask;
 
-    public Task<string?> GetAsync(string key, CancellationToken ct = default)
+    public Func<string, Task> Deleting { get; set; } = _ => Task.CompletedTask;
+
+    public int SetCallCount => Volatile.Read(ref _setCallCount);
+
+    public ConcurrentQueue<string> GetKeys { get; } = [];
+
+    public async Task<string?> GetAsync(string key, CancellationToken ct = default)
     {
-        GetKeys.Add(key);
-        return Task.FromResult(_d.GetValueOrDefault(key));
+        GetKeys.Enqueue(key);
+        await Reading(key);
+        return _values.GetValueOrDefault(key);
     }
 
-    public Task SetAsync(string key, string value, CancellationToken ct = default)
+    public async Task SetAsync(string key, string value, CancellationToken ct = default)
     {
-        SetCallCount++;
-        _d[key] = value;
-        return Task.CompletedTask;
+        await Writing(key);
+        Interlocked.Increment(ref _setCallCount);
+        _values[key] = value;
     }
 
-    public Task DeleteAsync(string key, CancellationToken ct = default)
+    public async Task DeleteAsync(string key, CancellationToken ct = default)
     {
-        _d.Remove(key);
-        return Task.CompletedTask;
+        await Deleting(key);
+        _values.TryRemove(key, out _);
     }
 
     public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-        => Task.FromResult(new Dictionary<string, string>(_d));
+        => Task.FromResult(new Dictionary<string, string>(_values, StringComparer.Ordinal));
 }

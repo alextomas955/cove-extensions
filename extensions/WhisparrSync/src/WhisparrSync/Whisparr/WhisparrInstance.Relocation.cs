@@ -3,37 +3,24 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// Moving where the instance records an entity, leaving the entity files where they are.
 internal sealed partial class WhisparrInstance
 {
     /// <summary>
-    /// Moves the scene <paramref name="entityId"/> names to <paramref name="entityFolderPath"/>
-    /// under <paramref name="rootFolderPath"/>, leaving its files where they are.
+    /// Moves the scene <paramref name="entityId"/> names to <paramref name="entityFolderPath"/>, or
+    /// to its own folder name under <paramref name="rootFolderPath"/> where that is null. Its files
+    /// stay where they are.
     /// </summary>
     /// <remarks>
-    /// A null <paramref name="entityFolderPath"/> keeps the entity's own folder name and moves it
-    /// under the new root.
+    /// Never add a transfer parameter to the request: with one, Whisparr moves the files.
     /// <para>
-    /// No file is moved or copied: only where the instance records the entity changes. The request
-    /// carries no transfer parameter at all, so adding that parameter is the edit that could move
-    /// terabytes.
-    /// </para>
-    /// <para>
-    /// The instance rewrites its own file record to the new folder without reading it, so it reports
-    /// a file at a path that is absent until the folder is read again. This member issues that
-    /// re-read as part of the same call, which is why the caller has to have built the new folder and
-    /// its links before it calls.
+    /// Build the new folder and its links before the call. Whisparr rewrites its file record to the
+    /// new folder without reading it, and this call then makes it read the folder.
     /// </para>
     /// </remarks>
-    // One read, one update, then the re-read of the new folder. The update's body is the resource
-    // the read answered and names no transfer parameter, which is what leaves the files where they
-    // are. For an entry that holds a file the re-read is not optional: the update rewrites the
-    // scene's file record to the old file name under the new folder, which is a path nothing holds,
-    // and only the re-read replaces it with what is there.
+    // The re-read is not optional for an entry that holds a file: the update rewrites its record to
+    // the old file name under the new folder, where nothing is, and only the re-read corrects it.
     //
-    // Composed here rather than by the generated client: the replacement is the answer itself with two
-    // members changed, and the generated resource's fixed member set would drop everything it does not
-    // declare.
+    // Hand-composed, because the generated resource would drop every member it does not declare.
     public async Task<WhisparrAnswer<RegisteredScene>> MoveSceneFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
     {
@@ -53,8 +40,7 @@ internal sealed partial class WhisparrInstance
         if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } scene
             || MovedSceneFolder.SceneAt(scene, rootFolderPath, entityFolderPath) is not { } body)
         {
-            // Handed back as it is, this answer would report a move that happened while the scene is
-            // still registered where none of its files sit.
+            // Handed back as it is, this answer would report a move that did not happen.
             return new WhisparrAnswer<RegisteredScene>(WhisparrOutcome.Refused, held.StatusCode, null);
         }
 
@@ -62,9 +48,9 @@ internal sealed partial class WhisparrInstance
         var moved = (await ActAsync(HttpMethod.Put, path, body, Entities, ct).ConfigureAwait(false))
             .Read(RegisteredScene.In);
 
-        // An entry with no file has no record for the update to rewrite. A re-read would import the
-        // second name already in the new folder, and the attach that follows every move would
-        // import it again, leaving two file records for one file.
+        // An entry with no file has no record to correct. A re-read would import the link already
+        // in the new folder, and the import that follows every move would then add it again,
+        // leaving two records for one file.
         if (!moved.Taken || WhisparrPayloadReader.Flag(scene, "hasFile") is false)
         {
             return moved;

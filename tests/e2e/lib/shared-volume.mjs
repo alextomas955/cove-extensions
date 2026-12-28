@@ -1,6 +1,5 @@
-// A Docker volume two or more containers in one test mount, so a file one of them writes is the same
-// file another reads. Whisparr imports a completed download by hardlink, which cannot cross a device,
-// so a copy in each container would not do.
+// A Docker volume that several containers of one test mount. Whisparr imports a finished download
+// by hardlink, which cannot cross a device, so a copy in each container would not do.
 import {
   getContainerRuntimeClient,
   getReaper,
@@ -8,11 +7,7 @@ import {
 } from "testcontainers";
 import { randomUUID } from "node:crypto";
 
-/**
- * Creates a volume for this harness alone and returns its name with a `remove()` beside it.
- *
- * @returns {Promise<{ name: string, remove: () => Promise<void> }>}
- */
+/** @returns {Promise<{ name: string, remove: () => Promise<void> }>} */
 export async function createSharedVolume() {
   const client = await getContainerRuntimeClient();
   const { sessionId } = await getReaper(client);

@@ -5,14 +5,12 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-// The entity's missing set before any narrowing or paging. Remaining is null under a refusal that
-// left no set at all, which is distinct from an empty one: an empty set is the instance listing a
-// catalogue this reader is missing none of. A set answered beside a refusal is one the refusal
-// says something about rather than one it withheld.
+// The entity's missing set before any narrowing or paging. Remaining is null where a refusal left
+// no set, which is not the same as an empty one. A set answered beside a refusal is one the refusal
+// says something about.
 //
-// Listed is how many scenes the instance lists, and Excluded how many its exclusion list took out
-// of the ones the library does not hold. Provider and ProviderEntityId are what the set was read
-// with, and are set wherever Remaining is.
+// Listed is how many scenes Whisparr lists, and Excluded how many its exclusion list took out of
+// the ones the library does not hold.
 internal sealed record MissingSet(
     List<WhisparrCatalogueScene>? Remaining,
     MissingRefusalKind Refusal,
@@ -21,21 +19,20 @@ internal sealed record MissingSet(
     ResolvedProvider? Provider = null,
     string? ProviderEntityId = null);
 
-/// <summary>Reads which scenes of one studio or performer the library is missing.</summary>
-// The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it is
-// paged, so a page inside the range is full and nothing is fetched to fill one.
+// The owned and the excluded scenes are subtracted over the whole catalogue before it is paged, so
+// every page but the last is full.
 internal sealed class MissingSetReader(
     MissingIdentityResolver identities,
     ProviderCatalogueSource catalogues,
     OwnedScenePort owned,
     InstanceCatalogueCache cache)
 {
-    // One query's worth of identifiers. The whole catalogue is asked about, so it travels in
-    // batches rather than as one parameter list whose length is the entity's catalogue.
+    // The whole catalogue is asked about, so its identifiers travel in batches and not as one
+    // parameter list.
     private const int OwnedQueryBatch = 500;
 
-    // The page, the count and the monitor-all set pass the same gates before the set is derived, so
-    // a gate cannot apply to one of them and not the others.
+    // The page, the count and the monitor-all set all come through here, so a gate applies to all
+    // of them.
     internal async Task<MissingSet> ReadAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
@@ -59,8 +56,6 @@ internal sealed class MissingSetReader(
         return remaining with { Provider = provider, ProviderEntityId = providerEntityId };
     }
 
-    // What the instance lists, less what the library already holds, less what the reader excluded on
-    // the instance. Both subtractions are applied over the whole catalogue rather than one page.
     private async Task<MissingSet> RemainingAsync(
         WhisparrEntityKind kind,
         string providerEntityId,
@@ -79,16 +74,14 @@ internal sealed class MissingSetReader(
         var missing = await MissingAmongAsync(provider.IdentityEndpoint, scenes, ct)
             .ConfigureAwait(false);
 
-        // The instance narrows its exclusion list by one identifier at most, so a page reads the
-        // whole list, reduced to this set's own identifiers as it arrives. Nothing missing is nothing
-        // to subtract, and asks nothing.
+        // Whisparr narrows its exclusion list by one identifier at most, so the whole list is read
+        // and reduced to this set's identifiers as it arrives.
         var excluded = await context.Instance
             .ReduceExclusionsAsync([.. missing.Select(scene => scene.ProviderSceneId)], ct)
             .ConfigureAwait(false);
 
-        // An exclusion list that did not arrive whole answers the set without the subtraction, under
-        // the refusal naming what could not be read. The scenes this reader excluded are back in it,
-        // so the surface says so rather than presenting the list as the missing set.
+        // The set is answered without the subtraction, under the refusal that says so. The scenes
+        // the user excluded are back in it, and the page states that.
         if (excluded.Value is not { } named)
         {
             return new MissingSet(
@@ -102,13 +95,8 @@ internal sealed class MissingSetReader(
             kept, MissingRefusalKind.None, scenes.Count, missing.Count - kept.Count);
     }
 
-    // Asked in batches, and each batch's answer is applied before the next is asked, so nothing
-    // crossing a batch boundary is retained. What the derivation holds at once is one batch's
-    // identifiers plus the scenes that remain.
-    //
-    // The entity's whole catalogue is still held while a page is composed: the instance's read of
-    // it carries no paging, and the sort, the facet menus and the page slice are all derived from
-    // the whole set.
+    // Each batch's answer is applied before the next is asked. The whole catalogue is still held
+    // while a page is composed, because Whisparr's read of it has no paging.
     private async Task<List<WhisparrCatalogueScene>> MissingAmongAsync(
         string identityEndpoint,
         IReadOnlyList<WhisparrCatalogueScene> scenes,
@@ -129,18 +117,17 @@ internal sealed class MissingSetReader(
         return missing;
     }
 
-    // The number of scenes missing, not the catalogue's size. Null and zero are different answers:
-    // zero is nothing missing, and null claims nothing at all.
+    // The number of scenes missing, not the catalogue's size. Zero is nothing missing, and null
+    // claims nothing.
     internal async Task<MissingCountView> CountAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
-        // Derived the way the page under the tab derives it, so the figure cannot count a scene the
-        // page does not show. A figure the reader cannot reconcile with the list is worse than none.
+        // Derived as the page derives it, so the figure cannot count a scene the page does not
+        // show.
         var derived = await ReadAsync(request, context, ct)
             .ConfigureAwait(false);
 
-        // A number beside the tab reads as the whole answer, which a list the tab itself states is
-        // incomplete cannot support.
+        // A number beside the tab reads as the whole answer, so an incomplete list shows none.
         return derived is { Remaining: not null, ProviderEntityId: { } providerEntityId }
             && await ListIsIncompleteAsync(
                     context,
@@ -152,9 +139,8 @@ internal sealed class MissingSetReader(
                 : new MissingCountView(derived.Remaining?.Count);
     }
 
-    // The instance is not reading the entity's scenes in, and the source counts more than it lists or
-    // answered no count. The source is asked last, because its requests are paced and most entities
-    // are settled by the instance's own answer.
+    // True where Whisparr is not reading the entity's scenes in and the source counts more than it
+    // lists, or answered no count. The source is asked last, because its requests are paced.
     private async Task<bool> ListIsIncompleteAsync(
         MissingPageContext context, ProviderCatalogueRequest entity, int listed, CancellationToken ct)
     {
@@ -172,9 +158,9 @@ internal sealed class MissingSetReader(
         return counted is null || counted > listed;
     }
 
-    // Every scene the grid draws for the request's narrowing, in the grid's order, derived once
-    // rather than page by page. Null where the set could not be derived whole, which includes an
-    // exclusion list that did not arrive: the set would then carry the scenes the reader excluded.
+    // Every scene the grid draws for the request's narrowing, in the grid's order. Null where the
+    // set could not be derived whole. An exclusion list that did not arrive counts as that, because
+    // the set would then hold scenes the user excluded.
     internal async Task<IReadOnlyList<string>?> NarrowedSceneIdsAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {

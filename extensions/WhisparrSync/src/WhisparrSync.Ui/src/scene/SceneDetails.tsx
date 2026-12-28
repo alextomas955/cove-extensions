@@ -1,4 +1,3 @@
-/** What Whisparr says of a scene's download and of its file. */
 import { ProgressBar } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, SceneDownload } from "../wire";
@@ -7,15 +6,12 @@ import { DOWNLOAD_STAGE } from "../common/ui/copy";
 import { SCENE_FACT_PROFILE, SCENE_FACT_QUALITY, SCENE_FACT_UPGRADES } from "./sceneCopy";
 import { downloadNotice } from "./sceneControlLogic";
 
-export function Download({
-  download,
-  coveLinks,
-}: Readonly<{ download: SceneDownload; coveLinks: boolean }>) {
+export function Download({ download }: Readonly<{ download: SceneDownload }>) {
   const blocked = downloadNotice(download);
   return blocked === null ? (
     <DownloadProgress download={download} />
   ) : (
-    <Notice tone="problem" text={blocked} coveLinks={coveLinks} />
+    <Notice tone="problem" text={blocked} />
   );
 }
 
@@ -48,8 +44,7 @@ export function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
       {facts.map((fact) => (
         <div key={fact.label} className="flex items-center gap-3 text-sm">
           <dt className="text-secondary">{fact.label}</dt>
-          {/* An instance-supplied name has no length bound, so it truncates and carries the whole
-              of itself in the title. */}
+          {/* A name from Whisparr has no length bound. */}
           <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={fact.named}>
             {fact.named}
           </dd>

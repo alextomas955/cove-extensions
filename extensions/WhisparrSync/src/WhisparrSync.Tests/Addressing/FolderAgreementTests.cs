@@ -3,8 +3,6 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// Pure arithmetic over supplied readings. Whether a candidate really holds the file is a separate
-// reading taken through the instance and folded back in here.
 public sealed class FolderAgreementTests
 {
     private const string CoveRoot = "D:/Media";
@@ -15,9 +13,9 @@ public sealed class FolderAgreementTests
 
     private static readonly string[] TwoInstanceRoots = ["/data", "/media"];
 
-    // The library's own spelling covers the deployment where both systems reach one filesystem at
-    // one path, and the one where the instance's root sits below the Cove root. Neither produces a
-    // rebuilt candidate that names the file.
+    // The library's own spelling covers the case where both systems reach one filesystem at one
+    // path, and the one where Whisparr's root is below the Cove root. A rebuilt path names the file
+    // in neither.
     [Fact]
     public void ASampleFileProducesOneCandidatePerDeclaredRootAndTheLibrarysOwnSpelling()
     {
@@ -29,9 +27,8 @@ public sealed class FolderAgreementTests
             reading.Candidates);
     }
 
-    // One filesystem both systems reach at one path, with the instance's catalogue rooted inside
-    // the library. Rebuilding the tail under the instance's own root repeats the segments that root
-    // already carries, so the only candidate naming the file is the library's own spelling.
+    // Whisparr's root is inside the library, so a path rebuilt under that root repeats the segments
+    // the root already carries. Only the library's own spelling names the file.
     [Fact]
     public void AnInstanceRootedInsideTheLibraryAgreesOnTheLibrarysOwnSpelling()
     {
@@ -57,8 +54,8 @@ public sealed class FolderAgreementTests
             FolderAgreement.Address("/shared/media/Blue Harbor", oneRoot, agreement.InstanceRoot!));
     }
 
-    // The root is taken off the verified candidate rather than by searching the declared roots for
-    // one that is a prefix, so instance roots that nest need no tie-break.
+    // The root is taken off the verified candidate. A search for a declared root that is a prefix
+    // would need a tie-break where roots nest.
     [Fact]
     public void AVerifiedCandidateOfTheRightSizeAgreesOnItsOwnRoot()
     {
@@ -80,8 +77,8 @@ public sealed class FolderAgreementTests
         => Assert.Equal(
             "/data/Blue Harbor", FolderAgreement.Address("D:\\Media\\Blue Harbor", CoveRoot, "/data"));
 
-    // The library root itself holds files in plenty of libraries, and it addresses to the instance
-    // root: the tail below it is empty rather than absent.
+    // Many libraries hold files in the library root itself, where the path below it is empty and
+    // not absent.
     [Theory]
     [InlineData(@"D:\Media")]
     [InlineData("D:/Media")]

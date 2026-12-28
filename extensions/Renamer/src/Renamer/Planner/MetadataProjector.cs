@@ -4,19 +4,9 @@ using Renamer.Options;
 
 namespace Renamer.Planner;
 
-// The seam between Cove's entity model, already mapped to Renamer-owned DTOs by IRenamerDataPort, and
-// the pure template engine. For one file of an entity it builds the token inputs the engine consumes.
-// Each file projects independently, because an item can have many files.
-//
-// Pure: no System.IO, no DB. A media token is emitted only when the file kind actually carries it, and
-// an absent token is omitted from the dictionary rather than emitted as "", so the engine's {} groups
-// collapse cleanly. $resolution is not derived here; the engine derives it from $width and $height
-// together, so a kind carrying only one of them, or neither, never gets it.
+// A token with no value is left out and never added as "", so that a {} group around it collapses.
 public static class MetadataProjector
 {
-    // Projects one file into the engine's token inputs: the case-insensitive single-value token map, and
-    // the performer and tag names that keep $performers rendering and the title-performer drop
-    // name-based. The engine takes the entity's performer records and tag ids alongside these.
     public static (IReadOnlyDictionary<string, string> tokens,
                    IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues)
         Project(RenamerEntity entity, RenamerFile file, RenamerOptions options)
@@ -28,13 +18,12 @@ public static class MetadataProjector
         Put(tokens, Tokens.StudioCode, entity.Code);
         Put(tokens, Tokens.Studio, entity.StudioName);
 
-        // ParentStudios is nearest-first, so $parent_studio is the studio's nearest parent name.
+        // ParentStudios runs from the nearest parent up.
         if (entity.ParentStudios is { Count: > 0 } parents)
         {
             Put(tokens, Tokens.ParentStudio, parents[0].Name);
         }
 
-        // Video-only; null for other kinds.
         Put(tokens, Tokens.Director, entity.Director);
 
         if (entity.Date is DateOnly date)
@@ -63,9 +52,7 @@ public static class MetadataProjector
             Put(tokens, Tokens.AudioCodec, ac);
         }
 
-        // Cove stores a broadcast frame rate as the raw rational it was measured from, whose default
-        // formatting prints every digit of it. Two decimals is the spelling Cove's own UI shows, and
-        // the trailing zeros drop so a whole-number rate stays whole.
+        // Two decimals, as Cove's own UI shows it.
         if (file.FrameRate is double fr)
         {
             Put(tokens, Tokens.FrameRate, fr.ToString("0.##", CultureInfo.InvariantCulture));
@@ -76,7 +63,7 @@ public static class MetadataProjector
             Put(tokens, Tokens.Duration, FormatDuration(dur, options.DurationFormat));
         }
 
-        // Cove stores overall bitrate in bits per second; $bitrate renders kbps.
+        // Cove stores bits per second and the token is in kbps.
         if (file.BitRate is long bps && bps > 0)
         {
             Put(tokens, Tokens.Bitrate, (bps / 1000).ToString(CultureInfo.InvariantCulture));
@@ -93,24 +80,16 @@ public static class MetadataProjector
         return (tokens, multi);
     }
 
-    // The title an item with none falls back to: its first file's basename without the extension, or
-    // null when the item has a title, the FilenameAsTitle fallback is off, or it has no files.
-    //
-    // A title derived on every run would come from the name the previous run wrote, so any template
-    // rendering more than $title would wrap its decorations again each pass. The executor therefore
-    // records this value on the entity in the same save as the rename, after which the item has a
-    // title. It is taken from the first file, because a title belongs to the item.
+    // The title of an item that has none, from its first file's name. The executor saves it with the rename:
+    // derived again on the next run, it would come from the renamed file and every decoration in the template
+    // would be added twice.
     internal static string? DerivedTitle(RenamerEntity entity, RenamerOptions options)
         => string.IsNullOrEmpty(entity.Title) && options.FilenameAsTitle && entity.Files.Count > 0
             ? PathOps.StemOf(entity.Files[0].Basename)
             : null;
 
-    // Renders a stored duration in seconds through the user-configured format. Both inputs are untrusted
-    // and this runs once per file of every item in a plan, so a throw would abort a whole plan over one
-    // bad setting: a malformed format string throws FormatException, and a non-finite or out-of-range
-    // stored duration throws out of TimeSpan.FromSeconds. Either way the token degrades to the raw
-    // invariant seconds, the one rendering that cannot itself fail for any double. The format is not
-    // pre-validated, because only formatting it can decide whether .NET accepts it.
+    // The user's format string or an out-of-range duration can make .NET throw, and one bad setting must not
+    // stop a whole plan. The token then shows plain seconds.
     private static string FormatDuration(double seconds, string format)
     {
         try
@@ -131,11 +110,8 @@ public static class MetadataProjector
         }
     }
 
-    // The file's actual on-disk extension, falling back to the metadata Format only when the basename
-    // has none. Cove's Format field is the container name, which is often not the file extension: an
-    // .mkv file reports Format "matroska", and using it as the extension produces a non-standard
-    // extension that breaks player and OS association and Cove's own kind detection. A rename changes
-    // the name, not the container type.
+    // The extension on disk and not Cove's Format, which is the container name: an .mkv file has the format
+    // "matroska".
     private static string ResolveExt(RenamerFile file)
     {
         var dot = file.Basename.LastIndexOf('.');

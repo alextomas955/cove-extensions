@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Planner;
 
@@ -6,8 +7,6 @@ namespace Renamer.Tests.Planner;
 
 public sealed class DestinationResolverTests
 {
-    // Tag ids are written out rather than derived from the names, because routing keys on the id and a
-    // name-derived id would let a name comparison pass for an id comparison.
     private const int Anime = 7;
     private const int First = 1;
     private const int Second = 2;
@@ -51,8 +50,7 @@ public sealed class DestinationResolverTests
     private static Regex Pattern(string pattern)
         => new(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
 
-    // A pattern that compiles, so the build-time guard admits it, and backtracks past its timeout on
-    // Evil.
+    // Compiles, and runs past its timeout on Evil.
     private static Regex Redos() => new("^(a+)+$", RegexOptions.None, TimeSpan.FromMilliseconds(50));
 
     private static readonly string Evil = new string('a', 40) + "!";
@@ -112,9 +110,7 @@ public sealed class DestinationResolverTests
         Assert.Equal("Tag:first", r.MatchedRule);
     }
 
-    // The entity's own studio is 42 and its ancestors are 7 then 3, nearest first. Each row gives a
-    // rule to two of those three ids, so the winner names the precedence: a direct match outranks an
-    // ancestor, and among ancestors the nearest one wins.
+    // The entity's studio is 42, and its ancestors are 7 and then 3. Each row has rules for two of them.
     [Theory]
     [InlineData(42, 7, "S:42", "Studio:42(direct)")]
     [InlineData(7, 3, "S:7", "Studio:7(ancestor)")]
@@ -142,8 +138,6 @@ public sealed class DestinationResolverTests
 
         Assert.Equal(RouteCategory.Tag, r.Category);
         Assert.Equal("T:anime", r.Destination?.Root);
-        // The rule is keyed on the id while the label reads the name the tag carries now, so a
-        // name-keyed lookup would have missed the rule entirely.
         Assert.Equal("Tag:ANIME renamed", r.MatchedRule);
     }
 
@@ -158,7 +152,7 @@ public sealed class DestinationResolverTests
         Assert.Null(r.Destination);
     }
 
-    // Windows and macOS treat two spellings that differ only in case as one folder, and Linux does not.
+    // Windows and macOS ignore case in a folder name, and Linux does not.
     [Fact]
     public void AnExactSourcePathRule_MatchesACaseVariant_OnlyWhereTheFilesystemIgnoresCase()
     {
@@ -169,7 +163,7 @@ public sealed class DestinationResolverTests
                 new PathDestinationRule { Pattern = "Media/Raw", Dest = new Destination { Root = "P:exact" } },
             ],
         };
-        var lk = RouteLookups.From(options, (_, _) => { });
+        var lk = RouteLookups.From(options, NullLogger.Instance);
 
         var r = DestinationResolver.Resolve(Entity(parentFolderPath: "media/raw"), options, lk);
 
@@ -182,6 +176,57 @@ public sealed class DestinationResolverTests
         {
             Assert.Equal(RouteCategory.Unmatched, r.Category);
         }
+    }
+
+    // Both lists hold plain ids, so a mix-up of the two would compile.
+    [Fact]
+    public void ExcludedTagsAndStudios_AreEachMatchedAgainstTheirOwnKind()
+    {
+        var taggedSeven = Entity(tags: [(Anime, "Anime")]);
+        var studioSeven = Entity(studioId: Anime);
+
+        static RouteCategory Resolve(RenamerEntity entity, RenamerOptions options)
+            => DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance)).Category;
+
+        var byTag = new RenamerOptions { ExcludeTagIds = [Anime] };
+        Assert.Equal(RouteCategory.Excluded, Resolve(taggedSeven, byTag));
+        Assert.Equal(RouteCategory.Unmatched, Resolve(studioSeven, byTag));
+
+        var byStudio = new RenamerOptions { ExcludeStudioIds = [Anime] };
+        Assert.Equal(RouteCategory.Excluded, Resolve(studioSeven, byStudio));
+        Assert.Equal(RouteCategory.Unmatched, Resolve(taggedSeven, byStudio));
+    }
+
+    // Settings saved before the switches existed read back as null.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ARuleSet_RoutesUnlessItsSwitchIsOff(bool? on, bool routes)
+    {
+        var dest = new Destination { Root = "R:rule" };
+        var entity = Entity(studioId: First, tags: [(Anime, "Anime")]);
+        RenamerOptions[] sets =
+        [
+            new() { RouteByStudio = on, StudioDestinations = { [First] = dest } },
+            new() { RouteByTag = on, TagDestinations = { [Anime] = dest } },
+            new()
+            {
+                RouteByPath = on,
+                PathDestinations = [new PathDestinationRule { Pattern = "media/in", Dest = dest }],
+            },
+            new()
+            {
+                RouteByPath = on,
+                PathDestinations = [new PathDestinationRule { Pattern = "^media/", IsRegex = true, Dest = dest }],
+            },
+        ];
+
+        Assert.All(sets, options =>
+        {
+            var r = DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance));
+            Assert.Equal(routes ? dest : null, r.Destination);
+        });
     }
 
     [Fact]
@@ -265,8 +310,6 @@ public sealed class DestinationResolverTests
             "Exclude:Tag:anime"
         },
         {
-            // The reason reads the entity's tag name, so it follows a rename instead of showing the
-            // bare id.
             Entity(tags: [(11, "Japanese Animation")]),
             Lookups(excludeTags: new HashSet<int> { 11 }),
             "Exclude:Tag:Japanese Animation"
@@ -287,7 +330,6 @@ public sealed class DestinationResolverTests
             "Exclude:Path:exact"
         },
         {
-            // A trailing slash on the stored path normalizes onto the same rule key.
             Entity(parentFolderPath: "media/protected/"),
             Lookups(excludePathsExact: PathSet("media/protected")),
             "Exclude:Path:exact"
@@ -322,7 +364,7 @@ public sealed class DestinationResolverTests
             Lookups(studios: RootsById((42, "S:42")), excludeStudios: new HashSet<int> { 42 })
         },
         {
-            // Unorganized outranks every routing category, and still loses to an exclude.
+            // Unorganized outranks every routing rule and loses to an exclude.
             Entity(organized: false, tags: [(Anime, "anime")]),
             new RenamerOptions { UnorganizedDestination = new Destination { Root = "U:dest" } },
             Lookups(excludeTags: new HashSet<int> { Anime })

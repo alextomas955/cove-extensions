@@ -4,16 +4,11 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
 
-// Nothing is enumerated: each read names only the cards the caller asked about, so a page costs the
-// same whatever the catalogue holds.
 internal sealed class LibraryStatusPort(EntityIdentityPort identities)
 {
-    // Costs one query and one request for the whole page, bounded by the caller's set and never by what
-    // the instance holds; a card the library names no usable identifier for is not asked about. The
-    // instance arrives per call, not per construction: the connection is a stored setting, so an
-    // instance held from construction would predate it. A dropped read is reported apart from the
-    // readings, a card the instance answered and established nothing about looking exactly like one
-    // whose read dropped. Dropped is why, and None where every read answered.
+    // Dropped is why a read gave no usable answer, and None where every read answered. It is
+    // reported apart from the readings, because a card Whisparr established nothing about looks the
+    // same as one whose read dropped.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadEntityCardsAsync(
             WhisparrInstance reading,
@@ -31,8 +26,6 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         var rows = new List<LibraryStatusRow>(coveIds.Count);
         foreach (var coveId in coveIds)
         {
-            // A library naming no single identifier in the connected namespace answers null rather
-            // than a state: no state in the vocabulary means "cannot be asked about".
             rows.Add(new LibraryStatusRow(
                 coveId,
                 named[coveId].Value is { } foreignId ? EntityReading(read.Value, foreignId) : null));
@@ -41,35 +34,33 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         return (rows, read.Value is null ? RefusalOf(read) : LibraryStatusRefusalKind.None);
     }
 
-    // Never excluded on this path: the exclusion list this product reads names scenes only, so an
-    // exclusion here would be a fact no instance answered.
+    // Never excluded, because Whisparr's exclusion list names scenes only.
     private static LibraryCardReading EntityReading(
         IReadOnlyDictionary<string, WhisparrHeldCard>? held, string foreignId)
-        => new(EntityStateProjector.StateOf(false, HeldStateOf(held, foreignId)));
+        => new(HeldStateOf(held, foreignId));
 
-    // An identifier the answer carries no row for is the instance stating it holds none. A read that
-    // dropped establishes nothing, and so does a row carrying no monitored flag.
-    private static MissingSceneState HeldStateOf(
+    // No row in an answer means Whisparr holds no entry. A read that dropped establishes nothing,
+    // and so does a row with no monitored flag.
+    private static WhisparrEntityState HeldStateOf(
         IReadOnlyDictionary<string, WhisparrHeldCard>? held, string id)
     {
         if (held is null)
         {
-            return MissingSceneState.StatusUnknown;
+            return WhisparrEntityState.StatusUnknown;
         }
 
-        return held.TryGetValue(id, out var card) ? card.State : MissingSceneState.NotAdded;
+        return held.TryGetValue(id, out var card) ? card.State : WhisparrEntityState.NotAdded;
     }
 
-    // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
-    // comes first, a scene that is both excluded and unheld reading as excluded.
+    // The exclusions decide first, so a scene that is both excluded and not held reads as excluded.
     public static async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             WhisparrInstance reading,
-            IReadOnlyList<LibraryCardIdentity> identities,
+            IReadOnlyList<(int CoveId, string RemoteId)> identities,
             CancellationToken ct)
     {
-        // An exclusion list that did not arrive whole drops the read: every card would otherwise
-        // carry a stated "not excluded" that no answer supports.
+        // Without the whole exclusion list, every card would say "not excluded" with nothing to
+        // support it.
         var excluded = await reading
             .ReduceExclusionsAsync([.. identities.Select(identity => identity.RemoteId)], ct)
             .ConfigureAwait(false);
@@ -81,13 +72,13 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         var readings = new Dictionary<int, LibraryCardReading>(identities.Count);
         foreach (var identity in identities)
         {
-            var state = excluded.Value is { } listed
-                ? EntityStateProjector.StateOf(
-                    listed.Contains(identity.RemoteId), HeldStateOf(held, identity.RemoteId))
-                : EntityStateProjector.StateOf(false, MissingSceneState.StatusUnknown);
+            var state = excluded.Value switch
+            {
+                null => WhisparrEntityState.StatusUnknown,
+                { } listed when listed.Contains(identity.RemoteId) => WhisparrEntityState.Excluded,
+                _ => HeldStateOf(held, identity.RemoteId),
+            };
 
-            // A scene the answer carries no row for is held by no entry, and by the same answer
-            // carries no file either. A read that dropped establishes no file.
             bool? inLibrary = null;
             if (held is not null)
             {
@@ -99,7 +90,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         return (readings, DroppedOver(excluded, read));
     }
 
-    // An answer to either read shows the instance is running, so a refusal outranks a read that
+    // An answer to either read shows that Whisparr is running, so a refusal outranks a read that
     // reached nothing.
     private static LibraryStatusRefusalKind DroppedOver(WhisparrAnswer excluded, WhisparrAnswer batch)
     {
@@ -112,7 +103,6 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
                 : Of(excluded);
     }
 
-    // Why a read that gave nothing usable gave nothing.
     internal static LibraryStatusRefusalKind RefusalOf(WhisparrAnswer answer)
         => answer switch
         {

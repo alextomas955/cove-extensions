@@ -5,13 +5,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Callback;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
-using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -49,7 +48,7 @@ public sealed class CompositionTests
     [InlineData(typeof(ProviderPacer))]
     [InlineData(typeof(ArrivedScenes))]
     [InlineData(typeof(AddedFilesLinkState))]
-    [InlineData(typeof(RenamerFollowUp))]
+    [InlineData(typeof(DownloadsToLink))]
     public async Task WhatIsHeldBetweenRequestsIsOneObjectForAllOfThem(Type held)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
@@ -70,8 +69,8 @@ public sealed class CompositionTests
         Assert.Equal(1, (await host.GetAsync<SyncPreviewRead>("sync/preview")).View?.AlreadyThere);
     }
 
-    // Read from the shipped registrations alone, because the host puts its own network below them. A
-    // client without this handler sends the key wherever a redirect points.
+    // Read from the shipped registrations alone, because the test host puts its own network below
+    // them. A client without this handler sends the key wherever a redirect points.
     [Theory]
     [InlineData(WhisparrTransport.BoundedClient)]
     [InlineData(WhisparrTransport.StreamingClient)]

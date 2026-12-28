@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   HEALTHY,
   permissionDenial,
@@ -14,14 +14,7 @@ import {
 import type { SetupCheckItem, SetupCheckView, SetupSettingResult } from "../../wire";
 import { Status, RENAMING_ON, check, UNREACHABLE, reading } from "./testSetupStatusCard";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-  onRoute("GET", "whisparr-health", HEALTHY);
-});
-
-afterEach(cleanup);
+beforeEach(() => onRoute("GET", "whisparr-health", HEALTHY));
 
 const BY_HAND = {
   renameFolders:
@@ -65,9 +58,7 @@ test.each(SETTINGS_LEFT)(
       await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
     ).toBeTruthy();
     expect(callsTo("POST", "setup/setting").map((call) => call.body)).toEqual([{ setting }]);
-    await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe(says);
-    });
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(says));
   },
 );
 
@@ -82,11 +73,11 @@ test.each(SETTINGS_LEFT)(
     await user.click(await screen.findByRole("button", { name: button }));
 
     const step = screen.getByRole("listitem", { current: "step" });
-    await waitFor(() => {
+    await waitFor(() =>
       expect(step.textContent).toContain(
         `${BY_HAND[setting]}${button}Whisparr refused the change. Nothing was changed.`,
-      );
-    });
+      ),
+    );
   },
 );
 
@@ -180,9 +171,7 @@ test("a setup reading refused after a change is not asked for a second time", as
   onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
   change.resolve({ outcome: "done" });
 
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: /^Turn it off/ })).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^Turn it off/ })).toBeNull());
   expect(callsTo("GET", "setup")).toHaveLength(2);
 });
 
@@ -212,11 +201,11 @@ test("a Whisparr that stopped sends the card back to connecting, and focus goes 
 
   await user.click(await screen.findByRole("button", { name: "Turn it off" }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(document.activeElement?.textContent).toBe(
       "Cove could not reach Whisparr. Check that Whisparr is running.",
-    );
-  });
+    ),
+  );
   expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
 });
 
@@ -249,7 +238,7 @@ test.each([
   },
 );
 
-// The browser reads the setup again when the person comes back from Whisparr's own page.
+// The browser reads the setup again when the user comes back from Whisparr's own page.
 test("a refused change keeps its steps through a later reading, until the check passes", async () => {
   const user = userEvent.setup();
   const client = createTestQueryClient();
@@ -288,9 +277,7 @@ test("what came of a change goes once the checks run again", async () => {
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
-  await waitFor(() => {
-    expect(screen.queryByText(/Whisparr refused the change/)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(/Whisparr refused the change/)).toBeNull());
   expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
 });
 
@@ -311,10 +298,10 @@ test("an account that cannot change Whisparr gets the steps to do it by hand and
   onRoute("GET", "setup", RENAMING_ON);
   render(withQueryClient(<Status />));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(screen.getByRole("listitem", { current: "step" }).textContent).toContain(
       BY_HAND.renameFolders,
-    );
-  });
+    ),
+  );
   expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
 });

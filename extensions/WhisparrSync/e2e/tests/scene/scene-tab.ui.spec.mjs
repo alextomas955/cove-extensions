@@ -8,6 +8,7 @@ import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import {
+  sceneActionResult,
   sceneDetail,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
@@ -156,12 +157,7 @@ test("a press still in flight is not shown on the next video, and the first vide
   await answerRoute(page, "POST", `scene/${String(first.id)}/monitor`, async () => {
     await answerIsDue.promise;
     answered = true;
-    return {
-      refusal: /** @type {const} */ ("none"),
-      searchIsWithWhisparr: false,
-      goneQualityProfile: null,
-      libraryPath: null,
-    };
+    return sceneActionResult();
   });
 
   // A video opened from the list gets a queue of the videos listed with it.

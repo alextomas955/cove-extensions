@@ -6,14 +6,13 @@ import type {
 } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
 import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../../common/ui/copy";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   FOLDER_AGREEMENT_NO_PATH,
   FOLDER_AGREEMENT_SAME_PATH,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
-  FOLDER_PROBE_COULD_NOT_BE_READ,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
   FOLDER_SAVE_NOT_CONFIGURED,
   FOLDER_SAVE_REMOVED,
@@ -28,18 +27,18 @@ import {
   libraryPathNotRead,
   libraryPathsFound,
   libraryPathsNotRead,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
+import { FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
 
-// The wire type admits null for a folder whose stated path is working.
+// The wire type admits null for a folder whose path works.
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;
 
-/** A save of the path of one folder. A blank path takes the one in force off the folder. */
+/** A blank path takes the one in force off the folder. */
 export type FolderPress = Press<
   { readonly body: FolderMappingSaveRequest },
   FolderMappingSaveResult
 >;
 
-// Keyed by the wire enum, so a refusal added to it fails this build until it gets a sentence.
 const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
   instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
@@ -54,20 +53,18 @@ function refusalSentence(refusal: FolderRefusal, checkAgainOffered: boolean): st
     : REFUSAL_SENTENCES[refusal];
 }
 
-/** A state a reader has to do something about. */
 export type FolderNeed = "needsPath" | "needsScannedVideo";
 
-/** What the reader has to do for the folder, or null where that is nothing. */
 export function needOf({ state }: FolderAgreementRootLine): FolderNeed | null {
   return state === "needsPath" || state === "needsScannedVideo" ? state : null;
 }
 
-/** The path Cove uses for the folder in Whisparr: the one a reader stated, else the one it found. */
+/** The path the user stated, else the one Cove found. */
 export function pathInForce({ mapping, instancePath }: FolderAgreementRootLine): string | null {
   return mapping ?? instancePath;
 }
 
-/** What stands in the place of a path while there is none and none is asked for. */
+/** For a folder that has no path and is asked for none. */
 export function wordsForNoPath(
   { state }: FolderAgreementRootLine,
   checkAgainOffered: boolean,
@@ -85,9 +82,8 @@ export function wordsForNoPath(
 }
 
 /**
- * Whether a press opens the path field. A folder that needs a path has the field open already. No
- * typed path can be checked while Cove holds no video in the folder, or while Whisparr does not
- * answer about a folder that has no path.
+ * A folder that needs a path has the field open already. No typed path can be checked while Cove
+ * has no video in the folder, or while Whisparr does not answer about a folder that has no path.
  */
 export function opensItsField(line: FolderAgreementRootLine): boolean {
   switch (line.state) {
@@ -101,7 +97,6 @@ export function opensItsField(line: FolderAgreementRootLine): boolean {
   }
 }
 
-/** Why the folder needs something. */
 export function reasonFor(
   { refusal, mapping }: FolderAgreementRootLine,
   checkAgainOffered: boolean,
@@ -113,8 +108,8 @@ export function reasonFor(
 }
 
 /**
- * Why `path` cannot be saved for the folder, or null where it can. The path in force can be saved
- * again only while it does not work, for a reader who has put it right in Whisparr.
+ * The path in force can be saved again only while it does not work, for a user who has put it right
+ * in Whisparr.
  */
 export function pathSaveRefusal(line: FolderAgreementRootLine, path: string): string | null {
   if (path.trim() === "") return FOLDER_AGREEMENT_NO_PATH;
@@ -123,12 +118,11 @@ export function pathSaveRefusal(line: FolderAgreementRootLine, path: string): st
     : null;
 }
 
-/** What the closed Library paths row says: what needs something, or one sentence about them all. */
 export type LibraryPathsSummary =
   | { readonly kind: "needs"; readonly paths: number; readonly videos: number }
   | { readonly kind: "states"; readonly sentence: string };
 
-/** The summary of `lines`. A folder that is no longer a library path does not count. */
+/** A folder that is no longer a library path does not count. */
 export function summaryOf(
   lines: readonly FolderAgreementRootLine[],
   checkAgainOffered: boolean,
@@ -150,42 +144,37 @@ export function summaryOf(
   return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));
 }
 
-/** What a save came to, or null before it ends. */
-export function folderSaveOutcome(
-  press: FolderPress,
-  checkAgainOffered: boolean,
-): StatusOutcome | null {
-  if (hasFailed(press)) return { kind: "error", sentence: requestFailure(press) };
+export function folderSaveOutcome(press: FolderPress, checkAgainOffered: boolean): Outcome | null {
+  if (hasFailed(press)) return { mark: "problem", sentence: requestFailure(press) };
   if (press.kind !== "answered") return null;
 
   const { outcome, refusal } = press.answer;
   switch (outcome) {
     case "stored":
-      return { kind: "success", sentence: FOLDER_SAVE_STORED };
+      return { mark: "done", sentence: FOLDER_SAVE_STORED };
     case "removed":
-      return { kind: "success", sentence: FOLDER_SAVE_REMOVED };
+      return { mark: "done", sentence: FOLDER_SAVE_REMOVED };
     case "notALibraryRoot":
-      return { kind: "error", sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT };
+      return { mark: "problem", sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT };
     case "notConfigured":
-      return { kind: "error", sentence: FOLDER_SAVE_NOT_CONFIGURED };
+      return { mark: "problem", sentence: FOLDER_SAVE_NOT_CONFIGURED };
     case "refused": {
-      // The server names a reason on every refusal. The wire type holds it nullable because the
-      // settled outcomes carry none.
+      // The server names a reason on every refusal. The wire type is nullable for the settled
+      // outcomes.
       const sentence =
         refusal === null || refusal === "nothingResolved"
           ? folderNotAtPath(press.sent.body.instancePath)
           : refusalSentence(refusal, checkAgainOffered);
-      return { kind: "error", sentence };
+      return { mark: "problem", sentence };
     }
   }
 }
 
-/** Whether the save took a set path off its folder. */
 export function pathRemoved(press: FolderPress | undefined): boolean {
   return press?.kind === "answered" && press.answer.outcome === "removed";
 }
 
-/** Whether the save settled the folder, so the folders are worth reading again. */
+/** Settled folders are worth reading again. */
 export function saveSettled(press: FolderPress | undefined): boolean {
   return pathRemoved(press) || (press?.kind === "answered" && press.answer.outcome === "stored");
 }

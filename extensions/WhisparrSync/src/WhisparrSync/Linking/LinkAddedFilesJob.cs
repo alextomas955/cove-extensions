@@ -1,5 +1,3 @@
-using Cove.Plugins;
-using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -7,14 +5,12 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files Cove added since the last such job.</summary>
 internal sealed class LinkAddedFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
     AddedFilesLinkState state,
     AddedFilesPosition position,
-    AddedFilesLinking linking,
-    IExtensionServiceScopeFactory scopes)
+    AddedFilesLinking linking)
 {
     internal const string JobId = "link-added-files";
 
@@ -43,8 +39,6 @@ internal sealed class LinkAddedFilesJob(
                 is { } target
                 ? await linking.RunAsync(target, after, afterScan, ct).ConfigureAwait(false)
                 : (new LinkRun(), null);
-
-        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         new RunReport(LinkSummary.Of(run) + SentenceFor(left))
         {

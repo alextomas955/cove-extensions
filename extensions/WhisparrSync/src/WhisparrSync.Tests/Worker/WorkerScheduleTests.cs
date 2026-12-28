@@ -11,7 +11,7 @@ public sealed class WorkerScheduleTests
     public void AVariableThatNamesAShorterPeriodShortensIt(string named, int expected)
         => Assert.Equal(expected, WorkerSchedule.WakeSecondsFrom(named));
 
-    // Only downward, so nothing an operator sets can make the worker wake less often.
+    // Only downward, so no setting can make the worker wake less often.
     [Theory]
     [InlineData(null)]
     [InlineData("")]

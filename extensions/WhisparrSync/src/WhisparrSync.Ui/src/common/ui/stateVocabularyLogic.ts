@@ -1,9 +1,3 @@
-/**
- * The one state vocabulary, used wherever a Whisparr entity's state appears.
- *
- * The glyphs are specified product content and the labels are the catalogue's. Adding a state
- * changes what the product means by a state.
- */
 import {
   MARKER_DOWNLOADED,
   MARKER_NOT_LINKED,
@@ -16,33 +10,21 @@ import {
 import type { WhisparrEntityState } from "../../wire";
 import type { GlyphKey } from "./StateGlyph";
 
-/** In the spelling the shared `StatusPill` takes. */
 type Variant = "accent" | "amber" | "red" | "green" | "cyan" | "violet" | "gray";
 
 export interface StateDescription {
-  /**
-   * A leading mark, so a state is never distinguished by colour alone. A key, not the mark itself,
-   * because this module is pure. `StateGlyph` is the one place a key becomes a drawn glyph.
-   */
+  /** A key and not the glyph, because this module is pure. */
   readonly iconKey: GlyphKey;
   readonly label: string;
   readonly variant: Variant;
 }
 
 /**
- * Each state's glyph, label and tint.
- *
- * The axis is Whisparr's monitored flag. Having a file is not on it: a monitored entity stays
- * monitored once its file lands, and file presence is reported separately through
- * {@link FILE_MARKER}.
- *
- * No two entries here or among the markers share a glyph or a tint, so a reader comparing two of
- * them side by side is never deciding on the label alone. The judging tints are spent on the three
- * states that carry a judgment; a state that reports absence takes a neutral one.
+ * No two entries here or among the markers share a glyph or a tint. Having a file is not a state: a
+ * monitored entity stays monitored once its file lands, and {@link FILE_MARKER} reports the file.
  */
 export const STATE_VOCABULARY: Record<WhisparrEntityState, StateDescription> = {
   monitored: { iconKey: "bookmark", label: STATE_MONITORED, variant: "green" },
-  // The bookmark negated, because the pair is one flag's two settings.
   unmonitored: { iconKey: "bookmarkMinus", label: STATE_UNMONITORED, variant: "gray" },
   notAdded: { iconKey: "circleDashed", label: STATE_NOT_ADDED, variant: "cyan" },
   excluded: { iconKey: "ban", label: STATE_EXCLUDED, variant: "red" },
@@ -50,19 +32,15 @@ export const STATE_VOCABULARY: Record<WhisparrEntityState, StateDescription> = {
 };
 
 /**
- * A marker, not a state. Whether the instance holds a file cross-cuts the five, so a view draws
- * this beside a state and never instead of one. It has no tint, because it is drawn as plain text:
- * in a pill it reads as one more state.
+ * Drawn beside a state, never instead of one. It has no tint, because in a pill it reads as one
+ * more state.
  */
 export const FILE_MARKER: Omit<StateDescription, "variant"> = {
   iconKey: "hardDrive",
   label: MARKER_DOWNLOADED,
 };
 
-/**
- * A marker, not a state. The library holds no identifier Whisparr could name the
- * entity by, so the instance was never asked and reports nothing to be in a state about.
- */
+/** Not a state: Cove has no ID Whisparr could name the entity by, so Whisparr was never asked. */
 export const NOT_LINKED_MARKER: StateDescription = {
   iconKey: "unlink",
   label: MARKER_NOT_LINKED,

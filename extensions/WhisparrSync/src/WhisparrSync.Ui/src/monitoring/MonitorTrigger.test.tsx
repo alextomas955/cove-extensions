@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers } from "../common/lib/testHost";
@@ -17,13 +17,9 @@ import {
   isUnavailable,
 } from "./testMonitorControl";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -61,7 +57,6 @@ test("the monitored state is a tick on the mark and a tint behind it", async () 
   expect(glyphs()).toBe(2);
   expect(button.title).toBe(WHISPARR_MONITORED);
 
-  // The tint that lifts the border is a layer behind the mark.
   const tint = button.querySelector("span.bg-accent\\/10");
   expect(tint, "the accent tint is not drawn behind the mark").not.toBeNull();
   expect(tint?.parentElement).toBe(button);
@@ -71,7 +66,6 @@ test.each([
   [null, false, "Whisparr"],
   [null, true, "Whisparr: Unknown"],
   [monitoringView({ present: false }), false, "Whisparr: Not added"],
-  // After an add without monitoring, the name says the add took.
   [monitoringView({ present: true }), false, "Whisparr: Unmonitored"],
   [monitoringView({ monitored: true }), false, "Whisparr: Monitored"],
   [
@@ -89,6 +83,6 @@ test.each([
   [monitoringRefused("noIdentityInThisNamespace"), false, "Whisparr: No usable ID"],
   [monitoringRefused("severalIdentitiesInThisNamespace"), false, "Whisparr: No usable ID"],
   [monitoringRefused("didNotReachWhisparr"), false, "Whisparr: Unknown"],
-])("%o with a failed read %s is named %s", (view, readFailed, name) => {
-  expect(controlName(view, readFailed)).toBe(name);
-});
+])("%o with a failed read %s is named %s", (view, readFailed, name) =>
+  expect(controlName(view, readFailed)).toBe(name),
+);

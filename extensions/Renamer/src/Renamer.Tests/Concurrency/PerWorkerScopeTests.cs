@@ -7,8 +7,7 @@ namespace Renamer.Tests.Concurrency;
 
 public sealed class PerWorkerScopeTests
 {
-    // Scopes a chunk opens whatever it renames: the journal, the planning read, the source-path claim
-    // count and the destination-folder pass.
+    // The journal, the planning read, the count of source paths and the pass over destination folders.
     private const int FixedChunkScopes = 4;
 
     [Fact]
@@ -31,9 +30,15 @@ public sealed class PerWorkerScopeTests
 
         var constructed = new ConcurrentBag<DbContext>();
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-            shared, new RenamerOptions { FilenameTemplate = "$title" }, onContextCreated: constructed.Add);
+            () =>
+            {
+                var context = shared.NewContext();
+                constructed.Add(context);
+                return context;
+            },
+            new RenamerOptions { FilenameTemplate = "$title" });
 
-        // The load opens scopes of its own, which would pad the count below.
+        // The load opens scopes of its own.
         constructed.Clear();
 
         var progress = new FakeJobProgress();

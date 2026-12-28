@@ -3,98 +3,65 @@ using Cove.Extensions.Shared;
 
 namespace Renamer.Planner;
 
-// The classification of one planned or executed file rename. Some members come from the planner, some
-// from the executor, and SkipMissingSource from both. Each skip is its own member because each clears
-// differently and asks the user for something different.
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum RenamerStatus
 {
-    // In-place basename change, same parent folder.
     Rename,
 
-    // Basename change and a parent-folder move.
     Move,
 
-    // The rendered target equals the current path.
     NoOp,
 
-    // A taken target the suffix loop could not free. The executor must not attempt a move.
     SkipCollision,
 
-    // Planner-only: a required field is empty. The stored summary of the last scan carries this name, so
-    // renaming the member makes that summary unreadable.
+    // A required field is empty. The stored summary of the last scan holds this name, so do not rename it.
     SkipGated,
 
-    // Planner-only: only organized items are renamed, and this one is not organized.
     SkipNotOrganized,
 
-    // Planner-only: renaming is turned off for the item's kind. A selection and an automatic rename meet
-    // it; a whole-library walk leaves the kind out.
     SkipKindOff,
 
-    // An exclude rule matched on tag, studio including parents, or source path. Every file of the item
-    // is skipped; the matched rule travels in the Reason.
     SkipExcluded,
 
-    // Planner-only: a source-path regex rule, routing or exclude, timed out on the item's folder. The
-    // rule's pattern travels in the reason.
+    // A source-path regex timed out on the item's folder, so whether the rule applies is unknown.
     SkipRuleTimedOut,
 
-    // Executor-only: the source file was locked or in use at move time.
     SkipLocked,
 
-    // Executor and preview: the source row exists in the database but its file is absent on disk.
     SkipMissingSource,
 
-    // Batch-only: the destination volume dropped below the free-space headroom in flight, after the
-    // up-front check admitted the batch.
+    // Free space on the destination fell below the headroom while the batch ran.
     SkipNoSpace,
 
-    // Executor-only: the database save failed after a disk move, and the move was rolled back.
+    // The database save failed after the move, and the file was moved back.
     Failed,
 
-    // Planner-only: the destination measures from the Cove library path holding the file, and the file
-    // lies under none of them. Fixed by adding the folder to Cove's library.
+    // The file is under none of Cove's library paths, and the destination is measured from one.
     SkipUnanchored,
 
-    // Planner-only: the destination's chosen root is no longer one of Cove's library paths. The item is
-    // skipped rather than sent to the default destination, which would relocate files in bulk because
-    // of an unrelated edit in Cove's settings. Fixed by re-picking the root in Renamer.
+    // The chosen root is no longer a library path in Cove, or is not on disk now. Never sent to the default
+    // destination instead: a change in Cove's settings would then move files in bulk.
     SkipRootMissing,
 
-    // Planner-only: the rendered destination lies outside the area the configuration permits writing
-    // into, such as a folder template that is not relative or that traverses out of its root.
+    // The rendered folder is not relative or leaves its root.
     SkipNotAllowed,
 
-    // The resolved absolute path is longer than RenamerOptions.FullPathMax. It is measured against the
-    // rendered name and again after the suffix loop lengthens it; the executor repeats the second
-    // measurement against its fresher snapshot, before anything is written.
+    // The full path is longer than RenamerOptions.FullPathMax.
     SkipTooLong,
 
-    // Executor-only: the OS denied permission for the copy, the promote or the source delete. Unlike a
-    // lock, it persists until someone changes an access rule.
     SkipPermissionDenied,
 
-    // Executor-only, cross-volume only: the destination read-back did not match the source by size or
-    // hash, so the copy was deleted and the source left intact.
+    // The copy did not match its source and was deleted; the source is untouched.
     SkipVerifyFailed,
 
-    // Executor-only: a host shutdown cancelled the move in flight, the in-flight copy was removed and
-    // the source left untouched.
+    // Cove shut down during the move; the source is untouched.
     SkipCancelled,
 }
 
-// One file's planned rename: its current full path, the intended new full path, the classification the
-// executor consumes, and the resolved new basename and absolute target folder the executor needs to
-// perform the move. Paths are forward-slash. NewFullPath is the old path for a no-op or a skip, and
-// Reason is null for a plain rename or move.
-//
-// Suffixed and Sanitized are UI badge signals, ResolvedDestinationRoot, MatchedRule and TargetVolume
-// carry the routing facts, and DerivedTitle is the filename-derived title the executor records on the
-// entity in the same save as the rename. All of them are set only on a final acting item, because a
-// plan that changes nothing must write nothing. DerivedTitle is also null when the item keeps a stored
-// title or the fallback is off; see MetadataProjector.DerivedTitle. UnnumberedBasename is the
-// name before any number, so that an executor that needs another number does not add it to the first.
+// Paths use forward slashes. NewFullPath is the old path for a skip or a no-op, except a collision, which
+// names the taken path. Reason is null for a rename or a move. The members after it are set only for a
+// rename or a move, because a plan that changes nothing must write nothing. UnnumberedBasename is the name
+// before a number was added, so that the executor can try another number.
 public sealed record RenamerPlanItem(
     int FileId,
     string OldFullPath,
@@ -105,14 +72,10 @@ public sealed record RenamerPlanItem(
     string? Reason = null,
     bool Suffixed = false,
     bool Sanitized = false,
-    string? ResolvedDestinationRoot = null,
-    string MatchedRule = "",
-    string TargetVolume = "",
     string? DerivedTitle = null,
     string? UnnumberedBasename = null);
 
-// The dry-run output of the planner: one item per physical file of the entity, in file order, plus the
-// entity id and kind it planned. It carries no disk or DB mutation.
+// One item per file, in file order.
 public sealed record RenamerPlan(
     int EntityId,
     RenamerFileKind Kind,

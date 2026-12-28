@@ -1,15 +1,6 @@
-/**
- * The live preview: a debounced POST to /preview-sample with the unsaved options. The engine renders
- * every name; the hook only fetches.
- *
- * Each options change supersedes the request before it. Two requests already in flight settle in
- * completion order, so {@link decideSettledPreview} commits a response only while the generation it
- * was issued under is still current. A failed refresh keeps the last good preview and raises
- * `previewError`; an abort raises nothing, because the hook caused it.
- */
-import { useEffect, useRef, useState } from "react";
+/** A failed refresh keeps the last good preview. */
+import { useEffect, useState } from "react";
 import { type RenamerOptions } from "./options";
-import { decideSettledPreview } from "./previewRequestLogic";
 import type { PreviewSampleResult } from "../wire";
 import { renamerPreviewSample } from "../wire";
 
@@ -26,44 +17,19 @@ export function useRenamePreview(
 ): UseRenamePreview {
   const [preview, setPreview] = useState<PreviewSampleResult[] | null>(null);
   const [previewError, setPreviewError] = useState(false);
-  // A ref rather than state on two counts: advancing it must not itself trigger a render, and the
-  // settle handlers below have to read the value at settle time: a state value would be captured when
-  // the effect ran, which is the stale comparison the generation exists to avoid.
-  const generation = useRef(0);
 
   useEffect(() => {
     if (loading || options === null) return;
-    // Strictly increasing and never reused, which is what the comparison at settle time rests on: a
-    // reset or a recycled value would make a superseded response compare equal to the generation in
-    // force.
-    generation.current = generation.current + 1;
-    const issued = generation.current;
     const controller = new AbortController();
     const handle = setTimeout(() => {
       renamerPreviewSample({ body: { options }, signal: controller.signal, throwOnError: true })
         .then(({ data }) => {
-          const res = data;
-          if (
-            decideSettledPreview(
-              { generation: issued, outcome: "resolved" },
-              generation.current,
-            ) !== "commit"
-          ) {
-            return;
-          }
-          setPreview(res);
+          if (controller.signal.aborted) return;
+          setPreview(data);
           setPreviewError(false);
         })
         .catch(() => {
-          // Read the abort from the controller this hook owns, never from the rejection's shape. An
-          // AbortError's name is the fetch layer's contract and it reaches here through the host's
-          // `extensionFetch`, whereas `signal.aborted` is a fact this hook set itself.
-          const action = decideSettledPreview(
-            { generation: issued, outcome: "rejected", aborted: controller.signal.aborted },
-            generation.current,
-          );
-          // Keep the last good preview; only flag that the refresh the user is waiting on failed.
-          if (action === "report-failure") setPreviewError(true);
+          if (!controller.signal.aborted) setPreviewError(true);
         });
     }, PREVIEW_DEBOUNCE_MS);
     return () => {

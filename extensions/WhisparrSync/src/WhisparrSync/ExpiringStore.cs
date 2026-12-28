@@ -3,17 +3,15 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace WhisparrSync;
 
-/// <summary>Values held in memory, each for a time of its own.</summary>
-/// <remarks>
+/// <summary>
 /// Storing a value drops every one whose time is over, so the store holds no more than what was
-/// stored inside one life time.
-/// </remarks>
+/// stored inside one lifetime.
+/// </summary>
 internal sealed class ExpiringStore<TKey, TValue>(TimeProvider clock, IEqualityComparer<TKey>? keys = null)
     where TKey : notnull
 {
     private readonly ConcurrentDictionary<TKey, (DateTimeOffset Until, TValue Value)> _entries = new(keys);
 
-    /// <summary>Whether a value is held for <paramref name="key"/> and its time is not over.</summary>
     public bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
         if (_entries.TryGetValue(key, out var entry) && clock.GetUtcNow() < entry.Until)

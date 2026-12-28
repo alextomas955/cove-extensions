@@ -1,8 +1,6 @@
 /**
- * The card for the files Whisparr imported and Cove did not, under the reason each was refused for.
- *
- * Nothing to report draws nothing, and a failed read always draws something: an absent card reads
- * as an import that went through.
+ * The card of files Whisparr imported and Cove did not. A failed read always draws something: an
+ * absent card reads as an import that went through.
  */
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -12,7 +10,7 @@ import type { ImportRetryRequest } from "../../wire";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../../common/ui/Notice";
 import { NOTICE_TITLE_CLASS } from "../../common/ui/NoticeBox";
-import { MarkedOutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
@@ -28,7 +26,7 @@ import {
   IMPORT_THESE_FILES,
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
-} from "../settingsCopy";
+} from "./importCopy";
 import { hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   hasUnlistedFiles,
@@ -38,13 +36,11 @@ import {
 } from "./importBannerLogic";
 import { useImportBanner } from "./useImportBanner";
 
-// Full width under the text on a narrow screen, and at the end of the row beside it on a wide one.
 const ROW_BUTTON_CLASS = "w-full shrink-0 justify-center sm:w-auto";
 
 export function ImportBanner({
   whisparrBase,
 }: Readonly<{
-  /** Where a browser opens Whisparr, so a Whisparr page a next step names is a link. */
   whisparrBase: string;
 }>) {
   const { read, view, readAgain, dismissPress, dismiss, retryPress, retry } = useImportBanner();
@@ -58,14 +54,9 @@ export function ImportBanner({
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {onCard !== null && <MarkedOutcomeLine outcome={onCard} coveLinks size="xs" />}
+        {onCard !== null && <OutcomeLine outcome={onCard} />}
         {(state.status === "failed" || state.outage) && (
-          <Notice
-            tone="problem"
-            text={{ title: IMPORT_NOT_CHECKED, body: null }}
-            coveLinks
-            heading="h3"
-          >
+          <Notice tone="problem" text={{ title: IMPORT_NOT_CHECKED, body: null }} heading="h3">
             <Button variant="ghost" onClick={readAgain}>
               {TRY_AGAIN}
             </Button>
@@ -95,11 +86,11 @@ export function ImportBanner({
       {/* One block, so the empty live region adds no gap of its own. */}
       <div>
         <div className={said === null ? undefined : "pb-4"}>
-          <MarkedOutcomeLine outcome={said} coveLinks size="xs" />
+          <OutcomeLine outcome={said} />
         </div>
         <div className="space-y-4">
           {state.outage && (
-            <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
+            <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)}>
               <Button variant="ghost" onClick={readAgain}>
                 {TRY_AGAIN}
               </Button>
@@ -110,7 +101,7 @@ export function ImportBanner({
               <div className="space-y-1">
                 <h4 className={NOTICE_TITLE_CLASS}>{group.heading}</h4>
                 <p className="text-sm text-secondary">
-                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} coveLinks />
+                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} />
                 </p>
               </div>
               <ul className="list-none space-y-3">
@@ -130,7 +121,7 @@ export function ImportBanner({
           <div className="flex flex-col gap-x-6 gap-y-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
             {unlisted && (
               <p className="min-w-0 flex-1 text-sm text-secondary">
-                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} coveLinks />
+                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} />
               </p>
             )}
             <DisabledControl
@@ -139,9 +130,7 @@ export function ImportBanner({
               className={ROW_BUTTON_CLASS}
               reason={dismissing ? IMPORT_IS_BEING_CLEARED : null}
               busy={dismissing}
-              onClick={() => {
-                setConfirming(true);
-              }}
+              onClick={() => setConfirming(true)}
             />
           </div>
         </div>
@@ -151,15 +140,13 @@ export function ImportBanner({
         <PortaledConfirm
           label={IMPORT_DISMISS}
           message={IMPORT_DISMISS_CONFIRM}
-          // No control in Cove lists the dismissed files again.
+          // Cove never lists the dismissed files again.
           destructive
           onConfirm={() => {
             setConfirming(false);
             dismiss();
           }}
-          onCancel={() => {
-            setConfirming(false);
-          }}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </SectionCard>
@@ -174,7 +161,7 @@ function ImportFileRow({
 }: Readonly<{
   file: ListedImportFile;
   outcome: Outcome | null;
-  /** The path of the file whose import is running again, or null. */
+  /** By path, or null. */
   retrying: string | null;
   onRetry: (target: ImportRetryRequest) => void;
 }>) {
@@ -185,7 +172,7 @@ function ImportFileRow({
         <p className="break-words font-mono text-sm text-foreground">{file.path}</p>
         {file.canRetry ? (
           <div className={outcome === null ? undefined : "mt-1"}>
-            <MarkedOutcomeLine outcome={outcome} coveLinks size="xs" />
+            <OutcomeLine outcome={outcome} />
           </div>
         ) : (
           <p className={`mt-1 ${HELPER_CLASS}`}>{IMPORT_CANNOT_TRY_AGAIN}</p>
@@ -199,9 +186,7 @@ function ImportFileRow({
           className={ROW_BUTTON_CLASS}
           reason={retrying === null ? null : WAITING_FOR_WHISPARR}
           busy={busy}
-          onClick={() => {
-            onRetry({ root: file.root, path: file.path });
-          }}
+          onClick={() => onRetry({ root: file.root, path: file.path })}
         />
       )}
     </li>

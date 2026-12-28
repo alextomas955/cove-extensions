@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { Profiler } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 
 import {
   MARKER_NOT_LINKED,
@@ -10,7 +10,7 @@ import {
   STATE_STATUS_UNKNOWN,
   WORKING_IN_WHISPARR,
 } from "../common/ui/copy";
-import { callsTo, hostCalls, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { jobStatus, libraryStatus } from "../common/lib/testAnswers";
 import { announceCardsChanged, announceWhenRunEnds } from "../common/lib/cardsChanged";
 import type { LibraryStatusView } from "../wire";
@@ -22,10 +22,7 @@ import {
 import { cardStatusOf, registerStatusRow, requestCardStatus } from "./cardStatusStore";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-// A host object as the slot delivers one. The identity rows and title beside the Cove id are what
-// the browser must not send anywhere.
+// The slot delivers a whole Cove object. Only its id may leave the browser.
 const HOST_OBJECT = {
   id: 7,
   name: "A studio nobody outside this library knows about",
@@ -33,12 +30,7 @@ const HOST_OBJECT = {
   providerIds: ["another-identity-row-value"],
 };
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
@@ -67,11 +59,8 @@ test.each([
 
     render(badge(HOST_OBJECT));
 
-    await waitFor(() => {
-      expect(callsTo("POST", `library/${kind}/status`)).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("POST", `library/${kind}/status`)).toHaveLength(1));
     expect(hostCalls).toHaveLength(1);
-    // The whole body, so a member nobody thought to forbid fails here too.
     expect(hostCalls[0].body).toEqual({ coveIds: [7] });
     expect(hostCalls[0].query.toString()).toBe("");
   },
@@ -88,9 +77,7 @@ test("a badge sends nothing at all until a reader asks for the badges", async ()
     release = requestCardStatus("studio", 99);
   });
 
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
+  await waitFor(() => expect(hostCalls).toHaveLength(1));
   expect(hostCalls[0].body).toEqual({ coveIds: [99] });
   expect(container.textContent).toBe("");
   release();
@@ -103,14 +90,12 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
   expect(await screen.findByText(STATE_MONITORED)).toBeDefined();
 
-  // The library holds no id Whisparr could name the studio by, so the instance was
-  // never asked. Left blank, the card could not be told from one whose read is still in flight.
+  // Left blank, the card could not be told from one whose read is still in flight.
   answering([{ coveId: 8, reading: null }], "thePornDb");
   render(<WhisparrStudioCardBadge studio={{ ...HOST_OBJECT, id: 8 }} />);
   expect(await screen.findByText(MARKER_NOT_LINKED)).toBeDefined();
   const reason =
     'Cove has no usable ThePornDB ID for this studio. Whisparr finds studios only by ThePornDB ID. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.';
-  // On hover, and as text for a screen reader.
   expect(screen.getByTitle(reason).textContent).toBe(`${MARKER_NOT_LINKED}${reason}`);
 });
 
@@ -128,7 +113,7 @@ test("a scene Whisparr has the file for carries the Downloaded mark beside its s
   expect(screen.getAllByText("Downloaded")).toHaveLength(1);
 });
 
-// The card's height is the line's, so a line that came and went would move every card on the page.
+// A line that came and went would move every card on the page.
 test("a card on a list page keeps an empty line until its status arrives, and after a read that failed", async () => {
   let fail = (_reason: Error): void => undefined;
   onRoute(
@@ -146,20 +131,15 @@ test("a card on a list page keeps an empty line until its status arrives, and af
   expect(container.childElementCount).toBe(1);
   expect(container.textContent).toBe("");
 
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
+  await waitFor(() => expect(hostCalls).toHaveLength(1));
   fail(new Error("nothing answered"));
-  await waitFor(() => {
-    expect(cardStatusOf("video", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("video", 7).settled).toBe(true));
   expect(container.childElementCount).toBe(1);
   expect(container.textContent).toBe("");
   act(release);
 });
 
-// Nothing on such a page can fill the line: it has no control that reads again, or no read can
-// answer until the connection changes.
+// Nothing on such a page can fill the line.
 test.each([
   ["on a page with no status row", false, "instanceUnreachable"],
   ["while nothing is connected", true, "noInstanceConnected"],
@@ -169,16 +149,13 @@ test.each([
   const release = onAListPage ? registerStatusRow("video") : () => undefined;
 
   const { container } = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
-  await waitFor(() => {
-    expect(cardStatusOf("video", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("video", 7).settled).toBe(true));
 
   expect(container.childElementCount).toBe(0);
   act(release);
 });
 
-// What the instance last answered still stands: the card reports a state that was read. A card of
-// unknown status is one the page's reason is about, so it draws no mark of its own.
+// A card of unknown status is one the page's reason is about, so it draws no mark of its own.
 test("a page Whisparr stopped answering part way through draws the states it read, and no Unknown", async () => {
   onRoute(
     "POST",
@@ -204,7 +181,6 @@ test("a page Whisparr stopped answering part way through draws the states it rea
   expect(container.textContent).toBe(STATE_MONITORED);
 });
 
-// The state on screen describes a moment the run is in the middle of leaving.
 test("a card a run is working through says so, whether or not its status was read, until the run ends", async () => {
   answering([{ coveId: 7, reading: { state: "notAdded", inLibrary: null } }]);
   onRoute("GET", "job-status/job-1", jobStatus("completed"));
@@ -251,24 +227,19 @@ test("a new answer for one card of a page of 40 draws that card again and no oth
 
   drawn.length = 0;
   answering([{ coveId: 7, reading: { state: "monitored", inLibrary: null } }]);
-  act(() => {
-    announceCardsChanged("video", [7]);
-  });
+  act(() => announceCardsChanged("video", [7]));
   expect(await screen.findByText(STATE_MONITORED)).toBeDefined();
 
   expect([...new Set(drawn)]).toEqual(["7"]);
 });
 
-// What the server sends for a card whose batch was dropped or whose read failed: it is on the list,
-// and neither presence nor the monitored flag was established.
+// What the server sends for a card whose batch was dropped or whose read failed.
 test("a card whose status could not be read draws Unknown, the word the row counts it under", async () => {
   answering([{ coveId: 7, reading: { state: "statusUnknown", inLibrary: null } }]);
   showBadges();
 
   const { container } = render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
-  await waitFor(() => {
-    expect(cardStatusOf("studio", 7).settled).toBe(true);
-  });
+  await waitFor(() => expect(cardStatusOf("studio", 7).settled).toBe(true));
 
   expect(container.textContent).toBe(STATE_STATUS_UNKNOWN);
 });

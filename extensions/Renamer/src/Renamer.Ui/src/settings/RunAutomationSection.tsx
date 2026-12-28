@@ -5,14 +5,14 @@ import { AlertTriangle } from "lucide-react";
 
 import { type RenamerOptions } from "./options";
 import { Toggle, SectionCard, Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
-import { type RunLibraryFeedback } from "./useRenameLibrary";
+import type { RenameLibraryBanner } from "./renameLibraryBannerLogic";
 
 interface RunAutomationSectionProps {
   options: RenamerOptions;
   set: SetOption;
   dirty: boolean;
   renamingLibrary: boolean;
-  runLibraryFeedback: RunLibraryFeedback;
+  runLibraryFeedback: RenameLibraryBanner | null;
   onDryRun: () => void;
   onRenameAll: () => void;
 }
@@ -33,9 +33,7 @@ export function RunAutomationSection({
       <Toggle
         label="Auto-rename on update"
         checked={options.autoRenamerOnUpdate}
-        onChange={(v) => {
-          set("autoRenamerOnUpdate", v);
-        }}
+        onChange={(v) => set("autoRenamerOnUpdate", v)}
         helper="Renames an item whenever its metadata changes."
       />
       <div className="border-t border-border pt-4">
@@ -50,12 +48,7 @@ export function RunAutomationSection({
             <Button variant="ghost" onClick={onDryRun}>
               Dry run
             </Button>
-            <Button
-              onClick={() => {
-                setConfirming(true);
-              }}
-              disabled={dirty || renamingLibrary}
-            >
+            <Button onClick={() => setConfirming(true)} disabled={dirty || renamingLibrary}>
               {renamingLibrary ? <Spinner /> : null}
               Rename all files
             </Button>
@@ -89,9 +82,6 @@ export function RunAutomationSection({
                         .getElementById("rename-undo-section")
                         ?.scrollIntoView({ behavior: "smooth" });
                     }}
-                    // No underline: hover:no-underline is host-absent (and hover:underline
-                    // is too), and an inline style can't express a :hover state. The accent
-                    // color alone marks it as the actionable control.
                     className="text-accent"
                   >
                     Undo
@@ -116,9 +106,7 @@ export function RunAutomationSection({
           setConfirming(false);
           onRenameAll();
         }}
-        onCancel={() => {
-          setConfirming(false);
-        }}
+        onCancel={() => setConfirming(false)}
       />
     </SectionCard>
   );

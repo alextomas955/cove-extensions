@@ -23,7 +23,6 @@ public class SanitizerTests
 
     [Theory]
     [InlineData(null, "_", "a:b", "a_b")]
-    // Control chars are dropped, not replaced (they are not in the illegal set).
     [InlineData(null, "_", "a\u0001\tb", "ab")]
     [InlineData(null, null, "a b", "a b")]
     [InlineData("_", null, "a b", "a_b")]
@@ -137,8 +136,7 @@ public class SanitizerTests
     [Theory]
     [InlineData("Beyoncé", "Beyonce")]
     [InlineData("España", "Espana")]
-    // Cyrillic must not be emptied - transliteration folds diacritics only, not whole scripts, so
-    // with no diacritics to fold the whole script survives unchanged.
+    // Only accents are folded, never a whole script.
     [InlineData("Москва", "Москва")]
     [InlineData("Plain Title", "Plain Title")]
     public void Transform_Transliterate_FoldsDiacriticsAndLeavesEverythingElse(
@@ -154,7 +152,6 @@ public class SanitizerTests
     [InlineData("A–B", "A-B")]          // U+2013 en-dash
     [InlineData("A—B", "A-B")]          // U+2014 em-dash
     [InlineData("Wait…", "Wait...")]    // U+2026 ellipsis -> three dots
-    // Punctuation-only: accented letters and non-Latin scripts are not this method's job.
     [InlineData("Beyoncé", "Beyoncé")]
     [InlineData("Москва", "Москва")]
     [InlineData("Plain Title", "Plain Title")]

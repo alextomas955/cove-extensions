@@ -6,16 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>Refuses a route that changes Whisparr until the setup reading is ready.</summary>
-/// <remarks>
-/// A filter rather than a step in each handler, so a route is gated by one line beside its
-/// permission declaration. The host enforces the permission before the filter runs; the handler
-/// still checks the principal itself.
-/// </remarks>
 internal static class SetupGate
 {
     internal const string ProblemCode = "SETUP_INCOMPLETE";
@@ -24,24 +17,26 @@ internal static class SetupGate
 
     internal const string ConnectionChangedCode = "CONNECTION_CHANGED";
 
-    /// <summary>Refuses with a <c>409</c> unless every setup check passed.</summary>
+    /// <summary>
+    /// Refuses with a <c>409</c> unless every setup check passed. Cove enforces the permission
+    /// before this filter runs.
+    /// </summary>
     internal static RouteHandlerBuilder RequiresSetup(this RouteHandlerBuilder route)
         => route.Gated(view => view.Ready ? null : FirstFailing(view));
 
-    /// <summary>Refuses with a <c>409</c> unless the connection check passed.</summary>
-    /// <remarks>
-    /// For the callback registration, which is how the callback check is made to pass.
-    /// </remarks>
+    /// <summary>
+    /// Refuses with a <c>409</c> unless the connection check passed. For the callback registration,
+    /// which is how the callback check is made to pass.
+    /// </summary>
     internal static RouteHandlerBuilder RequiresConnection(this RouteHandlerBuilder route)
         => route.Gated(view => view.Items.FirstOrDefault(
             item => item.Kind is SetupCheckKind.Connection
                 && item.State is SetupCheckState.Failed));
 
-    /// <summary>Drops the held reading once the route has ended.</summary>
-    /// <remarks>
-    /// For a route that writes a setting one of the checks reads. A request that is cancelled or fails can
-    /// have written it already.
-    /// </remarks>
+    /// <summary>
+    /// Drops the held reading once the route has ended. For a route that writes a setting one of
+    /// the checks reads. A request that is cancelled or fails can have written it already.
+    /// </summary>
     internal static RouteHandlerBuilder DropsSetupReading(this RouteHandlerBuilder route)
         => route.AddEndpointFilter(async (context, next) =>
         {
@@ -57,16 +52,16 @@ internal static class SetupGate
 
     internal const string NothingChangedSentence = "Nothing was changed.";
 
-    /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
-    /// <remarks>
-    /// The caller states first what was not done. An instance that gave no answer is stated as that: no
-    /// setting has to change, and the setup of the reader is finished.
-    /// </remarks>
+    /// <summary>
+    /// Why a refused request or run did nothing, naming the first failing check. The caller states
+    /// first what was not done. A Whisparr that gave no answer is stated as that, because no
+    /// setting has to change.
+    /// </summary>
     internal static string IncompleteSentence(SetupCheckView view)
     {
         if (SetupReadingHold.UnreachableIn(view))
         {
-            return RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr);
+            return RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr);
         }
 
         var failing = FirstFailing(view);
@@ -84,7 +79,7 @@ internal static class SetupGate
     }
 
     // The settings page makes the connection its first step and the webhook its second, so the
-    // refusal names the check of the step the reader is on.
+    // refusal names the check of the step the user is on.
     private static SetupCheckItem? FirstFailing(SetupCheckView view)
         => view.Items
             .Where(item => item.State is SetupCheckState.Failed)

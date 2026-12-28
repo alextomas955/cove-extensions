@@ -19,7 +19,7 @@ const ALL_SCENES: EntityCatalogueReading = { scope: "allScenes", readsCatalogue:
 const NEW_RELEASES: EntityCatalogueReading = { scope: "futureScenes", readsCatalogue: true };
 const NOT_ASKED: EntityCatalogueReading = { scope: null, readsCatalogue: false };
 
-// One read every 15 seconds, the pace the tab reads at on its own.
+// The pace the tab reads at on its own.
 function readsAnswering(...counts: number[]): ArrivalWatch | null {
   return readsLandingEvery(15_000, ...counts);
 }
@@ -32,13 +32,12 @@ function readsLandingEvery(ms: number, ...counts: number[]): ArrivalWatch | null
 }
 
 describe("why Whisparr's list is short of the source's", () => {
-  it("names both figures while it lists fewer than the source counts", () => {
+  it("names both figures while it lists fewer than the source counts", () =>
     expect(catalogueGap(SHORT, ALL_SCENES, null)).toEqual({
       listed: 340,
       counted: 1205,
       cause: "canStillGrow",
-    });
-  });
+    }));
 
   it("says Whisparr was not asked, and stops rereading, for an entity it does not read the scenes of", () => {
     expect(catalogueGap(SHORT, NOT_ASKED, null)?.cause).toBe("notAsked");
@@ -56,17 +55,14 @@ describe("why Whisparr's list is short of the source's", () => {
     ).toBe("notAsked");
   });
 
-  it("says nothing where the source answered no figure", () => {
-    expect(catalogueGap(figures(340, null), ALL_SCENES, null)).toBeNull();
-  });
+  it("says nothing where the source answered no figure", () =>
+    expect(catalogueGap(figures(340, null), ALL_SCENES, null)).toBeNull());
 
-  it("says nothing where the source counts nothing", () => {
-    expect(catalogueGap(figures(0, 0), ALL_SCENES, null)).toBeNull();
-  });
+  it("says nothing where the source counts nothing", () =>
+    expect(catalogueGap(figures(0, 0), ALL_SCENES, null)).toBeNull());
 
-  it("says nothing under new releases only, whose older scenes Whisparr excludes", () => {
-    expect(catalogueGap(figures(0, 3806), NEW_RELEASES, null)).toBeNull();
-  });
+  it("says nothing under new releases only, whose older scenes Whisparr excludes", () =>
+    expect(catalogueGap(figures(0, 3806), NEW_RELEASES, null)).toBeNull());
 
   it("says nothing before the scope has been read, or where that read failed", () => {
     expect(catalogueGap(SHORT, undefined, null)).toBeNull();
@@ -122,13 +118,11 @@ describe("when Whisparr has stopped adding scenes", () => {
     expect(catalogueGap(empty, ALL_SCENES, watch)?.cause).toBe("canStillGrow");
   });
 
-  it("reads nothing again where there is no gap to close", () => {
-    expect(keepsRereading(figures(1205, 1205), ALL_SCENES, null)).toBe(false);
-  });
+  it("reads nothing again where there is no gap to close", () =>
+    expect(keepsRereading(figures(1205, 1205), ALL_SCENES, null)).toBe(false));
 });
 
-// A count that only sits short of the source's is also what a finished list with exclusions looks
-// like, so Whisparr is said to be adding scenes only once it was asked to or was seen to.
+// A finished list with exclusions is short of the source's count as well.
 describe("when Whisparr is said to be adding scenes", () => {
   it("says so once the count rises, until it holds for two minutes", () => {
     const rising = readsAnswering(100, 340, 340);

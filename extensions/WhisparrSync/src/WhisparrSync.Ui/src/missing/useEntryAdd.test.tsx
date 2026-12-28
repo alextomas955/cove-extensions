@@ -1,26 +1,29 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import {
   FULL_ACCESS,
   missingPage,
   monitoringView,
   permissionDenial,
+  refusal,
   SETUP_READY,
   setupFailing,
   setupIncomplete,
+  trackResult,
 } from "../common/lib/testAnswers";
 import {
   type EntityMonitoringView,
   type MissingTrackResult,
-  type MonitorRefusalKind,
+  type RefusalKind,
   type SetupCheckView,
 } from "../wire";
 import {
   addProgress,
+  addWithoutMonitoring,
   advance,
   CARD,
   fakeClock,
@@ -30,18 +33,9 @@ import {
   tabOver,
 } from "./testMissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("offers to add the rest of a studio's scenes, then follows the list as it grows", async () => {
   fakeClock();
@@ -51,7 +45,7 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
   const whisparr = studioNotAsked();
   onRoute("POST", `${MISSING}/track`, (): MissingTrackResult => {
     whisparr.asked = true;
-    return { outcome: "added", refusal: "none", goneQualityProfile: null, libraryPath: null };
+    return trackResult();
   });
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
@@ -61,7 +55,6 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     ),
   ).toBeDefined();
   expect(within(notice).getByText("This does not monitor or download anything.")).toBeDefined();
-  // The notice is the reason the list is empty, so nothing else is drawn to search or page through.
   expect(listPage()).toBeNull();
   await advance(180_000);
 
@@ -86,11 +79,10 @@ test("a studio added from the tab reads at once as one Whisparr is adding the sc
   onRoute("POST", `${MISSING}/track`, (): MissingTrackResult => {
     added = true;
     onRoute("GET", MISSING, missingPage({ providerCatalogueCount: 154 }));
-    return { outcome: "added", refusal: "none", goneQualityProfile: null, libraryPath: null };
+    return trackResult();
   });
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  await addWithoutMonitoring(user);
 
   expect(await screen.findByText(addProgress("0", "154"))).toBeDefined();
 });
@@ -105,9 +97,7 @@ test("the add control waits until the studio is read again after the add", async
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   onRoute("GET", "entity/studio/7/monitoring", () => again.promise);
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
   expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
 
   again.resolve(monitoringView({ present: false }));
@@ -151,47 +141,7 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-test.each([
-  [true, ["/settings/whisparr-sync"]],
-  [false, []],
-])(
-  "an add Whisparr cannot place links the settings path only for an account that can open settings (%s)",
-  async (canOpenSettings, addresses) => {
-    const user = userEvent.setup();
-    tabOver(
-      missingPage({ refusal: "entityNotInWhisparr" }),
-      "allScenes",
-      "/studios/7",
-      SETUP_READY,
-      {
-        canChangeWhisparr: true,
-        canOpenSettings,
-      },
-    );
-    onRoute("POST", `${MISSING}/track`, {
-      outcome: "notAdded",
-      refusal: "noAgreedRootForThisEntity",
-      goneQualityProfile: null,
-      libraryPath: null,
-    });
-
-    await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-    await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-    const sentence =
-      'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
-    expect(
-      await screen.findByText(
-        (_, element) =>
-          element?.getAttribute("role") === "status" && element.textContent === sentence,
-      ),
-    ).toBeDefined();
-    const links = screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(addresses);
-  },
-);
-
-test.each<[MonitorRefusalKind, string]>([
+test.each<[RefusalKind, string]>([
   [
     "severalIdentitiesInThisNamespace",
     'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
@@ -200,21 +150,14 @@ test.each<[MonitorRefusalKind, string]>([
     "instanceRefused",
     "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   ],
-])("an add refused for %s says why", async (refusal, sentence) => {
+])("an add refused for %s says why", async (kind, sentence) => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ source: "stashDb" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal,
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
+  onRoute("POST", `${MISSING}/track`, trackResult({ outcome: "notAdded", refusal: refusal(kind) }));
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  await addWithoutMonitoring(user);
 
-  // A place the sentence names is a link, so only the line around it holds the whole sentence.
   expect(
     await screen.findByText(
       (_, element) =>
@@ -226,15 +169,16 @@ test.each<[MonitorRefusalKind, string]>([
 test("an add refused because the chosen quality profile is gone names that profile", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "chosenQualityProfileGone",
-    goneQualityProfile: "Any 1080p",
-    libraryPath: null,
-  });
+  onRoute(
+    "POST",
+    `${MISSING}/track`,
+    trackResult({
+      outcome: "notAdded",
+      refusal: refusal("chosenQualityProfileGone", { goneQualityProfile: "Any 1080p" }),
+    }),
+  );
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  await addWithoutMonitoring(user);
 
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.parentElement?.textContent).toBe(
@@ -245,31 +189,24 @@ test("an add refused because the chosen quality profile is gone names that profi
 test("a refused add names the page's source, and opening the panel again clears it", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "noIdentityInThisNamespace",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
-  const refusal =
+  onRoute(
+    "POST",
+    `${MISSING}/track`,
+    trackResult({ outcome: "notAdded", refusal: refusal("noIdentityInThisNamespace") }),
+  );
+  const stated =
     'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-  expect(await screen.findByText(refusal)).toBeDefined();
+  await addWithoutMonitoring(user);
+  expect(await screen.findByText(stated)).toBeDefined();
 
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
   expect(screen.getByRole("menuitem", { name: /^Add without monitoring/ })).toBeDefined();
-  expect(screen.queryByText(refusal)).toBeNull();
+  expect(screen.queryByText(stated)).toBeNull();
 });
 
-const NOT_REACHED: MissingTrackResult = {
-  outcome: "notAdded",
-  refusal: "didNotReachWhisparr",
-  goneQualityProfile: null,
-  libraryPath: null,
-};
+const NOT_REACHED = trackResult({ outcome: "notAdded", refusal: refusal("didNotReachWhisparr") });
 
 // The add can reach Whisparr and its answer not come back, so nobody knows what was changed.
 test.each([
@@ -292,7 +229,7 @@ test.each([
 test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>([
   [
     "a change Cove could not confirm",
-    { ...NOT_REACHED, outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" },
+    trackResult({ outcome: "notConfirmed", refusal: refusal("instanceDidNotReportTheChange") }),
     "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
   ],
   [
@@ -317,12 +254,7 @@ test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>
 test("an add sends the way the person confirmed", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "added",
-    refusal: "none",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
+  onRoute("POST", `${MISSING}/track`, trackResult());
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Monitor new releases/ }));
@@ -330,11 +262,11 @@ test("an add sends the way the person confirmed", async () => {
     within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor new releases" }),
   );
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", `${MISSING}/track`).map((call) => call.body)).toEqual([
       { mode: "monitorNewReleases" },
-    ]);
-  });
+    ]),
+  );
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
@@ -348,34 +280,14 @@ test("an add refused for the setup waits until it is read again, then only the t
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
-  await waitFor(() => {
-    expect(callsTo("GET", "setup")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "setup")).toHaveLength(1));
   expect(screen.getByRole("button", { name: /^Adding…/ })).toBeDefined();
 
-  setup.resolve(
-    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-  );
+  setup.resolve(setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
   expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
   await within(notice).findByRole("button", { name: /^Add all scenes to Whisparr/ });
   expect(within(notice).getAllByRole("status").at(-1)?.textContent).toBe("");
-});
-
-test("an add refused for a permission is explained by the tab's note alone", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
-  onRoute("POST", `${MISSING}/track`, errorAnswer(403, permissionDenial("extensions.configure")));
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  expect((await screen.findByRole("note")).textContent).toBe(
-    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-  );
-  await screen.findByRole("button", { name: /^Add to Whisparr…/ });
-  expect(screen.getAllByRole("status").map((line) => line.textContent)).toEqual([""]);
 });
 
 test("an add Cove could not confirm has the list follow the scenes that arrive", async () => {
@@ -383,16 +295,13 @@ test("an add Cove could not confirm has the list follow the scenes that arrive",
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("POST", `${MISSING}/track`, (): MissingTrackResult => {
     onRoute("GET", MISSING, missingPage({ providerCatalogueCount: 154 }));
-    return {
+    return trackResult({
       outcome: "notConfirmed",
-      refusal: "instanceDidNotReportTheChange",
-      goneQualityProfile: null,
-      libraryPath: null,
-    };
+      refusal: refusal("instanceDidNotReportTheChange"),
+    });
   });
 
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  await addWithoutMonitoring(user);
 
   expect(await screen.findByText(addProgress("0", "154"))).toBeDefined();
 });

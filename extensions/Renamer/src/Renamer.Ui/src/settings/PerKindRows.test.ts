@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// What each row says about a kind, and what its two buttons do to the stored map, read off a real
-// render. The destination editor stands in, so the rows read only this component's text.
+// The destination editor is mocked, so that a row's text is this component's only.
 import { test, expect, vi, afterEach } from "vitest";
 import { createElement } from "react";
 import { render, screen, within, cleanup } from "@testing-library/react";
@@ -25,7 +24,6 @@ function renderRows(kinds: RenamerOptions["kinds"]) {
 
   const { container } = render(createElement(PerKindRows, { options, set, library: LIBRARY }));
 
-  // A row is the element holding the kind's name; its buttons are the ones that act on that kind.
   const row = (label: string) => {
     const element = screen.getByText(label).parentElement;
     if (!element) throw new Error(`No row for ${label}`);
@@ -68,8 +66,7 @@ test("an excluded kind reads as not renamed, and offers the way back", async () 
 
   await view.row("Videos").click("Include");
 
-  // Including drops the entry rather than storing an enabled kind with no folder, which is what the
-  // absent entry already means.
+  // An absent entry already means this.
   expect(view.set).toHaveBeenCalledWith("kinds", {});
 });
 
@@ -79,7 +76,6 @@ test("an excluded kind cannot be sent back to the default without being included
   expect(view.row("Videos").button("Use default").disabled).toBe(true);
   await view.row("Videos").click("Use default");
 
-  // Pressing it must not quietly start renaming a kind the user excluded on purpose.
   expect(view.set).not.toHaveBeenCalled();
 });
 

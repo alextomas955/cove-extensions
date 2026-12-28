@@ -4,11 +4,8 @@ using Renamer.Options;
 
 namespace Renamer.Tests.TestSupport;
 
-// Compares RenamerOptions instances by the document they persist as. The persisted blob is the
-// contract the panel and the store share, so comparing it covers every member the model declares
-// without a projection that a member added later could be left out of. Object members are ordered
-// by name because a Dictionary{TKey,TValue} carries no guaranteed order and a round-trip may
-// reorder its keys.
+// Compares options by the document they are stored as. Members are sorted, because a Dictionary has no fixed
+// order.
 internal static class OptionsJson
 {
     public static string Canonical(RenamerOptions? options)

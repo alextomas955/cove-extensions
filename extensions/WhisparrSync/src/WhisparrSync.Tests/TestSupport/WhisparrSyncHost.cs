@@ -23,16 +23,18 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>The extension as Cove runs it: its own registrations, in Cove's own container.</summary>
+/// <summary>The extension as Cove runs it: its own registrations, in Cove's own
+/// container.</summary>
 /// <remarks>
 /// <para>
 /// Cove's <see cref="ExtensionServiceOverlay"/> builds the container from the shipped
-/// ConfigureServices, and every request and job runs in a scope of it. What lies outside the product
-/// is replaced: the database, the network, Cove's job list and importer, the clock, and who is asking.
+/// ConfigureServices, and every request and job runs in a scope of it. What lies outside the
+/// extension is replaced: the database, the network, Cove's job list and importer, the clock, and
+/// who is asking.
 /// </para>
 /// <para>
-/// Cove also refuses a caller before a handler runs. That step is left out, so a refusal here is the
-/// handler's own.
+/// Cove also refuses a caller before a handler runs. That step is left out, so a refusal here is
+/// the handler's own.
 /// </para>
 /// </remarks>
 internal sealed partial class WhisparrSyncHost : IAsyncDisposable
@@ -73,6 +75,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         services.AddScoped<IScanService>(_ => Scans);
         services.AddScoped<IMetadataServerService>(_ => Metadata);
         Cove = services.BuildServiceProvider();
+        Jobs.Asking = Cove.GetRequiredService<ICurrentPrincipalAccessor>();
 
         _overlay = new ExtensionServiceOverlay(Cove, [.. services], null);
         var context = new ExtensionContext
@@ -103,7 +106,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     public LibrarySeed Library { get; }
 
-    public SettingsStore Store { get; } = new();
+    public FakeStore Store { get; } = new();
 
     public CoveConfiguration Configuration { get; }
         = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
@@ -132,7 +135,6 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     /// <summary>What Cove hands InitializeAsync and RunAsync: no scoped service resolves from it.</summary>
     public IServiceProvider Services { get; }
 
-    /// <summary>The routes the extension mounted.</summary>
     public IReadOnlyList<RouteEndpoint> Routes { get; private set; } = [];
 
     private ServiceProvider Cove { get; }
@@ -170,19 +172,17 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         return host;
     }
 
-    /// <summary>A Cove account that holds these permissions.</summary>
     public static CovePrincipal CallerHolding(params string[] permissions)
         => FakePrincipalAccessor.WithPermissions(permissions).Current!;
 
     public IServiceScope CreateScope() => _overlay.CreateScope(Extension.Id);
 
-    /// <summary>Does to the container what Cove does when a reader turns the extension off.</summary>
+    /// <summary>Does to the container what Cove does when a user turns the extension off.</summary>
     public void TakeTheExtensionDown() => _overlay.Remove(Extension.Id);
 
     /// <summary>A context no principal reads through, so a case sees every stored row.</summary>
     public CoveContext NewContext() => new(_ownDatabase);
 
-    /// <summary>The address of a route, from the part below the extension's own prefix.</summary>
     public string Route(string below) => "/api/extensions/" + Extension.Id + "/" + below;
 
     public async Task<T> GetAsync<T>(string below)
@@ -196,7 +196,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     /// <summary>
     /// Runs every queued job, and each job those jobs queue. Cancelling <paramref name="stopping"/>
-    /// while one runs is a reader who cancels it in Cove.
+    /// while one runs is a user who cancels it in Cove.
     /// </summary>
     public async Task<RecordingJobProgress> RunJobsAsync(CancellationTokenSource? stopping = null)
     {
@@ -206,7 +206,11 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         return progress;
     }
 
-    /// <summary>Tells the extension a library scan of Cove's has ended.</summary>
+    public JobInfo LastJob => Jobs.GetAllJobs()[^1];
+
+    public void AssertFailed(string said)
+        => Assert.Equal((JobStatus.Failed, said), (LastJob.Status, LastJob.Error));
+
     public async Task EndLibraryScanAsync()
     {
         using var scope = CreateScope();
@@ -236,7 +240,6 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         return await Http.SendAsync(request, Ct);
     }
 
-    /// <summary>The settings as they are stored now.</summary>
     public async Task<WhisparrSyncOptions> StoredOptionsAsync()
     {
         using var scope = CreateScope();
@@ -255,7 +258,6 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     /// <summary>The settings as Cove keeps them, or null where none are kept.</summary>
     public Task<string?> StoredBlobAsync() => Store.GetAsync(OptionsStore.Key, Ct);
 
-    /// <summary>The saved address and key, or null where none are saved.</summary>
     public async Task<(string? Address, string? Key)?> StoredConnectionAsync()
     {
         await using var db = NewContext();
@@ -272,7 +274,9 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
             .ExecuteUpdateAsync(row => row.SetProperty(entity => entity.Address, address), Ct);
     }
 
-    /// <summary>Does what a reader does until the setup checklist passes, and answers the library folder.</summary>
+    /// <summary>
+    /// Does what a user does until the setup checklist passes, and answers the library folder.
+    /// </summary>
     public async Task<string> FinishSetupAsync()
     {
         var folder = AddLibraryFolder();

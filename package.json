@@ -14,7 +14,7 @@
     "lint:fix": "eslint . --fix",
     "prepare": "lefthook install",
     "syncpack": "syncpack lint",
-    "test": "node --test scripts/*.test.mjs"
+    "test": "node --test scripts/*.test.mjs eslint.config.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -23,7 +23,6 @@
     "eslint-config-prettier": "10.2.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-boundaries": "7.4.5",
-    "eslint-plugin-import-x": "4.20.4",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
     "jscpd": "5.4.4",
@@ -43,7 +42,9 @@
   },
   "workspaces": [
     "tests/e2e",
-    "extensions/*/e2e"
+    "extensions/*/e2e",
+    "extensions/*/src/*.Ui",
+    "shared/ui-shared"
   ],
   "engines": {
     "node": ">=22.18"

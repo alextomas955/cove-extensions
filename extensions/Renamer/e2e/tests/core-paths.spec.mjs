@@ -1,12 +1,6 @@
-// Core rename, undo and live-preview coverage driven through the UI rather than the REST API.
-// "Rename selected" raises a native confirm() carrying the real computed preview text, while "Undo
-// last rename" opens an in-app React modal, not a native dialog.
-//
-// `@smoke` marks the tests spanning install, enable, rename and undo, one per contract in the
-// cheapest file that carries it. `ci.yml` selects them with `--grep @smoke` on its newest-GA leg.
-// It is a selection, never a tier: every one of these runs in the full suite too.
+// `@smoke` marks the tests that CI runs against the newest Cove release. The full run includes them too.
 import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
-import { VideosPage } from "@cove-extensions/e2e/pages/videos-page";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { assertRenamedTo, assertRestoredTo, basename } from "../lib/rename-assertions.mjs";
 
@@ -27,8 +21,6 @@ test("editing the filename template updates the live preview and enables Save", 
   await expect(settingsPage.saveChangesButton).toBeVisible();
 });
 
-// The names come from the engine: the template each button puts in the field is planned against an item
-// that has a title and none of the tokens the presets put before it.
 test("every preset starts the name with the title when the item has no studio, date or performers", async ({
   page,
   harness,
@@ -36,7 +28,7 @@ test("every preset starts the name with the title when the item has no studio, d
   api,
 }) => {
   const destName = `preset-${Date.now()}.mp4`;
-  const video = await seedVideo({ container: harness.container, baseUrl, destName });
+  const video = await seedVideo(harness, { destName });
   expect((await api.put(`/api/videos/${video.id}`, { Title: "Only A Title" })).ok).toBe(true);
 
   const settingsPage = new RenamerSettingsPage(page, baseUrl);
@@ -47,7 +39,7 @@ test("every preset starts the name with the title when the item has no studio, d
     await preset.click();
     const template = await settingsPage.filenameTemplateInput.inputValue();
     const planned = await api.post(`${ROUTE}/scan-rows`, {
-      Options: JSON.stringify({ FilenameTemplate: template }),
+      Options: { FilenameTemplate: template },
       Query: destName,
     });
     expect(planned.json.rows, planned.text).toHaveLength(1);
@@ -60,7 +52,7 @@ test("Rename all files asks first: Cancel starts nothing and confirming starts o
   baseUrl,
   restoredOptions: _restoredOptions,
 }) => {
-  // Answered here, because a real run would rename every item on this worker's shared instance.
+  // Answered here, because a real run would rename every video of this worker's Cove.
   let starts = 0;
   await page.route("**/renamer-library", async (route) => {
     starts += 1;
@@ -79,7 +71,7 @@ test("Rename all files asks first: Cancel starts nothing and confirming starts o
   await expect(settingsPage.renameAllDialog).toBeHidden();
   await expect(page.getByText(/induced failure/)).toBeVisible();
 
-  // Read once the confirmed start has been answered, so a start that Cancel made is in the count.
+  // Read after the confirmed start, so a start made by Cancel would be in the count.
   expect(starts).toBe(1);
 });
 
@@ -102,12 +94,10 @@ test(
   "selecting a video and clicking Rename selected renames it on disk and in the DB; Undo restores it",
   { tag: "@smoke" },
   async ({ page, harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
-    const video = await seedVideo({ container: harness.container, baseUrl });
+    const video = await seedVideo(harness);
     const originalFilename = video.files[0].path.split("/").pop();
     const originalPath = video.files[0].path;
 
-    // A title of letters and spaces only passes through the sanitizer unchanged, so the exact
-    // resulting basename can be asserted rather than only "the path changed".
     const title = "Core Path Rename Test";
     const expectedBasename = `${title}.mp4`;
 
@@ -118,8 +108,7 @@ test(
 
     const videosPage = new VideosPage(page, baseUrl);
     await videosPage.goto();
-    // Select the card by its filename before setting a Title: the grid card's accessible name follows
-    // the item's title once one is set, so selecting first keeps the filename-based lookup valid.
+    // Selected before it gets a title, because the card is then labelled with the title.
     await videosPage.selectCard(originalFilename);
 
     const setTitle = await api.put(`/api/videos/${video.id}`, { Title: title });
@@ -146,7 +135,6 @@ test(
       renamedPath,
     });
 
-    // The grid labels a card by its title once one is set.
     await videosPage.goto();
     await expect(page.getByRole("link", { name: `Open video ${title}` })).toBeVisible();
   },

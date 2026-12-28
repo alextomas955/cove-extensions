@@ -1,6 +1,4 @@
-using Cove.Plugins;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -10,20 +8,18 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Links the files of one studio or performer.</summary>
 internal sealed class LinkEntityFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
     EntityLinking linking,
     SceneMarker marker,
-    IExtensionServiceScopeFactory scopes,
     ILogger<LinkEntityFilesJob> log)
 {
     // Also the id of the job that links one scene.
     internal const string JobId = "link-files";
 
-    // markListed also monitors the scenes the instance lists that the library does not hold, after
-    // the files are linked.
+    // markListed also monitors the scenes Whisparr lists that the library does not hold, after the
+    // files are linked.
     internal static Task<string> EnqueueAsync(
         EntityJobs jobs, WhisparrEntityKind kind, int coveId, bool markListed, CancellationToken ct)
         => jobs.EnqueueAsync<LinkEntityFilesJob>(
@@ -41,12 +37,8 @@ internal sealed class LinkEntityFilesJob(
         CancellationToken ct)
     {
         var nothingLinked = LinkAiming.NothingLinkedSentence(markListed);
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            // A monitor can have started the run, so the line names only what the run left undone.
-            throw RunReport.NothingDone(nothingLinked + " " + refused, progress);
-        }
+        // A monitor can have started the run, so the line names only what the run left undone.
+        var checkedAddress = await setup.RequireAsync(progress, ct, nothingLinked).ConfigureAwait(false);
 
         var run = await linking.RunAsync(
                 await aiming.AtAsync(checkedAddress, nothingLinked, ct).ConfigureAwait(false),
@@ -54,8 +46,6 @@ internal sealed class LinkEntityFilesJob(
                 progress,
                 ct)
             .ConfigureAwait(false);
-
-        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         WhisparrSyncLog.LinkingEnded(
             log,
@@ -86,7 +76,7 @@ internal sealed class LinkEntityFilesJob(
                     Unfinished = report.Unfinished
                         || marked is
                     { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
-                            or { Failed: > 0 },
+                            or { Scenes.Failed: > 0 },
                 };
             }
         }

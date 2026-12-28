@@ -1,10 +1,6 @@
 /**
- * The containers a settings page is stacked from: the page-level card, the blocks inside one, and
- * the two that reveal their body on a toggle or a click.
- *
- * Cove's own `SettingsSection` and `CollapsibleSection` are not importable from an extension bundle,
- * so these match their classes rather than wrapping them. Presentational, except for
- * {@link CollapsibleSection}, which owns whether it is open.
+ * Cove exports neither its `SettingsSection` nor its `CollapsibleSection` to extensions, so these
+ * copy their classes.
  */
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
@@ -12,26 +8,21 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { Toggle } from "./fields";
 
-/** A titled block inside a section: Cove's task-row and collapsible-section title. */
 export const SUBTITLE_CLASS = "text-sm font-medium text-foreground";
 
-/**
- * A field group, matching Cove sub-card styling. Named through `aria-labelledby`, so it exposes a
- * region a reader can jump to and a test can address by its title.
- */
 export function GroupCard({
   title,
   description,
   badge,
   headerRight,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   badge?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="rounded-xl border border-border bg-card p-4">
@@ -54,21 +45,17 @@ export function GroupCard({
   );
 }
 
-/**
- * A titled block inside a {@link SectionCard}, for a card that holds more than one subject. Named
- * through `aria-labelledby`, so a nested block stays addressable by its own title.
- */
 export function CardSection({
   title,
   description,
   divided = false,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   divided?: boolean;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section
@@ -84,32 +71,26 @@ export function CardSection({
   );
 }
 
-/**
- * The primary settings section container, matching Cove's own `SettingsSection`. Presentational
- * only.
- */
 export function SectionCard({
   title,
   description,
   badge,
   headerRight,
   children,
-}: {
+}: Readonly<{
   title?: string;
   description?: string;
   badge?: ReactNode;
   headerRight?: ReactNode;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   const hasHeader = Boolean(title) || Boolean(description) || badge != null || headerRight != null;
   return (
     <section
-      // A card with no title has no name to expose, and an unnamed section is no landmark at all.
       aria-labelledby={title ? headingId : undefined}
       className="rounded-2xl border border-border bg-surface p-5"
-      // Cove's `SettingsSection` shadow, inline: as an arbitrary-value class it fails check-classes
-      // in every bundle that does not allow-list it.
+      // Cove's `SettingsSection` shadow.
       style={{ boxShadow: "0 12px 30px -20px rgba(0,0,0,0.7)" }}
     >
       {hasHeader ? (
@@ -133,23 +114,19 @@ export function SectionCard({
   );
 }
 
-/**
- * A card whose header carries an enable {@link Toggle}. The card stays visible when off and only its
- * body is withheld. The toggle state is the caller's, so this is presentational.
- */
 export function ToggleHeaderCard({
   title,
   description,
   enabled,
   onToggle,
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: string;
   enabled: boolean;
   onToggle: (enabled: boolean) => void;
   children: ReactNode;
-}) {
+}>) {
   const headingId = useId();
   return (
     <section
@@ -174,29 +151,23 @@ export function ToggleHeaderCard({
   );
 }
 
-/**
- * Progressive-disclosure section, collapsed by default. The header always shows the title and a
- * one-line `summary`, so a closed section still says what is inside. Owns its own open state.
- */
 export function CollapsibleSection({
   title,
   summary,
   defaultOpen = false,
   children,
-}: {
+}: Readonly<{
   title: string;
   summary?: string;
   defaultOpen?: boolean;
   children: ReactNode;
-}) {
+}>) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <button
         type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-4 bg-card px-4 py-3 text-left transition-colors hover:bg-card-hover"
       >

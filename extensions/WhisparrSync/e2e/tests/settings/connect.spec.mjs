@@ -1,6 +1,4 @@
-// Connect on the settings page, against a running Whisparr that nothing has connected yet.
 import { expect } from "@cove-extensions/e2e";
-import { startWhisparr } from "@cove-extensions/e2e/whisparr";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
@@ -10,15 +8,15 @@ import {
   SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
 } from "../../lib/contract.mjs";
+import { startWhisparr } from "../../lib/whisparr-fixture.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
 
 const NOTIFICATION_PATH = "/api/v5/notification";
 
-// The build the fixture image is pinned to, written out so a moved image fails here.
+// The build the fixture image is pinned to, so a moved image fails here.
 const PINNED_VERSION = "5.0.0.320";
 
-// The right shape for a key, and not the one the instance holds.
 const WRONG_KEY = "0000000000000000000000000000dead";
 
 const ANSWER_BUDGET_MS = 60_000;
@@ -137,8 +135,8 @@ test("the page reports a wrong key, and one Connect stores the connection and co
       page.getByText(`Whisparr reaches Cove at ${registered.coveAddress}.`),
     ).toBeVisible();
 
-    // The browser reaches this Cove at a published port on the host, which the Whisparr container
-    // cannot reach, so the address registered has to be one Cove found for itself.
+    // The Whisparr container cannot reach the port the browser uses, so the address registered has
+    // to be one Cove found for itself.
     expect(registered.coveAddress).not.toBe(baseUrl);
     const listed = await whisparr.api.get(NOTIFICATION_PATH);
     const urls = (listed.json ?? []).map(

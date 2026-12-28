@@ -135,9 +135,9 @@ test.each([
     ],
     failed: false,
   },
-])("the current step is marked failed for $reading: $failed", ({ items, failed }) => {
-  expect(setupSteps(items).currentFailed).toBe(failed);
-});
+])("the current step is marked failed for $reading: $failed", ({ items, failed }) =>
+  expect(setupSteps(items).currentFailed).toBe(failed),
+);
 
 test.each([
   { agreement: "nothingResolved", asked: true },
@@ -146,42 +146,30 @@ test.each([
   { agreement: "probeCouldNotBeRead", asked: false },
 ] as const)(
   "a root folder refused with $agreement asks for a path: $asked",
-  ({ agreement, asked }) => {
+  ({ agreement, asked }) =>
     expect(
       needsAStatedPath([{ ...check("rootFolders", "failed", "rootNotInCoveLibrary"), agreement }]),
-    ).toBe(asked);
-  },
+    ).toBe(asked),
 );
 
-test("a connection that fails names the stored address, as the connection test does", () => {
+test("a connection that fails names the stored address, as the connection test does", () =>
   expect(
     sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969"),
-  ).toContain("http://whisparr:6969");
-});
+  ).toContain("http://whisparr:6969"));
 
 // Registering is how the webhook check comes to pass, so its own failure does not stop it.
 test.each([
   { reading: "every check passed", setup: SETUP_READY, error: null, change: null, connect: null },
   {
     reading: "the webhook check failed",
-    setup: setupFailing({
-      kind: "callback",
-      subject: null,
-      reason: "notRegistered",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
     error: null,
     change: "Unavailable until the Import webhook check passes.",
     connect: null,
   },
   {
     reading: "the connection check failed",
-    setup: setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "notConfigured",
-      agreement: null,
-    }),
+    setup: setupFailing({ kind: "connection", reason: "notConfigured" }),
     error: null,
     change: "Unavailable until the Whisparr connection check passes.",
     connect: "Unavailable until the Whisparr connection check passes.",

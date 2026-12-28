@@ -3,16 +3,14 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// Answers that are not the instance's own, each scripted through Answering.
+// Answers that are not Whisparr's own, each scripted through Answering.
 internal sealed partial class WhisparrDouble
 {
-    /// <summary>An answer that says Whisparr failed at the request.</summary>
     public static HttpResponseMessage Error() => Json(HttpStatusCode.InternalServerError, "{}");
 
-    /// <summary>A connection that is lost before any answer.</summary>
     public static HttpResponseMessage Lost() => throw new HttpRequestException("The connection was lost.");
 
-    /// <summary>An answer longer than this product reads.</summary>
+    /// <summary>An answer longer than this extension reads.</summary>
     public static HttpResponseMessage TooLong(HttpStatusCode status = HttpStatusCode.OK)
         => Json(status, $"\"{new string('o', (int)WhisparrTransport.MaxResponseBytes)}\"");
 
@@ -24,7 +22,7 @@ internal sealed partial class WhisparrDouble
         return answer;
     }
 
-    /// <summary>Loses the connection to each request on <paramref name="route"/> before it is worked on.</summary>
+    /// <summary>Loses the connection before the request is worked on.</summary>
     public void LosesTheConnectionOn(HttpMethod method, string route)
         => Answering = sent => sent.Is(method, route) ? Lost() : null;
 
@@ -34,4 +32,19 @@ internal sealed partial class WhisparrDouble
     /// </summary>
     public void AnswersAfterAWrite(string route, Func<HttpResponseMessage?> answer)
         => Answering = sent => sent.Is(HttpMethod.Get, route) && Writes.Count > 0 ? answer() : null;
+
+    public void AnswersAfterTheChecks(Func<SentRequest, HttpResponseMessage?> answer)
+    {
+        var checkedAll = false;
+        Answering = sent =>
+        {
+            checkedAll |= IsLastOfTheChecks(sent);
+            return checkedAll ? answer(sent) : null;
+        };
+    }
+
+    public void AtTheEndOfTheChecks(Func<Task> act)
+        => Arriving = sent => IsLastOfTheChecks(sent) ? act() : Task.CompletedTask;
+
+    private static bool IsLastOfTheChecks(SentRequest sent) => sent.Is(HttpMethod.Get, "config/host");
 }

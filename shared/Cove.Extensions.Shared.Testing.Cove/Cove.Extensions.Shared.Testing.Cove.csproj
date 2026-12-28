@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Test support, never a plugin. Its consumers run outside Cove, so it keeps the host assemblies. -->
+    <EnableDynamicLoading>false</EnableDynamicLoading>
+    <CoveStripHostProvidedAssemblies>false</CoveStripHostProvidedAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!-- Cove's real context is on no package feed. It brings Cove.Core from the same checkout. -->
+    <ProjectReference Include="$(CoveDataProjectPath)" />
+  </ItemGroup>
+
+  <!-- Without a checkout MSBuild drops the reference above, and the first sign is a list of CS0234. -->
+  <Target Name="RequireCoveSource" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(CoveSourceMode)' != 'source'"
+           Text="An extension's test project requires a Cove source checkout (CoveSourceMode is '$(CoveSourceMode)'). Point COVE_REPO or -p:CoveRepoRoot at one. The extension itself builds and publishes without a checkout; its tests do not." />
+  </Target>
+</Project>

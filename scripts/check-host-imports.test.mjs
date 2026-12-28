@@ -1,6 +1,4 @@
-// Drives the real check-host-imports.mjs as a child process against a fixture repository and a
-// fixture Cove checkout. The script resolves the repository from its own location, so each fixture
-// gets a copy of it under its own `scripts/`.
+// The script finds the repo from its own location, so each fixture has a copy of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -16,12 +14,7 @@ function write(root, relative, content) {
   fs.writeFileSync(path.join(root, relative), content);
 }
 
-/**
- * A parent directory holding `repo/` and, unless `hostExports` is null, `cove/` with one shim per
- * checked package exporting those names. The repository sits one level down so its `../cove` default
- * lands inside the fixture. The script requires every shim it checks, so both are written unless the
- * caller is testing a missing one.
- */
+/** `repo/` with `cove/` beside it, which is where the script looks by default. */
 function fixture({
   source,
   hostExports = { "lucide-react": ["Check", "Plus"], "react-query": ["useQuery"] },
@@ -79,7 +72,7 @@ test("type-only imports are not checked, and an aliased import is checked by its
   try {
     const result = run(f, f.cove);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /OK \(1 imports across 1 UI bundles/);
+    assert.match(result.stdout, /OK \(1 imports across 1 source roots/);
   } finally {
     fs.rmSync(f.parent, { recursive: true, force: true });
   }
@@ -97,6 +90,19 @@ test("a react-query name the host's version does not export fails too", () => {
       /"useFutureThing" is absent from the host's @tanstack\/react-query/,
     );
     assert.doesNotMatch(result.stderr, /"useQuery"/);
+  } finally {
+    fs.rmSync(f.parent, { recursive: true, force: true });
+  }
+});
+
+test("the shared UI package, which every bundle compiles in, is checked too", () => {
+  const f = fixture({ source: 'import { Check } from "lucide-react";\n' });
+  write(f.repo, "shared/ui-shared/src/chips.tsx", 'import { Sparkles } from "lucide-react";\n');
+  try {
+    const result = run(f, f.cove);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /shared[/\\]ui-shared[/\\]src[/\\]chips\.tsx/);
+    assert.match(result.stderr, /"Sparkles" is absent from the host's lucide-react/);
   } finally {
     fs.rmSync(f.parent, { recursive: true, force: true });
   }

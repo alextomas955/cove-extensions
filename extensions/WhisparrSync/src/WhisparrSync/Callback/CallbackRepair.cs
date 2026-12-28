@@ -1,15 +1,14 @@
 using System.Net;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Callback;
 
-/// <summary>Moves the import webhook when the address Whisparr holds for Cove stopped being Cove's.</summary>
-/// <remarks>
+/// <summary>
 /// A container can come back from a restart with another address. Whisparr then calls the old one,
 /// and neither side reports it.
-/// </remarks>
+/// </summary>
 internal sealed class CallbackRepair(
     OptionsStore options,
     WhisparrTargets targets,
@@ -23,11 +22,11 @@ internal sealed class CallbackRepair(
     /// and this machine's own addresses, and registers the first it reaches.
     /// </summary>
     /// <remarks>
-    /// The stored address is tested first and stays where Whisparr reaches it: a published container
-    /// port answers on an address of the Docker host. A webhook that was removed or readdressed in
-    /// Whisparr is left as it is.
+    /// The stored address is tested first and stays where Whisparr reaches it, because a published
+    /// container port answers on an address of the Docker host. A webhook that the user removed or
+    /// changed in Whisparr is left as it is.
     /// </remarks>
-    /// <returns>True where Whisparr reached the stored address, so there is no need to ask again.</returns>
+    /// <returns>True where there is no need to ask again.</returns>
     public async Task<bool> RunAsync(CancellationToken ct)
     {
         var stored = (await options.LoadAsync(ct).ConfigureAwait(false)).CallbackHost;

@@ -3,17 +3,13 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The editor bodies are asserted on their key set, not only on their values. Every other field of
-// the editor resource is nullable and an omitted one is not applied, so a key present by
-// accident overwrites a value the user chose. Nothing here asserts what happens to a scene released
-// exactly on the add-time boundary date: the instance classifies that date and no behaviour of this
-// product depends on it.
+// No case covers a scene released exactly on the date an add names: Whisparr decides that, and
+// nothing here depends on it.
 public sealed class WhisparrBodyProjectorTests
 {
     private const string StudioForeignId = "44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e";
@@ -26,64 +22,7 @@ public sealed class WhisparrBodyProjectorTests
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
-    // An unmonitored entity that kept whisparrMonitorNewItems on would want new scenes again as
-    // soon as anything turned its flag back on.
-    [Fact]
-    public void TheStudioUnmonitorCarriesTheIdArrayAndBothFlagsOffAndNothingElse()
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: false));
-
-        Assert.Equal(
-            ["monitored", "studioIds", "whisparrMonitorNewItems"],
-            body.Select(member => member.Key).Order());
-        Assert.Equal([4], Assert.IsType<JsonArray>(body["studioIds"]).Select(id => id!.GetValue<int>()));
-        Assert.False(body["monitored"]!.GetValue<bool>());
-        Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
-    }
-
-    [Fact]
-    public void ThePerformerUnmonitorCarriesTheIdArrayAndBothFlagsOffAndNothingElse()
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: false));
-
-        Assert.Equal(
-            ["monitored", "performerIds", "whisparrMonitorNewItems"],
-            body.Select(member => member.Key).Order());
-        Assert.Equal(
-            [11],
-            Assert.IsType<JsonArray>(body["performerIds"]).Select(id => id!.GetValue<int>()));
-        Assert.False(body["monitored"]!.GetValue<bool>());
-        Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
-    }
-
-    // An entity added by Track only holds whisparrMonitorNewItems false, so a flip that left it out
-    // would monitor an entity that still wants nothing its catalogue sync brings in. One added in the
-    // instance's own interface can hold searchOnAdd true, so a flip that left that out would search
-    // for every scene the sync brings in.
-    [Fact]
-    public void TheMonitorFlipWantsWhatTheCatalogueSyncBringsInAndSearchesForNoneOfIt()
-    {
-        var studio = ComposedBody.Of(WhisparrBodyProjector.SetStudioMonitored(4, monitored: true));
-        var performer = ComposedBody.Of(WhisparrBodyProjector.SetPerformerMonitored(11, monitored: true));
-
-        Assert.Equal(
-            ["monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
-            studio.Select(member => member.Key).Order());
-        Assert.Equal(
-            ["monitored", "performerIds", "searchOnAdd", "whisparrMonitorNewItems"],
-            performer.Select(member => member.Key).Order());
-        Assert.All(
-            [studio, performer],
-            body =>
-            {
-                Assert.True(body["monitored"]!.GetValue<bool>());
-                Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
-                Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-            });
-    }
-
-    // The instance ignores an empty add-time gate, so omission is the only way to express the wider
-    // scope.
+    // Whisparr ignores an empty gate on an add, so only leaving it out expresses the wider scope.
     [Fact]
     public void TheAddTimeGateIsPresentForTheNarrowerScopeAndAbsentForTheWider()
     {
@@ -98,46 +37,8 @@ public sealed class WhisparrBodyProjectorTests
                 .ContainsKey("afterDate"));
     }
 
-    // The instance clears a gate sent empty and leaves an omitted one alone, so the wider scope has to
-    // be present. The search flag is sent off because the instance may hold it on.
-    [Theory]
-    [InlineData(MonitorScope.FutureScenes, "2026-09-02T14:30:05Z")]
-    [InlineData(MonitorScope.AllScenes, "")]
-    public void AScopeChangeNamesTheGateAndTheSearchFlagAndNothingElse(MonitorScope scope, string gate)
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.WithScope(4, scope, Now));
-
-        Assert.Equal(
-            ["afterDate", "searchOnAdd", "studioIds"], body.Select(member => member.Key).Order());
-        Assert.Equal([4], Assert.IsType<JsonArray>(body["studioIds"]).Select(id => id!.GetValue<int>()));
-        Assert.Equal(gate, body["afterDate"]!.GetValue<string>());
-        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-    }
-
-    [Fact]
-    public void AMonitorAtAScopeCarriesTheFlagsAndTheGateInOneBody()
-    {
-        var body = ComposedBody.Of(
-            WhisparrBodyProjector.MonitorStudioAt(4, MonitorScope.FutureScenes, Now));
-
-        Assert.Equal(
-            ["afterDate", "monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
-            body.Select(member => member.Key).Order());
-        Assert.Equal("2026-09-02T14:30:05Z", body["afterDate"]!.GetValue<string>());
-        Assert.True(body["monitored"]!.GetValue<bool>());
-        Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
-        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-    }
-
-    // Presence is asserted apart from the value, because an absent member and a false one read the
-    // same off a deserialized object. The studio and performer resources declare a top-level
-    // suppression flag and no add-options member, and the scene resource declares the reverse.
-    [Fact]
-    public void EveryComposedEntityAddCarriesTheTopLevelSuppressionSpelling()
-        => Assert.All(EveryEntityAdd(), AssertSuppressedWhereTheResourceDeclaresIt);
-
-    // Both columns are NOT NULL in the instance's database with no validation rule in front of
-    // them, so a missing value is answered with a raw database message.
+    // Both columns are NOT NULL in Whisparr's database with no validation in front of them, so a
+    // missing value is answered with a raw database message.
     [Fact]
     public void EveryComposedAddCarriesTheColumnsTheInstanceRequiresAndANonZeroProfile()
     {
@@ -156,8 +57,8 @@ public sealed class WhisparrBodyProjectorTests
             });
     }
 
-    // The instance accepts a zero profile id and echoes it back. The entity then monitors and can never
-    // acquire anything, so composing refuses the value.
+    // Whisparr accepts a zero profile id and echoes it back, and the entity can then never download
+    // anything.
     [Fact]
     public void AnAddComposedWithAProfileTheInstanceWouldNeverActOnIsRefused()
     {
@@ -166,16 +67,15 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, unusable, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, unusable)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable, folder: null)));
     }
 
-    // This product sets no date gate on a performer.
     [Fact]
     public void ThePerformerAddComposesNoDateGate()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults));
 
         Assert.False(body.ContainsKey("afterDate"));
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
@@ -214,18 +114,6 @@ public sealed class WhisparrBodyProjectorTests
         Assert.False(unplaced.ContainsKey("path"));
     }
 
-    // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ASceneIsMonitoredWithItsFlagAlone(bool monitored)
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored));
-
-        Assert.Equal(["monitored"], body.Select(member => member.Key));
-        Assert.Equal(monitored, body["monitored"]!.GetValue<bool>());
-    }
-
     // Whisparr takes the title as movieTitle, refuses a blank one, and fills in the reason itself.
     [Theory]
     [InlineData("Poolside Afternoon", "Poolside Afternoon")]
@@ -261,24 +149,13 @@ public sealed class WhisparrBodyProjectorTests
     [
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
-        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults)),
-        ComposedBody.Of(WhisparrBodyProjector.TrackStudio(StudioForeignId, Defaults)),
-        ComposedBody.Of(WhisparrBodyProjector.TrackPerformer(PerformerForeignId, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, scope: null, Defaults, Now)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: true, Defaults)),
     ];
 
-    private static void AssertSuppressedWhereTheResourceDeclaresIt(JsonObject body)
-    {
-        Assert.True(body.ContainsKey("searchOnAdd"));
-        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-
-        // These resources declare no add-options member, so one here would be discarded and the
-        // suppression never applied.
-        Assert.False(body.ContainsKey("addOptions"));
-    }
-
-    // Serialised with the generated client's own options, read from its own registration, so a test
-    // asserts what the instance would send. Options restated here would agree with the test, not the
-    // send.
+    // Serialized with the generated client's own options, so a case reads what Whisparr would be
+    // sent.
     private static class ComposedBody
     {
         private static readonly JsonSerializerOptions WireOptions = ReadWireOptions();

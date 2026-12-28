@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   jobStatus,
   missingPage,
@@ -12,7 +12,7 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
 import {
@@ -30,21 +30,11 @@ import {
 } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  window.history.replaceState({}, "", "/");
-});
-
-// The server holds the instance's list between page reads. Refresh is the read that asks for it
-// again, so the server answers it with the list as it has grown since.
+// The server holds Whisparr's list between page reads.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
   const arriving = {
     cards: [CARD],
@@ -65,25 +55,17 @@ test("Refresh reads the instance's list again, and the first read takes the held
   expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
-// After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
-// while it was down. The server answers every read from a held setup reading that found Whisparr
-// unreachable, so the setup is read again before the list.
+// The server answers every read from a held setup reading that found Whisparr unreachable, so the
+// setup is read again before the list.
 test("Refresh reads the setup again, then the list and the entity's monitoring", async () => {
   tabOver(
     missingPage(),
     "allScenes",
     "/studios/7",
-    setupFailing({
-      kind: "connection",
-      subject: null,
-      reason: "unreachable",
-      agreement: null,
-    }),
+    setupFailing({ kind: "connection", reason: "unreachable" }),
   );
   answerSetupReadAgain(SETUP_READY);
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
   expect(screen.getByRole("note").textContent).toBe(
     "Cove could not reach Whisparr. Check that Whisparr is running.",
   );
@@ -91,12 +73,8 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("note")).toBeNull();
-  });
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(screen.queryByRole("note")).toBeNull());
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
   expect(
     hostCalls
       .slice(before)
@@ -132,8 +110,7 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
   expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
-// One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
-// stops moving is taken as final rather than as scenes still to come.
+// One exclusion keeps Whisparr's list short of the source's count for good.
 test("stops reading once the count stops moving, and says excluded scenes are not added", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
@@ -185,8 +162,7 @@ test("the tab of a performer's page reads that performer's list", async () => {
   expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
-// A page that lands takes away why the run did not start, so a read on the interval would remove a
-// sentence the reader has not yet read.
+// A page that lands takes away why the run did not start, which the user may not have read yet.
 test("why a run did not start stays while Whisparr is still adding scenes", async () => {
   fakeClock();
   const user = userEvent.setup();
@@ -203,8 +179,8 @@ test("why a run did not start stays while Whisparr is still adding scenes", asyn
   expect(within(selectionBar()).getByText(reason)).toBeDefined();
 });
 
-// Monitoring the studio from the page's header asks Whisparr for its scenes. A reading that failed
-// says neither, and nobody asked for anything.
+// Monitoring the studio from the page's header asks Whisparr for its scenes. A failed reading says
+// neither.
 test.each<[string, EntityMonitoringView, string[]]>([
   [
     "follows the scenes once Whisparr reads them in",
@@ -221,9 +197,9 @@ test.each<[string, EntityMonitoringView, string[]]>([
   onRoute("GET", "entity/studio/7/monitoring", answered);
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("region", { name: "This list is incomplete" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "This list is incomplete" })).toBeNull(),
+  );
   expect(screen.queryAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(
     headings,
   );
@@ -248,7 +224,6 @@ test("the list is read by itself once the studio was added in Whisparr", async (
   expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBe("true");
 });
 
-// Cove's server holds Whisparr's list so that a page turn costs no read of Whisparr.
 test("once the count stops moving, a page turn reads the held list", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, catalogueSize: 80, instanceCatalogueCount: 1204 }));
@@ -258,9 +233,7 @@ test("once the count stops moving, a page turn reads the held list", async () =>
 
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
-  await waitFor(() => {
-    expect(lastRead()).toBe("page=2&perPage=40");
-  });
+  await waitFor(() => expect(lastRead()).toBe("page=2&perPage=40"));
 });
 
 test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", async () => {
@@ -275,13 +248,9 @@ test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", 
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: "Refresh" }));
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING)).toHaveLength(3);
-  });
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(3));
   await user.click(await screen.findByRole("button", { name: "Next page" }));
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING)).toHaveLength(4);
-  });
+  await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(4));
 
   expect(callsTo("GET", MISSING).map((call) => call.query.get("fresh"))).toEqual([
     null,
@@ -303,9 +272,9 @@ test("the window getting focus reads the entity again and leaves the list as it 
     window.dispatchEvent(new Event("visibilitychange"));
   });
 
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(monitoringReads + 1);
-  });
+  await waitFor(() =>
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(monitoringReads + 1),
+  );
   expect(callsTo("GET", MISSING)).toHaveLength(1);
 });
 
@@ -315,9 +284,7 @@ test("the list is not read by itself while a run is under way", async () => {
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await monitorTheSelection(userEvent.setup());
-  await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "job-status/job-1")).toHaveLength(1));
   const reads = callsTo("GET", MISSING).length;
 
   await advance(30_000);
@@ -331,15 +298,11 @@ test("a studio first read while Whisparr was down is not taken for one just aske
   onRoute("GET", "entity/studio/7/monitoring", monitoringRefused("didNotReachWhisparr"));
   answerSetupReadAgain();
   await screen.findByText(CARD.title);
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
 
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ readsCatalogue: true }));
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2));
 
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
   expect(screen.queryByText(addProgress("340", "1,205"))).toBeNull();

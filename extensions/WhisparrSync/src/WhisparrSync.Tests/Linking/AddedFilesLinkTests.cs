@@ -11,8 +11,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// "Link after a scan": the job a library scan of Cove's starts for the files it added, and the one that
-// saving a video starts when the video has got an id since. Both read on from a stored position.
+// Both jobs read on from a stored position.
 public sealed class AddedFilesLinkTests
 {
     private const string One = "00000000-0000-4000-8000-000000000001";
@@ -395,15 +394,13 @@ public sealed class AddedFilesLinkTests
         await AddAsync(host, One);
         await host.EndLibraryScanAsync();
         host.Whisparr.Forget();
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "rootfolder")
-            && host.Whisparr.Requests.Count(earlier => earlier.Is(HttpMethod.Get, "rootfolder")) > 1
-                ? WhisparrDouble.Json(HttpStatusCode.OK, "{}")
-                : null;
-        host.Whisparr.Arriving = sent =>
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "rootfolder") ? WhisparrDouble.Json(HttpStatusCode.OK, "{}") : null);
+        host.Whisparr.AtTheEndOfTheChecks(() =>
         {
-            clock.Ahead += sent.Is(HttpMethod.Get, "config/host") ? TimeSpan.FromMinutes(5) : TimeSpan.Zero;
+            clock.Ahead += TimeSpan.FromMinutes(5);
             return Task.CompletedTask;
-        };
+        });
 
         var said = (await host.RunJobsAsync()).Summaries[^1];
 
@@ -424,7 +421,7 @@ public sealed class AddedFilesLinkTests
             {
                 await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
                 {
-                    LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = Day(9) },
+                    LinkAfterScan = LinkAfterScanMark.TurnedOnAt(Day(9)),
                 });
             }
         };
@@ -450,7 +447,7 @@ public sealed class AddedFilesLinkTests
 
         Assert.Equal(
             "1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.", ran.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
     }
 
     [Theory]
@@ -482,8 +479,8 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([Two], ScenesRead(host));
     }
 
-    // The second save arrives after the first has found no job and before the first one's job is listed. It
-    // ends there where nothing holds it back, and waits for the lock where something does.
+    // The second save arrives after the first has found no job and before the first one's job is listed.
+    // The first waits until the second has ended, for one second at most.
     [Fact]
     public async Task TwoSavesAtOnceStartOneJob()
     {
@@ -495,10 +492,8 @@ public sealed class AddedFilesLinkTests
         Task? other = null;
         host.Jobs.OnEnqueue = () =>
         {
-            var waiting = Monitor.LockContentionCount;
             other = Task.Run(() => SaveAsync(host, second), Ct);
-            SpinWait.SpinUntil(
-                () => other.IsCompleted || Monitor.LockContentionCount > waiting, TimeSpan.FromSeconds(10));
+            SpinWait.SpinUntil(() => other.IsCompleted, TimeSpan.FromSeconds(1));
         };
 
         await SaveAsync(host, first);
@@ -579,7 +574,7 @@ public sealed class AddedFilesLinkTests
 
         await host.RunJobsAsync(stopping);
 
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.Equal(OneLinked, await ScanAndRunAsync(host));
     }
 
@@ -625,7 +620,7 @@ public sealed class AddedFilesLinkTests
         {
             await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
             {
-                LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = TurnedOn },
+                LinkAfterScan = LinkAfterScanMark.TurnedOnAt(TurnedOn),
             });
         }
 
@@ -679,7 +674,6 @@ public sealed class AddedFilesLinkTests
         return (first, second);
     }
 
-    // What Cove raises after the identify job or the Tagger saves a video.
     private static Task SaveAsync(WhisparrSyncHost host, int scene)
         => host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", scene), Ct);
 
@@ -708,8 +702,8 @@ public sealed class AddedFilesLinkTests
 
     private static async Task<(DateTime AddedAt, int FailedRuns)> PositionAsync(WhisparrSyncHost host)
     {
-        var mark = (await host.StoredOptionsAsync()).LinkAfterScan!;
-        return (mark.AddedAtUtc.UtcDateTime, mark.FailedRuns);
+        var files = (await host.StoredOptionsAsync()).LinkAfterScan!.Files;
+        return (files.AddedAtUtc.UtcDateTime, files.FailedAt?.Runs ?? 0);
     }
 
     // Ends every wait at once, after what a case says happens during it.

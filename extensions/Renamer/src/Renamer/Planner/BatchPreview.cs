@@ -3,59 +3,37 @@ using Cove.Extensions.Shared;
 
 namespace Renamer.Planner;
 
-// How loud the pre-rename confirmation must be, scaled to the blast radius of the planned batch. Sent
-// to the UI so it renders the level rather than re-deriving it.
+// How strongly the confirmation must warn. The thresholds are here and not in the UI.
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ConfirmLevel
 {
-    // A same-drive-only batch, or nothing to do: instant metadata renames, cheap and easy to undo.
+    // Only renames on the same drive, or nothing to do.
     Light,
 
-    // A modest cross-drive move: real bytes copied across a single destination volume.
+    // Copies to one other drive.
     Standard,
 
-    // A large cross-drive move: many items, many bytes, or several destination volumes.
+    // Copies many items, many bytes, or to several drives.
     Heavy,
 }
 
-// One "N items (X bytes) from A to B" line of the blast radius: the per-(source volume, destination
-// volume) tally of cross-drive moves. Either volume may be "" for a rootless path, because the
-// aggregate classifies and never throws on odd path content.
+// From or To is empty for a path with no root.
 public sealed record VolumePairDelta(string From, string To, int Count, long Bytes);
 
-// The whole-batch blast-radius summary the preview surfaces alongside the per-item plan. Every member
-// is a scalar or a per-volume-pair tally, so nothing here grows with the library. CrossVolumeBytes
-// excludes same-volume moves, which consume no extra space.
-// InFlightPathOverflowCount is a count and never the paths: a batch reaches library size, and the
-// offending rows carry their own flag on the page that serves them.
+// VolumePairs leaves out moves within one volume.
 public sealed record PreviewSummary(
-    int TotalCount,
-    int SameVolumeCount,
-    int CrossVolumeCount,
-    long CrossVolumeBytes,
     IReadOnlyList<VolumePairDelta> VolumePairs,
     ConfirmLevel ConfirmLevel,
     int InFlightPathOverflowCount);
 
-// Pure whole-batch blast-radius aggregate over a planned item set - the preview's counterpart to
-// FreeSpaceGuard's disk-space decision. Touches no disk and no DB: it reads the plan items' paths,
-// status and target volume plus an injected FileId-to-size map, because bytes live on the loaded
-// entity's RenamerFile.SizeBytes and not on the plan item.
-//
-// The same/cross split and the volume grouping read VolumeClassifier, the same source of truth
-// FreeSpaceGuard reads. Same-volume moves are excluded from every cross-volume sum because an in-place
-// rename consumes no extra space and is trivially reversible. A malformed or rootless path groups under
-// its VolumeKey value, possibly "", and no method here throws on path content.
 public static class BatchPreview
 {
     private const int HeavyItemCountThreshold = 50;
     private const long HeavyByteThreshold = 10L << 30;
     private const int HeavyVolumeCountThreshold = 2;
 
-    // Summarizes the acting subset of items into the whole-batch blast radius. Bytes come from
-    // sizeByFileId, where a missing id contributes 0. fullPathMax is required, so an unwired caller
-    // cannot count against a budget nobody configured. mountPoints resolves Unix volumes; omit for the
-    // real table.
+    // A file with no size in sizeByFileId counts as 0 bytes. mountPoints is for tests; without it the real
+    // mount table is used.
     public static PreviewSummary Summarize(
         IReadOnlyList<RenamerPlanItem> items,
         IReadOnlyDictionary<int, long> sizeByFileId,
@@ -81,24 +59,14 @@ public static class BatchPreview
                 g.Sum(i => sizeByFileId.GetValueOrDefault(i.FileId))))
             .ToList();
 
-        int totalCount = acting.Count;
-        int crossCount = volumePairs.Sum(p => p.Count);
-        int sameCount = totalCount - crossCount;
-        long crossBytes = volumePairs.Sum(p => p.Bytes);
-
-        var level = ClassifyConfirm(crossCount, crossBytes, volumePairs);
-        int inFlightOverflowCount = acting.Count(i => InFlightPathOverflows(i, fullPathMax, mountPoints));
-
         return new PreviewSummary(
-            totalCount, sameCount, crossCount, crossBytes, volumePairs, level,
-            InFlightPathOverflowCount: inFlightOverflowCount);
+            volumePairs,
+            ClassifyConfirm(volumePairs),
+            InFlightPathOverflowCount: acting.Count(i => InFlightPathOverflows(i, fullPathMax, mountPoints)));
     }
 
-    // True when the item will act, will cross volumes, and its in-flight copy would overrun
-    // fullPathMax: the planner accepts it, but the move copies to a name PathOps.InFlightSuffixLength
-    // characters longer before promoting it, and no extended-length prefix is applied. The aggregate
-    // count and each row's flag both read this one comparison. Same-volume items are excluded because
-    // DiskMover mints no temporary name, and non-acting items because nothing is copied for them.
+    // A cross-drive move first copies to a name PathOps.InFlightSuffixLength characters longer, which can
+    // pass the path limit when the final name does not.
     internal static bool InFlightPathOverflows(
         RenamerPlanItem item,
         int fullPathMax,
@@ -111,20 +79,17 @@ public static class BatchPreview
             && item.NewFullPath.Length + PathOps.InFlightSuffixLength > fullPathMax;
     }
 
-    // Internal so the whole-library scan's incremental aggregate and its per-caller readback merge
-    // derive the confirm level from this map; a second copy could soften a Heavy confirm.
-    internal static ConfirmLevel ClassifyConfirm(
-        int crossCount, long crossBytes, IReadOnlyList<VolumePairDelta> volumePairs)
+    private static ConfirmLevel ClassifyConfirm(List<VolumePairDelta> volumePairs)
     {
-        if (crossCount == 0)
+        if (volumePairs.Count == 0)
         {
             return ConfirmLevel.Light;
         }
 
         int distinctDestinations = volumePairs.Select(p => p.To).Distinct().Count();
         bool heavy =
-            crossCount >= HeavyItemCountThreshold
-            || crossBytes >= HeavyByteThreshold
+            volumePairs.Sum(p => p.Count) >= HeavyItemCountThreshold
+            || volumePairs.Sum(p => p.Bytes) >= HeavyByteThreshold
             || distinctDestinations >= HeavyVolumeCountThreshold;
 
         return heavy ? ConfirmLevel.Heavy : ConfirmLevel.Standard;

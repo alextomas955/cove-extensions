@@ -5,22 +5,17 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// The settings of the instance: read whole, and turned on or off.
 internal sealed partial class WhisparrInstance
 {
     internal const string NamingPath = "api/v5/config/naming";
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
 
-    /// <summary>Reads which metadata source the instance identifies scenes by.</summary>
-    /// <remarks>
-    /// An instance reads its scenes from exactly one source, and a scene's foreign id is the
-    /// identifier that source issued. The answer says whether that choice is locked: until it is, the
-    /// instance's owner can still change it. A source this product does not read is an answer that
-    /// could not be read.
-    /// </remarks>
+    /// <summary>
+    /// The source Whisparr reads its scenes from. Until the answer says it is locked, the user can
+    /// still change it. A source this extension does not read is an answer that could not be read.
+    /// </summary>
     /// <param name="lost">Asked for the level only where the read brought no answer.</param>
-    /// <param name="ct">Cancels the read.</param>
     public async Task<WhisparrAnswer<StatedMetadataSource>> ReadMetadataSourceAsync(
         Func<LogLevel> lost, CancellationToken ct)
         => (await GeneratedReadAsync(
@@ -31,20 +26,16 @@ internal sealed partial class WhisparrInstance
                 .ConfigureAwait(false))
             .Read(WhisparrSettingsProjector.SourceIn);
 
-    /// <summary>Reads whether the instance monitors the new scenes it finds.</summary>
     public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
                 .ConfigureAwait(false))
             .Read(WhisparrSettingsProjector.MonitorsNewItems);
 
-    /// <summary>Reads whether the instance hard-links the files it imports and renames folders.</summary>
-    /// <remarks>
-    /// Attaching an owned file transfers no file data
-    /// while the hard-link setting is on, and with it off every import mode duplicates the data. With
-    /// the automatic folder rename on, the instance moves the attached files itself. Nothing is
-    /// attached while either is wrong.
-    /// </remarks>
+    /// <summary>
+    /// With the hard-link setting off, every import copies the file in full. With the folder rename
+    /// on, Whisparr moves the files itself. Nothing is imported while either is wrong.
+    /// </summary>
     public async Task<WhisparrAnswer<MediaManagementSettings>> ReadMediaManagementAsync(CancellationToken ct)
         => (await MediaManagementAsync(ct).ConfigureAwait(false))
             .Read(WhisparrSettingsProjector.MediaManagement);
@@ -53,7 +44,6 @@ internal sealed partial class WhisparrInstance
         => GeneratedReadAsync(
             (WhisparrApi.MediaManagementConfigApi api) => api.GetConfigMediamanagementAsync(ct), ct, about: Settings);
 
-    /// <summary>Reads the two rename settings of the instance's naming resource.</summary>
     public async Task<WhisparrAnswer<RenamingFlags?>> ReadNamingSettingsAsync(CancellationToken ct)
         => (await NamingAsync(ct).ConfigureAwait(false)).Read(RenamingFlags.In);
 
@@ -62,14 +52,9 @@ internal sealed partial class WhisparrInstance
             (WhisparrApi.NamingConfigApi api) => api.GetConfigNamingAsync(ct), ct, about: Settings);
 
     /// <summary>
-    /// Turns the rename settings <paramref name="members"/> names on or off, and changes nothing else
-    /// in the naming resource.
+    /// Changes only the names of later downloads. Whisparr checks the whole resource on a write, so
+    /// it can refuse one for a naming format it saved earlier and no longer accepts.
     /// </summary>
-    /// <remarks>
-    /// The two settings decide the name of a file the instance downloads later. No file that exists
-    /// is renamed or moved. The instance checks the whole resource on a write, so it can refuse one
-    /// for a naming format it saved earlier and no longer accepts.
-    /// </remarks>
     public async Task<WhisparrAnswer> SetRenamingAsync(
         RenamingFlags members, bool enabled, CancellationToken ct)
         => await ReplaceSettingsAsync(
@@ -80,13 +65,9 @@ internal sealed partial class WhisparrInstance
             ct).ConfigureAwait(false);
 
     /// <summary>
-    /// Turns the media management setting <paramref name="setting"/> names on or off, and changes nothing
-    /// else in the media management resource.
-    /// </summary>
-    /// <remarks>
-    /// The instance checks the whole resource on a write, so it can refuse one for another setting,
+    /// Whisparr checks the whole resource on a write, so it can refuse one for another setting,
     /// such as a recycle bin folder that is gone.
-    /// </remarks>
+    /// </summary>
     public async Task<WhisparrAnswer> SetMediaManagementAsync(
         SetupSetting setting, bool enabled, CancellationToken ct)
     {
@@ -99,9 +80,8 @@ internal sealed partial class WhisparrInstance
             ct).ConfigureAwait(false);
     }
 
-    // The replacement is the answer itself with the named members changed. These routes replace what
-    // they are sent, so a member the generated resource does not declare, or a format left out, would
-    // be reset.
+    // The answer itself with the named members changed. These routes replace what they are sent, so
+    // a member left out would be reset.
     private async Task<WhisparrAnswer> ReplaceSettingsAsync(
         string path,
         WhisparrAnswer<string> held,

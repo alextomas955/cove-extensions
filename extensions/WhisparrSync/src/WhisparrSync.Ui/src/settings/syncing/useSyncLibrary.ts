@@ -1,17 +1,10 @@
-/**
- * The sync section's data layer: one read on mount, the count it can start, the poll that watches
- * that count, and the run it can enqueue and the poll that watches it.
- *
- * The mount read only returns counts the server already holds. Nothing counts and nothing syncs
- * on mount.
- */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
 import { pressOf } from "../../common/lib/pressLogic";
 import { followedRun } from "../../common/lib/run";
-import { followRunOptions, pollDelayMs, runHasStopped } from "../../common/lib/runCompletion";
+import { followRunOptions, pollDelayMs, whenFollowedRunEnds } from "../../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 
 import {
@@ -24,12 +17,10 @@ import {
 } from "../../wire";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
 
-// A constant rather than a stored preference. Remembering the choice would monitor a library on a
-// visit where nobody chose to.
+// Not remembered, or a later visit would monitor a library where nobody chose to.
 const MONITOR_ALSO_ON_LOAD = false;
 
-// No client-side timeout beside this. The job's own failure is the terminal state, and a timer
-// that gave up first would report a failure the run had not had.
+// No client-side timeout: it would report a failure the run had not had.
 const POLL_MS = 1500;
 
 const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
@@ -49,8 +40,7 @@ export function useSyncLibrary() {
 
   const jobQuery = useQuery({
     ...followRunOptions(countJob, () => POLL_MS),
-    // The read that sees the count complete also reads the counts again, so a failed re-read fails
-    // the count and the new counts arrive with its end.
+    // The same request reads the counts, so they arrive with the end of the count.
     queryFn: async ({ signal }) => {
       const { data: job } = await whisparrSyncGetJobStatus({
         path: { jobId: countJob ?? "" },
@@ -71,11 +61,8 @@ export function useSyncLibrary() {
     countRun?.kind === "stopped" ||
     countRun?.kind === "unknown";
 
-  // The same read carries the counts and the run flag, so the two cannot disagree. Only a finished
-  // count changes the counts the server holds, so a read while one runs refreshes the flag alone. A
-  // failed read keeps the last answer, because the server refuses a second run regardless. While the
-  // flag stands it is read again, because nothing else reports the end of a run this page did not
-  // start.
+  // Read again while a run stands, because nothing else reports the end of a run this page did not
+  // start. A failed read keeps the last answer, because the server refuses a second run anyway.
   const previewQuery = useQuery({
     ...whisparrSyncGetSyncPreviewOptions(),
     refetchInterval: (query) => {
@@ -87,60 +74,37 @@ export function useSyncLibrary() {
   });
 
   const rereadSetup = useRereadSetupOnRefusal();
+  const rereadPreview = () => {
+    void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+  };
   const startRun = useMutation({
     ...whisparrSyncStartSyncRunMutation(),
     meta: OWN_FEEDBACK,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+    // The run goes on long after this answer, and the server holds new counts only when it ends.
+    onSuccess: ({ jobId }) => {
+      rereadPreview();
+      if (jobId !== null) whenFollowedRunEnds(queryClient, jobId, rereadPreview);
     },
     onError: (error) => {
       void rereadSetup(error);
     },
   });
   const syncJob = startRun.data?.jobId ?? null;
+  const run = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
 
-  // The run goes on after the enqueue answers. Without this poll the counts beside it, and the
-  // control's own state, stay at what they were before the run for as long as the page is open, so
-  // a reader is left unable to tell a long run from one that never started. A status that cannot be
-  // read any more ends the wait as well, because the host's own job drawer reports the run.
-  const syncJobQuery = useQuery({
-    ...followRunOptions(syncJob),
-    queryFn: async ({ signal }) => {
-      try {
-        const { data: run } = await whisparrSyncGetJobStatus({
-          path: { jobId: syncJob ?? "" },
-          signal,
-          throwOnError: true,
-        });
-        if (runHasStopped(run.status)) void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
-        return run;
-      } catch (error) {
-        void queryClient.refetchQueries({ queryKey: PREVIEW_KEY });
-        throw error;
-      }
-    },
-  });
-  const run = followedRun(syncJob, syncJobQuery);
-
-  // A failed mount read leaves the preview empty rather than failed, because the count control
-  // beside it is the way on from both.
   const read = previewQuery.data;
   const readCounts = read?.view ?? null;
-  // The server forgets the counts when a sync starts, so they are kept here for the case that the
-  // count after it does not finish.
+  // The server forgets the counts when a sync starts, so they are kept here in case the count after
+  // it does not finish.
   const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);
   if (readCounts !== null && readCounts !== lastCounts) setLastCounts(readCounts);
-  // A count started from this page answers for itself from then on.
   const recountFailed = read?.recountFailed === true && startCount.isIdle;
   const counts = readCounts ?? (recountFailed ? lastCounts : null);
 
   return {
-    /** When a library run last finished, null where none has, or undefined until that is known. */
+    /** Null where no run finished, undefined until that is known. */
     lastSyncedAt: read?.lastSyncedAt,
-    /**
-     * The counts to show: the ones read, or while the count after a sync did not finish, the last
-     * ones this page read before it.
-     */
+    /** The last counts read before a sync, where the count after it did not finish. */
     counts,
     preview: deriveAsyncRegionState({
       reading: counting || previewQuery.isPending,
@@ -156,29 +120,22 @@ export function useSyncLibrary() {
       startCount.mutate(
         {},
         {
-          // A sync that this page did not know of runs. It counts when it ends, so the page shows it
-          // and keeps no count of its own.
+          // A sync that this page did not know of runs, and it counts when it ends.
           onSuccess: ({ refusal }) => {
             if (refusal !== "alreadyRunning") return;
             setCountMetASync(true);
             startCount.reset();
-            void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+            rereadPreview();
           },
         },
       );
     },
-    /** Whether the last count was refused because a sync runs. */
     countMetASync,
-    /** Whether the count the last sync took when it ended did not finish, and no count started since. */
     recountFailed,
-    /** Whether a library sync is in flight, as the last read answered or as this page started it. */
     syncRunning: read?.syncRunning === true || run?.kind === "underWay",
-    /** The run this page started, or null where it started none. */
     run,
-    /** The monitor choice as it stands, off on every load. */
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
-    /** The last press that asked for a sync. */
     press: pressOf(startRun),
     sync: () => {
       if (startRun.isPending) return;

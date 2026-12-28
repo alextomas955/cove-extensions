@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-// A DOM is needed because the overlay is mounted imperatively into the document rather than
-// returned as a value.
-import { test, expect, vi, afterEach, beforeEach } from "vitest";
+import { test, expect, afterEach, beforeEach } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -10,7 +8,6 @@ import {
   errorAnswer,
   type HostCall,
   onRoute,
-  resetHost,
   type RouteAnswer,
 } from "../common/lib/testHost";
 import {
@@ -32,8 +29,8 @@ import {
 } from "../common/lib/testSelection";
 import { answerSetup } from "../common/lib/testSetup";
 import type { AccessView, BulkJobStatus } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+import { sceneBatchSelected } from "./sceneBatch";
+import { BULK_CLOSE } from "../common/ui/copy";
 
 const BATCH = "scenes/batch";
 
@@ -41,10 +38,6 @@ function batchPosts(): HostCall[] {
   return callsTo("POST", BATCH);
 }
 
-const { sceneBatchSelected } = await import("./sceneBatch");
-const { BULK_CLOSE } = await import("../common/ui/copy");
-
-// The rows' names, copied from the copy table.
 const ADD = "Add";
 const SEARCH = "Search";
 
@@ -57,18 +50,15 @@ function labels(): string[] {
 // The panel opens at once, and its rows or its reason arrive with the setup read.
 async function open(entityIds: number[]): Promise<{ running: Promise<unknown> }> {
   const pressed = await pressSelectionButton(sceneBatchSelected, "video", entityIds);
-  await waitFor(() => {
-    expect(screen.queryByText("Checking the Whisparr Sync setup")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText("Checking the Whisparr Sync setup")).toBeNull());
   return pressed;
 }
 
-// Each test has its own page. A run an earlier test started is still followed after that test ends,
-// and states its result only on the page it was started from.
+// A run an earlier test started is still followed, and states its result only on the page it was
+// started from.
 let testIndex = 0;
 
 beforeEach(() => {
-  resetHost();
   testIndex++;
   window.history.pushState(null, "", `/videos?test=${String(testIndex)}`);
   answerSetup();
@@ -264,9 +254,7 @@ test.each([
 );
 
 test("a failed setup check is stated over the selection, offers no row and posts nothing", async () => {
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await open([1, 2]);
 
@@ -290,9 +278,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
 test("a failed setup check is stated only once it is known whether the account can open the settings", async () => {
   const access = Promise.withResolvers<AccessView>();
   onRoute("GET", "access", () => access.promise);
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await pressSelectionButton(sceneBatchSelected, "video", [1, 2]);
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -351,9 +337,7 @@ test.each([
   const linksInTheBox = () =>
     within(screen.getByRole("status")).queryAllByRole("link", { name: /^Settings → / }).length;
 
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
   const held = await open([1, 2]);
   expect(linksInTheBox()).toBe(links);
   await chooseRow(BULK_CLOSE);
@@ -384,15 +368,12 @@ test.each([
   expect(linksInTheBox()).toBe(links);
   await chooseRow(BULK_CLOSE);
 
-  // Once for each press.
   expect(callsTo("GET", "access")).toHaveLength(3);
 });
 
 test("a sentence over the selection links nowhere when the access read fails", async () => {
   onRoute("GET", "access", errorAnswer(500));
-  answerSetup(
-    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-  );
+  answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
   const { running } = await open([1, 2]);
 
@@ -403,7 +384,7 @@ test("a sentence over the selection links nowhere when the access read fails", a
   await running;
 });
 
-// Each run has its own id, so no run an earlier test started reads this one's status.
+// Each run has its own id, so no earlier run reads this one's status.
 let runs = 0;
 
 function answerRun(status: BulkJobStatus): string {
@@ -414,7 +395,6 @@ function answerRun(status: BulkJobStatus): string {
   return jobId;
 }
 
-// The cards say which scene, so the line names none.
 test.each<[string, string, string, BulkJobStatus]>([
   [
     "left part of the selection unchanged",

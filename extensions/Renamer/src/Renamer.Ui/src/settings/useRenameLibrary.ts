@@ -1,141 +1,115 @@
 /**
- * The "Rename all files" flow the panel button and the Dry Run modal share: enqueue the rename-library
- * job, poll it to the end and report the counts it stored. Also holds the modal's open state, the live
- * job progress, and the key that tells the undo footer to re-read after a rename.
+ * The run goes on without the page, and Cove mounts the page again each time the user returns. So
+ * the query cache holds the run until the page that showed how it ended is left.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import {
+  skipToken,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { errorText, isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
-import type { RenamerJobStatus } from "../wire";
-import { JobUnresponsiveError } from "./jobPollLogic";
-import { pollJob } from "./jobStatusStore";
+import type { LibraryRenameEnqueued, RenamerJobStatus } from "../wire";
 import {
   buildRenameLibraryError,
   buildRenameLibraryResult,
   buildRenameLibraryUnconfirmed,
+  type RenameLibraryBanner,
 } from "./renameLibraryBannerLogic";
-import { renamerGetLibraryRenameResult, renamerRenameLibrary } from "../wire";
+import { followJobOptions } from "./followJob";
+import { jobEnding } from "./jobFollowLogic";
+import { renamerGetLibraryRenameResultOptions, renamerRenameLibraryMutation } from "../wire";
 import { LAST_BATCH_KEY } from "./useLastBatch";
 
-export type RunLibraryFeedback =
-  { kind: "success"; text: string } | { kind: "error"; text: string } | null;
+const RUN_KEY = ["renamer", "library-rename-run"] as const;
 
 export type RenameProgress = Pick<RenamerJobStatus, "progress" | "subTask" | "etaSeconds">;
 
 export interface UseRenameLibrary {
-  dryRunOpen: boolean;
-  setDryRunOpen: (open: boolean) => void;
   renamingLibrary: boolean;
-  runLibraryFeedback: RunLibraryFeedback;
+  runLibraryFeedback: RenameLibraryBanner | null;
   renameProgress: RenameProgress | null;
-  renameLibrary: () => Promise<void>;
+  renameLibrary: () => void;
 }
 
-export function useRenameLibrary(): UseRenameLibrary {
+/** @param onFinished must keep its identity between renders */
+export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   const queryClient = useQueryClient();
-  const [dryRunOpen, setDryRunOpen] = useState(false);
-  const [renamingLibrary, setRenamingLibrary] = useState(false);
-  const [runLibraryFeedback, setRunLibraryFeedback] = useState<RunLibraryFeedback>(null);
-  // Null before and after the job, which the modal renders as the bare spinner.
-  const [renameProgress, setRenameProgress] = useState<RenameProgress | null>(null);
-  // The poll currently running, so unmounting stops it. Without a handle there is nothing to call:
-  // the poll lives inside a callback rather than an effect, so React's own cleanup never sees it.
-  const activePoll = useRef<(() => void) | null>(null);
-  // Whether this hook's component is still mounted. Every state write below the first `await` is
-  // guarded by it, because a poll rejected by the unmount cleanup settles after the component that
-  // would render the result is gone - and re-set to true in the effect body, since StrictMode's
-  // dev-only remount would otherwise leave it false for the rest of the session.
-  const mounted = useRef(true);
+  const { data: run = null } = useQuery<LibraryRenameEnqueued | null>({
+    queryKey: RUN_KEY,
+    queryFn: skipToken,
+    // The cache would drop the run a few minutes after the user leaves the page.
+    gcTime: Infinity,
+  });
+  // Also true for a request that an earlier mount of the page sent.
+  const starting = useIsMutating({ mutationKey: RUN_KEY }) > 0;
+
+  const start = useMutation({
+    ...renamerRenameLibraryMutation(),
+    mutationKey: RUN_KEY,
+    // The banner reports a failure, so Cove's own message would be a second one.
+    meta: { suppressGlobalError: true },
+    onMutate: () => queryClient.setQueryData(RUN_KEY, null),
+    onSuccess: (enqueued) => queryClient.setQueryData(RUN_KEY, enqueued),
+    onError: (err) => {
+      // The route authorizes before it enqueues, so only a refusal says that no rename began.
+      if (!isRefusal(err)) void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
+    },
+  });
+
+  const job = useQuery(followJobOptions(run?.jobId ?? null));
+  const ending = jobEnding(job);
+  const completed = ending?.kind === "completed";
+  // By the run's own id, so that a later run is not reported as this one.
+  const counts = useQuery({
+    ...renamerGetLibraryRenameResultOptions({ path: { runId: run?.runId ?? "" } }),
+    enabled: completed,
+    retry: false,
+    staleTime: "static",
+  });
+  const over = ending !== null && !(completed && counts.isPending);
 
   useEffect(() => {
-    mounted.current = true;
+    if (!over) return;
+    // Every ending may have moved files.
+    void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
+    if (completed) onFinished();
+  }, [over, completed, queryClient, onFinished]);
+
+  useEffect(() => {
+    if (!over) return;
+    // The next rename may have replaced it already.
     return () => {
-      mounted.current = false;
-      activePoll.current?.();
+      queryClient.setQueryData<LibraryRenameEnqueued | null>(RUN_KEY, (kept) =>
+        kept === run ? null : kept,
+      );
     };
-  }, []);
+  }, [over, run, queryClient]);
 
-  /** Run one poll to settlement while keeping it reachable by the unmount cleanup. */
-  const runPoll = useCallback(
-    async (jobId: string, onProgress?: (job: RenamerJobStatus) => void) => {
-      const poll = pollJob(jobId, onProgress);
-      activePoll.current = poll.cancel;
-      try {
-        const { failure } = await poll.done;
-        if (failure !== null) throw new Error(failure);
-      } finally {
-        activePoll.current = null;
-      }
-    },
-    [],
-  );
-
-  // The counts are read by the run id the enqueue returned, so a run that completed after this one
-  // is never reported as this one.
-  const renameLibrary = useCallback(async () => {
-    setRenamingLibrary(true);
-    setRunLibraryFeedback(null);
-    setRenameProgress(null);
-    // Only a refusal is a statement that no rename began; see the catch. Every other ending may
-    // have journalled rows, so it changes what an undo would put back.
-    let mayHaveRenamed = true;
-    try {
-      const { jobId, runId } = (await renamerRenameLibrary({ throwOnError: true })).data;
-      await runPoll(jobId, (job) => {
-        if (mounted.current)
-          setRenameProgress({
-            progress: job.progress,
-            subTask: job.subTask,
-            etaSeconds: job.etaSeconds,
-          });
-      });
-      // The job has completed, so a failed read of its counts must not land in the catch below,
-      // which reports the library as untouched.
-      const summary = await renamerGetLibraryRenameResult({ path: { runId }, throwOnError: true })
-        .then(({ data }) => data)
-        .catch(() => null);
-
-      if (!mounted.current) return;
-      setDryRunOpen(false);
-      setRunLibraryFeedback(buildRenameLibraryResult(summary));
-    } catch (err) {
-      // The route authorizes before it enqueues anything, so a refusal is the one failure that
-      // followed no accepted job. Every other failure may follow one - including one whose
-      // acceptance was never read back - so neither the banner nor the undo line may treat the
-      // library as untouched.
-      mayHaveRenamed = !isRefusal(err);
-      if (mounted.current) {
-        const text = errorText(err);
-        setRunLibraryFeedback({
-          kind: "error",
-          text:
-            err instanceof JobUnresponsiveError
-              ? buildRenameLibraryUnconfirmed(err.message)
-              : buildRenameLibraryError(text, mayHaveRenamed),
-        });
-      }
-    } finally {
-      // Every arm but a refusal reaches here with files possibly moved and journalled, so the undo
-      // line re-reads from the success, failure, cancellation and unconfirmed endings alike. Not
-      // awaited: the banner reports the rename and not what undo now holds. An unmount leaves the
-      // query inactive, so this marks it stale and starts no read.
-      if (mayHaveRenamed) {
-        void queryClient.invalidateQueries({ queryKey: LAST_BATCH_KEY });
-      }
-      if (mounted.current) {
-        setRenamingLibrary(false);
-        setRenameProgress(null);
-      }
+  function feedback(): RenameLibraryBanner | null {
+    if (start.isError) {
+      const text = buildRenameLibraryError(errorText(start.error), !isRefusal(start.error));
+      return { kind: "error", text };
     }
-  }, [queryClient, runPoll]);
+    if (!over) return null;
+    switch (ending.kind) {
+      case "completed":
+        // The rename is done, although its counts could not be read.
+        return buildRenameLibraryResult(counts.data ?? null);
+      case "stopped":
+        return { kind: "error", text: buildRenameLibraryError(ending.detail, true) };
+      case "unconfirmed":
+        return { kind: "error", text: buildRenameLibraryUnconfirmed(ending.detail) };
+    }
+  }
 
   return {
-    dryRunOpen,
-    setDryRunOpen,
-    renamingLibrary,
-    runLibraryFeedback,
-    renameProgress,
-    renameLibrary,
+    renamingLibrary: starting || (run !== null && !over),
+    runLibraryFeedback: feedback(),
+    renameProgress: over ? null : (job.data?.job ?? null),
+    renameLibrary: () => start.mutate({}),
   };
 }

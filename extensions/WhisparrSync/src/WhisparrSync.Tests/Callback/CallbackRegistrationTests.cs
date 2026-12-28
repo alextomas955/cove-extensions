@@ -11,8 +11,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Callback;
 
-// The address Whisparr is given for Cove, and what is stored of it. Whisparr tests an address before it
-// is registered. The failures below are what its test answered in a container.
+// Whisparr tests an address before it is registered. The failures below are what its test answered
+// in a container.
 public sealed class CallbackRegistrationTests
 {
     private const string Browser = "http://localhost:5073";
@@ -93,7 +93,7 @@ public sealed class CallbackRegistrationTests
         Assert.Equal(ThirdOfMachine, await StoredHostAsync(host));
     }
 
-    // Testing the addresses Cove finds instead would answer about addresses the person did not type.
+    // Testing the addresses Cove finds instead would answer about addresses the user did not type.
     [Fact]
     public async Task AnEnteredAddressThatIsNoUrlIsNamedAndNothingIsTested()
     {
@@ -143,7 +143,7 @@ public sealed class CallbackRegistrationTests
             view.Unreached);
     }
 
-    // A person who adds the webhook by hand in Whisparr copies the header off the page.
+    // A user who adds the webhook by hand in Whisparr copies the header off the page.
     [Fact]
     public async Task ThePageOffersTheHeaderThatARegistrationSends()
     {

@@ -1,6 +1,4 @@
-using Cove.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
 
@@ -10,10 +8,8 @@ public sealed class RevertJournalRetentionTests
 {
     private static readonly DateTime Opened = new(2026, 8, 3, 10, 0, 0, DateTimeKind.Utc);
 
-    // Just past the window: everything opened at Opened is expired at this moment.
     private static DateTime JustOutside => Opened + CoveRevertJournal.RetentionWindow + TimeSpan.FromHours(1);
 
-    // Just inside the window: everything opened at Opened still survives.
     private static DateTime JustInside => Opened + CoveRevertJournal.RetentionWindow - TimeSpan.FromHours(1);
 
     [Theory]
@@ -21,40 +17,32 @@ public sealed class RevertJournalRetentionTests
     public async Task TheOlderBatchIsPurgedOnlyWhenTheNextBatchOpensOutsideTheWindow(
         DateTime now, int survivingBatches, int survivingRows)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await SeedBatchAsync(db, "run-old", Opened, rows: 3);
 
-        // Opening the next batch is the only trigger - no timer, no scheduler, no second call site.
+        // Opening a batch is the only trigger of the purge.
         await new CoveRevertJournal(db).BeginBatchAsync("run-new", "run-new", RenamerFileKind.Video, now);
 
         Assert.Equal(survivingBatches, (await BatchRunIdsAsync(db, "run-old")).Count);
         Assert.Equal(survivingRows, (await RowRunIdsAsync(db, "run-old")).Count);
 
-        // The batch that did the purging is untouched by it.
         Assert.Single(await BatchRunIdsAsync(db, "run-new"));
     }
 
     public static TheoryData<DateTime, int, int> MomentsTheNextBatchOpens() => new()
     {
-        // Past the window: the older batch goes whole, its batch row and all of its rows.
         { JustOutside, 0, 0 },
 
-        // One hour inside the window: opening a batch must not replace the stored journal, or one
-        // background auto-rename would destroy the undo record of a deliberate 500-file run.
+        // Otherwise one automatic rename would destroy the undo of a deliberate run.
         { JustInside, 1, 3 },
     };
 
     [Fact]
     public async Task APartiallyRestoredBatchOutsideTheWindow_LosesItsRemainingRowsAndItsBatchRow()
     {
-        // Half a batch surviving would make a later undo silently partial, with nothing to say so - so
-        // the purge keys on the batch, and a batch that is already half spent goes with the same sweep.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        // Half a batch would make a later undo partial, and nothing would say so.
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = await SeedBatchAsync(db, "run-old", Opened, rows: 4);
         await journal.DeleteRowAsync("run-old", seq: 1, unrestorable: false);
@@ -70,11 +58,7 @@ public sealed class RevertJournalRetentionTests
     [Fact]
     public async Task TheNewestBatchIsNotExempt_ItExpiresLikeAnyOther()
     {
-        // "Always keep the newest" was considered and declined: it is a second retention rule, and a
-        // second rule is something that can disagree with the first.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = await SeedBatchAsync(db, "run-only", Opened, rows: 2);
 
@@ -88,11 +72,7 @@ public sealed class RevertJournalRetentionTests
     [Fact]
     public async Task OnePurge_RemovesOnlyTheBatchOpenedBeforeTheCutoff()
     {
-        // Two batches, one either side of the same cutoff, purged in one call: the survivor proves the
-        // purge selects by each batch's own open timestamp rather than sweeping everything it finds.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var now = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
         await SeedBatchAsync(db, "run-expired", now - CoveRevertJournal.RetentionWindow - TimeSpan.FromMinutes(1), rows: 2);
@@ -109,41 +89,21 @@ public sealed class RevertJournalRetentionTests
     [Fact]
     public async Task PurgingAManyRowBatch_IssuesABoundedNumberOfStatements_NotOnePerRow()
     {
-        // Library size is unbounded input, so a batch can hold as many rows as the library has files.
-        // A per-row delete would make the purge itself the O(library) failure the retention exists to
-        // prevent, so the statement count is asserted, not just the outcome.
+        // A batch can hold as many rows as the library has files, so one delete for each row is not acceptable.
         const int rows = 300;
         var counter = new CommandCountingInterceptor();
-        var connection = CoveContextFactory.CreateConnection();
-        await connection.OpenAsync();
-        try
-        {
-            var options = new DbContextOptionsBuilder<CoveContext>()
-                .UseSqlite(connection)
-                .AddInterceptors(counter)
-                .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
-                .Options;
-            await using var db = new CoveContext(options, principalAccessor: null);
-            await db.Database.EnsureCreatedAsync();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(counter);
+        await SeedBatchAsync(db, "run-old", Opened, rows);
 
-            await SeedBatchAsync(db, "run-old", Opened, rows);
+        counter.ReaderCount = 0;
+        counter.NonQueryTexts.Clear();
+        await new CoveRevertJournal(db).PurgeExpiredAsync(JustOutside);
 
-            counter.ReaderCount = 0;
-            counter.NonQueryTexts.Clear();
-            await new CoveRevertJournal(db).PurgeExpiredAsync(JustOutside);
-
-            Assert.Empty(await RowRunIdsAsync(db, "run-old"));
-            Assert.InRange(counter.ReaderCount + counter.NonQueryTexts.Count, 1, 8);
-        }
-        finally
-        {
-            await connection.DisposeAsync();
-        }
+        Assert.Empty(await RowRunIdsAsync(db, "run-old"));
+        Assert.InRange(counter.ReaderCount + counter.NonQueryTexts.Count, 1, 8);
     }
 
-    // Seeds a finished run: the journal that wrote the batch is disposed, which is what puts its
-    // buffered rows in the database. The returned journal is a fresh one over the same context, as a
-    // later undo or purge would have.
+    // Disposing the journal writes its buffered rows.
     private static async Task<CoveRevertJournal> SeedBatchAsync(
         DbContext db, string runId, DateTime openedAt, int rows)
     {
@@ -161,8 +121,7 @@ public sealed class RevertJournalRetentionTests
         return new CoveRevertJournal(db);
     }
 
-    // Read the tables directly rather than through the port: what the purge must leave behind is a
-    // storage fact, and the port's own readers only ever answer about the newest batch.
+    // From the table, because the journal's own readers answer only about the newest batch.
     private static Task<List<string>> BatchRunIdsAsync(DbContext db, string runId) =>
         db.Set<RevertBatchEntity>().AsNoTracking().Where(b => b.RunId == runId).Select(b => b.RunId).ToListAsync();
 

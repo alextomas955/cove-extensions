@@ -1,10 +1,7 @@
-// A file handed to an instance that mounts the library's volume at a path of its own. Cove sends a
-// folder in the instance's spelling, which it works out from a stated path or from a library path
-// that names the same directory as the instance's root. A path the instance cannot open links nothing
-// and the run still completes, so the evidence is the instance's own file rows.
+// Whisparr mounts the library's volume at a path of its own, and Cove sends a folder in Whisparr's
+// spelling. A path Whisparr cannot open links nothing and the run still completes, so the evidence
+// is Whisparr's own file rows.
 import { expect } from "@cove-extensions/e2e";
-import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
-import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -16,8 +13,8 @@ import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_SHOW,
-  ROW_CHANGE,
-} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+} from "../../../src/WhisparrSync.Ui/src/settings/library-paths/libraryPathsCopy.ts";
+import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOTS,
@@ -25,12 +22,14 @@ import {
   SETTINGS_PAGE_PATH,
   SETUP_CHECK_ROUTE,
 } from "../../lib/contract.mjs";
+import { addCoveLibraryRoot } from "../../lib/cove-library-roots.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { monitoredMenu, monitorStudio } from "../../lib/page-steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
+import { WHISPARR_DATA_MOUNT } from "../../lib/whisparr-fixture.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
-/** The one directory the instance's root names, as each product spells it. */
+/** As each product spells it. */
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 
@@ -38,14 +37,13 @@ const WRONG_MOUNT = "/nowhere/at/all";
 
 const GESTURE_BUDGET_MS = 60_000;
 
-// The instance attaches a file some time after the run that handed it over has finished.
+// Whisparr attaches a file some time after the run that handed it over has finished.
 const LINK_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
-/** Presses the link-files row and answers what the browser itself received. */
 async function pressLinkFiles(page) {
   const answered = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith("/link-files"),
@@ -69,7 +67,7 @@ async function pressLinkFiles(page) {
 
 const promptFor = (page, root) => page.locator(`[data-root="${root}"]`);
 
-/** Presses `control` under one folder and answers with the outcome the server gave its save. */
+/** @returns the outcome the server gave the save */
 async function savedBy(page, control) {
   const answered = page.waitForResponse(
     (response) =>
@@ -80,7 +78,6 @@ async function savedBy(page, control) {
   return (await (await answered).json()).outcome;
 }
 
-/** Saves `path` under one folder's prompt and answers with the outcome the server gave. */
 async function statePath(page, prompt, path) {
   await prompt.getByRole("textbox").fill(path);
   return savedBy(page, prompt.getByRole("button", { name: FOLDER_AGREEMENT_SAVE }));

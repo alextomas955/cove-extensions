@@ -1,10 +1,9 @@
-/** A list page with its status row and its cards, over a host that answers for the cards. */
 import { expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 
 import { type HostCall, onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { WHISPARR_LOGO_NAME } from "../common/ui/copy";
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 import { WhisparrVideoCardBadge } from "./CardStatusBadge";
@@ -34,13 +33,12 @@ export function answering(
 }
 
 export async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void> {
-  await waitFor(() => {
-    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true);
-  });
+  await waitFor(() =>
+    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true),
+  );
 }
 
-// The row and the cards are mounted together, as the host mounts them. Fed its own numbers, the row
-// would agree with itself while the two surfaces disagreed on screen.
+// Mounted together, as Cove mounts them, so a row that disagrees with its cards fails.
 export async function showCards(ids: number[], filter?: { perPage: number }): Promise<void> {
   render(
     withQueryClient(
@@ -63,12 +61,11 @@ export async function pageOf(
   await showCards(readings.map((_reading, index) => index + 1));
 }
 
-// What the row draws on screen.
 export function rowText(): string {
   return screen.getByRole("heading", { name: WHISPARR_LOGO_NAME }).parentElement?.textContent ?? "";
 }
 
-// What a screen reader hears. Only this copy is live.
+// Only this copy is live.
 export function announced(): string {
   return screen.getByRole("status").textContent;
 }

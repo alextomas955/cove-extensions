@@ -27,7 +27,7 @@ public sealed class EntityIdentityTests
         var answered = await host.PostAsync<JsonObject>(
             $"entity/studio/{studio}/{verb}", new { scope = "futureScenes" });
 
-        Assert.Equal("noIdentityInThisNamespace", answered["refusal"]!.GetValue<string>());
+        Assert.Equal("noIdentityInThisNamespace", WhisparrSyncHost.RefusalKindIn(answered));
         Assert.Equal(source, answered["source"]?.GetValue<string>());
         Assert.Empty(host.Whisparr.Requests);
         Assert.Empty(host.Jobs.Enqueued);
@@ -35,22 +35,22 @@ public sealed class EntityIdentityTests
 
     // The library stores one source in several spellings.
     [Theory]
-    [InlineData(AnotherSpelling, ExampleLibrary.OtherScene, MonitorRefusalKind.SeveralIdentitiesInThisNamespace)]
-    [InlineData(AnotherSpelling, ExampleLibrary.Studio, MonitorRefusalKind.None)]
-    [InlineData(IdentityEndpoint.ThePornDb, ExampleLibrary.OtherScene, MonitorRefusalKind.None)]
+    [InlineData(AnotherSpelling, ExampleLibrary.OtherScene, RefusalKind.SeveralIdentitiesInThisNamespace)]
+    [InlineData(AnotherSpelling, ExampleLibrary.Studio, RefusalKind.None)]
+    [InlineData(IdentityEndpoint.ThePornDb, ExampleLibrary.OtherScene, RefusalKind.None)]
     public async Task OnlyTwoIdsOfTheSourceOfWhisparrLeaveTheStudioUnnamed(
-        string endpoint, string secondId, MonitorRefusalKind refusal)
+        string endpoint, string secondId, RefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         await host.LinkStudioAsync(1, secondId, endpoint);
 
         var view = await host.PressEntityAsync("monitor");
 
-        Assert.Equal(refusal, view.Refusal);
+        Assert.Equal(refusal, view.Refusal.Kind);
         Assert.Equal(
-            refusal == MonitorRefusalKind.None ? [ExampleLibrary.Studio] : [],
+            refusal == RefusalKind.None ? [ExampleLibrary.Studio] : [],
             host.Whisparr.Studios.Select(studio => studio["foreignId"]!.GetValue<string>()));
-        Assert.Equal(refusal == MonitorRefusalKind.None, host.Whisparr.Requests.Count > 0);
+        Assert.Equal(refusal == RefusalKind.None, host.Whisparr.Requests.Count > 0);
     }
 
     [Fact]
@@ -67,6 +67,6 @@ public sealed class EntityIdentityTests
         var unnamed = await host.ReadEntityAsync(coveId: stashDbOnly);
 
         Assert.Equal(
-            (MonitorRefusalKind.NoIdentityInThisNamespace, MetadataSource.ThePornDb), (unnamed.Refusal, unnamed.Source));
+            (RefusalKind.NoIdentityInThisNamespace, MetadataSource.ThePornDb), (unnamed.Refusal.Kind, unnamed.Source));
     }
 }

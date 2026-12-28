@@ -6,7 +6,6 @@ namespace WhisparrSync.Tests.TestSupport;
 
 internal static class TestProviderCatalogues
 {
-    // One metadata server, as the host configuration holds it.
     internal static CoveConfiguration Configured(string endpoint, string apiKey = WhisparrDouble.ApiKey)
     {
         var config = new CoveConfiguration();
@@ -28,7 +27,7 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint)),
-            new ProviderPacer(),
+            new ProviderPacer(TimeProvider.System),
             NullLogger<StashDbCatalogue>.Instance);
 
     internal static ThePornDbCatalogue ThePornDbCatalogueOver(
@@ -36,6 +35,6 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint, apiKey)),
-            new ProviderPacer(),
+            new ProviderPacer(TimeProvider.System),
             NullLogger<ThePornDbCatalogue>.Instance);
 }

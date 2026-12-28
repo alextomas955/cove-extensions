@@ -15,7 +15,7 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/setup/setupCopy.ts";
 import { SETTINGS_PAGE_PATH } from "./contract.mjs";
 
 /**
@@ -35,7 +35,7 @@ export const entityCards = (page) => page.locator(".entity-card");
 export const videoCards = (page) => page.locator(".video-card");
 
 /**
- * The status badges drawn in `scope`. A card with no answer keeps an empty line for its badge.
+ * The status badges in `scope`. Cove draws the slot also for a card without a badge.
  *
  * @param {import("@cove-extensions/e2e").Page | import("@cove-extensions/e2e").Locator} scope
  */
@@ -43,7 +43,6 @@ export const cardBadges = (scope) => scope.locator(".card-extension").filter({ h
 
 const LIBRARY_PAGE_BUDGET_MS = 60_000;
 
-/** Opens the library page at `path`, and waits for one of `cards` and for the status control. */
 export async function openLibraryPage(page, baseUrl, path, cards) {
   await visit(page, `${baseUrl}${path}`, cards.first(), path);
   await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible({
@@ -54,8 +53,8 @@ export async function openLibraryPage(page, baseUrl, path, cards) {
 const SETUP_BUDGET_MS = 60_000;
 
 /**
- * Presses Check again on the settings page and answers the fresh setup reading the browser
- * received. The page is left open on the checklist, which shows that reading.
+ * Presses Check again on the settings page and answers the setup reading the browser received. The
+ * page stays open on the checklist.
  */
 export async function checkSetupAgain(page, baseUrl) {
   const control = page.getByRole("button", { name: SETUP_CHECK_AGAIN, exact: true });
@@ -76,29 +75,24 @@ export async function checkSetupAgain(page, baseUrl) {
   return await response.json();
 }
 
-/** Cove's own primary action on either detail page. */
 export const hostEditButton = (page) => page.getByRole("button", { name: "Edit", exact: true });
 
-/** The host's own detail-tab strip, which tells a page that has rendered from one still loading. */
+/** Present once Cove's detail page has rendered. */
 export const hostDetailTabs = (page) => page.getByRole("tablist").first();
 
-/** The menu a monitored entity's control opens. */
 export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_MONITORED });
 
 /**
- * Every card's own selection toggle on a list page, in DOM order. A selected card's control is
- * renamed to "Deselect item", which a plain-string "Select item" also matches.
+ * Cove renames a selected card's control to "Deselect item", which a plain "Select item" also
+ * matches.
  */
 export const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
 
 const CARD_BUDGET_MS = 60_000;
 
 /**
- * Selects the first `count` cards on a list page, addressing each by position, and reads the
- * selection back off the cards.
- *
- * `onlyCards` also insists the page holds exactly `count` cards, for a caller whose list holds
- * nothing but what it seeded.
+ * Selects the first `count` cards on a list page. `onlyCards` also insists that the page holds no
+ * other card.
  */
 export async function selectFirstCards(page, count, where, { onlyCards = false } = {}) {
   const toggles = cardToggles(page);
@@ -123,22 +117,16 @@ export async function selectFirstCards(page, count, where, { onlyCards = false }
   ).toHaveCount(count);
 }
 
-/** The panel the bulk control opens over `selected` cards, by its accessible name. */
 export const chooserPanel = (page, selected) =>
   page.getByRole("menu", { name: selectionPanelName(selected), exact: true });
 
-/** Confirms the host's confirmation dialog, whose confirm button carries the action's own label. */
+/** The dialog's confirm button carries the action's own label. */
 export const confirmAction = (page, label) =>
   page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
 
-/** The Missing tab, by the label the manifest advertises it under. */
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();
 
-/**
- * The cards the Missing tab's grid drew.
- *
- * @param {import("@cove-extensions/e2e").Page} page
- */
+/** @param {import("@cove-extensions/e2e").Page} page */
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
 
@@ -146,14 +134,17 @@ const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 /**
- * The scene tab on Cove's video page, by the label the manifest advertises it under.
+ * The scene tab on Cove's video page.
  *
  * @param {import("@cove-extensions/e2e").Page} page
  */
 export const whisparrTab = (page) =>
   page.getByRole("tab", { name: "Whisparr", exact: true }).first();
 
-/** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
+/**
+ * Monitors the seeded studio from its own page, waits for the instance's row to say so, and leaves
+ * the control's menu open.
+ */
 export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const control = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })

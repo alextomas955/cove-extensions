@@ -1,6 +1,5 @@
-// The scene tab on a video detail page, in a real Cove against a real Whisparr. Each state is
-// checked on the instance as well as on the tab, so a tab that only paints what a press asked for
-// fails.
+// Each state is checked in Whisparr as well as on the tab, so a tab that only draws what a press
+// asked for fails.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -10,7 +9,7 @@ import { visit } from "@cove-extensions/e2e/visit";
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
-import { unknownSceneId } from "../../lib/provider-stub.mjs";
+import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   fileRowsAfter,
   instanceRead,
@@ -20,7 +19,7 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
-// The shipped wording, typed by hand because it is asserted here.
+// Typed by hand, because the wording is asserted.
 const MONITORED = "Monitored";
 const UNMONITORED = "Unmonitored";
 const NOT_ADDED = "Not added";
@@ -48,7 +47,7 @@ const REREAD_BUDGET_MS = 30_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
-// because the host's header has a Search button of its own on every page.
+// because Cove's header has a Search button of its own on every page.
 const sceneControl = (page, name) =>
   page.getByTestId("media-detail-layout-sidebar").getByRole("button", { name, exact: true });
 
@@ -60,7 +59,6 @@ async function openSceneTab(page, baseUrl, videoId) {
   await whisparrTab(page).click();
 }
 
-/** Asserts that the instance and the tab both put the scene in `state`. */
 async function expectState(page, api, remoteId, state) {
   const exclusions = await api.get("/api/v5/exclusions");
   expect(exclusions.status, `the instance answered: ${exclusions.text}`).toBe(200);
@@ -74,6 +72,20 @@ async function expectState(page, api, remoteId, state) {
     page.getByText(state, { exact: true }),
     `the instance answers "${state}" and the tab does not read it`,
   ).toBeVisible({ timeout: REGION_BUDGET_MS });
+}
+
+async function instanceLogged(api, text) {
+  await pollUntil(
+    () =>
+      instanceRead(
+        api,
+        "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending",
+        "log page",
+        (json) => Array.isArray(json?.records),
+      ),
+    ({ records }) => records.some(({ message }) => message.includes(text)),
+    { timeoutMs: 30_000, label: `Whisparr's log to say "${text}"` },
+  );
 }
 
 /** The member paths at which two resources differ. */
@@ -93,11 +105,11 @@ function differingPaths(before, after, path = "") {
 }
 
 /**
- * Keeps the instance busy with another file until the answered function is called.
- *
- * The instance runs one command that needs the disk at a time, so an import queued behind this scan
+ * Whisparr runs one command that needs the disk at a time, so an import queued behind this scan
  * waits for it. The file scanned is a named pipe, and opening one blocks until something writes to
  * it. The pipe is named for a scene of its own, because the scan opens only a file it can match.
+ *
+ * @returns ends the scan
  */
 async function occupyDiskQueue(whisparr) {
   const title = "Harbour";
@@ -148,19 +160,30 @@ test.describe("scene tab", () => {
       await sceneControl(page, ADD).click();
       await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
       // A press refused for another reason leaves no such line in Whisparr's log.
-      await pollUntil(
-        () =>
-          instanceRead(
-            instance,
-            "/api/v5/log?page=1&pageSize=100&sortKey=time&sortDirection=descending&level=error",
-            "log page",
-            (json) => Array.isArray(json?.records),
-          ),
-        ({ records }) =>
-          records.some(({ message }) => message.startsWith(`${remoteId} was not found`)),
-        { timeoutMs: 30_000, label: `Whisparr's log to say that ${remoteId} was not found` },
-      );
+      await instanceLogged(instance, `${remoteId} was not found`);
       await expectState(page, instance, remoteId, NOT_ADDED);
+    });
+
+    await test.step("one add of a scene older than the date its studio is monitored from", async () => {
+      const studioId = `cove-e2e-dated-studio-${run}`;
+      await whisparr.seedEntity({
+        kind: "studio",
+        foreignId: studioId,
+        title: `Cove E2E Dated Studio ${run}`,
+        afterDate: "2021-01-01",
+      });
+      const remoteId = sceneIdOf(studioId);
+      const older = await seedCoveVideo(coveApi, {
+        title: `Older ${run}`,
+        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+      });
+      await openSceneTab(page, baseUrl, older.id);
+      await expectState(page, instance, remoteId, NOT_ADDED);
+      await sceneControl(page, ADD).click();
+      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      // Without this line Whisparr took the first request, and the press had no refusal to get past.
+      await instanceLogged(instance, "Studio After Date: [");
+      await expectState(page, instance, remoteId, UNMONITORED);
     });
 
     const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });

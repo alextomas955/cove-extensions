@@ -38,7 +38,7 @@ From the UI directory, such as `extensions/Renamer/src/Renamer.Ui/`:
 ```sh
 npm run typecheck   # generates the wire and host types, then runs tsc
 npm run test        # generates the wire types, then runs Vitest once
-npm run verify      # typecheck, class check, host import check, tests
+npm run verify      # typecheck, host import check, tests
 npm run build       # writes dist/index.mjs
 ```
 
@@ -48,8 +48,6 @@ builds the bundle from source.
 - **`typecheck` needs a Cove checkout** with its `ui/` packages installed. Cove publishes no types for
   the `@cove/runtime/*` modules, so `generate-host-types.mjs` makes them from the checkout, in
   `.host-types/`.
-- **`check-classes` fails on a Tailwind class that Cove does not emit.** Cove's Tailwind build does not
-  read your bundle, so such a class has no effect in the browser.
 - **`check-host-imports` fails on a name that Cove's copy of a library does not export.** Such an import
   compiles, but the whole bundle then fails to load in the browser. Without a `../cove` checkout the
   check prints that it skipped, and passes.
@@ -80,16 +78,18 @@ against old types, and a field the server no longer sends is `undefined` in the 
 
 ## Deploy into a local Cove host
 
+From the repo root, with the extension's name as `extensions/catalog.json` spells it:
+
 ```sh
-pwsh extensions/Renamer/scripts/deploy-dev.ps1
+node scripts/deploy-dev.mjs Renamer
 ```
 
-The script builds Renamer against your Cove checkout, builds the UI, assembles the files a release
+The script builds the extension against your Cove checkout, builds the UI, assembles the files a release
 ships, and installs them in Cove's data directory. Restart Cove afterwards, because it loads an
 extension only at startup.
 
-- Use `pwsh`, not Windows PowerShell 5.1.
-- The script replaces everything in Renamer's folder under `extensions/` in that data directory.
+- Run `npm ci` first if the extension has a UI.
+- The script replaces everything in the extension's folder under `extensions/` in that data directory.
 - On macOS and Linux, set `COVE_HOME` to the data directory. The script stops without it.
 
 ## Format and lint
@@ -106,15 +106,20 @@ npm run lint:fix      # ESLint, fixes what it can
 npx markdownlint-cli2 # Markdown rules; pass no path
 ```
 
-ESLint reads types. Before `npm run lint`, run `npm ci` in each UI directory, then from the repo root:
+ESLint reads types. Before `npm run lint`, run these from the repo root:
 
 ```sh
+npm ci
 npm run generate:wire
 node scripts/generate-host-types.mjs
 ```
 
 Without the host types some rules do not run, and lint still passes. CI then fails on what you did not
 see.
+
+Cove's Tailwind build does not read your bundle, so a class that Cove itself does not use has no effect in
+the browser. ESLint refuses arbitrary-value classes such as `w-[123px]` and a few classes that Cove is
+known to lack. For any other class, check that Cove's own source uses it.
 
 ### C# formatting
 
@@ -136,26 +141,28 @@ nothing and exits 0.
 Each of these runs on every pull request. Run the ones your change can break. Run all of them after a
 change to the root tooling.
 
-| Check              | What it catches                                                             | Command                                                                | Directory |
-| ------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------- |
-| Prettier           | Formatting, including these pages                                           | `npm run format:check`                                                 | repo root |
-| ESLint             | Lint errors and imports between sibling features                            | `npm run lint`                                                         | repo root |
-| C# formatting      | `.editorconfig` violations                                                  | `npm run format:cs:check`                                              | repo root |
-| C# analyzers       | Any compiler or analyzer warning                                            | `dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source` | repo root |
-| syncpack           | One dependency at different versions                                        | `npm run syncpack`                                                     | repo root |
-| knip               | Dead files, unused exports and unused dependencies                          | `npm run knip`                                                         | repo root |
-| jscpd              | Copied code above the limit                                                 | `npm run jscpd`                                                        | repo root |
-| markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root |
-| Catalog validator  | A missing path, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root |
-| Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root |
-| Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root |
-| UI verify          | Types, classes, host imports and unit tests of one UI                       | `npm run verify`                                                       | the UI    |
+| Check              | What it catches                                                             | Command                                                                | Directory          |
+| ------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------ |
+| Prettier           | Formatting, including these pages                                           | `npm run format:check`                                                 | repo root          |
+| ESLint             | Lint errors and imports between sibling features                            | `npm run lint`                                                         | repo root          |
+| C# formatting      | `.editorconfig` violations                                                  | `npm run format:cs:check`                                              | repo root          |
+| C# analyzers       | Any compiler or analyzer warning                                            | `dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source` | repo root          |
+| syncpack           | One dependency at different versions                                        | `npm run syncpack`                                                     | repo root          |
+| knip               | Dead files, unused exports and unused dependencies                          | `npm run knip`                                                         | repo root          |
+| jscpd              | Copied code above the limit                                                 | `npm run jscpd`                                                        | repo root          |
+| markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root          |
+| Catalog validator  | A missing file, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root          |
+| Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website`          |
+| Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root          |
+| Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root          |
+| UI verify          | Types, host imports and unit tests of one UI                                | `npm run verify`                                                       | the UI             |
+| Shared UI verify   | Types and unit tests of the shared UI package                               | `npm run verify`                                                       | `shared/ui-shared` |
 
-- C# analyzers and UI verify stop without a Cove checkout. Host externals and the host import check skip
-  without one, and pass.
+- C# analyzers and both UI checks stop without a Cove checkout. Host externals and the host import
+  check skip without one, and pass.
 - The host import check also needs `npm run generate:extension-runtime`, run once in the checkout's
   `ui/`.
-- knip needs `npm ci` at the root, not `npm ci --no-workspaces`, and the wire types.
+- knip needs the wire types.
 
 ### What blocks a merge
 
@@ -164,16 +171,15 @@ Only a check that a CI workflow runs can block a merge. Every check in the table
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.
-- A green result does not prove that an end-to-end suite ran. The job skips an extension that has none.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
-The docs site builds in its own workflow, `.github/workflows/docs.yml`. See
+`.github/workflows/docs.yml` publishes the docs site after a merge. See
 [Writing docs](./writing-docs).
 
 ## The pre-commit hook
 
-`lefthook.yml` runs on each commit: Prettier and ESLint on staged files, the class check of each UI, the
-host import and host externals checks, and `dotnet format` on staged C# files. Prettier, ESLint and
+`lefthook.yml` runs on each commit: Prettier and ESLint on staged files, the host import
+and host externals checks, and `dotnet format` on staged C# files. Prettier, ESLint and
 `dotnet format` fix the files and stage them again. The hook runs no build and no tests.
 
 `npm ci` at the root installs the hook. If npm blocks install scripts, the hook is missing or cannot
@@ -196,8 +202,7 @@ Anyone can skip a hook, so a successful commit does not prove that the checks ra
 - **The UI typecheck stops with `generate-host-types: no Cove checkout`.** Add a checkout at `../cove`,
   or set `COVE_REPO`.
 - **The UI typecheck stops with `has no installed TypeScript`.** Run `npm ci` in the checkout's `ui/`.
-- **The UI typecheck cannot find the types for `react-dom`.** Run `npm ci` in the UI directory. The root
-  install does not reach it.
+- **The UI typecheck cannot find the types for `react-dom`.** Run `npm ci` at the repo root.
 - **`dotnet format` finds nothing in the test project, and says
   `Required references did not load for Renamer.Tests`.** Without a Cove checkout it checks only
   whitespace there, and passes. Add a checkout.

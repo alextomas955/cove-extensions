@@ -1,23 +1,27 @@
 using WhisparrSync.Import;
+using WhisparrSync.Renaming;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
-// Renamer is told of the scenes that were linked and no others, because a rename of the rest would
-// make Whisparr lose the file. A video still without details is left out: the delivery that saves
-// them raises its update.
+// Renamer is told only of the scenes that were linked, because a rename of the rest would make
+// Whisparr lose the file. A video still without details is left out: the delivery that saves them
+// raises its update.
 //
-// The files are noted for the scan however the linking ends, because a file that could not be
-// linked still needs its previews. They are noted once every rename has finished, because the scan
-// reads their names when it starts.
+// The files are noted for the scan however the linking ends, because they still need previews. They
+// are noted once every rename has finished, because the scan reads their names when it starts.
 internal sealed class LinkDownloadsJob(
-    SceneLinking linking, ImportFollowUp followUp, VideoDetailsPort videos)
+    SceneLinking linking,
+    DownloadsToLink toLink,
+    RenamerPresence renamer,
+    FollowUpScanCoalescer scan,
+    VideoDetailsPort videos)
 {
     internal const string JobId = "link-new-downloads";
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
-        var downloads = followUp.Renamer.Take();
+        var downloads = toLink.Take();
         var linked = new HashSet<int>();
         var answered = new HashSet<int>();
         var setupIsReady = true;
@@ -39,18 +43,18 @@ internal sealed class LinkDownloadsJob(
                 .ConfigureAwait(false) is null;
             if (setupIsReady)
             {
-                followUp.Renamer.SetupIsReady();
+                toLink.SetupIsReady();
             }
             else
             {
-                followUp.Renamer.WaitForSetup(downloads);
+                toLink.WaitForSetup(downloads);
             }
         }
         finally
         {
             if (setupIsReady && !ct.IsCancellationRequested)
             {
-                followUp.Renamer.Unanswered(
+                toLink.Unanswered(
                     downloads.Where(download => !answered.Contains(download.VideoId)));
             }
 
@@ -62,13 +66,13 @@ internal sealed class LinkDownloadsJob(
                     && !await videos.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                         .ConfigureAwait(false))
                 {
-                    await followUp.Renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
+                    await renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
                 }
             }
 
             foreach (var download in downloads)
             {
-                followUp.Scan.Note(download.FileId);
+                scan.Note(download.FileId);
             }
         }
     }

@@ -8,7 +8,6 @@ namespace Renamer.Tests.Planner;
 
 public sealed class DestAnchoredMaxPathTests
 {
-    // A short source folder and a deep routed root, so the same render fits under one and overflows the other.
     private static string ShortSource => OperatingSystem.IsWindows() ? @"C:\s" : "/s";
     private static string DeepRoot => OperatingSystem.IsWindows()
         ? @"D:\a\very\deeply\nested\destination\hierarchy\for\overflow"
@@ -41,10 +40,9 @@ public sealed class DestAnchoredMaxPathTests
             new Dictionary<string, Destination>(StringComparer.Ordinal),
             Array.Empty<(Regex, Destination)>());
 
-    // A title chosen so its rendered absolute path fits under the short source but overflows the deep root.
     private static string Title => new('N', 60);
 
-    // FullPathMax tuned between the two absolute lengths: short-source path < max < deep-root path.
+    // Between the two path lengths.
     private const int Max = 90;
 
     [Fact]
@@ -71,8 +69,6 @@ public sealed class DestAnchoredMaxPathTests
     [Fact]
     public async Task SameRender_FitsUnderShortSource_WhenNotRouted()
     {
-        // The identical render under the short source folder, unrouted, fits within the same
-        // FullPathMax, so the overflow above comes from the deep routed anchor and not the render.
         var port = new FakeRenamerDataPort();
         port.SeedLibraryPaths(ShortSource);
         port.SeedEntity(Entity(Title, VideoFile(ShortSource)));
@@ -88,30 +84,22 @@ public sealed class DestAnchoredMaxPathTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(ShortSource), item.ResolvedDestinationRoot);
+        Assert.Equal(Fwd(ShortSource) + "/Sorted", item.TargetFolderPath);
     }
 
-    // The planned basename does not move when the in-flight overflow warning is added.
-    //
-    // A cross-volume move copies to a minted in-flight name longer than the final one, so the obvious fix
-    // is to subtract that length from the budget the reducer and this re-check fit against. That is
-    // forbidden: LengthReducer drops fields and then hard-truncates, so a tighter budget renames every
-    // file near the limit. The cases below pin the boundary itself, so the subtraction fails here
-    // rather than shipping.
+    // The budget must not subtract the longer name of a copy between volumes. A smaller budget would drop
+    // fields and cut the name of every file near the limit.
 
-    // Both spellings are four characters, which is load-bearing: a Windows absolute root is longer than
-    // its Unix twin, so a budget tuned on one platform would sit beside the boundary on the other.
+    // The two roots have one length, so one budget fits both platforms.
     private static string BoundaryRoot => OperatingSystem.IsWindows() ? @"D:\d" : "/ddd";
 
     private const string BoundaryFolder = "S";
     private const string BoundaryTitle = "Boundary";
 
-    // The rendered basename, written out rather than composed from the template: "$title" plus the source
-    // file's own extension. An expectation computed from the engine would agree with it forever.
+    // Written out, because the engine would agree with itself.
     private const string BoundaryBasename = "Boundary.mkv";
 
-    // The absolute path the item resolves to: root(4) + "/" + folder(1) + "/" + basename(12). Hand-counted,
-    // and proved by the reject case below, whose reason names the length the planner actually measured.
+    // root(4) + "/" + folder(1) + "/" + basename(12)
     private const int BoundaryAbsoluteLength = 19;
 
     private static RouteLookups BoundaryLookup() =>
@@ -152,15 +140,13 @@ public sealed class DestAnchoredMaxPathTests
         var item = await PlanAtBudgetAsync(BoundaryAbsoluteLength - 1);
 
         Assert.Equal(RenamerStatus.SkipTooLong, item.Status);
-        // Transcribed from PathConfinement's own message. It is also what proves BoundaryAbsoluteLength is
-        // the real absolute length on this platform rather than an arithmetic slip.
+        // The message also proves BoundaryAbsoluteLength.
         Assert.Equal(
             $"resolved absolute path length {BoundaryAbsoluteLength} exceeds FullPathMax {BoundaryAbsoluteLength - 1}",
             item.Reason);
     }
 
-    // The id the destination folder's row carries, so the planner's read-only resolve finds it: a folder
-    // it cannot find holds no rows, and no name can then be taken in it.
+    // A folder the planner cannot find holds no rows, and no name is then taken in it.
     private const int BoundaryFolderId = 77;
 
     private static async Task<RenamerPlanItem> PlanAtBudgetWithTheNameTakenAsync(int fullPathMax)
@@ -187,8 +173,7 @@ public sealed class DestAnchoredMaxPathTests
         var item = await PlanAtBudgetWithTheNameTakenAsync(BoundaryAbsoluteLength);
 
         Assert.Equal(RenamerStatus.SkipTooLong, item.Status);
-        // The length the suffixed candidate reaches, transcribed from the default suffix format:
-        // " (1)" between the stem and the extension is four characters past the boundary above.
+        // " (1)" adds four characters.
         Assert.Equal(
             $"resolved absolute path length {BoundaryAbsoluteLength + 4} exceeds "
                 + $"FullPathMax {BoundaryAbsoluteLength}",

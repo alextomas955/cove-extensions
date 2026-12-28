@@ -1,15 +1,9 @@
 /**
- * One catalogue scene the library does not hold.
+ * Not Cove's video card, which takes a Cove entity and opens its page. A scene of the source has no
+ * page in Cove, so the cover and the title lead to the source.
  *
- * Hand-built on the host's own utility classes. The host's video card takes a Cove entity and
- * navigates to that entity's page, and a provider scene has no page in Cove, so the cover and the
- * title lead out to the source instead.
- *
- * The link is scoped to those two and never wraps the card: the card holds a selection control
- * and two verbs, and a target around all of it would swallow them.
- *
- * The cover is fetched by the browser straight from the provider's address. Nothing is proxied
- * and nothing is stored.
+ * The link never wraps the whole card, because it would swallow the selection control and the
+ * verbs.
  */
 import type { ReactNode } from "react";
 import { ArrowDown, Check, CircleAlert, ExternalLink, Film, User } from "lucide-react";
@@ -25,9 +19,9 @@ import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
-  MissingSceneState,
   SceneDownload,
   SceneDownloadStage,
+  WhisparrEntityState,
 } from "../wire";
 import {
   deselectSceneName,
@@ -51,13 +45,12 @@ import {
 import type { PressCard } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
-// `rounded` and not `rounded-xl`: under the glass component style the host declares a `border`
-// shorthand on `.rounded-xl.border.border-border`, which resets border colour and box shadow.
+// `rounded` and not `rounded-xl`: Cove's glass style declares a `border` shorthand on
+// `.rounded-xl.border.border-border`, which resets the border colour and the shadow.
 const CARD_CLASS =
   "video-card group relative flex h-full flex-col overflow-hidden rounded border bg-card text-left";
 
-// Selection is carried by a ring, which is a box shadow, so it survives any redeclaration of the
-// border colour.
+// A ring is a box shadow, so it survives a later rule for the border colour.
 const SELECTED_CLASS = "border-accent ring-2 ring-accent";
 
 // Reserves the cover's space before the image arrives.
@@ -73,12 +66,11 @@ const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-// The row Cove's own video card ends on, at the same height, so the cards of the two tabs line up.
+// The same height as the last row of Cove's own video card, so the cards of the two tabs line up.
 const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";
 
 const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
 
-// A stage that needs the reader to act stands out from one that is still moving along.
 const DOWNLOAD_VARIANT: Record<SceneDownloadStage, StatusPillVariant> = {
   queued: "accent",
   downloading: "accent",
@@ -93,8 +85,7 @@ const DOWNLOAD_VARIANT: Record<SceneDownloadStage, StatusPillVariant> = {
   importFailed: "red",
 };
 
-// Inline because the host's Tailwind JIT never scans this bundle, so an arbitrary-value width
-// class would contribute no declaration at all.
+// Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 
 export function MissingCard({
@@ -107,31 +98,25 @@ export function MissingCard({
   inARun,
   onPress,
   setupReason,
-  coveLinks,
 }: Readonly<{
   card: MissingCardView;
-  /** The source the page was read from, which the cover and title lead out to. */
   provider: string;
   selected: boolean;
-  /** A selection is in progress, so every card shows its control rather than only the hovered one. */
+  /** Every card then shows its selection control, not only the hovered one. */
   selecting: boolean;
   onToggleSelect: (options?: MultiSelectToggleOptions<string>) => void;
   /** Undefined for a card with no press on record. */
   lastPress: CardPress | undefined;
-  /** Whether a run this browser started is still working through this scene. */
   inARun: boolean;
   onPress: PressCard;
-  /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
 }>) {
   const rows = deriveCardRows(card);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
   const line = cardPressLine(lastPress, card.state);
   const toggle = monitorToggleVerb(pillState, lastPress);
-  // The pill would claim the press's state before Whisparr has answered it.
+  // The pill would claim the state asked for before Whisparr has answered.
   const working = inARun || sent === "monitor" || sent === "unmonitor";
 
   return (
@@ -184,9 +169,7 @@ export function MissingCard({
           waiting={sent === toggle}
           inARun={inARun}
           setupReason={setupReason}
-          onPress={() => {
-            onPress(toggle, card.providerSceneId);
-          }}
+          onPress={() => onPress(toggle, card.providerSceneId)}
         />
         <CardAction
           label={VERB_LABEL.search}
@@ -195,9 +178,7 @@ export function MissingCard({
           waiting={sent === "search"}
           inARun={inARun}
           setupReason={setupReason}
-          onPress={() => {
-            onPress("search", card.providerSceneId);
-          }}
+          onPress={() => onPress("search", card.providerSceneId)}
         />
         {card.whisparrUrl === null ? null : (
           <a
@@ -212,19 +193,13 @@ export function MissingCard({
           </a>
         )}
       </div>
-      <OutcomeLine
-        kind={line?.kind ?? "muted"}
-        sentence={line?.sentence ?? null}
-        coveLinks={coveLinks}
-        className={line === null ? undefined : "px-2.5 pb-2"}
-      />
+      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
     </article>
   );
 }
 
-// A real anchor, so middle-click, ctrl-click and open-in-a-new-tab all work. The name is stated
-// because the cover carries no text and the title does not say that following it leaves Cove. A
-// source that named no address leaves the children unwrapped.
+// The name is stated because the cover carries no text and the title does not say that the link
+// leaves Cove. A source that named no address leaves the children unwrapped.
 function AtTheSource({
   url,
   title,
@@ -272,9 +247,7 @@ function CardAction({
   label: string;
   nameSuffix: string;
   glyph: RowIcon;
-  /** This verb's own press is waiting on Whisparr. */
   waiting: boolean;
-  /** A run this browser started is still working through the scene. */
   inARun: boolean;
   setupReason: string | null;
   onPress: () => void;
@@ -307,7 +280,7 @@ function CardPill({
   working,
   state,
   download,
-}: Readonly<{ working: boolean; state: MissingSceneState; download: SceneDownload | null }>) {
+}: Readonly<{ working: boolean; state: WhisparrEntityState; download: SceneDownload | null }>) {
   if (working) return <WorkingChip />;
   return download === null ? <StateChip state={state} /> : <DownloadPill download={download} />;
 }
@@ -338,8 +311,7 @@ function Cover({ coverUrl, title }: Readonly<{ coverUrl: string | null; title: s
   return <CoverImage src={coverUrl} alt={title} loading="lazy" className="h-full w-full" />;
 }
 
-// A provider performer carries no Cove id, so there is no page for a chip to lead to. The glyph is
-// the one Cove's own performer badge draws for a performer with no picture.
+// A performer of the source has no Cove id, so a chip has no page to lead to.
 function PerformerChips({ performers }: Readonly<{ performers: readonly MissingPerformerChip[] }>) {
   const overflow = overflowChipCount(performers);
 
@@ -361,8 +333,8 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
   );
 }
 
-// In place of Cove's own `CardSelectionToggle`, which hover alone reveals. Focus reveals this one too,
-// for a reader who never hovers.
+// In place of Cove's own `CardSelectionToggle`, which only hover reveals. Focus reveals this one
+// too.
 function SelectionToggle({
   title,
   selected,
@@ -381,9 +353,7 @@ function SelectionToggle({
       type="button"
       aria-pressed={selected}
       aria-label={selected ? deselectSceneName(title) : selectSceneName(title)}
-      onClick={(event) => {
-        onToggleSelect({ range: event.shiftKey });
-      }}
+      onClick={(event) => onToggleSelect({ range: event.shiftKey })}
       className={`absolute left-0.5 top-0.5 z-10 flex h-8 w-8 items-center justify-center rounded-md transition-opacity focus:opacity-100 ${FOCUS_RING} ${revealed}`}
     >
       <span

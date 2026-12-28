@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -8,7 +9,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>Lists in Whisparr the performers of the scenes it has.</summary>
 internal sealed class PerformerLister(
     OptionsStore options,
     EntityIdentityPort identities,
@@ -18,12 +18,11 @@ internal sealed class PerformerLister(
     LinkingSizes sizes,
     ILogger<PerformerLister> log)
 {
-    // The last step of an entity's run. Whisparr keeps a performer credited on a scene as a hidden,
-    // unmonitored record. This makes the ones the setting names visible and reads their details,
-    // and leaves them unmonitored, so Whisparr wants none of their scenes.
+    // Whisparr keeps a performer credited on a scene as a hidden, unmonitored record. This makes
+    // the ones the setting names visible and leaves them unmonitored, so Whisparr wants none of
+    // their scenes.
     //
-    // What is held is bounded by the entity's catalogue, which the works read already caps, and
-    // never by the library. A catalogue that could not be read lists nothing rather than a part.
+    // A catalogue that could not be read lists nothing rather than a part.
     internal async Task<LinkRun> ListForEntityAsync(
         MonitoredEntity entity,
         WhisparrTarget target,
@@ -36,7 +35,7 @@ internal sealed class PerformerLister(
             return new LinkRun();
         }
 
-        var identity = await identities.ResolveAsync(entity.Kind, entity.CoveId, target, ct)
+        var identity = await target.IdentityOfAsync(identities, entity.Kind, entity.CoveId, ct)
             .ConfigureAwait(false);
         if (identity.Value is not { } foreignId)
         {
@@ -78,8 +77,8 @@ internal sealed class PerformerLister(
         var scenes = new List<WhisparrCatalogueScene>();
         foreach (var remoteId in remoteIds)
         {
-            // An instance that did not answer for one scene is not asked about the rest: each would
-            // hold the worker for the whole time limit.
+            // A Whisparr that did not answer for one scene is not asked about the rest, because
+            // each would hold the worker for the whole time limit.
             var answered = await target.Instance.ReadCatalogueSceneAsync(remoteId, ct).ConfigureAwait(false);
             if (answered.Outcome is WhisparrOutcome.NoAnswer)
             {
@@ -100,14 +99,15 @@ internal sealed class PerformerLister(
         return stoppedBy is not WhisparrOutcome.NoAnswer;
     }
 
-    // A performer that was visible before and is hidden now was hidden by a person, and stays hidden.
-    // StoppedBy is the answer that ended the listing early, and is null where every one was listed.
+    // A performer that was visible before and is hidden now was hidden by the user, and stays
+    // hidden. StoppedBy is the answer that ended the listing early, and null where every one was
+    // listed.
     private async Task<(int Listed, WhisparrOutcome? StoppedBy)> ListCreditedAsync(
         IEnumerable<WhisparrCatalogueScene> scenes,
         WhisparrTarget target,
         CancellationToken ct)
     {
-        // Matched without regard to case, as the list read matches the rows it answers.
+        // Without regard to case, as the list read matches its rows.
         var credited = scenes
             .SelectMany(scene => scene.Performers)
             .Select(performer => performer.ForeignId)
@@ -155,8 +155,8 @@ internal sealed class PerformerLister(
                 listed += written.Length;
                 await seen.RecordAsync(target.Binding, written, ct).ConfigureAwait(false);
 
-                // A refresh the instance did not take leaves the performer listed with the name and
-                // photo its scene carried, which is not a reason to stop listing the rest.
+                // A performer whose refresh failed stays listed with the name and photo its scene
+                // carried, so the rest are still listed.
                 target.Counted(
                     await target.Instance.RefreshPerformersAsync(ids, ct).ConfigureAwait(false));
             }
@@ -168,7 +168,6 @@ internal sealed class PerformerLister(
     private static LinkRun NotAllListed(int listed)
         => new LinkRun { PerformersListed = listed, PerformersNotAllListed = true };
 
-    // The scenes the library holds, asked one chunk at a time as the missing surface asks them.
     private async Task<IReadOnlyList<WhisparrCatalogueScene>> OwnedAmongAsync(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
         string identityEndpoint,

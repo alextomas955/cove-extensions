@@ -1,4 +1,3 @@
-/** Sends what the person decided about the rename settings Cove turned off in Whisparr. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {

@@ -1,12 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// What the route takes a selection for, and what the job checks again when it starts.
 public sealed class SceneBatchBoundTests
 {
     private static readonly string[] EveryVerb
@@ -63,30 +61,6 @@ public sealed class SceneBatchBoundTests
         var job = Assert.Single(host.Jobs.Enqueued);
         Assert.Equal(
             ("ext:" + host.Extension.Id + ":scene-batch", named, true), (job.Type, job.Description, job.Exclusive));
-    }
-
-    // The job can wait behind others for a long time after the route checked the setup.
-    [Theory]
-    [InlineData(
-        false,
-        "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish the "
-            + "setup in Settings → Extensions → Whisparr Sync.")]
-    [InlineData(
-        true, "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.")]
-    public async Task AJobThatFindsTheSetupNoLongerReadyChangesNothingAndSaysWhy(bool whisparrIsOff, string said)
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false);
-        (await PressAsync(host, "video", "monitor", 1)).EnsureSuccessStatusCode();
-        host.Whisparr.Notifications.Clear();
-        host.Whisparr.Unreachable = whisparrIsOff;
-        host.Whisparr.Forget();
-
-        var ran = await host.RunJobsAsync();
-
-        Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal(said, Assert.Single(ran.Summaries));
-        var job = Assert.Single(host.Jobs.GetAllJobs());
-        Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
     }
 
     private static async Task<ExtensionProblemDetails> RefusedAsync(

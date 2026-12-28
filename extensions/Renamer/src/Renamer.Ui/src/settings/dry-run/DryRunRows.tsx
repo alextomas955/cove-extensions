@@ -1,56 +1,37 @@
-/**
- * The Dry Run table: a virtualized window over the rows the walk has loaded so far. It owns the
- * walk, and the next page is requested before the viewer reaches the end of the loaded ones.
- *
- * There is no column sort: a sort needs the whole result set, which is exactly what this view does
- * not hold. The order the pager guarantees, kind then entity id, is stated in the footer instead of
- * implied by a header that could not honour it.
- */
+/** No column sorts, because a sort needs every row and only a part of them is loaded. */
 import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Button, Spinner } from "@cove-extensions/ui-shared";
 import { ErrorBox } from "./Dialog";
-import type { ScanRow } from "../../wire";
+import { basename } from "../../common/lib/pathLogic";
+import type { RenamerOptions } from "../options";
+import type { ScanBucketKind, ScanRow } from "../../wire";
 import { WarningBadges } from "./WarningBadge";
 import { useScanRows } from "./useScanRows";
-import {
-  assetHref,
-  classifyItem,
-  rowsFooterText,
-  shouldContinueWalk,
-  type DryRunFilter,
-} from "./dryRunLogic";
+import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from "./dryRunLogic";
 
-// The header and every virtualized row share one grid template so the columns align. It is inline
-// because `grid-template-columns` with these tracks is host-absent (Cove's prebuilt Tailwind emits
-// only the classes its own UI uses), and an element-scoped style cannot leak onto host pages.
+// Inline, because Cove's stylesheet has no class for these tracks.
 const GRID_TEMPLATE = {
   gridTemplateColumns: "5rem minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto",
 } as const;
-// Pixel row height the virtualizer measures against. Matches py-2 plus a single line of text.
+// In pixels: `py-2` and one line of text.
 const ROW_HEIGHT = 37;
 
-// Rows kept loaded past the last visible one, and the virtualizer's overscan. One window of slack so
-// a scroll does not wait on a request.
+// Rows kept past the last visible one, so that a scroll does not wait for a request.
 const PREFETCH_ROWS = 12;
 
 const COLUMNS = ["Type", "Current name", "New name", "destination"] as const;
-
-function basename(p: string): string {
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i < 0 ? p : p.slice(i + 1);
-}
 
 function dirname(p: string): string {
   const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
   return i < 0 ? "" : p.slice(0, i);
 }
 
-// An attention row's cell is left empty; its badge is the row's only statement of the reason.
-function newNameLabel(bucket: string, nameChanged: boolean, newName: string): string {
-  if (bucket === "no-change") return "(unchanged)";
-  if (bucket !== "will-change") return "";
+// The badge of such a row says why it needs attention.
+function newNameLabel(bucket: ScanBucketKind, nameChanged: boolean, newName: string): string {
+  if (bucket === "noChange") return "(unchanged)";
+  if (bucket !== "willChange") return "";
   return nameChanged ? newName : "(name unchanged)";
 }
 
@@ -69,19 +50,14 @@ function DryRunRow({
   height,
   offset,
 }: Readonly<{ item: ScanRow; height: number; offset: number }>) {
-  const bucket = classifyItem(item);
-  const willChange = bucket === "will-change";
+  const willChange = item.bucket === "willChange";
   const oldName = basename(item.oldFullPath);
-  // The new basename and the target folder are not on the wire - they are this split of
-  // newFullPath, which is also how the server's search reads them.
   const newName = basename(item.newFullPath);
   const targetFolder = dirname(item.newFullPath);
   const oldFolder = dirname(item.oldFullPath);
-  // A folder-only move leaves the basename alone, so the name columns would read as no change.
+  // A move to another folder can leave the name as it was.
   const nameChanged = willChange && newName !== oldName;
   const folderMoved = willChange && targetFolder !== oldFolder;
-  // The root-relative Cove detail path, built from the entity id and never from the file path. The
-  // link opens in a new tab, so the href below is absolutized with the current origin.
   const assetPath = assetHref(item.kind, item.entityId);
 
   return (
@@ -113,7 +89,7 @@ function DryRunRow({
         className={`truncate px-3 py-2 font-mono text-sm ${willChange ? "text-foreground" : "text-muted"}`}
         title={willChange ? item.newFullPath : undefined}
       >
-        {newNameLabel(bucket, nameChanged, newName)}
+        {newNameLabel(item.bucket, nameChanged, newName)}
       </span>
       <span className="truncate px-3 py-2 font-mono text-xs text-muted" title={targetFolder}>
         {folderMoved ? <span className="text-foreground">→ {targetFolder}</span> : targetFolder}
@@ -126,24 +102,22 @@ function DryRunRow({
 }
 
 export function DryRunRows({
-  optionsBlob,
+  options,
   enabled,
   query,
   filter,
   bucketTotal,
 }: Readonly<{
-  /** The blob the scan was enqueued with; the rows are planned against the same one. */
-  optionsBlob: string;
-  /** False until the summary has landed, so the walk starts behind the scan rather than beside it. */
+  /** The options the scan ran with. */
+  options: RenamerOptions;
+  /** False until the summary has loaded. */
   enabled: boolean;
-  /** The debounced search, answered by the server. */
   query: string;
   filter: DryRunFilter;
-  /** How many rows the scan counted in this bucket, for the footer's denominator. */
   bucketTotal: number;
 }>) {
   const { rows, loadMore, loading, complete, examined, pagesLoaded, error } = useScanRows(
-    optionsBlob,
+    options,
     enabled,
     query,
     filter,
@@ -160,12 +134,9 @@ export function DryRunRows({
 
   const virtualRows = rowVirtualizer.getVirtualItems();
   const lastVisible = virtualRows.at(-1)?.index ?? -1;
-  // One prefetch window past the last row the virtualizer handed back, so the next page is
-  // requested before the user reaches the end.
   const targetRows = lastVisible + PREFETCH_ROWS + 1;
-  // `pagesLoaded` is a dependency because a page can land carrying no rows, leaving both the row
-  // count and the last visible index unchanged, and that page is the one whose successor still has
-  // to be requested. Overlapping calls collapse inside the query.
+  // `pagesLoaded` is a dependency because a page can carry no rows. Nothing else changes then, and
+  // the next page still has to be requested.
   useEffect(() => {
     if (
       shouldContinueWalk({
@@ -221,8 +192,7 @@ export function DryRunRows({
           )}
         </div>
 
-        {/* The footer must never ask for a gesture: a handful of rows in a virtualized list leaves
-            nothing to scroll. */}
+        {/* Never asks the user to scroll: a few rows leave nothing to scroll. */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 text-xs text-muted">
           <span>
             {rowsFooterText({

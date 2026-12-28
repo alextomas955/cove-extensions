@@ -25,7 +25,7 @@ public sealed class ExpiringStoreTests
         Assert.True(store.TryGet("long", out _));
     }
 
-    // A reader who tries one address after another would otherwise leave a value behind for each.
+    // A user who tries one address after another would otherwise leave a value behind for each.
     [Fact]
     public void StoringAValueDropsTheOnesWhoseTimeIsOver()
     {

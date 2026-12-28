@@ -14,15 +14,11 @@ import { useReconnectPoll } from "./useReconnectPoll";
 import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireErrors";
 
 /**
- * The setup, as the query that reads it and as what it says of a control that changes Whisparr.
- *
- * Read again while the connection check finds Whisparr unreachable or the read itself failed, so
- * the reason clears once Whisparr is back. A rejected key or a missing address changes only when
- * the reader saves the settings, and a permission refusal only when the account changes, so none
- * of them is read again.
+ * Read again while the connection check finds Whisparr unreachable or the read itself failed. The
+ * other faults change only when the user saves the settings or the account changes.
  *
  * A failure stands until an answer replaces it, also while the setup is asked again. Otherwise a
- * control would change its reason at every ask, and the settings page would lose its Check again.
+ * control would change its reason at every ask.
  */
 export function useSetup() {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
@@ -42,8 +38,8 @@ export function useSetup() {
 }
 
 /**
- * A press's error handler that reads again what the refusal names, so the control then states the
- * check that failed or the permission the account lacks rather than a failure to try again.
+ * A press's error handler that reads again what the refusal names, so the control states the check
+ * that failed or the permission the account lacks.
  *
  * @returns the handler, whose promise settles once that was read
  */
@@ -62,19 +58,15 @@ export function useRereadSetupOnRefusal(): (error: unknown) => Promise<void> {
 }
 
 export interface SetupReadAgain {
-  /** The setup is being read again, and the read that follows has not started yet. */
   readonly pending: boolean;
-  /** Reads the setup again, then calls `then`, whether or not that answered. */
+  /** Calls `then` whether or not the read answered. */
   readonly readAgain: (then: () => void) => void;
 }
 
 /**
- * Reads the setup again before a control asks Whisparr again.
- *
- * The server holds a setup reading that found Whisparr unreachable for some seconds, and answers
- * every read from it without sending anything to Whisparr. Whisparr coming back does not replace
- * it, so a read asked again first would answer the same. The server replaces only that kind of
- * reading, so a reading that passed is answered from the hold.
+ * Reads the setup again before a control asks Whisparr again. The server holds a setup reading that
+ * found Whisparr unreachable for some seconds, and answers every read from it without asking
+ * Whisparr. It replaces only that kind of reading here.
  */
 export function useSetupReadAgain(): SetupReadAgain {
   const queryClient = useQueryClient();

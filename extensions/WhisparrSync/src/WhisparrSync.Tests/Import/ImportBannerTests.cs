@@ -10,7 +10,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The files that were not imported, as the settings page lists them, dismisses them and tries them again.
 public sealed class ImportBannerTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -56,18 +55,6 @@ public sealed class ImportBannerTests
             ],
             banner.Roots.SelectMany(line => line.NewestPaths).Select(path => (path.Path, path.Cause)));
         Assert.Equal(41, banner.RecordsContained);
-    }
-
-    [Fact]
-    public async Task HistoryRowsThatCouldNotBeReadAreCountedWithNoFileListed()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        await StoreAsync(host, recordsContained: 3);
-
-        var banner = await ReadAsync(host);
-
-        Assert.Empty(banner.Roots);
-        Assert.Equal(3, banner.RecordsContained);
     }
 
     // The page can stay open for hours before the press.

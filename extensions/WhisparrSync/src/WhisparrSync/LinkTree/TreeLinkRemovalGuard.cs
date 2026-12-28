@@ -2,83 +2,63 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.LinkTree;
 
-/// <summary>Why one name in a scene's folder was left where it is.</summary>
 internal enum TreeNameKept
 {
-    /// <summary>This extension did not compose the name, so the file is somebody else's.</summary>
+    /// <summary>
+    /// This extension did not compose the name, so the file belongs to someone else.
+    /// </summary>
     NotComposedHere,
 
-    /// <summary>The file still answers to another name, so the library has not let go of it.</summary>
+    /// <summary>The file has another name, so removing this one would free nothing.</summary>
     StillNamedElsewhere,
 
-    /// <summary>The file was written more recently than the settle window.</summary>
     WaitingToSettle,
 
-    /// <summary>The name is not directly inside the scene's own folder.</summary>
     OutsideTheEntityFolder,
 
-    /// <summary>Nothing could be read at the name.</summary>
     IdentityCouldNotBeRead,
 }
 
-/// <summary>Whether one name in a scene's folder may be removed.</summary>
+/// <summary>
+/// Whether one name in a scene's folder may be removed. A wrong answer here destroys a user's
+/// media.
+/// </summary>
 /// <remarks>
-/// Removing a name frees the file's bytes once it is the last one, so this is the only check in
-/// this product whose wrong answer destroys a reader's media. It rests on one rule: a name this
-/// extension did not compose is never removed.
+/// A name this extension did not compose is never removed. Every name it composes is a second name
+/// for a file the library holds, so removing one takes back only what it added. Any other name can
+/// be that file's only one, and Cove never finds a file here, because its scan is kept out of the
+/// tree.
 /// <para>
-/// That rule is load-bearing because this extension only ever makes second names. Every name it
-/// writes is another name for a file the library already holds, so removing one can only take back
-/// something it added. A name it did not write is somebody else's, and in this folder it is that
-/// file's only copy: the host's scan is kept out of the tree by design, so a file put here by
-/// anything else has no library row, never pairs with one, and stays unpaired however long it sits.
+/// The name alone tells the two apart: a link is named for the identity of the file it points at. A
+/// file Whisparr downloaded here, or the user put here, keeps the name it was given.
 /// </para>
 /// <para>
-/// The question is answerable from the name alone because a link is spelled for the identity of the
-/// file it points at, and nothing else in the folder carries its own identity as its name. A file
-/// the instance downloaded here keeps the name the instance gave it, and a file a reader dropped
-/// here keeps theirs.
-/// </para>
-/// <para>
-/// Whether the library still holds the file is the name count from the same reading: a link this
-/// extension composed has the library's own name beside it while the library holds the file, and
-/// only itself when it does not.
+/// Whether the library still holds the file is the count of names in the same reading.
 /// </para>
 /// </remarks>
 internal static class TreeLinkRemovalGuard
 {
-    /// <summary>How long after a file's content was last written its name in the tree is left alone.</summary>
+    /// <summary>
+    /// Keeps the name of a file written a moment ago, whose library row may not be there yet.
+    /// </summary>
     /// <remarks>
-    /// It keeps the name of a file that was written a moment ago, whose library row may not be there
-    /// yet. A library name that was deleted does not start the wait again, because a delete writes
-    /// nothing to the file.
-    /// <para>
-    /// It is not what protects a file the instance has just downloaded, and it could not be. A restart
-    /// or a backed-up queue delays a delivery for longer than any time a constant could name. A download
-    /// is safe because its name is not one this extension composed, which is true at every age.
-    /// </para>
+    /// It does not protect a file Whisparr has just downloaded, because a delivery can be delayed
+    /// for longer than any constant. That file is safe because this extension did not compose its
+    /// name. A deleted library name does not start the wait again, because a delete writes nothing
+    /// to the file.
     /// </remarks>
     private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);
 
-    /// <summary>
-    /// Why <paramref name="namePath"/> in <paramref name="entityFolder"/> is kept, or null where it may
-    /// be removed.
-    /// </summary>
-    /// <remarks>
-    /// <paramref name="read"/> is the identity read at the name itself, null where nothing could be
-    /// read there. The caller decides only after the run read the library to the end.
-    /// <paramref name="now"/> is the run's own clock reading, taken once for the folder.
-    /// </remarks>
-    /// <exception cref="ArgumentException">Either path argument is blank.</exception>
+    /// <summary>Null where the name may be removed. Call it only after the run read the library to
+    /// the end.</summary>
+    /// <remarks><paramref name="read"/> is the identity read at the name itself, null where nothing
+    /// was.</remarks>
     internal static TreeNameKept? Decide(
         string entityFolder,
         string namePath,
         ProbedLink? read,
         DateTimeOffset now)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(entityFolder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(namePath);
-
         if (NameDirectlyIn(entityFolder, namePath) is not { } name)
         {
             return TreeNameKept.OutsideTheEntityFolder;
@@ -94,8 +74,8 @@ internal static class TreeLinkRemovalGuard
             return TreeNameKept.NotComposedHere;
         }
 
-        // More than one name is the library's own name still there, which is what a rename on
-        // either side and a move within one drive both leave behind.
+        // The other name is the library's own, or a link in another folder. IsLeftBehind decides
+        // about the second.
         if (file.Names > 1)
         {
             return TreeNameKept.StillNamedElsewhere;
@@ -106,9 +86,24 @@ internal static class TreeLinkRemovalGuard
             : null;
     }
 
-    // The scene's folder itself, the tree root above it, another scene's folder and anything nested
-    // below this one all answer null. A name is one segment directly inside the folder and nothing
-    // else, which is what the listing this is driven from answers with.
+    /// <summary>
+    /// Whether <paramref name="namePath"/> in <paramref name="oldFolder"/>, a folder the scene is
+    /// no longer linked in, is a second link to a file that has one where the scene is linked now.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="linkedNow"/> is the files with a link in the folder in use. Those two links
+    /// are two names, so a file with no third one has no name in the library. The count does not
+    /// show that the two folders differ, so the caller must never pass the folder in use as
+    /// <paramref name="oldFolder"/>.
+    /// </remarks>
+    internal static bool IsLeftBehind(
+        string oldFolder, string namePath, ProbedLink? read, IReadOnlySet<FileIdentity> linkedNow)
+        => NameDirectlyIn(oldFolder, namePath) is { } name
+            && read is { Names: > 2 } file
+            && TreePathGuard.IsComposedName(name, file.Identity)
+            && linkedNow.Contains(file.Identity);
+
+    // Null for the folder itself, anything above or beside it, and anything nested below it.
     private static string? NameDirectlyIn(string entityFolder, string namePath)
         => PathText.TailBelow(namePath, entityFolder) is { Length: > 0 } tail
             && !tail.Contains('/', StringComparison.Ordinal)

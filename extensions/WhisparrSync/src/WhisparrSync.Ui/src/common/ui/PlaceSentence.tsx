@@ -1,14 +1,10 @@
 /**
- * A sentence with each place it names drawn as a link to that place.
+ * A sentence with each place it names drawn as a link to that place. The sentence stays one string,
+ * because the same string is also a control's title and accessible name, where a link cannot go.
  *
- * A Cove place opens in this tab through the host's navigation, so a page with unsaved changes can
- * keep the reader. A Whisparr place opens Whisparr in a new tab, and only where the caller knows
- * Whisparr's web address: elsewhere it stays plain text.
- *
- * The sentence stays one string because the same string is also a control's hover title and its
- * accessible name, where a link cannot go.
+ * A Cove place opens through Cove's navigation, so a page with unsaved changes can keep the user.
  */
-import type { MouseEvent, ReactNode } from "react";
+import { createContext, use, type MouseEvent, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
@@ -36,11 +32,17 @@ const WHISPARR_PLACES: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * A link inside running text. Underlined at rest, as Cove's own links inside running text are: the
- * accent alone is too close to the text's own colour to mark a link.
+ * Underlined at rest, as Cove's own links inside text are: the accent alone is too close to the
+ * text colour to mark a link.
  */
 export const IN_TEXT_LINK_CLASS =
   "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
+
+/**
+ * Whether a Cove place is drawn as a link. False for an account without Cove's settings pages,
+ * which Cove would send to its own page. Each root Cove or an overlay mounts provides it.
+ */
+export const CoveLinksContext = createContext(false);
 
 interface Place {
   at: number;
@@ -49,7 +51,6 @@ interface Place {
   external: boolean;
 }
 
-/** A link to a Cove route that navigates in this tab, as a link inside Cove's own pages does. */
 export function InAppLink({
   href,
   onFollow,
@@ -57,9 +58,9 @@ export function InAppLink({
   children,
 }: Readonly<{
   href: string;
-  /** Called once the page changes, for an overlay the host does not unmount with the page. */
+  /** For an overlay Cove does not unmount with the page. */
   onFollow?: () => void;
-  /** In place of the look of a link inside running text. */
+  /** Replaces the look of a link inside text. */
   className?: string;
   children: ReactNode;
 }>) {
@@ -73,7 +74,7 @@ export function InAppLink({
           return;
         }
         event.preventDefault();
-        // False means a page with unsaved changes kept the reader where they are.
+        // False means a page with unsaved changes kept the user where they are.
         if (navigateToUrl(href)) {
           onFollow?.();
         }
@@ -126,19 +127,14 @@ export function PlaceSentence({
   sentence,
   whisparrBase,
   onFollow,
-  coveLinks,
 }: Readonly<{
   sentence: string;
-  /** Where a browser opens Whisparr. Given only on the settings page, where it is known. */
+  /** Known on the settings page only. */
   whisparrBase?: string;
-  /** Called once a Cove place's page opens, for an overlay the host does not unmount with the page. */
+  /** For an overlay Cove does not unmount with the page. */
   onFollow?: () => void;
-  /**
-   * False for an account Cove shows no settings page to, which a Cove place would send to its own
-   * account page. Every Cove place named here is a settings page.
-   */
-  coveLinks: boolean;
 }>) {
+  const coveLinks = use(CoveLinksContext);
   const parts: ReactNode[] = [];
   let rest = sentence;
   let key = 0;

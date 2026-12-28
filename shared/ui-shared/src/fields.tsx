@@ -1,48 +1,33 @@
 /**
- * Label-and-control primitives, kept local because the host set a settings panel can reach is
- * thinner than this one needs. `@cove/runtime/components` does export `Field`, `TextInput`,
- * `TextArea`, `NumberInput` and `SelectInput`, so check them before adding anything here. What they
- * do not cover:
+ * Cove exports `Field`, `TextInput`, `TextArea`, `NumberInput` and `SelectInput` from
+ * `@cove/runtime/components`. What they do not do:
  *
- * - Host `Field` takes `children: ReactNode` and pairs its label by nesting. A `<label>` forwards a
- *   click to its first labelable descendant, so over a chip row it flips whichever chip is drawn
- *   first. {@link Field} hands the control an id instead, and {@link FieldGroup} takes the blocks a
- *   label must not wrap at all.
- * - Host `TextInput` takes no `id`, `aria-label`, ref, `onFocus` or mono variant.
- * - Host `NumberInput` does not clamp to min/max and has no blank-when-zero rendering.
+ * - `Field` draws its label beside the control and ties it to nothing.
+ * - `TextInput` takes no `id`, `aria-label`, ref or `onFocus`, and has no mono variant.
+ * - `NumberInput` does not clamp to min and max, and cannot show a zero as blank.
  *
- * The host has no toggle and no button at all.
+ * Cove exports no general button or toggle, only ones with a fixed purpose: `SaveButton`,
+ * `FilterButton`, `PopoverButton` and `CardSelectionToggle`.
  *
- * Every class string in this module and its siblings matches Cove's own, so the panel reads as
- * native and every utility resolves against the host's emitted stylesheet: no CSS bundle ships.
- * Focus uses Cove's `focus:border-accent focus:outline-none`; the host stylesheet emits no
- * `focus-visible:ring-*` utilities.
+ * Every class here must be one that Cove's own source uses, because Cove's Tailwind build does not
+ * read this bundle.
  */
 import type { ReactNode } from "react";
 import { useId } from "react";
 
-import { numberInputValue } from "./primitivesLogic";
-
-/** Exported so an embedded host control can take the same string and match every input here. */
 export const INPUT_CLASS =
   "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none";
 
-/** Sentinel `value` for the "Custom…" option in {@link ExampleSelect}. */
 const CUSTOM_SENTINEL = "__custom__";
 
-/** A field label, a read-only fact label or a menu header. Spacing is the caller's. */
 const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
 
-/** A helper or cause line under a control. Spacing is the caller's. */
 export const HELPER_CLASS = "text-xs text-secondary";
 
-/** A read-only value, path or key. */
 export const VALUE_MONO_CLASS = "font-mono text-sm text-foreground";
 
-// Names a group of controls, so it stays quieter than the section title containing it.
 const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
 
-/** How a {@link Field} or {@link FieldGroup} draws its label. */
 export type FieldLabelStyle = "micro" | "group";
 
 const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
@@ -51,28 +36,20 @@ const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
 };
 
 /**
- * Label + one control + optional helper. Matches Cove `SettingsField`.
- *
- * The label is paired to its control by an id this component owns and hands to `children`, so a
- * caller that does not put the id on a control fails to type-check. {@link FieldGroup} is what a
- * block of several controls takes.
- *
- * The helper sits outside the label, because a control takes its name from the whole text of the
- * label naming it and a helper inside one is read as part of that name. It reaches the control as a
- * description instead: `children` is handed its id, which a caller passes to `describedBy`. That
- * puts the label beside the control rather than around it, so `htmlFor` carries the pairing.
+ * The helper stays outside the label, because a control's accessible name is the whole text of its
+ * label. Pass `describedBy` to the control, so the helper is read as its description.
  */
 export function Field({
   label,
   helper,
   labelStyle = "micro",
   children,
-}: {
+}: Readonly<{
   label: string;
   helper?: string;
   labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
-}) {
+}>) {
   const controlId = useId();
   const helperId = useId();
   return (
@@ -93,30 +70,35 @@ export function Field({
 }
 
 /**
- * Heading + a set of controls + optional helper, laid out exactly as {@link Field} but headed by a
- * plain element rather than a label.
+ * For anything that is not one labelable control, such as a chip row or an entity selector. A click
+ * anywhere in a `<label>` activates its first labelable descendant, which there is a chip or a
+ * Remove button, so the heading is not a label.
  *
- * For anything that is not one labelable control: a chip row, a segmented control, a chips-plus
- * input editor, the host's entity selector. A `<label>` forwards a click anywhere inside it to its
- * first labelable descendant, and `button` is labelable, so a label over any of those turns a click
- * on the heading into a click on whichever chip is drawn first - a setting silently changed, or a
- * configured value deleted. The heading names the block instead.
- *
- * A group name does not name a control nested inside it, so each control in here carries its own.
+ * The group's name does not reach the controls inside it. Each one needs its own.
  */
 export function FieldGroup({
   label,
   helper,
+  helperPosition = "below",
   labelStyle = "micro",
   children,
-}: {
+}: Readonly<{
   label: string;
   helper?: string;
+  helperPosition?: "above" | "below";
   labelStyle?: FieldLabelStyle;
   children: ReactNode;
-}) {
+}>) {
   const labelId = useId();
   const helperId = useId();
+  const helperLine = helper ? (
+    <span
+      id={helperId}
+      className={`${helperPosition === "above" ? "mb-2" : "mt-1"} block ${HELPER_CLASS}`}
+    >
+      {helper}
+    </span>
+  ) : null;
   return (
     <fieldset
       className="block min-w-0 text-sm"
@@ -128,12 +110,9 @@ export function FieldGroup({
           {label}
         </span>
       ) : null}
+      {helperPosition === "above" ? helperLine : null}
       {children}
-      {helper ? (
-        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
-          {helper}
-        </span>
-      ) : null}
+      {helperPosition === "below" ? helperLine : null}
     </fieldset>
   );
 }
@@ -149,23 +128,19 @@ export function TextInput({
   id,
   describedBy,
   invalid,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   placeholder?: string;
   mono?: boolean;
   inputRef?: React.Ref<HTMLInputElement>;
-  // For an input inside a group rather than under a label of its own: a group's name does not reach it.
   ariaLabel?: string;
   id?: string;
-  /**
-   * Ids of the texts describing this control, space-separated. {@link Field} hands its caller the
-   * helper's.
-   */
+  /** Ids of the texts that describe this control, separated by spaces. */
   describedBy?: string;
   invalid?: boolean;
-}) {
+}>) {
   return (
     <input
       ref={inputRef}
@@ -176,13 +151,17 @@ export function TextInput({
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       aria-invalid={invalid}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
+      onChange={(e) => onChange(e.target.value)}
       onFocus={onFocus}
       className={mono ? `${INPUT_CLASS} font-mono` : INPUT_CLASS}
     />
   );
+}
+
+function numberInputValue(value: number, blankWhenZero?: boolean): number | "" {
+  if (Number.isNaN(value)) return "";
+  if (blankWhenZero === true && value === 0) return "";
+  return value;
 }
 
 export function NumberInput({
@@ -194,17 +173,19 @@ export function NumberInput({
   blankWhenZero,
   id,
   describedBy,
-}: {
+}: Readonly<{
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
   placeholder?: string;
-  /** Set where zero is the field's "unset", so it renders blank and the placeholder names it. */
+  /**
+   * For a field whose zero means unset: it renders blank, and the placeholder says what that means.
+   */
   blankWhenZero?: boolean;
   id?: string;
   describedBy?: string;
-}) {
+}>) {
   return (
     <input
       id={id}
@@ -237,17 +218,16 @@ export function Select<T extends string>({
   ariaLabel,
   id,
   describedBy,
-}: {
+}: Readonly<{
   value: T;
   onChange: (value: T) => void;
   /** A disabled option can stay selected, and cannot be chosen. */
   options: readonly { value: T; label: string; disabled?: boolean }[];
   disabled?: boolean;
-  // A native <select> has no visible label of its own; a caller with no adjacent label names it here.
   ariaLabel?: string;
   id?: string;
   describedBy?: string;
-}) {
+}>) {
   return (
     <select
       id={id}
@@ -255,9 +235,7 @@ export function Select<T extends string>({
       value={value}
       disabled={disabled}
       aria-label={ariaLabel}
-      onChange={(e) => {
-        onChange(e.target.value as T);
-      }}
+      onChange={(e) => onChange(e.target.value as T)}
       className={`${INPUT_CLASS} disabled:opacity-60`}
     >
       {options.map((o) => (
@@ -270,19 +248,13 @@ export function Select<T extends string>({
 }
 
 export interface ExampleOption {
-  /** The format string as persisted, for example `"yyyy-MM-dd"`. */
   value: string;
-  /** A static reference rendering of `value`, for example `"2026-03-12"`. */
   example: string;
 }
 
 /**
- * A native `<select>` of known format strings, each option folding a reference example into its
- * text, plus a `Custom…` sentinel revealing a mono {@link TextInput}.
- *
- * A value matching no known option auto-selects `Custom…` and shows the input pre-filled, so a
- * previously customised value is never lost. Only how the user produces the string changes; the
- * persisted value keeps its shape.
+ * A value that matches no option selects `Custom…` and shows it in the input, so a customised value
+ * is never lost.
  */
 export function ExampleSelect({
   value,
@@ -290,15 +262,14 @@ export function ExampleSelect({
   options,
   customPlaceholder,
   ariaLabel,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   options: readonly ExampleOption[];
   customPlaceholder?: string;
-  // Names the select and, when it is revealed, the custom input: this control is a block, so the
-  // heading above it names the block and reaches neither.
+  // Names both the select and the custom input.
   ariaLabel?: string;
-}) {
+}>) {
   const matched = options.find((o) => o.value === value);
   const isCustom = matched === undefined;
   const selectValue = isCustom ? CUSTOM_SENTINEL : value;
@@ -311,8 +282,6 @@ export function ExampleSelect({
         aria-label={ariaLabel}
         onChange={(e) => {
           const v = e.target.value;
-          // Choosing Custom… keeps an already-custom value and otherwise seeds empty, so the
-          // revealed input starts blank.
           if (v === CUSTOM_SENTINEL) {
             if (!isCustom) onChange("");
           } else {
@@ -353,16 +322,16 @@ export function Toggle({
   ariaLabel,
   describedBy,
   disabled,
-}: {
+}: Readonly<{
   label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   helper?: string;
   ariaLabel?: string;
-  /** Ids of texts the caller draws that describe the switch, where no `helper` is given. */
+  /** Ids of the texts that describe the switch, where there is no `helper`. */
   describedBy?: string;
   disabled?: boolean;
-}) {
+}>) {
   const id = useId();
   const helperId = useId();
   return (
@@ -370,9 +339,8 @@ export function Toggle({
       <label
         htmlFor={id}
         className={`flex items-center gap-2 text-sm ${disabled === true ? "text-muted" : "text-secondary"}`}
-        // The helper is already on screen below. While the switch is unavailable this title would
-        // win the hover over the reason a caller put on an ancestor, since the nearest titled
-        // ancestor is the one the pointer reads.
+        // A disabled switch leaves the hover to the title a caller put around it, which says why it
+        // is unavailable. The nearest title wins.
         title={disabled === true ? undefined : helper}
       >
         <button
@@ -383,23 +351,16 @@ export function Toggle({
           aria-label={label ? undefined : ariaLabel}
           aria-describedby={helper ? helperId : describedBy}
           disabled={disabled}
-          onClick={() => {
-            onChange(!checked);
-          }}
+          onClick={() => onChange(!checked)}
           className={`inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
             checked ? "bg-accent" : "border border-border"
           }`}
-          // The off track must step away from card and surface alike or it reads as a bare knob.
-          // Inline, because the host's prebuilt stylesheet is the only source of classes here.
+          // The off track needs a colour that differs from the card and from the surface.
           style={checked ? undefined : { backgroundColor: "var(--color-border)" }}
         >
           <span
             className="inline-block h-4 w-4 rounded-full bg-white transition-transform"
-            // An inline transform, not a translate-x-* utility. An extension ships no CSS of its
-            // own and styles only through classes the host's prebuilt Tailwind bundle already
-            // emits; Cove's own UI uses neither translate-x-4 nor translate-x-0.5, so the host
-            // never compiles them and as classes they would resolve to nothing. An inline style is
-            // element-scoped, so it cannot leak onto host pages.
+            // Inline, because Cove's stylesheet has no `translate-x` class for these offsets.
             style={{
               transform: checked ? "translateX(1rem)" : "translateX(0.125rem)",
             }}
@@ -416,14 +377,9 @@ export function Toggle({
   );
 }
 
-// `focus:` and not `focus-visible:`: the host stylesheet declares no focus-visible ring utility, so
-// that spelling paints nothing.
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-/**
- * The two button looks, without the display and width classes, so a control that draws its own
- * `<button>` matches {@link Button}.
- */
+/** Without display and width classes, for a control that draws its own `<button>`. */
 export const BUTTON_CLASS: Readonly<Record<"primary" | "ghost", string>> = {
   primary: `items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
   ghost: `items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
@@ -434,12 +390,12 @@ export function Button({
   children,
   onClick,
   disabled,
-}: {
+}: Readonly<{
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
-}) {
+}>) {
   return (
     <button
       type="button"

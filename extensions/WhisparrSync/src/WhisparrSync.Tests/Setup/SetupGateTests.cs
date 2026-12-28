@@ -41,8 +41,6 @@ public sealed class SetupGateTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // One route from each refusal vocabulary: an entity verb, a linking run, a scene verb, a Missing
-    // card verb, the library run and a selection job.
     [Theory]
     [InlineData("entity/studio/1/monitor")]
     [InlineData("entity/studio/1/link-files")]
@@ -54,7 +52,7 @@ public sealed class SetupGateTests
         string below, string body = "{}")
     {
         await using var host = await UnfinishedAsync();
-        // Earlier on the checklist than the webhook, and later in the order a person fixes them.
+        // Earlier on the checklist than the webhook, and later in the order the user fixes them.
         host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
 
         var answered = await PostAsync(host, below, body);
@@ -64,8 +62,8 @@ public sealed class SetupGateTests
         AssertNothingWasDone(host);
     }
 
-    // The checks describe the instance they read, so a connection saved between them and the send
-    // leaves the one about to be acted on unchecked.
+    // The checks describe the Whisparr they read, so one connected between them and the request is
+    // unchecked.
     [Theory]
     [InlineData("entity/studio/1/monitor")]
     [InlineData("scene/1/add")]
@@ -74,13 +72,7 @@ public sealed class SetupGateTests
         await using var host = await UnfinishedAsync();
         await RegisterAsync(host);
         host.Whisparr.Forget();
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "config/host"))
-            {
-                await host.MoveConnectionAsync("http://elsewhere:6969");
-            }
-        };
+        host.Whisparr.AtTheEndOfTheChecks(() => host.MoveConnectionAsync("http://elsewhere:6969"));
 
         var answered = await PostAsync(host, below, "{}");
 
@@ -89,8 +81,7 @@ public sealed class SetupGateTests
         AssertNothingWasDone(host);
     }
 
-    // Registering is how the callback check is made to pass, so a failing callback check cannot
-    // refuse it.
+    // Registering is how the callback check is made to pass.
     [Fact]
     public async Task RegisteringTheCallbackPassesTheGateWhenOnlyTheCallbackCheckFailed()
     {
@@ -118,8 +109,7 @@ public sealed class SetupGateTests
         AssertNothingWasDone(host);
     }
 
-    // The read and the check stay open while setup is incomplete: they are how a reader finds out
-    // what to fix.
+    // The read and the check are how the user finds out what to fix.
     [Fact]
     public async Task TheReadingIsServedWhileSetupIsIncomplete()
     {
@@ -129,7 +119,6 @@ public sealed class SetupGateTests
         Assert.False((await host.PostAsync<SetupCheckView>("setup/check")).Ready);
     }
 
-    // Everything but the callback is set up.
     private static async Task<WhisparrSyncHost> UnfinishedAsync()
     {
         var host = await ExampleLibrary.StartAsync(held: false);

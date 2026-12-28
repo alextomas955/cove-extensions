@@ -11,6 +11,6 @@ test.each([
   [{ reading: false, failed: true, hasContent: false }, "failed", false],
   [{ reading: false, failed: true, hasContent: true }, "content", true],
   [{ reading: true, failed: true, hasContent: true }, "content", false],
-] as const)("the read %o draws as %s, with an outage: %s", (read, status, outage) => {
-  expect(deriveAsyncRegionState(read)).toEqual({ status, outage });
-});
+] as const)("the read %o draws as %s, with an outage: %s", (read, status, outage) =>
+  expect(deriveAsyncRegionState(read)).toEqual({ status, outage }),
+);

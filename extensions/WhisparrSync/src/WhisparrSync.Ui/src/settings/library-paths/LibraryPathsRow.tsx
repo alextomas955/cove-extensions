@@ -1,7 +1,3 @@
-/**
- * The row of the connection card that holds every library path: what they come to while it is
- * closed, and the list itself while it is open.
- */
 import { useState, type ReactNode } from "react";
 import { Spinner, StatusText, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
@@ -20,7 +16,7 @@ import {
   LIBRARY_PATHS_SHOW,
   libraryPathsNeedAPath,
   libraryPathsNeedAVideo,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { summaryOf } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "../useKeptFocus";
@@ -35,9 +31,9 @@ export function LibraryPathsRow({
   onOpen,
 }: Readonly<{
   folders: UseFolderAgreement;
-  /** The folders the setup card asks a path for, which take it there. */
+  /** The setup card takes the paths of these. */
   asked: readonly FolderAgreementRootLine[];
-  /** Whether the page has a Check again control, which some sentences send the reader to. */
+  /** Some sentences send the user to that control. */
   checkAgainOffered: boolean;
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -100,9 +96,7 @@ export function LibraryPathsRow({
                   <RowAction
                     label={`${action} ${LIBRARY_PATHS_CARD}`}
                     expanded={open}
-                    onClick={() => {
-                      onOpen(!open);
-                    }}
+                    onClick={() => onOpen(!open)}
                   >
                     {action}
                   </RowAction>
@@ -116,7 +110,7 @@ export function LibraryPathsRow({
         <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-3">
           <div className="hidden sm:block" />
           <div className="min-w-0 py-1 sm:col-span-2">
-            <RefusalNotice reason={READ_IS_STALE} coveLinks />
+            <RefusalNotice reason={READ_IS_STALE} />
           </div>
         </div>
       )}
@@ -157,7 +151,7 @@ function Summary({
 function Line({ sentence }: Readonly<{ sentence: string }>) {
   return (
     <p className="min-w-0 break-words py-1 text-sm text-secondary">
-      <PlaceSentence sentence={sentence} coveLinks />
+      <PlaceSentence sentence={sentence} />
     </p>
   );
 }

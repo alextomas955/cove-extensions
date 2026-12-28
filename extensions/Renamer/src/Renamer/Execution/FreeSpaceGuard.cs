@@ -2,22 +2,10 @@ using Renamer.Planner;
 
 namespace Renamer.Execution;
 
-// The cross-drive free-space decision, so the batch loop can refuse per volume instead of filling a
-// disk.
-//
-// Same-volume moves are excluded from every sum, because an in-place rename consumes no extra space
-// and a same-drive-only batch must never be refused.
-//
-// Shortfall is stateless over the projected moves and safe to call repeatedly, both up front and
-// mid-batch to catch a concurrent scan shrinking the volume. CrossVolumeMover frees each source as it
-// goes, which bounds peak extra space by the files in flight.
+// Moves within one volume need no space and are never counted.
 public static class FreeSpaceGuard
 {
-    // Returns (Volume, Needed, Available) for each destination volume whose summed projected bytes plus
-    // headroomBytes exceed its available free space. An empty result means the whole batch fits.
-    //
-    // A malformed or rootless new path groups under its VolumeClassifier key, which may be empty; the
-    // method never throws on path content.
+    // The volumes whose free space is below the bytes to copy plus the headroom. Empty when everything fits.
     public static IReadOnlyList<(string Volume, long Needed, long Available)> Shortfall(
         IEnumerable<(string OldFullPath, string NewFullPath, long SizeBytes)> moves,
         long headroomBytes,
@@ -38,12 +26,8 @@ public static class FreeSpaceGuard
         return [.. perVolume.Where(v => v.Needed > v.Available)];
     }
 
-    // Partitions the projected moves into groups the batch runner's bounded loop throttles
-    // independently. Cross-volume moves group by their (source root, destination root) disk pair;
-    // same-volume moves share one group under SameVolumePair.
-    //
-    // The runner processes the returned groups in sequence, so a batch's peak concurrency is one
-    // group's bound and never the sum over the groups.
+    // One group per pair of volumes, and one for all moves within a volume. The runner takes the groups one
+    // after another and applies its limit to each.
     public static IReadOnlyList<((string SourceRoot, string DestRoot) Pair, IReadOnlyList<T> Items)> PartitionByPair<T>(
         IEnumerable<T> items,
         Func<T, (string OldFullPath, string NewFullPath)> move,
@@ -64,7 +48,5 @@ public static class FreeSpaceGuard
             .Select(g => (Pair: g.Key, Items: (IReadOnlyList<T>)[.. g]))];
     }
 
-    // The sentinel pair every same-volume move groups under. Same-volume renames are bounded by one
-    // concurrency setting, so they share one group whichever drive they live on.
     public static (string SourceRoot, string DestRoot) SameVolumePair => (string.Empty, string.Empty);
 }

@@ -1,7 +1,5 @@
 namespace Renamer.Tests.TestSupport;
 
-// A per-test, isolated, auto-cleaned real directory under GetTempPath: the real-filesystem tier for
-// the move, lock and sidecar tests, rather than a mocked filesystem.
 public sealed class TempDir : IDisposable
 {
     public string Root { get; } = Directory.CreateDirectory(

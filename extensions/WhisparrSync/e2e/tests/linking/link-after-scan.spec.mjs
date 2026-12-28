@@ -1,17 +1,13 @@
-// A file Cove finds in a scan before anyone identifies its scene, with the setting that links new
-// files turned on.
-//
-// The backend suite hands the extension the host's event itself. This establishes that Cove raises
-// one when its Tagger saves a scene, that the event finds the saved identifier, and that the job it
-// starts ends with Whisparr holding the file.
+// The backend suite hands the extension Cove's event itself. This shows that Cove raises one when
+// its Tagger saves a scene, and that the event finds the saved identifier.
 import { expect } from "@cove-extensions/e2e";
+import { hostJobs, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { videosIn } from "../../lib/cove-videos.mjs";
-import { followJob, hostJobs } from "../../lib/job-steps.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
 import {
@@ -60,8 +56,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   expect(saved.json?.settings.linkAfterScan, `the setting was not saved: ${saved.text}`).toBe(true);
 
   const path = `${COVE_SHARED}/media/incoming/new file 1080p.mp4`;
-  await placeVideoUnregistered({
-    container: isolatedCove.container,
+  await placeVideoUnregistered(isolatedCove, {
     fixtureName: "test-video-1080p.mp4",
     destPath: path,
   });

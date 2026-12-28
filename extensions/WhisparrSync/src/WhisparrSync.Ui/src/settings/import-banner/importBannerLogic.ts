@@ -9,20 +9,18 @@ import {
   importedFile,
   importNoLongerListed,
   type ImportReason,
-} from "../settingsCopy";
+} from "./importCopy";
 
 export interface ImportGroup extends ImportReason {
   readonly key: string;
   readonly files: readonly ListedImportFile[];
 }
 
-/** A listed file, as Try again names it. */
 export interface ListedImportFile extends ImportRetryRequest {
   readonly reason: keyof typeof IMPORT_REASONS;
   readonly canRetry: boolean;
 }
 
-/** The listed files under the reason each was refused for. A reason with no file has no group. */
 export function importGroups(view: ImportBannerView | null): readonly ImportGroup[] {
   const files = (view?.roots ?? []).flatMap(({ root, newestPaths }) =>
     newestPaths.map(({ path, cause, canRetry, hasSceneId }): ListedImportFile => {
@@ -40,10 +38,7 @@ export function importGroups(view: ImportBannerView | null): readonly ImportGrou
     .filter((group) => group.files.length > 0);
 }
 
-/**
- * Whether Cove counted a refused file that the answer does not name. The counts are of refusals
- * rather than of files, so they answer this and no number is drawn from them.
- */
+/** The counts are of refusals rather than of files, so no number is drawn from them. */
 export function hasUnlistedFiles(view: ImportBannerView | null): boolean {
   return (
     view !== null &&
@@ -52,16 +47,14 @@ export function hasUnlistedFiles(view: ImportBannerView | null): boolean {
   );
 }
 
-/** What came of the last Try again, and where it is said. */
 interface RetryOutcome extends Outcome {
-  /** The file whose row says it, or null where the card does because the file has no row. */
+  /** Null where the card says it, because the file has no row. */
   readonly path: string | null;
 }
 
 /**
- * What the last Try again says, or null before one ends and where the file's own row says it all.
- *
  * @param shown the list on screen
+ * @returns null also where the file's own row says it all
  */
 export function retryOutcome(
   press: Press<{ readonly body: ImportRetryRequest }, ImportRetryResult>,

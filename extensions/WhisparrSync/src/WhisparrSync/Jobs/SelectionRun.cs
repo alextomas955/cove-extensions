@@ -3,16 +3,16 @@ using System.Globalization;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using WhisparrSync.Whisparr;
+using WhisparrSync.Connection;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
 
-/// <summary>Which entities one run over a selection acts on, and how.</summary>
-/// <remarks>
-/// The default of <typeparamref name="TAnswer"/> is work that was done, and the one answer that puts
-/// no message on its unit.
-/// </remarks>
+/// <summary>
+/// Which entities one run over a selection acts on, and how. The default of <typeparamref
+/// name="TAnswer"/> is work that was done, and the one answer that puts no message on its unit.
+/// </summary>
 internal sealed record Selection<TAnswer>
     where TAnswer : struct
 {
@@ -36,11 +36,11 @@ internal sealed record Selection<TAnswer>
 
     internal required Func<TAnswer, JobUnitOutcome> Settle { get; init; }
 
-    // The units that the job reports itself after the entities. Cove takes one count, before the first unit.
+    // The units that the job reports itself after the entities. Cove takes one count, before the
+    // first unit.
     internal int UnitsAfter { get; init; }
 }
 
-/// <summary>How many entities of a selection came to each outcome.</summary>
 internal readonly record struct SelectionCounts(RunEnding Ending, int Succeeded, int Skipped, int Failed)
 {
     internal bool EveryOneFailed => Ending is RunEnding.Reached && Succeeded + Skipped == 0;
@@ -48,14 +48,13 @@ internal readonly record struct SelectionCounts(RunEnding Ending, int Succeeded,
 
 /// <summary>The loop that a selection of studios, performers or scenes runs through.</summary>
 /// <remarks>
-/// The work on each entity runs as System, because Cove's per-principal filters answer an anonymous
-/// reader with zero rows and no error. So what the caller may read is decided here first, against the
-/// principal the request carried and not the one the job runs as.
+/// The work on each entity runs as System, so what the caller may read is decided here first,
+/// against the principal the request carried and not the one the job runs as.
 /// </remarks>
 internal sealed class SelectionRun(IAuthorizationService authorization)
 {
-    // A selection can carry one entity twice, and acting twice would send two requests.
-    // A stop is an ending and not a failure: Cove stops a job by cancelling its token.
+    // A selection can carry one entity twice, and acting twice would send two requests. A stop is
+    // an ending and not a failure: Cove stops a job by cancelling its token.
     internal async Task<SelectionCounts> RunAsync<TAnswer>(
         Selection<TAnswer> selection, IJobProgress progress, CancellationToken ct)
         where TAnswer : struct

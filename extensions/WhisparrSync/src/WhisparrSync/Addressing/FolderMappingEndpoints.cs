@@ -8,79 +8,59 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>How Cove's folders and Whisparr's agree, and the folder a person names for one that does not.</summary>
 internal static class FolderMappingEndpoints
 {
     private const string Route = "/addressing/folder-mappings";
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(Route,
-            (ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => ReadFolderMappingsAsync(principal, scopes, ct))
+        endpoints.MapGet(Route, ReadFolderMappingsAsync)
             .WithName("WhisparrSyncGetFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPut(Route,
-            (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, OptionsWriter options, LibraryRoots libraryRoots,
-             FolderAddressPort addressing, CancellationToken ct)
-                => SaveFolderMappingAsync(
-                    request, principal, targets, options, libraryRoots, addressing, ct))
+        endpoints.MapPut(Route, SaveFolderMappingAsync)
             .WithName("WhisparrSyncSaveFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
     }
 
-    private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
-        ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
-                scopes,
-                services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
-                .ConfigureAwait(false))
-            : new ForbiddenProblem();
+    private static async Task<Ok<FolderAgreementView>> ReadFolderMappingsAsync(
+        IExtensionServiceScopeFactory scopes, CancellationToken ct)
+        => TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
+            scopes,
+            services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
+            .ConfigureAwait(false));
 
-    // A typed mapping is stored only where the probe found the library's own sample file at the
-    // size the library holds. A path taken on trust would attach the wrong file to a scene with
-    // nothing downstream to reveal it. A save that resolved also clears that root's stored
-    // refusal, so the next run does not report a refusal that no longer holds.
-    private static async Task<Results<Ok<FolderMappingSaveResult>, ForbiddenProblem>>
+    // A path is stored only where the probe found the library's own sample file at its size. One
+    // taken on trust would attach the wrong file to a scene, and nothing later would show it.
+    private static async Task<Ok<FolderMappingSaveResult>>
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             OptionsWriter options,
             LibraryRoots libraryRoots,
             FolderAddressPort addressing,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
-        // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
-        // removed.
+        // Before the library path check, so that a mapping whose path was taken out of Cove can
+        // still be removed.
         if (string.IsNullOrWhiteSpace(request.InstancePath))
         {
             await StoreAsync(request.CoveRoot, mapping: null).ConfigureAwait(false);
             return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Removed, Refusal: null));
         }
 
-        // The host's own spelling of the root, not the caller's: what is stored has to key the same
-        // way the sample-file read and the folder loop key it.
+        // Cove's own spelling of the root, because the sample-file read and the folder loop key on
+        // it.
         if (libraryRoots.Read().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
@@ -101,8 +81,6 @@ internal static class FolderMappingEndpoints
                 new FolderMappingSaveResult(FolderMappingSaveOutcome.Refused, addressed.Refusal));
         }
 
-        // The spelling the probe verified rather than the one that was typed, so what is stored is
-        // what the instance answered to.
         await StoreAsync(coveRoot, agreed).ConfigureAwait(false);
 
         return TypedResults.Ok(new FolderMappingSaveResult(FolderMappingSaveOutcome.Stored, Refusal: null));

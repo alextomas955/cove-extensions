@@ -1,10 +1,5 @@
-/**
- * The Renamer settings page. The host renders its tab with page layout and no card around it, so this
- * owns the whole canvas: a stack of titled cards, the undo footer and a sticky save bar. It holds only
- * cross-section glue: the template inputs a token chip inserts into, and the empty-sample advisory
- * from the live preview.
- */
-import { useRef, type ReactNode } from "react";
+/** Cove gives this tab the whole page, with no card around it. */
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { Button, SaveBar, StatusText, Spinner, type SaveOutcome } from "@cove-extensions/ui-shared";
 import { UndoSection } from "./UndoSection";
@@ -66,13 +61,7 @@ function barOutcome(state: SaveBarState): SaveOutcome {
         message: `Couldn't save settings: ${state.detail}. Your changes are still here; try Save again.`,
       };
     case "saved":
-      // The reason the read failed is on the notice above the panel.
-      return {
-        kind: "saved",
-        message: state.unconfirmed
-          ? "Settings saved. The page couldn't read them back, so what's shown is what was sent."
-          : "Settings saved.",
-      };
+      return { kind: "saved", message: "Settings saved." };
     case "recovered":
     case "blocked":
     case "unsaved":
@@ -98,23 +87,18 @@ export function RenamePage() {
     setMulti,
   } = useRenamerOptions();
   const { preview, previewError } = useRenamePreview(options, loading);
-  const {
-    dryRunOpen,
-    setDryRunOpen,
-    renamingLibrary,
-    runLibraryFeedback,
-    renameProgress,
-    renameLibrary,
-  } = useRenameLibrary();
+  const [dryRunOpen, setDryRunOpen] = useState(false);
+  const closeDryRun = useCallback(() => setDryRunOpen(false), []);
+  const { renamingLibrary, runLibraryFeedback, renameProgress, renameLibrary } =
+    useRenameLibrary(closeDryRun);
   const library = useLibraryPaths();
 
-  // Last-focused template input, so a token chip inserts at its caret.
   const filenameRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
   const activeTemplateRef = useRef<"filename" | "folder">("filename");
 
-  // Only while there is nothing to edit. A later read can fail with a document still in hand, and
-  // blanking the panel there takes the user's unsaved edits off screen.
+  // Only while there is nothing to edit: a later read can fail while the user has unsaved edits on
+  // screen.
   if (loadError && options === null) {
     return (
       <div className="space-y-3">
@@ -158,7 +142,6 @@ export function RenamePage() {
     }
   };
 
-  // Read off the debounced /preview-sample result already loaded, so the advisory costs no request.
   const emptySamples = (preview ?? [])
     .filter((r) => r.flags.includes("empty"))
     .map((r) => r.sampleLabel);
@@ -172,9 +155,31 @@ export function RenamePage() {
         </StatusText>
       ) : null}
 
-      {/* Every other panel renders as a full-width sibling below this grid, so the preview's sticky
-          containing block is that column's height, not the whole page. Standard grid-cols-3 and
-          col-span-2 only: the host stylesheet carries no arbitrary [..] values. */}
+      {recoveredFromBadBlob ? (
+        <StatusText kind="error">
+          Your saved settings couldn't be read and have been reset to defaults. Review the options
+          below and save to store a clean copy.
+        </StatusText>
+      ) : null}
+
+      {pendingNameMigration ? (
+        <StatusText kind="error">
+          Your tag and performer rules are still stored by name and are waiting for a one-time
+          conversion that runs when Cove starts. Saving is disabled until then, because this page
+          can't show those rules and would replace them. Restart Cove, then reload this page.
+        </StatusText>
+      ) : null}
+
+      {pendingDestinationMigration ? (
+        <StatusText kind="error">
+          Your destination folders are still stored as plain paths and are waiting for a one-time
+          conversion that runs when Cove starts. Saving is disabled until then, because this page
+          can't show those folders and would replace them. The conversion needs at least one library
+          path configured in Cove; add one if there is none, then restart Cove and reload this page.
+        </StatusText>
+      ) : null}
+
+      {/* The preview sticks within this grid, so the other panels sit outside it. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <FilenameSection
           library={library}
@@ -185,9 +190,6 @@ export function RenamePage() {
           folderRef={folderRef}
           activeTemplateRef={activeTemplateRef}
           emptySamples={emptySamples}
-          recoveredFromBadBlob={recoveredFromBadBlob}
-          pendingNameMigration={pendingNameMigration}
-          pendingDestinationMigration={pendingDestinationMigration}
         />
         <LivePreviewPane preview={preview} previewError={previewError} />
       </div>
@@ -200,20 +202,16 @@ export function RenamePage() {
         dirty={dirty}
         renamingLibrary={renamingLibrary}
         runLibraryFeedback={runLibraryFeedback}
-        onDryRun={() => {
-          setDryRunOpen(true);
-        }}
-        onRenameAll={() => void renameLibrary()}
+        onDryRun={() => setDryRunOpen(true)}
+        onRenameAll={renameLibrary}
       />
 
       {dryRunOpen ? (
         <DryRunModal
           options={options}
           dirty={dirty}
-          onClose={() => {
-            setDryRunOpen(false);
-          }}
-          onRenameAll={() => void renameLibrary()}
+          onClose={closeDryRun}
+          onRenameAll={renameLibrary}
           renaming={renamingLibrary}
           renameProgress={renameProgress}
         />
@@ -232,9 +230,9 @@ export function RenamePage() {
 
       <UndoSection />
 
-      {/* The bar and the dialog are at the same layer, and this one is the later sibling, so with
-          the dialog open the bar would paint over it. Recovery offers defaults in place of a
-          document the server could not read, so there is no edit for Discard to take back. */}
+      {/* The bar and the dialog have the same z-index and the bar comes later, so it would cover
+          the dialog. Defaults in place of unreadable settings are not an edit, so there is nothing
+          to discard. */}
       {dryRunOpen || saveBar === null ? null : (
         <SaveBar
           dirty={saveBar.kind !== "saved"}
@@ -243,7 +241,7 @@ export function RenamePage() {
           canDiscard={saveBar.kind !== "recovered"}
           summary={barSummary(saveBar)}
           outcome={barOutcome(saveBar)}
-          onSave={() => void onSave()}
+          onSave={onSave}
           onDiscard={discard}
         />
       )}

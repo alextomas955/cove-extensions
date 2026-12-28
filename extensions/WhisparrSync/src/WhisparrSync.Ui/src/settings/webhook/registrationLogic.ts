@@ -2,7 +2,7 @@ import type { CallbackView, RegisterCallbackRequest, RegistrationRefusal } from 
 import type { Press } from "../../common/lib/pressLogic";
 import type { AsyncRead } from "../../common/ui/asyncRegionLogic";
 import { CHANGE_DID_NOT_FINISH } from "../../common/ui/copy";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { describeInstant } from "../relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -13,17 +13,13 @@ import {
   REGISTRATION_IS_STILL_RUNNING,
   WEBHOOK_NOT_REGISTERED,
   WEBHOOK_REGISTRATION_FAILED,
-  webhookReachedSentence,
   webhookRefusedSentence,
-} from "../settingsCopy";
+} from "./webhookCopy";
+import { webhookReachedSentence } from "../settingsCopy";
 
 /**
- * How the view's status reads as of `nowMs`.
- *
- * Never-checked and not-registered stay apart. "Not looked yet" and "not there" send a user
- * somewhere different. Registered with no import is muted rather than a warning: a registration has
- * already passed Whisparr's own test post to the address, and no import is the normal state until
- * Whisparr imports a file.
+ * "Not looked yet" and "not there" send the user somewhere different, so they stay apart.
+ * Registered with no import is no warning: Whisparr's own test already reached the address.
  */
 export function describeRegistration(
   { status, lastImportAtUtc }: CallbackView,
@@ -47,14 +43,9 @@ export function describeRegistration(
 
 type RegistrationPress = Press<{ readonly body: RegisterCallbackRequest }, CallbackView>;
 
-function refusalOutcome({
-  kind,
-  whisparrSaid,
-  keepsEarlierWebhook,
-}: RegistrationRefusal): StatusOutcome {
+function refusalOutcome({ kind, whisparrSaid, keepsEarlierWebhook }: RegistrationRefusal): Outcome {
   return {
-    // The webhook can be in place, so this one is no failure yet.
-    kind: kind === "notConfirmed" ? "warning" : "error",
+    mark: "problem",
     sentence:
       kind === "refused"
         ? webhookRefusedSentence(whisparrSaid, keepsEarlierWebhook)
@@ -63,9 +54,6 @@ function refusalOutcome({
 }
 
 /**
- * What the last registration came to, or null where there is nothing to say of it. The addresses
- * Whisparr did not reach are listed apart.
- *
  * @param answer the last answer, which stays while the next registration runs
  * @param reached the address it was stored at, or null
  */
@@ -73,18 +61,18 @@ export function registrationOutcome(
   press: RegistrationPress,
   answer: CallbackView | null,
   reached: string | null,
-): StatusOutcome | null {
-  if (press.kind === "refused") return { kind: "error", sentence: WEBHOOK_REGISTRATION_FAILED };
+): Outcome | null {
+  if (press.kind === "refused") return { mark: "problem", sentence: WEBHOOK_REGISTRATION_FAILED };
   // Whisparr can still have taken the webhook.
-  if (press.kind === "unanswered") return { kind: "error", sentence: CHANGE_DID_NOT_FINISH };
+  if (press.kind === "unanswered") return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
   const refusal = answer?.refusal ?? null;
   if (refusal !== null) return refusalOutcome(refusal);
-  return reached === null ? null : { kind: "success", sentence: webhookReachedSentence(reached) };
+  return reached === null ? null : { mark: "done", sentence: webhookReachedSentence(reached) };
 }
 
 /**
- * Whether the last registration leaves the reader to add the webhook in Whisparr. Not where nothing
- * was sent, because a second try is what helps there, and not where Whisparr offers no webhook.
+ * Not where nothing was sent, because a second try helps there, and not where Whisparr offers no
+ * webhook.
  */
 export function callsForByHand(press: RegistrationPress, answer: CallbackView | null): boolean {
   if (press.kind === "unanswered") return true;
@@ -93,10 +81,7 @@ export function callsForByHand(press: RegistrationPress, answer: CallbackView | 
 }
 
 /**
- * Whether the callback can be registered at all, or a sentence saying why not.
- *
- * A failed connection check outranks the rest, because the others clear on their own. No other setup
- * check stops it, because registering is how the webhook check passes.
+ * Only a failed connection check stops it, because registering is how the webhook check passes.
  *
  * @param input.address the address typed to try, or null when Cove looks for one itself
  */
@@ -110,22 +95,15 @@ export function registerRefusal(input: {
   return input.address?.trim() === "" ? NOTHING_TO_REGISTER : null;
 }
 
-/**
- * Whether the standing note about the secret's place is shown.
- *
- * Keyed on where a delivery carried its secret. A hand-pasted address carries it in the address.
- */
+/** A webhook added by hand can carry the secret in its address. */
 export function shouldShowLessPrivateFormNote(view: CallbackView): boolean {
   return view.lastEventSecretPosition === "address";
 }
 
 /**
- * The read state the status renders through.
+ * A read that failed before any status was checked has no old status to call stale.
  *
- * A later read that failed is not carried beside a status that was never checked: there is no old
- * status to call stale.
- *
- * @param view the last answer, or null until one has arrived
+ * @param view null until an answer has arrived
  */
 export function registrationRead(view: CallbackView | null, failed: boolean): AsyncRead {
   if (view === null) return { reading: !failed, failed, hasContent: false };

@@ -1,24 +1,17 @@
 // @vitest-environment jsdom
-// The control carries no visible label, so its `aria-label` and hover text are the only name it
-// has.
-//
-// The host module is replaced by the scripted stand-in, because only a running host serves it.
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import type { ComponentProps } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { onRoute, resetHost } from "../common/lib/testHost";
+import { onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
 import type { LibraryCardKind } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { WhisparrLibraryToggle } = await import("./WhisparrLibraryToggle");
-const { requestCardStatus } = await import("./cardStatusStore");
-const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
-const { COULD_NOT_REACH_WHISPARR } = await import("../common/ui/copy");
-const { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } = await import("./libraryCopy");
+import { WhisparrLibraryToggle } from "./WhisparrLibraryToggle";
+import { requestCardStatus } from "./cardStatusStore";
+import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
+import { COULD_NOT_REACH_WHISPARR } from "../common/ui/copy";
+import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "./libraryCopy";
 
 const NO_PLACE_FOR_A_BADGE =
   "Hide Whisparr status. Select Grid to see Whisparr status on the cards.";
@@ -27,14 +20,9 @@ const REFUSED = `${HIDE_WHISPARR_STATUS}. ${COULD_NOT_REACH_WHISPARR}`;
 
 const teardowns: (() => void)[] = [];
 
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
-  // The card releases run before the boolean is restored, so the next test's first request begins
-  // with no answer held and drops the reason this one established.
+  // Released before the boolean is restored, so the next test's first request drops this one's
+  // reason.
   while (teardowns.length > 0) teardowns.pop()?.();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
@@ -42,8 +30,6 @@ afterEach(() => {
 // What Cove gives the control on its Studios page.
 const STUDIOS_PAGE = { pageKey: "studios", totalCount: 1, isLoading: false } as const;
 
-// A card registers straight through the store: it is the store the control shares with the cards,
-// not a card component, that carries the reason to it.
 async function anOnControlBesideABlankCard(
   kind: LibraryCardKind = "studio",
   page: ComponentProps<typeof WhisparrLibraryToggle> = STUDIOS_PAGE,
@@ -108,15 +94,12 @@ test("the reason comes back with a second press, while the blank card is still o
   ).toBe(REFUSED);
 });
 
-// The host reports cards on the page while none registered: a display mode with no card slot. A
-// filter that matched nothing registers no card either, and there Grid is already showing.
+// Cove reports cards on the page while none registered: a display mode with no card slot.
 test.each([
   ["with no cards", { totalCount: 0 }],
   ["on its way", { isLoading: true }],
 ])("a page %s gets no display-mode sentence", async (_named, page) => {
-  act(() => {
-    toggleLibraryStatus();
-  });
+  act(() => toggleLibraryStatus());
   const { rerender } = render(<WhisparrLibraryToggle {...STUDIOS_PAGE} />);
   // Found by the display-mode sentence first, so the case cannot pass before the control settled.
   const button = await screen.findByRole("button", { name: NO_PLACE_FOR_A_BADGE });

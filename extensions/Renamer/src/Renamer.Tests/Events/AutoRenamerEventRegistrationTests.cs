@@ -12,6 +12,11 @@ public sealed class AutoRenamerEventRegistrationTests
         var extension = RenamerFixture.Create();
         var store = new FakeStore();
         ((IStatefulExtension)extension).SetStore(store);
+        await using var journalDb = await JournalOnlyDatabase.CreateAsync();
+        await extension.InitializeAsync(journalDb.HostServices().BuildShipped(extension));
+
+        // The load reads the options too.
+        store.GetKeys.Clear();
 
         await ((IEventExtension)extension).OnEventAsync(
             new ExtensionEvent(eventType, entityType, EntityId: 1),
@@ -23,9 +28,8 @@ public sealed class AutoRenamerEventRegistrationTests
     [Theory]
     [InlineData("video.updated", "video", true)]
     [InlineData("image.updated", "image", true)]
-    // Audio and text are renamable through the manual job/API surface but are deliberately not hooked
-    // to per-edit events; gallery is not renamable at all. Adding one here without meaning to would
-    // give every metadata edit of that kind an unconfirmed, unpreviewed rename.
+    // A kind with this hook is renamed on every edit, with no preview. That is on purpose for video and image
+    // only.
     [InlineData("audio.updated", "audio", false)]
     [InlineData("gallery.updated", "gallery", false)]
     [InlineData("text.updated", "text", false)]
@@ -43,8 +47,7 @@ public sealed class AutoRenamerEventRegistrationTests
         }
     }
 
-    // The hook is scoped to updates. A created/deleted event must not act: rename-on-create would
-    // fight the scanner mid-ingest, and rename-on-delete has nothing left to rename.
+    // A rename on create would work against Cove's scan of the same file.
     [Theory]
     [InlineData("video.created", "video")]
     [InlineData("video.deleted", "video")]
@@ -56,9 +59,7 @@ public sealed class AutoRenamerEventRegistrationTests
 
         Assert.DoesNotContain(OptionsKey, store.GetKeys);
 
-        // These kinds are hooked, so the verb is the only reason nothing happened. Showing the same
-        // kind's update still reaches the handler is what separates "only updates are hooked" from
-        // "this kind is not hooked at all" - two states the assertion above cannot tell apart.
+        // Shows that the kind is hooked, so only the verb stopped the event above.
         var updated = await DispatchAsync($"{entityType}.updated", entityType);
 
         Assert.Contains(OptionsKey, updated.GetKeys);

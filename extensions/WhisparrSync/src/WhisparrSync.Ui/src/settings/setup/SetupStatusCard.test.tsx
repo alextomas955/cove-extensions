@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { callsTo, errorAnswer, onRoute } from "../../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import {
   REGISTERED,
@@ -15,16 +15,8 @@ import {
   UNREACHABLE,
 } from "./testSetupStatusCard";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
+beforeEach(() => onRoute("GET", "whisparr-health", HEALTHY));
 
-beforeEach(() => {
-  resetHost();
-  onRoute("GET", "whisparr-health", HEALTHY);
-});
-
-afterEach(cleanup);
-
-// The numbered steps, each read as one line of text.
 async function steps(): Promise<(string | null)[]> {
   const [list] = await screen.findAllByRole("list");
   return within(list)
@@ -233,8 +225,7 @@ test("a connection that fails before the webhook was ever registered is still a 
   expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
 });
 
-// The held reading is not taken again on its own, so a Whisparr that stopped since still reads as
-// set up. Its age is what tells the reader how old that verdict is.
+// The held reading is not taken again on its own, so its age tells the user how old the verdict is.
 test("a ready setup says when its checks last ran", async () => {
   onRoute("GET", "setup", { ...SETUP_READY, checkedAtUtc: "2026-12-01T08:48:00Z" });
   render(withQueryClient(<Status />));
@@ -253,7 +244,6 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
     await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
   ).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
-  // The fresh reading replaces the held one, so the list is not read a second time.
   expect(callsTo("GET", "setup")).toHaveLength(1);
 });
 
@@ -269,7 +259,6 @@ test("a Check again that failed says so and keeps the last result on screen", as
   );
   const step = screen.getByRole("listitem", { current: "step" });
   expect(step.textContent).toMatch(/^3FailedCheck folders/);
-  // At the top of the card, not at the foot.
   expect(failure.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
@@ -283,7 +272,6 @@ test("a setup read that failed says the setup could not be checked", async () =>
   expect(screen.queryByRole("list")).toBeNull();
 });
 
-// With no result on screen, a sentence about the last result would point at nothing.
 test("a Check again that failed with no result on screen adds nothing about a last result", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", () => Promise.reject(new Error("nothing answered")));

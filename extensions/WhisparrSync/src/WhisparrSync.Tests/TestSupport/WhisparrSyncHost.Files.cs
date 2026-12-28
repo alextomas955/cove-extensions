@@ -4,7 +4,7 @@ using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// The library on this machine's disk. The product's own file calls run, so a link is a real one.
+// The library on this machine's disk. The extension's own file calls run, so a link is a real one.
 internal sealed partial class WhisparrSyncHost
 {
     // A filesystem of its own on Linux. No other platform gives a test one without setting it up.
@@ -12,7 +12,6 @@ internal sealed partial class WhisparrSyncHost
 
     private readonly List<string> _folders = [];
 
-    /// <summary>The first library folder Cove has.</summary>
     public string LibraryFolder => Configuration.CovePaths[0].Path;
 
     /// <summary>
@@ -20,11 +19,13 @@ internal sealed partial class WhisparrSyncHost
     /// </summary>
     /// <remarks>
     /// Whisparr starts with one root folder, at <see cref="WhisparrDouble.RootFolder"/>. A case that
-    /// gives the folder another path adds a root folder there itself.
+    /// gives the folder another path adds a root folder there itself. <paramref name="prefix"/> starts the
+    /// folder's name, for a case that depends on the order of two library folders.
     /// </remarks>
-    public string AddLibraryFolder(string instancePath = WhisparrDouble.RootFolder)
+    public string AddLibraryFolder(
+        string instancePath = WhisparrDouble.RootFolder, string prefix = "whisparrsync-")
     {
-        var folder = Directory.CreateTempSubdirectory("whisparrsync-").FullName.Replace('\\', '/');
+        var folder = Directory.CreateTempSubdirectory(prefix).FullName.Replace('\\', '/');
         _folders.Add(folder);
         Configuration.CovePaths.Add(new CovePath { Path = folder });
         Whisparr.Mount(instancePath, folder);
@@ -67,6 +68,20 @@ internal sealed partial class WhisparrSyncHost
     {
         var parent = folder.LastIndexOf('/') + 1;
         return folder[..parent] + folder[parent..].ToUpperInvariant();
+    }
+
+    /// <summary>Gives Cove one library folder a second time, under another path to it.</summary>
+    /// <remarks>Windows does not tell case apart, and makes no symbolic link for every user.</remarks>
+    public void NameTwice(string libraryFolder)
+    {
+        var again = OperatingSystem.IsWindows() ? InCapitals(libraryFolder) : libraryFolder + "-again";
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(again, libraryFolder);
+            _folders.Insert(0, again);
+        }
+
+        Configuration.CovePaths.Add(new CovePath { Path = again });
     }
 
     /// <summary>
@@ -114,6 +129,10 @@ internal sealed partial class WhisparrSyncHost
         return same;
     }
 
+    public static void LinkAgain(string file, string at)
+        => Assert.Equal(
+            LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));
+
     /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)
@@ -138,6 +157,8 @@ internal sealed partial class WhisparrSyncHost
 
         File.WriteAllText(TreeIn(libraryFolder), "in the way");
     }
+
+    public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
 
     private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
 

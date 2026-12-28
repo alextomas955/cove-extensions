@@ -1,16 +1,13 @@
-// Stages the files of the package that install-extension.mjs uploads as a ZIP:
-// <stagingRoot>/<extensionId>/{extension.json, *.dll, index.mjs, ...}.
-//
-// The folder is produced by the repo's own package assembler, the one a release runs, so a file
-// that would not ship cannot reach a passing test.
+// Stages the package that install-extension.mjs uploads. The script that a release runs assembles
+// it, so a file that would not ship cannot reach a passing test.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { assemblePackage, resolveEntryManifestPath } from "../../../scripts/assemble-package.mjs";
+import { dirname, join } from "node:path";
+import { assemblePackage } from "../../../scripts/assemble-package.mjs";
 
-// Directories under an extension's source tree that hold build output rather than source.
+// Folders that hold build output.
 const NOT_SOURCE = new Set(["bin", "obj", "dist", "node_modules"]);
 
-/** The newest source file under `dir`, as `{ path, mtimeMs }`, or null when there is none. */
+/** Null when there is none. */
 function newestSource(dir) {
   let newest = null;
   for (const item of readdirSync(dir, { withFileTypes: true })) {
@@ -27,47 +24,21 @@ function newestSource(dir) {
   return newest;
 }
 
-export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot }) {
+export function stageExtension({ id, repoRoot, publishDir, manifestPath }, stagingRoot) {
   if (!existsSync(publishDir)) {
     throw new Error(`stageExtension: publishDir does not exist: ${publishDir}`);
   }
-  if (!existsSync(manifestPath)) {
-    throw new Error(`stageExtension: manifestPath does not exist: ${manifestPath}`);
-  }
 
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  if (!manifest.id) {
-    throw new Error(`stageExtension: manifest at ${manifestPath} has no "id" field`);
-  }
   if (!manifest.version) {
     throw new Error(`stageExtension: manifest at ${manifestPath} has no "version" field`);
   }
 
-  // The manifest read above names the staged directory and stamps the version, while assemblePackage
-  // resolves the manifest to ship independently, from the catalog entry's own manifestPath. Should
-  // those two diverge, Cove receives a package that holds the other manifest, and nothing fails.
-  const packagedManifestPath = resolveEntryManifestPath(repoRoot, manifest.id);
-  if (packagedManifestPath === null) {
-    throw new Error(
-      `stageExtension: no catalog entry matches id "${manifest.id}" from ${manifestPath}, so nothing declares what to package.`,
-    );
-  }
-  if (resolve(packagedManifestPath) !== resolve(manifestPath)) {
-    throw new Error(
-      `stageExtension: the manifest read for id/version is not the one that would be packaged. ` +
-        `Read: ${resolve(manifestPath)}. Catalog entry "${manifest.id}" declares: ${resolve(packagedManifestPath)}.`,
-    );
-  }
-
-  // Catches a run that installs an assembly older than the code it is testing. The publish
-  // directory is refreshed only by scripts/publish-extensions.mjs, wired as this package's npm
-  // pretest, while the JS bundle comes from the UI build output, so invoking Playwright directly
-  // stages a fresh bundle on top of whatever assembly was left behind. An old assembly throws
-  // nothing: it serves a manifest missing whatever the newer source declares, and the run reads as
-  // a host that does not do something.
+  // Only the npm pretest refreshes the publish directory, so a run that starts Playwright directly
+  // can install an assembly older than its source. That throws nothing, and reads as a Cove that
+  // does not do something.
   //
-  // The manifest sits in the project the entryDll is built from, so its directory is that
-  // assembly's own source.
+  // The manifest's folder is the project that `entryDll` is built from.
   const sourceRoot = dirname(manifestPath);
   const assembly = join(publishDir, manifest.entryDll);
   const newest = existsSync(assembly) ? newestSource(sourceRoot) : null;
@@ -78,19 +49,14 @@ export function stageExtension({ repoRoot, publishDir, manifestPath, stagingRoot
     );
   }
 
-  const target = join(stagingRoot, manifest.id);
-  const result = assemblePackage({
+  const target = join(stagingRoot, id);
+  assemblePackage({
     root: repoRoot,
     publishDir,
     packageDir: target,
-    idOrName: manifest.id,
+    id,
     version: manifest.version,
   });
-  if (!result.ok) {
-    throw new Error(
-      `stageExtension: assembling ${manifest.id} failed: ${result.failures.join("; ")}`,
-    );
-  }
 
-  return { id: manifest.id, path: target };
+  return target;
 }

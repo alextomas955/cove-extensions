@@ -1,15 +1,10 @@
 #!/usr/bin/env node
-// Asserts the Vite externals list names every module the host's import map serves.
+// Checks that shared/ui-shared/vite/host-externals.json names every module that Cove serves to a page.
 //
-// A specifier the rollup config does not externalize is bundled instead of resolved against the host
-// at runtime. For `react` that means a second React in the page and hook identity breaking inside the
-// extension's own tree, and the build reports nothing: an external is a name match, so a spelling
-// nobody listed simply compiles. Cove serves each module under a canonical `@cove/runtime/*` name and
-// most of them under a bare alias too, so a list covering one spelling leaves the other open.
+// A module that is not listed is bundled, with no build error. A second React then breaks hooks at runtime.
+// Cove serves most modules under two names, and both must be listed.
 //
-// Cove's `ui/scripts/extension-runtime-contract.ts` is where those names come from, so this reads it
-// rather than mirroring it. With no checkout the check skips loudly; ci.yml's ui-verify job sets
-// COVE_REPO, which turns the skip into a failure.
+// Without a Cove checkout the check is skipped. With COVE_REPO set, as in CI, that is a failure.
 
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -41,7 +36,7 @@ const aliases = [...source.matchAll(/legacySpecifiers:\s*\[([^\]]*)\]/g)].flatMa
 );
 const served = [...canonical, ...aliases];
 
-// A contract this reads but cannot parse would otherwise report an empty host import map as a pass.
+// A file this cannot parse would otherwise look like a Cove that serves nothing.
 if (canonical.length === 0) {
   console.error(
     `check-host-externals: parsed no specifiers out of ${contract}. Its shape changed, so this check ` +

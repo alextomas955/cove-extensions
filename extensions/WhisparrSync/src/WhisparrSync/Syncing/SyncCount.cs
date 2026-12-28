@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -11,7 +12,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>Counts what a library sync would add to Whisparr.</summary>
 internal sealed class SyncCount(
     WhisparrTargets targets,
     LibrarySceneIdentityPort library,
@@ -19,14 +19,14 @@ internal sealed class SyncCount(
     TimeProvider clock,
     ILogger<SyncCount> log)
 {
-    // Keeps the largest answer to one question inside WhisparrTransport.MaxResponseBytes, which the
-    // transport refuses outright rather than cutting the answer short.
+    // Keeps the largest answer to one question inside WhisparrTransport.MaxResponseBytes, past
+    // which the whole answer is refused.
     internal const int ScenesInOneQuestion = 1000;
 
     internal const string NothingCompared = "Nothing was compared. ";
 
-    // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the count,
-    // because a count over the scenes that were answered would be wrong by an unknown number.
+    // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the
+    // count, because a count over the rest would be wrong by an unknown number.
     internal async Task<SyncPreviewView?> CountAsync(CancellationToken ct)
     {
         if (await targets.ResolveConnectedAsync(ct).ConfigureAwait(false) is not { } target)
@@ -51,8 +51,8 @@ internal sealed class SyncCount(
             var held = answered.Value
                 ?? throw new InvalidOperationException("The count did not finish. " + WhyNotRead(answered));
 
-            // Each scene asked about is looked up, and the answers are not counted: two spellings of one
-            // source can name a scene twice.
+            // Each scene asked about is looked up, and the answers are not counted: two spellings
+            // of one source can name a scene twice.
             var there = asked.Count(held.ContainsKey);
             alreadyThere += there;
             notYetThere += asked.Length - there;
@@ -74,13 +74,12 @@ internal sealed class SyncCount(
     }
 
     private static string WhyNotRead(WhisparrAnswer answer)
-        => Refusal.OfRead(answer) is not MonitorRefusalKind.None and var refusal
+        => Refusal.OfRead(answer) is not RefusalKind.None and var refusal
             ? RunRefusal.SentenceFor(refusal)
             : RunRefusal.ScenesNotRead;
 
-    // The counts were forgotten when the sync was enqueued, so they are taken again for a reader who comes
-    // back after it ended. A count that fails, in Whisparr or in Cove, leaves the result of the sync standing,
-    // and the page says that the count failed.
+    // The counts were forgotten when the sync was enqueued, so they are taken again. A count that
+    // fails leaves the result of the sync standing, and the page says that the count failed.
     internal async Task CountAgainAsync(string instance, CancellationToken ct)
     {
         try
@@ -99,7 +98,6 @@ internal sealed class SyncCount(
         }
     }
 
-    // Counts, never a list of scenes: the line must not grow with the library.
     internal static string SummaryOf(SyncPreviewView counted)
     {
         var source = counted.Source == MetadataSource.StashDb

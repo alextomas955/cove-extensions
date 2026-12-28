@@ -1,13 +1,12 @@
-// Taking back a name this extension wrote, and only that. The folder an entity has in the tree holds a
-// second name for each of its library files, and a run takes away the name of a file that is gone.
+// A run takes back a name this extension wrote once its file is gone, and only that.
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { expect } from "@cove-extensions/e2e";
+import { fileOf } from "@cove-extensions/e2e/cove-api";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED } from "../../lib/contract.mjs";
-import { fileOf } from "../../lib/cove-videos.mjs";
 import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,

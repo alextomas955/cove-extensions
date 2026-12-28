@@ -4,20 +4,16 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Syncing;
 
-/// <summary>What one sync of the library did.</summary>
-/// <remarks>
-/// Counts only, because a list of scenes would grow with the library. <c>Monitoring</c> is null where the
-/// reader did not ask for the scenes to be monitored.
-/// </remarks>
+/// <summary>
+/// What one sync of the library did. Counts only, because a list of scenes would grow with the
+/// library. <c>Monitoring</c> is null where the user did not ask for the scenes to be monitored.
+/// </summary>
 internal sealed record SyncLibraryRun(
-    RunEnding Ending, int Offered, RegistrationTally Scenes, SceneMonitorTally? Monitoring, LinkRun Linked)
+    RunEnding Ending, RegistrationTally Scenes, SceneMonitorTally? Monitoring, LinkRun Linked)
 {
-    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Scenes.Offered == 0;
 
-    internal bool EverySceneFailed
-        => Ending is RunEnding.Reached
-            && Offered > 0
-            && Scenes.Refused + Scenes.Unanswered + Scenes.NotAdded == Offered;
+    internal bool EverySceneFailed => Ending is RunEnding.Reached && Scenes.EveryOneFailed;
 
     internal bool LeftWorkUndone
         => !NothingToRegister && (Linked.LeftFilesUnlinked || Monitoring is { Refused: > 0 });
@@ -40,14 +36,14 @@ internal sealed record SyncLibraryRun(
             return SummaryCounts.Outcome(
                 "added",
                 CountedNoun.Scene,
-                Scenes.Registered,
+                Scenes[SceneRegistration.Registered],
                 Ending,
-                (Scenes.AlreadyHeld, "already in Whisparr"),
-                (Scenes.Moved, "moved to another folder"),
-                (Scenes.Excluded, "excluded in Whisparr"),
-                (Scenes.Refused, SummaryCounts.RefusedByWhisparr),
-                (Scenes.Unanswered, SummaryCounts.NotConfirmed),
-                (Scenes.NotAdded, SummaryCounts.NotAddedToWhisparr),
+                (Scenes[SceneRegistration.AlreadyHeld], "already in Whisparr"),
+                (Scenes[SceneRegistration.Moved], "moved to another folder"),
+                (Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
+                (Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
+                (Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
+                (Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr),
                 (monitoring.Monitored, "monitored"),
                 (monitoring.Refused + monitoring.LeftOut, "not monitored"));
         }

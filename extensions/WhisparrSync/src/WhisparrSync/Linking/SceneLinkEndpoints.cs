@@ -1,30 +1,24 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
-using WhisparrSync.Library;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
 
-/// <summary>The route that links the file of one scene.</summary>
 internal static class SceneLinkEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/scene/{coveId}/link-file",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneReader scenes, LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
-                => LinkSceneFileAsync(
-                    coveId, principal, targets, scenes, sceneCards, jobs, ct))
+        endpoints.MapPost("/scene/{coveId}/link-file", LinkSceneFileAsync)
             .WithName("WhisparrSyncLinkSceneFile")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -32,21 +26,15 @@ internal static class SceneLinkEndpoints
 
     // The identifier is resolved here, in the caller's own scope, so a scene the caller cannot see
     // starts no run. The run itself acts as System.
-    private static async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest>>
         LinkSceneFileAsync(
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneReader scenes,
-            LibraryCardIdentityPort sceneCards,
+            EntityNamePort names,
             JobQueue jobs,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();
@@ -62,18 +50,18 @@ internal static class SceneLinkEndpoints
         return TypedResults.Accepted(
             (string?)null,
             new SceneLinkEnqueued(
-                await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, resolved.RemoteId, ct)
+                await EnqueueSceneLinkAsync(jobs, names, coveId, resolved.RemoteId, ct)
                     .ConfigureAwait(false),
-                SceneRefusalKind.None));
+                RefusalKind.None));
     }
 
-    // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
-    // for its studio or one of its performers.
+    // Exclusive, because a run for the scene's studio or one of its performers can build the same
+    // folder.
     private static async Task<string> EnqueueSceneLinkAsync(
-        JobQueue jobs, LibraryCardIdentityPort sceneCards, int coveId, string remoteId,
+        JobQueue jobs, EntityNamePort names, int coveId, string remoteId,
         CancellationToken ct)
     {
-        var scene = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false)
+        var scene = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false)
             is { Length: > 0 } title
             ? title
             : "one scene";

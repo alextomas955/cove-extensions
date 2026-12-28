@@ -2,37 +2,34 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Whisparr5.Net.Client;
 using Whisparr5.Net.Model;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
 
-// Every acquisition-suppressing flag is set here from one constant, so an edit cannot set one and
-// miss another. Each add resource declares exactly one and they differ: studio and performer a
-// top-level flag, the scene resource one inside add-options and none at the top. A flag a resource
-// does not declare is discarded, so sending it reports a suppression never applied.
+// Every flag that stops an add from downloading is set here from one constant. Each add resource
+// declares one, and they differ: studio and performer a top-level flag, the scene resource one
+// inside add-options. Whisparr discards a flag the resource does not declare, with no error.
 //
-// The two library columns the add writes are NOT NULL with no rule in front of them: a missing
-// value answers a raw database message, not a validation failure. Both are always present.
+// The two library columns the add writes are NOT NULL with no validation in front of them, so both
+// are always present.
 internal static class WhisparrBodyProjector
 {
     private const bool NoAcquisition = false;
 
-    // The spelling the instance was measured accepting an add-time date gate in. It reads the same
-    // value back in a date-only spelling, so a later comparison compares dates, not strings.
+    // How Whisparr accepts a date gate. It answers the same value back as a date only, so compare
+    // dates, not strings.
     private const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     // How the editor resource spells a gate to remove.
     private const string NoDateGate = "";
 
-    // The three search commands are the verbs that download.
+    // The three search commands are the ones that download.
     private const string StudiosSearchCommand = "StudiosSearch";
 
     private const string PerformersSearchCommand = "PerformersSearch";
 
-    // The spelling the instance was measured accepting, together with the id-array member below
-    // that it honours. A name the instance does not register is refused outright, and an id
-    // member it does not declare is dropped, leaving the command to run over nothing.
+    // Whisparr refuses a command name it does not register, and drops an id member it does not
+    // declare, which leaves the command to run over nothing.
     private const string ScenesSearchCommand = "MoviesSearch";
 
     private const string SceneIdsProperty = "movieIds";
@@ -41,10 +38,18 @@ internal static class WhisparrBodyProjector
 
     internal const string RefreshPerformersCommand = "RefreshPerformers";
 
-    // Throws on an unexpressed scope, which must never resolve to the one that marks a whole back
-    // catalogue wanted.
+    // A null scope tracks the studio's catalogue and wants none of it. The member that decides
+    // whether a new scene is wanted defaults to true in Whisparr, so a tracking body without it
+    // marks every scene of the studio wanted. A tracking add has no after date, because Whisparr
+    // does not add a scene older than that date at all.
+    //
+    // Both adds set the monitored flag, because Whisparr reads in a catalogue only for an entity
+    // that has it.
+    //
+    // Throws on an unknown scope, which must never become the one that marks a whole back catalogue
+    // wanted.
     internal static StudioResource AddStudio(
-        string foreignId, MonitorScope scope, AddDefaults defaults, DateTimeOffset now)
+        string foreignId, MonitorScope? scope, AddDefaults defaults, DateTimeOffset now)
     {
         Require(foreignId, defaults);
 
@@ -54,18 +59,21 @@ internal static class WhisparrBodyProjector
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
             monitored: true,
+            whisparrMonitorNewItems: OffWhere(scope is null),
             searchOnAdd: NoAcquisition,
 
-            // A flag for movie-type items, needing a metadata link this product never
-            // adds. Scenes are governed by the monitored flag alone.
+            // Covers movie-type items only. Scenes follow the monitored flag.
             moviesMonitored: false,
-            afterDate: AfterDateFor(scope, now) is { } afterDate
+            afterDate: scope is { } wanted && AfterDateFor(wanted, now) is { } afterDate
                 ? new Option<string?>(afterDate)
                 : default);
     }
 
-    // The gate's absence is the whole catalogue, and null here means no gate. An add ignores an empty
-    // value, so it leaves the member out.
+    private static Option<bool?> OffWhere(bool tracksOnly)
+        => tracksOnly ? new Option<bool?>(false) : default;
+
+    // Null means no gate, which is the whole catalogue. An add ignores an empty value, so it leaves
+    // the member out.
     private static string? AfterDateFor(MonitorScope scope, DateTimeOffset now)
         => scope switch
         {
@@ -75,9 +83,9 @@ internal static class WhisparrBodyProjector
                 nameof(scope), scope, "This is not a monitor scope this product expresses."),
         };
 
-    // Takes no scope: this product sets no date gate on a performer, so a monitored performer with
-    // no gate is the whole catalogue.
-    internal static PerformerResource AddPerformer(string foreignId, AddDefaults defaults)
+    // Takes no scope, because this extension sets no date gate on a performer: a monitored
+    // performer is the whole catalogue.
+    internal static PerformerResource AddPerformer(string foreignId, bool tracksOnly, AddDefaults defaults)
     {
         Require(foreignId, defaults);
 
@@ -87,52 +95,13 @@ internal static class WhisparrBodyProjector
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
             monitored: true,
-            searchOnAdd: NoAcquisition);
-    }
-
-    // Tracks an entity's catalogue and wants none of it. The member that governs whether a catalogue
-    // arrival is wanted defaults to true on the instance, so a body without it adds the entity and
-    // marks every scene of it wanted, which is the opposite of what this add is for.
-    //
-    // No after date, because the whole catalogue is the point: the instance does not add a scene
-    // older than that date at all, so a date here would hide most of what a reader is missing.
-    //
-    // The instance syncs a catalogue only for an entity whose monitored flag is set, so that flag is
-    // what makes the entity's scenes listable at all. Movie-type items need a metadata link this
-    // product never adds.
-    internal static StudioResource TrackStudio(string foreignId, AddDefaults defaults)
-    {
-        Require(foreignId, defaults);
-
-        return new StudioResource(
-            foreignId: foreignId,
-            rootFolderPath: defaults.RootFolderPath,
-            qualityProfileId: defaults.QualityProfileId,
-            tags: new List<int>(),
-            monitored: true,
-            whisparrMonitorNewItems: false,
+            whisparrMonitorNewItems: OffWhere(tracksOnly),
             searchOnAdd: NoAcquisition,
-            moviesMonitored: false);
+            moviesMonitored: OffWhere(tracksOnly));
     }
 
-    internal static PerformerResource TrackPerformer(string foreignId, AddDefaults defaults)
-    {
-        Require(foreignId, defaults);
-
-        return new PerformerResource(
-            foreignId: foreignId,
-            rootFolderPath: defaults.RootFolderPath,
-            qualityProfileId: defaults.QualityProfileId,
-            tags: new List<int>(),
-            monitored: true,
-            whisparrMonitorNewItems: false,
-            searchOnAdd: NoAcquisition,
-            moviesMonitored: false);
-    }
-
-    // The same pair of flags the tracking add sends, for an entity the instance already holds. The
-    // date gate is cleared beside them, because a gate left on the studio keeps its older scenes out
-    // of the catalogue this asks for.
+    // For an entity Whisparr already holds. The date gate is cleared too, because one left on the
+    // studio keeps its older scenes out of the catalogue.
     internal static StudioEditorResource TrackHeldStudio(int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -154,19 +123,15 @@ internal static class WhisparrBodyProjector
             whisparrMonitorNewItems: false);
     }
 
-    // The monitor type covers the scene alone; the other types the instance declares widen what is
-    // monitored beyond the item being registered. No profile is read off the parent entity: a scene the instance's own catalogue
-    // refresh creates inherits its parent's profile from the instance.
+    // The monitor type covers the scene alone. The other types also monitor other items.
     //
-    // The title member carries the identifier because a scene add with no title is refused
-    // outright. The instance validates it for emptiness and then replaces it with what its metadata
-    // provider answers, so no value sent here survives. Both halves are pinned.
+    // The title carries the identifier, because a scene add with no title is refused. Whisparr then
+    // replaces it with the one from its metadata source.
     //
-    // The path is set only where the caller composed one. Without it the instance derives the path
-    // from the root.
+    // Without a path, Whisparr derives it from the root.
     //
-    // A scene the library already holds is added unmonitored: monitored with no file is the state
-    // Whisparr downloads, so a monitored add of an owned scene invites a duplicate.
+    // A scene the library already holds is added unmonitored, because Whisparr downloads a
+    // monitored scene with no file.
     internal static MovieResource AddScene(
         string foreignId, bool monitored, AddDefaults defaults, string? folder)
     {
@@ -192,14 +157,13 @@ internal static class WhisparrBodyProjector
         return body;
     }
 
-    // Reads what is on disk under the path the instance already holds for the scene. Nothing is
-    // written and no file is moved, and it is what replaces the file record a relocation rewrites
-    // without reading: straight after a move the instance reports a file at the old name under the
-    // new folder, which is a path nothing holds, and this is the call that corrects it.
+    // Makes Whisparr read what is on disk under the path it holds for the scene. No file is moved.
+    // Straight after a move Whisparr reports the old file name under the new folder, where nothing
+    // is, and this corrects it.
     private const string RescanSceneCommand = "RescanMovie";
 
-    // A scalar id. The command declares no id array: one sent is dropped, and the command then
-    // rescans every scene in the library.
+    // A scalar id. Whisparr drops an id array on this command, and then rescans every scene in the
+    // library.
     private const string RescanSceneIdProperty = "movieId";
 
     internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
@@ -223,8 +187,8 @@ internal static class WhisparrBodyProjector
     internal static (string Name, JsonObject Payload) RefreshPerformers(IReadOnlyList<int> performerIds)
         => Command(RefreshPerformersCommand, "performerIds", performerIds);
 
-    // The ids and the visibility alone: the editor applies only the members a body carries, and the
-    // monitored flags are the ones that would make the instance want a performer's scenes.
+    // The ids and the visibility alone. The editor applies only the members a body carries, and the
+    // monitored flags would make Whisparr want a performer's scenes.
     internal static PerformerEditorResource ListPerformers(IReadOnlyList<int> performerIds)
     {
         ArgumentOutOfRangeException.ThrowIfZero(performerIds.Count);
@@ -234,10 +198,8 @@ internal static class WhisparrBodyProjector
             visibility: PerformerVisibility.Visible);
     }
 
-    // This body makes an instance acquire, and only SearchMonitoredAsync composes it. One command
-    // naming every entity: the id member is an array and the instance iterates all of
-    // it. An id the instance does not hold fails the whole command and the answer names only the
-    // first such id, so a caller composes this over entities it knows the instance holds.
+    // Makes Whisparr download, and only SearchMonitoredAsync composes it. An id Whisparr does not
+    // hold fails the whole command, so a caller passes only entities it knows Whisparr holds.
     internal static (string Name, JsonObject Payload) SearchAllMonitored(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds)
         => kind switch
@@ -249,13 +211,12 @@ internal static class WhisparrBodyProjector
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
-    // This body makes an instance acquire, and only SearchScenesAsync composes it.
+    // Makes Whisparr download, and only SearchScenesAsync composes it.
     internal static (string Name, JsonObject Payload) SearchScenes(IReadOnlyList<int> sceneIds)
         => Command(ScenesSearchCommand, SceneIdsProperty, sceneIds);
 
-    // The import mode is the one that links when it can, which the instance labels a copy. The only
-    // other mode moves the file out of the library, and is never composed. Whether a link is
-    // possible is settled before this is composed.
+    // The import mode that links when it can, which Whisparr labels a copy. The only other mode
+    // moves the file out of the library, and must never be sent.
     internal static (string Name, JsonObject Payload) AttachFiles(IReadOnlyList<FileToAttach> files)
         => (
             "ManualImport",
@@ -265,8 +226,7 @@ internal static class WhisparrBodyProjector
                 ["importMode"] = "copy",
             });
 
-    // The instance addresses a scene by its own movie id and needs nothing else, so the entry the
-    // library identified is complete without anything the instance matched.
+    // Whisparr finds the scene by its own movie id and needs nothing else.
     private static JsonObject AttachedFile(FileToAttach file)
         => new()
         {
@@ -286,9 +246,8 @@ internal static class WhisparrBodyProjector
         return Command(name, idsProperty, (IReadOnlyList<int>)[entityId]);
     }
 
-    // An empty array is refused rather than composed. The instance accepts a command whose id
-    // array is empty and runs it over nothing, which a reader cannot tell from a search that found
-    // nothing.
+    // Whisparr accepts a command with an empty id array and runs it over nothing, which looks like
+    // a search that found nothing. So an empty array is refused here.
     internal static (string Name, JsonObject Payload) Command(
         string name, string idsProperty, IReadOnlyList<int> entityIds)
     {
@@ -308,13 +267,13 @@ internal static class WhisparrBodyProjector
             });
     }
 
-    // The flip sets the member that makes the instance want what its catalogue sync brings in to the
-    // same value. Left out of a monitor, an entity added by Track only would still want nothing. Left
-    // out of an unmonitor, the entity would want new scenes again as soon as anything turns its flag
-    // back on. A monitor also turns the search flag off, because an entity added in the instance's own
-    // interface with search-on-add ticked would search for every scene the sync brings in; an
-    // unmonitor brings none in and leaves it. Every other field of the editor resource is nullable and an omitted one is not
-    // applied, so the profile, root folder and tags the instance holds are left alone.
+    // Whether new scenes are wanted follows the flag. Left out of a monitor, an entity added by
+    // Track only would still want nothing. Left out of an unmonitor, the entity would want new
+    // scenes again as soon as anything turns its flag back on.
+    //
+    // A monitor also turns the search flag off, because an entity added in Whisparr's own interface
+    // with search-on-add ticked would search for every scene the read brings in. The editor does
+    // not apply an omitted member, so the profile, root folder and tags stay.
     internal static StudioEditorResource SetStudioMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -325,7 +284,7 @@ internal static class WhisparrBodyProjector
             searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
-    // The flag and the gate in one request. The instance saves a studio a second time, in the
+    // The flag and the gate in one request. Whisparr saves a studio a second time, in the
     // background, from the copy each write made, so of two writes sent in a row the first can undo
     // the second.
     internal static StudioEditorResource MonitorStudioAt(
@@ -337,16 +296,14 @@ internal static class WhisparrBodyProjector
         return body;
     }
 
-    // The patch resource declares the flag and no other member, so everything else the instance
-    // holds for that scene is left alone. The scene is named by the route's own segment.
+    // The patch resource declares the flag and no other member, so everything else Whisparr holds
+    // for the scene stays.
     internal static MoviePatchResource SceneMonitorPatch(bool monitored)
         => new(monitored: monitored);
 
-    // The instance validates the display title as non-empty and binds it as movieTitle, so a body
-    // carrying the identifier alone, or a plain title, is refused before anything is written. The
-    // instance keeps what is sent as the name its exclusion list shows, so a scene with no title of
-    // its own is named by its identifier. The type is stated rather than left to the instance's
-    // default, which is the instance's to change.
+    // Whisparr refuses an empty title, and shows the title in its exclusion list, so a scene with
+    // none is named by its identifier. The title is bound as movieTitle. The type is stated,
+    // because the default is Whisparr's to change.
     internal static ImportListExclusionResource SceneExclusion(string foreignId, string? title)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
@@ -356,7 +313,7 @@ internal static class WhisparrBodyProjector
             type: ImportExclusionType.Scene);
     }
 
-    // The instance replaces the whole row with what is sent, so every member is stated.
+    // Whisparr replaces the whole row with what is sent, so every member is stated.
     internal static ImportListExclusionResource PersonsSceneExclusion(
         int exclusionId, string foreignId, string? title)
     {
@@ -378,8 +335,8 @@ internal static class WhisparrBodyProjector
             searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
-    // The editor resource leaves an omitted gate alone and clears one sent empty. The search flag is
-    // sent off for the reason a monitor sends it off.
+    // The editor leaves an omitted gate alone and clears one sent empty. The search flag is sent
+    // off for the reason a monitor sends it off.
     internal static StudioEditorResource WithScope(int entityId, MonitorScope scope, DateTimeOffset now)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -389,8 +346,7 @@ internal static class WhisparrBodyProjector
             afterDate: AfterDateFor(scope, now) ?? NoDateGate);
     }
 
-    // A zero quality profile id is refused here: an entity added with one monitors and can never
-    // acquire anything.
+    // An entity added with a zero quality profile id can never download anything.
     private static void Require(string foreignId, AddDefaults defaults)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);

@@ -5,8 +5,7 @@ namespace Renamer.Tests.TestSupport;
 
 internal static class ExecutorTestSeed
 {
-    // A null date leaves $date/$year absent. The $resolution label needs both dimensions, so
-    // leaving either height or width at 0 renders none.
+    // The $resolution label needs both dimensions, so a 0 in either gives none.
     public static async Task<(int folderId, int videoId, int fileId)> SeedVideoAsync(
         DbContext db, string folderPath, string basename, string title,
         bool organized = true, DateOnly? date = null, int height = 0, int width = 0,
@@ -36,9 +35,7 @@ internal static class ExecutorTestSeed
         return (folder.Id, video.Id, file.Id);
     }
 
-    // Videos naming the same folder path share one Folder row. Seeded in a single save: a save per
-    // row on one context rescans every entity the context already tracks, so a loop over
-    // SeedVideoAsync costs the square of the row count.
+    // Seeded in one save, because each save scans every entity the context tracks.
     public static async Task<IReadOnlyList<int>> SeedVideosAsync(
         DbContext db, int count, Func<int, (string FolderPath, string Basename, string Title)> shape,
         bool organized = true, CancellationToken ct = default)
@@ -147,9 +144,6 @@ internal static class ExecutorTestSeed
         return (folder.Id, text.Id, file.Id);
     }
 
-    // Seeds one entity of kind with one file, and returns the entity and file ids. The per-kind
-    // seeders above differ in the entity type they create, so a case that is about a rule holding for
-    // every kind reaches them through here rather than restating the switch.
     public static async Task<(int EntityId, int FileId)> SeedEntityAsync(
         DbContext db, RenamerFileKind kind, string folderPath, string basename, string? title,
         CancellationToken ct = default)
@@ -166,15 +160,13 @@ internal static class ExecutorTestSeed
         return (entityId, fileId);
     }
 
-    // One throwaway Video, so the next seeded entity's id runs ahead of its file's id. A case asserting
-    // that a record carries an entity id cannot tell the two apart while they are equal.
+    // Makes the next entity's id differ from its file's id.
     public static async Task SeedDecoyVideoAsync(DbContext db, CancellationToken ct = default)
     {
         db.Set<Video>().Add(new Video { Title = "decoy", Organized = true });
         await db.SaveChangesAsync(ct);
     }
 
-    // A height of 0 renders no $resolution label.
     public static async Task<int> SeedAdditionalFileAsync(
         DbContext db, int folderId, int videoId, string basename, int height = 0, int width = 0,
         CancellationToken ct = default)
@@ -193,8 +185,7 @@ internal static class ExecutorTestSeed
         return file.Id;
     }
 
-    // The tracker is cleared first because a failed save leaves the modified entity attached, so a
-    // tracked read would report a title that never committed.
+    // Cleared, because a failed save leaves the changed entity tracked.
     public static async Task<string?> ReadVideoTitleAsync(DbContext db, int videoId, CancellationToken ct = default)
     {
         db.ChangeTracker.Clear();

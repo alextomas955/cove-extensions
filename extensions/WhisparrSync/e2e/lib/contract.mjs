@@ -2,10 +2,8 @@
 // asserted.
 import { join } from "node:path";
 
-/** This extension's own id, as its manifest declares it. */
 export const EXTENSION_ID = "com.alextomas955.whisparrsync";
 
-/** One of this extension's own routes, addressed the way the host mounts them. */
 export const extensionRoute = (path) => `/api/extensions/${EXTENSION_ID}/${path}`;
 
 export const SETTINGS_ROUTE = extensionRoute("settings");
@@ -21,32 +19,31 @@ export const SETUP_CHECK_ROUTE = extensionRoute("setup/check");
 export const DISABLE_ROUTE = extensionRoute("disable");
 export const ENABLE_ROUTE = extensionRoute("enable");
 
-/** The key this extension's one stored blob travels under on the host's bulk data route. */
+/** The key of the extension's one stored value on Cove's bulk data route. */
 export const OPTIONS_KEY = "options";
 
-/** Where the settings tab renders, which is a page address rather than a route. */
+/** A page address, not a route. */
 export const SETTINGS_PAGE_PATH = "/settings/whisparr-sync";
 
-/** The header an inbound delivery carries its shared secret in. */
 export const SECRET_HEADER = "X-Cove-Whisparr-Sync-Secret";
 
-/** The agent the pinned build sends on a delivery, transcribed from one it really sent. */
+/** The agent the pinned build sends, copied from a real delivery. */
 export const USER_AGENT = "Whisparr/5.0.0.320 (alpine 3.23.8)";
 
 /**
- * The source the fixture instance identifies a scene against, transcribed by hand so it does not
- * agree with whatever the product says.
+ * The source the fixture instance identifies a scene against. Written out by hand, so that it does
+ * not agree with whatever the product says.
  */
 export const STASHDB_ENDPOINT = "https://stashdb.org/graphql";
 
-/** How often the extension's worker wakes under test, and the variable that says so to Cove. */
+/** How often the extension's worker wakes under test. */
 export const WORKER_PERIOD_SECONDS = 2;
 
 export const WORKER_PERIOD_VARIABLE = "WHISPARRSYNC_WORKER_PERIOD_SECONDS";
 
 /**
- * The root a seeded Whisparr entity is registered under, where a spec names no other mount. The
- * library's own volume is mounted there, so the root agrees with Cove's spelling of that volume.
+ * The root folder of a seeded entity where a spec names no other mount. The library's own volume is
+ * mounted there.
  */
 export const WHISPARR_ROOT = "/whisparr-media";
 
@@ -57,8 +54,8 @@ export const COVE_ROOT = "/data";
 export const COVE_SHARED = "/shared";
 
 /**
- * The library root on a device of its own, which only Cove mounts. It is a tmpfs mount: Docker's named
- * volumes share one host filesystem, so a move between two of them would be an ordinary rename.
+ * The library root on a device of its own, which only Cove mounts. It is a tmpfs mount, because
+ * Docker's named volumes share one filesystem and a move between two of them is an ordinary rename.
  */
 export const OTHER_DRIVE = "/data2";
 

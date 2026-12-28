@@ -1,0 +1,111 @@
+using Cove.Core.Auth;
+using Cove.Extensions.Shared;
+using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Renamer.Contracts;
+using Renamer.Options;
+using Renamer.Planner;
+
+namespace Renamer.Jobs;
+
+internal sealed partial class LibraryRenameJob(
+    IExtensionServiceScopeFactory scopes, RenameRunner runner, OptionsStore options, RunSummaryStore summaries,
+    ILogger<LibraryRenameJob> log)
+{
+    // All batches share one operation id, so one undo reverses the whole run.
+    internal async Task RunAsync(
+        CovePrincipal? caller, IReadOnlyList<RenamerFileKind> writableKinds,
+        IJobProgress progress, CancellationToken ct, Func<string, long>? freeSpaceProbe = null,
+        string? runId = null, string? ownerKey = null)
+    {
+        var saved = await options.LoadAsync(ct);
+
+        // Not elevated: the access check uses the caller passed to it. One instance serves the run, because
+        // the page loop calls it one page at a time.
+        await using var authzScope = scopes.CreateAsyncScope();
+        var authz = authzScope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+        AllowedIds allowedIds = (kind, ids, token) => EntityAccessGuard.AllowedOnlyAsync(
+            authz, caller, kind, EntityAccessGuard.PermissionsFor(kind).Write, ids, token);
+
+        var countByKind = new List<(RenamerFileKind Kind, int Count)>(writableKinds.Count);
+        foreach (var kind in writableKinds.Where(saved.IsKindEnabled))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            int count = await RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<IRenamerDataPort>().CountEntitiesAsync(kind, ct));
+
+            if (count > 0)
+            {
+                countByKind.Add((kind, count));
+            }
+        }
+
+        int total = countByKind.Sum(k => k.Count);
+        int planned = 0;
+
+        var operationId = runId ?? Guid.NewGuid().ToString("N");
+
+        var refused = new List<RenamerFileKind>();
+        var tallies = new List<LibraryRenameKindTally>(countByKind.Count);
+        foreach (var (kind, count) in countByKind)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            LogLibraryKind(kind, count);
+
+            // A kind that ran out of space stops and the next one goes on, because it may be on another drive.
+            // Cove shows only the run's last message, so the kinds that stopped are named there.
+            var tally = await runner.RunKindAsync(
+                new RenameRun(kind, count, operationId, saved, freeSpaceProbe), allowedIds,
+                new RenameRunner.SliceProgress(progress, planned, count, total, holdFinal: true), ct);
+            if (tally.Shortfall is not null)
+            {
+                refused.Add(kind);
+            }
+
+            tallies.Add(new LibraryRenameKindTally(
+                kind, tally.Renamed, tally.Skipped, tally.Failed, tally.Shortfall is not null));
+
+            planned += count;
+        }
+
+        await TryStoreSummaryAsync(
+            new LibraryRenameSummary(
+                LibraryRenameSummary.CurrentSchemaVersion, operationId, ownerKey, DateTime.UtcNow.Ticks,
+                tallies));
+
+        progress.Report(
+            1d,
+            refused.Count == 0
+                ? "Library rename complete."
+                : $"Stopped: insufficient free space for {string.Join(", ", refused)}. "
+                    + "Files renamed before each stop stay renamed.");
+    }
+
+    // Inside the job, so the counts are there when the job reads as completed. A failure is only logged: the
+    // files have moved, so the job must not be reported as failed.
+    private async Task TryStoreSummaryAsync(LibraryRenameSummary summary)
+    {
+        try
+        {
+            await summaries.SaveAsync(summary, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            LogLibraryRenameSummaryNotStored(ex, summary.RunId);
+        }
+    }
+
+    [LoggerMessage(
+        EventId = 1040, Level = LogLevel.Information,
+        Message = "[Renamer] library rename: {Kind}: {Count} item(s) to plan")]
+    private partial void LogLibraryKind(RenamerFileKind kind, int count);
+
+    [LoggerMessage(
+        EventId = 1075, Level = LogLevel.Warning,
+        Message = "[Renamer] library rename {RunId}: completed, but its counts could not be stored")]
+    private partial void LogLibraryRenameSummaryNotStored(Exception ex, string runId);
+}

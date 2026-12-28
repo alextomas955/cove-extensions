@@ -1,18 +1,9 @@
 // @vitest-environment jsdom
-// The overlay is mounted imperatively into the document rather than returned as a value, so a DOM
-// and the real mounter are both needed.
-import { test, expect, vi, afterEach, beforeEach } from "vitest";
+import { test, expect, afterEach, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import {
-  callsTo,
-  type HostCall,
-  hostCalls,
-  neverAnswers,
-  onRoute,
-  resetHost,
-} from "../common/lib/testHost";
+import { callsTo, type HostCall, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { FULL_ACCESS, jobStatus, SETUP_READY } from "../common/lib/testAnswers";
 import {
   answerDialog,
@@ -26,8 +17,14 @@ import {
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
 import type { BulkJobStatus } from "../wire";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+import { monitorSelected } from "./bulkMonitor";
+import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
+import {
+  BULK_CLOSE,
+  SCOPE_ALL_SCENES,
+  SCOPE_FUTURE_SCENES,
+  SETUP_IS_BEING_CHECKED,
+} from "../common/ui/copy";
 
 const SETUP = "setup";
 const BULK = "entities/bulk-monitor";
@@ -36,11 +33,6 @@ function posts(): HostCall[] {
   return callsTo("POST", BULK);
 }
 
-const { monitorSelected } = await import("./bulkMonitor");
-const { ACTION_SEARCH_ALL_MONITORED } = await import("./monitoringCopy");
-const { BULK_CLOSE, SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, SETUP_IS_BEING_CHECKED } =
-  await import("../common/ui/copy");
-
 const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 
@@ -48,7 +40,6 @@ function labels(): string[] {
   return screen.getAllByRole("menuitem").map((row) => row.textContent);
 }
 
-// Leaves the choice once its rows have arrived, which is after the setup read settles.
 async function leave(): Promise<void> {
   await screen.findByRole("menuitem", { name: UNMONITOR });
   await userEvent.keyboard("{Escape}");
@@ -57,15 +48,13 @@ async function leave(): Promise<void> {
 const open = (entityType: string, entityIds: number[]) =>
   pressSelectionButton(monitorSelected, entityType, entityIds);
 
-// Each test has its own page, and its run its own id. A run an earlier test started is still followed
-// after that test ends. It states its result only on the page it was started from, and on a shared id
-// it would read this test's status.
+// A run an earlier test started is still followed. It states its result only on the page it was
+// started from, and on a shared id it would read this test's status.
 let testIndex = 0;
 let jobId = "";
 const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
 
 beforeEach(() => {
-  resetHost();
   testIndex++;
   jobId = `job-${testIndex}`;
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
@@ -76,8 +65,6 @@ beforeEach(() => {
 
 afterEach(closeSelectionPanel);
 
-// The menu describes the setup, so the read names no entity at all: a selection holds many, and the
-// one that happened to be first shapes nothing.
 test("the read asks for the setup and names no entity in the selection", async () => {
   answerSetup(SETUP_READY);
 
@@ -105,7 +92,6 @@ test("the panel opens at once with rows that cannot be pressed until the setup c
   expect(posts()).toEqual([]);
 });
 
-// The handler is called with no event, so the button still holding focus is the anchor.
 test("the panel opens under the selection-bar button that was pressed, and focus goes back to it", async () => {
   answerSetup(SETUP_READY);
   const bar = document.createElement("div");
@@ -152,8 +138,6 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-// Add my scenes and Link my files reach no bulk verb, so the overlay offers neither. The search
-// reaches one, and reads last because it is the only row here that downloads.
 test("offers the search row last and neither of the other two secondary actions", async () => {
   answerSetup(SETUP_READY);
 

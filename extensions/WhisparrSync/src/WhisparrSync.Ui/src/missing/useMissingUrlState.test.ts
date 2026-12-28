@@ -1,25 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { act, renderHook } from "@testing-library/react";
 
 import { useMissingUrlState } from "./useMissingUrlState";
 
-beforeEach(() => {
-  window.history.replaceState(null, "", "/studios/1");
-});
-
-afterEach(cleanup);
+beforeEach(() => window.history.replaceState(null, "", "/studios/1"));
 
 test("a write rewrites the address and the view by replacement, so the back button leaves the tab", () => {
   const shell = renderHook(() => useMissingUrlState());
 
   const before = window.history.length;
-  act(() => {
-    shell.result.current[1]({ q: "a" });
-  });
-  act(() => {
-    shell.result.current[1]({ q: "ab" });
-  });
+  act(() => shell.result.current[1]({ q: "a" }));
+  act(() => shell.result.current[1]({ q: "ab" }));
 
   expect(window.history.length).toBe(before);
   expect(shell.result.current[0].q).toBe("ab");

@@ -1,9 +1,4 @@
-/**
- * This tab's view in the shapes Cove's own list toolbar takes, and back.
- *
- * The values in a filter are the server's. The orderings are the ones the server offers, split into
- * the field and the direction Cove draws as two controls.
- */
+/** This tab's view in the shapes Cove's own list toolbar takes, and back. */
 import type { CriterionDefinition, FindFilter } from "@cove/runtime/components";
 
 import type { MissingFacetMenu } from "../wire";
@@ -18,7 +13,6 @@ export const SORT_OPTIONS = [
   { value: TITLE, label: SORT_BY_TITLE },
 ];
 
-/** The view as the filter Cove's toolbar and pager take. */
 export function findFilterOf({ q, page, perPage, sort }: MissingView): FindFilter {
   const [field, direction] = (sort ?? "").split("-");
   return {
@@ -30,7 +24,7 @@ export function findFilterOf({ q, page, perPage, sort }: MissingView): FindFilte
   };
 }
 
-/** What a filter from Cove's toolbar or pager changes in the view. It carries no facet. */
+/** It carries no facet. */
 export function viewChangeOf(filter: FindFilter): Partial<MissingView> {
   const { q = "", page = 1, perPage, sort = RELEASE, direction = "desc" } = filter;
   return {
@@ -41,14 +35,13 @@ export function viewChangeOf(filter: FindFilter): Partial<MissingView> {
   };
 }
 
-/** The facet values in force, as the criteria Cove's filter dialog and chips read. */
 export function objectFilterOf(filters: MissingView["filters"]): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(filters).map(([key, value]) => [key, { modifier: "EQUALS", value }]),
   );
 }
 
-/** The facet values in a filter from Cove's dialog or chips. A criterion with no value is dropped. */
+/** A criterion with no value is dropped. */
 export function filtersOf(objectFilter: Record<string, unknown>): MissingView["filters"] {
   const filters: Record<string, string> = {};
   for (const [key, criterion] of Object.entries(objectFilter)) {
@@ -59,10 +52,7 @@ export function filtersOf(objectFilter: Record<string, unknown>): MissingView["f
   return filters;
 }
 
-/**
- * One criterion per facet menu, and one per facet in force that has no menu, so that its chip can
- * be read and removed.
- */
+/** One per facet menu, and one per facet in force that has no menu, so its chip can be removed. */
 export function criteriaFor(
   menus: readonly MissingFacetMenu[],
   filters: MissingView["filters"],

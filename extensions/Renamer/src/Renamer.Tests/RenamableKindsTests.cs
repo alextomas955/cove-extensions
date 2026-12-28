@@ -13,7 +13,7 @@ public sealed class RenamableKindsTests
     [InlineData(RenamerFileKind.Text, Permissions.TextsRead, Permissions.TextsWrite)]
     public void EveryRenamableKind_IsGatedOnItsOwnPermissionPair(RenamerFileKind kind, string read, string write)
     {
-        Assert.Equal((read, write), Renamer.PermissionsFor(kind));
+        Assert.Equal((read, write), EntityAccessGuard.PermissionsFor(kind));
     }
 
     [Theory]
@@ -27,24 +27,12 @@ public sealed class RenamableKindsTests
         Assert.Equal(type, KindEvents.EventTypeFor(kind));
     }
 
-    // A kind added to the set without a row above leaves that kind's permissions and events unpinned.
     [Fact]
     public void TheRowsAbove_CoverEveryRenamableKind()
     {
         Assert.Equal(
             [RenamerFileKind.Video, RenamerFileKind.Image, RenamerFileKind.Audio, RenamerFileKind.Text],
             RenamableKinds.All);
-    }
-
-    [Fact]
-    public void AKindTheExtensionDoesNotRename_IsRefused()
-    {
-        Assert.False(RenamableKinds.Includes(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Renamer.PermissionsFor(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => KindEvents.EventTypeFor(RenamerFileKind.Gallery));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => KindEvents.EntityTypeName(RenamerFileKind.Gallery));
+        Assert.Equal(Enum.GetValues<RenamerFileKind>(), RenamableKinds.All);
     }
 }

@@ -13,7 +13,7 @@ internal enum RouteTier
 
 /// <summary>One request a route answers, and what its route is for.</summary>
 /// <remarks>
-/// Searches is true where the reader asked Whisparr to look for releases. ChecksEntity is true where
+/// Searches is true where the user asked Whisparr to look for releases. ChecksEntity is true where
 /// the caller must also be allowed to read the entity in Cove, because a job works on it as System.
 /// </remarks>
 internal sealed record RouteCase(
@@ -25,7 +25,6 @@ internal sealed record RouteCase(
     public IReadOnlyList<string> Kinds
         => Route.Contains("{kind}", StringComparison.Ordinal) ? ["studio", "performer"] : ["studio"];
 
-    /// <summary>The request against <see cref="ExampleLibrary"/>, for one kind of entity.</summary>
     public HttpRequestMessage Request(WhisparrSyncHost host, string kind, string coveId = "1")
         => new(new HttpMethod(Method), host.Route(Route
             .Replace("{kind}", kind, StringComparison.Ordinal)

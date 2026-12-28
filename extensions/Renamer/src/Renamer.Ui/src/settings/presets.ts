@@ -1,10 +1,6 @@
 /**
- * Built-in starter templates. A preset sets the filename template only, so moving files into
- * folders stays something the user opts into.
- *
- * Every template uses the bare `$token` spelling, which is the only one the engine has, and wraps
- * each optional token in a `{}` group holding its leading separator, so no preset can leave
- * dangling punctuation.
+ * A preset never sets the folder, so moving files stays the user's choice. Each optional token sits
+ * in a `{}` group with its separator, and an empty token takes the separator with it.
  */
 interface Preset {
   label: string;
@@ -12,8 +8,7 @@ interface Preset {
 }
 
 export const PRESETS: readonly Preset[] = [
-  // The shipped default's template, offered as a chip so a user who edits the template can get back
-  // to it in one click.
+  // The default template, so that the user can go back to it.
   { label: "Date – Title [Resolution]", filenameTemplate: "{$date - }$title{ [$resolution]}" },
   { label: "Title + resolution", filenameTemplate: "$title{ [$resolution]}" },
   { label: "Studio – Title [Res]", filenameTemplate: "{$studio - }$title{ [$resolution]}" },

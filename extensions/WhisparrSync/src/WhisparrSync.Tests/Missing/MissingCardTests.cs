@@ -4,7 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// What one card of the page says about its scene.
 public sealed class MissingCardTests
 {
     private const string Picture = "https://pictures.example/";
@@ -39,13 +38,13 @@ public sealed class MissingCardTests
                 "Example Studio",
                 "An invented scene.",
                 [new MissingPerformerChip("p-1", "Ada Byron")],
-                MissingSceneState.Monitored,
+                WhisparrEntityState.Monitored,
                 new SceneDownload(SceneDownloadStage.Downloading, 45),
                 "http://whisparr:6969/movie/a"),
             page.Cards[0],
             strict: true);
         Assert.Equal(
-            ("b", MissingSceneState.Unmonitored, null),
+            ("b", WhisparrEntityState.Unmonitored, null),
             (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
     }
 
@@ -78,7 +77,7 @@ public sealed class MissingCardTests
         Assert.Null(Assert.Single(page.Cards).Download);
     }
 
-    // Whisparr serves its own pages below the path its API is reached at, unless the reader stated
+    // Whisparr serves its own pages below the path its API is reached at, unless the user stated
     // another address for them.
     [Theory]
     [InlineData("", "http://whisparr:6969/whisparr/movie/a")]
@@ -111,11 +110,11 @@ public sealed class MissingCardTests
         Assert.Equal(["/scenes/b", "/scenes/c"], PicturesAskedFor(host).Order());
     }
 
-    // ThePornDB takes a number of requests a minute from Cove as a whole, and each picture is one.
+    // ThePornDB takes few requests at once, and each picture is one. The count beside the cards takes two.
     [Theory]
     [InlineData(5, 5)]
-    [InlineData(60, 40)]
-    public async Task ThePageAsksForNoMorePicturesThanItShowsAndNeverForMoreThanForty(int perPage, int pictures)
+    [InlineData(60, 16)]
+    public async Task ThePageAsksForNoMorePicturesThanItShowsOrThanThePornDbTakesAtOnce(int perPage, int pictures)
     {
         await using var host = await StartAsync(fromThePornDb: true);
         for (var at = 0; at < 60; at++)

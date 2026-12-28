@@ -47,24 +47,18 @@ dotnet build extensions/Renamer/src/Renamer/Renamer.csproj
    dotnet build CoveExtensions.slnx
    ```
 
-2. Install the root tooling and generate the wire types. They are gitignored, so a fresh clone has
-   none:
+2. Install the Node packages and generate the wire types. The wire types are gitignored, so a fresh
+   clone has none:
 
    ```sh
    npm ci
    npm run generate:wire
    ```
 
-3. Install the UI's packages. Each UI has its own lockfile, so the root install does not reach it:
+3. Check a UI:
 
    ```sh
    cd extensions/Renamer/src/Renamer.Ui
-   npm ci
-   ```
-
-4. In the same directory, check the UI:
-
-   ```sh
    npm run verify
    ```
 

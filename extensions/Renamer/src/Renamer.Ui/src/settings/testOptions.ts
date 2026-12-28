@@ -1,11 +1,6 @@
-/**
- * A complete options object, for a test that has to pass one and does not care what it holds.
- *
- * The values are test input, not the product's defaults. The defaults live in the C# record and reach
- * the panel from the options endpoint, so a panel-side copy of them would be a second declaration free
- * to drift. A test that depends on a particular value sets that one and leaves the rest.
- */
-import type { RenamerOptions } from "./options";
+/** Test input and not the defaults, which the C# record owns. */
+import { onRoute } from "../common/lib/testHost";
+import type { OptionsView, RenamerOptions } from "./options";
 
 export function someOptions(): RenamerOptions {
   return {
@@ -51,6 +46,9 @@ export function someOptions(): RenamerOptions {
     requiredFields: [],
     duplicateSuffixFormat: " ({n})",
     autoRenamerOnUpdate: false,
+    routeByStudio: null,
+    routeByTag: null,
+    routeByPath: null,
     studioDestinations: {},
     tagDestinations: {},
     pathDestinations: [],
@@ -68,4 +66,24 @@ export function someOptions(): RenamerOptions {
     preventConsecutiveSegments: true,
     kinds: {},
   };
+}
+
+export function optionsView(overrides: Partial<OptionsView> = {}): OptionsView {
+  return {
+    options: someOptions(),
+    pendingNameMigration: false,
+    pendingDestinationMigration: false,
+    unreadable: false,
+    ...overrides,
+  };
+}
+
+/** A save replaces the whole stored document. */
+export function serveOptions(view: OptionsView = optionsView()): void {
+  let stored = view;
+  onRoute("GET", "options", () => stored);
+  onRoute("PUT", "options", ({ body }) => {
+    stored = { ...stored, options: body as RenamerOptions, unreadable: false };
+    return stored;
+  });
 }

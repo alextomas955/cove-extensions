@@ -7,9 +7,7 @@ namespace Renamer.Tests.Options;
 
 public sealed class OptionsStoreTests
 {
-    // Every reference member RenamerOptions gives a default. A member added later joins the theory
-    // without an edit here, which is the point: the store restores a stored null by the declared
-    // nullability, so a member declared nullable with a default would keep the null and fail here.
+    // From the model, so a member added later is covered.
     public static TheoryData<string> MembersWithADefault()
     {
         var defaults = new RenamerOptions();
@@ -55,8 +53,7 @@ public sealed class OptionsStoreTests
     [Fact]
     public async Task LoadAsync_SmallButPositiveLengthCap_IsKeptAsStored()
     {
-        // A tight budget is a configuration, not a mistake: only a cap that cannot be a budget at all
-        // is replaced, so a stored value a user chose is never quietly widened.
+        // A small limit is a choice. Only one that cannot work is replaced.
         var fake = new FakeStore();
         await fake.SetAsync(OptionsStore.Key, """{"FilenameMax":14,"FullPathMax":40}""");
 

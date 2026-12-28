@@ -1,10 +1,3 @@
-/**
- * Pure rules for the page's one settings draft: which of its fields differ from what is stored, the
- * sentence that names them, and the body one save sends.
- *
- * Relative imports only, so this module runs with no environment. The wire types arrive as
- * `import type`, which erases at runtime.
- */
 import type {
   KeyWriteSignal,
   PerformersInWhisparr,
@@ -23,16 +16,14 @@ import {
 } from "./settingsCopy";
 import { isAddressEdit, webAddressRefusal } from "./addressLogic";
 
-/** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {
   readonly address: string;
-  /** The key typed this session. Blank leaves the stored key alone. */
+  /** Blank leaves the stored key alone. */
   readonly apiKey: string;
-  /** The stored key is to be removed by the next save. */
   readonly keyCleared: boolean;
-  /** Where a browser opens Whisparr. Blank means the address above. */
+  /** Blank means the connection address. */
   readonly webAddress: string;
-  /** What an add asks for, or null for the default. */
+  /** Null for the default. */
   readonly qualityProfile: QualityProfileChoice | null;
   /** The Whisparr whose profiles it was chosen from, or null while it is no edit. */
   readonly qualityProfileAddress: string | null;
@@ -41,13 +32,10 @@ export interface SettingsDraft {
   readonly performersInWhisparr: PerformersInWhisparr;
 }
 
-/** The members of the draft that are not part of the connection. */
 export type PlainSettings = Omit<SettingsDraft, "address" | "apiKey" | "keyCleared">;
 
-/** A draft member that differs from what is stored. */
 export type UnsavedField = keyof typeof UNSAVED_FIELD_NAME;
 
-/** The draft the stored values seed. */
 export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
   return {
     address: view.connection.address,
@@ -62,20 +50,14 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
   };
 }
 
-/**
- * Whether no connection is stored yet. Nothing on the page but the connection can act until one is.
- */
 export function isFirstRun({ connection }: WhisparrSyncSettingsView): boolean {
   return connection.address === "" || !connection.keyIsSet;
 }
 
 /**
- * The members a save would write. An address that differs from the stored one only by the letter
- * case of its scheme or host, or by a trailing separator, is not one of them. The web address
- * follows the same rule.
- *
- * The quality profile is not one while the address is, because the server clears it with the address
- * it was chosen under.
+ * An address that differs only by the letter case of its scheme or host, or by a trailing
+ * separator, is not unsaved. The quality profile is not while the address is, because the server
+ * clears it with the address it was chosen under.
  */
 export function unsavedFields(
   view: WhisparrSyncSettingsView,
@@ -94,7 +76,6 @@ export function unsavedFields(
   return membersOf(UNSAVED_FIELD_NAME).filter((field) => differs[field]);
 }
 
-/** What the save bar says while `fields` are unsaved, and nothing at all while none are. */
 export function unsavedSummary(fields: readonly UnsavedField[]): string {
   if (fields.length === 0) {
     return "";
@@ -103,10 +84,8 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
 }
 
 /**
- * Why the draft cannot be saved as it stands, or null where it can.
- *
- * The server keeps a stored key only for the address it was entered for. A changed address saved
- * with a blank key field would remove the key without a word.
+ * The server keeps a stored key only for the address it was entered for, so a changed address saved
+ * with a blank key would remove the key without a word.
  */
 export function saveUnavailability(
   view: WhisparrSyncSettingsView,
@@ -122,12 +101,8 @@ export function saveUnavailability(
 }
 
 /**
- * The body one save sends, built from the unsaved members alone.
- *
- * The connection is sent only when its address or its key is unsaved, so a save of some other field
- * leaves the stored connection alone. A blank key field is a request to keep the stored key, and
- * the key never travels on either of the other two signals. The default quality profile is sent as an
- * id below one, which clears what is stored.
+ * The connection is sent only when its address or its key is unsaved. A default quality profile is
+ * sent as an id below one, which clears what is stored.
  */
 export function writeRequestFor(
   view: WhisparrSyncSettingsView,
@@ -158,7 +133,6 @@ export function writeRequestFor(
   };
 }
 
-/** The whole mapping: a marked-for-removal stored key clears, a blank field keeps, a typed key replaces. */
 function keyWriteFor(draft: SettingsDraft): KeyWriteSignal {
   if (draft.keyCleared) {
     return "clear";
@@ -167,12 +141,8 @@ function keyWriteFor(draft: SettingsDraft): KeyWriteSignal {
 }
 
 /**
- * Whether pressing Test asks about the stored connection rather than about a typed pair.
- *
- * The key is write-only, so a page that has just saved one holds no copy to send back. Asking about
- * the stored connection is the only way a test can run in that state, and it is the only test whose
- * answer may update the recorded version. An unsaved replacement behaviour is not part of the
- * connection and does not change what a test asks about.
+ * The browser never gets the stored key, so asking about the stored connection is the only test
+ * that can run without a typed one. It is also the only test that updates the recorded version.
  */
 export function testsStoredConnection(
   view: WhisparrSyncSettingsView,

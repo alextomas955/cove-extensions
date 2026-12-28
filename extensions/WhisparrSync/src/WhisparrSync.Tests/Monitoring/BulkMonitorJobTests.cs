@@ -4,8 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The job of a selection that is monitored or unmonitored: what it leaves in Whisparr, the unit of
-// each studio, and the line the reader is told.
 public sealed class BulkMonitorJobTests
 {
     private const string Third = "11111111-1111-4111-8111-111111111113";
@@ -27,7 +25,7 @@ public sealed class BulkMonitorJobTests
         Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "studio"));
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, MonitorRefusalKind.NoIdentityInThisNamespace),
+                WhisparrSyncHost.Unit(unnamed, JobUnitOutcome.Skipped, RefusalKind.NoIdentityInThisNamespace),
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(added, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(turnedOn, JobUnitOutcome.Succeeded),
@@ -64,10 +62,10 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(
-            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused),
+            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, RefusalKind.InstanceRefused),
             progress.Units.Last(unit => unit.UnitId != "linking"));
-        Assert.Equal(status, host.Jobs.GetAllJobs()[^1].Status);
-        Assert.Equal(status == JobStatus.Failed ? summary : null, host.Jobs.GetAllJobs()[^1].Error);
+        Assert.Equal(status, host.LastJob.Status);
+        Assert.Equal(status == JobStatus.Failed ? summary : null, host.LastJob.Error);
 
         // Only a monitor starts a step that links files.
         Assert.All(host.Whisparr.Writes, sent => Assert.Equal("PUT studio/editor", sent.ToString()));
@@ -89,7 +87,7 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(
             [
-                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, RefusalKind.InstanceDidNotReportTheChange),
                 new ReportedUnit("linking", JobUnitOutcome.Skipped, Disposed: true),
             ],
             progress.Units);
@@ -149,13 +147,12 @@ public sealed class BulkMonitorJobTests
             route => route.StartsWith("studio/", StringComparison.Ordinal)));
         Assert.Equal(
             counted + ", then Whisparr stopped answering. Check that Whisparr is running.", progress.Summaries[^1]);
-        Assert.Equal(
-            (JobStatus.Failed,
-                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
-            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
+        host.AssertFailed(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 
-    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the
+    // job.
     [Fact]
     public async Task AnAnswerBetweenLostOnesKeepsTheJobGoing()
     {
@@ -172,7 +169,7 @@ public sealed class BulkMonitorJobTests
         var progress = await host.RunSelectionAsync("unmonitor", [lost[0], lost[1], 1, lost[2], lost[3]]);
 
         Assert.Equal("1 studio unmonitored, 4 not confirmed by Whisparr.", progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
         Assert.Equal(4, host.Whisparr.Requests.Select(sent => sent.Route).Distinct().Count(
             route => route.StartsWith("studio/0000000", StringComparison.Ordinal)));
     }
@@ -193,7 +190,7 @@ public sealed class BulkMonitorJobTests
         var progress = await host.RunSelectionAsync(verb, [1, second, third], "futureScenes", stopping);
 
         Assert.Equal(summary, progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Json!["name"]?.GetValue<string>() == "StudiosSearch");
         Assert.DoesNotContain(
             host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + Fourth));
@@ -212,6 +209,6 @@ public sealed class BulkMonitorJobTests
 
         Assert.Single(host.Whisparr.Writes);
         Assert.Equal("The job was cancelled. Whisparr can still start the search.", progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
     }
 }

@@ -26,9 +26,7 @@ public sealed class RevertJournalBufferedAppendTests
     [InlineData((CoveRevertJournal.AppendFlushEvery * 2) + 7)]
     public async Task AFinishedRun_HasEveryRowAndATallyThatMatches(int rows)
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using (var journal = new CoveRevertJournal(db))
         {
@@ -36,14 +34,12 @@ public sealed class RevertJournalBufferedAppendTests
             await AppendAsync(journal, "run", rows);
         }
 
-        // Read back through the storage rather than the instance that wrote it: a buffered row that
-        // never left the instance is exactly the loss under test.
+        // From the table, because a row still in the buffer is the loss this looks for.
         Assert.Equal(rows, await db.Set<RevertRowEntity>().AsNoTracking().CountAsync());
 
         var batch = await db.Set<RevertBatchEntity>().AsNoTracking().SingleAsync();
         Assert.Equal(rows, batch.OriginalCount);
 
-        // Every row is addressable, so the buffer did not collapse two appends onto one sequence.
         var seqs = await db.Set<RevertRowEntity>().AsNoTracking().Select(r => r.Seq).ToListAsync();
         Assert.Equal(rows, seqs.Distinct().Count());
     }
@@ -51,16 +47,13 @@ public sealed class RevertJournalBufferedAppendTests
     [Fact]
     public async Task ARunUnderTheFlushSize_HasWrittenNothingYet_AndWritesItAllOnDisposal()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("run", "op", RenamerFileKind.Video, Opened);
         await AppendAsync(journal, "run", CoveRevertJournal.AppendFlushEvery - 1);
 
-        // The saving is what a round-trip per file costs, so a run under the flush size must not have
-        // done any of it yet. This is also the crash window: these rows would be lost with the process.
+        // These rows would be lost if the process ended now.
         Assert.Equal(0, await db.Set<RevertRowEntity>().AsNoTracking().CountAsync());
 
         await journal.DisposeAsync();
@@ -73,16 +66,12 @@ public sealed class RevertJournalBufferedAppendTests
     [Fact]
     public async Task AReadOnTheWritingInstance_SeesWhatIsStillBuffered()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = new CoveRevertJournal(db);
         await journal.BeginBatchAsync("run", "op", RenamerFileKind.Video, Opened);
         await AppendAsync(journal, "run", rows: 3);
 
-        // The undo panel reads the journal that a just-finished auto-rename wrote, so a read has to
-        // answer over the buffer rather than over what happens to have been written.
         var target = await journal.ReadUndoTargetAsync();
 
         Assert.NotNull(target);

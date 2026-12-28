@@ -6,8 +6,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Providers;
 
-// An entity Cove holds no identifier for is looked up by its name, and Whisparr is asked for the
-// scenes of the identifier that is found. The names are ones both providers answered when recorded.
+// The names are ones both providers answered when recorded.
 public sealed class ProviderNameLookupTests
 {
     private const string Id = "44444444-4444-4444-8444-444444444444";

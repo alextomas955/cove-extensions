@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callbackView } from "../../common/lib/testAnswers";
@@ -9,7 +9,7 @@ import {
   WEBHOOK_COPIED,
   WEBHOOK_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
 
@@ -21,7 +21,6 @@ const REGISTERED = callbackView({
   lastImportAtUtc: "2026-12-12T09:20:00Z",
 });
 
-// The form as the Import webhook row draws it.
 function form(overrides: Partial<UseRegistration> = {}, connectionReason: string | null = null) {
   return createElement(WebhookForm, {
     registration: {
@@ -62,8 +61,6 @@ beforeEach(() => {
     },
   });
 });
-
-afterEach(cleanup);
 
 function rowOf(name: string): HTMLElement {
   const row = screen.getByRole("button", { name }).closest<HTMLElement>("div.flex");
@@ -114,8 +111,7 @@ test("a copy says so beside the control that copied, until the URL is edited", a
   expect(screen.queryByText(WEBHOOK_COPIED)).toBeNull();
 });
 
-// A Cove reached over plain http on a LAN name is not a secure context, and there the browser
-// exposes no clipboard property at all.
+// A browser exposes no clipboard to a Cove reached over plain http.
 test("with no clipboard a copy reports the failure beside its control, and shows the secret", async () => {
   Reflect.deleteProperty(navigator, "clipboard");
   render(form());
@@ -129,7 +125,6 @@ test("with no clipboard a copy reports the failure beside its control, and shows
   expect(
     within(rowOf("Copy header value")).getByText(WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED),
   ).toBeDefined();
-  // The answer asks the reader to select the value, so the value has to be there to select.
   expect(within(rowOf("Copy header value")).getByText(REGISTERED.secret)).toBeDefined();
 });
 

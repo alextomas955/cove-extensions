@@ -12,7 +12,7 @@ Select items in a Cove list and rename only those. Renamer uses the settings you
 1. Open **Videos**, **Images** or **Texts** in Cove.
 2. Move the pointer over a card and select the checkbox in its top left corner.
    Do the same for each item you want.
-3. A bar appears above the list. Near its right end, select **Rename selected**. Your browser then asks
+3. A bar appears above the list. Near its right end, select **Rename selected**. A dialog then asks
    you to confirm.
 
    ![Selecting the checkboxes of two videos, then Rename selected near the right end of the bar above them.](../img/rename-selected.webp)
@@ -26,13 +26,15 @@ Select items in a Cove list and rename only those. Renamer uses the settings you
    ⚠ 1 skipped (needs a required field).
 
    Examples:
-     VID_20210614_183022.mp4  →  2021-06-14 - Harbour Lights.mp4
-     clip_0007.mp4  →  2022-03-02 - Morning Market.mp4
+   VID_20210614_183022.mp4
+   → 2021-06-14 - Harbour Lights.mp4
+   clip_0007.mp4
+   → 2022-03-02 - Morning Market.mp4
 
-   Click OK to rename, or Cancel to stop. You can undo this afterwards.
+   You can undo this afterwards.
    ```
 
-5. Select **OK** to rename, or **Cancel** to stop.
+5. Select **Rename**, or **Cancel** to stop.
 
 The list shows no message and looks the same as before, because it shows titles and not filenames. The
 rename is under **Settings → Operations → Jobs** as _[Renamer] Rename selected_. It is done when it says

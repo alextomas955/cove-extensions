@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
+using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -9,14 +10,12 @@ namespace WhisparrSync.Import;
 // Where the last pass stopped: the newest record's date, and the highest id a pass has taken.
 internal readonly record struct BackstopMark(DateTimeOffset At, long? NewestRecordId);
 
-// Reads the history back to the mark, a page at a time, and takes each import it lists.
-internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILogger<BackstopWalk> log)
+internal sealed class BackstopWalk(ImportCore core, ArrivedScenes arrived, ILogger<BackstopWalk> log)
 {
-    // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count
-    // would drop history the mark says is unread and then move the mark past it.
+    // Caps one response, not the walk. A cap on the pages would drop unread history and then move
+    // the mark past it.
     internal const int PageSize = 50;
 
-    // Nothing held across an iteration grows with the walk: counters, instants, and one page.
     internal async Task<BackstopPassResult> WalkAsync(
         WhisparrInstance instance,
         MetadataSource source,
@@ -30,12 +29,12 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
         long? newestRecordId = null;
         DateTimeOffset? newest = null;
 
-        // Replaced by each page, never appended to, so it holds one page however far the walk reads.
+        // Replaced by each page, so the walk never holds more than two.
         IReadOnlyList<HistoryRecord>? previous = null;
 
         while (true)
         {
-            // A pass that ends on a read is logged once, as the pass.
+            // Debug, because the pass logs how it ended.
             var read = await instance.ReadHistoryAsync(number, PageSize, LogLevel.Debug, ct).ConfigureAwait(false);
             if (read.Value is not { } records)
             {
@@ -55,7 +54,7 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
             contained += ingested.Contained;
             refused |= ingested.Refused;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
-            performersListed &= await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
+            performersListed &= await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Stopped is { } stopped)
             {
                 return Ended(stopped);
@@ -78,22 +77,21 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
 
     internal static long? Higher(long? left, long? right) => left > right || right is null ? left : right;
 
-    // What one page's records came to. Stopped is what ended the walk on the page, if anything did.
+    // Stopped is what ended the walk on the page, if anything did.
     private readonly record struct IngestedPage(
         int Contained, bool Refused, long? NewestRecordId, BackstopPassOutcome? Stopped);
 
-    // A record this product handles and could not read a path from is logged as a refusal, as the
-    // webhook logs the same shape, and is not counted: it never reached the ingest. A record an
-    // earlier pass could not take was counted by that pass.
+    // A record with no readable path is logged as a refusal, as the webhook does, and not counted,
+    // because it never reached the ingest. A record an earlier pass could not take was counted
+    // then.
     //
-    // A record held for a metadata server, or met while the instance's root folders could not be
-    // read, ends the page and the walk with it: the rest would meet the same answer, and moving the
-    // mark past them would skip them for good.
+    // A record held for a metadata server, or met while Whisparr's root folders could not be read,
+    // ends the walk: the rest would meet the same answer, and moving the mark past them would skip
+    // them for good.
     //
-    // Oldest first, the order the webhook delivers in. A success clears the refusals listed for its
-    // root, so an older one taken later would clear a newer file that is still missing. The pages
-    // themselves come newest first, so after a page that refused a file a success clears only its
-    // own path.
+    // Oldest first, as the webhook delivers. A success clears the refusals listed for its root, so
+    // an older one taken later would clear a newer file that is still missing. The pages come
+    // newest first, so after a page that refused a file a success clears only its own path.
     private async Task<IngestedPage> IngestPageAsync(
         MetadataSource source,
         IReadOnlyList<HistoryRecord> records,
@@ -151,9 +149,8 @@ internal sealed class BackstopWalk(ImportCore core, ImportFollowUp followUp, ILo
         return new IngestedPage(contained, refused, newestRecordId, null);
     }
 
-    // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
-    // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
-    // page and throws again.
+    // Guarded per record. A walk that throws leaves the mark, so every later pass would read the
+    // same page and throw again.
     private async Task<ImportOutcome> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
     {
         try

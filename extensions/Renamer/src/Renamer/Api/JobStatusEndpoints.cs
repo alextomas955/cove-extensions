@@ -1,0 +1,34 @@
+using Cove.Core.Auth;
+using Cove.Sdk;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using Renamer.Contracts;
+using Renamer.Jobs;
+
+namespace Renamer.Api;
+
+internal static class JobStatusEndpoints
+{
+    private const string JobStatusRoute = "/job-status/{jobId}";
+
+    internal static void Map(IEndpointRouteBuilder routes)
+    {
+        routes.MapGet(JobStatusRoute,
+            (string jobId, ICurrentPrincipalAccessor principal, JobQueue jobs)
+                => JobStatus(jobId, principal, jobs))
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
+            .WithName("RenamerGetJobStatus")
+            .WithSummary("Read the status of a job this extension started")
+            .WithDescription(
+                "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The host's own job route is not in this document, and also answers for jobs this extension did not start.");
+    }
+
+    // Not found, and never forbidden, for another extension's job: that would confirm the id is a real job.
+    internal static Results<Ok<RenamerJobStatus>, NotFound> JobStatus(
+        string jobId, ICurrentPrincipalAccessor principal, JobQueue jobs)
+        => jobs.Find(principal.Current, jobId) is { } job
+            ? TypedResults.Ok(RenamerJobStatus.From(job))
+            : TypedResults.NotFound();
+}

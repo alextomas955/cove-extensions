@@ -1,32 +1,25 @@
-using Cove.Plugins;
-using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
-// One scene to hand over. With a file row named, that file alone is linked and imported, in the
-// library path it is in.
+// With a file row named, that file alone is linked and imported, in the library path it is in.
 internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId);
 
-/// <summary>Links the files of the scenes a job names.</summary>
 internal sealed class SceneLinking(
     SetupRecheck setup,
     LinkAiming aiming,
-    ReportedRootPort reportedRoots,
-    LibraryCardIdentityPort cards,
-    SceneHandOver scenes,
-    IExtensionServiceScopeFactory scopes)
+    EntityFiles files,
+    SceneHandOver scenes)
 {
     // Answers why where a setup check failed and nothing was sent, and null otherwise.
     //
-    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files or
-    // already records them. A scene it is not told of can be tried again. It is told while the run goes,
-    // so a run that ends in an error has still told what it settled.
+    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files
+    // or already records them. A scene it is not told of can be tried again. It is told during the
+    // run, so a run that ends in an error has still told what it settled.
     internal async Task<string?> RunAsync(
         IReadOnlyList<SceneToLink> linking,
         Action<SceneToLink, bool> answered,
@@ -43,13 +36,10 @@ internal sealed class SceneLinking(
         }
 
         var target = await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false);
-        var run = target is null
-            ? new LinkRun()
-            : await LinkEachAsync(target, linking, answered, ct).ConfigureAwait(false);
+        var run = await aiming.RunAsync(target, pass => LinkEachAsync(pass, linking, answered, ct), ct)
+            .ConfigureAwait(false);
 
-        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
-
-        // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
+        // The user named these scenes, so one Whisparr has no entry for is work left undone. An
         // entity's run passes over such scenes, because its scope can leave them out on purpose.
         new RunReport(LinkSummary.Of(run), run.Ending)
         {
@@ -59,63 +49,51 @@ internal sealed class SceneLinking(
         return null;
     }
 
-    private async Task<LinkRun> LinkEachAsync(
-        LinkTarget target,
+    // Whether Whisparr took a scene's files is read from a tally of that scene alone. The tally
+    // counts for the run also where the scene was stopped.
+    private async Task LinkEachAsync(
+        LinkPass pass,
         IReadOnlyList<SceneToLink> linking,
         Action<SceneToLink, bool> answered,
         CancellationToken ct)
     {
-        if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
-        {
-            return LinkRun.RootsUnread;
-        }
-
-        var total = new LinkTally();
         foreach (var scene in linking)
         {
-            var pass = new LinkPass(target, instanceRoots, new LinkTally());
+            pass.Whisparr.Unanswered.ThrowIfStopped();
+            var ofScene = pass with { Tally = new LinkTally() };
             bool isAnswered;
             try
             {
-                target.Whisparr.Unanswered.ThrowIfStopped();
-                isAnswered = await LinkAsync(pass, scene, ct).ConfigureAwait(false);
+                isAnswered = await LinkAsync(ofScene, scene, ct).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            finally
             {
-                total.Add(pass.Tally.Total);
-                return total.Total with { Ending = RunEnding.Cancelled };
-            }
-            catch (WhisparrStoppedAnsweringException)
-            {
-                return total.Total with { Ending = RunEnding.StoppedAnswering };
+                pass.Tally.Add(ofScene.Tally.Total);
             }
 
-            total.Add(pass.Tally.Total);
             if (isAnswered)
             {
-                answered(scene, pass.Tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
+                answered(scene, ofScene.Tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
             }
         }
-
-        return total.Total;
     }
 
-    // False where Whisparr gave no answer that says what it did with the scene. A scene that names no file
-    // is placed by the folder its first file is in, as an entity's run places it. A file or a scene that
-    // left the library is settled: there is nothing to link.
+    // False where Whisparr gave no answer that says what it did with the scene. A scene that names
+    // no file is placed by the folder its first file is in, as an entity's run places it. A file or
+    // a scene that left the library is settled: there is nothing to link.
     private async Task<bool> LinkAsync(LinkPass pass, SceneToLink scene, CancellationToken ct)
     {
         string? onlyFile = null;
         string? folder;
         if (scene.FileId is { } fileId)
         {
-            var file = await cards.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false);
+            var file = await files.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false);
             folder = file?.Folder;
             onlyFile = file?.Path;
         }
         else
         {
-            folder = await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false);
+            folder = await files.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false);
         }
 
         return folder is null

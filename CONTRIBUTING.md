@@ -33,7 +33,8 @@ npm run format:cs
 ```
 
 [Format and lint](https://alextomas955.github.io/cove-extensions/contributing/development#format-and-lint)
-says why, and each extension's `README.md` has its own test commands.
+says why. [Testing](https://alextomas955.github.io/cove-extensions/contributing/testing) has the test
+commands.
 
 ## Add an extension
 
@@ -43,20 +44,20 @@ says why, and each extension's `README.md` has its own test commands.
 2. `src/<Name>/extension.json`: set `id`, `name`, `version`, `minCoveVersion`, `url`, `categories` and
    `entryDll`. `entryDll` must equal the built assembly name. Add `jsBundle` if it has a UI.
 3. `CoveExtensions.slnx`: add the extension project and its test project.
-4. `extensions/catalog.json`: add an entry. The other entries show the fields, and
-   `scripts/validate-extension-repo.mjs` enforces them.
-5. If it has a UI, give every route a `.WithName()` that starts with the extension's name, and add
-   `src/common/lib/wireClient.ts`. The wire generator refuses a UI without that file.
-6. `.knip.json`: add a workspace for the UI, and one for `e2e/` if its `lib/` holds a server script.
-7. `lefthook.yml`: add a `check-classes-<name>` entry if it has a UI.
-8. `e2e/`: see
+4. `extensions/catalog.json`: add an entry. The other entries show the fields. Every other path follows
+   from the name and the id, so keep the layout you copied.
+5. If it has a UI, give every route a `.WithName()` that starts with the extension's name.
+6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
-9. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
-10. `website/docusaurus.config.ts`: add a docs plugin instance and an entry in both search arrays,
-    `docsRouteBasePath` and `docsDir`. Add `website/sidebars-<name>.ts` beside it.
-11. Run `node scripts/validate-extension-repo.mjs`.
+7. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
+8. `website/src/pages/index.tsx`: add a card. Put the card's logo in `website/static/img/`, and add a
+   row to the table in the root `README.md`. The site builds the docs section, the menu, the footer
+   and the search from the catalog entry.
+9. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
+   `node scripts/validate-extension-repo.mjs`.
 
-CI builds and releases every catalog entry, so no workflow needs an edit.
+CI builds, tests and releases every catalog entry. A workflow needs an edit only when an extension's
+end-to-end suite installs a second extension, as the `e2e` job in `ci.yml` does for Whisparr Sync.
 
 ## Follow the extension contract
 
@@ -73,8 +74,9 @@ has the rest of the rules.
 ## Update the docs in the same pull request
 
 A change to settings, options, the public API or what the user sees updates
-`extensions/<Name>/docs/`, its `README.md` and its `CHANGELOG.md`. No CI job checks this. If a change
-needs no docs update, say so in the pull request and tick the box.
+`extensions/<Name>/docs/` and its `README.md`. No CI job checks this. If a change needs no docs update,
+say so in the pull request and tick the box. Do not edit `CHANGELOG.md`. The maintainer writes the entry
+when a release is prepared.
 
 ## Release
 

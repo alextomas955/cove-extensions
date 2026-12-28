@@ -1,9 +1,3 @@
-/**
- * The choices a person makes, each a row with its name at the left and its control at the right.
- *
- * Neither replacement choice moves, renames or deletes a file on disk, so both sentences say what
- * is kept. No performer choice monitors a performer, so the group says that nothing is downloaded.
- */
 import { useId, type ReactNode } from "react";
 import {
   HELPER_CLASS,
@@ -41,7 +35,6 @@ import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export interface SettingsCardProps {
   qualityProfile: UseQualityProfile;
-  /** Where a browser opens Whisparr, for the sentences that name a page of it. */
   whisparrBase: string;
   form: Pick<UseSettingsDraft, "draft" | "edit">;
 }
@@ -94,9 +87,7 @@ export function SettingsCard({
         title={UPGRADE_TITLE}
         choices={UPGRADE_CHOICES}
         value={draft.upgradeBehavior}
-        onChange={(upgradeBehavior) => {
-          edit({ upgradeBehavior });
-        }}
+        onChange={(upgradeBehavior) => edit({ upgradeBehavior })}
       />
       {/* On a narrow page the switch shares the line of the name, with the help below both. */}
       <div className={`${ROW_CLASS} grid grid-cols-3 gap-x-6 gap-y-1`}>
@@ -110,9 +101,7 @@ export function SettingsCard({
               ariaLabel={SYNC_LINK_AFTER_SCAN}
               describedBy={linkHelpId}
               checked={draft.linkAfterScan}
-              onChange={(linkAfterScan) => {
-                edit({ linkAfterScan });
-              }}
+              onChange={(linkAfterScan) => edit({ linkAfterScan })}
             />
           </div>
           <p id={linkHelpId} className={`col-span-3 min-w-0 ${HELPER_CLASS}`}>
@@ -125,15 +114,13 @@ export function SettingsCard({
         help={PERFORMERS_HELPER}
         choices={PERFORMER_CHOICES}
         value={draft.performersInWhisparr}
-        onChange={(performersInWhisparr) => {
-          edit({ performersInWhisparr });
-        }}
+        onChange={(performersInWhisparr) => edit({ performersInWhisparr })}
       />
     </SectionCard>
   );
 }
 
-// The host stylesheet has no class for a width between its named ones.
+// Cove's stylesheet has no class for this width.
 const SELECT_MAX_WIDTH_PX = 420;
 
 function QualityProfileRow({
@@ -168,12 +155,10 @@ function QualityProfileRow({
         </div>
         {says && (
           <div id={`${id}-state`} className="space-y-2">
-            {problem === null ? null : (
-              <MarkedLine mark="problem" size="sm" sentence={problem} coveLinks />
-            )}
+            {problem === null ? null : <MarkedLine mark="problem" size="sm" sentence={problem} />}
             {note === null ? null : (
               <p className={HELPER_CLASS}>
-                <PlaceSentence sentence={note} whisparrBase={whisparrBase} coveLinks />
+                <PlaceSentence sentence={note} whisparrBase={whisparrBase} />
               </p>
             )}
           </div>
@@ -226,9 +211,7 @@ function ChoiceRow<T extends string>({
                 name={name}
                 checked={value === choice}
                 aria-describedby={`${id}-consequence`}
-                onChange={() => {
-                  onChange(choice);
-                }}
+                onChange={() => onChange(choice)}
                 className="mt-1 accent-accent"
               />
               <div className="min-w-0">

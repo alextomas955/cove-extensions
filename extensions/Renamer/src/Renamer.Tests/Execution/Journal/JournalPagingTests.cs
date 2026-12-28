@@ -1,27 +1,22 @@
 using System.Data.Common;
 using Cove.Core.Auth;
-using Cove.Data;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Renamer.Contracts;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 using Renamed = Renamer.Tests.TestSupport.RenamedBatchFixture.Renamed;
 
 namespace Renamer.Tests.Execution.Journal;
 
 public sealed class JournalPagingTests
 {
-    // 10 rows read 3 at a time is four pages - three full and a short last one, so both boundary shapes
-    // are crossed rather than assumed.
+    // Three full pages and a short one.
     private const int PageLimit = 3;
     private const int RowCount = 10;
 
-    // Real files are slower to seed than bare rows, so the undo cases use fewer of them - still more
-    // than PageLimit, which is what makes them multi-page (7 rows at 3 a page is 3, 3, 1).
+    // Fewer, because these are real files. Still more than one page.
     private const int UndoRowCount = 7;
 
     private const string RunId = "paging-run";
@@ -31,9 +26,7 @@ public sealed class JournalPagingTests
     [Fact]
     public async Task ABatchLargerThanThePageLimit_PagesIntoEveryRowExactlyOnce_InOneDescendingSeries()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = await SeedRowsAsync(db, RowCount);
 
@@ -55,9 +48,7 @@ public sealed class JournalPagingTests
         Assert.Equal(4, pages.Count);
         Assert.Equal([3, 3, 3, 1], pages.Select(p => p.Count));
 
-        // Collected in the order the pages yielded them, then asserted as one series: the boundary is
-        // exactly where an order bug lives, so a per-page assertion would look right while the run
-        // reversed two files in the wrong order relative to each other.
+        // Checked as one series, because an order defect shows at the page boundary.
         var series = pages.SelectMany(p => p.Select(r => r.Seq)).ToList();
         Assert.Equal(RowCount, series.Count);
         Assert.Equal(RowCount, series.Distinct().Count());
@@ -68,28 +59,21 @@ public sealed class JournalPagingTests
     [Fact]
     public async Task APageNeverReturnsMoreRowsThanTheLimitItWasGiven()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = await SeedRowsAsync(db, RowCount);
 
         Assert.Single(await journal.ReadBatchPageAsync(RunId, long.MaxValue, limit: 1));
         Assert.Equal(PageLimit, (await journal.ReadBatchPageAsync(RunId, long.MaxValue, PageLimit)).Count);
 
-        // A limit above what the batch holds is not an error and does not pad: it simply returns the rest.
         Assert.Equal(RowCount, (await journal.ReadBatchPageAsync(RunId, long.MaxValue, RowCount * 10)).Count);
     }
 
     [Fact]
     public async Task RetiringRowsBetweenPages_NeitherSkipsNorRepeatsARow()
     {
-        // The reason the cursor keys on the sequence rather than on an offset. Rows are deleted as they
-        // restore, so an offset-based second page over a table that just lost three rows would start
-        // three rows further in than it should and silently skip work.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        // Restored rows are deleted, so a second page by offset would skip rows.
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = await SeedRowsAsync(db, RowCount);
 
@@ -120,139 +104,99 @@ public sealed class JournalPagingTests
     [Fact]
     public async Task APageReadForARunWithNoRows_IsEmptyRatherThanAThrow()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await using var journal = await SeedRowsAsync(db, RowCount);
 
         Assert.Empty(await journal.ReadBatchPageAsync("no-such-run", long.MaxValue, PageLimit));
 
-        // And past the end of a batch that does exist - the state every paging run finishes in.
         Assert.Empty(await journal.ReadBatchPageAsync(RunId, belowSeq: 1, PageLimit));
     }
 
     [Fact]
     public async Task AMultiPageUndoWhereEveryRowStopsRetryably_Terminates_AttemptsEachRowOnce_AndLeavesThemAll()
     {
-        // A cursor that did not advance past rows which stayed pending would re-read the first page
-        // forever, because a retryable stop deliberately leaves its row in the table. The command
-        // budget turns that hang into a failure without depending on how loaded the machine is.
+        // A row that can be retried stays in the table. A cursor that does not pass it reads the first page for
+        // ever, and the command budget turns that into a failure.
         using var dir = new TempDir();
         using var budget = new CommandBudget();
-        var (db, conn) = await ContextWithBudgetAsync(budget);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(budget);
+        var (ext, seeded) = await RenameManyAsync(db, dir, UndoRowCount);
+
+        // Undo does not overwrite, so no row can be restored.
+        foreach (var s in seeded)
+        {
+            File.WriteAllText(s.OldFull, "someone else's file");
+        }
+
+        budget.Arm(MaxUndoCommands);
+        UndoResult undo;
         try
         {
-            var (ext, seeded) = await RenameManyAsync(db, dir, UndoRowCount);
-
-            // Occupy every restore slot: the reverse move refuses to clobber, so every row stops for a
-            // cause the world can clear and none of them retires.
-            foreach (var s in seeded)
-            {
-                File.WriteAllText(s.OldFull, "someone else's file");
-            }
-
-            budget.Arm(MaxUndoCommands);
-            UndoResult undo;
-            try
-            {
-                undo = ValueOf<UndoResult>(await ext.UndoAsync(
-                    Write, new RecordingAuthorizationService(), budget.Token));
-            }
-            catch (OperationCanceledException)
-            {
-                Assert.Fail(
-                    $"the undo issued over {MaxUndoCommands} commands for {UndoRowCount} rows, "
-                    + "so its paging cursor stopped advancing");
-                throw;
-            }
-
-            Assert.Equal(0, undo.Undone);
-            Assert.Equal(UndoRowCount, undo.SkippedCount);
-            Assert.Equal(
-                seeded.Select(s => s.FileId).Order(),
-                undo.SkippedSample.Select(e => e.FileId).Order());
-
-            // What remains in the table is the work left: a row that stopped for a clearable cause has
-            // to be offered again on the next undo.
-            await using var journal = new CoveRevertJournal(db);
-            Assert.Equal(UndoRowCount, (await JournalPageReader.ReadAllRowsAsync(journal, RunId, PageLimit)).Count);
-
-            var summary = await journal.ReadUndoTargetAsync();
-            Assert.NotNull(summary);
-            Assert.Equal(UndoRowCount, summary.Value.Remaining);
-            Assert.Equal(0, summary.Value.RestoredCount);
+            undo = ValueOf<UndoResult>(await ext.UndoAsync(
+                Write, new RecordingAuthorizationService(), budget.Token));
         }
-        finally
+        catch (OperationCanceledException)
         {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
+            Assert.Fail(
+                $"the undo issued over {MaxUndoCommands} commands for {UndoRowCount} rows, "
+                + "so its paging cursor stopped advancing");
+            throw;
         }
+
+        Assert.Equal(0, undo.Undone);
+        Assert.Equal(UndoRowCount, undo.SkippedCount);
+        Assert.Equal(
+            seeded.Select(s => s.FileId).Order(),
+            undo.SkippedSample.Select(e => e.FileId).Order());
+
+        await using var journal = new CoveRevertJournal(db);
+        Assert.Equal(UndoRowCount, (await JournalPageReader.ReadAllRowsAsync(journal, RunId, PageLimit)).Count);
+
+        var summary = await journal.ReadUndoTargetAsync();
+        Assert.NotNull(summary);
+        Assert.Equal(UndoRowCount, summary.Value.Remaining);
+        Assert.Equal(0, summary.Value.RestoredCount);
     }
 
     [Fact]
     public async Task AMultiPageUndo_RestoresEveryRestorableRow_AndTheAggregateReconciles()
     {
         using var dir = new TempDir();
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (ext, seeded) = await RenameManyAsync(db, dir, UndoRowCount);
+
+        var undo = ValueOf<UndoResult>(await ext.UndoAsync(Write, new RecordingAuthorizationService(), default));
+
+        Assert.Equal(UndoRowCount, undo.Undone);
+        Assert.Equal(0, undo.SkippedCount);
+        Assert.Equal(0, undo.FailedCount);
+
+        foreach (var s in seeded)
         {
-            var (ext, seeded) = await RenameManyAsync(db, dir, UndoRowCount);
-
-            var undo = ValueOf<UndoResult>(await ext.UndoAsync(Write, new RecordingAuthorizationService(), default));
-
-            Assert.Equal(UndoRowCount, undo.Undone);
-            Assert.Equal(0, undo.SkippedCount);
-            Assert.Equal(0, undo.FailedCount);
-
-            // On disk, not merely in the response - a page boundary that dropped a row would leave its
-            // file at the renamed path with the count still reading right.
-            foreach (var s in seeded)
-            {
-                Assert.True(File.Exists(s.OldFull), $"restored {s.OldFull}");
-                Assert.False(File.Exists(s.NewFull));
-            }
-
-            await using var journal = new CoveRevertJournal(db);
-            Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, RunId, PageLimit));
-
-            var summary = await journal.ReadUndoTargetAsync();
-            Assert.NotNull(summary);
-            Assert.Equal(UndoRowCount, summary.Value.OriginalCount);
-            Assert.Equal(UndoRowCount, summary.Value.RestoredCount);
-            Assert.Equal(0, summary.Value.Remaining);
-            Assert.Equal(
-                summary.Value.OriginalCount,
-                summary.Value.RestoredCount + summary.Value.UnrestorableCount + summary.Value.Remaining);
+            Assert.True(File.Exists(s.OldFull), $"restored {s.OldFull}");
+            Assert.False(File.Exists(s.NewFull));
         }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+
+        await using var journal = new CoveRevertJournal(db);
+        Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, RunId, PageLimit));
+
+        var summary = await journal.ReadUndoTargetAsync();
+        Assert.NotNull(summary);
+        Assert.Equal(UndoRowCount, summary.Value.OriginalCount);
+        Assert.Equal(UndoRowCount, summary.Value.RestoredCount);
+        Assert.Equal(0, summary.Value.Remaining);
+        Assert.Equal(
+            summary.Value.OriginalCount,
+            summary.Value.RestoredCount + summary.Value.UnrestorableCount + summary.Value.Remaining);
     }
 
-    // Far above what a correct undo of UndoRowCount rows issues, and reached within moments by a loop
-    // that re-reads the same page.
+    // Far more than a correct undo needs.
     private const int MaxUndoCommands = 5_000;
 
-    private static FakePrincipalAccessor Write => FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
+    private static FakePrincipalAccessor Write =>
+        FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite);
 
-    private static async Task<(DbContext db, SqliteConnection conn)> ContextWithBudgetAsync(CommandBudget budget)
-    {
-        var conn = CoveContextFactory.CreateConnection();
-        await conn.OpenAsync(CancellationToken.None);
-        var options = new DbContextOptionsBuilder<CoveContext>()
-            .UseSqlite(conn)
-            .AddInterceptors(budget)
-            .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>()
-            .Options;
-        var db = new CoveContext(options, principalAccessor: null);
-        await db.Database.EnsureCreatedAsync(CancellationToken.None);
-        return (db, conn);
-    }
-
-    // Cancels its token once more commands than the armed budget have executed.
     private sealed class CommandBudget : DbCommandInterceptor, IDisposable
     {
         private readonly CancellationTokenSource _cts = new();
@@ -318,7 +262,7 @@ public sealed class JournalPagingTests
         return journal;
     }
 
-    private static Task<(Renamer ext, IReadOnlyList<Renamed> seeded)> RenameManyAsync(
+    private static Task<(RenamerHost ext, IReadOnlyList<Renamed> seeded)> RenameManyAsync(
         DbContext db, TempDir dir, int count)
         => RenamedBatchFixture.CreateAsync(dir, db, RunId, count, undoPageSize: PageLimit);
 }

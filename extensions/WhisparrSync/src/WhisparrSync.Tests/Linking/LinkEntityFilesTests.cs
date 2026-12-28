@@ -6,8 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// "Link my files" for one studio or performer: the press, which scenes its job reads, what it waits for
-// and why it links nothing. HandOverTests says what it does with a scene Whisparr holds.
 public sealed class LinkEntityFilesTests
 {
     private const string NotReady =
@@ -48,7 +46,7 @@ public sealed class LinkEntityFilesTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(nothingDone + NotReady, progress.Summaries[^1]);
-        AssertFailed(host, nothingDone + NotReady);
+        host.AssertFailed(nothingDone + NotReady);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -60,11 +58,11 @@ public sealed class LinkEntityFilesTests
         bool allScenes, string nothingDone)
     {
         await using var host = await PressedAsync(allScenes, locked: false);
-        OnlyTheSetupCheckReads(host, "config/metadatasource", "{}");
+        OnlyTheSetupCheckReads(host, "config/metadatasource");
 
         await host.RunJobsAsync();
 
-        AssertFailed(host, nothingDone + SourceNotRead);
+        host.AssertFailed(nothingDone + SourceNotRead);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -76,12 +74,12 @@ public sealed class LinkEntityFilesTests
         var clock = new MovableClock(DateTimeOffset.UtcNow);
         await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
         await FillAsync(host);
-        OnlyTheSetupCheckReads(host, "rootfolder", "{}");
-        host.Whisparr.Arriving = sent =>
+        OnlyTheSetupCheckReads(host, "rootfolder");
+        host.Whisparr.AtTheEndOfTheChecks(() =>
         {
-            clock.Advance(sent.Is(HttpMethod.Get, "config/host") ? TimeSpan.FromMinutes(5) : TimeSpan.Zero);
+            clock.Advance(TimeSpan.FromMinutes(5));
             return Task.CompletedTask;
-        };
+        });
 
         var progress = await host.LinkEntityAsync();
 
@@ -145,8 +143,7 @@ public sealed class LinkEntityFilesTests
         var progress = await host.LinkEntityAsync();
 
         Assert.Equal(3, ScenesRead(host).Distinct().Count());
-        AssertFailed(
-            host,
+        host.AssertFailed(
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
         Assert.EndsWith(
             ", then Whisparr stopped answering. Check that Whisparr is running.",
@@ -301,10 +298,9 @@ public sealed class LinkEntityFilesTests
         return foreignId;
     }
 
-    private static void OnlyTheSetupCheckReads(WhisparrSyncHost host, string route, string then)
-        => host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, route) && Asked(host, route) > 1
-            ? WhisparrDouble.Json(HttpStatusCode.OK, then)
-            : null;
+    private static void OnlyTheSetupCheckReads(WhisparrSyncHost host, string route)
+        => host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, route) ? WhisparrDouble.Json(HttpStatusCode.OK, "{}") : null);
 
     private static int Asked(WhisparrSyncHost host, string route)
         => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, route));
@@ -312,8 +308,4 @@ public sealed class LinkEntityFilesTests
     private static IEnumerable<string> ScenesRead(WhisparrSyncHost host)
         => host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
             .Select(sent => sent.Query("stashId")!);
-
-    private static void AssertFailed(WhisparrSyncHost host, string said)
-        => Assert.Equal(
-            (JobStatus.Failed, said), (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
 }

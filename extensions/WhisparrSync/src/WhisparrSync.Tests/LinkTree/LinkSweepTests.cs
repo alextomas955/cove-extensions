@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.LinkTree;
 
-// The end of a library sync, which takes back links whose file has left the library. The sync that
-// made each link ran before, and the clock stands two hours after every file here was written.
+// The sync that made each link ran before, and the clock stands two hours after every file here was
+// written.
 public sealed class LinkSweepTests
 {
     private const string LeftAlone =
@@ -126,8 +126,7 @@ public sealed class LinkSweepTests
 
         await SyncAsync(host, stopping);
 
-        Assert.Equal(
-            whisparrStopped ? JobStatus.Failed : JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(whisparrStopped ? JobStatus.Failed : JobStatus.Cancelled, host.LastJob.Status);
         Assert.Contains(link, WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
@@ -197,7 +196,6 @@ public sealed class LinkSweepTests
         await host.Library.ForgetFileAsync(path);
     }
 
-    // The summary the run leaves on the job.
     private static async Task<string> SyncAsync(WhisparrSyncHost host, CancellationTokenSource? stopping = null)
         => (await host.SyncLibraryAsync(stopping: stopping)).Summaries[^1];
 

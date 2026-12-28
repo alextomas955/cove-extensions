@@ -1,8 +1,3 @@
-/**
- * Which reason the grid states, and what each one offers.
- *
- * A grid with no cards always names a cause.
- */
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
 import { catalogueGap, type ArrivalWatch, type EntityCatalogueReading } from "./catalogueGapLogic";
@@ -13,7 +8,6 @@ import {
   type ShortList,
 } from "./missingCopy";
 
-/** A reason with a sentence that needs no figures. */
 type StatedKind = keyof typeof GRID_SENTENCE;
 
 export type GridReason =
@@ -22,24 +16,21 @@ export type GridReason =
   | ({ readonly kind: "scenesCanStillArrive" } & ShortList);
 
 /**
- * What a list shows besides its cards: a reason of its own, or nothing at all, because the notice
- * above the grid is the reason the list is empty. Null is a list whose cards are the answer.
+ * `statedByTheNotice` is an empty list whose reason is the notice above the grid. Null is a list
+ * whose cards are the answer.
  */
 export type GridAnswer = GridReason | { readonly kind: "statedByTheNotice" } | null;
 
 export interface GridReasonLook {
-  /** A read failed, so the sentence is announced as an alert. */
+  /** The sentence is then an alert. */
   readonly failed: boolean;
-  /** The sentence stands in the grid's place rather than above a page of cards. */
+  /** Otherwise the sentence stands above a page of cards. */
   readonly replacesTheGrid: boolean;
-  /** Dropping the search and the filters in force clears the reason. */
+  /** Dropping the search and the filters clears the reason. */
   readonly clearingIsOffered: boolean;
   /** Adding the entity to Whisparr clears the reason. */
   readonly addIsOffered: boolean;
-  /**
-   * No retry and no change of view could answer, so the list is omitted rather than given an empty
-   * state that would read as a factual zero.
-   */
+  /** The list is omitted, because an empty one would read as a factual zero. */
   readonly noAnswerIsPossible: boolean;
 }
 
@@ -51,7 +42,6 @@ const USUAL: GridReasonLook = {
   noAnswerIsPossible: false,
 };
 
-// Each reason that differs from the usual one, and in what.
 const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   noScenesMatchTheseFilters: { clearingIsOffered: true },
   noTitlesMatch: { clearingIsOffered: true },
@@ -86,19 +76,18 @@ export function reasonSentence(reason: GridReason, names: ListNames): string {
 
 export interface GridSituation {
   readonly read: AsyncRead;
-  /** The last read failed because Cove refused the caller for want of a permission. */
   readonly readRefused: boolean;
-  /** The last page that answered, or null before one has. */
+  /** Null before a page answered. */
   readonly view: MissingPageView | null;
   readonly filtersActive: boolean;
   readonly searchActive: boolean;
-  /** What the entity's monitoring read answered, or undefined before it has. */
+  /** Undefined before the monitoring read answered. */
   readonly entity: EntityCatalogueReading | undefined;
-  /** How Whisparr's count moved over the reads so far, or null before one landed. */
+  /** Null before a read landed. */
   readonly arrival: ArrivalWatch | null;
 }
 
-/** Null covers a first read still in flight too. */
+/** Null also while the first read is in flight. */
 export function gridAnswer(situation: GridSituation): GridAnswer {
   const { read, view } = situation;
 
@@ -112,8 +101,7 @@ export function gridAnswer(situation: GridSituation): GridAnswer {
   if (refused !== null) return refused;
 
   // Owned and excluded scenes are subtracted before paging, so an empty page in a list that still
-  // holds scenes is a page past the end, and the tab moves to the last page. Every empty-list
-  // reason would contradict the stated size.
+  // holds scenes is a page past the end, and the tab moves to the last page.
   if (view.cards.length > 0 || view.catalogueSize > 0) return null;
   return emptyListReason(view, situation);
 }
@@ -122,7 +110,6 @@ function refusedRead({ refusal, cards }: MissingPageView): GridReason | null {
   switch (refusal) {
     case "none":
       return null;
-    // Stated above the cards, so it is only the answer while there are cards.
     case "whisparrExclusionsNotRead":
       return cards.length > 0 ? { kind: refusal } : null;
     default:
@@ -133,15 +120,14 @@ function refusedRead({ refusal, cards }: MissingPageView): GridReason | null {
 function emptyListReason(view: MissingPageView, situation: GridSituation): GridAnswer {
   if (situation.filtersActive) return { kind: "noScenesMatchTheseFilters" };
   if (situation.searchActive) return { kind: "noTitlesMatch" };
-  // A source counting nothing for an entity it has an id for most often means the id names the
-  // wrong entity, and claiming the reader owns everything would hide that.
+  // A source that counts nothing for an entity it has an id for most often means a wrong id, and
+  // saying that the user owns everything would hide that.
   if (view.providerCatalogueCount === 0) return { kind: "sourceListsNoScenes" };
-  // Whisparr excludes every scene a new-releases-only entity released before its date, so the list
-  // holds only what came out since.
+  // Whisparr excludes every scene a new-releases-only entity released before its date.
   if (situation.entity?.scope === "futureScenes") return { kind: "onlyNewReleasesFollowed" };
 
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
-  // before it catches up says nothing about ownership.
+  // before then says nothing about ownership.
   const gap = catalogueGap(view, situation.entity, situation.arrival);
   switch (gap?.cause) {
     case "notAsked":
@@ -157,8 +143,7 @@ function emptyListReason(view: MissingPageView, situation: GridSituation): GridA
       break;
   }
   if (view.excludedCount > 0) return { kind: "nothingMissingButExcluded" };
-  // Where Whisparr stopped short of the source's count, or the source gave none, nothing says that
-  // the reader owns every scene the source has.
+  // Nothing here says that the user owns every scene the source has.
   return {
     kind:
       view.providerCatalogueCount !== null &&
@@ -169,15 +154,10 @@ function emptyListReason(view: MissingPageView, situation: GridSituation): GridA
 }
 
 /**
- * What the tab draws around the grid.
- *
- * `reasonAlone` is the reason with nothing around it. With nothing connected, or a caller Cove
- * refuses the list, there is no list to search, refresh, mark or page through. A refused read after
- * a page landed still holds that page, so the page itself is no guide.
- * `noListYet` is an entity Whisparr does not have, or one whose first scenes are still to be added.
- * Each says so with the control that adds them, and there is nothing to search or mark.
- * `refreshOnly` is any other reason no read of the list can clear. Cove's list page states a count,
- * and with no list there is none to state.
+ * `reasonAlone`: there is no list to search, refresh or mark. A refused read after a page landed
+ * still holds that page, so the page itself does not show this. `noListYet`: Whisparr does not have
+ * the entity, or is still to add its first scenes. `refreshOnly`: any other reason that no read of
+ * the list can clear. Cove's list page states a count, and there is none.
  */
 export type MissingLayout = "reasonAlone" | "noListYet" | "refreshOnly" | "list";
 
@@ -195,10 +175,7 @@ export function layoutFor(answer: GridAnswer): MissingLayout {
   }
 }
 
-/**
- * Why the list was not read, where a new read can answer and the search and the filters stay, or
- * null.
- */
+/** Null where the list was read, or where a new read could not answer. */
 export function listNotReadSentence(answer: GridAnswer, names: ListNames): string | null {
   if (answer === null || answer.kind === "statedByTheNotice") return null;
   return layoutFor(answer) === "list" && lookOf(answer.kind).failed

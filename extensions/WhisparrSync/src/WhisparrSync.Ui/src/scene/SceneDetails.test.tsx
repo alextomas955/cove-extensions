@@ -1,21 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen } from "@testing-library/react";
 
-import { resetHost } from "../common/lib/testHost";
 import * as sceneCopy from "./sceneCopy";
 import { view, mount, notices, values, labels } from "./testSceneTab";
-
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
 
 test("the instance's own names are drawn verbatim, with the full text reachable", async () => {
   await mount(
@@ -37,7 +25,6 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
     "WEBDL-1080p",
   ]);
 
-  // The value truncates, so the whole of it stays reachable in the title.
   const wide = screen.getAllByRole("definition")[1];
   expect(wide.getAttribute("title")).toBe("Any but the very worst thing an indexer ever listed");
 });
@@ -69,7 +56,7 @@ test("a download Whisparr did not import is a notice, not progress", async () =>
   expect(screen.getAllByText("Unable to import automatically")).toHaveLength(1);
 });
 
-// Exclusion stops an add and not a download, so the queue can still hold an excluded scene.
+// An exclusion stops an add and not a download, so the queue can still hold an excluded scene.
 test("a download that needs the reader is named on an excluded scene too", async () => {
   await mount(view({ state: "excluded", download: { stage: "importBlocked", percent: null } }));
 

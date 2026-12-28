@@ -1,8 +1,5 @@
-// The Torznab server the fake indexer runs INSIDE its container. fake-indexer.mjs says what it
-// answers and why each detail of the answer is the way it is.
-//
-// Kept as a file rather than a string passed to `node -e`, so the linter reads it and its patterns
-// need no second level of escaping.
+// The Torznab server that fake-indexer.mjs runs in its container. That file says what the answers
+// must hold.
 //
 // Started as `node server.mjs <port> <media path> <site> <fallback date> <network alias>`.
 import { createHash } from "node:crypto";

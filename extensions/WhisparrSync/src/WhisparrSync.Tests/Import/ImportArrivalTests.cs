@@ -5,8 +5,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Files that reach Cove below the folder it keeps for Whisparr's links, and files the library already
-// has when they are reported again. The library folder is a real one.
+// The library folder is a real one.
 public sealed class ImportArrivalTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -194,8 +193,8 @@ public sealed class ImportArrivalTests
     }
 
     // Whisparr reports each link it takes in like any import. Taken as one, the link would become a
-    // second file of the scene with a number for a name. The reader can have moved the root folder since,
-    // or taken the identifier off the scene.
+    // second file of the scene with a number for a name. The user can have moved the root folder
+    // since, or taken the identifier off the scene.
     [Theory]
     [InlineData(Root)]
     [InlineData(Root + "/held")]
@@ -247,32 +246,6 @@ public sealed class ImportArrivalTests
         Assert.Equal([("", reported, cause)], await host.RefusedAsync());
     }
 
-    // The download is the only copy of what the reader waited for, and no later pass removes it.
-    [Fact]
-    public async Task ADownloadWhoseNamesAreBothTakenIsListedAndLeftWhereItIs()
-    {
-        await using var host = await StartAsync();
-        var folder = host.LibraryFolder;
-        await File.WriteAllTextAsync(folder + "/Scene.2026.mp4", "a file of the reader", Ct);
-        var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now);
-        await host.DeliverTakenAsync(delivery);
-        var second = Directory.GetFiles(folder, "Scene.2026 (*").Single();
-        File.Delete(second);
-        await File.WriteAllTextAsync(second, "another file of the reader, of its own size", Ct);
-        await using (var db = host.NewContext())
-        {
-            db.RemoveRange(db.Set<VideoFile>());
-            await db.SaveChangesAsync(Ct);
-        }
-
-        await host.DeliverTakenAsync(delivery);
-
-        Assert.Equal([(Root, Root + InTheTree, ImportRefusalCause.NotPlacedInLibrary)], await host.RefusedAsync());
-        Assert.Empty(await host.FilesAsync());
-        Assert.True(File.Exists(folder + InTheTree));
-        Assert.Equal("a file of the reader", await File.ReadAllTextAsync(folder + "/Scene.2026.mp4", Ct));
-    }
-
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
 
     private static async Task<WhisparrSyncHost> StartAsync(string rootFolder = Root)
@@ -295,7 +268,6 @@ public sealed class ImportArrivalTests
         return host;
     }
 
-    // What happens to the library's own name for the download. The name in the tree stays.
     private static async Task ChangeAsync(WhisparrSyncHost host, Since since)
     {
         var folder = host.LibraryFolder;

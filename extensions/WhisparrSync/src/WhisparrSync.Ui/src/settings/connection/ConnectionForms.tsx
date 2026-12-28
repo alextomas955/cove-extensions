@@ -1,21 +1,17 @@
-/**
- * The two forms of the connection to Whisparr: the first run's, which tests and stores in one press,
- * and the stored connection's, with its test and the removal of its key.
- */
 import { useId } from "react";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
-import { OutcomeLine, type StatusOutcome } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { ConnectionFields, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   CONNECT_SAVE_FAILED,
   CONNECT_TEST,
   CONNECT_TESTING,
-  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   SETUP_CONNECT,
   SETUP_CONNECTING,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import { webAddressRefusal } from "../addressLogic";
 import { hasFailed } from "../changeFailureLogic";
 import { testUnavailability, testOutcome } from "./connectLogic";
@@ -46,13 +42,14 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields settings={settings} form={form} resultId={resultId} />
       </fieldset>
-      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />}
+      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl
           name={connecting ? SETUP_CONNECTING : SETUP_CONNECT}
           reason={reason}
-          busy={connecting}
-          showReason
+          // While the test runs, the spinner is in its result line.
+          busy={form.savePress.kind === "inFlight"}
+          showReason={!connecting}
           onClick={onConnect}
         />
         {/* A save follows only a test that connected, so its failure replaces that result. */}
@@ -86,7 +83,6 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
           name={testing ? CONNECT_TESTING : CONNECT_TEST}
           variant="ghost"
           reason={testReason}
-          busy={testing}
           onClick={form.test}
         />
         <TestResult form={form} id={resultId} />
@@ -96,7 +92,7 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
 }
 
 /**
- * What the last test answered. The region is always mounted, so an answer is announced.
+ * The region is always mounted, so an answer is announced.
  *
  * @param failure a failure after the test, such as a save, which replaces its answer
  */
@@ -105,13 +101,13 @@ function TestResult({
   id,
   failure = null,
 }: Readonly<{ form: UseSettingsDraft; id: string; failure?: string | null }>) {
-  const outcome: StatusOutcome | null =
+  const outcome: Outcome | null =
     failure === null
       ? testOutcome(form.testPress, form.draft.address)
-      : { kind: "error", sentence: failure };
+      : { mark: "problem", sentence: failure };
   return (
     <div id={id}>
-      <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} coveLinks />
+      <OutcomeLine outcome={outcome} />
     </div>
   );
 }

@@ -4,23 +4,14 @@ using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>One file the library holds, and its length in bytes.</summary>
-/// <remarks>Path is the forward-slash spelling the library stores.</remarks>
+/// <summary><c>Path</c> is spelled with forward slashes, as the library stores it.</summary>
 internal sealed record SampleFile(string Path, long Size);
 
-/// <summary>Supplies the one file a library root establishes its agreement from.</summary>
-/// <remarks>
-/// One row per root, whatever that root holds. Libraries reach millions of files, so the narrowing,
-/// the ordering and the limit belong to the database and nothing here may collect.
-/// <para>
-/// A root answers the same file while the files on disk stay as they are, so a run's probes are
-/// repeatable.
-/// </para>
-/// </remarks>
-// Binds the base DbContext: this extension compiles against the host's entity assembly but not
-// against the assembly its context lives in, and the host registers that context as the base type.
-// The narrowing is on the denormalized path column the host indexes, so the database answers the
-// prefix from that index.
+/// <summary>
+/// The one file a library root's path in Whisparr is worked out from. The database does the
+/// narrowing, the ordering and the limit, because a library reaches millions of files.
+/// </summary>
+// Narrowed on the path column, which Cove indexes.
 internal sealed class SampleFilePort(DbContext db)
 {
     // How many files are looked at for one that is still on disk. A deleted folder can hold the
@@ -28,13 +19,9 @@ internal sealed class SampleFilePort(DbContext db)
     internal const int FilesLookedAt = 100;
 
     /// <summary>
-    /// One file under <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, or null where the
-    /// root holds none.
+    /// Null where the root holds no video file. That root is not misconfigured: it has nothing to
+    /// offer Whisparr.
     /// </summary>
-    /// <remarks>
-    /// A root holding no video file is not a misconfigured root. It has nothing to establish an
-    /// agreement from and nothing to offer an instance either, so the absence is an answer.
-    /// </remarks>
     public async Task<SampleFile?> ReadSampleFileAsync(
         string coveRoot, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
@@ -47,9 +34,9 @@ internal sealed class SampleFilePort(DbContext db)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        // A file deleted, moved or replaced since the last scan is not where the library says at
-        // the size it says, so the instance cannot have it either. Where none is on disk the first
-        // is answered, because the instance may still reach files this machine cannot.
+        // A file that changed since the last scan is not where the library says, so Whisparr cannot
+        // have it either. Where none is on disk the first is answered, because Whisparr may reach
+        // files this machine cannot.
         return first.FirstOrDefault(file => FilePathPort.Probe(file.Path).Size == file.Size)
             ?? first.FirstOrDefault();
     }

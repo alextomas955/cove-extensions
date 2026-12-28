@@ -1,37 +1,29 @@
 using Cove.Core.Auth;
 using Cove.Core.Events;
 using Cove.Core.Interfaces;
-using Cove.Data;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Renamer.Tests.TestSupport;
 
-// Mounts the extension's own MapEndpoints in an in-process WebApplication/TestServer over a real
-// CoveContext, and hands back an HttpClient that speaks to it. A handler called directly receives
-// whatever arguments the test constructs, so a test written that way proves nothing about what the
-// host's model binding actually produces for a given request body. Anything asserting on the wire -
-// the bound request shape, the status code, the response bytes - belongs on this seam.
+// The extension's routes over real HTTP. Use it for anything about the wire, because a handler called
+// directly skips the binding of the request.
 public sealed class TransportHost : IAsyncDisposable
 {
-    // The route prefix the host mounts an extension's endpoints under.
     public const string BaseRoute = "/api/extensions/com.alextomas955.renamer";
 
     private readonly WebApplication _app;
-    private readonly SqliteConnection _conn;
     private readonly DbContext _db;
     private readonly RecordingJobService _jobs;
 
-    // A client bound to the in-process server; request paths start at BaseRoute.
+    // Request paths start at BaseRoute.
     public HttpClient Client { get; }
 
-    // Every route the extension mounted, as an HTTP method paired with the route pattern as written
-    // (so a parameterised route reads /job-status/{jobId}, not a request path).
+    // The pattern as written, such as /job-status/{jobId}.
     public IReadOnlyList<(string Method, string Pattern)> MountedRoutes { get; }
 
     public IReadOnlyList<RouteEndpoint> Endpoints { get; }
@@ -41,14 +33,12 @@ public sealed class TransportHost : IAsyncDisposable
     private TransportHost(
         WebApplication app,
         HttpClient client,
-        SqliteConnection conn,
         DbContext db,
         RecordingJobService jobs,
         IReadOnlyList<RouteEndpoint> endpoints)
     {
         _app = app;
         Client = client;
-        _conn = conn;
         _db = db;
         _jobs = jobs;
         Endpoints = endpoints;
@@ -60,27 +50,25 @@ public sealed class TransportHost : IAsyncDisposable
     public static async Task<TransportHost> BootAsync(
         ICurrentPrincipalAccessor principal, IExtensionStore? store = null)
     {
-        var conn = CoveContextFactory.CreateConnection();
-        await conn.OpenAsync();
-        var db = new CoveContext(new DbContextOptionsBuilder<CoveContext>().UseSqlite(conn).Options, principalAccessor: null);
-        await db.Database.EnsureCreatedAsync();
+        var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(principal);
-        builder.Services.AddSingleton<DbContext>(db);
+        builder.Services.AddSingleton(db);
         var jobs = new RecordingJobService();
         builder.Services.AddSingleton<IJobService>(jobs);
         builder.Services.AddSingleton<IAuthorizationService>(new RecordingAuthorizationService());
         builder.Services.AddSingleton<IEventBus>(new CapturingEventBus());
+        builder.Services.AddExtensionScopes();
         builder.Services.AddRouting();
 
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store ?? new FakeStore());
+        builder.Services.AddShipped(ext);
 
         var app = builder.Build();
-        // Initialized the way the host does: the undo endpoints resolve a scope of their own, so a
-        // handler reached without this throws before it can answer.
+        // The undo endpoints open a scope of their own, which exists only after this.
         await ext.InitializeAsync(app.Services);
         ext.MapEndpoints(app);
         await app.StartAsync();
@@ -90,7 +78,7 @@ public sealed class TransportHost : IAsyncDisposable
             .OfType<RouteEndpoint>()
             .ToArray();
 
-        return new TransportHost(app, app.GetTestClient(), conn, db, jobs, endpoints);
+        return new TransportHost(app, app.GetTestClient(), db, jobs, endpoints);
     }
 
     public async ValueTask DisposeAsync()
@@ -98,7 +86,5 @@ public sealed class TransportHost : IAsyncDisposable
         await _app.StopAsync();
         await _app.DisposeAsync();
         await _db.DisposeAsync();
-        await _conn.DisposeAsync();
     }
-
 }

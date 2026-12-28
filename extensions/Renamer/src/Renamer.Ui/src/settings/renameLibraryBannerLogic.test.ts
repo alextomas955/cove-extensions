@@ -27,16 +27,15 @@ test.each([
   ],
   ["a skip alone is still stated", summary(0, 4), "Rename finished. 0 files renamed, 4 skipped."],
   ["a run with nothing to do says so", summary(0), "Rename finished. Nothing needed renaming."],
-])("%s", (_name, given, text) => {
-  assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text });
-});
+])("%s", (_name, given, text) =>
+  assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text }),
+);
 
-test("a kind that ran out of space reads as a stop, and keeps what it renamed", () => {
+test("a kind that ran out of space reads as a stop, and keeps what it renamed", () =>
   assert.deepEqual(buildRenameLibraryResult(summary(12, 1, 0, ["video", "image"])), {
     kind: "error",
     text: "Rename stopped early: not enough free space for Videos, Images. 12 files renamed, 1 skipped. Files renamed before the stop stay renamed.",
-  });
-});
+  }));
 
 test("counts that could not be read never say nothing changed", () => {
   const banner = buildRenameLibraryResult(null);
@@ -45,12 +44,11 @@ test("counts that could not be read never say nothing changed", () => {
   assert.ok(!banner.text.includes("Nothing was changed"));
 });
 
-test("a rename refused before its job started says the library is untouched", () => {
+test("a rename refused before its job started says the library is untouched", () =>
   assert.equal(
     buildRenameLibraryError("403 forbidden", false),
     "Couldn't rename: 403 forbidden. Nothing was changed; you can try again.",
-  );
-});
+  ));
 
 test("a job that failed after starting never says nothing changed", () => {
   const failed = buildRenameLibraryError("the job was cancelled", true);

@@ -1,12 +1,10 @@
-// Deliveries for a scene Cove already holds: the same file again, a different file under each
-// upgrade behavior, and a file an earlier upgrade detached.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
+import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
@@ -36,7 +34,6 @@ test("a later delivery for a held scene keeps the user's item and title, and rem
     secret: await callbackSecret(api),
   });
 
-  /** Delivers `file` and answers the one video Cove then holds. */
   async function videoAfterDelivering(file, which) {
     await deliver(
       asWhisparr,

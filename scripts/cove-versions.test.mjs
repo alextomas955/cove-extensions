@@ -1,8 +1,4 @@
-// Everything here runs offline: the registry is never contacted, so a red is the logic and never a
-// slow registry.
-//
-// One case reads the real Directory.Build.props rather than a fixture, because a copy would agree
-// with itself forever while the build file drifted.
+// Nothing here contacts the registry.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +6,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 import {
-  collectRegistryTags,
   compareSemver,
   highestDeclaredFloor,
   main,
@@ -25,8 +20,6 @@ import { parseMsBuildProperties } from "./repo-files.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-// ---- image reference -----------------------------------------------------------------------------
-
 test("an image reference splits into its registry host and repository", () => {
   assert.deepEqual(splitImageReference("ghcr.io/yourcove/cove-app"), {
     registry: "ghcr.io",
@@ -40,11 +33,8 @@ test("a URL or a host-less reference is refused rather than defaulted to some ot
   assert.throws(() => splitImageReference(""), /empty/);
 });
 
-// ---- the seam with the real build file ------------------------------------------------------------
-
 test("the real Directory.Build.props declares the image repository", () => {
-  // Reads the repo's own build file, so renaming CoveTestImageRepository fails here instead of drifting
-  // until a CI leg cannot resolve a tag.
+  // The real file, because a copy would not show a renamed property.
   const propsPath = path.join(repoRoot, "Directory.Build.props");
   const props = parseMsBuildProperties(fs.readFileSync(propsPath, "utf8"));
 
@@ -55,8 +45,6 @@ test("the real Directory.Build.props declares the image repository", () => {
 
   assert.doesNotThrow(() => readCoveImageReference(propsPath));
 });
-
-// ---- tag parsing, ranking and leg resolution ------------------------------------------------------
 
 test("the strict-semver parser is the whole filter: every non-semver tag spelling parses to null", () => {
   for (const spelling of ["latest", "nightly", "sha-deadbeef", "1.1"]) {
@@ -120,8 +108,6 @@ test("the GA/pre-release split puts every tag carrying a pre-release component i
   );
 });
 
-// The legs decide which Cove hosts every later job runs against, so each role is named here rather
-// than compared against another call of the same resolver.
 const roles = (result) => result.legs.map((leg) => [leg.role, leg.tag, leg.advisory]);
 
 test("the three roles resolve to the floor, the newest GA and a pre-release newer than both", () => {
@@ -133,14 +119,12 @@ test("the three roles resolve to the floor, the newest GA and a pre-release newe
   assert.deepEqual(roles(result), [
     ["floor", "1.1.0", false],
     ["newest-ga", "1.2.0", false],
-    // Advisory: an upstream release-candidate regression must not gate a merge here.
     ["newest-prerelease", "1.3.0-rc.2", true],
   ]);
 });
 
 test("the newest GA is the newest at or above the floor, never a newer tag below it", () => {
-  // Published out of order, which is the state a patch on an older line leaves: 1.0.9 is the newest
-  // tag the registry lists and is below the floor, so it names no leg at all.
+  // A patch of an older line is the newest tag here, and below the floor.
   const result = resolveCoveLegs({ floor: "1.1.0", tags: ["1.1.0", "1.2.0", "1.0.9"] });
 
   assert.deepEqual(roles(result), [
@@ -150,9 +134,7 @@ test("the newest GA is the newest at or above the floor, never a newer tag below
 });
 
 test("a pre-release that sorts below the newest GA names no leg", () => {
-  // Upstream numbers a dev build after the release before it, so the newest pre-release published can
-  // sort below the newest GA - and testing it would be testing an older host than the GA leg already
-  // covers.
+  // Older than the newest release, so it would test nothing new.
   const result = resolveCoveLegs({ floor: "1.1.0", tags: ["1.1.0", "1.2.0", "1.2.0-dev.9"] });
 
   assert.deepEqual(roles(result), [
@@ -164,18 +146,14 @@ test("a pre-release that sorts below the newest GA names no leg", () => {
 test("roles resolving to one tag merge into one leg, so a leg count is a distinct-image count", () => {
   const result = resolveCoveLegs({ floor: "1.2.0", tags: ["1.1.0", "1.2.0"] });
 
-  // The floor is also the newest GA. Two legs on one image would read as coverage of two hosts.
+  // Two legs on one image would look like coverage of two versions.
   assert.deepEqual(roles(result), [["floor+newest-ga", "1.2.0", false]]);
   assert.equal(result.examined.roles, 2);
 });
 
 test("a pre-release floor no GA reaches omits the GA role, and the merged leg still gates a merge", () => {
-  // 1.9.0 is a GA, and it is below the floor. A leg below the floor boots a host that declines to
-  // load the extension, so every route 404s with nothing naming a version - the role is dropped
-  // rather than pointed at the nearest tag.
-  //
-  // The floor is also the newest pre-release, so the advisory role lands on the blocking floor's own
-  // tag. Advisory is the AND of the merged roles, so the leg stays blocking.
+  // 1.9.0 is below the floor, so that role is dropped. The floor is also the newest pre-release, and the leg
+  // still blocks.
   const result = resolveCoveLegs({ floor: "2.0.0-rc.1", tags: ["1.9.0", "2.0.0-rc.1"] });
 
   assert.deepEqual(roles(result), [["floor+newest-prerelease", "2.0.0-rc.1", false]]);
@@ -191,8 +169,7 @@ test("the examined tally counts what was read, so a report cannot describe a lis
 });
 
 test("a floor tag absent from the registry's tag list is refused, never defaulted to something near it", () => {
-  // A floor leg pointing at a tag that is not there would otherwise fail later, as an image pull or
-  // a checkout, long after the value that caused it was chosen.
+  // Otherwise this fails much later, when the image is pulled.
   assert.throws(
     () => resolveCoveLegs({ floor: "1.2.0", tags: ["1.1.0", "1.2.0-rc.1", "1.2.0-rc.2"] }),
     (error) => {
@@ -208,8 +185,7 @@ test("a floor that is not strict semver is refused before it can reach a registr
 });
 
 test("a tag list from which nothing parses as strict semver is refused, naming how many were read", () => {
-  // Not an empty leg set: a registry that only ever answered with noise has told us nothing, and a
-  // resolver that returned no legs from it would read as "this extension needs no version leg".
+  // No legs would read as "nothing to test".
   assert.throws(
     () =>
       resolveCoveLegs({
@@ -231,30 +207,7 @@ test("an empty tag list is refused, naming the registry and repository that was 
   });
 });
 
-test("a tag list that never stops advertising rel=next is refused at the page cap rather than looping", async () => {
-  let served = 0;
-  await assert.rejects(
-    () =>
-      collectRegistryTags(
-        async () => {
-          served += 1;
-          return { tags: ["1.0.0"], link: '</v2/x/tags/list?last=1.0.0>; rel="next"' };
-        },
-        "/v2/x/tags/list",
-        4,
-      ),
-    (error) => {
-      assert.match(error.message, /after 4 page\(s\)/);
-      assert.match(error.message, /cap of 4/);
-      return true;
-    },
-  );
-  assert.equal(served, 4, "the cap stops the loop rather than the loop stopping itself");
-});
-
-// `examined` carries only the counters a row has something to say about. A role with no subject at or
-// above the floor is absent rather than counted, so the role count is what separates an omitted role
-// from a merged one.
+// A role with nothing at or above the floor is absent, not counted.
 for (const { name, floor, tags, legs, examined } of [
   {
     name: "the floor leg is the exact floor tag, and a newest GA equal to it collapses the two roles onto one image",
@@ -302,109 +255,47 @@ for (const { name, floor, tags, legs, examined } of [
   });
 }
 
-const AMD64 = `sha256:${"a".repeat(64)}`;
-const CONFIG = `sha256:${"c".repeat(64)}`;
-
-test("an image's source commit is read from its revision label, through an index to the linux/amd64 image", async () => {
+test("an image's source commit is read from its revision label, for the linux/amd64 image", () => {
   const revision = "f74f4dd2aa42389d0dc689122b2fd842aef62b15";
-  const bodies = {
-    "/v2/o/app/manifests/1.5.1-dev.3": {
-      manifests: [
-        { digest: `sha256:${"b".repeat(64)}`, platform: { os: "linux", architecture: "arm64" } },
-        { digest: AMD64, platform: { os: "linux", architecture: "amd64" } },
-      ],
-    },
-    [`/v2/o/app/manifests/${encodeURIComponent(AMD64)}`]: { config: { digest: CONFIG } },
-    [`/v2/o/app/blobs/${encodeURIComponent(CONFIG)}`]: {
-      config: { Labels: { "org.opencontainers.image.revision": revision } },
-    },
-  };
-
-  const read = [];
-  const found = await readImageRevision(
-    async (pathAndQuery) => {
-      read.push(pathAndQuery);
-      return bodies[pathAndQuery];
-    },
-    "o/app",
-    "1.5.1-dev.3",
-  );
+  let args;
+  const found = readImageRevision("ghcr.io/o/app", "1.5.1-dev.3", (passed) => {
+    args = passed;
+    return `${revision}\n`;
+  });
 
   assert.equal(found, revision);
-  assert.deepEqual(read, Object.keys(bodies));
+  assert.equal(args.at(-1), "docker://ghcr.io/o/app:1.5.1-dev.3");
+  assert.equal(args[args.indexOf("--override-os") + 1], "linux");
+  assert.equal(args[args.indexOf("--override-arch") + 1], "amd64");
 });
 
-test("a malformed digest, a missing or partial revision label, or an index with no linux/amd64 image is refused", async () => {
-  const single = (configDigest, labels) =>
-    readImageRevision(
-      async (pathAndQuery) =>
-        pathAndQuery.includes("/blobs/")
-          ? { config: { Labels: labels } }
-          : { config: { digest: configDigest } },
-      "o/app",
-      "1.5.1-dev.3",
+test("a missing revision label, or one that is not a full commit hash, is refused", () => {
+  // skopeo prints an empty line, and exits 0, for an image without the label.
+  for (const printed of ["\n", "main\n", "f74f4dd\n"]) {
+    assert.throws(
+      () => readImageRevision("ghcr.io/o/app", "1.5.1-dev.3", () => printed),
+      /no org\.opencontainers\.image\.revision label holding a full commit hash/,
     );
-  const label = (value) => ({ "org.opencontainers.image.revision": value });
-
-  await assert.rejects(() => single("sha256:../../x", label("f".repeat(40))), TypeError);
-  await assert.rejects(() => single(CONFIG, {}), /no org\.opencontainers\.image\.revision label/);
-  await assert.rejects(() => single(CONFIG, label("main")), /full commit hash/);
-  await assert.rejects(
-    () =>
-      readImageRevision(
-        async () => ({
-          manifests: [{ digest: AMD64, platform: { os: "linux", architecture: "arm64" } }],
-        }),
-        "o/app",
-        "1.5.1-dev.3",
-      ),
-    /no linux\/amd64 image/,
-  );
+  }
 });
 
-test("the tag reader follows Link: rel=next across pages and reports how many it read", async () => {
-  const pages = {
-    "/v2/x/tags/list": {
-      tags: ["1.0.0", "1.1.0"],
-      link: '</v2/x/tags/list?last=1.1.0&n=2>; rel="next"',
-    },
-    "/v2/x/tags/list?last=1.1.0&n=2": { tags: ["1.2.0"], link: "" },
-  };
-
-  const read = [];
-  const result = await collectRegistryTags(async (pathAndQuery) => {
-    read.push(pathAndQuery);
-    return pages[pathAndQuery];
-  }, "/v2/x/tags/list");
-
-  assert.deepEqual(result.tags, ["1.0.0", "1.1.0", "1.2.0"]);
-  assert.equal(result.pages, 2);
-  assert.deepEqual(read, Object.keys(pages));
+test("an unrecognised argument is refused with the usage line rather than ignored", () => {
+  assert.throws(() => main(["--not-an-argument"]), /Unrecognised argument/);
 });
 
-// ---- the command line ----------------------------------------------------------------------------
-
-test("an unrecognised argument is refused with the usage line rather than ignored", async () => {
-  await assert.rejects(() => main(["--not-an-argument"]), /Unrecognised argument/);
-});
-
-// The floors the committed files declare, read straight off catalog.json and each extension.json
-// rather than through the module under test: a floor the module computed would agree with the stdout
-// the module printed however wrong both were.
+// Read from the files and not through the module, which would agree with itself.
 function committedFloors() {
   const catalogPath = path.join(repoRoot, "extensions", "catalog.json");
   const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
-  return catalog.extensions.map((entry) => ({
-    entry,
-    manifestPath: entry.manifestPath,
-    floor: JSON.parse(fs.readFileSync(path.join(repoRoot, entry.manifestPath), "utf8"))
-      .minCoveVersion,
-  }));
+  return catalog.extensions.map((entry) => {
+    const manifestPath = `${entry.path}/src/${entry.name}/extension.json`;
+    const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, manifestPath), "utf8"));
+    return { entry, manifestPath, floor: manifest.minCoveVersion };
+  });
 }
 
 test("the offline modes print exactly what the workflows read off stdout", () => {
-  // the checkout-cove action appends --cove-ref's stdout to $GITHUB_OUTPUT, and ci.yml parses
-  // --floors-only's stdout as JSON, so anything else on stdout would corrupt the step's output.
+  // The workflows read stdout, so nothing else may be in it.
   const script = path.join(import.meta.dirname, "cove-versions.mjs");
   const run = (flag) => spawnSync(process.execPath, [script, flag], { encoding: "utf8" });
   const declared = committedFloors();
@@ -455,8 +346,7 @@ test("highestDeclaredFloor throws on an empty list rather than resolving a ref n
 });
 
 test("highestDeclaredFloor throws on a lone unparseable floor, which a reduce alone would return unchecked", () => {
-  // A one-entry list never invokes a reduce callback, so validating inside one would pass this
-  // through and the caller would check out `vnot-a-version`.
+  // A reduce never calls back for a list of one.
   assert.throws(
     () => highestDeclaredFloor([{ entry: { name: "solo" }, floor: "not-a-version" }]),
     /solo declares a floor that is not a semver/,

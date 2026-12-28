@@ -1,9 +1,3 @@
-/**
- * Pure rules for the rename settings Cove turned off in Whisparr: which notice it owes the person
- * about them, and what came of the decision taken there.
- *
- * Relative imports only, so this module runs with no environment.
- */
 import type {
   RenamingAction,
   RenamingActionRequest,
@@ -11,7 +5,7 @@ import type {
   WhisparrRenamingView,
 } from "../../wire";
 import type { Press } from "../../common/lib/pressLogic";
-import type { StatusOutcome } from "../../common/ui/OutcomeLine";
+import type { Outcome } from "../../common/ui/OutcomeLine";
 import { CHANGE_NOT_TAKEN, hasFailed, requestFailure } from "../changeFailureLogic";
 import {
   RENAMER_IS_ON_AGAIN,
@@ -19,13 +13,13 @@ import {
   RENAMING_DISMISSED,
   RENAMING_IS_ON_AGAIN,
   RENAMING_STAYS_OFF,
-} from "../settingsCopy";
+} from "./renamingCopy";
 
 export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
 
 /**
- * `renamerNames` while Renamer is active and the person has not dismissed the notice, `offer` once
- * Renamer is off and the settings can be turned back on, or null where nothing is owed.
+ * `renamerNames` while Renamer is active, `offer` once it is off and the settings can be turned
+ * back on, or null where there is nothing to tell the user.
  */
 export function renamingNotice(
   renaming: WhisparrRenamingView | null,
@@ -40,35 +34,30 @@ export function renamingNotice(
   return naming ? "offer" : null;
 }
 
-const DONE: Record<RenamingAction, StatusOutcome> = {
-  acknowledge: { kind: "muted", sentence: RENAMING_DISMISSED },
-  leaveOff: { kind: "muted", sentence: RENAMING_STAYS_OFF },
-  turnBackOn: { kind: "success", sentence: RENAMING_IS_ON_AGAIN },
+const DONE: Record<RenamingAction, Outcome> = {
+  acknowledge: { mark: "info", sentence: RENAMING_DISMISSED },
+  leaveOff: { mark: "info", sentence: RENAMING_STAYS_OFF },
+  turnBackOn: { mark: "done", sentence: RENAMING_IS_ON_AGAIN },
 };
 
-/**
- * What the last decision came to, or null before it ends.
- *
- * @param notice the notice on screen
- */
 export function renamingOutcome(
   press: RenamingPress,
   notice: ReturnType<typeof renamingNotice>,
-): StatusOutcome | null {
-  if (hasFailed(press)) return { kind: "error", sentence: requestFailure(press) };
+): Outcome | null {
+  if (hasFailed(press)) return { mark: "problem", sentence: requestFailure(press) };
   if (press.kind !== "answered") return null;
   const { action } = press.sent.body;
   const { outcome } = press.answer;
   switch (outcome) {
     case "renamerActive":
-      return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
+      return { mark: "problem", sentence: RENAMER_IS_ON_AGAIN };
     case "nothingTurnedOff":
-      return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
+      return { mark: "problem", sentence: RENAMING_ALREADY_DECIDED };
     case "notAnswered":
     case "refused":
-      return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome] };
+      return { mark: "problem", sentence: CHANGE_NOT_TAKEN[outcome] };
     case "done":
-      // Under a later offer it would seem to speak of that one.
+      // Under a later offer it would seem to be about that one.
       return action === "acknowledge" && notice !== null ? null : DONE[action];
   }
 }

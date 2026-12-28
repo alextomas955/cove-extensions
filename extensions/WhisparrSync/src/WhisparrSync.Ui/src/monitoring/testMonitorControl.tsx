@@ -1,18 +1,17 @@
-/** The Whisparr control of a studio or performer page over a host that answers its routes. */
+/** The Whisparr control of a studio or performer page over scripted answers. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 
-import { hostCalls, onRoute, resetHost, type RouteAnswer } from "../common/lib/testHost";
-import { monitoringView } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
+import { monitoringView, refusal } from "../common/lib/testAnswers";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
 
-// Each answer is a function called at request time, not a promise created ahead of one. A promise
-// that settles before anything reads it is reported as unhandled.
+// Called at request time. A promise that settles before anything reads it is reported as unhandled.
 type Answer<Given> = () => Given | Promise<Given>;
 interface EntityAnswers {
   read: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
@@ -20,7 +19,6 @@ interface EntityAnswers {
   job: Answer<RouteAnswer<"POST", "entity/studio/1/add-my-scenes">>;
 }
 
-/** What the routes of every mounted entity answer. A test sets the ones it is about. */
 export const answers: EntityAnswers = {
   read: () => monitoringView(),
   change: () => monitoringView(),
@@ -35,30 +33,28 @@ const ENTITIES_MOUNTED = [
   "performer/42",
 ] as const;
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
-const JOBS = ["link-files", "add-my-scenes"] as const;
 
 export const STARTED: AddMyScenesEnqueued = {
   jobId: "job-1",
-  refusal: "none",
-  goneQualityProfile: null,
-  libraryPath: null,
+  refusal: refusal("none"),
 };
 export const DECLINED: AddMyScenesEnqueued = {
   jobId: null,
-  refusal: "instanceRefused",
-  goneQualityProfile: null,
-  libraryPath: null,
+  refusal: refusal("instanceRefused"),
 };
 
 export function answerEntityRoutes(): void {
-  resetHost();
   answers.read = () => monitoringView();
   answers.change = () => monitoringView({ monitored: true, scope: "allScenes" });
   answers.job = () => STARTED;
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => answers.read());
     for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => answers.change());
-    for (const verb of JOBS) onRoute("POST", `entity/${entity}/${verb}`, () => answers.job());
+    onRoute("POST", `entity/${entity}/add-my-scenes`, () => answers.job());
+    onRoute("POST", `entity/${entity}/link-files`, async () => {
+      const started = await answers.job();
+      return "refusal" in started ? { ...started, refusal: started.refusal.kind } : started;
+    });
   }
 }
 
@@ -85,13 +81,10 @@ export function glyphs(): number {
 }
 
 export async function answered(): Promise<void> {
-  await waitFor(() => {
-    expect(control().getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() => expect(control().getAttribute("aria-disabled")).toBeNull());
 }
 
-// What each live region states. The regions stay mounted while they have nothing to say. A box reads
-// as its heading and its body, joined as the two sentences they are.
+// The regions stay mounted while they have nothing to say.
 export function notices(): string[] {
   return screen
     .queryAllByRole("status")
@@ -105,7 +98,6 @@ export function notices(): string[] {
     .filter((text) => text !== "");
 }
 
-// The panel of a problem that can be asked again, which holds no menu.
 export function askAgainPanel(): HTMLElement {
   return screen.getByRole("group", { name: "Whisparr: Unknown" });
 }
@@ -149,7 +141,7 @@ export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): 
 export const NEEDS_CONFIGURE =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
 
-// Cove mounts its studio and performer pages under a key with the id.
+// Cove mounts these pages under a key with the id.
 export const PAGES = [
   ["studio", (id: number) => <WhisparrStudioActions key={id} studio={{ id }} />],
   ["performer", (id: number) => <WhisparrPerformerActions key={id} performer={{ id }} />],

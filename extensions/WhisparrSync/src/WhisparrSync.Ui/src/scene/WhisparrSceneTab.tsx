@@ -1,18 +1,17 @@
 /**
- * The scene tab, mounted on the video detail page.
- *
- * No outer padding and no max-width wrapper: the host already pads the tab panel. Every visual is
- * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
- * onto every host page.
+ * The scene tab of the video page. No outer padding and no width limit, because Cove pads the tab
+ * panel already.
  */
 import { useEffect, useRef, type RefObject } from "react";
 
 import type { SceneDetailView } from "../wire";
+import { describeRefusal } from "../common/lib/refusalLogic";
 import { keyRefusedSentence } from "../common/lib/setupLogic";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
@@ -28,7 +27,6 @@ import {
 } from "../common/ui/copy";
 import { sceneMark, type SceneMark } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
-import { sceneReadRefusal } from "./sceneRefusalLogic";
 import { SceneProblem } from "./SceneProblem";
 import { ReadScene } from "./ReadScene";
 
@@ -45,7 +43,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         if (document.activeElement !== event.target) focused.current = null;
       }}
     >
-      {/* Cove keeps this tab when the reader goes to another video, and a press is about one. */}
+      {/* Cove keeps this tab when the user goes to another video, and a press is about one. */}
       <Scene key={entityId} coveId={entityId} focused={focused} />
     </div>
   );
@@ -60,12 +58,12 @@ function Scene({
   focused: RefObject<Element | null>;
 }>) {
   const scene = useSceneDetail(coveId);
-  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  const { canChange, canOpenSettings } = useAccess();
   const heading = useRef<HTMLFieldSetElement>(null);
 
-  // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
-  // the heading, which names the new state. Another video's button is never the focused one, even
-  // where it has the same name: Cove's queue moves on by itself, and a key press would act on it.
+  // The browser drops focus to the top of the page when the focused button goes away. Another
+  // video's button is never the focused one, even where it has the same name: Cove's queue moves on
+  // by itself, and a key press would act on it.
   useEffect(() => {
     if (focused.current?.isConnected !== false || document.activeElement !== document.body) return;
     heading.current?.focus();
@@ -76,7 +74,7 @@ function Scene({
   const mark = sceneMark(view, region.status === "reading");
 
   return (
-    <>
+    <CoveLinksContext value={canOpenSettings}>
       <fieldset
         ref={heading}
         aria-label={
@@ -94,24 +92,17 @@ function Scene({
         state={region}
         content={
           view === null ? null : (
-            <SceneSurface
-              scene={scene}
-              view={view}
-              stale={region.outage}
-              coveLinks={coveLinks}
-              canChange={canChange}
-            />
+            <SceneSurface scene={scene} view={view} stale={region.outage} canChange={canChange} />
           )
         }
         failed={
           <SceneProblem
             reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
-            coveLinks={coveLinks}
             onTryAgain={scene.readRefused ? null : scene.readAgain}
           />
         }
       />
-    </>
+    </CoveLinksContext>
   );
 }
 
@@ -127,22 +118,19 @@ function SceneSurface({
   scene,
   view,
   stale,
-  coveLinks,
   canChange,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
-  /** False for an account that cannot change Whisparr. */
   canChange: boolean;
 }>) {
   const setup = useSetup().state;
   const keyRefused = view.refusal === "didNotReachWhisparr" ? keyRefusedSentence(setup) : null;
-  const refusal = keyRefused ?? sceneReadRefusal(view.refusal, view.source);
-  // Reading again needs the same permission the refused read needed.
+  const refusal =
+    keyRefused ??
+    describeRefusal({ kind: view.refusal }, { kind: "scene", source: view.source }, "read");
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
     : READ_IS_STALE;
@@ -154,7 +142,6 @@ function SceneSurface({
       {stale && (
         <SceneProblem
           reason={staleReason}
-          coveLinks={coveLinks}
           onTryAgain={scene.readRefused ? null : scene.readAgain}
         />
       )}
@@ -162,7 +149,6 @@ function SceneSurface({
         <ReadScene
           scene={scene}
           view={view}
-          coveLinks={coveLinks}
           canChange={canChange}
           setup={setup}
           tryAgain={tryAgain}
@@ -170,7 +156,6 @@ function SceneSurface({
       ) : (
         <SceneProblem
           reason={refusal}
-          coveLinks={coveLinks}
           // Every other refusal answers the same way when asked again.
           onTryAgain={
             view.refusal === "didNotReachWhisparr" && keyRefused === null ? tryAgain : null

@@ -1,5 +1,5 @@
 /**
- * The parts of Cove's shared module that the Missing tab draws. A test hands this module to
+ * The parts of Cove's shared module that the Missing tab draws, for
  * `vi.mock("@cove/runtime/components")`.
  */
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -14,10 +14,9 @@ export const navigateToUrl = () => true;
 
 export const EntityCardGrid = ({ children }: { children: ReactNode }) => children;
 
-// Cove's list page as far as this tab depends on it: the count or what stands in for it, the search,
-// the sort, one Remove button per filter in force, the operations, the selection bar, the page
-// numbers, and nothing in place of the list while it loads and after it failed. A list that got
-// shorter is moved to its last page. No page is turned while the count is pending.
+// Cove's list page as far as this tab depends on it. It draws nothing in place of the list while it
+// loads and after it failed. A list that got shorter is moved to its last page, and no page is
+// turned while the count is pending.
 export const ListPage: typeof Host.ListPage = ({
   title,
   filter,
@@ -58,16 +57,14 @@ export const ListPage: typeof Host.ListPage = ({
       <input
         aria-label="Search list"
         defaultValue={filter.q}
-        onBlur={(event) => {
-          onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 });
-        }}
+        onBlur={(event) =>
+          onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 })
+        }
       />
       <select
         aria-label="Primary sort"
         value={filter.sort}
-        onChange={(event) => {
-          onFilterChange({ ...filter, sort: event.target.value, page: 1 });
-        }}
+        onChange={(event) => onFilterChange({ ...filter, sort: event.target.value, page: 1 })}
       >
         {sortOptions.map(({ value, label }) => (
           <option key={value} value={value}>
@@ -125,19 +122,13 @@ export const ListPage: typeof Host.ListPage = ({
   );
 };
 
-// A tick and a clear. Cove's own range selection is not modelled.
+// Cove's own range selection is not modelled.
 export function useMultiSelect() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   return {
     selectedIds,
-    toggle: (id: string) => {
-      setSelectedIds(new Set([...selectedIds, id]));
-    },
-    selectIds: useCallback((ids: Iterable<string>) => {
-      setSelectedIds(new Set(ids));
-    }, []),
-    selectNone: useCallback(() => {
-      setSelectedIds(new Set());
-    }, []),
+    toggle: (id: string) => setSelectedIds(new Set([...selectedIds, id])),
+    selectIds: useCallback((ids: Iterable<string>) => setSelectedIds(new Set(ids)), []),
+    selectNone: useCallback(() => setSelectedIds(new Set()), []),
   };
 }

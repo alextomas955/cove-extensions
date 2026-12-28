@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { missingCard, missingPage } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, missingPage, refusal } from "../common/lib/testAnswers";
 import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from "../wire";
 import type { CardPress } from "./missingCardLogic";
 import { afterEvent, NO_PRESSES, type MissingEvent } from "./missingPressLogic";
@@ -26,14 +26,7 @@ function answered(
   return {
     kind: "answered",
     sent,
-    answer: {
-      state: "monitored",
-      refusal: "none",
-      searchIsWithWhisparr: true,
-      goneQualityProfile: null,
-      libraryPath: null,
-      ...over,
-    },
+    answer: missingActionResult({ searchIsWithWhisparr: true, ...over }),
   };
 }
 
@@ -42,12 +35,11 @@ const after = (...events: MissingEvent[]) => events.reduce(afterEvent, NO_PRESSE
 const MONITOR_SENT = cardPress({ kind: "inFlight", sent: "monitor" });
 const SEARCH_SENT = cardPress({ kind: "inFlight", sent: "search" });
 
-test("a card's press that waits is as it was after a page lands", () => {
+test("a card's press that waits is as it was after a page lands", () =>
   expect(after(MONITOR_SENT, landed()).cards.get(SCENE)).toEqual({
     press: { kind: "inFlight", sent: "monitor" },
     readSince: false,
-  });
-});
+  }));
 
 test("a page that lands after a press was answered is known to be read since", () => {
   const press = answered("monitor");
@@ -61,26 +53,29 @@ test("a page that lands after a press was answered is known to be read since", (
   });
 });
 
-const REFUSED = cardPress(answered("monitor", { refusal: "instanceRefused" }));
+const REFUSED = cardPress(answered("monitor", { refusal: refusal("instanceRefused") }));
 
 test.each<[string, MissingEvent[]]>([
   ["the reader is back on its page", [landed("scene-b"), landed(), REFUSED]],
   ["the reader is on another page", [landed("scene-b"), REFUSED, landed()]],
-])("a press answered while %s is still told on its card", (_, events) => {
+])("a press answered while %s is still told on its card", (_, events) =>
   expect(after(MONITOR_SENT, ...events).cards.get(SCENE)?.press).toEqual(
-    answered("monitor", { refusal: "instanceRefused" }),
-  );
-});
+    answered("monitor", { refusal: refusal("instanceRefused") }),
+  ),
+);
 
-test("an answered press is forgotten once its card leaves the page", () => {
-  expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0);
-});
+test("an answered press is forgotten once its card leaves the page", () =>
+  expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0));
 
 const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null };
 
 test.each<[string, CardPress["press"], boolean]>([
   ["a search Whisparr took is dropped", answered("search"), false],
-  ["a refused search stays", answered("search", { refusal: "whisparrHasNoEntryForScene" }), true],
+  [
+    "a refused search stays",
+    answered("search", { refusal: refusal("whisparrHasNoEntryForScene") }),
+    true,
+  ],
   ["any other verb stays", answered("monitor"), true],
 ])("once the card has a download, %s", (_, press, kept) => {
   const state = after(SEARCH_SENT, cardPress(press), landed(SCENE, IMPORT_BLOCKED));
@@ -95,8 +90,8 @@ test.each<[string, RunPress, boolean]>([
     true,
   ],
   ["a press on its way stays", { kind: "inFlight", sent: RUN }, true],
-])("once a page lands, %s", (_, press, kept) => {
+])("once a page lands, %s", (_, press, kept) =>
   expect(after({ type: "runPress", press }, landed()).run).toEqual(
     kept ? press : { kind: "atRest" },
-  );
-});
+  ),
+);

@@ -3,8 +3,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests;
 
-// A slot nothing registers makes the host render no wrapper element, so an omission here removes
-// the surface from the page.
+// Cove renders nothing for a slot nothing registers, so an omission removes the surface from the
+// page with no error.
 public sealed class ManifestSurfaceTests
 {
     private static readonly string[] Slots =
@@ -26,7 +26,6 @@ public sealed class ManifestSurfaceTests
         "performers-list-row",
     ];
 
-    // The whole tuple, so a count route or a glyph added to the registration is reported here.
     private static readonly string[] Tabs =
     [
         "performer|whisparr-missing|Missing|WhisparrPerformerMissingTab|150|"
@@ -38,10 +37,9 @@ public sealed class ManifestSurfaceTests
         "video|whisparr-scene|Whisparr|WhisparrSceneTab|150|no count route|no glyph",
     ];
 
-    // The entity type is the spelling the host's selection bar passes: singular for a video
-    // selection, plural for a studio or performer one. The wrong number makes the button not
-    // appear, with no error anywhere. The job of each says in Cove's job list how it ended, so an alert
-    // would say it twice.
+    // The entity type is the spelling Cove's selection bar passes: singular for a video selection,
+    // plural for a studio or performer one. The wrong number makes the button not appear, with no
+    // error. The job of each says in Cove's job list how it ended, so an alert would say it twice.
     private static readonly string[] Actions =
     [
         "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
@@ -49,15 +47,13 @@ public sealed class ManifestSurfaceTests
         "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100|extensions.configure|no alert",
     ];
 
-    // The host hides a widget from a person missing its permission, and draws one whose presentation
-    // it does not declare as unavailable.
+    // Cove hides a widget from a user without its permission, and draws one whose presentation it
+    // does not declare as unavailable.
     private static readonly string[] Widgets =
     [
         "whisparr-status|Whisparr Sync|WhisparrDashboardWidget|Flow|Flow|videos.read|one per dashboard",
     ];
 
-    // Equality rather than containment, so a second registration is reported as well as an absent
-    // one.
     [Fact]
     public void EveryLibrarySurfaceIsRegistered()
     {
@@ -69,8 +65,7 @@ public sealed class ManifestSurfaceTests
         Assert.Equal(Widgets, WidgetsOf(manifest));
     }
 
-    // The page type leads, because it tells apart a tab registered on one page type from another.
-    // The count route and the glyph are carried so their absence is asserted rather than assumed.
+    // The page type leads, because the same tab can be registered on several page types.
     private static IEnumerable<string> TabsOf(global::Cove.Plugins.UIManifest manifest)
         => manifest.Tabs.Select(tab => string.Join(
             '|',

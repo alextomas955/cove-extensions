@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
 
-import { resetHost } from "../../common/lib/testHost";
-import { FOLDER_SAVE_STORED } from "../settingsCopy";
+import { FOLDER_SAVE_STORED } from "./libraryPathsCopy";
 import {
   press,
   typeInto,
@@ -17,12 +16,6 @@ import {
   puts,
 } from "./testFolderList";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-
-afterEach(cleanup);
-
 test("Remove this path under the open field takes the set path off and closes the field", async () => {
   answerReads(
     viewOf(settledLineFor("/media", "/data/media")),
@@ -35,9 +28,7 @@ test("Remove this path under the open field takes the set path off and closes th
   await press(page.user, page.removeFor("/media"));
 
   const answer = await screen.findByText("Path removed.");
-  await waitFor(() => {
-    expect(page.inputFor("/media")).toBeNull();
-  });
+  await waitFor(() => expect(page.inputFor("/media")).toBeNull());
   expect(screen.getByText("/found/media")).toBeDefined();
   expect(puts()[0].body).toEqual({ coveRoot: "/media", instancePath: "" });
   // The pressed control went away with the field.
@@ -69,16 +60,17 @@ test.each([
   const change = page.changeFor("/media");
   if (change !== null) await press(page.user, change);
   await press(page.user, page.removeFor("/media"));
-  await waitFor(() => {
-    expect(page.removeFor("/media")).toBeNull();
-  });
+  await waitFor(() => expect(page.removeFor("/media")).toBeNull());
 
   // The page body contains every answer, so it is ruled out first.
   expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.contains(screen.getByText("Path removed."))).toBe(true);
 });
 
-test("a save that did not resolve leaves the prompt standing and says what was tried, as an error", async () => {
+const markColor = (answer: HTMLElement) =>
+  answer.closest("[role='status']")?.querySelector("svg")?.style.color;
+
+test("a save that did not resolve leaves the prompt standing and says what was tried, as a problem", async () => {
   answerReads(viewOf(lineFor("/media")));
   answerSaves({
     "/media": { outcome: "refused", refusal: "nothingResolved" },
@@ -91,7 +83,7 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   const answer = await screen.findByText(
     "Whisparr does not have this folder's files at /wrong. Check the path and save again.",
   );
-  expect(answer.style.color).toBe("var(--color-red-400)");
+  expect(markColor(answer)).toBe("var(--color-amber-400)");
   expect(page.prompts().length).toBe(1);
 });
 
@@ -123,10 +115,8 @@ test("a stored path reads as a success, and Change then opens the field holding 
   await press(page.user, page.saveFor("/media"));
 
   const answer = await screen.findByText(FOLDER_SAVE_STORED);
-  expect(answer.style.color).toBe("var(--color-green-400)");
-  await waitFor(() => {
-    expect(page.changeFor("/media")).not.toBeNull();
-  });
+  expect(markColor(answer)).toBe("var(--color-green-400)");
+  await waitFor(() => expect(page.changeFor("/media")).not.toBeNull());
   expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 
   await press(page.user, page.changeFor("/media"));
@@ -141,9 +131,7 @@ test("the answer to a saved path goes once another path is typed", async () => {
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
   await press(page.user, page.saveFor("/media"));
-  await waitFor(() => {
-    expect(page.changeFor("/media")).not.toBeNull();
-  });
+  await waitFor(() => expect(page.changeFor("/media")).not.toBeNull());
   await press(page.user, page.changeFor("/media"));
   expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 

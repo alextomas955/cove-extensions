@@ -27,7 +27,6 @@ public sealed class RoutingPlannerTests
             Date: new DateOnly(2024, 3, 2), Organized: true,
             Performers: [new RenamerPerformer(1, "Bob", null)], TagRefs: [(7, "anime")], Files: files);
 
-    // Library paths are the roots a destination may name.
     private static FakeRenamerDataPort Port(params string[] libraryPaths)
     {
         var port = new FakeRenamerDataPort();
@@ -35,8 +34,7 @@ public sealed class RoutingPlannerTests
         return port;
     }
 
-    // A move-producing render: a non-empty folder template makes isMove true, so the destination root is
-    // the confinement anchor and the absolute target lands on the destination volume.
+    // A folder template makes this a move, so the destination root is used.
     private static RenamerOptions MoveOptions() =>
         new() { FilenameTemplate = "$title", FolderTemplate = "Sorted" };
 
@@ -63,8 +61,7 @@ public sealed class RoutingPlannerTests
     {
         if (spelling == Spelling.BackslashSeparators)
         {
-            // A backslash names a directory boundary only on Windows. Elsewhere it is an ordinary
-            // character in a folder name, and folding it would be wrong rather than lenient.
+            // Outside Windows a backslash is an ordinary character in a folder name.
             Assert.SkipUnless(OperatingSystem.IsWindows(), "asserts Windows path separator semantics");
         }
 
@@ -84,15 +81,8 @@ public sealed class RoutingPlannerTests
 
         var item = Assert.Single(plan.Items);
 
-        // A spelling the membership comparison did not fold would surface as SkipRootMissing - the
-        // rule silently ceasing to route - not as a different path.
         Assert.Equal(RenamerStatus.Move, item.Status);
-
-        // Compared with any trailing separator trimmed, because one is carried through into the
-        // reported root rather than normalised away: a rule stored as "<root>/" reports "<root>/"
-        // here while a rule stored as "<root>" reports "<root>". Both route to the same place, so
-        // this is a cosmetic inconsistency in a projection field and not a routing defect.
-        Assert.Equal(Fwd(StudioRoot), item.ResolvedDestinationRoot!.TrimEnd('/'));
+        Assert.Equal(Fwd(StudioRoot) + "/My Film.mkv", item.NewFullPath);
     }
 
     [Fact]
@@ -106,7 +96,6 @@ public sealed class RoutingPlannerTests
         var options = new RenamerOptions
         {
             FilenameTemplate = "$title",
-            // The one thing that makes this differ from the rule acting alone: a default that moves.
             FolderRoot = SrcRoot,
             FolderTemplate = "Sorted",
         };
@@ -118,7 +107,6 @@ public sealed class RoutingPlannerTests
 
         var entity = Entity(VideoFile(1, "raw.mkv", SrcRoot)) with { StudioId = 42, TagRefs = [] };
         var trace = new List<string>();
-        string? firstMatchedRule = null;
         bool settled = false;
 
         for (int pass = 1; pass <= MaxPasses && !settled; pass++)
@@ -136,10 +124,8 @@ public sealed class RoutingPlannerTests
                 i => i.Status is not (RenamerStatus.Rename or RenamerStatus.Move or RenamerStatus.NoOp));
             Assert.True(blocked is null, $"pass {pass} was blocked as {blocked?.Status}: {blocked?.Reason}");
 
-            firstMatchedRule ??= items[0].MatchedRule;
             trace.AddRange(items.Where(i => i.Status != RenamerStatus.NoOp).Select(i => i.NewFullPath));
 
-            // The executor's whole effect on the next plan's input.
             entity = entity with
             {
                 Files = [.. entity.Files.Select(f =>
@@ -151,23 +137,16 @@ public sealed class RoutingPlannerTests
         }
 
         Assert.True(settled, $"never reached a fixed point in {MaxPasses} passes: {string.Join(" | ", trace)}");
-        Assert.Equal("SourcePath:exact", firstMatchedRule);
-        Assert.Equal(2, trace.Count);
+        Assert.Equal([Fwd(StudioRoot) + "/Sorted/My Film.mkv", Fwd(SrcRoot) + "/Sorted/My Film.mkv"], trace);
     }
 
-    // How a stored destination root spells the library path it names.
     public enum Spelling
     {
-        // Backslash separators, as a store written on a Windows host holds them.
         BackslashSeparators,
 
         TrailingSeparator,
     }
 
-    // The route's template replaces the default rather than being appended to it, so an empty route
-    // template erases a non-empty default and the file lands at the root of the routed destination.
-    // A matched route relocates the file either way, rather than renaming it in place under its
-    // source folder.
     [Theory]
     [InlineData("Sorted", "", "/My Film.mkv")]
     [InlineData("", "", "/My Film.mkv")]
@@ -192,18 +171,13 @@ public sealed class RoutingPlannerTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(StudioRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("Studio:42(direct)", item.MatchedRule);
-        Assert.Equal(Path.GetPathRoot(StudioRoot), item.TargetVolume);
         Assert.Equal(Fwd(StudioRoot) + expectedPathUnderRoot, item.NewFullPath);
     }
 
     [Fact]
-    public async Task TagRouted_MatchesTheRenamedTag_AndReportsItsCurrentName()
+    public async Task TagRouted_MatchesTheRenamedTag()
     {
         var port = Port(SrcRoot, TagRoot);
-        // The rule was written when tag 7 was called something else. It routes on the id, so the
-        // rename cannot break it, and the reason shows the name the tag carries now.
         port.SeedEntity(Entity(VideoFile(1, "raw.mkv", SrcRoot)) with { TagRefs = [(7, "Anime (renamed)")] });
         var planner = new RenamerPlanner(port);
         var opts = MoveOptions();
@@ -213,13 +187,11 @@ public sealed class RoutingPlannerTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(TagRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("Tag:Anime (renamed)", item.MatchedRule);
-        Assert.Equal(Path.GetPathRoot(TagRoot), item.TargetVolume);
+        Assert.Equal(Fwd(TagRoot) + "/My Film.mkv", item.NewFullPath);
     }
 
     [Fact]
-    public async Task SourcePathRouted_Exact_CarriesRootAndRule()
+    public async Task SourcePathRouted_Exact_LandsUnderTheRulesRoot()
     {
         var port = Port(SrcRoot, PathRoot);
         port.SeedEntity(Entity(VideoFile(1, "raw.mkv", SrcRoot)) with { TagRefs = [] });
@@ -234,8 +206,7 @@ public sealed class RoutingPlannerTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(PathRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("SourcePath:exact", item.MatchedRule);
+        Assert.Equal(Fwd(PathRoot) + "/My Film.mkv", item.NewFullPath);
     }
 
     [Fact]
@@ -244,20 +215,13 @@ public sealed class RoutingPlannerTests
         var port = Port(SrcRoot);
         port.SeedEntity(Entity(VideoFile(1, "raw.mkv", SrcRoot + "/Sorted")) with { StudioId = 42, TagRefs = [] });
         var planner = new RenamerPlanner(port);
-        // The default destination names no root, so it measures from the library path holding the file.
         var opts = new RenamerOptions { FilenameTemplate = "$title", FolderTemplate = "Sorted" };
 
         var plan = await planner.PlanAsync(RenamerFileKind.Video, 10, opts, Lookups(), default);
 
         var item = Assert.Single(plan.Items);
-        Assert.Equal("Default", item.MatchedRule);
-        // The rendered folder lands under the library path, not under the file's own parent - which is
-        // the previous run's output, and re-anchoring on it descends one directory per pass.
+        // Under the library path. Under the file's own folder it would go one folder deeper on each run.
         Assert.Equal(Fwd(SrcRoot) + "/Sorted/My Film.mkv", item.NewFullPath);
-        Assert.Equal(Fwd(SrcRoot), item.ResolvedDestinationRoot);
-        // An item measured from its own library path stays on the volume it is already on, so it has no
-        // destination volume of interest.
-        Assert.Equal("", item.TargetVolume);
     }
 
     [Fact]
@@ -278,8 +242,6 @@ public sealed class RoutingPlannerTests
     [Fact]
     public async Task Unmatched_FileUnderNoLibraryPath_IsSkipUnanchored()
     {
-        // A destination measuring from the file's own library path, and the file is under none: the
-        // destination is not forbidden, it cannot be computed.
         var port = Port(StudioRoot);
         port.SeedEntity(Entity(VideoFile(1, "raw.mkv", SrcRoot)) with { TagRefs = [] });
         var planner = new RenamerPlanner(port);
@@ -297,8 +259,6 @@ public sealed class RoutingPlannerTests
     [Fact]
     public async Task Unmatched_NoRootAndNoTemplate_MovesNothing()
     {
-        // Both halves of the default destination empty is the state that relocates nothing, so a file
-        // under no library path at all is still renamed in place rather than skipped.
         var port = new FakeRenamerDataPort();
         port.SeedEntity(Entity(VideoFile(1, "raw.mkv", SrcRoot)) with { TagRefs = [] });
         var planner = new RenamerPlanner(port);
@@ -309,14 +269,12 @@ public sealed class RoutingPlannerTests
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Rename, item.Status);
         Assert.Equal(Fwd(SrcRoot) + "/My Film.mkv", item.NewFullPath);
-        Assert.Null(item.ResolvedDestinationRoot);
     }
 
     [Fact]
     public async Task ChosenRootNoLongerALibraryPath_IsSkipRootMissing_ForEveryFile()
     {
-        // The user removed that folder from Cove's library paths. The rule cannot be honoured, and
-        // handing its items to the default instead would relocate them somewhere nobody chose.
+        // Cove no longer has this library path. The default would move the items to a place nobody chose for them.
         var port = Port(SrcRoot);
         port.SeedEntity(Entity(
             VideoFile(1, "a.mkv", SrcRoot),
@@ -334,6 +292,28 @@ public sealed class RoutingPlannerTests
             Assert.Equal(RenamerStatus.SkipRootMissing, item.Status);
             Assert.Equal(item.OldFullPath, item.NewFullPath);
             Assert.Contains("Studio:42(direct)", item.Reason);
+        });
+    }
+
+    [Fact]
+    public async Task ChosenRootNotOnDisk_IsSkipRootMissing_ForEveryFile()
+    {
+        var port = Port(SrcRoot, StudioRoot);
+        port.MissingFolders.Add(StudioRoot);
+        port.SeedEntity(Entity(
+            VideoFile(1, "a.mkv", SrcRoot),
+            VideoFile(2, "b.mkv", SrcRoot)) with
+        { StudioId = 42, TagRefs = [] });
+        var lk = Lookups(studio: new Dictionary<int, Destination> { [42] = Dest.At(StudioRoot) });
+
+        var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, 10, MoveOptions(), lk, default);
+
+        Assert.Equal(2, plan.Items.Count);
+        Assert.All(plan.Items, item =>
+        {
+            Assert.Equal(RenamerStatus.SkipRootMissing, item.Status);
+            Assert.Equal(item.OldFullPath, item.NewFullPath);
+            Assert.Contains("is not there now", item.Reason);
         });
     }
 
@@ -384,9 +364,6 @@ public sealed class RoutingPlannerTests
     [Fact]
     public async Task ExcludedAndGated_ReportsSkipExcluded_NotSkipGated()
     {
-        // An item that is both gated (unorganized, only-organized on, no unorganized destination) and
-        // matches an exclude rule is attributed to the exclude: excludes are evaluated before the
-        // gate, so the preview/log shows the real reason (SkipExcluded) rather than the gate.
         var port = Port(SrcRoot);
         port.SeedEntity(Entity(VideoFile(1, "a.mkv", SrcRoot)) with { Organized = false, TagRefs = [(7, "anime")] });
         var planner = new RenamerPlanner(port);
@@ -395,8 +372,6 @@ public sealed class RoutingPlannerTests
             FilenameTemplate = "$title",
             FolderTemplate = "Sorted",
 
-            // Gates the unorganized item, with no unorganized route to fall through to - the absent
-            // member is how that is spelled.
             OnlyOrganized = true,
         };
         var lk = Lookups(excludeTags: new HashSet<int>([7]));
@@ -411,16 +386,13 @@ public sealed class RoutingPlannerTests
     [Fact]
     public async Task RoutedToSameFolder_SameName_IsNoOp_NotMove()
     {
-        // With a destination configured every file is a move, so a route that resolves the file back
-        // to the folder it already lives in under its current name has to settle as NoOp rather than
-        // a Move executed as a rename to its own path.
         var port = Port(SrcRoot);
         port.SeedEntity(Entity(VideoFile(1, "My Film.mkv", SrcRoot)) with { StudioId = 999, TagRefs = [] });
         var planner = new RenamerPlanner(port);
         var opts = new RenamerOptions
         {
-            FilenameTemplate = "$title",     // renders the current basename, "My Film.mkv"
-            FolderRoot = SrcRoot,            // and the destination is the file's own folder
+            FilenameTemplate = "$title",
+            FolderRoot = SrcRoot,
         };
 
         var plan = await planner.PlanAsync(RenamerFileKind.Video, 10, opts, Lookups(), default);
@@ -433,11 +405,8 @@ public sealed class RoutingPlannerTests
     [Fact]
     public async Task RoutedToSameFolder_SameName_IsNoOp_WhenTheHostSuppliedABackslashPath()
     {
-        // Cove does not guarantee a forward-slash Folder.Path - its own tests build
-        // `new Folder { Path = "C:\\library" }` - so on a Windows host ParentFolderPath arrives with
-        // backslashes while the confinement gate returns its target forward-slashed, and the no-op
-        // check compares the two ordinally. This seeds the raw host shape deliberately: every other
-        // test here goes through Fwd(), which normalizes away the one input that reaches the case.
+        // On Windows Folder.Path can hold backslashes, and the confined target has forward slashes. The other
+        // tests use Fwd(), which hides that.
         Assert.SkipUnless(OperatingSystem.IsWindows(), "asserts Windows backslash Folder.Path semantics");
 
         var rawSrcRoot = @"C:\library\incoming";
@@ -479,8 +448,6 @@ public sealed class RoutingPlannerTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(DefaultRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("Default", item.MatchedRule);
-        Assert.Equal(Path.GetPathRoot(DefaultRoot), item.TargetVolume);
+        Assert.Equal(Fwd(DefaultRoot) + "/Sorted/My Film.mkv", item.NewFullPath);
     }
 }

@@ -14,7 +14,6 @@ public sealed class DiskMoverTests
         var old = dir.Touch("clip.mkv", "data");
         var dest = Path.Combine(dir.Root, "Renamed.mkv");
 
-        // Hold the source open exclusively so File.Move throws IOException (ERROR_SHARING_VIOLATION).
         using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             var result = DiskMover.Move(old, dest);
@@ -27,6 +26,18 @@ public sealed class DiskMoverTests
         Assert.True(File.Exists(old), "locked source must remain at its old path");
         Assert.False(File.Exists(dest), "no destination must be created when the source is locked");
         Assert.Equal("data", File.ReadAllText(old));
+    }
+
+    [Fact]
+    public void AMoveThatFailsForAnotherReasonThanALock_IsNotReportedAsAFileInUse()
+    {
+        using var dir = new TempDir();
+
+        var result = DiskMover.Move(Path.Combine(dir.Root, "gone.mkv"), Path.Combine(dir.Root, "Renamed.mkv"));
+
+        Assert.False(result.Moved);
+        Assert.StartsWith("the file could not be moved: ", result.Reason);
+        Assert.DoesNotContain("in-use", result.Reason);
     }
 
     [Fact]
@@ -54,15 +65,35 @@ public sealed class DiskMoverTests
 
         var result = DiskMover.Move(old, dest);
 
-        // The 2-arg File.Move throws when the destination exists; the helper surfaces a skip. The
-        // IOException alone cannot say which cause it met, so the destination decides - and here it is
-        // present, which is what separates this case from the locked-source one above.
+        // The IOException does not say why, so the mover looks at the destination, which is there.
         Assert.False(result.Moved);
         Assert.Equal(MoveOutcome.TargetExists, result.Outcome);
         Assert.Equal("original", File.ReadAllText(dest));
         Assert.True(File.Exists(old));
         Assert.Equal("new", File.ReadAllText(old));
     }
+
+    [Fact]
+    public void ACaseOnlyMove_TakesTheSidecarAlong_AndRollbackPutsBothSpellingsBack()
+    {
+        using var dir = new TempDir();
+        var old = dir.Touch("movie.mkv", "video");
+        var dest = Path.Combine(dir.Root, "Movie.mkv");
+        var sidecar = new SidecarMove(dir.Touch("movie.srt", "text"), Path.Combine(dir.Root, "Movie.srt"));
+
+        var result = DiskMover.Move(old, dest, [sidecar]);
+
+        Assert.True(result.Moved);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(["Movie.mkv", "Movie.srt"], NamesIn(dir));
+
+        Assert.Empty(DiskMover.Rollback(old, dest, result.MovedSidecars));
+        Assert.Equal(["movie.mkv", "movie.srt"], NamesIn(dir));
+    }
+
+    // Listed, because File.Exists answers true for both spellings where case does not matter.
+    private static IEnumerable<string?> NamesIn(TempDir dir) =>
+        Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 
     // Only a Unix rename replaces an existing file, so only there can this fail.
     [Fact]

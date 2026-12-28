@@ -1,7 +1,3 @@
-/**
- * The page's footer row: what the last rename was, the extension's id, and the undo control behind a
- * destructive confirm. Every sentence the user reads here is composed by `undoLogic.ts`.
- */
 import { useState } from "react";
 import { ConfirmDialog } from "@cove/runtime/components";
 import { Undo2 } from "lucide-react";
@@ -45,8 +41,7 @@ function UndoStatusRow({
     <StatusText kind={feedback.kind}>{feedback.text}</StatusText>
   ) : null;
 
-  // The verdict stays beside the failed read: an undo re-reads the summary as it ends, so this arm
-  // holds the only account of a destructive call.
+  // An undo reads the summary again when it ends, so a failed read must not hide what the undo did.
   if (summaryError) {
     return (
       <div className="flex flex-wrap items-center justify-end gap-3">
@@ -90,8 +85,7 @@ export function UndoSection() {
   const [undoing, setUndoing] = useState(false);
   const [feedback, setFeedback] = useState<UndoFeedback | null>(null);
 
-  // The button acts on what is left, not on what the batch started as. An expired batch keeps its
-  // line: saying nothing there would read as "there was never a rename".
+  // An expired batch keeps its line, so that the page does not read as if there was never a rename.
   const status = buildUndoStatus(summary, loadedAtMs);
   const remaining = status?.remaining ?? 0;
   const hasUndoable = status !== null && !status.expired;
@@ -123,9 +117,7 @@ export function UndoSection() {
           hasUndoable={hasUndoable}
           feedback={feedback}
           undoing={undoing}
-          onUndo={() => {
-            setConfirming(true);
-          }}
+          onUndo={() => setConfirming(true)}
         />
       </div>
 
@@ -137,9 +129,7 @@ export function UndoSection() {
         destructive
         isPending={undoing}
         onConfirm={onUndo}
-        onCancel={() => {
-          setConfirming(false);
-        }}
+        onCancel={() => setConfirming(false)}
       />
     </div>
   );

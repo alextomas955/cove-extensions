@@ -9,7 +9,7 @@ namespace WhisparrSync.Tests.Setup;
 // Each check starts by asking for the system status, so those requests count the readings taken.
 public sealed class SetupReadingHoldTests
 {
-    // The transport sends a read that reached nothing a second time.
+    // A read that reached nothing is sent a second time.
     private const int Unreached = 2;
 
     private readonly MovableClock _clock = new(DateTimeOffset.UnixEpoch);
@@ -31,8 +31,8 @@ public sealed class SetupReadingHoldTests
         Assert.Equal(2, Checks(host));
     }
 
-    // Nothing drops a reading when the instance comes back, so a failed connection is read again
-    // well inside the minute an answered one is held for.
+    // Nothing drops a reading when Whisparr comes back, so a failed connection is read again
+    // sooner.
     [Fact]
     public async Task AReadingWhoseConnectionFailedIsHeldForTenSeconds()
     {
@@ -49,7 +49,8 @@ public sealed class SetupReadingHoldTests
         Assert.Equal(2 * Unreached, Checks(host));
     }
 
-    // An open page asks on load, and each request to an instance that is down waits out the bound.
+    // An open page asks on load, and each request to a Whisparr that is down waits out its time
+    // limit.
     [Fact]
     public async Task APageAsksNothingOfTheAddressAHeldReadingFoundUnreachableWhileItIsHeld()
     {
@@ -66,7 +67,7 @@ public sealed class SetupReadingHoldTests
         Assert.True(await APageAsksWhisparrAsync(host));
     }
 
-    // The instance answered, so only a saved setting changes the reading, and every save drops it.
+    // Whisparr answered, so only a saved setting changes the reading, and every save drops it.
     [Fact]
     public async Task AReadingWhoseKeyWasTurnedDownIsHeldForAMinuteAndIsNotUnreachable()
     {
@@ -90,7 +91,6 @@ public sealed class SetupReadingHoldTests
         Assert.True(await APageAsksWhisparrAsync(host));
     }
 
-    // A reading of one instance is never served as the state of another.
     [Fact]
     public async Task AReadingTakenAtAnotherAddressIsNotServed()
     {
@@ -115,8 +115,7 @@ public sealed class SetupReadingHoldTests
         Assert.Equal(2, Checks(host));
     }
 
-    // The instance coming back writes no setting, so only a request to read again replaces a
-    // reading that found it unreachable.
+    // Whisparr coming back writes no setting, so only a request to read again replaces the reading.
     [Fact]
     public async Task ReadingAgainReplacesAHeldReadingWhoseConnectionFailed()
     {
@@ -130,7 +129,7 @@ public sealed class SetupReadingHoldTests
         Assert.True(await APageAsksWhisparrAsync(host));
     }
 
-    // The read-again route is open to every reader, so repeating it must not send a check each time.
+    // Every user can call this route, so repeating it must not send a check each time.
     [Fact]
     public async Task ReadingAgainServesTheReadingAnEarlierReadAgainTookUntilItExpires()
     {
@@ -169,7 +168,7 @@ public sealed class SetupReadingHoldTests
         Assert.True(await APageAsksWhisparrAsync(host));
     }
 
-    // Only a saved setting changes a reading the instance answered, and every save drops it.
+    // Only a saved setting changes a reading that Whisparr answered, and every save drops it.
     [Fact]
     public async Task ReadingAgainServesAHeldReadingTheInstanceAnswered()
     {
@@ -198,7 +197,6 @@ public sealed class SetupReadingHoldTests
         Assert.Equal(2, Checks(host));
     }
 
-    // Each route writing a setting a check reads, or the record of renaming the reading states.
     [Theory]
     [InlineData("PUT", "settings", "{}")]
     [InlineData("PUT", "addressing/folder-mappings", """{"coveRoot":"/library","instancePath":"/data"}""")]

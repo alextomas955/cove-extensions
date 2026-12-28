@@ -1,8 +1,7 @@
-/** Cove's list page around the cards: its toolbar, its selection bar and the lines above the cards. */
 import { useMemo, useState, type ReactNode } from "react";
 import { ListPage } from "@cove/runtime/components";
 
-import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import type { CatalogueGap } from "./catalogueGapLogic";
 import {
   catalogueCanStillGrow,
@@ -26,7 +25,7 @@ import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import type { PageRead } from "./useMissingPage";
 import type { Ticks } from "./useTicks";
 
-// Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
+// Cove keeps one card size for its whole library, under the name its Videos tab reads it by.
 const CARD_SIZE_ENTITY = "videos";
 
 export function MissingList({
@@ -42,27 +41,20 @@ export function MissingList({
   onSend,
   toolbar,
   setupReason,
-  coveLinks,
   children,
 }: Readonly<{
   list: PageRead;
   entityName: string;
   gap: CatalogueGap | null;
-  /** Why the list was not read, or null where it was or is being read. */
   notRead: string | null;
   view: MissingView;
   onChangeView: (change: Partial<MissingView>) => void;
   ticks: Ticks;
-  /** The run this browser started and is still waiting on, or null where none is. */
   running: MissingRun | null;
-  /** What the last run or the press that asked for it has to say, or null. */
-  outcome: StatusOutcome | null;
+  outcome: Outcome | null;
   onSend: (run: MissingRun) => void;
   toolbar: ReactNode;
-  /** Why no verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
   children: ReactNode;
 }>) {
   const { page, pageIsOutgoing } = list;
@@ -73,8 +65,8 @@ export function MissingList({
 
   const { selectedIds } = ticks;
   const aboveTheCards = lineAboveCards(list, entityName, gap);
-  // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
-  // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
+  // Cove keeps the selection bar in view, so the answer to its buttons stands in it. With nothing
+  // selected there is no bar, and the answer stands above the cards.
   const outcomeAbove = selectedIds.size === 0 ? outcome : null;
 
   return (
@@ -83,9 +75,7 @@ export function MissingList({
       manageDocumentTitle={false}
       searchPlaceholder={MISSING_SEARCH}
       filter={findFilterOf(view)}
-      onFilterChange={(next) => {
-        onChangeView(viewChangeOf(next));
-      }}
+      onFilterChange={(next) => onChangeView(viewChangeOf(next))}
       totalCount={page?.catalogueSize ?? 0}
       isLoading={page === null && notRead === null}
       // The first hides the count. The second holds the page numbers, which are worked out from it.
@@ -96,9 +86,7 @@ export function MissingList({
       sortOptions={SORT_OPTIONS}
       criteriaDefinitions={criteria}
       objectFilter={objectFilter}
-      onObjectFilterChange={(next) => {
-        onChangeView({ filters: filtersOf(next), page: 1 });
-      }}
+      onObjectFilterChange={(next) => onChangeView({ filters: filtersOf(next), page: 1 })}
       maxPageSize={MAX_PER_PAGE}
       cardSizeEntityType={CARD_SIZE_ENTITY}
       displayMode="grid"
@@ -107,31 +95,18 @@ export function MissingList({
       onSelectAll={ticks.selectShown}
       onInvertSelection={ticks.invert}
       onSelectNone={ticks.selectNone}
-      selectionMetadata={
-        <OutcomeLine
-          kind={outcome?.kind ?? "muted"}
-          sentence={outcome?.sentence ?? null}
-          coveLinks={coveLinks}
-        />
-      }
+      selectionMetadata={<OutcomeLine outcome={outcome} />}
       selectionActions={
         <MissingSelectionActions
           selectedCount={selectedIds.size}
           running={running}
-          onSend={(verb) => {
-            onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] });
-          }}
+          onSend={(verb) => onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] })}
           setupReason={setupReason}
         />
       }
       renderOperations={() => toolbar}
     >
-      <OutcomeLine
-        kind={outcomeAbove?.kind ?? "muted"}
-        sentence={outcomeAbove?.sentence ?? null}
-        coveLinks={coveLinks}
-        className={outcomeAbove === null ? undefined : "mb-2"}
-      />
+      <OutcomeLine outcome={outcomeAbove} className={outcomeAbove === null ? undefined : "mb-2"} />
       {aboveTheCards !== null && (
         <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
           {aboveTheCards}
@@ -142,10 +117,7 @@ export function MissingList({
   );
 }
 
-/**
- * The sentence above the cards of a list that does not cover every scene, or null. A grid with no
- * cards states its own reason, and the notice above the list states the two other gaps.
- */
+/** Null for a grid with no cards, which states its own reason. */
 function lineAboveCards(
   { page, entity }: PageRead,
   entityName: string,
@@ -164,9 +136,8 @@ function lineAboveCards(
 }
 
 /**
- * Whether the count on screen is of another list. A page turn, a sort and a page size keep the list,
- * so the count of the page on screen still holds. Another search or filter is another list, and its
- * count is not read yet.
+ * A page turn, a sort and a page size keep the list, so the count of the page on screen still
+ * holds. Another search or filter is another list.
  */
 function useCountNotRead(view: MissingView, pageLanded: boolean, pageIsOutgoing: boolean): boolean {
   const narrowing = JSON.stringify([view.q, view.filters]);

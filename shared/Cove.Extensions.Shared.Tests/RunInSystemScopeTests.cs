@@ -4,16 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Cove.Extensions.Shared.Tests;
 
-// The scope-creating half of RunAsSystem, which a detached body uses because it has no scope of its
-// own. RunAsSystemContractTests covers the elevation span itself; what is only true here is that the
-// body receives the new scope's services, and that the scope outlives the restore and no longer.
 public sealed class RunInSystemScopeTests
 {
-    // One accessor for the whole provider, so a body can observe the elevation from outside its scope.
     private static ServiceProvider ProviderWith(ICurrentPrincipalAccessor accessor) =>
         new ServiceCollection()
             .AddSingleton(accessor)
             .AddScoped<ScopedMarker>()
+            .AddExtensionScopes()
             .BuildServiceProvider();
 
     private sealed class ScopedMarker : IDisposable
@@ -21,13 +18,6 @@ public sealed class RunInSystemScopeTests
         public bool Disposed { get; private set; }
 
         public void Dispose() => Disposed = true;
-    }
-
-    private sealed class HostScopes(IServiceScopeFactory scopes) : IExtensionServiceScopeFactory
-    {
-        public IServiceScope CreateScope() => scopes.CreateScope();
-
-        public AsyncServiceScope CreateAsyncScope() => scopes.CreateAsyncScope();
     }
 
     [Fact]
@@ -41,7 +31,7 @@ public sealed class RunInSystemScopeTests
         IServiceProvider? handed = null;
 
         int returned = await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 seenInside = accessor.Current?.Kind;
@@ -53,8 +43,6 @@ public sealed class RunInSystemScopeTests
         Assert.Equal(5, returned);
         Assert.NotNull(handed);
 
-        // The body's own scope, not the root provider: resolving a scoped service off the root throws,
-        // so a caller handed the root would fail at the first scoped resolve rather than here.
         Assert.NotSame(provider, handed);
         Assert.Same(caller, accessor.Current);
     }
@@ -68,7 +56,7 @@ public sealed class RunInSystemScopeTests
 
         PrincipalKind? seenInside = null;
         await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 seenInside = accessor.Current?.Kind;
@@ -87,7 +75,7 @@ public sealed class RunInSystemScopeTests
 
         ScopedMarker? resolved = null;
         await RunAsSystem.RunInSystemScopeAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
             services =>
             {
                 resolved = services.GetRequiredService<ScopedMarker>();
@@ -95,8 +83,6 @@ public sealed class RunInSystemScopeTests
                 return Task.CompletedTask;
             });
 
-        // Stated on the member: anything resolved from the scope, a DbContext included, must not
-        // outlive the returned task.
         Assert.NotNull(resolved);
         Assert.True(resolved!.Disposed);
     }
@@ -111,7 +97,7 @@ public sealed class RunInSystemScopeTests
         ScopedMarker? resolved = null;
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
             () => RunAsSystem.RunInSystemScopeAsync(
-                provider.GetRequiredService<IServiceScopeFactory>(),
+                provider.GetRequiredService<IExtensionServiceScopeFactory>(),
                 services =>
                 {
                     resolved = services.GetRequiredService<ScopedMarker>();
@@ -122,46 +108,5 @@ public sealed class RunInSystemScopeTests
         Assert.Same(caller, accessor.Current);
         Assert.NotNull(resolved);
         Assert.True(resolved!.Disposed);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TheHostsOwnFactory_GivesAnElevatedScopeThatEndsWithTheBody(bool returnsAValue)
-    {
-        var accessor = FakePrincipalAccessor.WithPermissions();
-        var caller = accessor.Current;
-        await using var provider = ProviderWith(accessor);
-        var scopes = new HostScopes(provider.GetRequiredService<IServiceScopeFactory>());
-
-        PrincipalKind? seenInside = null;
-        ScopedMarker? resolved = null;
-        if (returnsAValue)
-        {
-            Assert.Equal(5, await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
-            {
-                Look(services);
-                return Task.FromResult(5);
-            }));
-        }
-        else
-        {
-            await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
-            {
-                Look(services);
-                return Task.CompletedTask;
-            });
-        }
-
-        Assert.Equal(PrincipalKind.System, seenInside);
-        Assert.Same(caller, accessor.Current);
-        Assert.True(resolved!.Disposed);
-
-        void Look(IServiceProvider services)
-        {
-            seenInside = accessor.Current?.Kind;
-            resolved = services.GetRequiredService<ScopedMarker>();
-            Assert.False(resolved.Disposed);
-        }
     }
 }

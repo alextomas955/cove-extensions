@@ -1,10 +1,9 @@
-// Creates the networks the harness stacks join (see docker/docker-compose.yml). It runs before any
-// worker because creating a network raises a host address event, and no browser exists yet.
+// Creates one network per parallel slot, which the harness stacks of that slot join. It runs before
+// any browser starts, because a new network adds a host address and Chromium then drops its
+// requests.
 //
-// One network per parallel slot. The fixtures reach each other by fixed names, such as `stashdb.org`
-// for the metadata stub, so on a network two workers shared one could reach the other's container.
-//
-// The networks are left in place, and the next run joins them.
+// The fixtures reach each other by fixed names, such as `stashdb.org` for the metadata stub, so two
+// workers cannot share a network. The networks stay in place, and the next run joins them.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -19,14 +18,11 @@ const CHECKOUT = createHash("sha256")
   .digest("hex")
   .slice(0, 8);
 
-/** The base name; each slot appends its own index. */
 const NETWORK_BASE = process.env.COVE_E2E_NETWORK || `cove-e2e-${CHECKOUT}`;
 
 /**
- * The network for one parallel slot.
- *
- * Keyed on Playwright's `TEST_PARALLEL_INDEX`, which is bounded by the worker count and reused when
- * a worker restarts. `TEST_WORKER_INDEX` grows and would name a network that setup never created.
+ * `TEST_PARALLEL_INDEX` stays below the worker count. `TEST_WORKER_INDEX` grows when a worker
+ * restarts, and would name a network that setup never created.
  */
 export function networkForSlot(slot = process.env.TEST_PARALLEL_INDEX ?? "0") {
   return `${NETWORK_BASE}-${slot}`;

@@ -4,17 +4,21 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { checkReleaseTag, filterLegs, listField, selectEntries, shardLegs } from "./ci-catalog.mjs";
+import {
+  checkReleaseTag,
+  filterLegs,
+  listField,
+  releaseNotes,
+  selectEntries,
+  shardLegs,
+} from "./ci-catalog.mjs";
 
 const renamer = {
   name: "Renamer",
   id: "com.example.renamer",
   path: "extensions/Renamer",
   tagPrefix: "renamer/",
-  manifestPath: "extensions/Renamer/extension.json",
-  registryManifestPath: "extensions/Renamer/registry.json",
-  uiPath: "extensions/Renamer/ui",
-  testProjectPath: "extensions/Renamer/Renamer.Tests.csproj",
+  uiPath: "extensions/Renamer/src/Renamer.Ui",
 };
 const other = {
   name: "Other",
@@ -23,16 +27,44 @@ const other = {
   tagPrefix: "other/",
 };
 
-function fixture({ manifestVersion = "1.2.0", registryVersions = ["1.2.0", "1.1.0"] } = {}) {
+const CHANGELOG = `# Changelog
+
+User-facing changes, newest first.
+
+## 1.2.0 - Faster renames
+
+- Renames are faster.
+
+### Before you upgrade
+
+Nothing to do.
+
+## 1.1.0
+
+- Older.
+
+## 1.0.0
+`;
+
+function fixture({
+  manifestVersion = "1.2.0",
+  registryVersions = ["1.2.0", "1.1.0"],
+  changelog = CHANGELOG,
+} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ci-catalog-"));
   const write = (relative, value) => {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     fs.writeFileSync(path.join(root, relative), JSON.stringify(value));
   };
   write("extensions/catalog.json", { schemaVersion: 1, extensions: [renamer, other] });
-  write(renamer.manifestPath, { id: renamer.id, version: manifestVersion });
+  write("extensions/Renamer/src/Renamer/extension.json", {
+    id: renamer.id,
+    version: manifestVersion,
+  });
+  write("extensions/Other/src/Other/extension.json", { id: other.id });
+  fs.writeFileSync(path.join(root, renamer.path, "CHANGELOG.md"), changelog);
   if (registryVersions !== null) {
-    write(renamer.registryManifestPath, {
+    write(`extensions/Renamer/registry/${renamer.id}.json`, {
       versions: registryVersions.map((version) => ({ version })),
     });
   }
@@ -74,6 +106,27 @@ test("a release tag is refused when the registry's newest row is not this releas
 test("an extension with no registry manifest yet is released without a row check", () => {
   const line = checkReleaseTag(fixture({ registryVersions: null }), "refs/tags/renamer/v1.2.0");
   assert.match(line, /no registry manifest/);
+});
+
+test("release notes are the tagged version's own changelog section", () => {
+  const root = fixture();
+  assert.equal(
+    releaseNotes(root, "refs/tags/renamer/v1.2.0"),
+    "## 1.2.0 - Faster renames\n\n- Renames are faster.\n\n### Before you upgrade\n\nNothing to do.",
+  );
+  assert.equal(releaseNotes(root, "refs/tags/renamer/v1.1.0"), "## 1.1.0\n\n- Older.");
+});
+
+test("a release whose changelog section is missing or empty is refused", () => {
+  assert.throws(
+    () => releaseNotes(fixture(), "refs/tags/renamer/v1.2.1"),
+    /extensions\/Renamer\/CHANGELOG\.md has no text under a "## 1\.2\.1" heading/,
+  );
+  assert.throws(() => releaseNotes(fixture(), "refs/tags/renamer/v1.0.0"), /"## 1\.0\.0" heading/);
+  assert.throws(
+    () => checkReleaseTag(fixture({ changelog: "# Changelog\n" }), "refs/tags/renamer/v1.2.0"),
+    /"## 1\.2\.0" heading/,
+  );
 });
 
 test("legs are filtered to the tagged entry, and an empty result is refused", () => {
@@ -121,7 +174,7 @@ test("a shard count that would drop the browser tests is refused", () => {
   assert.throws(() => shardLegs(legs), /Renamer declares e2eShards 0/);
 });
 
-test("a field list skips entries that do not declare the field and refuses an empty list", () => {
+test("a field list skips entries without the field and refuses an empty list", () => {
   assert.deepEqual(listField([renamer, other], "uiPath"), [renamer.uiPath]);
-  assert.throws(() => listField([other], "uiPath"), /No catalog entry declares uiPath/);
+  assert.throws(() => listField([other], "uiPath"), /No catalog entry has uiPath/);
 });

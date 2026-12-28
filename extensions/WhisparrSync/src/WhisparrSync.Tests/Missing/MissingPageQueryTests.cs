@@ -6,8 +6,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
-// The query of the page is what a shared link carries. Each case sends it as a browser writes it, and
-// reads the scenes that come back.
+// Each query is sent as a browser writes it, because a shared link carries it.
 public sealed class MissingPageQueryTests
 {
     // An undated scene is never first, whichever way the dates run.
@@ -96,7 +95,7 @@ public sealed class MissingPageQueryTests
         Assert.Empty((await host.MissingPageAsync()).Facets);
     }
 
-    // A size above the limit is refused and not lowered: the reader would take the shorter page for
+    // A size above the limit is refused and not lowered: the user would take the shorter page for
     // the one that was asked for.
     [Theory]
     [InlineData("?perPage=100", HttpStatusCode.OK)]

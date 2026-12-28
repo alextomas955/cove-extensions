@@ -4,8 +4,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Providers;
 
-// What a provider adds to the card of one missing scene: a link to its page, and on ThePornDB a
-// picture where Whisparr has none.
 public sealed class ProviderSceneTests
 {
     // The provider shows a scene at another address than the one its catalogue is read from.
@@ -43,7 +41,6 @@ public sealed class ProviderSceneTests
         Assert.Equal(cover, (await CardAsync(host)).CoverUrl);
     }
 
-    // One studio, and one scene of it that Cove does not hold and that has no picture.
     private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb, string sceneId)
     {
         var host = await WhisparrSyncHost.StartAsync();

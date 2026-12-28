@@ -5,8 +5,8 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
 
-// What the count compares against is resolved at run start: the connected instance is a setting
-// a person can change while a run is queued.
+// The connected Whisparr is resolved when the run starts, because the user can change it while the
+// run is queued.
 internal sealed class CountWhatWouldSyncJob(SyncCount count)
 {
     internal const string JobId = "sync-preview";
@@ -15,7 +15,7 @@ internal sealed class CountWhatWouldSyncJob(SyncCount count)
     {
         var counted = await count.CountAsync(ct).ConfigureAwait(false)
             ?? throw RunReport.NothingDone(
-                SyncCount.NothingCompared + RunRefusal.SentenceFor(MonitorRefusalKind.NotConfigured), progress);
+                SyncCount.NothingCompared + RunRefusal.SentenceFor(RefusalKind.NotConfigured), progress);
 
         new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
     }

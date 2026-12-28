@@ -1,25 +1,17 @@
 /**
- * The import webhook's controls. The setup card draws them in its webhook step: one control that
- * lets Cove find an address Whisparr reaches it at. Once Whisparr reached none, a field for an
- * address the reader knows takes its place, below the addresses that were tried. After any other
- * failure the control stays, to be pressed again. The steps to add the webhook by hand join either.
- * The connection card draws the field and the steps at all times.
+ * In the setup card, one control lets Cove find an address Whisparr reaches it at. A field takes
+ * its place once Whisparr reached none. The connection card always draws the field.
  */
 import { useState } from "react";
-import {
-  Field,
-  HELPER_CLASS,
-  StatusText,
-  TextInput,
-  VALUE_MONO_CLASS,
-} from "@cove-extensions/ui-shared";
+import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
+import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { Disclosure } from "../Disclosure";
+import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import {
-  REGISTRATION_WOULD_LOCK_COVE_DOWN,
   unreachedLine,
   WEBHOOK_ADDRESS,
   WEBHOOK_ADDRESS_HELPER,
@@ -31,7 +23,7 @@ import {
   WEBHOOK_TRY,
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import { callsForByHand, registerRefusal, registrationOutcome } from "./registrationLogic";
 import type { UseRegistration } from "./useRegistration";
 import { ByHand } from "./WebhookByHand";
@@ -43,11 +35,8 @@ export function WebhookForm({
   whisparrBase,
 }: Readonly<{
   registration: UseRegistration;
-  /** Why nothing can be registered while the connection check fails, or null once it passed. */
   connectionReason: string | null;
-  /** The setup card's webhook step, or the connection card's Import webhook row. */
   mode: "setup" | "connection";
-  /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
   const { view, press, answer, reached } = registration;
@@ -64,10 +53,9 @@ export function WebhookForm({
 
   const said = registrationOutcome(press, answer, reached);
 
-  // Directly above the control it warns about.
   const lockOutNote =
     view !== null && !view.registrationIsSafe ? (
-      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />
+      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
     ) : null;
 
   return (
@@ -80,25 +68,19 @@ export function WebhookForm({
             <DisabledControl
               name={connecting ? WEBHOOK_CONNECTING : WEBHOOK_CONNECT}
               reason={registerRefusal({ connectionReason, registering, address: null })}
-              busy={connecting}
-              showReason
+              showReason={!connecting}
               onClick={registration.connect}
             />
           </div>
-          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} coveLinks />
+          <OutcomeLine outcome={connecting ? { mark: "busy", sentence: WEBHOOK_TRYING } : null} />
         </div>
       )}
 
-      <OutcomeLine
-        kind={said?.kind ?? "muted"}
-        sentence={said?.sentence ?? null}
-        whisparrBase={whisparrBase}
-        coveLinks
-      />
+      <OutcomeLine outcome={said} whisparrBase={whisparrBase} />
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">
-          <StatusText kind="error">{WEBHOOK_UNREACHED}</StatusText>
+          <MarkedLine mark="problem" sentence={WEBHOOK_UNREACHED} />
           <ul className="list-none space-y-1">
             {unreached.map((line) => (
               <li key={line.address} className={`break-all ${VALUE_MONO_CLASS}`}>
@@ -130,9 +112,7 @@ export function WebhookForm({
                   reason={registerRefusal({ connectionReason, registering, address })}
                   busy={registering && !connecting}
                   showReason
-                  onClick={() => {
-                    registration.tryAddress(address);
-                  }}
+                  onClick={() => registration.tryAddress(address)}
                 />
               </div>
             </div>
@@ -142,7 +122,7 @@ export function WebhookForm({
 
       {(addressOffered || byHandOffered) && (
         <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
-          {/* Its own part per address, so what a copy came to does not outlast a new address. */}
+          {/* Keyed by address, so what a copy came to does not outlast a new address. */}
           <ByHand
             key={view?.registeredAddress}
             registration={registration}

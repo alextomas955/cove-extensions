@@ -1,9 +1,6 @@
 /**
- * The panel the catalogue tab's add control opens: one row per way Whisparr can be asked to add the
- * entity.
- *
- * Nothing leaves the browser from here. The chosen mode is handed back, and a row Cove cannot undo is
- * handed back only once the confirmation in front of it has been accepted.
+ * Sends nothing. The chosen mode is handed back, and one Cove cannot undo only once it is
+ * confirmed.
  */
 import { useState } from "react";
 
@@ -14,7 +11,6 @@ import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
 import { ADD_TO_WHISPARR } from "./missingCopy";
 import { ENTRY_CONFIRMATION, missingEntryRows, type MissingEntryRow } from "./missingEntryLogic";
 
-// The verb each row carries, so a mode keeps the shape it has in the entity menu.
 const ROW_ICON: Record<MissingEntryMode, RowIcon> = {
   trackOnly: VERB_GLYPH.add,
   monitorNewReleases: VERB_GLYPH.monitorNewReleases,
@@ -32,9 +28,8 @@ export function MissingEntryDialog({
   onChoose,
 }: Readonly<{
   kind: WhisparrEntityKind;
-  /** The add control that opened the panel, so the panel opens beside it. */
   anchor: HTMLElement;
-  /** Called with the chosen mode, or with null when the reader leaves without choosing. */
+  /** Null when the user leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
 }>) {
   const [confirming, setConfirming] = useState<{ row: MissingEntryRow; message: string } | null>(
@@ -54,12 +49,8 @@ export function MissingEntryDialog({
         message={confirming.message}
         // Cove cannot take the older scenes off Whisparr's exclusion list.
         destructive={confirming.row.mode === "monitorNewReleases"}
-        onConfirm={() => {
-          onChoose(confirming.row.mode);
-        }}
-        onCancel={() => {
-          setConfirming(null);
-        }}
+        onConfirm={() => onChoose(confirming.row.mode)}
+        onCancel={() => setConfirming(null)}
       />
     );
   }
@@ -70,8 +61,6 @@ export function MissingEntryDialog({
       rows={rows}
       notice={null}
       anchor={anchor}
-      // Only a notice holds a link.
-      coveLinks={false}
       onChoose={(row) => {
         if (row === null) {
           onChoose(null);

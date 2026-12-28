@@ -1,7 +1,4 @@
-/**
- * A line that opens its details under itself. The shared `CollapsibleSection` is a bordered box with
- * a title, and its first state is fixed when it mounts.
- */
+/** The shared `CollapsibleSection` is a bordered box whose first state is fixed when it mounts. */
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -13,7 +10,7 @@ export function Disclosure({
 }: Readonly<{
   summary: string;
   icon?: ReactNode;
-  /** Whether it is open until the first press, which can change while nothing was pressed. */
+  /** Counts until the first press, and can change before it. */
   defaultOpen?: boolean;
   children: ReactNode;
 }>) {
@@ -26,9 +23,7 @@ export function Disclosure({
         type="button"
         aria-expanded={open}
         className="inline-flex items-center gap-1.5 py-0.5 text-left text-sm text-secondary hover:text-foreground"
-        onClick={() => {
-          setChosen(!open);
-        }}
+        onClick={() => setChosen(!open)}
       >
         <Chevron className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
         {icon}

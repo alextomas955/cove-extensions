@@ -2,26 +2,14 @@ using Cove.Core.Auth;
 
 namespace Cove.Extensions.Shared;
 
-/// <summary>Decides which entities a caller may act on, and copies a caller for a detached body.</summary>
-/// <remarks>
-/// A request path and the job body it enqueues both have to reach the same decision, and the body
-/// cannot re-resolve the principal once the request has ended.
-/// </remarks>
 public static class EntityAuthorization
 {
-    /// <summary>
-    /// The subset of <paramref name="ids"/> the principal holds <paramref name="permission"/> over
-    /// for <paramref name="entityKind"/>, in the supplied order.
-    /// </summary>
+    /// <summary>The ids the caller may act on, in the order given.</summary>
     /// <remarks>
-    /// A principal holding <see cref="Permissions.All"/> is returned the input with no authorization
-    /// call. The membership test is literal: a wildcard-expanding helper answers true for a caller
-    /// whose grant is narrower than the whole library, which would drop the per-entity decision.
-    /// <para>
-    /// <paramref name="entityKind"/> is a Cove entity-kind string, as declared by
-    /// <see cref="Cove.Core.Entities.EntityKinds"/>.
-    /// </para>
+    /// <see cref="Permissions.All"/> is looked up literally. A helper that expands wildcards answers true for
+    /// a narrower grant, and the check of each entity would then be skipped.
     /// </remarks>
+    /// <param name="entityKind">One of <see cref="Cove.Core.Entities.EntityKinds"/>.</param>
     public static async Task<IReadOnlyList<int>> AllowedOnlyAsync(
         IAuthorizationService authz, CovePrincipal? caller, string entityKind, string permission,
         IReadOnlyList<int> ids, CancellationToken ct)

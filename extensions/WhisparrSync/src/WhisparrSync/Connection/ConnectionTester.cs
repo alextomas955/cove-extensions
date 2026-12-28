@@ -6,14 +6,10 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Tests one Whisparr address and key and reports what answered.</summary>
-/// <remarks>
-/// Holds no state between calls, so two tests running at once each describe their own address.
-/// </remarks>
 internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<ConnectionTester> logger)
 {
-    // How much of the name the answering application gives itself is echoed back. The version is bounded by the
-    // stored reading's ceiling instead, so the echoed and the recorded version cannot differ.
+    // How much of the name the answering application gives itself is echoed back. The version uses
+    // the stored version's bound instead, so the echoed and the recorded one cannot differ.
     private const int ReportedNameMaxLength = 64;
 
     public async Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct)
@@ -23,38 +19,31 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
             return ConnectionTestView.NotConfigured(baseAddress?.ToString());
         }
 
-        ConnectionObservation observation;
+        WhisparrAnswer<StatusReading> answered;
         try
         {
-            var response = await transport
+            answered = await transport
                 .ReadStatusAsync(new WhisparrBinding(baseAddress, apiKey), ct).ConfigureAwait(false);
-            observation = ConnectionObservation.Answered(
-                response.StatusCode,
-                response.Value?.ContentType,
-                WhisparrStatusDocument.Parse(response.Value?.Body));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            // The caller turns this into an answer for the user, so nothing here rethrows and the
-            // swallowed failure emits exactly one line.
             WhisparrSyncLog.ConnectionTestProducedNoResponse(
                 logger, WhisparrSyncLog.Classify(failure), baseAddress.Host);
-            observation = ConnectionObservation.TransportFailed();
+            answered = new WhisparrAnswer<StatusReading>(WhisparrOutcome.NoAnswer, null, null);
         }
 
-        return Describe(observation, baseAddress);
+        return Describe(answered, baseAddress);
     }
 
-    private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
+    private static ConnectionTestView Describe(WhisparrAnswer<StatusReading> answered, Uri baseAddress)
     {
-        var kind = ConnectionFailureClassifier.Classify(observation);
-        var otherApplication = ConnectionFailureClassifier.OtherApplication(observation.Document);
+        var document = answered.Value?.Document;
+        var otherApplication = ConnectionFailureClassifier.OtherApplication(document);
 
-        // Nothing between the response buffer's ceiling and this projection bounds what the answering
-        // instance sent, so every echoed string is shortened here.
+        // The answering application decides the length of both strings, so they are shortened here.
         return new ConnectionTestView(
-            kind,
-            BoundedText.Shorten(observation.Document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
+            ConnectionFailureClassifier.Classify(answered),
+            BoundedText.Shorten(document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
             BoundedText.Shorten(otherApplication, ReportedNameMaxLength),
             baseAddress.ToString());
     }

@@ -1,16 +1,14 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>The metadata source an instance states, and whether its owner can still change it.</summary>
+/// <summary><c>Locked</c> is false while the user can still change the source.</summary>
 internal sealed record StatedMetadataSource(MetadataSource Source, bool Locked);
 
-/// <summary>The media management settings the setup check reads. Null is one the instance does not state.</summary>
+/// <summary>Null is a setting Whisparr does not state.</summary>
 internal sealed record MediaManagementSettings(bool? LinksIntoPlace, bool? RenamesFolders);
 
-// What the instance states in its settings resources.
 internal static class WhisparrSettingsProjector
 {
     internal const string HardLinkSetting = "copyUsingHardlinks";
@@ -33,7 +31,7 @@ internal static class WhisparrSettingsProjector
     internal static bool? MonitorsNewItems(string body)
         => ObjectIn(body) is { } settings ? Flag(settings, "whisparrMonitorNewItems") : null;
 
-    // Null where the answer names a source this product does not read.
+    // Null where the answer names a source this extension does not read.
     internal static StatedMetadataSource? SourceIn(string body)
         => ObjectIn(body) is { } settings && SourceNamed(Text(settings, "sceneMetadataSource")) is { } source
             ? new StatedMetadataSource(source, Flag(settings, "locked") == true)

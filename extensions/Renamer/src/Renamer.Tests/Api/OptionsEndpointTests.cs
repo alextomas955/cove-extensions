@@ -18,9 +18,6 @@ public sealed class OptionsEndpointTests
     private const string Route = TransportHost.BaseRoute + "/options";
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    // One settings document governs every kind, so these routes carry the permission Cove puts on its
-    // own extension-data routes rather than a media permission. Holding write over one kind does not
-    // reach it.
     private static FakePrincipalAccessor Configurer() =>
         FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure);
 
@@ -63,10 +60,9 @@ public sealed class OptionsEndpointTests
         loaded["filenameTemplate"] = "$title";
 
         var put = await host.Client.PutAsync(Route, JsonBody(loaded.ToJsonString()));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
-        // The stored blob, not the response: the spelling on disk is what every installed blob already
-        // uses and what the extension's own load path reads.
+        // The stored value, because its spelling is what every existing install already holds.
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal("$title", (string?)stored["FilenameTemplate"]);
         Assert.Equal("DropAll", (string?)stored["Performers"]!["OnOverflow"]);
@@ -77,13 +73,8 @@ public sealed class OptionsEndpointTests
         Assert.Equal(OverflowPolicy.DropAll, view.Options.Performers.OnOverflow);
     }
 
-    // The panel's type drops the generated optional markers, so every member has to be on the wire. A
-    // member the server omitted would read as undefined behind a type that says it cannot be.
-    //
-    // Compared against the committed wire document, which is what the TypeScript types are generated
-    // from, rather than against RenamerOptions itself: reading the expected names off the same type
-    // the response is serialized from makes the two agree whatever either does, and a property the
-    // model declares but never serializes is not a defect this test should report.
+    // The committed document, because the TypeScript types are generated from it. RenamerOptions would agree
+    // with its own serialization.
     [Fact]
     public async Task Get_WritesEveryMemberTheWireDocumentDeclares()
     {
@@ -93,7 +84,7 @@ public sealed class OptionsEndpointTests
 
         using var document = JsonDocument.Parse(
             await File.ReadAllTextAsync(
-                ExtensionOpenApiDocumentTests.CommittedDocumentPath(RenamerFixture.Manifest.Id)));
+                ExtensionOpenApiDocumentTests.CommittedDocumentPath(ShippedExtension.Manifest.Id)));
         var declared = document.RootElement
             .GetProperty("components").GetProperty("schemas").GetProperty(nameof(RenamerOptions))
             .GetProperty("properties")
@@ -104,8 +95,6 @@ public sealed class OptionsEndpointTests
         Assert.Equal(declared, options.Select(entry => entry.Key).Order(StringComparer.Ordinal));
     }
 
-    // The per-kind map is keyed by an enum, so its key crosses the same spelling boundary the property
-    // names do, and the panel indexes that map by a key it has to spell correctly.
     [Fact]
     public async Task Get_SpellsThePerKindMapKeyForTheWire_AndPutStoresItBack()
     {
@@ -120,24 +109,22 @@ public sealed class OptionsEndpointTests
         Assert.Equal(["video"], loaded["kinds"]!.AsObject().Select(entry => entry.Key));
 
         var put = await host.Client.PutAsync(Route, JsonBody(loaded.ToJsonString()));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal(["Video"], stored["Kinds"]!.AsObject().Select(entry => entry.Key));
         Assert.False((bool?)stored["Kinds"]!["Video"]!["Enabled"]);
     }
 
-    // A save stores what a load would answer, so no reader of the raw blob, and no build whose load
-    // repairs less, sees a null list or a zero length cap.
     [Fact]
-    public async Task Put_StoresTheRepairedOptions_NotANullListOrAZeroCap()
+    public async Task Put_OverAnUnreadableBlob_StoresTheRepairedOptions_AndAnswersWithThem()
     {
-        var store = new FakeStore();
+        var store = await StoreHolding("{not json");
         await using var host = await TransportHost.BootAsync(Configurer(), store);
 
         var put = await host.Client.PutAsync(
             Route, JsonBody("""{"FilenameTemplate":"$title","FilenameMax":0,"FullPathMax":0,"DropOrder":null}"""));
-        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal("$title", (string?)stored["FilenameTemplate"]);
@@ -146,6 +133,10 @@ public sealed class OptionsEndpointTests
         Assert.Equal(
             ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"],
             stored["DropOrder"]!.AsArray().Select(field => (string?)field));
+
+        var answered = await put.Content.ReadAsStringAsync();
+        Assert.Equal(255, (int?)JsonNode.Parse(answered)!["options"]!["filenameMax"]);
+        Assert.Equal(await host.Client.GetStringAsync(Route), answered);
     }
 
     [Fact]
@@ -184,14 +175,18 @@ public sealed class OptionsEndpointTests
         Assert.Equal(legacy, await store.GetAsync(OptionsStore.Key));
     }
 
-    [Fact]
-    public async Task Get_WithABlobThatCannotBeParsed_AnswersDefaultsAndSaysSo()
+    [Theory]
+    [InlineData("{not json", true)]
+    [InlineData("null", true)]
+    [InlineData(" ", false)]
+    public async Task Get_WithABlobThatHoldsNoOptions_AnswersDefaults_AndSaysWhenItWasUnreadable(
+        string stored, bool unreadable)
     {
-        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding("{not json"));
+        await using var host = await TransportHost.BootAsync(Configurer(), await StoreHolding(stored));
 
         var view = await host.Client.GetFromJsonAsync<OptionsView>(Route, Web);
         Assert.NotNull(view);
-        Assert.True(view.Unreadable);
+        Assert.Equal(unreadable, view.Unreadable);
         Assert.Equal(OptionsJson.Canonical(new RenamerOptions()), OptionsJson.Canonical(view.Options));
     }
 
@@ -204,44 +199,13 @@ public sealed class OptionsEndpointTests
         var put = await host.Client.PutAsync(Route, JsonBody("{not json"));
         Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
 
-        // The code as well as the status, because the panel reads the code to decide what it says. A
-        // refusal that kept the status and lost the code would read here as the same answer.
+        // The panel reads the code to decide what it says.
         var problem = await put.Content.ReadFromJsonAsync<JsonElement>(Web);
         Assert.Equal("INVALID_OPTIONS", problem.GetProperty(Problems.CodeMember).GetString());
         Assert.Equal(0, store.SetCallCount);
     }
 
-    // A caller who may rename videos may not reconfigure the extension: one settings document decides
-    // how every kind is named and where it is moved, and the auto-rename it can switch on runs later as
-    // System.
-    [Fact]
-    public async Task Put_WithMediaWriteButNotExtensionsConfigure_IsForbiddenAndWritesNothing()
-    {
-        var store = new FakeStore();
-        await using var host = await TransportHost.BootAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite),
-            store);
-
-        var put = await host.Client.PutAsync(Route, JsonBody("""{"FilenameTemplate":"$title"}"""));
-
-        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
-        Assert.Equal(0, store.SetCallCount);
-    }
-
-    [Fact]
-    public async Task Get_WithMediaReadButNotExtensionsConfigure_IsForbidden()
-    {
-        await using var host = await TransportHost.BootAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var resp = await host.Client.GetAsync(Route);
-
-        Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
-    }
-
-    // A stored blob can carry a present key with no value: the store's non-null restore does not reach
-    // inside a collection, so the entry survives the load and the serializer writes it out. The
-    // generated client takes its nullability from the declaration, so the declaration has to admit it.
+    // The null restore does not reach inside a collection, so a null entry survives the load.
     [Fact]
     public async Task Get_AKindEntryWithNoValue_IsServedAsNull_AndTheContractSaysSo()
     {

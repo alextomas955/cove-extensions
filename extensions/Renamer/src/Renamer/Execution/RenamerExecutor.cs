@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Events;
 using Renamer.Options;
 using Renamer.Planner;
@@ -7,29 +8,23 @@ using static Renamer.Planner.PathOps;
 
 namespace Renamer.Execution;
 
-// Applies each plan item independently; one item's failure does not abort the batch. The order per
-// item is fixed: re-check the collision against disk and database, move on disk, set
-// Basename/ParentFolderId and save once, then assert the Path Cove recomputed matches the on-disk
-// path, then journal and publish. A move that succeeded followed by a save that failed is rolled back
-// on disk.
+// The order per file is fixed: check the target again, move on disk, save the row, check that Cove
+// computed the same path, then journal and publish. A file whose save fails goes back on disk.
 //
-// BaseFileEntity.Path is never assigned here: Cove recomputes it from Basename/ParentFolderId inside
-// the save. A locked source comes back from DiskMover as a skip; the lock is not forced.
+// Never set BaseFileEntity.Path: Cove computes it from Basename and ParentFolderId when the row is saved.
 public sealed class RenamerExecutor
 {
     private readonly IRenamerDataPort _port;
     private readonly IEventBus _eventBus;
-    private readonly IRevertJournal _journal;
+    private readonly CoveRevertJournal _journal;
     private readonly string _runId;
     private readonly CrossVolumeMover _cross;
+    private readonly MovedFileSaver _saver;
 
-    // Bound on the execution-time collision suffix loop before giving up with a skip.
     private const int MaxSuffixAttempts = 1000;
 
-    // The run id names the batch every journalled row belongs to. A row that names no batch can be
-    // stored but never read back, so an undo would find nothing; the caller passes the run id it
-    // opened the batch with.
-    public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, IRevertJournal journal, string runId,
+    // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
+    public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
     {
         _port = port;
@@ -37,42 +32,26 @@ public sealed class RenamerExecutor
         _journal = journal;
         _runId = runId;
         _cross = cross ?? new CrossVolumeMover();
+        _saver = new MovedFileSaver(port, _cross);
     }
 
-    // NewPath is the intended path on a skip or a failure. Reason says why a skip or a failure
-    // happened, or what went wrong alongside a rename that still succeeded (a rejected sidecar, an
-    // unwritten revert-log entry, a source folder that could not be cleaned up); it is null when a
-    // rename had nothing to report.
+    // NewPath is the intended path on a skip or a failure. A renamed file can have a Reason too: it then says
+    // what went wrong beside the rename, such as a sidecar that did not move.
     public sealed record ItemResult(int FileId, string OldPath, string NewPath, RenamerStatus Status, string? Reason);
 
-    // A failed item is one whose save threw or whose saved row did not recompute to the on-disk path.
-    // Both roll the disk back; a save that committed is also written back off the file row. The item's
-    // Reason says which happened and how far the recovery got, since the bucket does not.
-    //
-    // It carries no copy of the journalled rows. The journal table is the durable record of what can be
-    // put back, so a second in-memory list would drift from it, and it would have to be thread-safe as
-    // well: one result object is built per worker while one journal is shared by all of them.
     public sealed record RenamerRunResult(
         IReadOnlyList<ItemResult> Renamed,
         IReadOnlyList<ItemResult> Skipped,
         IReadOnlyList<ItemResult> Failed);
 
-    // Items the planner already classified as skip or no-op are carried into the skipped bucket
-    // untouched. A cancellation aborts the run.
-    //
-    // preResolvedFolderIds maps a target folder path to its folder id, resolved once in the caller's
-    // sequential phase. With it, no parallel worker does a check-then-act folder create on a shared
-    // Folder row, which raced to duplicate rows and a DbUpdateException. When the map is absent, or
-    // carries no entry for a path, the executor resolves the folder itself; that is safe only because
-    // the callers that omit the map are single-threaded.
+    // preResolvedFolderIds maps a target folder to its row id. A caller that runs this in parallel must pass
+    // it: two workers that create the same folder row at once fail on Cove's unique index.
     public async Task<RenamerRunResult> ExecuteAsync(
         RenamerPlan plan, RenamerOptions options,
         IReadOnlyDictionary<string, int>? preResolvedFolderIds = null, CancellationToken ct = default)
     {
         var buckets = new ResultBuckets([], [], []);
 
-        // Plan items reference file ids, not captions, so the entity is loaded once here to resolve
-        // each file's sidecar set.
         var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
         var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];
 
@@ -85,9 +64,7 @@ public sealed class RenamerExecutor
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // A cancellation on host shutdown is not a per-item failure, so the filter excludes it.
-                // Any other throw outside the save path fails that one item and the batch continues;
-                // save-path throws are handled inside the item.
+                // A failed save is handled inside the item. Anything else fails this one item.
                 buckets.Failed.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.Failed,
                     $"unexpected error: {ex.Message}"));
             }
@@ -98,16 +75,11 @@ public sealed class RenamerExecutor
 
     private sealed record ResultBuckets(List<ItemResult> Renamed, List<ItemResult> Skipped, List<ItemResult> Failed);
 
-    // One item's state once its disk move has succeeded, carried through the save, the rollback and the
-    // post-commit steps.
     private sealed record MovedItem(
         RenamerPlanItem Item,
         RenamerFile? SrcFile,
         bool IsMove,
         string NewFull,
-        string NativeOld,
-        string NativeNew,
-        bool SameVolume,
         IReadOnlyList<SidecarMove> MovedSidecars,
         List<(int CaptionId, string NewFilename)> AppliedCaptionRenames);
 
@@ -118,20 +90,9 @@ public sealed class RenamerExecutor
         ResultBuckets buckets,
         CancellationToken ct)
     {
-        if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
+        if (await SkipBeforeMoveAsync(item, ct) is { } skip)
         {
-            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason));
-            return;
-        }
-
-        // A source that is in the database but gone from disk reaches the mover as a
-        // FileNotFoundException or a DirectoryNotFoundException, both of which derive from IOException
-        // and so bucket as SkipLocked, labelling a gone file "in use". This check runs before the folder
-        // resolve, the collision loop and the mover, and nothing has been moved or saved yet.
-        if (!File.Exists(ToNative(item.OldFullPath)))
-        {
-            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
-                RenamerStatus.SkipMissingSource, "skipped: source file is missing on disk"));
+            buckets.Skipped.Add(skip);
             return;
         }
 
@@ -140,8 +101,7 @@ public sealed class RenamerExecutor
         var srcFile = filesById.GetValueOrDefault(item.FileId);
         int targetFolderId = await ResolveTargetFolderIdAsync(item, isMove, srcFile, preResolvedFolderIds, ct);
 
-        // The planner's snapshot may be stale by now, so the collision is re-checked against both disk
-        // and database and re-suffixed until the name is free.
+        // The library may have changed since the plan was made.
         string targetFolder = item.TargetFolderPath;
         var (candidate, newFull, isFree) = await FindFreeTargetNameAsync(item, targetFolderId, options, ct);
         if (!isFree)
@@ -151,9 +111,7 @@ public sealed class RenamerExecutor
             return;
         }
 
-        // The suffix loop works from a fresher snapshot than the plan saw, so it can settle on a name
-        // longer than any the plan measured. This re-measure precedes the sidecar plan and every disk
-        // write, so a rejected candidate leaves the source where it is.
+        // The number added here can make the name longer than any the plan measured.
         var budget = PathConfinement.WithinBudget(targetFolder, candidate, options);
         if (!budget.Accepted)
         {
@@ -165,20 +123,17 @@ public sealed class RenamerExecutor
         var (plannedSidecars, captionRenames, sidecarWarnings) =
             PlanSidecarMoves(srcFile, item.OldFullPath, targetFolder, candidate, options);
 
-        // The disk move runs before the database is touched, so a failed move leaves the database
-        // untouched and never pointing at a missing file.
-        string nativeOld = ToNative(item.OldFullPath);
-        string nativeNew = ToNative(newFull);
+        // Disk before database, so that a failed move leaves no row naming a file that is not there.
         bool sameVolume = VolumeClassifier.SameVolume(item.OldFullPath, newFull);
 
         var move = await Movers.MoveAsync(
-            sameVolume, _cross, nativeOld, nativeNew,
+            sameVolume, _cross, ToNative(item.OldFullPath), ToNative(newFull),
             [.. plannedSidecars.Select(s => new SidecarMove(ToNative(s.From), ToNative(s.To)))], ct);
         var movedSidecars = move.MovedSidecars;
         var moverWarnings = move.Warnings;
 
-        // Another file took the name after it was found free. It is on disk now, so the next search
-        // passes it. A case-only rename is its own target, and searching again would find the same name.
+        // Another file took the name after it was found free. The next search sees it on disk. A rename that
+        // changes only case is its own target, and searching again would find the same name.
         if (move.Outcome == MoveOutcome.TargetExists && !IsSelfPath(newFull, item.OldFullPath))
         {
             await ExecuteItemAsync(plan, item, options, filesById, preResolvedFolderIds, buckets, ct);
@@ -193,7 +148,7 @@ public sealed class RenamerExecutor
             return;
         }
 
-        // Only the captions that actually moved on disk get their DB Filename updated.
+        // A caption that stayed on disk keeps its stored name.
         var movedCaptionNames = movedSidecars
             .Select(s => BasenameOf(NormalizeSlash(s.To)))
             .ToHashSet(StringComparer.Ordinal);
@@ -201,11 +156,6 @@ public sealed class RenamerExecutor
             .Where(cr => movedCaptionNames.Contains(cr.NewFilename))
             .ToList();
 
-        var moved = new MovedItem(
-            item, srcFile, isMove, newFull, nativeOld, nativeNew, sameVolume, movedSidecars, appliedCaptionRenames);
-
-        // The save follows the disk move, and a throw from it rolls the disk back. The filename-derived
-        // title rides in the same save as the rename that produced it.
         var mutation = new RenamerFileMutation(
             item.FileId, candidate, isMove ? targetFolderId : null,
             appliedCaptionRenames.Count > 0 ? appliedCaptionRenames : null,
@@ -213,22 +163,52 @@ public sealed class RenamerExecutor
                 ? new RenamerEntityTitleWrite(plan.Kind, plan.EntityId, derived)
                 : null);
 
-        string? saveFailure = await SaveOrRollBackAsync(moved, mutation, ct);
-        if (saveFailure is not null)
+        var failure = await _saver.SaveOrPutBackAsync(
+            new CompletedMove(item.OldFullPath, newFull, sameVolume, movedSidecars, srcFile), mutation, ct);
+        if (failure is not null)
         {
-            buckets.Failed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.Failed, saveFailure));
+            buckets.Failed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.Failed,
+                DescribeFailure(item, newFull, failure)));
             return;
         }
 
-        var postCommitWarnings = await RunPostCommitStepsAsync(plan, moved, options, ct);
+        var moved = new MovedItem(item, srcFile, isMove, newFull, movedSidecars, appliedCaptionRenames);
+        var postCommitWarnings = await RunPostCommitStepsAsync(plan, moved, options);
 
         var itemWarnings = sidecarWarnings.Concat(moverWarnings).Concat(postCommitWarnings).ToList();
         buckets.Renamed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, item.Status,
             itemWarnings.Count > 0 ? string.Join("; ", itemWarnings) : null));
     }
 
-    // A move prefers the caller's pre-resolved folder id so that no parallel worker does a
-    // check-then-act create on a shared Folder row. The parallel batch path always passes the map.
+    // Null when the item can go on.
+    private async Task<ItemResult?> SkipBeforeMoveAsync(RenamerPlanItem item, CancellationToken ct)
+    {
+        if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason);
+        }
+
+        // Checked first, because the mover reports a missing file as an IOException, which would call a file
+        // that is gone "in use".
+        if (!File.Exists(ToNative(item.OldFullPath)))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
+                RenamerStatus.SkipMissingSource, "skipped: source file is missing on disk");
+        }
+
+        // The plan checked this too, but a drive can go away during a long run. The move would then create
+        // the library folder on another drive.
+        if (item.Status == RenamerStatus.Move
+            && PathConfinement.ContainingRoot(item.TargetFolderPath, _port.LibraryRoots) is { } root
+            && !await _port.FolderExistsAsync(root, ct))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.SkipRootMissing,
+                $"skipped: the library folder '{root}' is not there now - its drive may not be connected");
+        }
+
+        return null;
+    }
+
     private async Task<int> ResolveTargetFolderIdAsync(
         RenamerPlanItem item, bool isMove, RenamerFile? srcFile,
         IReadOnlyDictionary<string, int>? preResolvedFolderIds, CancellationToken ct)
@@ -244,8 +224,7 @@ public sealed class RenamerExecutor
                 : await _port.GetOrCreateFolderIdAsync(item.TargetFolderPath, ct);
     }
 
-    // IsFree is false once the suffix attempts run out; Candidate and NewFull then hold the last name
-    // tried.
+    // When IsFree is false, the name is the last one tried.
     private async Task<(string Candidate, string NewFull, bool IsFree)> FindFreeTargetNameAsync(
         RenamerPlanItem item, int targetFolderId, RenamerOptions options, CancellationToken ct)
     {
@@ -254,10 +233,7 @@ public sealed class RenamerExecutor
         string candidate = item.NewBasename;
         string newFull = JoinPath(targetFolder, candidate);
         int attempt = 0;
-        // The disk check excludes only the source file's own case-variant slot. On a case-insensitive
-        // volume File.Exists("Movie.mkv") is true while "movie.mkv" exists, and a case-only rename of
-        // the file onto itself is the move the OS performs, not a clobber. A different file at that name
-        // still collides. The database check already excludes the source row.
+        // Where the volume ignores case, a rename that changes only case finds the file itself at the target.
         while ((File.Exists(ToNative(newFull)) && !IsSelfPath(newFull, item.OldFullPath))
                || await _port.CollisionExistsAsync(targetFolderId, candidate, item.FileId, ct))
         {
@@ -273,123 +249,55 @@ public sealed class RenamerExecutor
         return (candidate, newFull, true);
     }
 
-    // Returns null when the save committed and its row recomputes to the on-disk path, otherwise the
-    // item's failure reason. A cancelled save is rethrown after the disk is rolled back.
-    private async Task<string?> SaveOrRollBackAsync(MovedItem moved, RenamerFileMutation mutation, CancellationToken ct)
+    private static string DescribeFailure(RenamerPlanItem item, string newFull, SaveFailure failure)
+        => failure switch
+        {
+            SaveFailure.NotSaved notSaved => notSaved.Reason,
+            SaveFailure.PathMismatch mismatch => DescribeMismatch(item, newFull, mismatch),
+            _ => throw new UnreachableException(),
+        };
+
+    private static string DescribeMismatch(
+        RenamerPlanItem item, string newFull, SaveFailure.PathMismatch mismatch)
     {
-        try
+        string what = $"recomputed Path '{mismatch.Recomputed}' != on-disk '{NormalizeSlash(newFull)}'";
+        if (!mismatch.FileReturned)
         {
-            string recomputed = await _port.ApplyAndSaveAsync(mutation, ct);
-            string expected = NormalizeSlash(moved.NewFull);
-            if (!PathsEqual(recomputed, expected))
-            {
-                return await RollBackRecomputeMismatchAsync(moved, recomputed, expected, ct);
-            }
-        }
-        catch (Exception ex)
-        {
-            // The save failed after the move succeeded, for instance when the
-            // (ParentFolderId, Basename) unique index throws a DbUpdateException. The disk goes back
-            // through the mover that moved it, so disk and database stay consistent.
-            //
-            // A best-effort rollback can fail to restore, when the old slot was re-occupied, a
-            // cross-volume copy-back failed verify, or a target is locked, and it reports that in its
-            // warnings. Discarding them would report a file as rolled back when it was not, leaving a
-            // silent disk and database divergence.
-            //
-            // The rollback runs on CancellationToken.None when the save was cancelled, because the
-            // ambient token is already cancelled.
-            var rollbackCt = ex is OperationCanceledException ? CancellationToken.None : ct;
-            IReadOnlyList<string> rbWarnings = await Movers.RollbackAsync(
-                moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars, rollbackCt);
-
-            if (ex is OperationCanceledException)
-            {
-                throw;
-            }
-
-            return rbWarnings.Count > 0
-                ? $"DB save failed; rollback INCOMPLETE: {ex.Message}; rollback warnings: {string.Join("; ", rbWarnings)}"
-                : $"DB save failed; file rolled back: {ex.Message}";
+            return $"{what}; the file did NOT return to its old path, so the committed row is "
+                + $"left naming the new one{mismatch.RollbackNote}";
         }
 
-        return null;
-    }
-
-    // Disk and database disagree after a save that committed. The disk goes back to the old path
-    // through the mover that moved it, and the rollback warnings are captured so an incomplete rollback
-    // is not reported as a clean one. No journal row and no event on this path: the move is being
-    // undone, so there is nothing to reindex or to undo. Returns the item's failure reason.
-    private async Task<string> RollBackRecomputeMismatchAsync(
-        MovedItem moved, string recomputed, string expected, CancellationToken ct)
-    {
-        var item = moved.Item;
-        IReadOnlyList<string> rbWarnings = await Movers.RollbackAsync(
-            moved.SameVolume, _cross, moved.NativeOld, moved.NativeNew, moved.MovedSidecars, ct);
-
-        string mismatch = $"recomputed Path '{recomputed}' != on-disk '{expected}'";
-        string warned = rbWarnings.Count > 0
-            ? $"; rollback warnings: {string.Join("; ", rbWarnings)}"
-            : "";
-
-        // Whether the row may be put back is read off the primary file's own location. A rollback
-        // reports its sidecars and the primary in one warning list, so judging by the list would let a
-        // caption that could not come back leave the row naming a location the media file has left. A
-        // case-only rename is its own target on a case-insensitive volume, so the vacated-target half of
-        // the check is skipped for one.
-        bool primaryBack = File.Exists(moved.NativeOld)
-            && (IsSelfPath(moved.NewFull, item.OldFullPath) || !File.Exists(moved.NativeNew));
-
-        if (!primaryBack)
-        {
-            return $"{mismatch}; the file did NOT return to its old path, so the committed row is "
-                + $"left naming the new one{warned}";
-        }
-
-        string? restoreFailure = await RestoreSavedRowAsync(
-            item.FileId, item.OldFullPath, moved.SrcFile, moved.IsMove, moved.AppliedCaptionRenames, ct);
-
-        // The title that rode in the same save is not part of the row's location and is not reverted
-        // with it, so a reader of this reason is told it is still there.
         string titleKept = item.DerivedTitle is { Length: > 0 }
             ? "; the filename-derived title recorded in that save was not reverted"
             : "";
 
-        return restoreFailure is null
-            ? $"{mismatch}; rolled back{titleKept}{warned}"
-            : $"{mismatch}; file rolled back, database row NOT confirmed at the old path: "
-              + $"{restoreFailure}{titleKept}{warned}";
+        return mismatch.RowError is null
+            ? $"{what}; rolled back{titleKept}{mismatch.RollbackNote}"
+            : $"{what}; file rolled back, database row NOT confirmed at the old path: "
+              + $"{mismatch.RowError}{titleKept}{mismatch.RollbackNote}";
     }
 
-    // Everything here runs with the save committed and the on-disk path already checked, so it sits
-    // outside the rollback catch in SaveOrRollBackAsync. A throw here is not a save failure: reverting
-    // the move would undo a rename the database agrees with. Each step is best-effort and its failure
-    // becomes a warning on the renamed result.
+    // The save is committed, so a failure here is a warning. Moving the file back would undo a rename the
+    // database already holds.
     private async Task<List<string>> RunPostCommitStepsAsync(
-        RenamerPlan plan, MovedItem moved, RenamerOptions options, CancellationToken ct)
+        RenamerPlan plan, MovedItem moved, RenamerOptions options)
     {
         var item = moved.Item;
         var postCommitWarnings = new List<string>();
 
-        // The journal row carries the same entity id the event below publishes, so undo reconstructs the
-        // forward event from the row. Seq is 0 because the journal mints it on append.
-        //
-        // The row and its delta are appended at this one site, so a crash cannot leave them disagreeing.
-        //
-        // A failed append costs this item its undo entry and nothing more: the file is where the
-        // database says it is.
+        // Not cancellable: without this row the file cannot be put back by an undo. Seq is assigned on append.
         try
         {
             var delta = BuildRevertDelta(moved.SrcFile, moved.MovedSidecars, moved.AppliedCaptionRenames);
             await _journal.AppendAsync(
-                new RevertRow(_runId, Seq: 0, plan.EntityId, item.FileId, item.OldFullPath, delta.Serialize()), ct);
+                new RevertRow(_runId, Seq: 0, plan.EntityId, item.FileId, item.OldFullPath, delta.Serialize()),
+                CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             postCommitWarnings.Add($"revert-log entry not written: {ex.Message}");
         }
 
-        // A throwing bus leaves the journal row standing, so its failure carries its own warning.
         try
         {
             _eventBus.Publish(new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId));
@@ -399,15 +307,13 @@ public sealed class RenamerExecutor
             postCommitWarnings.Add($"rename event not published: {ex.Message}");
         }
 
-        // The empty-source-folder cleanup runs last, never before the save: a failed save rolls the disk
-        // back, so deleting the source directory earlier could be unrecoverable. It runs only when the
-        // move changed the parent directory, since a same-folder rename leaves the file there. The
-        // cleaner classifies the states it anticipates; the try covers the ones it does not.
+        // Last, because a failed save moves the file back into this folder.
         if (moved.IsMove && options.RemoveEmptyFolder && !PathsEqual(DirOf(item.OldFullPath), DirOf(moved.NewFull)))
         {
             try
             {
-                var (_, cleanupWarning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(DirOf(item.OldFullPath));
+                var (_, cleanupWarning) = EmptySourceFolderCleaner.TryRemoveIfEmpty(
+                    DirOf(item.OldFullPath), _port.LibraryRoots);
                 if (cleanupWarning is not null)
                 {
                     postCommitWarnings.Add(cleanupWarning);
@@ -422,8 +328,7 @@ public sealed class RenamerExecutor
         return postCommitWarnings;
     }
 
-    // A configured same-stem neighbour goes to the disk-move list alone and never to the caption rename
-    // list, because it carries no database row to update.
+    // A file taken by its extension has no database row, so it is only moved and never renamed as a caption.
     private static (List<SidecarMove> plannedSidecars,
         List<(int CaptionId, string NewFilename)> captionRenames,
         List<string> warnings)
@@ -437,10 +342,8 @@ public sealed class RenamerExecutor
         var warnings = new List<string>();
         foreach (var cap in captions)
         {
-            // A caption filename is a basename, never a path fragment: a separator or a parent-traversal
-            // segment would let a malformed row build a sidecar move reaching outside the primary's
-            // source and target folders. Nothing downstream re-checks it: the movers apply no
-            // confinement.
+            // A separator or ".." in a stored caption name would move a file outside the two folders, and
+            // nothing after this checks it.
             if (!IsPlainBasename(cap.Filename))
             {
                 warnings.Add($"sidecar skipped: caption filename '{cap.Filename}' is not a plain basename");
@@ -461,10 +364,7 @@ public sealed class RenamerExecutor
         return (plannedSidecars, captionRenames, warnings);
     }
 
-    // Only the exact stem plus a listed extension is taken, so the candidate set is the stem's own
-    // neighbours and never a directory sweep. The extension compare is ordinal-ignore-case in code:
-    // File.Exists on a composed path answers case-insensitively only where the filesystem does, so a
-    // listed `SRT` would miss an on-disk `clip.srt` on the case-sensitive volume the host runs on.
+    // Compared without case in code, because File.Exists does that only where the volume does.
     private static void PlanNeighborMoves(
         RenamerFile srcFile, string oldDir, string targetFolder, string newStem,
         IReadOnlyList<string> associatedExtensions, List<SidecarMove> plannedSidecars)
@@ -484,20 +384,17 @@ public sealed class RenamerExecutor
                 continue;
             }
 
-            // Both sides use the on-disk spelling, so a moved sidecar keeps the extension casing it
-            // had on disk and not the casing in the setting.
+            // Both sides use the spelling on disk, so the file keeps the case its extension has.
             string source = JoinPath(oldDir, srcStem + "." + diskExt);
             string target = JoinPath(targetFolder, newStem + "." + diskExt);
 
-            // An in-place or case-only rename leaves source and target equal; skipping it mirrors
-            // the primary's self-path handling and avoids a spurious skip-not-clobber warning.
-            if (PathsEqual(source, target))
+            // An in-place rename would otherwise report its own target as taken.
+            if (string.Equals(source, target, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            // De-dupe against the captions already planned so a tracked caption that also matches
-            // a listed extension is never moved twice.
+            // A tracked caption can also match a listed extension.
             if (plannedSidecars.Any(s => PathsEqual(s.From, source)))
             {
                 continue;
@@ -507,8 +404,7 @@ public sealed class RenamerExecutor
         }
     }
 
-    // The configured extension without its leading dot, or null when nothing is left or the entry is
-    // not a leaf extension.
+    // Null when the entry is empty or is not just an extension.
     private static string? LeafExtension(string raw)
     {
         string normExt = raw.StartsWith('.') ? raw[1..] : raw;
@@ -517,8 +413,7 @@ public sealed class RenamerExecutor
             return null;
         }
 
-        // A configured extension is a leaf extension, never a path fragment: a malformed entry such as
-        // "srt/../../elsewhere" would build a sidecar target outside the primary's folder.
+        // An entry such as "srt/../../elsewhere" would move a file outside the folder.
         if (normExt.IndexOfAny(['/', '\\']) >= 0 || normExt.Contains(".."))
         {
             return null;
@@ -527,21 +422,16 @@ public sealed class RenamerExecutor
         return normExt;
     }
 
-    // True for a leaf name: no directory part under either separator convention, and no parent-traversal
-    // segment. Both separators are tested whatever the host is, because the value comes from a database
-    // row a different platform may have written, and Path.GetFileName splits on the running platform's
-    // separator only.
+    // Tests both separators, because Path.GetFileName knows only the running platform's and the row may come
+    // from another one.
     private static bool IsPlainBasename(string filename)
         => filename.Length > 0
             && filename.IndexOfAny(['/', '\\']) < 0
             && !filename.Contains("..", StringComparison.Ordinal)
             && string.Equals(Path.GetFileName(filename), filename, StringComparison.Ordinal);
 
-    // Keyed ordinal-ignore-case with the on-disk spelling as the value. The filesystem filter is the
-    // stem, so the candidate set is the primary's own neighbours and does not grow with the folder. A
-    // wildcard character inside a stem widens that filter but changes nothing that is taken, because the
-    // exact stem comparison here decides. When one extension is present in more than one casing, the
-    // ordinal-smallest spelling wins, so the choice does not depend on the filesystem's order.
+    // A wildcard in the stem widens the search pattern, so the exact compare below decides. When a file exists
+    // in two spellings the first in ordinal order wins, so the choice does not vary with the file system.
     private static Dictionary<string, string> SameStemExtensions(string dir, string stem)
     {
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -572,11 +462,8 @@ public sealed class RenamerExecutor
         return found;
     }
 
-    // The reverse-replay payload for one journalled file, built from what the mover and the save
-    // actually did. A caption goes in under its original stored filename, because the reverse direction
-    // needs the value it restores to, and deriving it later would reintroduce the non-invertible
-    // transform this payload exists to avoid. A rename that carried nothing yields RevertDelta.Empty,
-    // which serializes to the journal column's empty marker.
+    // Records what really moved. A caption goes in under its old stored name, because the new name cannot be
+    // turned back into it.
     private static RevertDelta BuildRevertDelta(
         RenamerFile? srcFile,
         IReadOnlyList<SidecarMove> movedSidecars,
@@ -587,8 +474,7 @@ public sealed class RenamerExecutor
             return RevertDelta.Empty;
         }
 
-        // The names as they stood before the save rewrote them. The loaded entity is the only place they
-        // still exist by the time this runs.
+        // The save has overwritten these names, so the entity loaded before it is their only source.
         var originalCaptionNames = new Dictionary<int, string>();
         foreach (var cap in srcFile?.Captions ?? [])
         {
@@ -604,57 +490,16 @@ public sealed class RenamerExecutor
             }
         }
 
-        // The movers speak native separators; the journal speaks forward-slash, as every other path it
-        // stores does.
         return new RevertDelta(
             [.. movedSidecars.Select(s => new RevertSidecarDelta(NormalizeSlash(s.From), NormalizeSlash(s.To)))],
             captions);
     }
 
-    // Writes a committed rename back off the file row: the basename, the parent folder for a move, and
-    // each caption filename the save changed. Returns null once the row recomputes to the old path, or
-    // the reason it could not be confirmed there.
-    private async Task<string?> RestoreSavedRowAsync(
-        int fileId, string oldFullPath, RenamerFile? srcFile, bool isMove,
-        IReadOnlyList<(int CaptionId, string NewFilename)> appliedCaptionRenames, CancellationToken ct)
-    {
-        if (srcFile is null)
-        {
-            return "the file's pre-rename row was not loaded";
-        }
-
-        var restoredCaptions = (srcFile.Captions ?? [])
-            .Where(c => appliedCaptionRenames.Any(cr => cr.CaptionId == c.CaptionId))
-            .Select(c => (c.CaptionId, NewFilename: c.Filename))
-            .ToList();
-
-        string recomputed;
-        try
-        {
-            recomputed = await _port.ApplyAndSaveAsync(
-                new RenamerFileMutation(
-                    fileId, srcFile.Basename, isMove ? srcFile.ParentFolderId : null,
-                    restoredCaptions.Count > 0 ? restoredCaptions : null),
-                ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ex.Message;
-        }
-
-        return PathsEqual(recomputed, oldFullPath)
-            ? null
-            : $"it recomputed to '{recomputed}', not '{NormalizeSlash(oldFullPath)}'";
-    }
-
-    // A caption "video.en.vtt" alongside "video.mkv" becomes "<newStem>.en.vtt". A caption that does not
-    // start with the old stem is left unchanged, so nothing is corrupted.
+    // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt". One with another stem keeps its name.
     private static string RetargetCaption(string captionFilename, string oldStem, string newStem)
         => captionFilename.StartsWith(oldStem, StringComparison.Ordinal)
             ? newStem + captionFilename[oldStem.Length..]
             : captionFilename;
 
-    // True when the candidate is the source file's own path: the same canonical location, differing at
-    // most by case on a case-insensitive volume.
     private static bool IsSelfPath(string candidate, string sourceFullPath) => PathsEqual(candidate, sourceFullPath);
 }

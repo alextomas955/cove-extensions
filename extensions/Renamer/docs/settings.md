@@ -154,8 +154,8 @@ leave both as they are, unorganized items are renamed where they are.
 | **Per-studio destinations** | Sends one studio's items to their own destination. The rule also covers every sub-studio that has no rule of its own. | _(none)_ |
 | **Per-tag destinations**    | Sends one tag's items to their own destination.                                                                       | _(none)_ |
 
-Each of these cards, and **Source-path destinations**, has a switch in its header. It only shows or hides
-the rules. Hidden rules still apply. To stop a rule, remove it.
+Each of these cards, and **Source-path destinations**, has a switch in its header. When you turn it off,
+the rules under it stop applying. Renamer keeps them, so you can turn them on again later.
 
 ### Source-path destinations
 
@@ -179,7 +179,7 @@ A sidecar file is a second file with the same name as the video, such as a `.srt
 | Setting                                                  | What it does                                                                                                                                             | Default   |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | **Also move sidecar files with these extensions**        | Moves and renames files that have the same name and one of these extensions, such as `srt`. A file that is already at the new name is never overwritten. | _(empty)_ |
-| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty. Undo does not bring it back.                                                                                    | Off       |
+| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty, but never a library path of Cove. Undo does not bring it back.                                                  | Off       |
 
 Captions that Cove lists for a video always move with it. Other files with the same name stay behind
 unless you add their extension. An [undo](./how-to/undo) also moves the sidecar files back.

@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -12,12 +13,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
 
-// The quality profile and the root folder an add names, with the root folder taken from the files of
-// what is being added. Both are the instance's own, read rather than assumed: an add naming either one
-// the instance does not hold is refused by it.
-//
-// An empty or unreadable list of either refuses before anything is sent. The instance refuses an add
-// naming quality profile id zero, and a fresh instance declares no root folder to name.
+// The quality profile and the root folder an add names, read from Whisparr. An empty or unreadable
+// list of either refuses before anything is sent: Whisparr refuses a quality profile id of zero,
+// and a fresh Whisparr has no root folder.
 internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
 {
     internal static Task<Resolved<AddDefaults>> ForEntityInRequestAsync(
@@ -28,28 +26,25 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, int videoId, CancellationToken ct)
         => ForRequestAsync(scopes, target, held => held.FilesOf(videoId), ct);
 
-    // For a run, whose services are System already. It records no library root that Whisparr does not
-    // reach: the root of an "Add my scenes" run was read and recorded when the route enqueued it, and a bulk
-    // monitor records what its own linking pass reads. A selection's run and a whole-catalogue run
-    // record none.
+    // For a run, whose services are System already. It records no library root that Whisparr does
+    // not reach, because the route or the linking pass records those.
     internal async Task<Resolved<AddDefaults>> ForEntityInRunAsync(
         WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
         => (await ComposeAsync(target, files.FilesOf(entity.Kind, entity.CoveId), ct).ConfigureAwait(false))
             .Defaults;
 
-    // The values before any file is counted. An answer that is not a success lists nothing, so it is
-    // refused as itself and not as an instance that offers none.
+    // An answer that is not a success is refused as itself, not as a Whisparr that offers none.
     internal static async Task<(Resolved<AddDefaults> Defaults, IReadOnlyList<OfferedRootFolder> RootFolders)>
         ReadRunWideAsync(WhisparrTarget target, CancellationToken ct)
     {
         var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
-        if (Refusal.OfRead(profiles) is var noProfiles and not MonitorRefusalKind.None)
+        if (Refusal.OfRead(profiles) is var noProfiles and not RefusalKind.None)
         {
             return (noProfiles, []);
         }
 
         var roots = target.Counted(await target.Instance.ReadRootFoldersAsync(ct).ConfigureAwait(false));
-        if (Refusal.OfRead(roots) is var noRoots and not MonitorRefusalKind.None)
+        if (Refusal.OfRead(roots) is var noRoots and not RefusalKind.None)
         {
             return (noRoots, []);
         }
@@ -58,52 +53,55 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
         return (RunWide(profiles.Value, rootFolders, target.ChosenProfile), rootFolders);
     }
 
-    // A chosen profile the instance no longer has is refused rather than replaced by the first one
-    // offered: another profile can download the wrong quality with nothing to show it.
+    // A chosen profile Whisparr no longer has is refused and not replaced by another, which could
+    // download the wrong quality with nothing to show it.
     internal static Resolved<AddDefaults> RunWide(
         OfferedQualityProfiles? profiles, IReadOnlyList<OfferedRootFolder> rootFolders, ChosenQualityProfile? chosen)
     {
         if (profiles is not { First: { } firstProfile })
         {
-            return MonitorRefusalKind.NoQualityProfile;
+            return RefusalKind.NoQualityProfile;
         }
 
         if (OfferedRootFolder.FirstAvailable(rootFolders) is not { } rootFolder)
         {
-            return MonitorRefusalKind.NoRootFolder;
+            return RefusalKind.NoRootFolder;
         }
 
         if (chosen is not null && !profiles.Offered.Any(held => held.Id == chosen.Id))
         {
-            return new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, chosen.Name);
+            return new Refusal(RefusalKind.ChosenQualityProfileGone, chosen.Name);
         }
 
         return new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder);
     }
 
-    // The files are counted as System. Cove's per-principal query filters answer a reader with the rows
-    // that reader can see, so a count taken as the caller would report an entity that holds files as
-    // holding none, and the add would go to the wrong root with no error.
+    // The files are counted as System. Cove filters rows by the caller, so a count taken as the
+    // caller could report an entity that holds files as holding none, and the add would go to the
+    // wrong root with no error.
     //
-    // The library root that Whisparr does not reach is recorded, because the settings page asks for a
-    // folder's path, or for a scanned video in it, only where a check or an add needed the folder.
-    private static async Task<Resolved<AddDefaults>> ForRequestAsync(
+    // A library root Whisparr does not reach is recorded, because the settings page asks for a
+    // folder's path only where a check or an add needed the folder.
+    private static Task<Resolved<AddDefaults>> ForRequestAsync(
         IExtensionServiceScopeFactory scopes,
         WhisparrTarget target,
         Func<EntityFiles, IQueryable<VideoFile>> filesOf,
         CancellationToken ct)
-    {
-        var (defaults, notReached) = await RunAsSystem.RunInSystemScopeAsync(
+        => RunAsSystem.RunInSystemScopeAsync(
             scopes,
-            services => services.GetRequiredService<AddDefaultsResolver>().ComposeAsync(
-                target, filesOf(services.GetRequiredService<EntityFiles>()), ct)).ConfigureAwait(false);
-        if (notReached is not null)
-        {
-            await OutboundRefusalProjector.RecordAsync(scopes, [notReached]).ConfigureAwait(false);
-        }
+            async services =>
+            {
+                var (defaults, notReached) = await services.GetRequiredService<AddDefaultsResolver>()
+                    .ComposeAsync(target, filesOf(services.GetRequiredService<EntityFiles>()), ct)
+                    .ConfigureAwait(false);
+                if (notReached is not null)
+                {
+                    await services.GetRequiredService<OutboundRefusals>().RecordAsync([notReached])
+                        .ConfigureAwait(false);
+                }
 
-        return defaults;
-    }
+                return defaults;
+            });
 
     private async Task<(Resolved<AddDefaults> Defaults, FolderAddressRefusal? NotReached)> ComposeAsync(
         WhisparrTarget target, IQueryable<VideoFile> toAdd, CancellationToken ct)

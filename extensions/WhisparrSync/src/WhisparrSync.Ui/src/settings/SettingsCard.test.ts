@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { STORED_SETTINGS } from "../common/lib/testAnswers";
@@ -38,8 +38,6 @@ function card({
     form: { draft: { ...draftFor(STORED_SETTINGS), ...draft }, edit },
   });
 }
-
-afterEach(cleanup);
 
 test("the quality profile is chosen from its list", async () => {
   const chosen = vi.fn();

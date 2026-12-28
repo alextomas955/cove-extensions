@@ -1,11 +1,4 @@
 // @vitest-environment jsdom
-// The choice is kept in local storage, which needs a DOM.
-//
-// Off by default keeps a card identical to a card with no extension registered. One shared value
-// is what lets a toolbar control reach the badges below it, which are separate host slot instances
-// with no React tree in common.
-//
-// The store is at module scope, so each test leaves the boolean as it found it.
 import { afterEach, expect, test, vi } from "vitest";
 
 import { libraryStatusOn, subscribeLibraryStatus, toggleLibraryStatus } from "./libraryToggleStore";
@@ -22,9 +15,8 @@ function observe(): { seen: () => number; unsubscribe: () => void } {
   return { seen: () => changes, unsubscribe };
 }
 
-test("the badges start hidden, so a card is unchanged until someone asks", () => {
-  expect(libraryStatusOn()).toBe(false);
-});
+test("the badges start hidden, so a card is unchanged until someone asks", () =>
+  expect(libraryStatusOn()).toBe(false));
 
 test("two subscribers created independently both observe one flip", () => {
   const first = observe();

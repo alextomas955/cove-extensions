@@ -94,7 +94,7 @@ public sealed class CallbackBodyTests
 
         Assert.Equal(
             """{"outcome":"accepted"}""", await answered.Content.ReadAsStringAsync(Ct));
-        var added = await ArrivedAsync(host);
+        var added = await host.ArrivedAsync();
         var identity = Assert.Single((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
         Assert.Equal(("https://stashdb.org/graphql", ExampleLibrary.OtherScene), (identity.Endpoint, identity.RemoteId));
 
@@ -133,8 +133,8 @@ public sealed class CallbackBodyTests
         Assert.Empty(await host.RefusedAsync());
     }
 
-    // The delivery names its scene under the member of the provider Whisparr uses. The file is still the
-    // reader's where Whisparr does not say which that is.
+    // The delivery names its scene under the member of the provider Whisparr uses. The file still
+    // belongs in the library where Whisparr does not say which that is.
     [Fact]
     public async Task ADeliveryWhoseProviderWhisparrDoesNotNameIsImportedWithNoIdentifier()
     {
@@ -147,7 +147,7 @@ public sealed class CallbackBodyTests
 
         await host.DeliverTakenAsync(Download(host));
 
-        var added = await ArrivedAsync(host);
+        var added = await host.ArrivedAsync();
         Assert.Empty((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
     }
 
@@ -210,14 +210,9 @@ public sealed class CallbackBodyTests
 
     private static byte[] Bytes(JsonObject delivery) => JsonSerializer.SerializeToUtf8Bytes(delivery);
 
-    private static async Task<LibraryFile> ArrivedAsync(WhisparrSyncHost host)
-        => Assert.Single(
-            await host.FilesAsync(), file => file.Path.EndsWith("/arrived/scene.mp4", StringComparison.Ordinal));
-
     private static async Task NothingWasImportedAsync(WhisparrSyncHost host)
         => Assert.DoesNotContain(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
 
-    // Counts what a request read of its body.
     private sealed class WatchedStream(byte[] contents) : Stream
     {
         private int _position;

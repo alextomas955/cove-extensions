@@ -4,15 +4,14 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
-// Each expected default is written out by hand, because a value read back off the record under test
-// would agree with it after someone changes it.
+// Each expected default is written out by hand, because a value read off the record under test
+// would agree with it after a change.
 public sealed class OptionDefaultsTests
 {
     [Fact]
     public void TheCallbackHostIsBlankByDefault()
         => Assert.Equal("", new WhisparrSyncOptions().CallbackHost);
 
-    // Add means a redelivery naming a different file attaches it and touches nothing else.
     [Fact]
     public void TheUpgradeBehaviorDefaultsToAdd()
         => Assert.Equal(UpgradeBehavior.Add, new WhisparrSyncOptions().UpgradeBehavior);
@@ -25,7 +24,6 @@ public sealed class OptionDefaultsTests
     public void ThereAreNoRefusalsByDefault()
         => Assert.Empty(new WhisparrSyncOptions().InstanceSettings.ImportRefusals);
 
-    // The default is blank, so the address Whisparr is given is the one the request came in on.
     [Fact]
     public async Task AnUnsetCallbackHostFallsBackToTheRequestHost()
     {
@@ -36,8 +34,8 @@ public sealed class OptionDefaultsTests
         Assert.Equal("http://localhost" + host.Route("callback"), callback.RegisteredAddress);
     }
 
-    // A save that rebuilt the record from the request would return a person's other settings to their
-    // defaults and discard the import state with them.
+    // A save that rebuilt the record from the request would reset the user's other settings and
+    // discard the import state.
     [Theory]
     [MemberData(nameof(ConnectionSaves))]
     public async Task ASaveChangesOnlyTheSettingsItNames(

@@ -1,9 +1,3 @@
-/**
- * The connection's own fields, drawn by the first-run step and by the connection controls.
- *
- * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
- * never a value.
- */
 import { useId, useState } from "react";
 import { Field, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
@@ -21,11 +15,11 @@ import {
   CONNECT_CLEAR_STORED_KEY,
   CONNECT_KEEP_STORED_KEY,
   CONNECT_STORED_ADDRESS_HELPER,
-  CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   KEY_WILL_BE_REMOVED_ON_SAVE,
-} from "../settingsCopy";
+} from "./connectionCopy";
+import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { isAddressEdit, isBareName, webAddressRefusal } from "../addressLogic";
 import { invalidFieldOf } from "./connectLogic";
 import { isFirstRun } from "../settingsDraftLogic";
@@ -58,7 +52,7 @@ export function ConnectionFields({
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
   let keyHelper: string | undefined = CONNECT_API_KEY_WHERE;
-  // The notice of the removal stands in the place of the help, which would contradict it.
+  // The help would contradict the notice of the removal.
   if (draft.keyCleared) keyHelper = undefined;
   else if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
   else if (keyIsSet)
@@ -67,11 +61,7 @@ export function ConnectionFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div
-          onBlur={() => {
-            setLeftAddress(draft.address);
-          }}
-        >
+        <div onBlur={() => setLeftAddress(draft.address)}>
           <Field
             label={CONNECT_ADDRESS}
             helper={isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER}
@@ -108,18 +98,15 @@ export function ConnectionFields({
           </Field>
           {isFirstRun(settings) ? null : (
             <div className="mt-1 space-y-1">
-              {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
                 <div id={removalId}>
-                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} coveLinks />
+                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
                 </div>
               ) : null}
               <button
                 type="button"
                 className="text-xs text-accent hover:underline"
-                onClick={() => {
-                  form.clearStoredKey(!draft.keyCleared);
-                }}
+                onClick={() => form.clearStoredKey(!draft.keyCleared)}
               >
                 {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
               </button>
@@ -142,9 +129,7 @@ export function ConnectionFields({
               )}
               invalid={webAddressError === null ? undefined : true}
               value={draft.webAddress}
-              onChange={(webAddress) => {
-                form.edit({ webAddress });
-              }}
+              onChange={(webAddress) => form.edit({ webAddress })}
             />
           )}
         </Field>
@@ -158,7 +143,7 @@ export function ConnectionFields({
   );
 }
 
-// The ids that describe a field, as `aria-describedby` takes them, or undefined where there are none.
+// `aria-describedby` takes undefined, not an empty string, where nothing describes the field.
 function idList(...ids: readonly (string | undefined)[]): string | undefined {
   const present = ids.filter((id) => id !== undefined);
   return present.length === 0 ? undefined : present.join(" ");

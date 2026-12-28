@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Interfaces;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
@@ -92,6 +93,55 @@ public sealed class LibraryPathWithNoRootFolderTests
             3,
             host.Whisparr.Requests.Where(sent => sent.Route == "movie/list")
                 .DistinctBy(sent => sent.Json!.ToJsonString()).Count());
+    }
+
+    // A scene comes with its first folder in path order, which here is the one Whisparr cannot use.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASceneWithACopyInAnotherLibraryFolderIsImportedFromThatOne(bool seenByWhisparr)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio);
+        var unusable = host.AddLibraryFolder("/data2", prefix: "a-whisparrsync-");
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OwnedScene);
+        await host.AddFileAsync(unusable + "/new/scene.mp4", scene);
+        var usable = await host.AddFileAsync(host.LibraryFolder + "/new/copy.mp4", scene);
+        if (seenByWhisparr)
+        {
+            await StatePathAsync(host, unusable, "/data2");
+        }
+
+        var ending = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.StartsWith(
+            WhisparrDouble.RootFolder + "/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            usable,
+            Assert.Single(
+                WhisparrSyncHost.LinksIn(host.LibraryFolder),
+                link => link.EndsWith(".mp4", StringComparison.Ordinal))));
+        Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ending);
+    }
+
+    // Whisparr sees the outer library folder only. The first file under it is in the inner one.
+    [Fact]
+    public async Task ACopyIsFoundPastTheFilesOfALibraryFolderInsideTheUsableOne()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio);
+        var inner = host.LibraryFolder + "/a";
+        host.Configuration.CovePaths.Add(new CovePath { Path = inner });
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OwnedScene);
+        await host.AddFileAsync(inner + "/scene.mp4", scene);
+        await host.AddFileAsync(host.LibraryFolder + "/z/copy.mp4", scene);
+
+        await host.SyncLibraryAsync();
+
+        Assert.NotEmpty(ImportedPaths(host));
+        Assert.All(
+            ImportedPaths(host),
+            path => Assert.StartsWith(WhisparrDouble.RootFolder + "/.wsync/", path, StringComparison.Ordinal));
     }
 
     // Neither folder is inside the other, and one drive is mounted at the folder that holds both.

@@ -5,11 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.LinkTree;
 
-// Against the real filesystem, because the subject is what the platform does with a second name for
-// one file. A double supplying its own idea of a hard link would agree with itself whatever the
-// platform's own call answers, and the answers here are what every removal in this extension turns
-// on. Both platforms the suite runs on give a file kept under the temporary directory more than one
-// name; a filesystem that does not would fail the linking cases rather than skip them.
+// Against the real filesystem, because every removal depends on what the platform answers about a
+// second name for one file.
 public sealed class TreeLinkPortTests : IDisposable
 {
     private static readonly byte[] Bytes = Encoding.UTF8.GetBytes("a scene the reader owns");
@@ -47,6 +44,37 @@ public sealed class TreeLinkPortTests : IDisposable
         var copy = Place("copy.mp4");
 
         Assert.NotEqual(TreeLinkPort.Identify(file)?.Identity, TreeLinkPort.Identify(copy)?.Identity);
+    }
+
+    [Fact]
+    public void AFolderIsToldFromAnotherAndFromOneThatIsNotThere()
+    {
+        Directory.CreateDirectory(At("one"));
+        Directory.CreateDirectory(At("other"));
+
+        var one = TreeLinkPort.IdentifyFolder(At("one"));
+
+        Assert.NotNull(one);
+        Assert.Equal(one, TreeLinkPort.IdentifyFolder(At("one")));
+        Assert.NotEqual(one, TreeLinkPort.IdentifyFolder(At("other")));
+        Assert.Null(TreeLinkPort.IdentifyFolder(At("absent")));
+    }
+
+    [Fact]
+    public void AFolderReachedThroughASymbolicLinkIsTheSameFolder()
+    {
+        Directory.CreateDirectory(At("one"));
+        try
+        {
+            Directory.CreateSymbolicLink(At("again"), At("one"));
+        }
+        catch (IOException)
+        {
+            Assert.Skip("the platform does not let this account make a symbolic link");
+        }
+
+        Assert.NotNull(TreeLinkPort.IdentifyFolder(At("one")));
+        Assert.Equal(TreeLinkPort.IdentifyFolder(At("one")), TreeLinkPort.IdentifyFolder(At("again")));
     }
 
     [Fact]
@@ -235,8 +263,8 @@ public sealed class TreeLinkPortTests : IDisposable
         var ignoreFile = Path.Combine(tree, ".coveignore");
         Assert.Equal("*\n", File.ReadAllText(ignoreFile));
 
-        // Stamped into the past rather than compared with what the first write left, so a second
-        // write shows even where the platform's timestamps are coarser than the gap between them.
+        // Stamped into the past, so a second write shows even where the platform's timestamps are
+        // coarse.
         var stamped = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(ignoreFile, stamped);
 
@@ -252,7 +280,7 @@ public sealed class TreeLinkPortTests : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A temporary directory the platform will not drop is not this suite's subject.
+            // A temporary folder the platform will not delete fails no case.
         }
     }
 

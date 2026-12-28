@@ -1,16 +1,12 @@
 using System.Text.RegularExpressions;
 
+using Microsoft.Extensions.Logging;
 using Renamer.Options;
 
 namespace Renamer.Planner;
 
-// The per-batch routing lookups, built once per batch so the DestinationResolver never re-parses per
-// entity. The studio, tag and exclude sets key on stable ids, never on names. The exact path maps use
-// DestinationResolver.SourcePathComparer over NormalizeSourcePath keys. Every regex is parsed at build
-// time with a match timeout that bounds a catastrophic-backtracking pattern, so an invalid pattern never
-// reaches the resolver. A null or empty exclude member means none is configured.
-//
-// A studio exclude matches the entity's own StudioId or any of its ParentStudios ancestor ids.
+// Built once per batch, so that no regex is parsed per item. The match timeout stops a user's pattern from
+// backtracking without end.
 public sealed record RouteLookups(
     IReadOnlyDictionary<int, Destination> StudioIdToDest,
     IReadOnlyDictionary<int, Destination> TagIdToDest,
@@ -23,15 +19,16 @@ public sealed record RouteLookups(
 {
     private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(100);
 
-    // A pattern that fails to parse is skipped and reported through onInvalidRegex, not the batch.
-    public static RouteLookups From(RenamerOptions o, Action<string, string> onInvalidRegex)
+    // A pattern that does not parse is skipped with a log line.
+    public static RouteLookups From(RenamerOptions o, ILogger log)
     {
-        var (exact, regexRules) = Split(o.PathDestinations.Select(r => (r.Pattern, r.IsRegex, r.Dest)), onInvalidRegex);
-        var (excludeExact, excludeRegex) = Split(o.ExcludePaths.Select(r => (r.Pattern, r.IsRegex, true)), onInvalidRegex);
+        List<PathDestinationRule> pathRules = o.RouteByPath == false ? [] : o.PathDestinations;
+        var (exact, regexRules) = Split(pathRules.Select(r => (r.Pattern, r.IsRegex, r.Dest)), log);
+        var (excludeExact, excludeRegex) = Split(o.ExcludePaths.Select(r => (r.Pattern, r.IsRegex, true)), log);
 
         return new RouteLookups(
-            o.StudioDestinations,
-            o.TagDestinations,
+            o.RouteByStudio == false ? [] : o.StudioDestinations,
+            o.RouteByTag == false ? [] : o.TagDestinations,
             exact,
             regexRules,
             new HashSet<int>(o.ExcludeTagIds),
@@ -40,9 +37,9 @@ public sealed record RouteLookups(
             [.. excludeRegex.Select(r => r.Pattern)]);
     }
 
-    // The first exact rule for a path wins, preserving user order.
+    // The first exact rule for a path wins.
     private static (Dictionary<string, T> Exact, List<(Regex Pattern, T Value)> Regexes) Split<T>(
-        IEnumerable<(string Pattern, bool IsRegex, T Value)> rules, Action<string, string> onInvalidRegex)
+        IEnumerable<(string Pattern, bool IsRegex, T Value)> rules, ILogger log)
     {
         var exact = new Dictionary<string, T>(DestinationResolver.SourcePathComparer);
         var regexes = new List<(Regex, T)>();
@@ -60,10 +57,19 @@ public sealed record RouteLookups(
             }
             catch (ArgumentException ex)
             {
-                onInvalidRegex(pattern, ex.Message);
+                RouteLookupsLog.InvalidRouteRegex(log, pattern, ex.Message);
             }
         }
 
         return (exact, regexes);
     }
+}
+
+// Apart from the record, because the generator writes its methods into classes only.
+internal static partial class RouteLookupsLog
+{
+    [LoggerMessage(
+        EventId = 1030, Level = LogLevel.Warning,
+        Message = "[Renamer] routing: skipped invalid source-path regex '{Pattern}': {Reason}")]
+    public static partial void InvalidRouteRegex(ILogger logger, string pattern, string reason);
 }

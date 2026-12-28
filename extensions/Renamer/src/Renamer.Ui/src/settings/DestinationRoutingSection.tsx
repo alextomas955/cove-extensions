@@ -1,7 +1,4 @@
-/**
- * The "Destination routing" card. Card order is presentation only: the engine's rule-evaluation
- * precedence is decided server-side, so reordering these cards is safe.
- */
+/** The server decides which rule wins. The order of these cards has no effect on it. */
 import type { SetOption } from "./useRenamerOptions";
 import { useState } from "react";
 
@@ -12,21 +9,19 @@ import {
   type PathDestinationRule,
 } from "./options";
 import {
-  Field,
   FieldGroup,
-  TextInput,
   Toggle,
-  TagListInput,
   GroupCard,
   SectionCard,
   ToggleHeaderCard,
-  ObjectArrayEditor,
-  RegexValidity,
   StatusText,
-  extensionShapeAdvisory,
 } from "@cove-extensions/ui-shared";
+import { extensionShapeAdvisory } from "../common/lib/primitivesLogic";
+import { TagListInput } from "../common/ui/chips";
+import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { DestinationField } from "./DestinationField";
 import { EntityDestinationsEditor } from "./EntityDestinationsEditor";
+import { PathPatternFields } from "./PathPatternFields";
 import { useOrphanedRules } from "./useOrphanedRules";
 
 function normalizeSidecarExtension(raw: string): string {
@@ -38,7 +33,6 @@ function normalizeSidecarExtension(raw: string): string {
 interface DestinationRoutingSectionProps {
   options: RenamerOptions;
   set: SetOption;
-  /** Cove's library paths, so every destination here offers them as choices. */
   library: LibraryPathsState;
 }
 
@@ -47,15 +41,14 @@ export function DestinationRoutingSection({
   set,
   library,
 }: Readonly<DestinationRoutingSectionProps>) {
-  // The uncommitted input, so the advisory reads what is being typed, before Enter commits it.
+  // The text before Enter commits it, for the advisory.
   const [sidecarLiveInput, setSidecarLiveInput] = useState("");
-  // Which rule sets are unfolded. Presentation only: a folded set still routes, and a set holding
-  // rules opens so an existing configuration is never hidden behind a closed header.
-  const [showStudioRules, setShowStudioRules] = useState(
-    Object.keys(options.studioDestinations).length > 0,
-  );
-  const [showTagRules, setShowTagRules] = useState(Object.keys(options.tagDestinations).length > 0);
-  const [showPathRules, setShowPathRules] = useState(options.pathDestinations.length > 0);
+  // For a switch the user never used. Read once, so that removing the last rule does not turn it off.
+  const [hadRules] = useState({
+    studio: Object.keys(options.studioDestinations).length > 0,
+    tag: Object.keys(options.tagDestinations).length > 0,
+    path: options.pathDestinations.length > 0,
+  });
   const orphaned = useOrphanedRules();
 
   return (
@@ -72,17 +65,15 @@ export function DestinationRoutingSection({
           helper="When off, Only rename organized items decides whether they are skipped."
           checked={options.unorganizedDestination !== null}
           onChange={(on) => {
-            // Off is the absent destination, not one naming nothing: only the absent one falls
-            // through to the only-organized gate, which is what decides whether the item is skipped.
+            // Off is null and not an empty destination: only null falls through to the
+            // only-organized rule.
             set("unorganizedDestination", on ? { ...NO_DESTINATION } : null);
           }}
         />
         {options.unorganizedDestination === null ? null : (
           <DestinationField
             value={options.unorganizedDestination}
-            onChange={(destination) => {
-              set("unorganizedDestination", destination);
-            }}
+            onChange={(destination) => set("unorganizedDestination", destination)}
             library={library}
           />
         )}
@@ -91,15 +82,13 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Per-studio destinations"
         description="Send a studio's items to their own destination."
-        enabled={showStudioRules}
-        onToggle={setShowStudioRules}
+        enabled={options.routeByStudio ?? hadRules.studio}
+        onToggle={(on) => set("routeByStudio", on)}
       >
         <EntityDestinationsEditor
           entityType="studio"
           map={options.studioDestinations}
-          onChange={(m) => {
-            set("studioDestinations", m);
-          }}
+          onChange={(m) => set("studioDestinations", m)}
           library={library}
           orphaned={orphaned.studios}
         />
@@ -108,15 +97,13 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Per-tag destinations"
         description="Send a tag's items to their own destination."
-        enabled={showTagRules}
-        onToggle={setShowTagRules}
+        enabled={options.routeByTag ?? hadRules.tag}
+        onToggle={(on) => set("routeByTag", on)}
       >
         <EntityDestinationsEditor
           entityType="tag"
           map={options.tagDestinations}
-          onChange={(m) => {
-            set("tagDestinations", m);
-          }}
+          onChange={(m) => set("tagDestinations", m)}
           library={library}
           orphaned={orphaned.tags}
         />
@@ -125,44 +112,20 @@ export function DestinationRoutingSection({
       <ToggleHeaderCard
         title="Source-path destinations"
         description="Match a source path to a destination. Exact match or regex, top rule first."
-        enabled={showPathRules}
-        onToggle={setShowPathRules}
+        enabled={options.routeByPath ?? hadRules.path}
+        onToggle={(on) => set("routeByPath", on)}
       >
         <div>
           <ObjectArrayEditor<PathDestinationRule>
             rows={options.pathDestinations}
-            onChange={(rows) => {
-              set("pathDestinations", rows);
-            }}
+            onChange={(rows) => set("pathDestinations", rows)}
             makeRow={() => ({ pattern: "", dest: { ...NO_DESTINATION }, isRegex: false })}
             renderRow={(row, _i, update) => (
               <>
-                <Field label="Source path">
-                  {(id) => (
-                    <TextInput
-                      id={id}
-                      value={row.pattern}
-                      onChange={(v) => {
-                        update({ pattern: v });
-                      }}
-                      mono
-                      placeholder="Exact path or regex"
-                    />
-                  )}
-                </Field>
-                <Toggle
-                  label="Match as a regex"
-                  checked={row.isRegex}
-                  onChange={(v) => {
-                    update({ isRegex: v });
-                  }}
-                />
-                <RegexValidity pattern={row.pattern} isRegex={row.isRegex} />
+                <PathPatternFields pattern={row.pattern} isRegex={row.isRegex} onChange={update} />
                 <DestinationField
                   value={row.dest}
-                  onChange={(destination) => {
-                    update({ dest: destination });
-                  }}
+                  onChange={(destination) => update({ dest: destination })}
                   library={library}
                 />
               </>
@@ -180,16 +143,12 @@ export function DestinationRoutingSection({
         <FieldGroup label="Also move sidecar files with these extensions">
           <TagListInput
             values={options.associatedExtensions}
-            onChange={(v) => {
-              set("associatedExtensions", v);
-            }}
+            onChange={(v) => set("associatedExtensions", v)}
             placeholder="Add an extension, press Enter"
             ariaLabel="Also move sidecar files with these extensions"
             normalize={normalizeSidecarExtension}
             onReject={(candidate) => !/^[a-z0-9]+$/.test(candidate)}
-            onLiveChange={(raw) => {
-              setSidecarLiveInput(raw);
-            }}
+            onLiveChange={(raw) => setSidecarLiveInput(raw)}
           />
           {(() => {
             const advisory = extensionShapeAdvisory(normalizeSidecarExtension(sidecarLiveInput));
@@ -202,9 +161,7 @@ export function DestinationRoutingSection({
         <Toggle
           label="Delete the source folder when a move leaves it empty"
           checked={options.removeEmptyFolder}
-          onChange={(v) => {
-            set("removeEmptyFolder", v);
-          }}
+          onChange={(v) => set("removeEmptyFolder", v)}
           helper="Never deletes a folder that still has files in it, and never a drive root. Undo won't recreate a deleted folder."
         />
       </div>

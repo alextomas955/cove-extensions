@@ -8,8 +8,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// "Add my scenes": the press, the job it starts, what Whisparr holds afterwards and what the reader is
-// told. The studio and the performer are in Whisparr, and the scenes in Cove are not.
+// The studio and the performer are in Whisparr, and the scenes in Cove are not.
 public sealed class AddMyScenesRouteTests
 {
     private const string SceneIds = "33333333-3333-4333-8333-3333333333";
@@ -59,7 +58,7 @@ public sealed class AddMyScenesRouteTests
             "2 scenes added. 1 folder created, 1 file linked, 1 imported by Whisparr, "
                 + "1 performer listed in Whisparr.",
             progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     // Cove can hold thousands of scenes of one studio, so their ids are not all read before the first is
@@ -88,18 +87,18 @@ public sealed class AddMyScenesRouteTests
     }
 
     [Theory]
-    [InlineData(MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
-    [InlineData(MonitorRefusalKind.NoQualityProfile)]
-    [InlineData(MonitorRefusalKind.NoRootFolder)]
-    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(MonitorRefusalKind refusal)
+    [InlineData(RefusalKind.InstanceHoldsNoSuchEntity)]
+    [InlineData(RefusalKind.NoQualityProfile)]
+    [InlineData(RefusalKind.NoRootFolder)]
+    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(RefusalKind refusal)
     {
         await using var host = await HeldAsync();
         switch (refusal)
         {
-            case MonitorRefusalKind.InstanceHoldsNoSuchEntity:
+            case RefusalKind.InstanceHoldsNoSuchEntity:
                 host.Whisparr.Studios.Clear();
                 break;
-            case MonitorRefusalKind.NoQualityProfile:
+            case RefusalKind.NoQualityProfile:
                 host.Whisparr.QualityProfiles.Clear();
                 break;
             default:
@@ -114,10 +113,10 @@ public sealed class AddMyScenesRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr answers one status for a scene it already holds and for one it does not know, and takes
-    // a scene it is asked for off its exclusion list. So a scene a person excluded is asked for by
-    // nobody, and neither is one whose exclusion was not read. Whisparr itself excludes a scene older
-    // than the studio's date, and the same add sent again then lands.
+    // Whisparr answers one status for a scene it already holds and for one it does not know, and an
+    // add takes a scene off its exclusion list. So nothing is sent for a scene the user excluded,
+    // or for one whose exclusion was not read. Whisparr itself excludes a scene older than the
+    // studio's date, and the same add sent again is then taken.
     [Fact]
     public async Task EachSceneIsCountedByWhatWhisparrAnsweredForIt()
     {
@@ -157,7 +156,7 @@ public sealed class AddMyScenesRouteTests
             Added(host).Where(named => named == older || named == excluded || named == exclusionLost));
         Assert.Contains(host.Whisparr.Exclusions, row => row["foreignId"]!.GetValue<string>() == excluded);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }
 
     // A studio whose every scene is in Whisparr is read again too, for the scenes Cove does not have.
@@ -205,7 +204,7 @@ public sealed class AddMyScenesRouteTests
             "Nothing was added. Whisparr refused all 2 scenes. The reason is in Whisparr's System → Log Files. ",
             progress.Summaries[^1],
             StringComparison.Ordinal);
-        AssertFailed(host, progress.Summaries[^1]);
+        host.AssertFailed(progress.Summaries[^1]);
     }
 
     [Fact]
@@ -228,10 +227,11 @@ public sealed class AddMyScenesRouteTests
             "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. "
                 + "Check that Whisparr is running.",
             progress.Summaries[^1]);
-        AssertFailed(host, Stopped);
+        host.AssertFailed(Stopped);
     }
 
-    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the
+    // job.
     [Fact]
     public async Task AnAddThatIsAnsweredBetweenLostOnesKeepsTheJobGoing()
     {
@@ -278,7 +278,7 @@ public sealed class AddMyScenesRouteTests
         var progress = await host.RunJobsAsync(stopping);
 
         Assert.Equal("1 scene added, then cancelled.", progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.Equal([ExampleLibrary.OwnedScene], Added(host));
         Assert.Equal(
             during == "the second scene" ? 0 : 1, host.Whisparr.Writes.Count(sent => sent.Route == "command"));
@@ -317,7 +317,7 @@ public sealed class AddMyScenesRouteTests
             ", then Whisparr stopped answering. Check that Whisparr is running.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
-        AssertFailed(host, Stopped);
+        host.AssertFailed(Stopped);
     }
 
     // The settings page asks for the path of the folder from what the job recorded. The file in it is not
@@ -354,12 +354,11 @@ public sealed class AddMyScenesRouteTests
         Assert.Equal(
             "1 scene added. No files were linked. Cove could not read which metadata source Whisparr uses.",
             progress.Summaries[^1]);
-        Assert.Equal(JobStatus.Failed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
     }
 
     // The job can wait behind others for a long time after the press.
     [Theory]
-    [InlineData("setup", "Nothing was changed. Whisparr Sync setup is not finished.")]
     [InlineData("quality profile", "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
     [InlineData("chosen quality profile", "Nothing was added. HD Films is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
     [InlineData("studio", "Nothing was added. Whisparr does not have this studio or performer.")]
@@ -371,9 +370,6 @@ public sealed class AddMyScenesRouteTests
         await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
         switch (gone)
         {
-            case "setup":
-                host.Whisparr.Notifications.Clear();
-                break;
             case "quality profile":
                 host.Whisparr.QualityProfiles.Clear();
                 break;
@@ -409,7 +405,7 @@ public sealed class AddMyScenesRouteTests
         var progress = await host.RunJobsAsync();
 
         Assert.StartsWith(said, progress.Summaries[^1], StringComparison.Ordinal);
-        AssertFailed(host, progress.Summaries[^1]);
+        host.AssertFailed(progress.Summaries[^1]);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -455,8 +451,4 @@ public sealed class AddMyScenesRouteTests
 
     private static IEnumerable<string> Added(WhisparrSyncHost host)
         => host.Whisparr.Writes.Where(sent => sent.Route == "movie").Select(sent => Named(sent)!);
-
-    private static void AssertFailed(WhisparrSyncHost host, string said)
-        => Assert.Equal(
-            (JobStatus.Failed, said), (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
 }

@@ -18,7 +18,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
         var sent = Assert.Single(host.Whisparr.Writes);
         Assert.Equal("POST exclusions", sent.ToString());
         Assert.Equal(ExampleLibrary.OwnedScene, sent.Json!["foreignId"]!.GetValue<string>());
@@ -34,22 +34,22 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal([Unmonitors(host), "POST exclusions"], Sent(host));
         Assert.False(IsMonitored(host));
     }
 
     [Theory]
-    [InlineData(true, SceneRefusalKind.None)]
-    [InlineData(false, SceneRefusalKind.SceneIsAlreadyExcluded)]
-    public async Task ExcludingAnExcludedSceneOnlyStopsItsMonitoring(bool monitored, SceneRefusalKind refusal)
+    [InlineData(true, RefusalKind.None)]
+    [InlineData(false, RefusalKind.SceneIsAlreadyExcluded)]
+    public async Task ExcludingAnExcludedSceneOnlyStopsItsMonitoring(bool monitored, RefusalKind refusal)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
         host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(refusal, said.Refusal);
+        Assert.Equal(refusal, said.Refusal.Kind);
         Assert.Equal(monitored ? [Unmonitors(host)] : [], Sent(host));
         Assert.False(IsMonitored(host));
     }
@@ -62,7 +62,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.InstanceRefused, said.Refusal);
+        Assert.Equal(RefusalKind.InstanceRefused, said.Refusal.Kind);
         Assert.Equal([Unmonitors(host)], Sent(host));
     }
 
@@ -77,12 +77,12 @@ public sealed class SceneExclusionRouteTests
         var second = await PressAsync(host, Exclude);
 
         Assert.Equal(
-            (SceneRefusalKind.InstanceRefused, SceneRefusalKind.None), (first.Refusal, second.Refusal));
+            (RefusalKind.InstanceRefused, RefusalKind.None), (first.Refusal.Kind, second.Refusal.Kind));
         Assert.Equal([Unmonitors(host), "POST exclusions", "POST exclusions"], Sent(host));
     }
 
-    // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by Add
-    // my scenes, so the entry becomes the person's own.
+    // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by
+    // Add my scenes, so the entry becomes the user's own.
     [Fact]
     public async Task ExcludingASceneWhisparrExcludedForItsDateMakesTheEntryThePersonsOwn()
     {
@@ -91,7 +91,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal([$"PUT exclusions/{entry}"], Sent(host));
         var kept = Assert.Single(host.Whisparr.Exclusions);
         Assert.Equal(
@@ -108,7 +108,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -122,7 +122,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, RemoveExclusion);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
         Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
         Assert.Equal(
             ExampleLibrary.OtherScene, Assert.Single(host.Whisparr.Exclusions)["foreignId"]!.GetValue<string>());
@@ -136,7 +136,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, RemoveExclusion);
 
-        Assert.Equal(SceneRefusalKind.SceneIsNotExcluded, said.Refusal);
+        Assert.Equal(RefusalKind.SceneIsNotExcluded, said.Refusal.Kind);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -151,7 +151,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, pressed);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.Empty(host.Whisparr.Writes);
     }
 

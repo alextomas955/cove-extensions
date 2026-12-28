@@ -1,4 +1,3 @@
-/** The Missing tab of one studio over a host that answers its routes, and what a reader does on it. */
 import { act, render, screen, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
@@ -12,7 +11,7 @@ import {
   YEAR,
 } from "../common/lib/testAnswers";
 import { callsTo, onRoute } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AccessView, MissingPageView, MonitorScope, SetupCheckView } from "../wire";
 import { WhisparrStudioMissingTab } from "./MissingTab";
@@ -26,20 +25,18 @@ export const NEIGHBOUR = missingCard({
   title: "Its neighbour",
 });
 
-/** The line above the cards while Whisparr can still be adding the studio's scenes. */
 export function canStillGrow(listed: string, counted: string): string {
   return `Whisparr has ${listed} of about ${counted} scenes for this studio. It can still be adding scenes. This list updates by itself.`;
 }
 
-/** What the notice states once Whisparr was asked for the scenes, or its count rose. */
 export function addProgress(listed: string, counted: string): string {
   return `Whisparr has ${listed} of about ${counted} scenes for this studio so far. This can take several minutes. The list updates by itself.`;
 }
 
 /**
- * The tab of studio 7, whose list read answers `view`.
+ * The tab of studio 7.
  *
- * @returns what the reader's page unmounts and the client it was mounted under
+ * @returns what unmounts the page and the client it was mounted under
  */
 export function tabOver(
   view: MissingPageView,
@@ -82,20 +79,25 @@ export function studioNotAsked(): { asked: boolean } {
   return whisparr;
 }
 
+export async function addWithoutMonitoring(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<void> {
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+}
+
 export async function monitorTheSelection(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(screen.getByRole("button", { name: "Monitor" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor" }));
 }
 
-/** Cove's selection bar, which stays in view however far the list is scrolled. */
 export function selectionBar(): HTMLElement {
   return screen.getByRole("group", { name: "Selection actions" });
 }
 
 export const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 
-// The studio's list, which holds one more scene without its year filter than with it.
 export function tabFilteredTo2024(
   wholeList: () => MissingPageView | Promise<MissingPageView>,
 ): void {

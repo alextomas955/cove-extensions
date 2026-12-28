@@ -1,4 +1,3 @@
-/** Refresh and the two whole-list controls, which Cove's list page draws in its toolbar. */
 import { useState, type Ref } from "react";
 
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
@@ -21,8 +20,8 @@ import {
 import type { MarkAllVerb, MissingRun } from "./missingRunLogic";
 import type { PageRead } from "./useMissingPage";
 
-// The border and fill are their own layer, because Cove emits no class that takes a border away
-// from the wider page: one box around each control on a phone, and one around all three above that.
+// The border and fill are their own layer, because Cove emits no class that takes a border away on
+// a wider page: one box around each control on a phone, and one around all three above that.
 const BOX_CLASS = "absolute inset-0 rounded-lg border border-border bg-card/70";
 
 const ACTION_CLASS =
@@ -39,14 +38,11 @@ export function MissingListActions({
 }: Readonly<{
   refreshRef: Ref<HTMLButtonElement>;
   onRefresh: () => void;
-  /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
+  /** Called once the user has confirmed. */
   onMarkAll: (verb: MarkAllVerb) => void;
   list: Pick<PageRead, "read" | "page" | "pageIsOutgoing">;
-  /** The source the page was read from. */
   provider: string;
-  /** Why nothing can be marked while a setup check fails, or null once every check passed. */
   setupReason: string | null;
-  /** The run this browser started and is still waiting on, which a second one would overlap. */
   running: MissingRun | null;
 }>) {
   const [confirming, setConfirming] = useState<MarkAllVerb | null>(null);
@@ -72,17 +68,13 @@ export function MissingListActions({
         name={MISSING_MONITOR_ALL}
         glyph={VERB_GLYPH.monitor}
         reason={monitorAllReason}
-        onPress={() => {
-          setConfirming("monitor");
-        }}
+        onPress={() => setConfirming("monitor")}
       />
       <ListAction
         name={MISSING_UNMONITOR_ALL}
         glyph={VERB_GLYPH.unmonitor}
         reason={monitorAllReason}
-        onPress={() => {
-          setConfirming("unmonitor");
-        }}
+        onPress={() => setConfirming("unmonitor")}
       />
 
       {confirming !== null && page !== null && (
@@ -98,16 +90,13 @@ export function MissingListActions({
             onMarkAll(confirming);
             setConfirming(null);
           }}
-          onCancel={() => {
-            setConfirming(null);
-          }}
+          onCancel={() => setConfirming(null)}
         />
       )}
     </div>
   );
 }
 
-/** Why the list on screen cannot be marked as a whole, or null where it can. */
 function listReason({
   read,
   page,
@@ -115,13 +104,11 @@ function listReason({
 }: Pick<PageRead, "read" | "page" | "pageIsOutgoing">): string | null {
   if (read.failed && !read.hasContent) return MONITOR_ALL_LIST_NOT_READ;
   if (page === null) return MISSING_LIST_IS_BEING_READ;
-  // A refused read answers size 0 as well, so size alone cannot tell an empty list from an unread
-  // one. Missing exclusions still leave a list to mark.
+  // A refused read answers size 0 as well. Missing exclusions still leave a list to mark.
   if (page.refusal !== "none" && page.refusal !== "whisparrExclusionsNotRead") {
     return MONITOR_ALL_LIST_NOT_READ;
   }
-  // A whole-list action covers the narrowing in the address, so the figure its confirmation states
-  // has to come from that narrowing.
+  // The confirmation has to state the figure of the list the action covers.
   if (pageIsOutgoing) return MISSING_LIST_IS_BEING_READ;
   return page.catalogueSize === 0 ? MONITOR_ALL_HAS_NOTHING_TO_MARK : null;
 }
@@ -158,7 +145,7 @@ function ListAction({
   );
 }
 
-// The host's dialog keeps a line break, so the warning stands as its own paragraph.
+// Cove's dialog keeps a line break.
 function monitorMessage(
   { catalogueSize, unmatchedVideos }: MissingPageView,
   provider: string,

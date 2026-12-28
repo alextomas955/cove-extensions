@@ -14,7 +14,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The worker reads Whisparr's history for what no webhook brought. Each pass here is one the worker ran.
+// Each pass here is one the worker ran.
 public sealed class BackstopPassTests
 {
     private const string Root = WhisparrDouble.RootFolder;
@@ -25,9 +25,10 @@ public sealed class BackstopPassTests
 
     private static readonly DateTimeOffset BeforeAll = Noon.AddMinutes(-5);
 
-    // The address is stored apart from what Cove knows about the instance, so the one can be there
-    // without the other. What Whisparr imported before that pass is not Cove's to import, and what it
-    // imports afterwards is, also where the pass itself got no answer and where Whisparr's clock is behind.
+    // The address is stored apart from what Cove knows about Whisparr, so the one can be there
+    // without the other. What Whisparr imported before that pass is not Cove's to import, and what
+    // it imports afterwards is, also where the pass itself got no answer and where Whisparr's clock
+    // is behind.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -288,6 +289,22 @@ public sealed class BackstopPassTests
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(BeforeAll, await MarkAsync(host));
+        Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedPageOrder"));
+    }
+
+    // Each page is in order by itself. The second starts with a file newer than the last one of the first.
+    [Fact]
+    public async Task APageThatDoesNotGoOnFromTheOneBeforeItIsNotImportedAndTheMarkStays()
+    {
+        await using var host = await StartAsync(mark: Noon.AddMinutes(-60));
+        Report(host, BackstopWalk.PageSize + 1, there: [0, BackstopWalk.PageSize]);
+        host.Whisparr.History[^1]!["date"] = host.Whisparr.History[0]!["date"]!.DeepClone();
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(["1", "2"], PagesRead(host));
+        Assert.Equal([host.LibraryFolder + Below(0)], await PathsAsync(host));
+        Assert.Equal(Noon.AddMinutes(-60), await MarkAsync(host));
         Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedPageOrder"));
     }
 
@@ -567,7 +584,6 @@ public sealed class BackstopPassTests
         return host;
     }
 
-    // One file for each minute before noon, the first at noon.
     private static void Download(WhisparrSyncHost host, int until, int from = 0)
     {
         for (var n = from; n < until; n++)
@@ -612,7 +628,6 @@ public sealed class BackstopPassTests
     private static Task<WhisparrSyncSettingsSaveResult> SaveAsync(WhisparrSyncHost host, object save)
         => host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
 
-    // What the button that dismisses everything sends.
     private static async Task DismissAsync(WhisparrSyncHost host)
         => await host.PostAsync<ImportBannerView>(
             "import/banner/dismiss", await host.GetAsync<ImportBannerView>("import/banner"));

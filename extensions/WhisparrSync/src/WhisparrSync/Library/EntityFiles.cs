@@ -4,37 +4,49 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Library;
 
-/// <summary>The files of one entity or of one video.</summary>
-/// <remarks>
-/// Answered as a query for the database to count, never as a collection: a library reaches millions of
-/// files, so a materialized answer would grow with the library.
-/// </remarks>
-// Binds the base DbContext because this extension compiles against the host's entity assembly but
-// not against the assembly its context lives in, and the host registers that context resolvable as
-// the base type.
+internal readonly record struct LibraryFilePlace(string Folder, string Path);
+
+/// <summary>
+/// Answers a query for the database to count, or one file, never a collection, because a library
+/// reaches millions of files.
+/// </summary>
 internal sealed class EntityFiles(DbContext db)
 {
-    /// <summary>The files of the videos the entity holds.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="kind"/> is not a kind this product expresses.
-    /// </exception>
     internal IQueryable<VideoFile> FilesOf(WhisparrEntityKind kind, int coveId)
     {
         var videos = VideoIdsOf(db, kind, coveId);
         return db.Set<VideoFile>().Where(file => videos.Any(id => id == file.VideoId));
     }
 
-    /// <summary>The files of one video.</summary>
-    /// <remarks>
-    /// A caller adding a single scene has no owning entity in hand, and a studio split across roots
-    /// would place the scene where most of the studio's other files sit rather than where this scene's
-    /// file sits.
-    /// </remarks>
     internal IQueryable<VideoFile> FilesOf(int videoId)
         => db.Set<VideoFile>().Where(file => file.VideoId == videoId);
 
-    // A studio's videos are reached through the column they carry; a performer's through the join
-    // table, which holds no studio row. Neither query reaches the other's entity.
+    /// <summary>
+    /// The folder of the first file in path order, or null where the library holds no file for the
+    /// video.
+    /// </summary>
+    internal Task<string?> FolderOfAsync(int videoId, CancellationToken ct)
+        => FilesOf(videoId)
+            .Join(
+                db.Set<Folder>(),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, folder) => new { file.Path, Folder = folder.Path })
+            .OrderBy(file => file.Path)
+            .Select(file => file.Folder)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>Null where that row is gone or is no longer a file of the video.</summary>
+    internal Task<LibraryFilePlace?> PlaceOfFileAsync(int videoId, int fileId, CancellationToken ct)
+        => FilesOf(videoId)
+            .Where(file => file.Id == fileId)
+            .Join(
+                db.Set<Folder>(),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, folder) => (LibraryFilePlace?)new LibraryFilePlace(folder.Path, file.Path))
+            .FirstOrDefaultAsync(ct);
+
     internal static IQueryable<int> VideoIdsOf(DbContext db, WhisparrEntityKind kind, int coveId)
         => kind switch
         {

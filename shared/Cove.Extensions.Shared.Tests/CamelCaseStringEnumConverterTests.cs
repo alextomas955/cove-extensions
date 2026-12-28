@@ -16,15 +16,10 @@ public sealed class CamelCaseStringEnumConverterTests
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    // A converter of the same kind declared on an options object, which the precedence case below
-    // uses to show that it outranks the type attribute rather than duplicating it.
     private static readonly JsonSerializerOptions OptionsLevelConverter =
         new() { Converters = { new JsonStringEnumConverter() } };
 
-    // The wire spelling every extension's responses are read against. Asserted as the literal text a
-    // UI compares with: a round trip is symmetric and agrees with itself whichever spelling is
-    // written, while a numeric or PascalCase value reads as no match and the action silently never
-    // fires.
+    // Literals, because a round trip succeeds with any spelling.
     [Theory]
     [InlineData(ToyStatus.Rename, "rename")]
     [InlineData(ToyStatus.SkipTooLong, "skipTooLong")]
@@ -42,7 +37,6 @@ public sealed class CamelCaseStringEnumConverterTests
                 new ToyResponse(ToyStatus.SkipTooLong), Web));
     }
 
-    // Requests bind case-insensitively, so a caller may send either spelling back.
     [Theory]
     [InlineData("\"skipTooLong\"")]
     [InlineData("\"SkipTooLong\"")]
@@ -59,9 +53,6 @@ public sealed class CamelCaseStringEnumConverterTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ToyStatus>(json));
     }
 
-    // The documented precedence, which is why no extension declares an equivalent converter on an
-    // options object: one there outranks the attribute instead of duplicating it, so a copy that
-    // drifted would win without a word.
     [Fact]
     public void AConverterOnTheOptions_OutranksTheAttribute()
     {

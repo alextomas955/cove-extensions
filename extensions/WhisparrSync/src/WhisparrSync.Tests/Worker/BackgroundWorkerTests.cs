@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Worker;
 
-// The worker from its start to its stop. Cove runs it once and does not start it again after a failure,
-// so one that ended would take the reading of Whisparr's history with it.
+// Cove runs the worker once and does not start it again after a failure, so one that ended would
+// take the reading of Whisparr's history with it.
 public sealed class BackgroundWorkerTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
@@ -100,11 +100,11 @@ public sealed class BackgroundWorkerTests
     {
         await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
-        host.Store.Reading = () => throw (Exception)Activator.CreateInstance(raised)!;
+        host.Store.Reading = _ => throw (Exception)Activator.CreateInstance(raised)!;
         await worker.PassAsync();
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
 
-        host.Store.Reading = () => Task.CompletedTask;
+        host.Store.Reading = _ => Task.CompletedTask;
         await worker.PassAsync();
         Assert.Equal(1, Passes(host));
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
@@ -116,7 +116,7 @@ public sealed class BackgroundWorkerTests
         await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         var stopping = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.Store.Reading = () =>
+        host.Store.Reading = _ =>
         {
             stopping.TrySetResult(worker.StopAsync());
             throw new OperationCanceledException();
@@ -157,7 +157,6 @@ public sealed class BackgroundWorkerTests
         => host.DeliverTakenAsync(host.Whisparr.Downloads(
             ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", Now.AddMinutes(-1)));
 
-    // Each pass over an empty history asks for one page of it.
     private static int Passes(WhisparrSyncHost host)
         => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "history"));
 

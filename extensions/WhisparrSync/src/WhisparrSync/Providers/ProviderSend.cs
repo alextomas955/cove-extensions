@@ -3,19 +3,16 @@ using System.Text.Json;
 
 namespace WhisparrSync.Providers;
 
-/// <summary>What came of one request to a metadata provider.</summary>
 internal enum ProviderOutcome
 {
     /// <summary>No answer that says anything arrived, so the request can be sent again.</summary>
     Nothing,
 
-    /// <summary>The provider turned the request down, and sending it again only collects that again.</summary>
+    /// <summary>The provider turned the request down, and would do so again.</summary>
     Refused,
 
-    /// <summary>The provider does not accept the key.</summary>
     KeyRefused,
 
-    /// <summary>The provider answered, and Body is set.</summary>
     Answered,
 }
 
@@ -29,8 +26,8 @@ internal readonly record struct ProviderSend(ProviderOutcome Outcome, JsonElemen
 
     internal static ProviderSend Carrying(JsonElement body) => new(ProviderOutcome.Answered, body);
 
-    // A 4xx is the provider's own answer about the request. A 408, a 429 and every 5xx are the
-    // shapes a proxy, a rate limiter and an overloaded host take, so those are retried.
+    // A 4xx is the provider's own answer about the request. A 408, a 429 and every 5xx can come
+    // from a proxy, a rate limit or an overloaded server, so those are retried.
     internal static ProviderSend From(HttpStatusCode status)
         => (int)status switch
         {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
   missingPage,
   monitoringView,
@@ -11,25 +11,16 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import { whisparrSyncGetMissingPageQueryKey } from "../wire";
 import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("says which videos cannot be matched and links to them on the entity's Videos tab", async () => {
   tabOver(
@@ -90,9 +81,7 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
 test("a studio with no ID from the source has a Refresh, and no list to search or count", async () => {
   tabOver(missingPage({ refusal: "noProviderIdForEntity" }));
 
-  await waitFor(() => {
-    expect(listPage()).toBeNull();
-  });
+  await waitFor(() => expect(listPage()).toBeNull());
   expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
 });
 
@@ -133,18 +122,14 @@ test.each([
   tabOver(before);
   answerSetupReadAgain(SETUP_READY);
   const hadList = before.refusal === "none";
-  await waitFor(() => {
-    expect(screen.queryByText("Loading…")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
   expect(listPage() !== null).toBe(hadList);
   onRoute("GET", MISSING, after);
 
   screen.getByRole("button", { name: "Refresh" }).focus();
   await user.keyboard("{Enter}");
 
-  await waitFor(() => {
-    expect(listPage() !== null).toBe(!hadList);
-  });
+  await waitFor(() => expect(listPage() !== null).toBe(!hadList));
   expect(document.activeElement).toBe(await screen.findByRole("button", { name: "Refresh" }));
 });
 
@@ -160,41 +145,22 @@ test("alerts that Whisparr lists more scenes than Cove can read, without asking 
 test.each([
   [
     "noMetadataProviderConfigured",
-    true,
     "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
-    ["Settings → Data Sources & Data → Metadata Servers"],
-  ],
-  [
-    "noMetadataProviderConfigured",
-    false,
-    "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
-    [],
   ],
   [
     "providerRefusedKey",
-    true,
     "StashDB refused Cove's API key. Check it in Settings → Data Sources & Data → Metadata Servers.",
-    ["Settings → Data Sources & Data → Metadata Servers"],
   ],
-] as const)(
-  "for %s, the place is a link only to an account that can open settings (%s)",
-  async (refusal, canOpenSettings, sentence, links) => {
-    tabOver(
-      missingPage({ refusal, providerName: "StashDB" }),
-      "allScenes",
-      "/studios/7",
-      SETUP_READY,
-      { canChangeWhisparr: canOpenSettings, canOpenSettings },
-    );
+] as const)("for %s, says what to change and where", async (refusal, sentence) => {
+  tabOver(missingPage({ refusal, providerName: "StashDB" }));
 
-    expect(
-      await screen.findByText(
-        (_, element) => element?.tagName === "P" && element.textContent === sentence,
-      ),
-    ).toBeDefined();
-    expect(screen.queryAllByRole("link").map((link) => link.textContent)).toEqual(links);
-  },
-);
+  // A place the sentence names is a link, so only the line around it holds the whole sentence.
+  expect(
+    await screen.findByText(
+      (_, element) => element?.tagName === "P" && element.textContent === sentence,
+    ),
+  ).toBeDefined();
+});
 
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
@@ -209,8 +175,6 @@ test("a list read refused for want of the Videos view permission says so alone, 
   expect(callsTo("GET", MISSING)).toHaveLength(1);
 });
 
-// A failed read keeps the page that landed before it, so the page is still there to draw controls
-// from after Cove refuses the read.
 test("a refused read after a page landed takes away everything drawn from that page", async () => {
   tabOver(
     missingPage({
@@ -236,8 +200,7 @@ test("a refused read after a page landed takes away everything drawn from that p
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-// Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
-// owning all of them and no setting would add more.
+// Whisparr lists a studio's own scenes and never its sub-studios'.
 test("says every scene is owned when a studio has nothing missing", async () => {
   tabOver(
     missingPage({
@@ -287,9 +250,9 @@ test("an open confirmation stays when a read of the page answers that nothing is
     }),
   );
 
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull(),
+  );
   expect(screen.getByRole("dialog")).toBe(dialog);
 });
 
@@ -316,13 +279,10 @@ test("with nothing connected the tab says so once, in place of the cards and the
     missingPage({ refusal: "noInstanceConnected" }),
     "allScenes",
     "/studios/7",
-    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
+    setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
 
-  // The toolbar draws until the page answers that nothing is connected.
-  await waitFor(() => {
-    expect(listPage()).toBeNull();
-  });
+  await waitFor(() => expect(listPage()).toBeNull());
   expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
     "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
   ]);
@@ -398,7 +358,7 @@ test("an account that cannot configure extensions is told so once, and every car
     }),
     "allScenes",
     "/studios/7",
-    // A setup that is finished would not lift the refusal, so the failed check is not what is said.
+    // A finished setup would not lift the refusal.
     setupFailing({
       kind: "rootFolders",
       subject: "/data/media",

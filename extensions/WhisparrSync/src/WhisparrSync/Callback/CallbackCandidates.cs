@@ -5,28 +5,29 @@ using System.Net.Sockets;
 
 namespace WhisparrSync.Callback;
 
-/// <summary>The IPv4 addresses of the up, non-loopback network interfaces of this machine.</summary>
+/// <summary>
+/// The IPv4 addresses of this machine's network interfaces that are up and not loopback.
+/// </summary>
 internal delegate IReadOnlyList<IPAddress> MachineAddressSource();
 
-/// <summary>The addresses Cove offers Whisparr for itself when nobody entered one.</summary>
+/// <summary>The addresses Cove offers Whisparr for itself when the user entered none.</summary>
 /// <remarks>
-/// The first is the address the default webhook URL is built on. After it come this machine's
-/// private interface addresses, at the port the request arrived on: a Whisparr in a container cannot
-/// reach the host name a browser used, and can often reach one of these. host.docker.internal is not
-/// offered: a Cove with sign-in off reads a call through it as one from outside this machine and
-/// turns sign-in on.
+/// First the address the default webhook URL is built on, then this machine's private addresses at
+/// the port the request arrived on. A Whisparr in a container cannot reach the host name a browser
+/// used, and can often reach one of these. Never offer host.docker.internal: Cove with sign-in off
+/// reads a call through it as one from outside this machine and turns sign-in on.
 /// </remarks>
 internal static class CallbackCandidates
 {
-    // Each candidate is one concurrent test request to Whisparr. A Cove on a Docker host can see a
-    // bridge per network, so the count is bounded.
+    // Each candidate is one concurrent test request to Whisparr, and a Docker host can have a
+    // bridge per network.
     internal const int MaxCandidates = 16;
 
     internal static IReadOnlyList<string> For(
         string first, string scheme, int localPort, IEnumerable<IPAddress> machineAddresses)
     {
         var candidates = new List<string> { first };
-        // A host that serves requests from memory, as a test host does, has no local port.
+        // A server that serves requests from memory, as a test host does, has no local port.
         if (localPort > 0)
         {
             candidates.AddRange(machineAddresses

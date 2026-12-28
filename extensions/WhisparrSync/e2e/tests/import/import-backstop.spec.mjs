@@ -1,12 +1,11 @@
 // The backstop reads Whisparr's history for imports no delivery reported. Connecting sets where it
-// starts, so history from before the connection is never taken, and every pass imports what is at
-// or after its mark.
+// starts, so history from before the connection is never taken.
 import { expect } from "@cove-extensions/e2e";
+import { pathsOf, videoDetail, videoPathsIn, videosIn } from "@cove-extensions/e2e/cove-api";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { pathsOf, videoDetail, videoPathsIn, videosIn } from "../../lib/cove-videos.mjs";
 import { placeForDelivery } from "../../lib/delivery-steps.mjs";
 import {
   instanceSettings,
@@ -29,7 +28,7 @@ const IMPORT_BUDGET_MS = 240_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // The backstop sends Whisparr nothing the setup check gates, and the library has to start empty.
-// Cove imports only once it has a metadata server for the instance's source.
+// Cove imports only once it has a metadata server for Whisparr's source.
 test.use({ setupReady: false, stashdbStub: true });
 
 test("history from before the connection is never imported, and a pass imports both later files of a scene as one item", async ({
@@ -60,7 +59,7 @@ test("history from before the connection is never imported, and a pass imports b
   expect(await videosIn(api), "Cove already held a video").toEqual([]);
   const before = await instanceState(instance);
 
-  // Two files of the instance's one scene, each recorded after the connection.
+  // Two files of the one scene in Whisparr, each recorded after the connection.
   const later = [await placeForDelivery(isolatedCove), await placeForDelivery(isolatedCove)];
   for (const [index, file] of later.entries()) {
     await whisparr.seedHistory({

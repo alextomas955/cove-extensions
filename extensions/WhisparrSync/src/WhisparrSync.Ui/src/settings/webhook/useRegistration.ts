@@ -1,10 +1,4 @@
-/**
- * The import webhook's data layer: the only place that reads the callback status or registers the
- * callback.
- *
- * The status is the one Cove last recorded, by a registration or a setup check.
- * Reading it asks Whisparr nothing.
- */
+/** The status is the one Cove last recorded. Reading it asks Whisparr nothing. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -28,9 +22,8 @@ export function useRegistration() {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetCallbackStatusOptions());
 
-  // Null until the field is edited. Once it is, a later answer must not type over it.
   const [typedAddress, setTypedAddress] = useState<string | null>(null);
-  // The same for the URL to add by hand. It is about the address registered while it was typed.
+  // It belongs to the address registered while it was typed.
   const [typedUrl, setTypedUrl] = useState<string | null>(null);
   // Kept across the next request, so the addresses already tried stay listed while another runs.
   const [answer, setAnswer] = useState<CallbackView | null>(null);
@@ -40,13 +33,11 @@ export function useRegistration() {
     meta: OWN_FEEDBACK,
     onSuccess: (answered) => {
       setAnswer(answered);
-      // A registration that took is stored, so the answer's address is authoritative again.
-      // One that did not is not stored, and what was typed stays to be corrected.
       if (isStored(answered)) setTypedAddress(null);
       if (answered.registeredAddress !== query.data?.registeredAddress) setTypedUrl(null);
       queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answered);
     },
-    // The server drops its held setup reading once the registration has answered, whatever it
+    // The server drops its held setup reading once a registration has answered, whatever it
     // answered.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
@@ -62,41 +53,29 @@ export function useRegistration() {
       : null;
 
   return {
-    /** Null while the read is in flight, and after one that failed. */
     view: query.data ?? null,
     readFailed: query.isError,
-    /** The address typed to try, or null until the field is edited. */
+    /** Null until the field is edited. */
     address: typedAddress,
     editAddress: setTypedAddress,
-    /** The webhook URL typed over the one to add by hand, or null until it is edited. */
+    /** Null until the field is edited. */
     typedUrl,
     editUrl: setTypedUrl,
-    /** Puts back the address Cove holds, and drops the answer to the last registration. */
     discardAddress: () => {
       setTypedAddress(null);
       setAnswer(null);
       // A reset while one runs would let a second one start beside it.
       if (registering.isError) registering.reset();
     },
-    /** The last registration asked for. */
     press: pressOf(registering),
     /**
-     * The last answer to a registration, or null. The status read never carries what Whisparr
-     * declined or could not reach, so a later read does not clear it.
+     * The status read never carries what Whisparr declined or could not reach, so a later read does
+     * not clear this.
      */
     answer,
-    /**
-     * The address the last registration was stored at, or null once the field holds another one or
-     * the status no longer reads as registered.
-     */
+    /** Null once the field holds another address or the status no longer reads as registered. */
     reached,
-    /** Has Whisparr try the addresses Cove finds for itself. */
-    connect: () => {
-      registering.mutate({ body: { callbackAddress: null } });
-    },
-    /** Has Whisparr try `address` alone. */
-    tryAddress: (address: string) => {
-      registering.mutate({ body: { callbackAddress: address } });
-    },
+    connect: () => registering.mutate({ body: { callbackAddress: null } }),
+    tryAddress: (address: string) => registering.mutate({ body: { callbackAddress: address } }),
   };
 }

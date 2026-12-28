@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { missingCard } from "../common/lib/testAnswers";
+import { missingActionResult, missingCard, refusal } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  INSTANCE_DID_NOT_REPORT_THE_CHANGE,
+  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
+  METADATA_SOURCE_NOT_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
@@ -18,8 +21,8 @@ import type {
   MissingCard,
   MissingPerformerChip,
   MissingSceneActionResult,
-  MissingSceneState,
-  SceneRefusalKind,
+  RefusalKind,
+  WhisparrEntityState,
 } from "../wire";
 import {
   cardPressLine,
@@ -50,15 +53,7 @@ function answered(
   over: Partial<MissingSceneActionResult> = {},
   readSince = false,
 ): CardPress {
-  const answer: MissingSceneActionResult = {
-    state: "monitored",
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...over,
-  };
-  return { press: { kind: "answered", sent, answer }, readSince };
+  return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince };
 }
 
 const inFlight = (sent: MissingBulkVerb): CardPress => ({
@@ -72,28 +67,23 @@ const UNANSWERED: CardPress = {
 };
 
 describe("a row the provider gave no value for is omitted", () => {
-  it("omits the date and studio row when the scene names neither", () => {
-    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull();
-  });
+  it("omits the date and studio row when the scene names neither", () =>
+    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull());
 
-  it("keeps the row when only one half is known", () => {
+  it("keeps the row when only one half is known", () =>
     expect(deriveCardRows(scene({ releaseDate: null })).meta).toEqual({
       releaseDate: null,
       studioName: "A studio",
-    });
-  });
+    }));
 
-  it("omits the description row when the scene carries none", () => {
-    expect(deriveCardRows(scene({ description: null })).description).toBeNull();
-  });
+  it("omits the description row when the scene carries none", () =>
+    expect(deriveCardRows(scene({ description: null })).description).toBeNull());
 
-  it("omits a description that is present and blank", () => {
-    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull();
-  });
+  it("omits a description that is present and blank", () =>
+    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull());
 
-  it("omits the chips row when the scene names no performer", () => {
-    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull();
-  });
+  it("omits the chips row when the scene names no performer", () =>
+    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull());
 });
 
 describe("performer chips are capped and the rest become a count", () => {
@@ -116,56 +106,65 @@ describe("performer chips are capped and the rest become a count", () => {
 });
 
 describe("what is stated beneath the action row", () => {
-  const EXPECTED: Record<SceneRefusalKind, { sentence: string; kind: string } | null> = {
+  const EXPECTED: Record<RefusalKind, { sentence: string; mark: string } | null> = {
     none: null,
-    noInstanceConnected: {
+    notConfigured: {
       sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-      kind: "error",
+      mark: "problem",
     },
-    callerMayNotReachThisScene: {
+    callerMayNotReachThisEntity: {
       sentence: "Your Cove account does not have access to this scene. Nothing was changed.",
-      kind: "error",
+      mark: "problem",
     },
-    noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
-    instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
-    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
-    instanceOffersNoQualityProfile: {
+    noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
+    instanceRefused: { sentence: INSTANCE_REFUSED, mark: "problem" },
+    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, mark: "problem" },
+    noQualityProfile: {
       sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-      kind: "error",
+      mark: "problem",
     },
-    instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
-    noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, mark: "problem" },
+    noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, mark: "problem" },
     noRootFolderInThisLibraryPath: {
       sentence:
         "Whisparr has no root folder for /archive/$&. Add one in Whisparr's Settings → Media Management.",
-      kind: "error",
+      mark: "problem",
     },
     chosenQualityProfileGone: {
       sentence:
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-      kind: "error",
+      mark: "problem",
     },
-    whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
+    // No card is answered these three, which are about a studio or performer.
+    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, mark: "problem" },
+    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, mark: "problem" },
+    instanceDidNotReportTheChange: {
+      sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
+      mark: "problem",
+    },
+    whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, mark: "info" },
     whisparrAlreadyHoldsThisScene: null,
     whisparrIsNotMonitoringThisScene: null,
-    sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
+    sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, mark: "problem" },
     sceneIsNotExcluded: null,
     sceneIsAlreadyExcluded: null,
     sceneIsAlreadyInThatState: null,
   };
 
-  // Both names hold a pattern that a replacement string would read as the text it replaces.
+  // Both names hold a pattern that a replacement string would treat as special.
   it("reads every outcome as its sentence, with the profile or the path it names", () => {
-    for (const refusal of membersOf(EXPECTED)) {
+    for (const kind of membersOf(EXPECTED)) {
       expect(
         cardPressLine(
-          answered("monitor", { refusal, goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          answered("monitor", {
+            refusal: refusal(kind, { goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          }),
           "notAdded",
         ),
-        refusal,
-      ).toEqual(EXPECTED[refusal]);
+        kind,
+      ).toEqual(EXPECTED[kind]);
     }
   });
 
@@ -175,25 +174,23 @@ describe("what is stated beneath the action row", () => {
     [
       "that a press with no answer did not finish",
       UNANSWERED,
-      { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+      { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
     ],
     [
       "a search Whisparr took, also once the page was read again",
       answered("search", { searchIsWithWhisparr: true }, true),
-      { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" },
+      { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" },
     ],
     [
-      "a warning of a search Cove could not confirm",
+      "a problem with a search Cove could not confirm",
       answered("search"),
-      { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
+      { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" },
     ],
-  ])("states %s", (_, press, line) => {
-    expect(cardPressLine(press, "notAdded")).toEqual(line);
-  });
+  ])("states %s", (_, press, line) => expect(cardPressLine(press, "notAdded")).toEqual(line));
 });
 
-describe("the state the card draws, and which way its monitor control acts", () => {
-  it.each<[string, MissingSceneState, CardPress | undefined, MissingSceneState, string]>([
+describe("the state the card draws, and which way its monitor control acts", () =>
+  it.each<[string, WhisparrEntityState, CardPress | undefined, WhisparrEntityState, string]>([
     ["with no press, the page's", "monitored", undefined, "monitored", "unmonitor"],
     [
       "while Monitor waits, what it asks for",
@@ -214,7 +211,7 @@ describe("the state the card draws, and which way its monitor control acts", () 
     [
       "after a refusal, the page's",
       "notAdded",
-      answered("monitor", { refusal: "instanceRefused" }),
+      answered("monitor", { refusal: refusal("instanceRefused") }),
       "notAdded",
       "monitor",
     ],
@@ -228,7 +225,7 @@ describe("the state the card draws, and which way its monitor control acts", () 
     [
       "after a search that found no entry, the one it names",
       "monitored",
-      answered("search", { refusal: "whisparrHasNoEntryForScene", state: "notAdded" }),
+      answered("search", { refusal: refusal("whisparrHasNoEntryForScene"), state: "notAdded" }),
       "notAdded",
       "monitor",
     ],
@@ -243,5 +240,4 @@ describe("the state the card draws, and which way its monitor control acts", () 
     const state = displayedState(onPage, press);
     expect(state).toBe(drawn);
     expect(monitorToggleVerb(state, press)).toBe(verb);
-  });
-});
+  }));

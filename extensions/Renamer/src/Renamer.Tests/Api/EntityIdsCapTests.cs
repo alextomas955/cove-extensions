@@ -2,27 +2,22 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Cove.Core.Auth;
-using Cove.Data;
 using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
-using Renamer.Api;
+using Renamer.Contracts;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
 public sealed class EntityIdsCapTests
 {
-    // The bound the route publishes, transcribed rather than read from the handler. Read from it, this
-    // would sit on both sides of the assertions below and agree with any value the handler declares,
-    // including one that lifts the fan-out limit the refusal exists to impose.
+    // Written out, because a value read from the handler would agree with any limit.
     private const int Cap = 1000;
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
 
-    // The cap's own refusal, not one of the other 400s, carrying the bound so a caller can batch to fit.
     private static void AssertTooManyIds(IResult result)
     {
         var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
@@ -34,31 +29,19 @@ public sealed class EntityIdsCapTests
     public async Task PreviewAsync_OverCapIds_Returns400_BeforeAnyDatabaseRead()
     {
         var interceptor = new CommandCountingInterceptor();
-        var connection = CoveContextFactory.CreateConnection();
-        await connection.OpenAsync();
-        try
-        {
-            await using var db = new CoveContext(
-                new DbContextOptionsBuilder<CoveContext>().UseSqlite(connection).AddInterceptors(interceptor).Options,
-                principalAccessor: null);
-            await db.Database.EnsureCreatedAsync();
-            await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "raw.mkv", "Film");
-            interceptor.ReaderCount = 0;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync(interceptor);
+        await ExecutorTestSeed.SeedVideoAsync(db, "/library/films", "raw.mkv", "Film");
+        interceptor.ReaderCount = 0;
 
-            var ext = RenamerFixture.CreateWithStore();
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
-            var ids = Enumerable.Range(1, Cap + 1).ToArray();
+        var ext = RenamerFixture.CreateWithStore();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        var ids = Enumerable.Range(1, Cap + 1).ToArray();
 
-            var result = await ext.PreviewAsync(
-                new RenamerRequest("video", ids), db, principal, default);
+        var result = await ext.PreviewAsync(
+            new RenamerRequest("video", ids), db, principal, default);
 
-            AssertTooManyIds(result);
-            Assert.Equal(0, interceptor.ReaderCount);
-        }
-        finally
-        {
-            await connection.DisposeAsync();
-        }
+        AssertTooManyIds(result);
+        Assert.Equal(0, interceptor.ReaderCount);
     }
 
     [Fact]
@@ -80,7 +63,6 @@ public sealed class EntityIdsCapTests
     [Fact]
     public async Task RenamerEnqueue_AtCapIds_PassesTheBound_AndEnqueues()
     {
-        // Exactly at the cap is allowed - the bound rejects only what exceeds it.
         var ext = RenamerFixture.CreateWithStore();
         var jobs = new RecordingJobService();
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite);
@@ -121,7 +103,6 @@ public sealed class EntityIdsCapTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        // Read off the wire, so this also holds the body to the problem envelope the document declares.
         Assert.Equal(Problems.MediaType, response.Content.Headers.ContentType?.MediaType);
         var problem = JsonSerializer.Deserialize<JsonElement>(
             await response.Content.ReadAsStringAsync(), Web);

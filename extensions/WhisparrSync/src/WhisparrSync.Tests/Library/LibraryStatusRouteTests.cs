@@ -12,7 +12,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
-// The marks on Cove's own cards. One page of cards asks for all of its marks in one request.
 public sealed class LibraryStatusRouteTests
 {
     private const string First = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
@@ -20,7 +19,6 @@ public sealed class LibraryStatusRouteTests
     private const string Third = "7b1e4d90-2c3a-4f81-95d6-0a8b7c6e5f43";
     private const string Fourth = "9d2f5ea1-3d4b-4092-a6e7-1b9c8d7f6054";
 
-    // The other spelling of the source the library stores.
     private const string StashDbInFull = "https://stashdb.org/graphql";
 
     // An identifier below one names nothing in Cove, and an empty list asks nothing.
@@ -164,11 +162,11 @@ public sealed class LibraryStatusRouteTests
         Assert.Equal([Third, Second, First], AskedFor(host, "movie/list"));
     }
 
-    // The scene's own tab says which of the two it is, because a reader puts them right in two ways.
+    // The scene's own tab says which of the two it is, because a user puts them right in two ways.
     [Theory]
-    [InlineData(null, SceneRefusalKind.NoIdentityInThisNamespace)]
-    [InlineData(Second, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]
-    public async Task ASceneThatIsNotAskedAboutSaysWhyOnItsOwnTab(string? secondId, SceneRefusalKind expected)
+    [InlineData(null, RefusalKind.NoIdentityInThisNamespace)]
+    [InlineData(Second, RefusalKind.SeveralIdentitiesInThisNamespace)]
+    public async Task ASceneThatIsNotAskedAboutSaysWhyOnItsOwnTab(string? secondId, RefusalKind expected)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var scene = await host.Library.SceneAsync(secondId is null ? null : First);
@@ -208,7 +206,7 @@ public sealed class LibraryStatusRouteTests
         Assert.Equal(LibraryStatusRefusalKind.NoInstanceConnected, view.Refusal);
     }
 
-    // Each reason sends the reader to another place: the key, Whisparr's own log, or Whisparr itself.
+    // Each reason sends the user to another place: the key, Whisparr's own log, or Whisparr itself.
     // An answer that is no list is not read as one that names nothing, which would say "not added".
     [Theory]
     [InlineData("studio", 401, LibraryStatusRefusalKind.KeyRejected)]
@@ -271,7 +269,7 @@ public sealed class LibraryStatusRouteTests
             StringComparison.Ordinal);
     }
 
-    // A reader who left the page, or a Cove that stops, says nothing about Whisparr.
+    // A user who left the page, or a Cove that stops, says nothing about Whisparr.
     [Theory]
     [InlineData("studio")]
     [InlineData("video")]

@@ -9,7 +9,7 @@ const NOT_READ: Run = {
   line: "Cove could not read the job's result. Check Settings → Operations → Jobs.",
 };
 
-describe("the run a job status names", () => {
+describe("the run a job status names", () =>
   it.each<[string, BulkJobStatus | null, Run]>([
     ["a job that waits", jobStatus("pending"), { kind: "underWay", queued: true }],
     ["a job under way", jobStatus("running"), { kind: "underWay", queued: false }],
@@ -65,35 +65,28 @@ describe("the run a job status names", () => {
       { kind: "stopped", cancelled: true, line: "The job was cancelled." },
     ],
     ["a job Cove no longer answers for", null, NOT_READ],
-  ])("is read from %s", (_named, status, expected) => {
-    expect(runOf(status)).toEqual(expected);
-  });
-});
+  ])("is read from %s", (_named, status, expected) => expect(runOf(status)).toEqual(expected)));
 
 describe("a run a page follows", () => {
-  it("is one whose result could not be read once Cove answers for it no more", () => {
-    expect(followedRun("job-1", { data: jobStatus("running"), isError: true })).toEqual(NOT_READ);
-  });
+  it("is one whose result could not be read once Cove answers for it no more", () =>
+    expect(followedRun("job-1", { data: jobStatus("running"), isError: true })).toEqual(NOT_READ));
 
-  it("is under way until its first status is read", () => {
+  it("is under way until its first status is read", () =>
     expect(followedRun("job-1", { data: undefined, isError: false })).toEqual({
       kind: "underWay",
       queued: false,
-    });
-  });
+    }));
 });
 
 it.each<[string, EndedRun, ReturnType<typeof problemIn>]>([
   ["no problem in a run that did it all", { kind: "done", line: "" }, null],
   ["no problem in a run with nothing to do", { kind: "nothingToDo", line: "" }, null],
   ["no problem in a skipped item", { kind: "partly", failed: false, line: "" }, null],
-  ["a warning in a failed item", { kind: "partly", failed: true, line: "" }, "warning"],
-  ["a warning in a cancelled run", { kind: "stopped", cancelled: true, line: "" }, "warning"],
-  ["an error in a failed run", { kind: "stopped", cancelled: false, line: "" }, "error"],
-  ["a warning in an unknown end", { kind: "unknown", line: "" }, "warning"],
-])("there is %s", (_named, run, expected) => {
-  expect(problemIn(run)).toBe(expected);
-});
+  ["a problem in a failed item", { kind: "partly", failed: true, line: "" }, "problem"],
+  ["a problem in a cancelled run", { kind: "stopped", cancelled: true, line: "" }, "problem"],
+  ["a problem in a failed run", { kind: "stopped", cancelled: false, line: "" }, "problem"],
+  ["a problem in an unknown end", { kind: "unknown", line: "" }, "problem"],
+])("there is %s", (_named, run, expected) => expect(problemIn(run)).toBe(expected));
 
 describe("what a run over the cards on screen has to say", () => {
   const DONE: Run = { kind: "done", line: "Whisparr is searching for 2 scenes." };
@@ -106,7 +99,7 @@ describe("what a run over the cards on screen has to say", () => {
     ["its line where it found no item", NOTHING_TO_SEND, false, NOTHING_TO_SEND],
     ["its line where it searched, because no card shows that", DONE, true, DONE],
     ["nothing while it is under way", { kind: "underWay", queued: false }, true, null],
-  ])("is %s", (_named, run, isSearch, expected) => {
-    expect(unshownResult(run, isSearch)).toEqual(expected);
-  });
+  ])("is %s", (_named, run, isSearch, expected) =>
+    expect(unshownResult(run, isSearch)).toEqual(expected),
+  );
 });

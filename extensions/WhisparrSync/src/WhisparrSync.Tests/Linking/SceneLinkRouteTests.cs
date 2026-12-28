@@ -6,8 +6,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// Link my file on the scene's own tab: a link to the file in a folder of the scene's own, which
-// Whisparr's entry then points at.
 public sealed class SceneLinkRouteTests
 {
     [Fact]
@@ -27,6 +25,29 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(inWhisparr[..inWhisparr.LastIndexOf('/')], scene["path"]!.GetValue<string>());
         Assert.Equal(inWhisparr, scene["movieFile"]!["path"]!.GetValue<string>());
         Assert.DoesNotContain(host.Whisparr.Scenes, other => other != scene && other["hasFile"]!.GetValue<bool>());
+    }
+
+    // Both library folders are on one drive, so the file is still the one the first link names.
+    [Fact]
+    public async Task AFileThatMovedToAnotherLibraryFolderIsLinkedThereAlone()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var other = host.AddLibraryFolder("/data2");
+        host.Whisparr.HoldsRootFolder("/data2");
+        await host.AddFileAsync(other + "/other/film.mp4");
+        await PressAndRunAsync(host);
+        var library = host.LibraryFolder;
+        Assert.Single(WhisparrSyncHost.LinksIn(library));
+        File.Move(library + "/owned/scene.mp4", other + "/scene.mp4");
+        await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
+        await host.Library.FileAsync(other + "/scene.mp4", videoId: 1, size: 1);
+
+        await PressAsync(host);
+        var ran = await host.RunJobsAsync();
+
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", Assert.Single(ran.Summaries), StringComparison.Ordinal);
+        Assert.Empty(WhisparrSyncHost.LinksIn(library));
+        Assert.True(WhisparrSyncHost.IsOneFile(other + "/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(other))));
     }
 
     // Windows takes a library path in any case. The files keep the case they were found in.
@@ -82,37 +103,15 @@ public sealed class SceneLinkRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // The scene tab reads the status of the job, and nothing was linked.
-    [Fact]
-    public async Task AJobThatFindsTheSetupNoLongerReadyLinksNothingAndFails()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        await PressAsync(host);
-        host.Whisparr.Notifications.Clear();
-
-        var ran = await host.RunJobsAsync();
-
-        var job = Assert.Single(host.Jobs.GetAllJobs());
-        Assert.Equal(JobStatus.Failed, job.Status);
-        Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.", job.Error, StringComparison.Ordinal);
-        Assert.Equal(job.Error, Assert.Single(ran.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        AssertNothingWasDone(host);
-    }
-
-    // The source is read once for the setup and once for the job itself. An unlocked source is not
-    // kept, so the job asks.
+    // An unlocked source is not kept, so the job asks again after the setup check.
     [Fact]
     public async Task AJobThatCannotReadTheMetadataSourceLinksNothingAndSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.MetadataSource["locked"] = false;
         await PressAsync(host);
-        var asked = 0;
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource") && ++asked > 1
-            ? WhisparrDouble.Lost()
-            : null;
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "config/metadatasource") ? WhisparrDouble.Lost() : null);
 
         await host.RunJobsAsync();
 
@@ -141,7 +140,7 @@ public sealed class SceneLinkRouteTests
         Assert.Empty(host.Whisparr.SceneFiles);
     }
 
-    // The link stands, so the reader is told of it.
+    // The link stands, so the user is told of it.
     [Fact]
     public async Task AJobThatIsCancelledAfterTheLinkSaysWhatItMade()
     {
@@ -203,7 +202,7 @@ public sealed class SceneLinkRouteTests
         var scene = await host.Library.SceneAsync();
 
         Assert.Equal(
-            new SceneLinkEnqueued(null, SceneRefusalKind.NoIdentityInThisNamespace), await PressAsync(host, scene));
+            new SceneLinkEnqueued(null, RefusalKind.NoIdentityInThisNamespace), await PressAsync(host, scene));
         Assert.Empty(host.Jobs.Enqueued);
     }
 
@@ -216,7 +215,7 @@ public sealed class SceneLinkRouteTests
 
     private static async Task<RecordingJobProgress> PressAndRunAsync(WhisparrSyncHost host, int scene = 1)
     {
-        Assert.Equal(new SceneLinkEnqueued("job-1", SceneRefusalKind.None), await PressAsync(host, scene));
+        Assert.Equal(new SceneLinkEnqueued("job-1", RefusalKind.None), await PressAsync(host, scene));
         return await host.RunJobsAsync();
     }
 

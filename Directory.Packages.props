@@ -4,59 +4,28 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!--
-      Cove.Sdk/Cove.Plugins version is the $(CoveSdkVersion) property in Directory.Build.props - the
-      single source of truth scripts/validate-extension-repo.mjs reads as the host-SDK version floor.
-      Cove.Sdk is hand-bumped in lockstep with the local ../cove host (Dependabot cannot bump a
-      property indirection), so this stays a property reference rather than a Dependabot-managed literal.
-    -->
+    <!-- Set by Directory.Build.props. Dependabot cannot update a version that comes from a property. -->
     <PackageVersion Include="Cove.Sdk" Version="$(CoveSdkVersion)" />
-    <PackageVersion Include="Cove.Plugins" Version="$(CoveSdkVersion)" />
 
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
 
-    <!--
-      Sonar's C# rules as a build-time Roslyn analyzer: no server, no token, no workflow step. The
-      package is marked developmentDependency and carries no dependencies and no runtime assets, so it
-      reaches no publish output and needs no catalog.json declaration.
-    -->
+    <!-- A development dependency with no runtime assets, so it is in no published output. -->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
 
-    <!--
-      Coverage for the test projects, as a Microsoft Testing Platform extension rather than a global
-      tool, so the version travels with the repo. It emits the Visual Studio coverage XML that Sonar's
-      C# analyzer reads; Cobertura is not one of the formats that analyzer accepts.
-    -->
+    <!-- Writes the Visual Studio coverage XML. Sonar's C# analyzer does not read Cobertura. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
 
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
-    <!-- Bundled inside xunit.v3, but not inside the split packages the test-support library takes, so
-         that library references the analyzers directly. Hold this at the version xunit.v3 resolves:
-         transitive pinning is off repo-wide, so nothing fails when the two projects drift apart. -->
+    <!-- Keep this at the version xunit.v3 resolves. Nothing fails when the two differ. -->
     <PackageVersion Include="xunit.analyzers" Version="2.4.0" />
     <PackageVersion Include="xunit.v3.assert" Version="4.0.4" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <!--
-      Microsoft.AspNetCore.OpenApi 10.0.10 resolves Microsoft.OpenApi 2.0.0, which carries a HIGH
-      advisory (GHSA-v5pm-xwqc-g5wc, circular schema references terminate parsing; first patched in
-      2.7.5). The document-emitting test writes against this library's own writer types, so it is a
-      direct dependency here rather than a pin-to-dodge-the-audit: name the patched version and let
-      NuGetAudit stay a real gate. Hold this on the 2.x line - 3.x is the next major API surface and
-      the ASP.NET Core integration is compiled against 2.x.
-    -->
+    <!-- The wire document test uses this library's types directly. Stay on 2.x, which ASP.NET Core is compiled
+         against. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
-    <!--
-      Cove.Data's System.IdentityModel.Tokens.Jwt resolves Microsoft.Bcl.Cryptography 10.0.2, which
-      carries a HIGH advisory (GHSA-jhxf-6qff-p2jg) that NuGetAudit fails the restore on. Only the two
-      extension test projects reach it, so they name the patched version. Remove it once Cove resolves
-      a patched version by itself.
-    -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
-    <PackageVersion Include="Npgsql" Version="10.0.4" />
     <PackageVersion Include="Whisparr5.Net" Version="0.2.0" />
   </ItemGroup>
 </Project>

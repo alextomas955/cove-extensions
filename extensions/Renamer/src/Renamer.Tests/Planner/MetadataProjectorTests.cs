@@ -29,8 +29,7 @@ public sealed class MetadataProjectorTests
         var file = DurationFileRow(ReferenceDurationSeconds);
         var (tokens, _) = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
 
-        // The shape the settings dropdown's example column and SampleTokenSets both advertise for this
-        // duration, so the live preview and the real projection agree on it.
+        // The settings page shows this same example.
         Assert.Equal("01-23-45", tokens[Tokens.Duration]);
     }
 
@@ -46,17 +45,14 @@ public sealed class MetadataProjectorTests
 
         Assert.Equal(expected, tokens[Tokens.Duration]);
 
-        // The token is not what a user sees: a rendering the sanitizer altered on its way into the
-        // filename would still be the defect this pins.
         Assert.Equal($"My Film [{expected}]", TemplateEngine.Render(tokens, multi, options).Filename);
     }
 
     [Fact]
     public void Duration_InvalidFormat_DegradesToRawSeconds_InsteadOfThrowing()
     {
-        // DurationFormat is free text a user can type, and this projection runs for every file in a
-        // plan - so a throw here would abort a whole batch over one bad setting rather than spoiling one
-        // token. "Q" is not a valid TimeSpan format specifier.
+        // The user types this format, and one bad setting must not stop a whole batch. "Q" is not a valid
+        // specifier.
         var file = DurationFileRow(ReferenceDurationSeconds);
         var (tokens, _) = MetadataProjector.Project(
             VideoEntity(file), file, new RenamerOptions { DurationFormat = "Q" });
@@ -64,9 +60,7 @@ public sealed class MetadataProjectorTests
         Assert.Equal("5025", tokens[Tokens.Duration]);
     }
 
-    // The broadcast rates are the rational Cove stores, not a rounded copy of it. The expected
-    // spellings are the ones Cove's own UI renders for the same file, so a filename and the number
-    // beside it in the library agree.
+    // Cove stores these rates as fractions. The expected text is what Cove shows for the same file.
     [Theory]
     [InlineData(24000.0 / 1001, "23.98")]
     [InlineData(30000.0 / 1001, "29.97")]
@@ -97,18 +91,15 @@ public sealed class MetadataProjectorTests
         Assert.Equal("1920", tokens[Tokens.Width]);
         Assert.Equal("h264", tokens[Tokens.VideoCodec]);
         Assert.Equal("aac", tokens[Tokens.AudioCodec]);
-        Assert.Equal("2024-03-02", tokens[Tokens.Date]);   // default DateFormat yyyy-MM-dd
+        Assert.Equal("2024-03-02", tokens[Tokens.Date]);
         Assert.Equal("2024", tokens[Tokens.Year]);
-        // The projector emits the raw ext token; the engine adds the leading dot at render time.
         Assert.Equal("mkv", tokens[Tokens.Ext]);
 
         Assert.Equal(["Bob", "Ann"], multi[Tokens.Performers]);
         Assert.Equal(["hd", "fav"], multi[Tokens.Tags]);
     }
 
-    // The projector has no branch on file kind at all: every media token is a null test around a Put
-    // that skips a null or empty value, so the rule is about the stored value and not the kind.
-    // Absent - not empty-string - is what lets the engine's {} groups collapse.
+    // Absent and not empty, because only then does a {} group collapse.
     [Theory]
     [MemberData(nameof(FilesWithTokensThatHaveNoStoredValue))]
     public void ATokenWithNoStoredValue_IsAbsent_NotEmptyString_WhateverTheFileKind(
@@ -143,8 +134,6 @@ public sealed class MetadataProjectorTests
             [Tokens.VideoCodec, Tokens.AudioCodec, Tokens.FrameRate, Tokens.Duration]
         },
         {
-            // A fully measured video file, with no bitrate on the file and no parent studio or
-            // director on the entity.
             VideoFileRow(),
             [Tokens.VideoCodec, Tokens.AudioCodec, Tokens.FrameRate, Tokens.Width, Tokens.Height],
             [Tokens.Bitrate, Tokens.ParentStudio, Tokens.Director]
@@ -161,7 +150,6 @@ public sealed class MetadataProjectorTests
             EntityId: 40, Kind: RenamerFileKind.Audio, Title: null, Code: "", StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
 
-        // The basename fallback is on by default and would fill the null title.
         var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions { FilenameAsTitle = false });
 
         Assert.False(tokens.ContainsKey(Tokens.Title));
@@ -174,9 +162,7 @@ public sealed class MetadataProjectorTests
     [Fact]
     public void Ext_PrefersOnDiskExtension_OverContainerFormatName()
     {
-        // Cove's Format field is the container name, not the extension: an .mkv file reports
-        // Format "matroska". Taking the token from Format would rename movie.mkv to
-        // movie.matroska, an extension no player or OS associates with anything.
+        // Cove's Format is the container name, "matroska" for an .mkv file.
         var file = new RenamerFile(
             FileId: 5, Kind: RenamerFileKind.Video, Basename: "movie.mkv", ParentFolderId: 9,
             ParentFolderPath: "media/videos", Format: "matroska", Height: 1080);
@@ -215,7 +201,6 @@ public sealed class MetadataProjectorTests
         var options = new RenamerOptions { FilenameTemplate = "$studio - $title [$resolution]" };
         var result = TemplateEngine.Render(tokens, multi, options);
 
-        // The engine derives $resolution from $width and $height; it is not a projected token.
         Assert.Equal("Acme - My Film [1080p]", result.Filename);
         Assert.Equal(".mkv", result.Ext);
     }
@@ -223,7 +208,6 @@ public sealed class MetadataProjectorTests
     [Fact]
     public void Video_Projects_ParentStudio_Director_Bitrate_WhenPresent()
     {
-        // $bitrate is stored bits/sec on the file; $director + $parent_studio are entity-level.
         var file = VideoFileRow() with { BitRate = 8_000_000 };
         var entity = VideoEntity(file) with
         {
@@ -233,15 +217,15 @@ public sealed class MetadataProjectorTests
 
         var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions());
 
-        Assert.Equal("Acme Parent", tokens[Tokens.ParentStudio]);  // the nearest parent, listed first
+        Assert.Equal("Acme Parent", tokens[Tokens.ParentStudio]);
         Assert.Equal("Jane Roe", tokens[Tokens.Director]);
-        Assert.Equal("8000", tokens[Tokens.Bitrate]);              // bits/sec rendered as kbps
+        Assert.Equal("8000", tokens[Tokens.Bitrate]); // Cove stores bits per second
     }
 
     [Theory]
     [InlineData("My Clip.mkv", "My Clip")]
     [InlineData("README", "README")]
-    [InlineData(".gitignore", ".gitignore")]    // leading dot, no stem: ResolveExt reads no extension
+    [InlineData(".gitignore", ".gitignore")] // a leading dot and no extension
     public void Title_FallbackOn_UsesBasenameWithoutExtension_WhenTitleEmpty(string basename, string expected)
     {
         var file = VideoFileRow() with { Basename = basename };
@@ -263,7 +247,6 @@ public sealed class MetadataProjectorTests
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
         var (tokens, multi) = MetadataProjector.Project(entity, file, new RenamerOptions());
 
-        // Neither the resolution nor the videoCodec group has a value, so both {} spans drop.
         var options = new RenamerOptions { FilenameTemplate = "$title {[$resolution]} {$videoCodec}" };
         var result = TemplateEngine.Render(tokens, multi, options);
 

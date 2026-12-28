@@ -1,55 +1,8 @@
-/**
- * The window.confirm summary a real-selection `/preview` is worded into. The warning taxonomy comes
- * from each item's `status` plus the additive `suffixed` and `sanitized` flags the planner sets.
- */
-
-import type { ConfirmLevel, PreviewItemView, PreviewSummary, RenamerStatus } from "../wire";
-
-/** Last path segment, tolerant of both `/` and `\` separators (Windows paths). */
-function basename(p: string): string {
-  if (!p) return p;
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i >= 0 ? p.slice(i + 1) : p;
-}
+import { basename } from "../common/lib/pathLogic";
+import { STATUS_LABELS } from "../common/lib/statusLabelsLogic";
+import type { ConfirmLevel, PreviewItemView, PreviewSummary } from "../wire";
 
 const SAMPLE_LIMIT = 5;
-
-/**
- * Every status the wire can carry, and whether it counts as a skip in the confirm dialog.
- *
- * Total by type, keyed on the union generated from the extension's own OpenAPI document, so a status
- * the server grows fails this build rather than going uncounted. Declaration order is the rendered
- * order. The labels track the row pills in `warningBadgeLogic.ts`, because the two surfaces describe
- * the same outcome to the same user.
- */
-const SKIP_REASONS: Record<RenamerStatus, string | null> = {
-  skipGated: "needs a required field",
-  skipNotOrganized: "not organized",
-  skipKindOff: "this kind is excluded in Renamer's settings",
-  skipCollision: "name conflict",
-  skipExcluded: "excluded by a rule",
-  skipRuleTimedOut: "a regex rule timed out",
-  skipMissingSource: "missing on disk",
-  skipUnanchored: "outside your Cove library",
-  skipRootMissing: "destination is no longer a library path",
-  skipNotAllowed: "destination outside its own root",
-  skipTooLong: "path too long",
-  // The executor produces this one at move time, past this gate, so no preview item carries it. The
-  // copy stays because retiring live user-facing text is a decision of its own.
-  skipLocked: "in use",
-  // Not a skip: the two statuses counted by `willRename`, and the item that needs no change.
-  rename: null,
-  move: null,
-  noOp: null,
-  // Executor-only, and produced only after this confirm: by the time a move fails, the OS refuses it,
-  // the read-back mismatches or a shutdown interrupts the copy, the user has already approved.
-  failed: null,
-  skipPermissionDenied: null,
-  skipVerifyFailed: null,
-  skipCancelled: null,
-  // Log-only: a disk-full skip is reported through the run log and never becomes an item result.
-  skipNoSpace: null,
-};
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
@@ -60,15 +13,13 @@ function formatSize(bytes: number): string {
     value /= 1024;
     unit += 1;
   }
-  // Bytes are whole. Above that, one decimal below 10 so a 1.5 GB move doesn't read as "2 GB", and
-  // whole numbers above, where a tenth is noise next to the count it sits beside.
+  // One decimal below 10, so that a 1.5 GB move does not read as 2 GB.
   if (unit === 0) return `${Math.round(value)} ${SIZE_UNITS[unit]}`;
   return value >= 10
     ? `${Math.round(value)} ${SIZE_UNITS[unit]}`
     : `${value.toFixed(1)} ${SIZE_UNITS[unit]}`;
 }
 
-/** One blast-radius line per cross-volume pair. A same-drive batch has no `volumePairs`. */
 function buildBlastLines(summary?: PreviewSummary): string[] {
   return (summary?.volumePairs ?? []).map(
     (p) =>
@@ -76,18 +27,18 @@ function buildBlastLines(summary?: PreviewSummary): string[] {
   );
 }
 
-function confirmCallToAction(level: ConfirmLevel): string {
-  const reversibility = `You can undo this afterwards.`;
+function closingLine(level: ConfirmLevel): string {
+  const reversibility = "You can undo this afterwards.";
   switch (level) {
     case "heavy":
       return (
-        `This is a LARGE cross-drive move. Files will be COPIED across drives, which can take a while. ` +
-        `Click OK only if you are sure; Cancel to stop. ${reversibility}`
+        "This is a large move to another drive. The files are copied, which can take a while. " +
+        reversibility
       );
     case "standard":
-      return `This moves files across drives. Click OK to proceed, or Cancel to stop. ${reversibility}`;
+      return `This moves files to another drive. ${reversibility}`;
     default:
-      return `Click OK to rename, or Cancel to stop. ${reversibility}`;
+      return reversibility;
   }
 }
 
@@ -102,21 +53,18 @@ interface SkipTally {
 
 function tallySkips(items: PreviewItemView[]): SkipTally {
   const tally = new Map<string, number>();
-  // Membership, not `!== null`: an undeclared status also satisfies `!== null`, so the looser test
-  // would count it here and lose it again below, where the reason list reads only declared keys.
-  // Counted separately instead, because a number the user approves a rename on must not omit rows it
-  // could not classify.
+  // A status from a server newer than this bundle has no label. It still counts, because the user
+  // approves the rename on this number.
   let unclassified = 0;
-  for (const it of items) {
-    const reason = (SKIP_REASONS as Record<string, string | null | undefined>)[it.status];
-    if (reason === undefined) unclassified += 1;
-    else if (reason !== null) tally.set(it.status, (tally.get(it.status) ?? 0) + 1);
+  for (const { status } of items) {
+    if (status === "rename" || status === "move" || status === "noOp") continue;
+    if (status in STATUS_LABELS) tally.set(status, (tally.get(status) ?? 0) + 1);
+    else unclassified += 1;
   }
-  // Read in the map's declaration order, never the tally's - that one follows the order the items
-  // happened to arrive in, which would let the same selection word its sentence differently twice.
-  const kinds = Object.entries(SKIP_REASONS).flatMap(([status, reason]) => {
+  // In the order of the labels, so that the same selection always gives the same sentence.
+  const kinds = Object.entries(STATUS_LABELS).flatMap(([status, label]) => {
     const count = tally.get(status) ?? 0;
-    return reason !== null && count > 0 ? [{ reason, count }] : [];
+    return count > 0 ? [{ reason: label.charAt(0).toLowerCase() + label.slice(1), count }] : [];
   });
   return { kinds, unclassified };
 }
@@ -137,9 +85,7 @@ function warningLines(
   summary?: PreviewSummary,
 ): string[] {
   const lines: string[] = [];
-  // First, and phrased as a failure rather than an advisory: this is the one line describing files
-  // the executor will not be able to move at all. An aggregate count, never a list of paths - a
-  // selection reaches library size, and this text goes into a native confirm box that cannot scroll.
+  // First, because these files cannot be moved at all.
   const inFlightOverflow = summary?.inFlightPathOverflowCount ?? 0;
   if (inFlightOverflow > 0) {
     const them = inFlightOverflow === 1 ? "it" : "them";
@@ -159,57 +105,52 @@ function warningLines(
   return lines;
 }
 
-/**
- * The text for the window.confirm gate shown before a bulk rename runs, and the count of items that
- * will actually change. A zero count still returns text, and the handler cancels even on OK.
- */
+/** With a count of zero there is nothing to confirm, and the text says why. */
 export function buildConfirmSummary(
   items: PreviewItemView[],
   summary?: PreviewSummary,
 ): {
-  text: string;
+  title: string;
+  message: string;
   willRenameCount: number;
 } {
   const willRename = items.filter((it) => it.status === "rename" || it.status === "move");
   const n = willRename.length;
   const m = items.length;
 
-  const warnings = warningLines(items, willRename, summary);
-
-  const blastLines = buildBlastLines(summary);
-
-  const warningBlock = warnings.length > 0 ? `${warnings.join("\n")}\n\n` : "";
-  const blastBlock = blastLines.length > 0 ? `${blastLines.join("\n")}\n\n` : "";
+  const warnings = warningLines(items, willRename, summary).join("\n");
 
   if (n === 0) {
-    const selection = m === 1 ? "the selected item is" : `all ${m} selected items are`;
-    const text =
-      `Nothing will be renamed: ${selection} skipped or already named correctly.\n\n` +
-      warningBlock +
-      `Click OK to dismiss.`;
-    return { text, willRenameCount: 0 };
+    const selection = m === 1 ? "The selected item is" : `All ${m} selected items are`;
+    return {
+      title: "Nothing to rename",
+      message: paragraphs(`${selection} skipped or already named correctly.`, warnings),
+      willRenameCount: 0,
+    };
   }
 
-  const header =
-    n === m ? `Rename ${n} selected item${plural(n)}?` : `Rename ${n} of ${m} selected items?`;
-
+  // Cove's dialog is narrow and collapses spaces, so each new name starts its own line.
   const examples = willRename.slice(0, SAMPLE_LIMIT).map((it) => {
     const oldName = basename(it.oldFullPath);
     const newName = it.newBasename || basename(it.newFullPath);
-    return `  ${oldName}  →  ${newName}`;
+    return `${oldName}\n→ ${newName}`;
   });
   const remaining = n - examples.length;
-  if (remaining > 0) examples.push(`  … and ${remaining} more.`);
+  if (remaining > 0) examples.push(`… and ${remaining} more.`);
 
-  const level: ConfirmLevel = summary?.confirmLevel ?? "light";
-  const callToAction = confirmCallToAction(level);
+  return {
+    title:
+      n === m ? `Rename ${n} selected item${plural(n)}?` : `Rename ${n} of ${m} selected items?`,
+    message: paragraphs(
+      warnings,
+      buildBlastLines(summary).join("\n"),
+      `Examples:\n${examples.join("\n")}`,
+      closingLine(summary?.confirmLevel ?? "light"),
+    ),
+    willRenameCount: n,
+  };
+}
 
-  const text =
-    `${header}\n\n` +
-    warningBlock +
-    blastBlock +
-    `Examples:\n${examples.join("\n")}\n\n` +
-    callToAction;
-
-  return { text, willRenameCount: n };
+function paragraphs(...blocks: string[]): string {
+  return blocks.filter((block) => block !== "").join("\n\n");
 }

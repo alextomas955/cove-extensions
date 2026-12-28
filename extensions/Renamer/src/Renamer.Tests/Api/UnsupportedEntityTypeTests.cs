@@ -1,15 +1,11 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Renamer.Api;
+using Renamer.Contracts;
 using Renamer.Tests.TestSupport;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using static Renamer.Tests.TestSupport.HttpResultUnwrap;
 
 namespace Renamer.Tests.Api;
 
-// Both entity routes refuse a kind this extension does not rename. The refusal is decided before the
-// permission check, and has to be: the permission to require is chosen per kind, and PermissionsFor
-// throws for a kind that is not renamable. So a parse that started admitting one of those kinds would
-// not widen the feature, it would reach that throw and answer 500 where the route answers 400.
 public sealed class UnsupportedEntityTypeTests
 {
     private const string Unsupported = "gallery";
@@ -17,23 +13,15 @@ public sealed class UnsupportedEntityTypeTests
     [Fact]
     public async Task PreviewAsync_AKindThisExtensionDoesNotRename_RefusesWithTheKindCode()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        try
-        {
-            var ext = RenamerFixture.CreateWithStore();
-            var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var ext = RenamerFixture.CreateWithStore();
+        var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
 
-            var result = await ext.PreviewAsync(
-                new RenamerRequest(Unsupported, [1]), db, principal, default);
+        var result = await ext.PreviewAsync(
+            new RenamerRequest(Unsupported, [1]), db, principal, default);
 
-            var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
-            Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
-        }
-        finally
-        {
-            await db.DisposeAsync();
-            await conn.DisposeAsync();
-        }
+        var bad = Assert.IsType<BadRequestProblem>(Unwrap(result));
+        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", bad.Problem.Code);
     }
 
     [Fact]

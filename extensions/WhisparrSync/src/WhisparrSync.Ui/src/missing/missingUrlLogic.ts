@@ -1,11 +1,5 @@
-/**
- * What the catalogue tab keeps in the page URL, and how it is read and written.
- *
- * The subscription that reads and writes the address bar lives beside this module.
- */
-
-// Prefixed because the host's own tab switch deletes every key in its managed list on every tab
-// change, including the change into this tab, so a plain name is erased on arrival.
+// Prefixed, because Cove's tab switch deletes its own list keys from the address, also on the
+// change into this tab.
 const MISSING_URL_KEYS = {
   q: "wsmQ",
   page: "wsmPage",
@@ -16,16 +10,13 @@ const MISSING_URL_KEYS = {
 
 const DEFAULT_PER_PAGE = 40;
 
-/** The most scenes the server puts on one page. It refuses a larger page. */
+/** The server refuses a larger page. */
 export const MAX_PER_PAGE = 100;
 
-/** What a shared link to this tab carries. */
 export interface MissingView {
-  /** The title search, or an empty string for none. */
   readonly q: string;
   /** Counted from one. */
   readonly page: number;
-  /** How many scenes one page holds, from one to the most the server puts on a page. */
   readonly perPage: number;
   /** The server's own name for one ordering, direction included, or null for its default. */
   readonly sort: string | null;
@@ -55,10 +46,7 @@ export function readMissingView(search: string): MissingView {
   };
 }
 
-/**
- * `search` rewritten to say that this tab is looking at `view`. A key at its default is absent
- * rather than blank, and a key this tab does not own is carried through untouched.
- */
+/** A key at its default is absent, and a key this tab does not own is kept. */
 export function writeMissingView(search: string, view: MissingView): string {
   const params = new URLSearchParams(search);
   set(params, MISSING_URL_KEYS.q, view.q === "" ? null : view.q);
@@ -81,8 +69,7 @@ function set(params: URLSearchParams, key: string, value: string | null): void {
   params.set(key, value);
 }
 
-// A value that is not a whole number above zero reads as the default. A shared link is edited by
-// hand, and a broken one should still show the catalogue.
+// A shared link is edited by hand, and a broken one should still show the catalogue.
 function readWhole(raw: string | null, fallback: number): number {
   const parsed = Number(raw);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -92,8 +79,7 @@ function emptyToNull(raw: string | null): string | null {
   return raw === null || raw === "" ? null : raw;
 }
 
-// Each pair is its own encoded segment, so a provider value carrying the separators survives the
-// round trip. A pair a broken link cut short does not decode and is left out.
+// Each pair is its own encoded segment, so a value that holds a separator survives.
 function readFilters(raw: string | null): Readonly<Record<string, string>> {
   if (raw === null || raw === "") {
     return {};
@@ -122,10 +108,7 @@ function decoded(raw: string): string | null {
   }
 }
 
-/**
- * The search and the filters as the routes take them. The page read and a run over the whole list
- * send the same ones, so the set the server works out is the one the list shows.
- */
+/** The page read and a run over the whole list send the same ones, so both cover the same list. */
 export function narrowingQuery({ q, filters }: Pick<MissingView, "q" | "filters">): {
   readonly q?: string;
   readonly filters?: string;
@@ -134,10 +117,7 @@ export function narrowingQuery({ q, filters }: Pick<MissingView, "q" | "filters"
   return { ...(q === "" ? {} : { q }), ...(encoded === "" ? {} : { filters: encoded }) };
 }
 
-/**
- * `filters` as the one string the address and the page route both carry, or an empty string for
- * none. Sorted, so one selection encodes the same however the object was built.
- */
+/** Sorted, so one selection encodes the same however the object was built. */
 function encodeFilters(filters: Readonly<Record<string, string>>): string {
   return Object.entries(filters)
     .filter(([key, value]) => key !== "" && value !== "")

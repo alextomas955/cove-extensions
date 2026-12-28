@@ -1,15 +1,9 @@
-/**
- * The steps to add the import webhook by hand: its URL and its secret, each with a control that
- * copies it.
- *
- * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
- * in a header, as a registration does.
- */
+/** Neither the URL shown nor the one copied carries the secret. It goes in a header. */
 import { useState } from "react";
 import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
 import { DisabledControl } from "../../common/ui/DisabledControl";
-import { OutcomeLine } from "../../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import {
   NOTHING_TO_COPY,
@@ -21,10 +15,9 @@ import {
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_MASK,
   WEBHOOK_URL,
-} from "../settingsCopy";
+} from "./webhookCopy";
 import type { UseRegistration } from "./useRegistration";
 
-/** What the last copy put on the clipboard, the webhook URL or the secret, and whether it did. */
 interface CopyResult {
   readonly target: "url" | "secret";
   readonly copied: boolean;
@@ -37,15 +30,13 @@ export function ByHand({
   const { view, typedUrl, editUrl } = registration;
   const url = typedUrl ?? view?.registeredAddress ?? "";
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
-  // Without a clipboard the reader copies the value from the page, so it has to be on the page.
+  // Without a clipboard the user copies the value from the page, so it has to be on the page.
   const secretShown = copyResult?.target === "secret" && !copyResult.copied;
 
   const copy = (target: CopyResult["target"], text: string) => {
-    const ended = (copied: boolean) => () => {
-      setCopyResult({ target, copied });
-    };
-    // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
-    // not a secure context, and there the browser does not expose the property at all.
+    const ended = (copied: boolean) => () => setCopyResult({ target, copied });
+    // The DOM types declare the clipboard as always present, but a browser leaves it out for a Cove
+    // reached over plain http.
     if ("clipboard" in navigator)
       navigator.clipboard.writeText(text).then(ended(true), ended(false));
     else ended(false)();
@@ -54,7 +45,7 @@ export function ByHand({
   return (
     <div className="space-y-4">
       <p className={HELPER_CLASS}>
-        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} coveLinks />
+        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
       </p>
       <Field label={WEBHOOK_URL}>
         {(id, describedBy) => (
@@ -77,9 +68,7 @@ export function ByHand({
               variant="ghost"
               reason={url.trim() === "" ? NOTHING_TO_COPY : null}
               showReason
-              onClick={() => {
-                copy("url", url);
-              }}
+              onClick={() => copy("url", url)}
             />
             <CopyOutcome result={copyResult} target="url" />
           </div>
@@ -95,9 +84,7 @@ export function ByHand({
             name={WEBHOOK_COPY_SECRET}
             variant="ghost"
             reason={null}
-            onClick={() => {
-              copy("secret", view.secret);
-            }}
+            onClick={() => copy("secret", view.secret)}
           />
           <CopyOutcome result={copyResult} target="secret" />
         </div>
@@ -110,18 +97,15 @@ function CopyOutcome({
   result,
   target,
 }: Readonly<{ result: CopyResult | null; target: CopyResult["target"] }>) {
-  let sentence: string | null = null;
+  let outcome: Outcome | null = null;
   if (result?.target === target) {
-    if (result.copied) sentence = WEBHOOK_COPIED;
+    if (result.copied) outcome = { mark: "done", sentence: WEBHOOK_COPIED };
     else
-      sentence =
-        target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
+      outcome = {
+        mark: "problem",
+        sentence:
+          target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
+      };
   }
-  return (
-    <OutcomeLine
-      kind={result?.copied === true ? "success" : "error"}
-      sentence={sentence}
-      coveLinks
-    />
-  );
+  return <OutcomeLine outcome={outcome} />;
 }

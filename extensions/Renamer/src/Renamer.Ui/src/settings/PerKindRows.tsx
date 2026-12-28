@@ -1,7 +1,4 @@
-/**
- * The "Per kind" list inside the "Where files go" card. A kind with no stored entry follows the
- * default, so the list reads an absent entry as renamed with no folder of its own.
- */
+/** A kind with no stored entry follows the default. */
 import type { SetOption } from "./useRenamerOptions";
 import type { ReactNode } from "react";
 
@@ -26,9 +23,8 @@ interface PerKindRowsProps {
 }
 
 export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps>) {
-  const update = (kind: RenamableKind, enabled: boolean, destination: Destination | null) => {
+  const update = (kind: RenamableKind, enabled: boolean, destination: Destination | null) =>
     set("kinds", nextKinds(options.kinds, kind, enabled, destination));
-  };
 
   const { excluded, ownFolder } = kindsSummary(options.kinds);
 
@@ -57,9 +53,7 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
             state = (
               <DestinationField
                 value={destination}
-                onChange={(v) => {
-                  update(kind, enabled, v);
-                }}
+                onChange={(v) => update(kind, enabled, v)}
                 library={library}
                 label={`${KIND_LABELS[kind]} folder template`}
               />
@@ -67,8 +61,6 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
           }
 
           return (
-            // Each row names itself, so the four identical button pairs are told apart by a screen
-            // reader and the row's own controls are reachable as a set.
             <fieldset
               key={kind}
               aria-label={KIND_LABELS[kind]}
@@ -79,26 +71,17 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
               </span>
               <div className="min-w-0 flex-1">{state}</div>
               <div className="flex shrink-0 gap-2">
-                {/* Withheld while the kind is excluded. Sending an excluded row back to the
-                    default would start renaming it again, which is not what a button about folders
-                    reads as; Include is the one way back. */}
+                {/* Disabled while the kind is excluded, because going back to the default would
+                    start renaming it. */}
                 <Button
                   variant="ghost"
                   disabled={!enabled}
-                  onClick={() => {
-                    update(kind, true, followsDefault ? { ...NO_DESTINATION } : null);
-                  }}
+                  onClick={() => update(kind, true, followsDefault ? { ...NO_DESTINATION } : null)}
                 >
                   {followsDefault ? "Own folder" : "Use default"}
                 </Button>
-                {/* Excluding keeps whatever folder the kind had, so re-including restores it rather
-                    than handing back a row the user has to set up again. */}
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    update(kind, !enabled, destination);
-                  }}
-                >
+                {/* Excluding keeps the kind's folder, for when the kind is included again. */}
+                <Button variant="ghost" onClick={() => update(kind, !enabled, destination)}>
                   {enabled ? "Exclude" : "Include"}
                 </Button>
               </div>

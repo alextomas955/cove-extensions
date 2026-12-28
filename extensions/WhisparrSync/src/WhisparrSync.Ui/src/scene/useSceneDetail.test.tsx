@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
-import { withQueryClient } from "../common/lib/testQueryClient";
-import { jobStatus } from "../common/lib/testAnswers";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
+import { jobStatus, refusal, sceneActionResult } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { whisparrSyncGetSceneDetailQueryKey, type SceneActionResult } from "../wire";
@@ -17,25 +17,12 @@ import {
   LINK_RESULT,
   FILE_WARNING,
   RUN_BUDGET,
-  answer,
   control,
   mount,
   NOT_REACHED,
 } from "./testSceneTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
-
-// The run completes at once, and the read made as it ends still finds no file, because Whisparr
-// has not yet run its import. Answers when the run was reported ended.
+// The read made as the run ends still finds no file, because Whisparr has not yet run its import.
 async function linkBeforeWhisparrImports(): Promise<number> {
   let runEndedAt = 0;
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
@@ -49,9 +36,7 @@ async function linkBeforeWhisparrImports(): Promise<number> {
   await userEvent.setup().click(control("Link my file"));
 
   expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
-  await waitFor(() => {
-    expect(callsTo("GET", "scene/1")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "scene/1")).toHaveLength(2));
   expect(screen.getByText(FILE_WARNING)).toBeTruthy();
   return runEndedAt;
 }
@@ -64,9 +49,7 @@ test("a run whose result cannot be read says so, and the scene is read again", a
 
   await userEvent.setup().click(control("Link my file"));
 
-  await waitFor(() => {
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
   expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(
     "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   );
@@ -79,9 +62,7 @@ test("a file Whisparr lacks is warned of, linked, and read again until Whisparr 
   onRoute("GET", "scene/1", view());
   await act(() => vi.advanceTimersByTimeAsync(2_000));
 
-  await waitFor(() => {
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
   expect(screen.queryByRole("button", { name: "Link my file" })).toBeNull();
   expect(screen.getByText(LINK_RESULT)).toBeTruthy();
 
@@ -153,16 +134,14 @@ test("a press on one video states nothing on another, and its answer has the fir
   await user.click(await screen.findByRole("button", { name: copy.VERB_LABEL.exclude }));
 
   rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
-  await waitFor(() => {
-    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
-  });
+  await waitFor(() =>
+    expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull(),
+  );
 
-  const changed: number[][] = [];
-  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
-  settled.resolve(answer({ refusal: "instanceRefused" }));
-  await waitFor(() => {
-    expect(changed).toEqual([[1]]);
-  });
+  const changed: unknown[] = [];
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
+  settled.resolve(sceneActionResult({ refusal: refusal("instanceRefused") }));
+  await waitFor(() => expect(changed).toEqual([[1]]));
 
   const isInvalidated = (coveId: number) =>
     client.getQueryState(whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }))?.isInvalidated;
@@ -172,7 +151,6 @@ test("a press on one video states nothing on another, and its answer has the fir
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
-// The run goes on without the page that started it, and the video it is for has changed once it ends.
 test.each([
   ["another video", (page: ReactElement) => page],
   ["a page with no Whisparr tab", () => <p>Studios</p>],
@@ -188,20 +166,16 @@ test.each([
     const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
     await user.click(await screen.findByRole("button", { name: "Link my file" }));
     await screen.findByRole("button", { name: /^Linking your file/ });
-    const changed: number[][] = [];
-    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+    const changed: unknown[] = [];
+    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
 
     rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
     onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
 
-    await waitFor(() => {
-      expect(changed).toEqual([[1]]);
-    }, RUN_BUDGET);
+    await waitFor(() => expect(changed).toEqual([[1]]), RUN_BUDGET);
     onRoute("GET", "scene/1", view());
     rerender(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
-    await waitFor(() => {
-      expect(screen.queryByText(FILE_WARNING)).toBeNull();
-    });
+    await waitFor(() => expect(screen.queryByText(FILE_WARNING)).toBeNull());
     expect(callsTo("GET", "scene/1")).toHaveLength(2);
     expect(screen.getByText(LINK_RESULT)).toBeTruthy();
   },

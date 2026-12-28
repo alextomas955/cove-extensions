@@ -1,0 +1,103 @@
+using Renamer.Planner;
+
+using static Renamer.Planner.PathOps;
+
+namespace Renamer.Execution;
+
+// A finished disk move, with forward slashes. MovedSidecars holds only the pairs that moved. Before is the
+// file as it was loaded, or null when it was not.
+internal sealed record CompletedMove(
+    string From, string To, bool SameVolume, IReadOnlyList<SidecarMove> MovedSidecars, RenamerFile? Before);
+
+internal abstract record SaveFailure
+{
+    // The save threw, so the database still names the old path.
+    public sealed record NotSaved(string Reason) : SaveFailure;
+
+    // The save committed a path the file was not moved to. When FileReturned is false the row is left as
+    // the save wrote it. RowError says why a row written back could not be confirmed. RollbackNote is
+    // empty after a clean rollback.
+    public sealed record PathMismatch(string Recomputed, bool FileReturned, string? RowError, string RollbackNote)
+        : SaveFailure;
+}
+
+// Saves the row of a file that has already moved, or puts the file back. Only the save can be cancelled:
+// after it the work has to finish, or the file and its row name different places.
+internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cross)
+{
+    // Null when the row names the path the file is at. A cancelled save is thrown again after the file is back.
+    public async Task<SaveFailure?> SaveOrPutBackAsync(
+        CompletedMove move, RenamerFileMutation mutation, CancellationToken ct)
+    {
+        string recomputed;
+        try
+        {
+            recomputed = await port.ApplyAndSaveAsync(mutation, ct);
+        }
+        catch (Exception ex)
+        {
+            IReadOnlyList<string> warnings = await RollBackAsync(move);
+            if (ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            return new SaveFailure.NotSaved(warnings.Count > 0
+                ? $"DB save failed; rollback INCOMPLETE: {ex.Message}; rollback warnings: {string.Join("; ", warnings)}"
+                : $"DB save failed; file rolled back: {ex.Message}");
+        }
+
+        return PathsEqual(recomputed, move.To) ? null : await UndoSaveAsync(move, mutation, recomputed);
+    }
+
+    private Task<IReadOnlyList<string>> RollBackAsync(CompletedMove move)
+        => Movers.RollbackAsync(
+            move.SameVolume, cross, ToNative(move.From), ToNative(move.To), move.MovedSidecars);
+
+    private async Task<SaveFailure> UndoSaveAsync(CompletedMove move, RenamerFileMutation saved, string recomputed)
+    {
+        IReadOnlyList<string> warnings = await RollBackAsync(move);
+        string rollbackNote = warnings.Count > 0 ? $"; rollback warnings: {string.Join("; ", warnings)}" : "";
+
+        // Decided by where the media file is and not by the warnings, which also cover the sidecars. A move that
+        // changes only case never leaves its target empty.
+        bool fileReturned = File.Exists(ToNative(move.From))
+            && (PathsEqual(move.To, move.From) || !File.Exists(ToNative(move.To)));
+
+        return new SaveFailure.PathMismatch(
+            recomputed, fileReturned, fileReturned ? await RestoreRowAsync(move, saved) : null, rollbackNote);
+    }
+
+    // Writes back only what the save changed. Null once the row names the path the file is back at.
+    private async Task<string?> RestoreRowAsync(CompletedMove move, RenamerFileMutation saved)
+    {
+        if (move.Before is not { } before)
+        {
+            return "the file's pre-rename row was not loaded";
+        }
+
+        var captions = (before.Captions ?? [])
+            .Where(c => saved.CaptionRenames?.Any(r => r.CaptionId == c.CaptionId) == true)
+            .Select(c => (c.CaptionId, NewFilename: c.Filename))
+            .ToList();
+
+        string recomputed;
+        try
+        {
+            recomputed = await port.ApplyAndSaveAsync(
+                new RenamerFileMutation(
+                    saved.FileId, before.Basename,
+                    saved.NewParentFolderId is null ? null : before.ParentFolderId,
+                    captions.Count > 0 ? captions : null),
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ex.Message;
+        }
+
+        return PathsEqual(recomputed, move.From)
+            ? null
+            : $"it recomputed to '{recomputed}', not '{NormalizeSlash(move.From)}'";
+    }
+}

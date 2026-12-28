@@ -30,8 +30,7 @@ public sealed class FolderMappingOptionsTests
         Assert.Equal("/data", mapping.InstanceRoot);
     }
 
-    // A property initialiser runs only for an absent key, so a blob naming the member as null binds it
-    // as null.
+    // A property initializer runs only for an absent key, so a member stored as null binds as null.
     [Fact]
     public async Task ABlobNamingEitherCollectionAsNullIsServedAsEmpty()
     {

@@ -23,17 +23,16 @@ public sealed class PathConfinementContainingRootTests
 
     public static TheoryData<string, string[]> PathsWithNoContainingRoot() => new()
     {
-        { "/elsewhere/a.mkv", ["/media"] },     // the path is under no root
-        { "/media/a.mkv", [] },                 // no roots at all
-        { "/elsewhere/a.mkv", ["", "   "] },    // a blank entry is ignored, not a root matching everything
-        { "/mediaEvil/a.mkv", ["/media"] },     // a sibling sharing the root's textual prefix
+        { "/elsewhere/a.mkv", ["/media"] },
+        { "/media/a.mkv", [] },
+        { "/elsewhere/a.mkv", ["", "   "] }, // blank entries are ignored
+        { "/mediaEvil/a.mkv", ["/media"] }, // a sibling with the same prefix
     };
 
     [Fact]
     public void TheAnswerIsTheNormalizedEntry_NotTheOneSupplied()
     {
-        // The one-time options conversion writes this return straight into the stored destination
-        // root, which the panel re-checks against the library-path list it was offered.
+        // The options conversion stores this, and the panel looks it up in Cove's list of library paths.
         Assert.Equal(
             "D:/media",
             PathConfinement.ContainingRoot("D:/media/a.mkv", [@"D:\media\"]));

@@ -2,14 +2,11 @@ using Renamer.Options;
 
 namespace Renamer.Contracts;
 
-/// <summary>The saved rename settings, with what a caller must know before offering a Save.</summary>
+/// <summary>The saved settings, and whether they can be saved over.</summary>
 /// <remarks>
-/// The options travel as the model rather than as a projection of it, so this response is exactly what
-/// a save takes. <c>Options</c> is the defaults when nothing is saved yet, and also when the stored
-/// blob could not be parsed, which <c>Unreadable</c> is what tells apart. Each pending flag marks a
-/// stored shape the one-time conversion has not resolved, which the current model reads as an empty or
-/// blank rule; the save endpoint refuses while either is true, because nothing else holds a copy of
-/// what a save would overwrite.
+/// <c>Options</c> holds the defaults both when nothing is saved and when the stored settings could not be
+/// read; <c>Unreadable</c> marks the second case. A pending flag means that rules in an old format are still
+/// waiting for their conversion. They read as empty here, so a save is refused until it has run.
 /// </remarks>
 public sealed record OptionsView(
     RenamerOptions Options,

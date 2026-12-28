@@ -9,12 +9,10 @@ public sealed partial class WhisparrSync
     private AddedFilesLinkQueue AddedFiles
         => _addedFiles ?? throw new InvalidOperationException("The extension is not initialized.");
 
-    /// <summary>Starts the job that links the files this scan added, where that setting is on.</summary>
-    /// <remarks>
-    /// Cove calls this inside its own scan job, after the scan has saved what it found, and logs a throw as
-    /// this extension failing. Nothing here reaches Whisparr. The job is exclusive, so it starts once the
-    /// scan has ended.
-    /// </remarks>
+    /// <summary>
+    /// Cove calls this inside its own scan job, after the scan has saved what it found, and logs a
+    /// throw as this extension failing. The job is exclusive, so it starts once the scan has ended.
+    /// </summary>
     public override Task ScanAsync(ScanContext context, CancellationToken ct = default)
         => AddedFiles.ScanEndedAsync(ct);
 

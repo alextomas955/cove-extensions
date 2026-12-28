@@ -10,8 +10,9 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Invariants;
 
-// A search makes Whisparr download, so only a route a reader pressed for one may send it. Every entry
-// into the extension is driven to the end of the jobs it starts, and what left for Whisparr is read.
+// A search makes Whisparr download, so only a route the user pressed for one may send it. Every
+// entry into the extension is driven to the end of the jobs it starts, and what left for Whisparr
+// is read.
 public sealed class SearchRuleTests
 {
     private static readonly string[] SearchFlags = ["searchOnAdd", "searchForMovie"];
@@ -69,7 +70,7 @@ public sealed class SearchRuleTests
         host.Renamer.Install();
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
         {
-            LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = DateTimeOffset.UnixEpoch, FileId = 0 },
+            LinkAfterScan = LinkAfterScanMark.TurnedOnAt(DateTimeOffset.UnixEpoch),
         });
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
         await host.AddFileAsync(

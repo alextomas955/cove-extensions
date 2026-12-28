@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { STORED_SETTINGS } from "../common/lib/testAnswers";
-import type { WhisparrSyncSettingsView } from "../wire";
+import { NOTHING_WRITTEN, STORED_SETTINGS } from "../common/lib/testAnswers";
+import type { WhisparrSyncSettingsSaveRequest, WhisparrSyncSettingsView } from "../wire";
 import {
   draftFor,
   isFirstRun,
+  type SettingsDraft,
   testsStoredConnection,
   unsavedFields,
   unsavedSummary,
@@ -14,23 +15,19 @@ import {
 const SAVED_DRAFT = draftFor(STORED_SETTINGS);
 
 describe("which members of a draft are unsaved", () => {
-  it("is none of them for a draft seeded from what is stored", () => {
-    expect(unsavedFields(STORED_SETTINGS, SAVED_DRAFT)).toEqual([]);
-  });
+  it("is none of them for a draft seeded from what is stored", () =>
+    expect(unsavedFields(STORED_SETTINGS, SAVED_DRAFT)).toEqual([]));
 
-  it("is not the address for a change that does not move it", () => {
+  it("is not the address for a change that does not move it", () =>
     expect(
       unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, address: "HTTP://WHISPARR:6969/" }),
-    ).toEqual([]);
-  });
+    ).toEqual([]));
 
-  it("is the address for a change that does", () => {
+  it("is the address for a change that does", () =>
     expect(
       unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, address: "http://elsewhere:6969" }),
-    ).toEqual(["address"]);
-  });
+    ).toEqual(["address"]));
 
-  // Both addresses can carry a path behind a reverse proxy, where its case can matter.
   it("is either address for a change of letter case in its path", () => {
     const stored: WhisparrSyncSettingsView = {
       ...STORED_SETTINGS,
@@ -53,15 +50,6 @@ describe("which members of a draft are unsaved", () => {
       "apiKey",
     ]);
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "" })).toEqual([]);
-  });
-
-  it("is linking after a scan for a choice other than the stored one", () => {
-    expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual([
-      "linkAfterScan",
-    ]);
-    expect(unsavedSummary(["linkAfterScan"])).toBe(
-      "Linking new files after a scan is not saved yet.",
-    );
   });
 });
 
@@ -90,11 +78,10 @@ describe("the quality profile", () => {
     });
   });
 
-  it("is cleared by a choice of the default", () => {
+  it("is cleared by a choice of the default", () =>
     expect(writeRequestFor(stored, { ...chosen, qualityProfile: null })).toMatchObject({
       qualityProfile: { id: 0, name: "" },
-    });
-  });
+    }));
 
   it("is left out of a save that changes the Whisparr address", () => {
     const moved = { ...chosen, address: "http://elsewhere:6969", apiKey: "typed" };
@@ -107,14 +94,11 @@ describe("the quality profile", () => {
   });
 });
 
-describe("the sentence the bar shows", () => {
-  it("says nothing at all while nothing is unsaved", () => {
-    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("");
-  });
-});
+describe("the sentence the bar shows", () =>
+  it("says nothing at all while nothing is unsaved", () =>
+    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("")));
 
 describe("the three things a save can do to the stored key", () => {
-  // A blank field is the whole of "keep". A fourth value would be a key state nothing can ask for.
   it("keeps it for a blank field, and sends no key", () => {
     const request = writeRequestFor(STORED_SETTINGS, {
       ...SAVED_DRAFT,
@@ -141,18 +125,45 @@ describe("the three things a save can do to the stored key", () => {
 });
 
 describe("what one save writes", () => {
-  const NOTHING_WRITTEN = {
-    connection: null,
-    upgradeBehavior: null,
-    webAddress: null,
-    linkAfterScan: null,
-    performersInWhisparr: null,
-    qualityProfile: null,
-    qualityProfileAddress: null,
-  };
+  it.each<[string, Partial<SettingsDraft>, string, Partial<WhisparrSyncSettingsSaveRequest>]>([
+    [
+      "a changed address and its key",
+      { address: "http://moved:6969", apiKey: "new-key" },
+      "The Whisparr address and the API key are not saved yet.",
+      { connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" } },
+    ],
+    [
+      "the web address",
+      { webAddress: "http://nas:6969" },
+      "The Whisparr web address is not saved yet.",
+      { webAddress: "http://nas:6969" },
+    ],
+    [
+      "the replacement behaviour",
+      { upgradeBehavior: "replace" },
+      '"When Whisparr replaces a file" is not saved yet.',
+      { upgradeBehavior: "replace" },
+    ],
+    [
+      "linking after a scan",
+      { linkAfterScan: true },
+      "Linking new files after a scan is not saved yet.",
+      { linkAfterScan: true },
+    ],
+    [
+      "the performers choice",
+      { performersInWhisparr: "hiddenByWhisparr" },
+      '"Performers shown in Whisparr" is not saved yet.',
+      { performersInWhisparr: "hiddenByWhisparr" },
+    ],
+  ])("is %s alone, which the bar names", (_, change, named, written) => {
+    const draft = { ...SAVED_DRAFT, ...change };
 
-  // The address travels in the spelling the field holds, and a spelling the server reads as the
-  // same address reports nothing unsaved, so a save of some other field must not carry it.
+    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, draft))).toBe(named);
+    expect(writeRequestFor(STORED_SETTINGS, draft)).toEqual({ ...NOTHING_WRITTEN, ...written });
+  });
+
+  // The server reads both spellings as one address, so nothing is unsaved.
   it("writes no connection for an address that differs only in ways that do not move it", () => {
     const request = writeRequestFor(STORED_SETTINGS, {
       ...SAVED_DRAFT,
@@ -162,19 +173,11 @@ describe("what one save writes", () => {
 
     expect(request.connection).toBeNull();
   });
-
-  it("writes linking after a scan alone for a save of it alone", () => {
-    expect(writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual({
-      ...NOTHING_WRITTEN,
-      linkAfterScan: true,
-    });
-  });
 });
 
 describe("whether Test asks about the stored connection", () => {
-  it("asks about it when the form still describes what is stored", () => {
-    expect(testsStoredConnection(STORED_SETTINGS, SAVED_DRAFT)).toBe(true);
-  });
+  it("asks about it when the form still describes what is stored", () =>
+    expect(testsStoredConnection(STORED_SETTINGS, SAVED_DRAFT)).toBe(true));
 
   it("asks about the typed pair once the connection differs", () => {
     expect(
@@ -183,13 +186,11 @@ describe("whether Test asks about the stored connection", () => {
     expect(testsStoredConnection(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "typed" })).toBe(false);
   });
 
-  // The replacement behaviour is not part of the connection. A test that started asking about a
-  // typed pair because a dropdown moved would refuse for want of a key nobody has.
-  it("is not changed by an unsaved replacement behaviour", () => {
+  // A test that asked about a typed pair here would refuse for want of a key.
+  it("is not changed by an unsaved replacement behaviour", () =>
     expect(
       testsStoredConnection(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
-    ).toBe(true);
-  });
+    ).toBe(true));
 });
 
 describe("whether the page is on its first run", () => {

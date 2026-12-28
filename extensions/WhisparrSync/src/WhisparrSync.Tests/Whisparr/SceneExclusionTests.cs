@@ -5,8 +5,6 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The scenes Whisparr was told not to acquire. A page reads the whole list, because Whisparr narrows it
-// by one identifier at most. An action on one scene asks for that scene.
 public sealed class SceneExclusionTests
 {
     [Fact]
@@ -17,15 +15,15 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/remove-exclusion");
 
-        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal(RefusalKind.None, said.Refusal.Kind);
         Assert.Equal(
             ["GET /api/v5/exclusions?stashId=" + ExampleLibrary.OwnedScene, $"DELETE /api/v5/exclusions/{row}"],
             host.Whisparr.Requests.Where(sent => sent.Route.StartsWith("exclusions", StringComparison.Ordinal))
                 .Select(sent => $"{sent.Method} {sent.Address.PathAndQuery}"));
     }
 
-    // Whisparr writes the first two itself for a scene older than the date its studio or performer is
-    // monitored from. The others are a person's choice, and an add would undo it.
+    // Whisparr writes the first two itself for a scene older than the date its studio or performer
+    // is monitored from. The others are the user's choice, and an add would undo it.
     [Theory]
     [InlineData("studioAfterDate", true)]
     [InlineData("performerAfterDate", true)]
@@ -55,7 +53,7 @@ public sealed class SceneExclusionTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Equal(RefusalKind.DidNotReachWhisparr, said.Refusal.Kind);
         Assert.DoesNotContain(host.Whisparr.Writes, AddsAScene);
     }
 
@@ -103,8 +101,8 @@ public sealed class SceneExclusionTests
         Assert.Equal((MissingRefusalKind.None, 1), (page.Refusal, page.ExcludedCount));
     }
 
-    // The page says that the list was not read, and still shows the scene. A list cut short names some
-    // of the scenes, and nothing is known of the rest.
+    // The page says that the list was not read, and the excluded scene is back in it and in the count. A
+    // list cut short names some of the scenes, and nothing is known of the rest.
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "[]")]
     [InlineData(HttpStatusCode.InternalServerError, "[]")]
@@ -115,13 +113,14 @@ public sealed class SceneExclusionTests
     {
         await using var host = await StartAsync();
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
-        var whole = host.Whisparr.Excludes(ExampleLibrary.OwnedScene).ToJsonString();
+        var whole = host.Whisparr.Excludes(ExampleLibrary.OtherScene).ToJsonString();
         AnswerWith(host, () => WhisparrDouble.Json(status, answer ?? $"[{whole},{whole[..20]}"));
 
         var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.WhisparrExclusionsNotRead, 0), (page.Refusal, page.ExcludedCount));
         Assert.Single(page.Cards);
+        Assert.Equal(1, (await host.GetAsync<MissingCountView>("entity/studio/1/missing/count")).Count);
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(string? excluded = null, string reason = "")

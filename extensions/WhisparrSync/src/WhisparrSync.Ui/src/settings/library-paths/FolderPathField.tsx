@@ -1,4 +1,3 @@
-/** The field for the path Whisparr reaches a library folder at, and the control that takes a set path off. */
 import { Field, HELPER_CLASS, INPUT_CLASS } from "@cove-extensions/ui-shared";
 
 import type { FolderAgreementRootLine } from "../../wire";
@@ -11,11 +10,10 @@ import {
   FOLDER_AGREEMENT_SAVE_IS_RUNNING,
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_ONLY_IF_USED,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { pathInForce, pathSaveRefusal } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
-/** Takes back the path a reader entered. Drawn as a button, or as `className` says. */
 export function Withdraw({
   folders,
   root,
@@ -28,9 +26,7 @@ export function Withdraw({
       variant={className === undefined ? "ghost" : "plain"}
       className={className}
       reason={folders.press.kind === "inFlight" ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null}
-      onClick={() => {
-        folders.withdraw(root);
-      }}
+      onClick={() => folders.withdraw(root)}
     />
   );
 }
@@ -42,7 +38,6 @@ export function PathField({
 }: Readonly<{
   folders: UseFolderAgreement;
   line: FolderAgreementRootLine;
-  /** The id of what the last save came to, which describes the field. */
   answerId: string;
 }>) {
   const { root, mapping, state } = line;
@@ -70,9 +65,7 @@ export function PathField({
                 }
                 value={path}
                 disabled={running !== null}
-                onChange={(e) => {
-                  folders.editPath(root, e.target.value);
-                }}
+                onChange={(e) => folders.editPath(root, e.target.value)}
                 className={`${INPUT_CLASS} font-mono`}
               />
             </div>
@@ -82,9 +75,7 @@ export function PathField({
               variant="ghost"
               reason={running ?? pathSaveRefusal(line, path)}
               busy={press.kind === "inFlight" && press.sent.body.coveRoot === root}
-              onClick={() => {
-                folders.save(root, path);
-              }}
+              onClick={() => folders.save(root, path)}
             />
           </div>
         )}

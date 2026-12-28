@@ -1,12 +1,13 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;
 
-// The paced, bounded request a catalogue makes and the attempts around it. A catalogue supplies its
-// request and how it reads an answer.
+// The paced, bounded request a catalogue makes, and its retries. The object an answer holds is
+// disposed once it is read, so a catalogue clones what it keeps.
 internal sealed class ProviderExchange(
     HttpClient http, ProviderPacer pacer, ILogger log, string providerName)
 {
@@ -14,7 +15,7 @@ internal sealed class ProviderExchange(
     internal async Task<ProviderSend> AskAsync(
         int maxRequestsPerMinute,
         Func<HttpRequestMessage> compose,
-        Func<string, ProviderSend> read,
+        Func<JsonElement, ProviderSend> read,
         CancellationToken ct)
     {
         var attempts = WhisparrTransport.ReadAttempts;
@@ -34,18 +35,18 @@ internal sealed class ProviderExchange(
     private async Task<ProviderSend> TrySendAsync(
         int maxRequestsPerMinute,
         Func<HttpRequestMessage> compose,
-        Func<string, ProviderSend> read,
+        Func<JsonElement, ProviderSend> read,
         CancellationToken ct)
     {
-        if (!await pacer.WaitForTurnAsync(maxRequestsPerMinute, ct).ConfigureAwait(false))
+        if (!await pacer.WaitForTurnAsync(providerName, maxRequestsPerMinute, ct).ConfigureAwait(false))
         {
             return ProviderSend.Nothing;
         }
 
         using var request = compose();
 
-        // The whole attempt is bounded here, headers and body alike. The client's own timeout stops
-        // at the headers once the body is asked for separately.
+        // Bounds the headers and the body together. The client's own timeout stops at the headers
+        // once the body is asked for separately.
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
         attempt.CancelAfter(http.Timeout);
 
@@ -55,7 +56,7 @@ internal sealed class ProviderExchange(
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
 
-            // A failure status decides alone. ThePornDB puts the member it refuses with under its rate
+            // A failure status decides alone. ThePornDB sends its refusal member under its rate
             // limit too, so a body read first would refuse a failure that passes.
             if (!response.IsSuccessStatusCode)
             {
@@ -65,12 +66,17 @@ internal sealed class ProviderExchange(
                     response.StatusCode is HttpStatusCode.NotFound ? LogLevel.Debug : LogLevel.Warning,
                     providerName,
                     (int)response.StatusCode);
+                if (response.StatusCode is HttpStatusCode.TooManyRequests)
+                {
+                    pacer.PauseFor(providerName, response.Headers.RetryAfter);
+                }
+
                 return ProviderSend.From(response.StatusCode);
             }
 
             await response.Content.LoadIntoBufferAsync(WhisparrTransport.MaxResponseBytes, attempt.Token)
                 .ConfigureAwait(false);
-            return read(await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false));
+            return Read(await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false), read);
         }
         catch (HttpRequestException beyond)
             when (beyond.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
@@ -87,6 +93,27 @@ internal sealed class ProviderExchange(
             WhisparrSyncLog.ProviderReadContained(
                 log, providerName, WhisparrSyncLog.Classify(failure));
             return ProviderSend.Nothing;
+        }
+    }
+
+    private ProviderSend Read(string body, Func<JsonElement, ProviderSend> read)
+    {
+        JsonDocument parsed;
+        try
+        {
+            parsed = JsonDocument.Parse(body);
+        }
+        catch (JsonException)
+        {
+            WhisparrSyncLog.ProviderAnswerNotJson(log, providerName);
+            return ProviderSend.Nothing;
+        }
+
+        using (parsed)
+        {
+            return parsed.RootElement.ValueKind == JsonValueKind.Object
+                ? read(parsed.RootElement)
+                : ProviderSend.Nothing;
         }
     }
 }

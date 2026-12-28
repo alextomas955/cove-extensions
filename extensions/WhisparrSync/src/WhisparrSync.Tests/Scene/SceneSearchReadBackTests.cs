@@ -6,8 +6,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Whisparr answers a search with the command it made. Cove asks for that command once, and only that
-// answer lets it say that Whisparr has the search. The scene tab and the Missing tab both send one.
+// Whisparr answers a search with the command it made. Cove asks for that command once, and only
+// that answer lets it say that Whisparr has the search.
 public sealed class SceneSearchReadBackTests
 {
     private const string InTheSceneTab = "scene/1/search";
@@ -36,7 +36,7 @@ public sealed class SceneSearchReadBackTests
 
         var said = await host.PostAsync<SceneActionResult>(InTheSceneTab);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: true), said);
         var search = Assert.Single(host.Whisparr.Writes);
         Assert.Equal(("POST command", "MoviesSearch"), (search.ToString(), search.Json!["name"]!.GetValue<string>()));
         Assert.Equal(
@@ -61,17 +61,17 @@ public sealed class SceneSearchReadBackTests
         var scene = await host.PostAsync<SceneActionResult>(InTheSceneTab);
         var missing = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.InstanceRefused, SearchIsWithWhisparr: false), scene);
-        Assert.Equal(SceneRefusalKind.InstanceRefused, missing.Refusal);
+        Assert.Equal(new SceneActionResult(RefusalKind.InstanceRefused, SearchIsWithWhisparr: false), scene);
+        Assert.Equal(RefusalKind.InstanceRefused, missing.Refusal.Kind);
         Assert.DoesNotContain(host.Whisparr.Requests, ReadsACommand);
     }
 
     // The status arrived, and only the body is longer than Cove reads.
     [Theory]
-    [InlineData(201, SceneRefusalKind.None)]
-    [InlineData(400, SceneRefusalKind.InstanceRefused)]
+    [InlineData(201, RefusalKind.None)]
+    [InlineData(400, RefusalKind.InstanceRefused)]
     public async Task ASearchAnsweredWithTooLongABodyIsRefusedOnlyWhereItsStatusSaysSo(
-        int status, SceneRefusalKind refusal)
+        int status, RefusalKind refusal)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         AnswerTheSearchWith(
@@ -108,9 +108,9 @@ public sealed class SceneSearchReadBackTests
         var scene = await host.PostAsync<SceneActionResult>(InTheSceneTab);
         var missing = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), scene);
+        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), scene);
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false),
+            new MissingSceneActionResult(WhisparrEntityState.Monitored, RefusalKind.None, SearchIsWithWhisparr: false),
             missing);
     }
 
@@ -122,7 +122,7 @@ public sealed class SceneSearchReadBackTests
         var said = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: true), said);
+            new MissingSceneActionResult(WhisparrEntityState.Monitored, RefusalKind.None, SearchIsWithWhisparr: true), said);
         Assert.Equal(
             $"command/{host.Whisparr.Commands[^1]["id"]}", Assert.Single(host.Whisparr.Requests, ReadsACommand).Route);
     }

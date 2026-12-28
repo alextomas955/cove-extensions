@@ -9,82 +9,53 @@ internal enum SceneRegistration
 
     AlreadyHeld,
 
-    // A scene the instance already held, moved to the folder the library run built for it. An
-    // "Add my scenes" run never answers this.
+    // A scene Whisparr already held, moved to the folder the library sync built for it.
     Moved,
 
-    // On the instance's exclusion list, so it was sent no request that would take it off.
+    // On Whisparr's exclusion list, so no request was sent that would take it off.
     Excluded,
 
-    // The instance holds no row for it and the run was not to add one, so nothing was sent.
+    // Whisparr holds no row for it and the run was not to add one.
     NotHeld,
 
-    // The instance holds no row for it, and the run could compose no add for it, so nothing was sent.
+    // Whisparr holds no row for it, and the run could compose no add for it.
     NotAdded,
 
     Refused,
 
-    // No readable answer says whether the instance took it. Also a scene that was sent no add, because
-    // the read that says whether it is excluded had no readable answer.
+    // No readable answer says whether Whisparr took it, or whether it is excluded.
     Unanswered,
 }
 
-// How the offers of one run ended. A value this does not name throws rather than counting as
-// refused, so a new registration outcome cannot be dropped into another figure.
 internal sealed class RegistrationTally
 {
-    internal int Registered { get; private set; }
+    private readonly int[] _counts = new int[Enum.GetValues<SceneRegistration>().Length];
 
-    internal int AlreadyHeld { get; private set; }
+    internal int this[SceneRegistration registration] => _counts[(int)registration];
 
-    internal int Moved { get; private set; }
+    internal int Offered => _counts.Sum();
 
-    internal int Excluded { get; private set; }
+    internal int Failed
+        => this[SceneRegistration.NotAdded]
+            + this[SceneRegistration.Refused]
+            + this[SceneRegistration.Unanswered];
 
-    internal int NotHeld { get; private set; }
+    internal bool EveryOneFailed => Offered > 0 && Failed == Offered;
 
-    internal int NotAdded { get; private set; }
+    internal void Record(SceneRegistration registration) => _counts[(int)registration]++;
 
-    internal int Refused { get; private set; }
-
-    internal int Unanswered { get; private set; }
-
-    internal void Record(SceneRegistration registration)
+    internal RegistrationTally Plus(RegistrationTally other)
     {
-        switch (registration)
+        var sum = new RegistrationTally();
+        for (var registration = 0; registration < _counts.Length; registration++)
         {
-            case SceneRegistration.Registered:
-                Registered++;
-                break;
-            case SceneRegistration.AlreadyHeld:
-                AlreadyHeld++;
-                break;
-            case SceneRegistration.Moved:
-                Moved++;
-                break;
-            case SceneRegistration.Excluded:
-                Excluded++;
-                break;
-            case SceneRegistration.NotHeld:
-                NotHeld++;
-                break;
-            case SceneRegistration.NotAdded:
-                NotAdded++;
-                break;
-            case SceneRegistration.Refused:
-                Refused++;
-                break;
-            case SceneRegistration.Unanswered:
-                Unanswered++;
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(
-                    nameof(registration), registration, "This is not a registration outcome.");
+            sum._counts[registration] = _counts[registration] + other._counts[registration];
         }
+
+        return sum;
     }
 
-    // A scene Whisparr already had is skipped, because nothing changed. A moved one succeeded, because the
-    // run did change something.
+    // A scene Whisparr already had is skipped, because nothing changed.
     internal static JobUnitOutcome UnitOutcomeOf(SceneRegistration registration)
         => registration switch
         {

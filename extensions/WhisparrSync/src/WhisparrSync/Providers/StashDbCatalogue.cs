@@ -5,13 +5,11 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
 
-// Every request is one POST to the configured endpoint, and no member takes a path, verb or query
-// string from a caller. StashDB answers an authentication failure with 200 and an `errors` member,
-// so a status alone does not say whether a body carries a catalogue.
+// StashDB answers a rejected key with 200 and an `errors` member, so a status alone does not say
+// whether a body carries a catalogue.
 internal sealed class StashDbCatalogue : IProviderCatalogue
 {
     private readonly ProviderExchange _exchange;
@@ -29,14 +27,14 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         _log = log;
     }
 
-    // Not the bearer scheme. A bearer header is accepted, answered with 200 and refused inside the
-    // body, so a client sending one reads as reaching a catalogue that is always empty.
+    // Not the bearer scheme. StashDB answers a bearer header with 200 and refuses it inside the
+    // body, so the catalogue would read as always empty.
     internal const string ApiKeyHeader = "ApiKey";
 
     // The message of the error it refuses a key with inside a success.
     private const string NotAuthorized = "not authorized";
 
-    // Where StashDB shows a scene to a reader, which is not where it serves its API.
+    // Where StashDB shows a scene, which is not where it serves its API.
     internal const string SiteBase = "https://stashdb.org";
 
     internal const string ProviderName = "StashDB";
@@ -46,7 +44,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     private const string StudioScopeKey = "studios";
 
-    // One page of a performer name search, which the exact match is then picked from.
     private const int PerformerLookupPageSize = 25;
 
     private const string CountQuery = """
@@ -61,7 +58,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         }
         """;
 
-    // There is no exact find-by-name for a performer, so the exact filter is this product's own.
+    // There is no exact find-by-name for a performer, so the exact match is made here.
     private const string PerformersQuery = """
         query QueryPerformers($input: PerformerQueryInput!) {
           queryPerformers(input: $input) { count performers { id name } }
@@ -72,10 +69,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private const string SortByDate = "DATE";
     private const string DescendingFirst = "DESC";
 
-    // Explicit, so the constant above keeps the name a caller reads it by.
     string IProviderCatalogue.ProviderName => ProviderName;
 
-    // The site address, not the GraphQL one the catalogue is read from.
     public string? SceneAddress(string providerSceneId)
         => string.IsNullOrWhiteSpace(providerSceneId)
             ? null
@@ -90,9 +85,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : null;
     }
 
-    // A studio is found exactly by the provider itself. A performer has no exact find-by-name, so
-    // its search result is filtered here and several exact matches answer as ambiguity rather than
-    // as whichever the provider returned first.
+    // StashDB finds a studio by its exact name. A performer's search result is filtered here, and
+    // several exact matches are ambiguous.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
         => await ProviderLookup.FirstDecidedAsync(
@@ -102,8 +96,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
 
-    // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
-    // is the count beside the rows and never the rows themselves.
+    // A studio counts its own scenes, not those of its child studios. One row is asked for, because
+    // only the count beside the rows is read.
     private static JsonObject Scope(ProviderCatalogueRequest request)
         => new()
         {
@@ -166,26 +160,12 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
         }
 
-        var matched = new List<string>();
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (string.Equals(ProviderLookup.Text(row, "name"), name, StringComparison.OrdinalIgnoreCase)
-                && ProviderLookup.Text(row, "id") is { Length: > 0 } id)
-            {
-                matched.Add(id);
-            }
-        }
-
-        return matched.Count switch
-        {
-            1 => ProviderIdentityLookup.Matched(matched[0]),
-            > 1 => new ProviderIdentityLookup(ProviderLookupOutcome.Ambiguous),
-            _ => new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched),
-        };
+        return ProviderLookup.ExactMatch(rows, name, row => ProviderLookup.Text(row, "id"))
+            ?? new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
-    // No body where no catalogue arrived: no whole answer, a status that is not a success, or a body
-    // carrying the provider's own errors.
+    // No body where no catalogue arrived: no whole answer, a status that is not a success, or a
+    // body carrying the provider's own errors.
     private Task<ProviderSend> AskAsync(string query, JsonObject variables, CancellationToken ct)
     {
         if (_endpoints.Resolve(MetadataSource.StashDb) is not { } resolved)
@@ -196,11 +176,10 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         var body = new JsonObject { ["query"] = query, ["variables"] = variables }.ToJsonString();
 
         return _exchange.AskAsync(
-            resolved.MaxRequestsPerMinute, () => Compose(resolved, body), Parse, ct);
+            resolved.MaxRequestsPerMinute, () => Compose(resolved, body), Read, ct);
     }
 
-    // The address is the configured endpoint read per request, so a source the host is reconfigured
-    // to reaches this without the container being rebuilt.
+    // The endpoint is read per request, so a change in Cove's settings is in force on the next one.
     private static HttpRequestMessage Compose(ResolvedProvider resolved, string body)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, resolved.IdentityEndpoint)
@@ -211,42 +190,22 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return request;
     }
 
-    private ProviderSend Parse(string answered)
+    private ProviderSend Read(JsonElement root)
     {
-        JsonDocument parsed;
-        try
+        if (root.TryGetProperty("errors", out var errors)
+            && errors.ValueKind == JsonValueKind.Array
+            && errors.GetArrayLength() > 0)
         {
-            parsed = JsonDocument.Parse(answered);
-        }
-        catch (JsonException)
-        {
-            WhisparrSyncLog.ProviderAnswerNotJson(_log, ProviderName);
-            return ProviderSend.Nothing;
+            WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
+            return errors.EnumerateArray().Any(
+                error => ProviderLookup.Text(error, "message") == NotAuthorized)
+                    ? ProviderSend.KeyRefused
+                    : ProviderSend.Refused;
         }
 
-        using (parsed)
-        {
-            var root = parsed.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return ProviderSend.Nothing;
-            }
-
-            if (root.TryGetProperty("errors", out var errors)
-                && errors.ValueKind == JsonValueKind.Array
-                && errors.GetArrayLength() > 0)
-            {
-                WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
-                return errors.EnumerateArray().Any(
-                    error => ProviderLookup.Text(error, "message") == NotAuthorized)
-                        ? ProviderSend.KeyRefused
-                        : ProviderSend.Refused;
-            }
-
-            return root.TryGetProperty("data", out var data)
-                && data.ValueKind == JsonValueKind.Object
-                    ? ProviderSend.Carrying(data.Clone())
-                    : ProviderSend.Nothing;
-        }
+        return root.TryGetProperty("data", out var data)
+            && data.ValueKind == JsonValueKind.Object
+                ? ProviderSend.Carrying(data.Clone())
+                : ProviderSend.Nothing;
     }
 }

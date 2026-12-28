@@ -1,39 +1,26 @@
-// The revert journal, against a real host on real Postgres.
-//
-// A failed extension migration is a host log line and nothing more: the host breaks out of its loop
-// and never rethrows, so an extension can load, enable, and answer every request with no table
-// behind it. "The extension is enabled" is therefore not evidence, and the tables are asserted in
-// the database itself through the harness's execDb handle. The same silence covers the driver:
-// Npgsql refusing the multi-statement migration string would look identical.
-//
-// Uninstall deletes only the extension's directory, and nothing anywhere deletes a migration
-// receipt, so a reinstall meets a stale table plus a receipt that makes the host skip the
-// migration, and has to reuse a table it did not create. That path runs at the end.
-//
-// Its own instance per test: this file renames, undoes, uninstalls and reinstalls, all of which are
-// instance-global, and accumulated media on a shared instance makes ordering unpredictable.
+// Cove only logs a failed migration, so an extension can load without its tables, and this checks them in the
+// database. An uninstall leaves the tables and Cove's record of the migration, so a new install has to use
+// tables it did not create.
 import { isolatedHarnessFixtures } from "@cove-extensions/e2e";
 import {
   test as base,
   expect,
   pollUntil,
   seedVideo,
-  clientFor,
   queryDb,
   RENAMER_EXTENSION,
   EXTENSION_ID,
   ROUTE,
 } from "../lib/renamer-fixtures.mjs";
+import { renameVideos } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { assertRenamedTo, assertRestoredTo, fileExists } from "../lib/rename-assertions.mjs";
-import { pollRenamerJob } from "../lib/poll-renamer-job.mjs";
 
 const MIGRATION_NAME = "001_create_revert_journal";
 const MEDIA_DIR = "/data";
 
 const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
 
-/** How many of the journal's two tables the host actually created. */
 function countJournalTables(harness) {
   return queryDb(
     harness,
@@ -42,7 +29,6 @@ function countJournalTables(harness) {
   );
 }
 
-/** Whether the host recorded a receipt for the journal migration (0 or 1). */
 function countMigrationReceipts(harness) {
   return queryDb(
     harness,
@@ -51,13 +37,12 @@ function countMigrationReceipts(harness) {
   );
 }
 
-/** Writes a companion file beside the media, owned by the user Cove runs as. */
+/** The file must belong to the user Cove runs as. */
 async function seedCompanion(container, path, content) {
   await container.copyContentToContainer([{ content, target: path, mode: 0o644 }]);
   await container.exec(["chown", "cove:cove", path], { user: "root" });
 }
 
-/** The stem a media path is built on - every companion in this spec shares it. */
 function stemOf(path) {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return name.slice(0, name.lastIndexOf("."));
@@ -66,13 +51,11 @@ function stemOf(path) {
 test("the host creates the journal on Postgres, undo brings sidecars home, a partial undo retries, and a reinstall still loads", async ({
   page,
   isolatedHarness,
+  api,
 }) => {
-  // Several rename/undo rounds and a reinstall against one instance. The default per-test budget
-  // covers a single rename.
   test.setTimeout(900_000);
 
   const container = isolatedHarness.container;
-  const api = clientFor(isolatedHarness);
   const stamp = Date.now();
 
   expect(
@@ -84,9 +67,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     `the host recorded no receipt for ${MIGRATION_NAME}`,
   ).toBe("1");
 
-  // Two kinds of sidecar, because Renamer moves them by two different mechanisms and only one has a
-  // database row: a caption Cove tracks (.srt, discovered at import) and a configured same-stem
-  // neighbour (.nfo, disk only).
+  // Renamer moves these two in different ways: Cove has a row for the .srt, and the .nfo is only on disk.
   const setOptions = await api.put(
     `${ROUTE}/data/options`,
     JSON.stringify({ FilenameTemplate: "$title", AssociatedExtensions: ["nfo"] }),
@@ -98,22 +79,15 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const captionPath = `${MEDIA_DIR}/${primaryStem}.srt`;
   const neighbourPath = `${MEDIA_DIR}/${primaryStem}.nfo`;
 
-  // The caption has to be on disk before the import: Cove discovers caption sidecars while it
-  // processes the video file, so a file written afterwards has no database row and this spec would
-  // then be proving the neighbour path twice.
+  // Before the import, because Cove finds a caption only while it imports the video.
   await seedCompanion(container, captionPath, "1\n00:00:00,000 --> 00:00:01,000\nundo restore\n");
   await seedCompanion(container, neighbourPath, "<nfo><title>undo restore</title></nfo>\n");
 
-  const primary = await seedVideo({
-    container,
-    baseUrl: isolatedHarness.baseUrl,
-    token: isolatedHarness.token,
+  const primary = await seedVideo(isolatedHarness, {
     destName: primaryName,
   });
   const primaryOriginalPath = primary.files[0].path;
 
-  // A run that renamed nothing exits successfully, so the seeds are checked before anything reads
-  // them back.
   expect(
     await fileExists(container, primaryOriginalPath),
     `seeded media missing: ${primaryOriginalPath}`,
@@ -136,14 +110,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const setTitle = await api.put(`/api/videos/${primary.id}`, { Title: primaryTitle });
   expect(setTitle.ok).toBe(true);
 
-  const rename = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: [primary.id],
-  });
-  expect(rename.status).toBe(202);
-  expect((await pollRenamerJob(api, ROUTE, rename.json.jobId)).status.toLowerCase()).toBe(
-    "completed",
-  );
+  await renameVideos(api, [primary.id]);
 
   const primaryRenamedPath = await assertRenamedTo({
     api,
@@ -171,8 +138,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     "the neighbour's original path still holds a file",
   ).toBe(false);
 
-  // Polled, never read once: the record behind a completed job is not guaranteed read-your-writes
-  // on the very next request.
+  // The change can be visible a moment after the job has ended.
   const afterRename = await pollUntil(
     () => api.get(`/api/videos/${primary.id}`).then((r) => r.json),
     (v) => v.files[0].captions[0]?.filename === `${primaryTitle}.srt`,
@@ -217,15 +183,11 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     "the caption file came back but its database row still names the renamed file",
   ).toEqual([`${primaryStem}.srt`]);
 
-  // Two files in one batch, then one of the two original slots is occupied so its restore stops for
-  // a reason the world can clear. A retryable stop must leave its row in the journal.
+  // One of the two old names is taken, so that file cannot go back. Its row must stay.
   const pairNames = [`undo-restore-a-${stamp}.mp4`, `undo-restore-b-${stamp}.mp4`];
   const pair = [];
   for (const [index, destName] of pairNames.entries()) {
-    const video = await seedVideo({
-      container,
-      baseUrl: isolatedHarness.baseUrl,
-      token: isolatedHarness.token,
+    const video = await seedVideo(isolatedHarness, {
       destName,
     });
     const title = `Undo Restore Pair ${index} ${stamp}`;
@@ -244,13 +206,9 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     ).toBe(true);
   }
 
-  const renamePair = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: pair.map((item) => item.id),
-  });
-  expect(renamePair.status).toBe(202);
-  expect((await pollRenamerJob(api, ROUTE, renamePair.json.jobId)).status.toLowerCase()).toBe(
-    "completed",
+  await renameVideos(
+    api,
+    pair.map((item) => item.id),
   );
 
   for (const item of pair) {
@@ -269,8 +227,6 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const partialUndo = await api.post(`${ROUTE}/undo`);
   expect(partialUndo.status, `undo failed: ${partialUndo.text}`).toBe(200);
   expect(partialUndo.json.undone, "the unobstructed file should have come back").toBe(1);
-  // Summed across the two channels rather than read as "failed or skipped", so there is no shape
-  // this can pass in two different ways.
   expect(
     partialUndo.json.failedCount + partialUndo.json.skippedCount,
     "exactly one file should have stopped",
@@ -298,9 +254,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   ).toBe(2);
   expect(afterPartial.json.consumed, "a batch with work left is not spent").toBe(false);
 
-  // The panel's gate, on a batch some of whose files are back and one of whose files is still
-  // outstanding. The withheld case is asserted after the retry, and only the pair distinguishes a
-  // gate keyed on the outstanding work from one keyed on the batch merely existing.
+  // The button must stay while one file is still not back. After the retry it must be gone.
   const settingsPage = new RenamerSettingsPage(page, isolatedHarness.baseUrl);
   await settingsPage.goto();
   await expect(
@@ -340,8 +294,6 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   );
   expect(afterRetry.count).toBe(2);
 
-  // Read through the panel's own sentence rather than through the control's absence alone; the page
-  // object states why an absence check on its own is a green for the wrong reason.
   await settingsPage.goto();
   await settingsPage.waitForNoRenameToUndo();
   await expect(
@@ -377,10 +329,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   ).toBe(true);
 
   const revenantName = `undo-restore-reinstall-${stamp}.mp4`;
-  const revenant = await seedVideo({
-    container,
-    baseUrl: isolatedHarness.baseUrl,
-    token: isolatedHarness.token,
+  const revenant = await seedVideo(isolatedHarness, {
     destName: revenantName,
   });
   const revenantOriginalPath = revenant.files[0].path;
@@ -392,14 +341,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   const revenantTitle = `Undo Restore Reinstall ${stamp}`;
   expect((await api.put(`/api/videos/${revenant.id}`, { Title: revenantTitle })).ok).toBe(true);
 
-  const renameAfterReinstall = await api.post(`${ROUTE}/renamer`, {
-    EntityType: "video",
-    EntityIds: [revenant.id],
-  });
-  expect(renameAfterReinstall.status).toBe(202);
-  expect(
-    (await pollRenamerJob(api, ROUTE, renameAfterReinstall.json.jobId)).status.toLowerCase(),
-  ).toBe("completed");
+  await renameVideos(api, [revenant.id]);
 
   await assertRenamedTo({
     api,
@@ -409,7 +351,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     originalPath: revenantOriginalPath,
   });
 
-  // Exactly one row, because every earlier batch's rows were deleted as their files were restored.
+  // The rows of the earlier renames are gone, because their files were put back.
   const journalledRows = await pollUntil(
     () => queryDb(isolatedHarness, "SELECT count(*) FROM renamer_revert_rows"),
     (count) => count === "1",

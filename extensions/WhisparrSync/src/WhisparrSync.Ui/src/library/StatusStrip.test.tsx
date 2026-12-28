@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { useState } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { onRoute, resetHost } from "../common/lib/testHost";
+import { onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
   STATE_EXCLUDED,
@@ -31,19 +31,11 @@ import {
   answering,
 } from "./testLibraryRow";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-beforeEach(() => {
-  resetHost();
-});
-
 afterEach(() => {
-  cleanup();
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-// Cove passes its list filter to the row. On an endless page it draws only the cards near the
-// reader, and those are the only cards the row can count.
+// On an endless page Cove draws only the cards near the user, and the row can count no others.
 test.each([
   [undefined, "On this page"],
   [{ perPage: 0 }, "On screen"],
@@ -57,8 +49,7 @@ test.each([
   expect(announced()).toContain(scope);
 });
 
-// Holding a file is a fact about one scene, and the exclusion list is read for scenes only. No answer
-// on the studio path carries either, so a figure there would claim something never asked.
+// A file is a fact about one scene, and Whisparr's exclusion list is read for scenes only.
 test("the studio row draws no file and no Excluded figure, because no studio answer carries either", async () => {
   onRoute("POST", "library/studio/status", (call) =>
     libraryStatus({
@@ -88,9 +79,7 @@ test("the studio row draws no file and no Excluded figure, because no studio ans
   expect(rowText()).not.toContain(STATE_EXCLUDED);
 });
 
-// A card carrying no id Whisparr could name is answered with nothing. Left out of every figure, the
-// row accounts for fewer cards than the page holds and a reader cannot tell that from a read that
-// went missing.
+// Without them the figures cover fewer cards than the page holds, which reads as a failed read.
 test("the row counts the cards nothing could be asked about, and the figure opens what to check", async () => {
   const user = userEvent.setup();
   showBadges();
@@ -118,8 +107,6 @@ test("the row counts the cards nothing could be asked about, and the figure open
   expect(rowText()).not.toContain(help);
 });
 
-// A state drawn nowhere leaves the reader short of the page's own total with nothing naming the
-// difference, which reads as a read that went missing.
 test("the figures account for every card on the page", async () => {
   showBadges();
 
@@ -145,17 +132,11 @@ test("the figures account for every card on the page", async () => {
   ];
 
   expect(drawn, `the row read "${text}"`).toEqual([2, 1, 1, 1, 1, 1]);
-  // A file cross-cuts the states rather than being one of them.
   expect(figure(FILE_MARKER.label)).toBe(2);
 });
 
-// A page is answered a batch at a time, so a subtotal is on screen well before the read finishes.
-// Drawn without a mark it reads exactly like a finished count. The fade never carries the meaning
-// by itself, so the sentence is asserted with it: a reader who cannot see the difference still
-// learns the figures are provisional.
-//
-// The two rounds are what a real page does: cards mount as the reader scrolls, so a later batch is
-// still out while the first one's answers are already drawn. The second read is held open here.
+// Without a mark a subtotal reads like a finished count. The sentence is asserted with the fade,
+// because the fade alone does not reach a screen reader. The second read is held open here.
 test("the row says it is still counting, holds the figures back and announces only the settled count", async () => {
   const user = userEvent.setup();
   showBadges();
@@ -178,12 +159,7 @@ test("the row says it is still counting, holds the figures back and announces on
     const [more, setMore] = useState(false);
     return (
       <div>
-        <button
-          type="button"
-          onClick={() => {
-            setMore(true);
-          }}
-        >
+        <button type="button" onClick={() => setMore(true)}>
           mount more
         </button>
         <WhisparrVideoLibraryRow totalCount={2} isLoading={false} />
@@ -203,12 +179,9 @@ test("the row says it is still counting, holds the figures back and announces on
 
   expect(await screen.findByText(CHECKING_WHISPARR)).toBeDefined();
   expect(container.querySelector(".opacity-60")).not.toBeNull();
-  // The row changes on every batch, so a live row would read out every subtotal.
   expect(announced(), "a subtotal was announced while a read was still out").toBe("");
 
   release();
   await answered("video", [1, 2]);
-  await waitFor(() => {
-    expect(announced()).toBe(`On this page2 ${STATE_MONITORED}`);
-  });
+  await waitFor(() => expect(announced()).toBe(`On this page2 ${STATE_MONITORED}`));
 });

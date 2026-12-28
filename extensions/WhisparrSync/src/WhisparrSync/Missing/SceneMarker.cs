@@ -1,16 +1,18 @@
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
-using WhisparrSync.Whisparr;
+
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Missing;
 
-// How one run marks its scenes. Mark is null where the run cannot start, and Instead is how that run
-// ends. Beside a Mark, Refusal says why a scene the instance holds no row for cannot be added.
+// Mark is null where the run cannot start, and Instead is how that run ends. Beside a Mark, Refusal
+// says why a scene Whisparr holds no row for cannot be added.
 internal sealed record SceneMarking(
     Func<string, CancellationToken, Task<SceneRegistration>>? Mark, Refusal Refusal = default)
 {
@@ -22,7 +24,6 @@ internal sealed record SceneMarking(
     internal static SceneMarking NotStarted(Refusal refusal) => new(null, refusal);
 }
 
-/// <summary>Marks the scenes of one studio or performer as monitored or not, or adds them.</summary>
 internal sealed class SceneMarker(
     WhisparrTargets targets,
     HeldSceneRows rows,
@@ -31,15 +32,11 @@ internal sealed class SceneMarker(
     MissingSetReader sets,
     InstanceCatalogueCache cache)
 {
-    // Reached by the jobs of the Missing tab, and by monitoring an entity the instance already held,
-    // whose listed scenes the entity's own flag does not reach.
-    //
-    // progress is null where the marking is one step of a run that reports units of its own. The host
+    // progress is null where the marking is one step of a run that reports units of its own: Cove
     // takes one declared count, before the first unit.
     //
-    // A set that could not be derived whole marks nothing, and the run reports why. Marking part of
-    // it would report a completed run over a set that was never whole, and under an unread
-    // exclusion list the set carries the scenes the reader excluded.
+    // A set that could not be derived whole marks nothing. Marking part of it would report a
+    // completed run, and under an unread exclusion list it can hold scenes the user excluded.
     internal async Task<MissingBulkRun> RunAsync(
         MissingBulkBatch batch, string? checkedAddress, IJobProgress? progress, CancellationToken ct)
     {
@@ -47,7 +44,7 @@ internal sealed class SceneMarker(
         {
             if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
             {
-                return MissingBulkRun.NotStarted(MonitorRefusalKind.NotConfigured);
+                return MissingBulkRun.NotStarted(RefusalKind.NotConfigured);
             }
 
             var marking = await AimAsync(batch, target, ct).ConfigureAwait(false);
@@ -63,22 +60,18 @@ internal sealed class SceneMarker(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+            return new MissingBulkRun(MissingBulkRunOutcome.ScenesOffered) { Ending = RunEnding.Cancelled };
         }
         finally
         {
-            // The run wrote to the instance, so what the catalogue held describes a state that has
-            // moved. Left held, the page read after this run draws the flags from before it and the
-            // reader sees their own gesture do nothing. A run that threw may have written first.
+            // Left held, the next page would show the flags from before this run. A run that threw
+            // may have written first.
             cache.Forget();
         }
     }
 
-    // Repeats are dropped before any request: a page's selection can carry one identifier twice,
-    // and offering it twice issues two adds.
-    //
-    // A stop classifies as cancelled, not failed: what was already marked is in the instance's
-    // catalogue and there is nothing to undo.
+    // Repeats are dropped first: a selection can carry one identifier twice, which would issue two
+    // adds.
     private static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
         Func<string, CancellationToken, Task<SceneRegistration>> mark,
@@ -93,8 +86,13 @@ internal sealed class SceneMarker(
         }
 
         var tally = new RegistrationTally();
+        var ending = await RunReport.EndingOfAsync(MarkEachAsync, ct).ConfigureAwait(false);
+        var outcome = ending is RunEnding.Reached && tally.EveryOneFailed
+            ? MissingBulkRunOutcome.EverySceneFailed
+            : MissingBulkRunOutcome.ScenesOffered;
+        return new MissingBulkRun(outcome, addRefusal) { Ending = ending, Scenes = tally };
 
-        try
+        async Task MarkEachAsync()
         {
             progress?.DeclareUnitCount(scenes.Count);
             foreach (var providerSceneId in scenes)
@@ -106,36 +104,12 @@ internal sealed class SceneMarker(
                 unit?.Complete(RegistrationTally.UnitOutcomeOf(registration));
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            return Ended(MissingBulkRunOutcome.Cancelled);
-        }
-        catch (WhisparrStoppedAnsweringException)
-        {
-            return Ended(MissingBulkRunOutcome.StoppedAnswering);
-        }
-
-        var run = Ended(MissingBulkRunOutcome.Completed);
-        return run.Failed == scenes.Count
-            ? run with { Outcome = MissingBulkRunOutcome.EverySceneFailed }
-            : run;
-
-        MissingBulkRun Ended(MissingBulkRunOutcome outcome)
-            => new(
-                outcome,
-                tally.Registered,
-                tally.AlreadyHeld,
-                tally.Refused,
-                tally.Excluded,
-                tally.Unanswered,
-                tally.NotHeld,
-                tally.NotAdded,
-                addRefusal);
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run
-    // leaves out the selected scenes the list names. A list not read whole cannot say a scene is not
-    // on it, so the run marks none. The scenes the tab lists have the excluded ones taken out already.
+    // leaves out the selected scenes the list names. A list not read whole cannot say a scene is
+    // not on it, so the run marks none. The scenes the tab lists have the excluded ones taken out
+    // already.
     private async Task<SceneMarking> AimAsync(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
@@ -160,16 +134,11 @@ internal sealed class SceneMarker(
         };
     }
 
-    // How one marking run marks, whether its scenes came from a selection or from a whole catalogue.
-    // Marking is a flip of the row the instance already holds wherever its catalogue names one. The
-    // rows come from the entity's own catalogue as the instance holds it when the run starts, not
-    // from the copy the page was drawn from. It is read once for the whole run and kept by provider
-    // id, so the run costs one catalogue read plus one write per scene whose flag differs rather
-    // than a read per scene.
+    // Marking changes the flag of the row Whisparr already holds. The catalogue is read once for
+    // the run, so the run costs one read and one write per scene whose flag differs.
     //
-    // The add carries the scenes the catalogue names no row for, and only a monitoring run carries
-    // it: such a scene was never asked for, so an unmonitoring run sends nothing for it. An add that
-    // could not be composed stops none of the flips.
+    // Only a monitoring run adds the scenes with no row. An add that could not be composed stops
+    // none of the flag changes.
     private async Task<SceneMarking> ComposeAsync(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken runCt)
     {
@@ -187,14 +156,14 @@ internal sealed class SceneMarker(
         var held = await rows.ReadAsync(batch.Kind, batch.CoveId, source, target, runCt)
             .ConfigureAwait(false);
 
-        if (held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead)
+        if (held.Refusal.Kind is RefusalKind.AnswerTooLargeToRead)
         {
             return SceneMarking.NotStarted(held.Refusal);
         }
 
-        // A catalogue that was not read says nothing about which scenes the instance holds, so the run
-        // marks none. An entity the instance does not hold has no rows, and every scene is an add.
-        if (held.Refusal.Kind is MonitorRefusalKind.DidNotReachWhisparr)
+        // A catalogue that was not read says nothing about which scenes Whisparr holds, so the run
+        // marks none. An entity Whisparr does not hold has no rows, and every scene is an add.
+        if (held.Refusal.Kind is RefusalKind.DidNotReachWhisparr)
         {
             return SceneMarking.ScenesNotRead;
         }
@@ -231,15 +200,13 @@ internal sealed class SceneMarker(
         }
 
         // An add Whisparr turns down because it already holds the scene neither reads nor sets that
-        // scene's monitored flag, so the run counts it as refused rather than as already monitored.
+        // scene's monitored flag, so the run counts it as refused.
         static SceneRegistration Offered(SceneRegistration added)
             => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
 
-    // For a scene a reader asked for by name, whose caller answers for the exclusion list.
-    //
-    // Composed once for the run rather than once per scene. The agreement is cached per library root,
-    // but a per-scene composition would still repeat the counts for every scene in a page.
+    // The caller answers for the exclusion list. Composed once for the run, because composing
+    // counts files in the library.
     private async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeAddAsync(
         MonitoredEntity owner, WhisparrTarget target, CancellationToken runCt)
     {
@@ -258,9 +225,8 @@ internal sealed class SceneMarker(
                     .ConfigureAwait(false)));
     }
 
-    // Null where the set could not be derived. It uses the same request shape as the grid's read,
-    // so the run marks what the reader was looking at. No ordering is asked for: an ordering decides
-    // which page a scene lands on and not whether it is in the set.
+    // The same request as the grid's read, so the run marks what the user was looking at. No order
+    // is asked for, because an order does not change the set.
     private async Task<IReadOnlyList<string>?> ReadListedAsync(
         MissingBulkBatch batch, WhisparrTarget target, CancellationToken ct)
     {
@@ -270,9 +236,9 @@ internal sealed class SceneMarker(
             return null;
         }
 
-        // The set reader takes the endpoint owned scenes are matched under from the provider, and reads
-        // nothing from the provider itself for an entity carrying its own identifier. A library with
-        // no metadata server set up therefore marks the same scenes as one with it.
+        // The set reader takes only the endpoint of the owned scenes from the provider, for an
+        // entity that has its own identifier. So a library with no metadata server set up marks the
+        // same scenes.
         if (context.Provider is null)
         {
             context = context with

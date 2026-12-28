@@ -4,73 +4,59 @@ using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
+using Microsoft.AspNetCore.Routing;
 using Renamer.Contracts;
+using Renamer.Jobs;
 using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Api;
 
-// Drives Renamer's real minimal-API transport boundary over HTTP: MapEndpoints is mounted in an
-// in-process WebApplication/TestServer. Pins that every route the host mounts is gated, and that a
-// representative response round-trips its DTO.
 public sealed class TransportSmokeTests
 {
     private const string Base = TransportHost.BaseRoute;
 
-    // Every route is driven off the mounted table, so a route added to MapEndpoints joins these tests on
-    // its own. A list written beside the registration would be a copy of it, and the only thing keeping
-    // such a copy current is a test comparing the two.
-    //
-    // The host serves an extension route that declares no Cove authorization convention anonymously.
+    // Written apart from the registration on purpose. A handler does not repeat the check, so a route that
+    // declares too little lets a caller in and nothing else here fails.
     [Fact]
-    public async Task EveryMountedRoute_DeclaresACovePermission()
+    public async Task EveryMountedRoute_DeclaresThePermissionWrittenDownForIt()
     {
+        const string anyRead = "Any of videos.read, images.read, audios.read, texts.read";
+        const string anyWrite = "Any of videos.write, images.write, audios.write, texts.write";
+        const string configure = "All of extensions.configure";
+
         await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.None());
 
-        // The route data source is empty until the host has started, and an empty table passes.
-        Assert.NotEmpty(host.Endpoints);
-        Assert.All(host.Endpoints, endpoint =>
-            Assert.True(
-                endpoint.Metadata.GetMetadata<CovePermissionRequirementMetadata>() is not null,
-                $"{endpoint.RoutePattern.RawText} declares no Cove permission"));
+        Assert.Equal(
+            new[]
+            {
+                $"GET /job-status/{{jobId}}: {anyRead}",
+                $"GET /last-batch: {anyRead}",
+                $"GET /last-library-rename/{{runId}}: {anyRead}",
+                $"GET /last-scan/{{runId}}: {anyRead}",
+                $"GET /library-paths: {anyRead}",
+                $"GET /options: {configure}",
+                $"GET /orphaned-rules: {anyRead}",
+                $"POST /preview-sample: {anyRead}",
+                $"POST /preview: {anyRead}",
+                $"POST /renamer-library: {anyWrite}",
+                $"POST /renamer: {anyWrite}",
+                $"POST /scan-library: {anyRead}",
+                $"POST /scan-rows: {anyRead}",
+                $"POST /undo: {anyWrite}",
+                $"PUT /options: {configure}",
+            }.Order(StringComparer.Ordinal),
+            host.Endpoints.Select(Declared).Order(StringComparer.Ordinal));
     }
 
-    // The route policy admits any caller holding one kind's permission, so each handler checks again.
-    // An anonymous caller is the one every handler must refuse, whatever the route does once admitted.
-    [Fact]
-    public async Task EveryMountedRoute_RefusesAnAnonymousCaller_AndDoesNoWork()
+    private static string Declared(RouteEndpoint route)
     {
-        var store = new FakeStore();
-        await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.None(), store);
-        Assert.NotEmpty(host.MountedRoutes);
-
-        var admitted = new List<string>();
-        foreach ((string method, string pattern) in host.MountedRoutes)
-        {
-            using var request = new HttpRequestMessage(new HttpMethod(method), FillRouteValues(pattern));
-            if (method is "POST" or "PUT")
-            {
-                request.Content = JsonContent.Create(new { entityType = "video", entityIds = new[] { 1 } });
-            }
-
-            var response = await host.Client.SendAsync(request);
-            if (response.StatusCode != HttpStatusCode.Forbidden)
-            {
-                admitted.Add($"{method} {pattern} answered {(int)response.StatusCode}");
-            }
-        }
-
-        Assert.Empty(admitted);
-        Assert.Equal(0, host.EnqueuedJobs);
-        Assert.Equal(0, store.SetCallCount);
+        var method = Assert.Single(route.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods);
+        var path = route.RoutePattern.RawText!.Replace(Base, "", StringComparison.Ordinal);
+        var gates = route.Metadata.GetOrderedMetadata<CovePermissionRequirementMetadata>()
+            .Select(gate => $"{gate.Mode} of {string.Join(", ", gate.Permissions)}");
+        return $"{method} {path}: {string.Join(" and ", gates)}";
     }
-
-    // A route parameter stands for a value the caller supplies, and every one of these routes takes an
-    // id it answers for whether or not that id names anything, so one literal serves them all.
-    private static string FillRouteValues(string pattern)
-        => string.Join(
-            '/',
-            pattern.Split('/').Select(segment => segment.StartsWith('{') ? "1" : segment));
 
     [Fact]
     public async Task LastBatch_Authorized_RoundTripsToSummary()
@@ -80,8 +66,7 @@ public sealed class TransportSmokeTests
         var resp = await host.Client.GetAsync(Base + "/last-batch");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
-        // Read as the raw body: the Web deserializer ignores case, and false is what a missing member
-        // reads as, so a typed read would pass on a PascalCase or an empty body.
+        // The raw text. The Web deserializer ignores case and reads a missing member as false.
         var json = await resp.Content.ReadAsStringAsync();
         Assert.Contains("\"hasBatch\":false", json, StringComparison.Ordinal);
         Assert.Contains("\"remainingCount\":0", json, StringComparison.Ordinal);
@@ -89,66 +74,43 @@ public sealed class TransportSmokeTests
     }
 
     [Fact]
-    public async Task LastScan_WritesCamelCaseProperties_AndCamelCaseStringEnums()
+    public async Task LastScan_WritesTheCountsInCamelCase()
     {
         var principals = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var store = new FakeStore();
         await store.SetAsync(
-            Renamer.LastScanSummaryKey,
+            RunSummaryStore.ScanKey,
             JsonSerializer.Serialize(
                 SeededScanSummary(JobOwner.FromPrincipal(principals.Current)?.Key),
-                PreviewContracts.PreviewResponseJsonOptions));
+                JsonSerializerOptions.Web));
 
         await using var host = await TransportHost.BootAsync(principals, store);
 
         var resp = await host.Client.GetAsync(Base + "/last-scan/" + SmokeRunId);
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
 
-        var body = await resp.Content.ReadAsStringAsync();
+        Assert.Equal(
+            """{"totalFiles":1,"willChange":0,"attention":0,"noChange":1}""",
+            await resp.Content.ReadAsStringAsync());
+    }
 
-        Assert.Contains("\"totalFiles\":", body, StringComparison.Ordinal);
-        Assert.Contains("\"completedAtUtcTicks\":", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"TotalFiles\":", body, StringComparison.Ordinal);
+    [Fact]
+    public async Task PreviewSample_WritesItsFlagsAsCamelCaseStrings()
+    {
+        await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
 
-        // RenamerFileKind, RenamerStatus and ConfirmLevel, each as the camelCase string the UI matches.
-        // A numeric enum here is the defect the converter exists to prevent: the panel compares against
-        // "rename"/"noOp", so a 0 reads as a non-rename and the rename silently never fires.
-        Assert.Contains("\"kinds\":[\"video\"]", body, StringComparison.Ordinal);
-        Assert.Contains("\"status\":\"noOp\"", body, StringComparison.Ordinal);
-        Assert.Contains("\"confirmLevel\":\"light\"", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"status\":0", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"Status\":", body, StringComparison.Ordinal);
+        var resp = await host.Client.PostAsJsonAsync(
+            Base + "/preview-sample", new { options = new { requiredFields = new[] { "videoCodec" } } });
+
+        Assert.Contains(
+            "\"flags\":[\"gatingSkip\"]", await resp.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     private const string SmokeRunId = "smoke-run";
 
-    // Built from the records directly rather than through the planner: these cases are about the
-    // bytes on the way out, so the cheapest input carrying one of each wire enum is enough.
-    private static ScanSummary SeededScanSummary(string? ownerKey)
-    {
-        var blastRadius = new PreviewSummary(
-            TotalCount: 1,
-            SameVolumeCount: 1,
-            CrossVolumeCount: 0,
-            CrossVolumeBytes: 0,
-            VolumePairs: [],
-            ConfirmLevel: ConfirmLevel.Light,
-            InFlightPathOverflowCount: 0);
-
-        return new ScanSummary(
-            ScanSummary.CurrentSchemaVersion,
-            RunId: SmokeRunId,
-            OwnerKey: ownerKey,
-            CompletedAtUtcTicks: 1,
-            Kinds:
-            [
-                new ScanKindSummary(
-                    RenamerFileKind.Video,
-                    Entities: 1,
-                    Files: 1,
-                    StatusCounts: [new ScanStatusCount(RenamerStatus.NoOp, 1)],
-                    BlastRadius: blastRadius,
-                    VolumePairsTruncated: false),
-            ]);
-    }
+    private static ScanSummary SeededScanSummary(string? ownerKey) => new(
+        ScanSummary.CurrentSchemaVersion,
+        RunId: SmokeRunId,
+        OwnerKey: ownerKey,
+        Kinds: [new ScanKindSummary(RenamerFileKind.Video, [new ScanStatusCount(RenamerStatus.NoOp, 1)])]);
 }

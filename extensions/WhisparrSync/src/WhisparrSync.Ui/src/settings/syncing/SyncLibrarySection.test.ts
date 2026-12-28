@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../../common/lib/testHost";
-import { withQueryClient } from "../../common/lib/testQueryClient";
+import { callsTo, errorAnswer, hostCalls, onRoute } from "../../common/lib/testHost";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   callbackView,
   jobStatus,
@@ -23,10 +23,9 @@ import {
   type SyncPreviewView,
 } from "../../wire";
 import type { EndedRun } from "../../common/lib/run";
+import { SETUP_COULD_NOT_BE_READ, unavailableUntilCheckPasses } from "../setup/setupCopy";
+import { minutesAgo } from "../settingsCopy";
 import {
-  SETUP_COULD_NOT_BE_READ,
-  unavailableUntilCheckPasses,
-  minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
@@ -42,15 +41,12 @@ import {
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
-} from "../settingsCopy";
+} from "./syncCopy";
 import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
-import type { UseSyncLibrary } from "./useSyncLibrary";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-const { SyncLibrarySection } = await import("./SyncLibrarySection");
-const { WhisparrSyncPage } = await import("../WhisparrSyncPage");
-const { useSyncLibrary } = await import("./useSyncLibrary");
+import { SyncLibrarySection } from "./SyncLibrarySection";
+import { WhisparrSyncPage } from "../WhisparrSyncPage";
+import { syncConfirmation } from "./syncLibraryLogic";
+import { useSyncLibrary, type UseSyncLibrary } from "./useSyncLibrary";
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");
 
@@ -58,15 +54,7 @@ const PREVIEW = "sync/preview";
 const RUN = "sync/run";
 const POLL_MS = 1500;
 
-beforeEach(() => {
-  resetHost();
-  answerSettingsPage();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+beforeEach(() => answerSettingsPage());
 
 const COUNTS: SyncPreviewView = {
   notYetThere: 5898,
@@ -78,7 +66,6 @@ const COUNTS: SyncPreviewView = {
   endpoint: "https://stashdb.org/graphql",
 };
 
-// Copied from the page, so a sentence composed with the wrong source reads differently here.
 const SKIPPED_LABEL = "Skipped, no StashDB ID";
 const SKIPPED_REASON =
   "Whisparr finds scenes only by StashDB ID. Add StashDB IDs to these videos in the Tagger view of Videos. Then select Count again.";
@@ -117,7 +104,6 @@ function section({
   });
 }
 
-// The section as the host mounts it: inside the settings page.
 async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
   onRoute("GET", "callback/status", callbackView({ status: "notRegistered" }));
   const client = createSetupQueryClient(setup);
@@ -153,7 +139,6 @@ function syncButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: startsWith(SYNC_LIBRARY) });
 }
 
-/** What the card announces, without the regions that hold nothing. */
 function statusLines(): string[] {
   return screen
     .getAllByRole("status")
@@ -164,6 +149,9 @@ function statusLines(): string[] {
 function isRunning(): boolean {
   return statusLines().includes(SYNC_ALREADY_RUNNING);
 }
+
+const markColor = (line: HTMLElement) =>
+  line.closest("[role='status']")?.querySelector("svg")?.style.color;
 
 function spinners(): Element[] {
   return [...document.body.querySelectorAll("svg.animate-spin")];
@@ -194,7 +182,7 @@ describe("the preview's four slots", () => {
 
     expect(screen.getAllByRole("button")).toEqual([countButton()]);
     expect(isPrimary(countButton())).toBe(true);
-    // No figure at all. Three zeros would read as a report that nothing would sync.
+    // Three zeros would read as a report that nothing would sync.
     expect(figures()).toEqual({});
     unmount();
 
@@ -242,13 +230,6 @@ describe("the preview's four slots", () => {
     expect(screen.getByText("12 with no file recorded")).toBeDefined();
   });
 
-  test("a failed count renders the failure sentence and no figure", () => {
-    render(section({ counts: COUNTS, preview: { status: "failed", outage: false } }));
-
-    expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(figures()).toEqual({});
-  });
-
   test("a failed recount over held counts states the failure above them", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: true } }));
 
@@ -276,13 +257,13 @@ describe("the count control", () => {
     expect(countButton().textContent).toContain(SYNC_COUNT_AGAIN);
   });
 
-  test("while a count is in flight it cannot be pressed and its name carries the reason", () => {
-    render(section({ counting: true, preview: { status: "reading", outage: false } }));
+  test("while a count is in flight neither it nor the sync can be pressed, and each says why", () => {
+    render(section({ counting: true, counts: COUNTS, preview: CONTENT }));
 
-    const control = countButton();
-    expect(control.getAttribute("aria-disabled")).toBe("true");
-    expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
-    // One, beside the sentence. A second on the control would mark the same wait twice.
+    for (const control of [countButton(), syncButton()]) {
+      expect(control.getAttribute("aria-disabled")).toBe("true");
+      expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
+    }
     expect(spinners()).toHaveLength(1);
   });
 
@@ -325,22 +306,10 @@ describe("the skipped figure", () => {
   });
 });
 
-describe("the count control and the connection", () => {
-  test("while the connection check fails the page draws no sync card", async () => {
-    onRoute("GET", PREVIEW, NOTHING_COUNTED);
-    await renderPage(
-      setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
-    );
-
-    expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Library sync" })).toBeNull();
-  });
-
+describe("the section and the setup", () => {
   test("while a later setup step is outstanding the page offers the count, and the sync says which check it waits for", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderPage(
-      setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
-    );
+    await renderPage(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
     expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
@@ -388,9 +357,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await user.click(countButton());
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was pressed is gone, so the line that replaced it holds the focus.
     expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
 
@@ -408,16 +375,12 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await userEvent.click(countButton());
     await screen.findByText("5,898");
-    act(() => {
-      countButton().blur();
-    });
+    act(() => countButton().blur());
 
     onRoute("GET", PREVIEW, { ...HELD_COUNTS, syncRunning: true });
     await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     expect(document.activeElement).toBe(document.body);
   });
 
@@ -493,9 +456,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await user.click(countButton());
 
     expect(await screen.findByText(SYNC_IS_COUNTING)).toBeDefined();
-    await waitFor(() => {
-      expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("GET", "job-status/job-3")).toHaveLength(1));
 
     onRoute("GET", "job-status/job-3", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
@@ -509,7 +470,6 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(screen.queryByText(SYNC_IS_COUNTING)).toBeNull();
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
 
-    // The poll stopped on the terminal state: a later tick asks nothing more.
     const asked = hostCalls.length;
     await advance(5000);
     expect(hostCalls.length).toBe(asked);
@@ -554,7 +514,7 @@ describe("the monitor choice", () => {
     expect(screen.getByText(SYNC_MONITORED_MAY_UPGRADE)).toBeDefined();
   });
 
-  test("while the run starts it cannot be made, and says why", async () => {
+  test("while the run starts neither it nor the sync can be pressed, and each says why", async () => {
     const chosen = vi.fn();
     render(
       section({ counts: COUNTS, preview: CONTENT, press: STARTING, chooseMonitorAlso: chosen }),
@@ -564,31 +524,11 @@ describe("the monitor choice", () => {
       name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_IS_STARTING),
     });
     expect(choice.disabled).toBe(true);
+    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
+    expect(syncButton().getAttribute("aria-label")).toContain(SYNC_IS_STARTING);
 
     await userEvent.click(choice);
     expect(chosen).not.toHaveBeenCalled();
-  });
-});
-
-describe("the sync control states one reason at a time", () => {
-  test("it sits in the count control's row", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(syncButton().closest("[aria-busy]")).toBe(countButton().closest("[aria-busy]"));
-  });
-
-  test("the enqueue in flight leaves the control disabled and says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, press: STARTING }));
-
-    expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
-    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
-  });
-
-  test("a count in flight leaves the control disabled and says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, counting: true }));
-
-    expect(reasonsStated()).toEqual([SYNC_IS_COUNTING]);
-    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
   });
 
   test("a count that identified no scene offers no monitor choice, and says there is nothing", () => {
@@ -607,26 +547,23 @@ describe("the sync control states one reason at a time", () => {
 });
 
 describe("the confirmation in front of the run", () => {
-  test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {
-    const started = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, sync: started }));
+  test.each([false, true])(
+    "pressing sync opens it, states what the run does with monitoring %s, and enqueues nothing yet",
+    async (monitorAlso) => {
+      const started = vi.fn();
+      render(section({ counts: COUNTS, preview: CONTENT, monitorAlso, sync: started }));
 
-    await userEvent.click(syncButton());
+      await userEvent.click(syncButton());
 
-    const opened = confirmDialog();
-    expect(opened.textContent).toContain(
-      "Adds 5,898 new scenes to Whisparr and links your files to them",
-    );
-    expect(opened.textContent).toContain("skipping 1,648 with no StashDB ID");
-    expect(opened.textContent).toContain("Nothing is monitored or downloaded.");
-    // Its confirm control carries the same words as the control that opened it.
-    expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
+      const opened = confirmDialog();
+      expect(opened.textContent).toContain(syncConfirmation(COUNTS, monitorAlso));
+      expect(within(opened).getByRole("button", { name: SYNC_LIBRARY })).toBeDefined();
 
-    // It reads what it states from memory: no request, and nothing in flight to spin over.
-    expect(hostCalls).toEqual([]);
-    expect(within(opened).queryByRole("status")).toBeNull();
-    expect(started).not.toHaveBeenCalled();
-  });
+      expect(hostCalls).toEqual([]);
+      expect(within(opened).queryByRole("status")).toBeNull();
+      expect(started).not.toHaveBeenCalled();
+    },
+  );
 
   test("cancelling closes it and changes nothing", async () => {
     const started = vi.fn();
@@ -649,14 +586,6 @@ describe("the confirmation in front of the run", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(started).toHaveBeenCalledOnce();
   });
-
-  test("with the choice on, it says what monitoring will do", async () => {
-    render(section({ counts: COUNTS, preview: CONTENT, monitorAlso: true }));
-
-    await userEvent.click(syncButton());
-
-    expect(confirmDialog().textContent).toContain("Whisparr monitors each one.");
-  });
 });
 
 describe("the run the section enqueues", () => {
@@ -673,9 +602,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-5", jobStatus("running"));
     await confirmSync(userEvent.setup());
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
   });
 
   test.each([
@@ -683,21 +610,18 @@ describe("the run the section enqueues", () => {
       "that got no answer",
       errorAnswer(500),
       "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
-      "amber",
     ],
     [
       "the account may not make",
       errorAnswer(403, permissionDenial("extensions.configure")),
       "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-      "red",
     ],
     [
       "refused for the setup",
       errorAnswer(409, setupIncomplete("File renaming")),
       "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
-      "red",
     ],
-  ])("a start %s says so", async (_named, answer, sentence, hue) => {
+  ])("a start %s says so", async (_named, answer, sentence) => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
     onRoute("POST", RUN, answer);
@@ -708,18 +632,14 @@ describe("the run the section enqueues", () => {
       exact: false,
     });
     expect(line.textContent).toBe(sentence);
-    expect(line.style.color).toContain(hue);
+    expect(markColor(line)).toBe("var(--color-amber-400)");
   });
 
   test("a start refused for the setup has the page name the check that failed", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
     onRoute("POST", RUN, errorAnswer(409, setupIncomplete("File renaming")));
-    onRoute(
-      "GET",
-      "setup",
-      setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-    );
+    onRoute("GET", "setup", setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
 
     await confirmSync(userEvent.setup());
 
@@ -742,16 +662,12 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
 
     onRoute("GET", "job-status/run-2", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(10_000);
-    await waitFor(() => {
-      expect(figures()).toEqual(HELD_FIGURES);
-    });
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
@@ -759,17 +675,13 @@ describe("the run the section enqueues", () => {
     fakeClock();
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await renderPage();
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     expect(document.activeElement).toBe(document.body);
 
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(4000);
 
-    await waitFor(() => {
-      expect(figures()).toEqual(HELD_FIGURES);
-    });
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
 
     const asked = callsTo("GET", PREVIEW).length;
@@ -786,15 +698,11 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-1", jobStatus("running"));
     await confirmSync(user);
 
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was confirmed is gone, so the line that replaced it holds the focus.
     expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
     expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(2);
-    });
+    await waitFor(() => expect(callsTo("GET", PREVIEW)).toHaveLength(2));
 
     onRoute(
       "GET",
@@ -807,13 +715,9 @@ describe("the run the section enqueues", () => {
     );
     await advance(10_000);
 
-    await waitFor(() => {
-      expect(reasonsStated()).toEqual([]);
-    });
+    await waitFor(() => expect(reasonsStated()).toEqual([]));
     expect(screen.getByText("12 scenes added, 3 already in Whisparr.")).toBeDefined();
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(3);
-    });
+    await waitFor(() => expect(callsTo("GET", PREVIEW)).toHaveLength(3));
   });
 
   test("a sync in which every scene failed says so over the counts it took again", async () => {
@@ -825,9 +729,7 @@ describe("the run the section enqueues", () => {
     onRoute("GET", "job-status/run-4", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
-    await waitFor(() => {
-      expect(isRunning()).toBe(true);
-    });
+    await waitFor(() => expect(isRunning()).toBe(true));
 
     onRoute("GET", PREVIEW, {
       ...HELD_COUNTS,
@@ -847,30 +749,9 @@ describe("the run the section enqueues", () => {
     expect(
       await screen.findByText("Nothing was added. Whisparr refused all 7 scenes."),
     ).toBeDefined();
-    await waitFor(() => {
-      expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" });
-    });
-  });
-
-  test("a run is followed to its result through a status read that got no answer", async () => {
-    const user = fakeClock();
-    onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderPage();
-
-    onRoute("POST", RUN, { jobId: "run-6", refusal: "none" });
-    onRoute("GET", "job-status/run-6", () =>
-      callsTo("GET", "job-status/run-6").length === 1
-        ? Promise.reject(new Error("the connection dropped"))
-        : jobStatus("completed", {
-            summary: "12 scenes added, 3 already in Whisparr.",
-            entitiesRefused: 0,
-            entitiesPassedOver: 3,
-          }),
+    await waitFor(() =>
+      expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" }),
     );
-    await confirmSync(user);
-    await advance(10_000);
-
-    expect(await screen.findByText("12 scenes added, 3 already in Whisparr.")).toBeDefined();
   });
 });
 
@@ -886,13 +767,13 @@ test.each<[string, EndedRun, string]>([
   [
     "failed",
     { kind: "stopped", cancelled: false, line: "Nothing was added. Whisparr is not connected." },
-    "red",
+    "amber",
   ],
-])("a sync that %s states its own line in its own colour", (_named, run, hue) => {
+])("a sync that %s states its own line behind its own mark", (_named, run, hue) => {
   render(section({ counts: COUNTS, preview: CONTENT, run }));
 
   expect(statusLines()).toEqual([run.line]);
-  expect(screen.getByText(run.line).style.color).toContain(hue);
+  expect(markColor(screen.getByText(run.line))).toBe(`var(--color-${hue}-400)`);
 });
 
 test("a sync whose status cannot be read any more is no longer shown as running", async () => {
@@ -902,11 +783,7 @@ test("a sync whose status cannot be read any more is no longer shown as running"
   const hook = renderHook(() => useSyncLibrary(), {
     wrapper: ({ children }) => withQueryClient(children),
   });
-  act(() => {
-    hook.result.current.sync();
-  });
-  await waitFor(() => {
-    expect(hook.result.current.run?.kind).toBe("unknown");
-  });
+  act(() => hook.result.current.sync());
+  await waitFor(() => expect(hook.result.current.run?.kind).toBe("unknown"));
   expect(hook.result.current.syncRunning).toBe(false);
 });

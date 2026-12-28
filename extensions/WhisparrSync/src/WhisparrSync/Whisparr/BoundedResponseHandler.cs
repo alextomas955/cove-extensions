@@ -3,11 +3,10 @@ using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>Raised when an answer was longer than this extension will hold in memory.</summary>
-/// <remarks>
-/// Not an <see cref="HttpRequestException"/>: failure classification reduces that one to a type name
-/// a refused connection produces too, so the local bound would read as an instance never reached.
-/// </remarks>
+/// <summary>
+/// An answer was longer than this extension holds in memory. Not an <see
+/// cref="HttpRequestException"/>, which would be classified as a Whisparr that was never reached.
+/// </summary>
 internal sealed class AnswerTooLargeException : Exception
 {
     private const string Reason = "The answer was longer than this product will read.";
@@ -16,13 +15,12 @@ internal sealed class AnswerTooLargeException : Exception
         : base(Reason)
         => StatusCode = statusCode;
 
-    /// <summary>The status the instance answered with before the bound was reached.</summary>
     public int StatusCode { get; }
 }
 
-// The generated client reads a whole body as text with no bound of its own, so the read bound is
-// applied here, before it sees the content. A refused add answers with a full stack trace, so a body
-// past the bound is discarded rather than returned.
+// The generated client reads a whole body with no bound of its own, so the bound is applied before
+// it sees the content. A body past it is discarded, because a refused add answers with a full stack
+// trace.
 internal sealed class BoundedResponseHandler(long maxBytes, ILogger log) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(

@@ -1,18 +1,16 @@
 using System.Diagnostics;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
-/// <summary>Reads what the settings page says about every Cove library folder.</summary>
-/// <remarks>
-/// Run inside a scope elevated to System, as a setup check is: a folder is compared through one of
-/// the library's own files, and any other reader can be answered no file with no error. It writes
-/// nothing, so opening the page neither records a refusal nor clears one.
-/// </remarks>
+/// <summary>
+/// Reads what the settings page says about every Cove library folder. Run it as System: it reads
+/// the library's own files, and any other principal can get no rows with no error.
+/// </summary>
 internal sealed class LibraryPathReader(
     OptionsStore options,
     WhisparrTargets targets,
@@ -66,8 +64,8 @@ internal sealed class LibraryPathReader(
             ]);
     }
 
-    // An instance the held setup reading calls unreachable is not asked: the page that reads this
-    // takes that reading too, and each would wait out the same timeout.
+    // A Whisparr that the held setup reading calls unreachable is not asked, because the page takes
+    // that reading too and each would wait out the same timeout.
     private async Task<IReadOnlyList<AddressedFolder>> ReadingsAsync(
         IReadOnlyList<string> roots, CancellationToken ct)
     {
@@ -79,8 +77,7 @@ internal sealed class LibraryPathReader(
             : await addressing.AgreedRootsAsync(instance, roots, ct).ConfigureAwait(false);
     }
 
-    // asked is whether a check or a run needed the folder's path, or a reader stated one. Several
-    // paths that fit are a question for the reader whatever asked.
+    // asked is whether a check or a run needed the folder's path, or the user entered one.
     private static LibraryPathState StateOf(FolderAgreementRefusal? refusal, bool asked)
         => refusal switch
         {

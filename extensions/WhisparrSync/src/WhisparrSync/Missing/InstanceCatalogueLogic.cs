@@ -4,32 +4,24 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>One page of an entity's catalogue, as the instance's own scene list pages into.</summary>
 internal sealed record InstanceCataloguePage(
     IReadOnlyList<WhisparrCatalogueScene> Scenes,
     int CatalogueSize);
 
 /// <summary>
-/// Turns the scenes the instance lists for one entity into the page a reader asked for.
+/// Turns the scenes Whisparr lists for one entity into the page the user asked for, with no
+/// request. The list is bounded by one entity's catalogue, never by the library.
 /// </summary>
-/// <remarks>
-/// Everything here is arithmetic over a list already in hand, so narrowing, ordering and paging cost
-/// no request. The list is one entity's catalogue and is bounded by that entity, never by the
-/// library.
-/// </remarks>
 internal static class InstanceCatalogueLogic
 {
     internal const string OldestFirst = "release-asc";
     internal const string TitleAscending = "title-asc";
     internal const string TitleDescending = "title-desc";
 
-    /// <summary>The facet key a performer narrowing travels under.</summary>
     internal const string PerformerFacet = "performer";
 
-    /// <summary>The facet key a tag narrowing travels under.</summary>
     internal const string TagFacet = "tag";
 
-    /// <summary>The facet key a narrowing to monitored or to unmonitored scenes travels under.</summary>
     internal const string StatusFacet = "status";
 
     internal const string MonitoredStatus = "monitored";
@@ -42,7 +34,6 @@ internal static class InstanceCatalogueLogic
         IReadOnlyDictionary<string, string> filters)
         => Ordered(Narrowed(scenes, titleSearch, filters), sort);
 
-    /// <summary>One page of the catalogue, after narrowing and ordering.</summary>
     internal static InstanceCataloguePage PageOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
         int page,
@@ -54,8 +45,8 @@ internal static class InstanceCatalogueLogic
         var narrowed = NarrowedInOrder(scenes, sort, titleSearch, filters);
         var size = narrowed.Count;
 
-        // Counted from one, and a page past the end answers empty rather than the last page again:
-        // a pager that re-serves a page silently repeats scenes a reader has already acted on.
+        // Counted from one. A page past the end answers empty and not the last page again, which
+        // would repeat scenes the user has already acted on.
         var bounded = Math.Max(1, perPage);
         var at = Math.Max(1, page);
         var skipped = (at - 1L) * bounded;
@@ -68,14 +59,9 @@ internal static class InstanceCatalogueLogic
     }
 
     /// <summary>
-    /// The facet menus this catalogue fills, read off the scenes themselves.
+    /// The facet menus this catalogue fills. A facet it carries no value for is left out, and the
+    /// status menu is offered only where it holds scenes of both states.
     /// </summary>
-    /// <remarks>
-    /// The values are every value the entity's own catalogue carries, so a menu is whole rather than
-    /// a page of one, and a facet the catalogue carries no value for is not offered at all. The
-    /// status menu is offered only where the catalogue holds scenes of both states, because a
-    /// narrowing to the one state every scene is in would change nothing.
-    /// </remarks>
     internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes)
     {
@@ -181,8 +167,7 @@ internal static class InstanceCatalogueLogic
                 scene.Monitored ? MonitoredStatus : UnmonitoredStatus,
                 StringComparison.Ordinal);
 
-    // A scene the instance carries no date for sorts last under both date orderings rather than
-    // first under one of them, so an undated scene never leads a page.
+    // An undated scene sorts last under both date orders, so it never leads a page.
     private static List<WhisparrCatalogueScene> Ordered(
         List<WhisparrCatalogueScene> scenes, string? sort)
         => sort switch

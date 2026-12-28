@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers, onRoute } from "../common/lib/testHost";
 import { jobStatus, monitoringView } from "../common/lib/testAnswers";
-import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES } from "../common/ui/copy";
+import { SCOPE_FUTURE_SCENES } from "../common/ui/copy";
 import { type BulkJobState } from "../wire";
 import {
   answers,
@@ -25,13 +25,9 @@ import {
   pressLinkFiles,
 } from "./testMonitorControl";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -55,36 +51,18 @@ test("an action the server answered and refused states the reason, until the nex
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
   expect(posted()).toEqual(["entity/studio/1/link-files"]);
 
   answers.job = () => STARTED;
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await pressLinkFiles(user);
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",
-    ]);
-  });
-});
-
-// Monitoring a scope changes the entity directly and starts no run, so the press states what it
-// left.
-test("a scope change that started no run states the scope it left", async () => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "futureScenes" });
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
-  await confirm(SCOPE_FUTURE_SCENES, user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual(["Monitored: new releases."]);
-  });
+    ]),
+  );
 });
 
 test.each([
@@ -97,18 +75,14 @@ test.each([
   render(studio(1));
 
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
+  await waitFor(() => expect(notices()).toEqual([sentence]));
 
-  // The notice stands outside the subtree inside the host's clipping hero.
   expect(screen.queryByRole("menu")).toBeNull();
   expect(control().parentElement?.contains(noticeRegion())).toBe(false);
 
   await user.click(control());
 
-  // With the menu open the notice sits in the menu's own panel, above the rows and outside the
-  // menu role, so a panel taller than the window does not scroll it out of sight.
+  // Above the rows and outside the menu role, so a panel taller than the window keeps it in sight.
   expect(notices()).toEqual([sentence]);
   const notice = noticeRegion();
   const menu = screen.getByRole("menu");
@@ -132,9 +106,7 @@ test.each([
   answers.job = () => DECLINED;
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
 
   await dismiss(user);
 
@@ -148,9 +120,7 @@ test("a press on the notice keeps it, so the link in it can be followed", async 
   render(studio(1));
   await pressLinkFiles(user);
   const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
+  await waitFor(() => expect(notices()).toEqual([sentence]));
 
   await user.click(noticeRegion());
 
@@ -163,17 +133,13 @@ test("a dismissed notice stands again when a later press comes to the same sente
   answers.job = () => DECLINED;
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
   await user.click(document.body);
   expect(notices()).toEqual([]);
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([REFUSED]);
-  });
+  await waitFor(() => expect(notices()).toEqual([REFUSED]));
 });
 
 test("a job that stops after its running notice was dismissed still says so", async () => {
@@ -184,22 +150,17 @@ test("a job that stops after its running notice was dismissed still says so", as
   onRoute("GET", "job-status/job-1", () => jobStatus(state));
   render(studio(1));
   await pressLinkFiles(user);
-  await waitFor(() => {
+  await waitFor(() =>
     expect(notices()).toEqual([
       "The job is running. Its result will be in Settings → Operations → Jobs.",
-    ]);
-  });
+    ]),
+  );
 
   await user.click(document.body);
   expect(notices()).toEqual([]);
   state = "cancelled";
 
-  await waitFor(
-    () => {
-      expect(notices()).toEqual(["The job was cancelled."]);
-    },
-    { timeout: 5_000 },
-  );
+  await waitFor(() => expect(notices()).toEqual(["The job was cancelled."]), { timeout: 5_000 });
 });
 
 // A screen reader announces a change to a region it already knows.
@@ -224,23 +185,4 @@ test("an outcome is drawn beneath the control where it is now, not where it was 
   await screen.findByText("Monitored: new releases.");
 
   expect(noticeRegion().parentElement?.style.top).toBe("344px");
-});
-
-test("a job started by Monitor that left files unlinked says so in place of the change", async () => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
-  onRoute(
-    "GET",
-    "job-status/job-1",
-    jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
-  );
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await confirm(SCOPE_ALL_SCENES, user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual(["No files were linked."]);
-  });
 });

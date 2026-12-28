@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import {
   jobStatus,
   missingPage,
@@ -11,7 +11,7 @@ import {
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { type BulkJobStatus } from "../wire";
 import { WORKING_IN_WHISPARR } from "../common/ui/copy";
 import * as copy from "./missingCopy";
@@ -30,18 +30,9 @@ import {
 } from "./testMissingTab";
 import { WhisparrStudioMissingTab } from "./MissingTab";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
 
-beforeEach(() => {
-  resetHost();
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  window.history.replaceState({}, "", "/");
-});
+afterEach(() => window.history.replaceState({}, "", "/"));
 
 test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
@@ -59,10 +50,12 @@ test("a run that was not started says why in the selection bar, and above the ca
   expect(screen.getByText(reason)).toBeDefined();
 });
 
-const RED = "var(--color-red-400)";
 const AMBER = "var(--color-amber-400)";
-/** The muted line takes its colour from a class. */
+/** The info mark takes the colour of the text. */
 const NEUTRAL = "";
+
+const markColor = (line: HTMLElement) =>
+  line.closest("[role='status']")?.querySelector("svg")?.style.color;
 
 test.each<[string, BulkJobStatus, string, string]>([
   [
@@ -81,13 +74,13 @@ test.each<[string, BulkJobStatus, string, string]>([
       summary: "Nothing was changed. Whisparr is not connected.",
     }),
     "Nothing was changed. Whisparr is not connected.",
-    RED,
+    AMBER,
   ],
   [
     "failed with no summary",
     jobStatus("failed", { error: "Whisparr stopped answering." }),
     "Whisparr stopped answering.",
-    RED,
+    AMBER,
   ],
   [
     "was cancelled",
@@ -116,11 +109,9 @@ test.each<[string, BulkJobStatus, string, string]>([
 
     await monitorTheSelection(user);
 
-    expect((await screen.findByText(line)).style.color).toBe(color);
+    expect(markColor(await screen.findByText(line))).toBe(color);
     // The list is read again after the run, and the bar outlasts that.
-    await waitFor(() => {
-      expect(callsTo("GET", MISSING)).toHaveLength(2);
-    });
+    await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
     await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
     expect(within(selectionBar()).getByText(line)).toBeDefined();
     expect(screen.getAllByText(line)).toHaveLength(1);
@@ -147,7 +138,7 @@ test("a search of every ticked scene says that it started, and keeps the ticks",
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
 
   const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
-  expect(line.style.color).toBe(NEUTRAL);
+  expect(markColor(line)).toBe(NEUTRAL);
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {
@@ -162,12 +153,11 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
   // Past the last read that the follow sends before it gives up.
   await advance(15_000);
 
-  // The place the sentence names is a link, so no one element holds the whole sentence.
-  await waitFor(() => {
+  await waitFor(() =>
     expect(selectionBar().textContent).toContain(
       "Cove could not read the job's result. Check Settings → Operations → Jobs.",
-    );
-  });
+    ),
+  );
 });
 
 test("a run over a filtered list marks no card once the filter is cleared", async () => {
@@ -201,9 +191,9 @@ test("a run that changed every ticked scene clears the ticks once it ends", asyn
 
   ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull(),
+  );
 });
 
 test("the selection sends exactly the ticked scenes and the verb that was pressed", async () => {
@@ -216,11 +206,11 @@ test("the selection sends exactly the ticked scenes and the verb that was presse
   await user.click(screen.getByRole("button", { name: `Select ${OLDER.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Unmonitor" }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(callsTo("POST", `${MISSING}/bulk-monitor`).map((call) => call.body)).toEqual([
       { providerSceneIds: [CARD.providerSceneId, OLDER.providerSceneId], verb: "unmonitor" },
-    ]);
-  });
+    ]),
+  );
 });
 
 test.each<[string, "monitor-all" | "unmonitor-all"]>([
@@ -236,14 +226,14 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
   await user.click(screen.getByRole("button", { name: control }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: control }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(
       callsTo("POST", `${MISSING}/${route}`).map(({ query, body }) => [query.toString(), body]),
-    ).toEqual([["filters=year%3A2024", undefined]]);
-  });
+    ).toEqual([["filters=year%3A2024", undefined]]),
+  );
 });
 
-// The follow of a run outlasts the tab that started it, so a job of another test is still read here.
+// The follow of a run outlasts the tab that started it, so another test's job is still read here.
 test("a run that ends after its tab closed has the list read again on the next visit", async () => {
   const user = userEvent.setup();
   const { client, unmount } = tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
@@ -251,16 +241,12 @@ test("a run that ends after its tab closed has the list read again on the next v
   const ended = Promise.withResolvers<BulkJobStatus>();
   onRoute("GET", "job-status/job-of-a-closed-tab", () => ended.promise);
   await monitorTheSelection(user);
-  await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-of-a-closed-tab")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "job-status/job-of-a-closed-tab")).toHaveLength(1));
 
   unmount();
   ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
   onRoute("GET", MISSING, missingPage({ cards: [NEIGHBOUR], catalogueSize: 1 }));
-  await waitFor(() => {
-    expect(client.isFetching()).toBe(0);
-  });
+  await waitFor(() => expect(client.isFetching()).toBe(0));
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
 
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();
@@ -293,15 +279,13 @@ test.each([
     "whose start got no answer",
     errorAnswer(500),
     "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
-    AMBER,
   ],
   [
     "the account may not start",
     errorAnswer(403, permissionDenial("extensions.configure")),
     "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
-    RED,
   ],
-])("a run %s says so in the selection bar", async (_named, answer, sentence, color) => {
+])("a run %s says so in the selection bar", async (_named, answer, sentence) => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, answer);
 
@@ -314,17 +298,13 @@ test.each([
     },
   );
   expect(line.textContent).toBe(sentence);
-  expect(line.style.color).toBe(color);
+  expect(markColor(line)).toBe(AMBER);
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
 test("a run refused for the setup reads it again, and the tab names the failed check", async () => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute(
-    "GET",
-    "setup",
-    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-  );
+  onRoute("GET", "setup", setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
   onRoute("POST", `${MISSING}/bulk-monitor`, errorAnswer(409, setupIncomplete("File renaming")));
 
   await monitorTheSelection(userEvent.setup());

@@ -4,23 +4,17 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// The scenes this instance has been told never to acquire. A batch reads the whole list, consumed
-// row by row and dropped. One scene is asked for by its identifier.
 internal sealed partial class WhisparrInstance
 {
-    // The reasons Whisparr writes on the row it makes when it turns down a scene for its release date.
+    // The reasons Whisparr writes on the row it makes when it turns down a scene for its release
+    // date.
     private static bool IsDateGate(string? reason)
         => reason is "studioAfterDate" or "performerAfterDate";
 
     /// <summary>
-    /// Excludes the scene <paramref name="foreignId"/> names, under <paramref name="title"/> in the
-    /// instance's exclusion list.
+    /// Governs what a later catalogue addition takes, and changes nothing Whisparr already holds. A
+    /// blank title names the row by the identifier.
     /// </summary>
-    /// <remarks>
-    /// Governs what a later catalogue addition takes and retracts nothing the instance already
-    /// holds. Sent once, like every acting request, and it issues no search. A blank title names the
-    /// row by the identifier.
-    /// </remarks>
     public async Task<WhisparrAnswer> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct)
         => await GeneratedSendAsync(
@@ -29,13 +23,9 @@ internal sealed partial class WhisparrInstance
             .ConfigureAwait(false);
 
     /// <summary>
-    /// Turns the exclusion <paramref name="exclusionId"/> names, which the instance made itself, into
-    /// one a person made.
+    /// Turns an exclusion Whisparr made itself into one the user made. Whisparr takes no second
+    /// exclusion for a scene, so the row it holds is updated and the scene stays excluded.
     /// </summary>
-    /// <remarks>
-    /// The instance takes no second exclusion for a scene, so the row it holds is updated. The scene
-    /// stays excluded throughout.
-    /// </remarks>
     public async Task<WhisparrAnswer> TakeOverSceneExclusionAsync(
         int exclusionId, string foreignId, string? title, CancellationToken ct)
         => await GeneratedSendAsync(
@@ -45,12 +35,7 @@ internal sealed partial class WhisparrInstance
                 ct), ct, about: Exclusions)
             .ConfigureAwait(false);
 
-    /// <summary>Removes the exclusion <paramref name="exclusionId"/> names.</summary>
-    /// <remarks>
-    /// Addressed by the exclusion row's own identifier and not by the scene's foreign id, because
-    /// that is what the removing route names. A caller reads the identifier off the instance's own
-    /// exclusion list first.
-    /// </remarks>
+    /// <summary>Named by the exclusion row's own identifier, not the scene's foreign id.</summary>
     public async Task<WhisparrAnswer> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
@@ -62,17 +47,13 @@ internal sealed partial class WhisparrInstance
             .ConfigureAwait(false);
     }
 
-    /// <summary>Which of <paramref name="providerSceneIds"/> the instance's user has excluded.</summary>
+    /// <summary>Which of <paramref name="providerSceneIds"/> the user has excluded in
+    /// Whisparr.</summary>
     /// <remarks>
-    /// One request per call. The whole list is read as it arrives and each row is reduced to this
-    /// question and dropped, so the answer is bounded by the caller's own set.
-    /// <para>
-    /// An answer that did not arrive whole, or could not be read, carries no value rather than a list
-    /// excluding nothing. A partial answer is the case that makes the distinction necessary: every scene
-    /// after the rows that arrived would otherwise be reported as one nobody excluded.
-    /// </para>
+    /// An answer that did not arrive whole carries no value. A partial one would report every scene
+    /// after the rows that arrived as not excluded.
     /// </remarks>
-    // No row cap: one would stop part way and report the rest as not excluded, with nothing saying so.
+    // No row cap: one would report the rest as not excluded, with no error.
     public async Task<WhisparrAnswer<IReadOnlySet<string>>> ReduceExclusionsAsync(
         IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
     {
@@ -105,24 +86,13 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// The identifier of the exclusion naming <paramref name="foreignId"/>, or that the list names
-    /// none.
+    /// Reads the exclusion row that names <paramref name="foreignId"/>, whose own identifier
+    /// removes it. No value where the read did not complete. A list naming no exclusion is an
+    /// answer.
     /// </summary>
-    /// <remarks>
-    /// The removing route addresses an exclusion by the exclusion row's own identifier, while the
-    /// reduce above answers scene identifiers.
-    /// <para>
-    /// One request, filtered by the instance to the rows naming the scene, so its cost does not grow
-    /// with the list. The instance matches the identifier exactly, as its own exclusion check does.
-    /// </para>
-    /// <para>
-    /// A read that did not complete carries no value, which claims nothing about the instance. A list
-    /// naming no exclusion is the instance stating an absence.
-    /// </para>
-    /// </remarks>
-    // The instance filters this route on the stash id key, matched exactly against each row's
-    // foreign id in whichever source it reads, and answers a one-row array or an empty one. Its own
-    // exclusion check matches exactly too, so no other spelling would stop an add.
+    // Whisparr filters this route on the stash id key, matched exactly against each row's foreign
+    // id in whichever source it reads. Its own exclusion check matches exactly too, so no other
+    // spelling would stop an add.
     public async Task<WhisparrAnswer<SceneExclusionLookup>> FindSceneExclusionAsync(
         string foreignId, CancellationToken ct)
     {

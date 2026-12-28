@@ -1,26 +1,16 @@
-/** The scene tab of one video over a host that answers its routes, and what a reader finds on it. */
+/** The scene tab of one video over scripted answers. */
 import { render, screen } from "@testing-library/react";
 
 import { onRoute } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { sceneDetail } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
-import { type SceneActionResult, type SceneDetailView } from "../wire";
+import type { SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
 
 export function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
   return sceneDetail({ state: "monitored", ...overrides });
-}
-
-export function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return {
-    refusal: "none",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: null,
-    ...overrides,
-  };
 }
 
 export async function mount(
@@ -36,7 +26,7 @@ export const SCENE_NOT_READ = "Cove could not read this scene from Whisparr";
 
 export const NOT_REACHED = "Cove could not reach Whisparr";
 
-/** One notice's box as a reader hears it: its heading, then its text. */
+/** One notice's box as a screen reader reads it: its heading, then its text. */
 export const notices = () =>
   screen
     .queryAllByRole("region")

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   monitoringRefused,
   monitoringView,
@@ -14,6 +14,7 @@ import {
 } from "../common/lib/testAnswers";
 import { answerSetup, createSetupQueryClient } from "../common/lib/testSetup";
 import {
+  allScenesConfirmation,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -45,19 +46,14 @@ import {
 } from "./testMonitorControl";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-// The host passes its whole entity object, which carries the library's own identity rows. Asserted
-// over everything that left rather than over one forbidden name, so a field nobody thought to
-// forbid fails here too.
+// The payload is Cove's whole entity object. Asserted over everything sent, so any extra field
+// fails.
 test("nothing but the Cove id off the host object reaches the instance", async () => {
   const carried = { id: 42, stashId: "9f3c", tvdbId: 551, name: "Some Studio", foreignId: "abc" };
   render(withQueryClient(<WhisparrStudioActions studio={carried} />, createSetupQueryClient()));
@@ -89,24 +85,30 @@ test("a press opens the menu and posts nothing, because monitoring lives in the 
   expect(posted()).toEqual([]);
 });
 
-test("choosing a scope posts it, with no identifier of any kind, and reads the state back", async () => {
-  const user = userEvent.setup();
-  render(studio(42));
-  await openMenu(user);
+test.each([
+  [SCOPE_FUTURE_SCENES, "futureScenes"],
+  [SCOPE_ALL_SCENES, "allScenes"],
+])(
+  "standing by %s posts that scope, with no identifier of any kind, reads the state back and returns to the control",
+  async (row, scope) => {
+    const user = userEvent.setup();
+    render(studio(42));
+    await openMenu(user);
 
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
-  await confirm(SCOPE_FUTURE_SCENES, user);
+    await user.click(screen.getByRole("menuitem", { name: row }));
+    await confirm(row, user);
 
-  const [sent] = callsTo("POST", "entity/studio/42/monitor");
-  expect(posted()).toEqual(["entity/studio/42/monitor"]);
-  expect(sent.body).toEqual({ scope: "futureScenes" });
+    const [sent] = callsTo("POST", "entity/studio/42/monitor");
+    expect(posted()).toEqual(["entity/studio/42/monitor"]);
+    expect(sent.body).toEqual({ scope });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(control());
 
-  // The mount read, then one more after the action settled: what the entity now is comes from the
-  // instance, never from what the browser asked for.
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
-});
+    // The mount read, then one more after the action: Whisparr says what the entity now is.
+    await waitFor(() => expect(reads()).toBe(2));
+  },
+);
 
 test("Unmonitor keeps the menu open, with its result and the rows for the new state", async () => {
   const user = userEvent.setup();
@@ -120,9 +122,7 @@ test("Unmonitor keeps the menu open, with its result and the rows for the new st
 
   expect(await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: UNMONITOR })).toBeNull();
-  await waitFor(() => {
-    expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
-  });
+  await waitFor(() => expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]));
 });
 
 test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
@@ -183,17 +183,13 @@ test("until the read after a change has answered, the menu states the result and
     });
 
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
+  await waitFor(() => expect(reads()).toBe(2));
 
   expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
   expect(screen.getAllByRole("menuitem").every(isUnavailable)).toBe(true);
 
   answerRead(monitoringView());
-  await waitFor(() => {
-    expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false);
-  });
+  await waitFor(() => expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false));
 });
 
 test("each verb posts its own route rather than the monitor one", async () => {
@@ -202,9 +198,7 @@ test("each verb posts its own route rather than the monitor one", async () => {
   render(studio(1));
   await openMenu(user);
 
-  // A scope change on a monitored entity must not share the monitor route: posting that route here
-  // would re-add an entity the instance already holds. All Scenes asks for the back catalogue, so it
-  // asks before it sends.
+  // The monitor route would add an entity again that Whisparr already has.
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
@@ -234,9 +228,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(notices()).toEqual([NEEDS_CONFIGURE]);
-  });
+  await waitFor(() => expect(notices()).toEqual([NEEDS_CONFIGURE]));
   await user.click(control());
   expect(notices()).toEqual([NEEDS_CONFIGURE]);
   expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
@@ -252,9 +244,7 @@ test("a press refused for no quality profile keeps its reason after the read bac
   await confirm(SCOPE_FUTURE_SCENES, user);
 
   // The read that follows answers no refusal, because the read route composes no add.
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
+  await waitFor(() => expect(reads()).toBe(2));
   await answered();
   expect(notices()).toEqual([INSTANCE_OFFERS_NO_QUALITY_PROFILE]);
 });
@@ -266,12 +256,7 @@ test("a setup reading whose connection check failed is read again until it passe
     });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const unreached = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "unreachable",
-    agreement: null,
-  });
+  const unreached = setupFailing({ kind: "connection", reason: "unreachable" });
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
@@ -284,21 +269,14 @@ test("a setup reading whose connection check failed is read again until it passe
 
   await act(() => vi.advanceTimersByTimeAsync(5_000));
 
-  await waitFor(() => {
-    expect(isUnavailable(newReleasesRow())).toBe(false);
-  });
+  await waitFor(() => expect(isUnavailable(newReleasesRow())).toBe(false));
   expect(callsTo("GET", "setup")).toHaveLength(1);
 });
 
 test("a setup reading whose key was turned down is not read again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const rejected = setupFailing({
-    kind: "connection",
-    subject: null,
-    reason: "keyRejected",
-    agreement: null,
-  });
+  const rejected = setupFailing({ kind: "connection", reason: "keyRejected" });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(rejected)),
   );
@@ -357,34 +335,12 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(
-    within(dialog).getByText(
-      "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
-    ),
-  ).toBeTruthy();
+  expect(within(dialog).getByText(allScenesConfirmation(1, "studio"))).toBeTruthy();
   expect(posted()).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);
-  expect(document.activeElement).toBe(control());
-});
-
-test("standing by All Scenes posts the scope the row carries and returns to the control", async () => {
-  const user = userEvent.setup();
-  render(studio(42));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
-  );
-
-  expect(callsTo("POST", "entity/studio/42/monitor").map((call) => call.body)).toEqual([
-    { scope: "allScenes" },
-  ]);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByRole("menu")).toBeNull();
   expect(document.activeElement).toBe(control());
 });

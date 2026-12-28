@@ -7,13 +7,13 @@
   "exports": {
     ".": "./lib/fixtures.mjs",
     "./harness": "./lib/harness.mjs",
+    "./cove-api": "./lib/cove-api.mjs",
     "./seed-media": "./lib/seed-media.mjs",
     "./poll": "./lib/poll.mjs",
+    "./stub-container": "./lib/stub-container.mjs",
     "./visit": "./lib/visit.mjs",
     "./config": "./playwright.config.mjs",
-    "./resolve-extension": "./lib/resolve-extension.mjs",
-    "./whisparr": "./lib/whisparr-fixture.mjs",
-    "./pages/videos-page": "./lib/pages/videos-page.mjs"
+    "./resolve-extension": "./lib/resolve-extension.mjs"
   },
   "scripts": {
     "pretest": "node ../../scripts/publish-extensions.mjs",

@@ -1,4 +1,3 @@
-/** One value of the connection, with the form that changes it opened in place. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
@@ -12,9 +11,9 @@ export function ConnectionRow({
   children,
 }: Readonly<{
   name: string;
-  /** What is stored, which an edit in the form does not change. */
+  /** What is stored, not what is typed. */
   value: string;
-  /** The form holds an edit nothing else on the page names, so the row stays open over it. */
+  /** The form holds an edit that nothing else on the page names, so the row stays open over it. */
   edited?: boolean;
   onDiscard?: () => void;
   children: ReactNode;

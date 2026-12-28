@@ -6,22 +6,20 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Composes one page of the Missing tab: its cards with their covers and links.</summary>
 internal sealed class MissingPagePlanner(
     MissingSetReader sets,
     ProviderCatalogueSource catalogues,
     LibrarySceneIdentityPort library,
     InstanceCatalogueCache cache)
 {
-    // The source holds every caller to a number of requests a minute and each cover is one request,
-    // so a page past this many bare cards leaves the rest of them without a cover.
-    private const int MaxCoverReads = 40;
+    // Each cover is one request, and ThePornDB takes few in a short time. More than this many would
+    // keep the user waiting for the page. The bare cards past it show no cover.
+    private const int MaxCoverReads = 16;
 
     internal async Task<MissingPageView> PlanAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
-        // Chosen once for the whole plan. A page composed against two catalogues would carry one
-        // source's scenes under the other's orderings.
+        // Chosen once, so a page cannot mix two sources.
         var catalogue = catalogues(context.Source);
 
         if (request.Fresh)
@@ -54,10 +52,8 @@ internal sealed class MissingPagePlanner(
 
         var menus = InstanceCatalogueLogic.FacetsOf(remaining);
 
-        // Asked for the page's own scenes after the slice, so the read is bounded by one page whatever
-        // the catalogue holds. The catalogue itself may be held from an earlier page, and the queue
-        // is read fresh on every page.
-        // An answer that names no stage states no download, and the page stands without it.
+        // Asked for the page's own scenes after the slice, so the read is bounded by one page. An
+        // answer that names no stage states no download, and the page stands without it.
         var downloads = (await context.Instance
                 .ReadDownloadsAsync([.. page.Scenes.Select(scene => scene.InstanceSceneId).OfType<int>()], ct)
                 .ConfigureAwait(false))
@@ -103,8 +99,8 @@ internal sealed class MissingPagePlanner(
                 videos.Count, videos.Total, EndpointMatchGuard.RegistrableDomain(identityEndpoint));
     }
 
-    // A card the instance named no cover for takes the source's own picture. The shared pacer holds
-    // the minute's total. A source holding no cover role leaves the list as composed.
+    // A card Whisparr named no cover for takes the source's own picture. A source that holds no
+    // cover pictures leaves the list as composed.
     private static async Task FillCoversAsync(
         List<MissingCard> cards, IProviderCatalogue catalogue, CancellationToken ct)
     {
@@ -135,8 +131,6 @@ internal sealed class MissingPagePlanner(
         }
     }
 
-    // Every card came off an entry the instance holds, so its state is the row's own monitored flag
-    // and never a status asked for afterwards.
     private static MissingCard CardFor(WhisparrCatalogueScene scene, IProviderCatalogue catalogue)
         => new(
             scene.ProviderSceneId,
@@ -148,7 +142,7 @@ internal sealed class MissingPagePlanner(
             scene.Description,
             [.. scene.Performers.Select(
                 performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
-            scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
+            scene.Monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

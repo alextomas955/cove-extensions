@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { errorAnswer, neverAnswers, onRoute, resetHost } from "./testHost";
-import { permissionDenial, SETUP_READY } from "./testAnswers";
-import { createTestQueryClient, withQueryClient } from "./testQueryClient";
-import { whisparrSyncGetSetupCheckQueryKey, type SetupCheckView } from "../../wire";
-
-vi.mock("@cove/runtime/api", () => import("./testHost"));
-
-const { useSetup } = await import("./useSetup");
+import { errorAnswer, neverAnswers, onRoute } from "./testHost";
+import { permissionDenial, SETUP_READY, setupIncomplete } from "./testAnswers";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
+import { createSetupQueryClient } from "./testSetup";
+import {
+  whisparrSyncAddScene,
+  whisparrSyncGetAccessQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
+  type SetupCheckView,
+} from "../../wire";
+import { useRereadSetupOnRefusal, useSetup } from "./useSetup";
 
 const queryKey = whisparrSyncGetSetupCheckQueryKey();
-
-beforeEach(resetHost);
-afterEach(cleanup);
 
 function mount() {
   const client = createTestQueryClient();
@@ -32,9 +32,7 @@ test.each([
   async (kind, failure) => {
     onRoute("GET", "setup", failure);
     const { client, setup } = mount();
-    await waitFor(() => {
-      expect(setup.current.state.kind).toBe(kind);
-    });
+    await waitFor(() => expect(setup.current.state.kind).toBe(kind));
     const failed = setup.current.state;
     const answer = Promise.withResolvers<SetupCheckView>();
     onRoute("GET", "setup", () => answer.promise);
@@ -42,15 +40,11 @@ test.each([
     act(() => {
       void client.invalidateQueries({ queryKey });
     });
-    await waitFor(() => {
-      expect(setup.current.query.isFetching).toBe(true);
-    });
+    await waitFor(() => expect(setup.current.query.isFetching).toBe(true));
     expect(setup.current.state).toEqual(failed);
 
     answer.resolve(SETUP_READY);
-    await waitFor(() => {
-      expect(setup.current.state.kind).toBe("ready");
-    });
+    await waitFor(() => expect(setup.current.state.kind).toBe("ready"));
   },
 );
 
@@ -58,16 +52,35 @@ test.each([
 test("a setup dropped after a failed read is being checked again", async () => {
   onRoute("GET", "setup", errorAnswer(500));
   const { client, setup } = mount();
-  await waitFor(() => {
-    expect(setup.current.state.kind).toBe("unread");
-  });
+  await waitFor(() => expect(setup.current.state.kind).toBe("unread"));
   onRoute("GET", "setup", neverAnswers);
 
   act(() => {
     void client.resetQueries({ queryKey });
   });
 
-  await waitFor(() => {
-    expect(setup.current.state.kind).toBe("checking");
+  await waitFor(() => expect(setup.current.state.kind).toBe("checking"));
+});
+
+test.each([
+  ["the setup", errorAnswer(409, setupIncomplete("File renaming")), { setup: true, access: false }],
+  [
+    "a permission",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    { setup: false, access: true },
+  ],
+])("a press refused for %s has that alone read again", async (_by, refusal, readAgain) => {
+  onRoute("POST", "scene/1/add", refusal);
+  const client = createSetupQueryClient();
+  const { result: reread } = renderHook(() => useRereadSetupOnRefusal(), {
+    wrapper: ({ children }) => withQueryClient(children, client),
   });
+
+  await whisparrSyncAddScene({ path: { coveId: 1 }, throwOnError: true }).catch(reread.current);
+
+  const isStale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated;
+  expect({
+    setup: isStale(whisparrSyncGetSetupCheckQueryKey()),
+    access: isStale(whisparrSyncGetAccessQueryKey()),
+  }).toEqual(readAgain);
 });

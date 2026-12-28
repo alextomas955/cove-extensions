@@ -1,11 +1,11 @@
+using WhisparrSync.Contracts;
+
 namespace WhisparrSync.Identity;
 
-// Which endpoint spelling an identity row is written under. The host dedupes those rows by exact
-// string while resolving an endpoint to a source on the registrable domain, so a stamp under a
-// second spelling of one source gains a row on the next merge and no constraint prevents it. The
-// configured spelling therefore wins where the host has one; otherwise the standard address below.
-// A row already written stays where it is: changing the answer later is a data fix, not a code
-// change.
+// The endpoint an identity row is written under. Cove dedupes those rows by exact string but
+// matches a source by its domain, so a second spelling of one source gains a second row on the next
+// merge. The spelling configured in Cove therefore wins, and the standard address below is used
+// only where there is none.
 internal static class IdentityEndpoint
 {
     internal const string StashDb = "https://stashdb.org/graphql";
@@ -22,8 +22,6 @@ internal static class IdentityEndpoint
     internal static string StandardFor(MetadataSource source)
         => source == MetadataSource.StashDb ? StashDb : ThePornDb;
 
-    // A row under another source's namespace names nothing on the instance, and a blank identifier
-    // names nothing anywhere.
     internal static bool Offers(string endpoint, string? remoteId, string namespaced)
         => EndpointMatchGuard.SameSource(endpoint, namespaced)
             && !string.IsNullOrWhiteSpace(remoteId);

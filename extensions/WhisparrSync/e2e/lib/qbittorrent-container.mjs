@@ -1,19 +1,12 @@
-// A real torrent engine, so a grab flows all the way: indexer, grab, download, import, Cove.
-//
-// WebUI auth is bypassed in a config written before the first start. The first run of an unconfigured
-// qBittorrent mints a random password into its log, and it rewrites the file on exit.
+// WebUI sign-in is bypassed in a config written before the first start, because an unconfigured
+// qBittorrent makes a random password and rewrites the file on exit.
 import { GenericContainer, Wait } from "testcontainers";
 
-/**
- * The CI workflow imports this to pull the image before the suite runs.
- *
- * @public
- */
-export const QBITTORRENT_IMAGE = process.env.QBIT_IMAGE ?? "ghcr.io/linuxserver/qbittorrent:5.3.1";
+export const QBITTORRENT_IMAGE = "ghcr.io/linuxserver/qbittorrent:5.3.1";
 const PORT = 8080;
 const HOST = "qbittorrent";
 
-/** The category a grab is assigned, which is what routes the completed file into the shared path. */
+/** The category Whisparr gives a grab. */
 const CATEGORY = "whisparr";
 
 // CSRF and host-header validation are off because Whisparr reaches the WebUI by a container alias and
@@ -38,11 +31,9 @@ function configFileContent(downloadDir) {
 }
 
 /**
- * Starts qBittorrent on `networkName`, mounting `dataVolume` at `dataMount` and downloading into
- * `downloadDir`.
- *
- * Mount the volume Whisparr imports into, at the path Whisparr uses: Whisparr looks for the completed
- * file at the path qBittorrent reports and imports it by hardlink, which cannot cross a device.
+ * Mount the volume Whisparr imports into, at the path Whisparr uses. Whisparr looks for the
+ * finished file at the path qBittorrent reports and imports it by hardlink, which cannot cross a
+ * device.
  *
  * @param {{ networkName: string, dataVolume: string, dataMount: string, downloadDir: string }} options
  */
@@ -70,8 +61,7 @@ export async function startQBittorrent({ networkName, dataVolume, dataMount, dow
 
   const urlFromHost = `http://${container.getHost()}:${container.getMappedPort(PORT)}`;
 
-  // The category has to exist before a grab is assigned to it, or the completed file lands in the
-  // default path and Whisparr looks for it where the grab said it would be.
+  // A grab names this category, so it is created first.
   const created = await fetch(`${urlFromHost}/api/v2/torrents/createCategory`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -84,7 +74,6 @@ export async function startQBittorrent({ networkName, dataVolume, dataMount, dow
   }
 
   return {
-    /** Where another container on the network reaches the WebUI. */
     host: HOST,
     port: PORT,
     category: CATEGORY,

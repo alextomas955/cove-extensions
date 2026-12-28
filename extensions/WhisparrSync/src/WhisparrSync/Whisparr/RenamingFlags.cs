@@ -2,10 +2,10 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>The two rename settings of the instance's naming resource this product handles.</summary>
-/// <remarks>
-/// The jav member is neither read nor written: this product handles no jav item.
-/// </remarks>
+/// <summary>
+/// The two rename settings of Whisparr's naming resource this extension handles. The jav one is
+/// neither read nor written.
+/// </summary>
 internal readonly record struct RenamingFlags(bool Movies, bool Scenes)
 {
     private const string MoviesMember = "renameMovies";
@@ -14,7 +14,7 @@ internal readonly record struct RenamingFlags(bool Movies, bool Scenes)
 
     internal bool Any => Movies || Scenes;
 
-    // Null unless both members answer: a body answering neither is not an instance that renames
+    // Null unless both members answer: a body answering neither is not a Whisparr that renames
     // nothing.
     internal static RenamingFlags? In(string naming)
         => WhisparrPayloadReader.ObjectIn(naming) is { } settings ? In(settings) : null;

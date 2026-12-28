@@ -1,7 +1,7 @@
 namespace WhisparrSync.Whisparr;
 
-// Raises AnswerTooLargeException once more than maxBytes have been read. Not an IOException, so
-// the read is not re-issued: the same entity answers the same list again.
+// Raises AnswerTooLargeException once more than maxBytes have been read. That is not an
+// IOException, so the read is not sent again: it would get the same answer.
 internal sealed class BoundedReadStream(Stream inner, long maxBytes, int statusCode) : Stream
 {
     private long _read;

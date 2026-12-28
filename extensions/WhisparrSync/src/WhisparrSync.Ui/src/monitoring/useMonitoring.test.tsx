@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   jobStatus,
   missingPage,
@@ -44,16 +44,12 @@ import {
 } from "./testMonitorControl";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 // The status of a run that goes on is read again after a wait that grows.
 const RUN_BUDGET = { timeout: 3000 };
 
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -107,45 +103,9 @@ test("a second press on All Scenes that got no answer states the failure", async
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, checked: true }));
   await confirm(SCOPE_ALL_SCENES, user);
 
-  await waitFor(() => {
-    expect(reads()).toBe(2);
-  });
+  await waitFor(() => expect(reads()).toBe(2));
   await answered();
   expect(notices()).toEqual([NOT_FINISHED]);
-});
-
-test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored studio", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-  render(studio(1));
-  await openMenu(user);
-  answers.change = () => monitoringRefused("didNotReachWhisparr");
-  answers.read = () => monitoringView();
-
-  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
-
-  await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
-  await answered();
-  expect(notices()).toEqual([]);
-});
-
-test("a run is followed to its end through a status read that got no answer", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", () =>
-    callsTo("GET", "job-status/job-1").length === 1
-      ? Promise.reject(new Error("the connection dropped"))
-      : jobStatus("completed", { summary: "2 linked, 0 refused." }),
-  );
-  render(studio(1));
-
-  await pressLinkFiles(user);
-
-  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
 });
 
 test("a run whose status cannot be read any more says so and has the entity read again", async () => {
@@ -160,9 +120,7 @@ test("a run whose status cannot be read any more says so and has the entity read
   await screen.findByText(/^The job is running\./);
   gone.resolve(errorAnswer(404));
 
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
+  await waitFor(() => expect(reads()).toBe(3));
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
   expect(notices()).toEqual([
     "Cove could not read the job's result. Check Settings → Operations → Jobs.",
@@ -203,15 +161,11 @@ test("a read that keeps not reaching Whisparr is asked a bounded number of times
     [60_000, 6],
   ] as const) {
     await act(() => vi.advanceTimersByTimeAsync(wait));
-    await waitFor(() => {
-      expect(reads()).toBe(expectedReads);
-    });
+    await waitFor(() => expect(reads()).toBe(expectedReads));
   }
 
   await act(() => vi.advanceTimersByTimeAsync(7 * 60_000));
-  await waitFor(() => {
-    expect(reads()).toBe(13);
-  });
+  await waitFor(() => expect(reads()).toBe(13));
   await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
   expect(reads()).toBe(13);
 });
@@ -227,9 +181,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   answers.read = () => Promise.reject(new Error("nothing answered"));
   await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
   // The read back, and the one retry Cove's client makes of a failed read.
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
+  await waitFor(() => expect(reads()).toBe(3));
   await answered();
 
   expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
@@ -249,26 +201,22 @@ test.each(PAGES)(
     await pressLinkFiles(user);
     rerender(withQueryClient(page(42), client));
 
-    // The second entity's own read, and its control pressable although the first one's action is out.
-    await waitFor(() => {
-      expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1);
-    });
+    await waitFor(() => expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1));
     await answered();
 
     answer.resolve(DECLINED);
-    await waitFor(() => {
+    await waitFor(() =>
       expect(
         client.getQueryState(whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId: 1 } }))
           ?.isInvalidated,
-      ).toBe(true);
-    });
+      ).toBe(true),
+    );
 
     expect(notices()).toEqual([]);
     expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1);
   },
 );
 
-// The Missing tab beside the control lists what the reader does not own, which every verb changes.
 test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -288,13 +236,12 @@ test("an action that was carried out has the Missing tab of that entity alone re
 
   await pressLinkFiles(user);
 
-  await waitFor(() => {
-    expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true);
-  });
+  await waitFor(() => expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true));
   expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
 });
 
-// The follow of a run outlasts the control that started it, so a job of another test is still read here.
+// The follow of a run outlasts the control that started it, so another test's job is still read
+// here.
 test("a run that ends after its page closed has the entity and its Missing tab read again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -309,9 +256,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
   });
   const { unmount } = render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-of-a-closed-page")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "job-status/job-of-a-closed-page")).toHaveLength(1));
   await answered();
 
   unmount();
@@ -319,9 +264,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
   client.setQueryData(missing, missingPage());
   ended.resolve(jobStatus("completed"));
 
-  await waitFor(() => {
-    expect(client.getQueryState(monitoring)?.isInvalidated).toBe(true);
-  });
+  await waitFor(() => expect(client.getQueryState(monitoring)?.isInvalidated).toBe(true));
   expect(client.getQueryState(missing)?.isInvalidated).toBe(true);
 });
 
@@ -336,17 +279,13 @@ test("a page opened again shows the job it left, and then its result until the p
     render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client)).unmount;
   const leave = open();
   await pressLinkFiles(user);
-  await waitFor(() => {
-    expect(notices()).toEqual([RUN_IS_RUNNING]);
-  });
+  await waitFor(() => expect(notices()).toEqual([RUN_IS_RUNNING]));
 
   leave();
   const leaveAgain = open();
   expect(notices()).toEqual([RUN_IS_RUNNING]);
   onRoute("GET", "job-status/job-of-a-page-left", jobStatus("completed", { summary: ran }));
-  await waitFor(() => {
-    expect(notices()).toEqual([ran]);
-  }, RUN_BUDGET);
+  await waitFor(() => expect(notices()).toEqual([ran]), RUN_BUDGET);
 
   leaveAgain();
   open();

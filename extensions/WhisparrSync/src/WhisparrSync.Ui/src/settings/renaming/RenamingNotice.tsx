@@ -1,8 +1,6 @@
 /**
  * What Cove turned off in Whisparr so that only Renamer names files, and once Renamer is off, the
  * offer to turn it back on.
- *
- * The line under the box outlives it, because a decision that was carried out takes the box away.
  */
 import { useId } from "react";
 
@@ -22,7 +20,7 @@ import {
   RENAMING_LEAVE_OFF,
   RENAMING_TURN_ON,
   renamingTurnedOff,
-} from "../settingsCopy";
+} from "./renamingCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import { useRenamingAction } from "./useRenamingAction";
 
@@ -31,11 +29,8 @@ export function RenamingNotice({
   connectionReason,
   whisparrBase,
 }: Readonly<{
-  /** Null before any setup reading has answered. */
   renaming: WhisparrRenamingView | null;
-  /** Why Whisparr cannot be asked for a change, or null. */
   connectionReason: string | null;
-  /** Where a browser opens Whisparr, so a Whisparr page a sentence names is a link. */
   whisparrBase: string;
 }>) {
   const titleId = useId();
@@ -45,7 +40,6 @@ export function RenamingNotice({
   const notice = renamingNotice(renaming);
   const said = renamingOutcome(press, notice);
 
-  // The pressed button goes with the box.
   const wrapper = useKeptFocus(notice === null, said !== null);
 
   // Kept while an action is on its way, so the live region is there before its answer.
@@ -63,9 +57,7 @@ export function RenamingNotice({
       reason={acting === null ? blocked : WAITING_FOR_WHISPARR}
       busy={acting === does}
       className="min-h-10 justify-center"
-      onClick={() => {
-        act(does);
-      }}
+      onClick={() => act(does)}
     />
   );
   const offers = notice === "offer";
@@ -100,11 +92,9 @@ export function RenamingNotice({
         </NoticeBox>
       )}
       <OutcomeLine
-        kind={said?.kind ?? "muted"}
-        sentence={said?.sentence ?? null}
+        outcome={said}
         whisparrBase={whisparrBase}
         className={notice === null || said === null ? undefined : "mt-2"}
-        coveLinks
       />
     </div>
   );

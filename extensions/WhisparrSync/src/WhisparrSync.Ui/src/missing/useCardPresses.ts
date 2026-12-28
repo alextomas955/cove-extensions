@@ -1,4 +1,3 @@
-/** The verbs of one scene's card. */
 import { type Dispatch } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -23,8 +22,8 @@ const CARD_VERBS = {
 } satisfies Record<MissingBulkVerb, unknown>;
 
 /**
- * Presses one card's verb. `monitor` marks the scene wanted in Whisparr and downloads nothing by
- * itself. `search` asks Whisparr to look for it, which downloads what it finds.
+ * `monitor` marks the scene wanted in Whisparr and downloads nothing by itself. `search` downloads
+ * what it finds.
  */
 export type PressCard = (verb: MissingBulkVerb, providerSceneId: string) => void;
 
@@ -35,9 +34,8 @@ export function useCardPresses(
 ): PressCard {
   const markPagesStale = useMarkPagesStale(kind, coveId);
   const rereadSetup = useRereadSetupOnRefusal();
-  const cardIs = (providerSceneId: string, press: CardPress["press"]) => {
+  const cardIs = (providerSceneId: string, press: CardPress["press"]) =>
     dispatch({ type: "cardPress", providerSceneId, press });
-  };
 
   // One mutation for every card, so each press is kept by its scene and not by the mutation, which
   // holds the last one alone.
@@ -56,12 +54,10 @@ export function useCardPresses(
         })
       ).data,
     meta: OWN_FEEDBACK,
-    onMutate: ({ verb, providerSceneId }) => {
-      cardIs(providerSceneId, { kind: "inFlight", sent: verb });
-    },
-    onSuccess: (answer, { verb, providerSceneId }) => {
-      cardIs(providerSceneId, { kind: "answered", sent: verb, answer });
-    },
+    onMutate: ({ verb, providerSceneId }) =>
+      cardIs(providerSceneId, { kind: "inFlight", sent: verb }),
+    onSuccess: (answer, { verb, providerSceneId }) =>
+      cardIs(providerSceneId, { kind: "answered", sent: verb, answer }),
     onError: (error, { verb, providerSceneId }) => {
       void rereadSetup(error);
       cardIs(providerSceneId, failedPressOf(verb, error));
@@ -70,7 +66,5 @@ export function useCardPresses(
     onSettled: markPagesStale,
   });
 
-  return (verb, providerSceneId) => {
-    mutate({ verb, providerSceneId });
-  };
+  return (verb, providerSceneId) => mutate({ verb, providerSceneId });
 }

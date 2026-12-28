@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 
-import { resetHost } from "../../common/lib/testHost";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NEEDS_A_VIDEO,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import {
   mount,
   settledLineFor,
@@ -22,12 +21,6 @@ import {
   puts,
 } from "./testFolderList";
 
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-
-afterEach(cleanup);
-
 test("one unresolved folder shows one prompt, naming it, its state and the path that was tried", async () => {
   answerReads(viewOf(lineFor("/media")));
 
@@ -40,7 +33,6 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
   await press(page.user, screen.getByRole("button", { name: "Paths Cove tried (1)" }));
   expect(page.text()).toContain("/media/scene/clip.mp4");
 
-  // A mark beside the state's word, as every other status pill the product draws carries one.
   expect(
     page.promptFor("/media")?.querySelector("svg"),
     "the row's state pill says it with a tint and a word alone",
@@ -121,9 +113,7 @@ test("a set path of a folder that is no longer a library path can only be remove
   expect(page.buttonNamesFor("/old")).toEqual(["Remove this path /old"]);
 
   await press(page.user, page.removeFor("/old"));
-  await waitFor(() => {
-    expect(page.roots()).toEqual([]);
-  });
+  await waitFor(() => expect(page.roots()).toEqual([]));
   expect(puts()[0].body).toEqual({ coveRoot: "/old", instancePath: "" });
 });
 
@@ -195,7 +185,5 @@ test("a save that resolved removes its own prompt and leaves the other standing"
   await typeInto(page, "/media", "/data/media");
   await press(page.user, page.saveFor("/media"));
 
-  await waitFor(() => {
-    expect(page.roots()).toEqual(["/archive"]);
-  });
+  await waitFor(() => expect(page.roots()).toEqual(["/archive"]));
 });

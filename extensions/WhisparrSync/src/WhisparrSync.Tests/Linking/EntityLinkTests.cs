@@ -5,8 +5,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// The link job of one studio or performer, over a library folder on this disk. What it leaves is read
-// off the disk and out of what Whisparr was asked to import.
+// Over a library folder on this disk. What the job leaves is read off the disk and out of what
+// Whisparr was asked to import.
 public sealed class EntityLinkTests
 {
     private const string NotLinked =
@@ -220,7 +220,7 @@ public sealed class EntityLinkTests
 
         var said = await LinkAsync(host, "studio", stopping);
 
-        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.StartsWith("1 folder created, 1 file linked", said, StringComparison.Ordinal);
         Assert.EndsWith(", then cancelled.", said, StringComparison.Ordinal);
         Assert.True(WhisparrSyncHost.IsOneFile(

@@ -1,6 +1,6 @@
-// The performers credited on a studio's scenes, which Whisparr keeps hidden until something lists
-// them. The backend suite answers for the instance itself. This establishes that a real instance
-// takes the editor write the run sends, lists the performers it names, and leaves them unmonitored.
+// Whisparr keeps the performers credited on a studio's scenes hidden until something lists them.
+// The backend suite answers for Whisparr itself. This shows that a real Whisparr takes the editor
+// write the run sends.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -83,7 +83,7 @@ test("a run lists the performers of the scenes you own, then every performer onc
     { visibility: "visible", monitored: false },
   ]);
 
-  // The write Whisparr's own bulk edit sends when a person hides a performer.
+  // The write Whisparr's own bulk edit sends when a user hides a performer.
   const hidden = await whisparrEntity(instance, "performer", ownedOne.foreignId);
   const hiding = await instance.put("/api/v5/performer/editor", {
     performerIds: [hidden.id],

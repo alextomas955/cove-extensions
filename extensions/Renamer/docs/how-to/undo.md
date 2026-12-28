@@ -33,7 +33,8 @@ An undo cannot be undone. To get the new names back, rename the files again.
 ## Good to know
 
 - **One undo covers a whole run.** If **Rename all files** renamed videos and images, one undo puts
-  them all back. You need permission to edit every kind in that run, such as `videos.write`.
+  them all back. You need permission to see and edit every kind in that run, such as `videos.read` and
+  `videos.write`.
 - **Everyone on your Cove shares one undo.** It takes the most recent rename that anyone made. If other
   people use your Cove, read the line beside the button first.
 - **You can undo older renames too.** Undo takes the newest one first, so undo the newer ones before it.

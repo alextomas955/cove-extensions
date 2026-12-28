@@ -38,7 +38,6 @@ public sealed class PathOpsTests
     [Theory]
     [InlineData("film", ".mkv", " ({n})", 2, "film (2).mkv")]
     [InlineData("README", "", " ({n})", 1, "README (1)")]
-    // A format naming the counter more than once, and one naming it not at all.
     [InlineData("film", ".mkv", "-{n}-{n}", 3, "film-3-3.mkv")]
     [InlineData("film", ".mkv", "no-token", 5, "filmno-token.mkv")]
     public void ApplySuffix_PutsEveryTokenBeforeTheExtension_AndAppendsAFormatHoldingNone(

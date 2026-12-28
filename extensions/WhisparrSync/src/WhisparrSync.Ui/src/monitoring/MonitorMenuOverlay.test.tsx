@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { errorAnswer, hostCalls, neverAnswers } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   monitoringRefused,
   monitoringView,
@@ -32,13 +32,9 @@ import {
 import { choicePanel } from "../common/ui/testChoicePanel";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
 
-vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
 beforeEach(answerEntityRoutes);
 
 afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -165,19 +161,13 @@ test("the menu states what Whisparr has beside its heading", async () => {
 
 test("a failed setup check disables every row and states the reason above them", async () => {
   const user = userEvent.setup();
-  const failing = setupFailing({
-    kind: "hardLinks",
-    subject: null,
-    reason: "hardLinksOff",
-    agreement: null,
-  });
+  const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
   answers.read = () => monitoringView({ monitored: true });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
   );
   await openMenu(user);
 
-  // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
   const reason =
     "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   const menu = within(screen.getByRole("menu"));
@@ -208,12 +198,7 @@ test.each([
   "the menu links the settings path in a setup reason only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
     const user = userEvent.setup();
-    const failing = setupFailing({
-      kind: "hardLinks",
-      subject: null,
-      reason: "hardLinksOff",
-      agreement: null,
-    });
+    const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
     answers.read = () => monitoringView({ monitored: true });
     render(
       withQueryClient(
@@ -254,8 +239,7 @@ test("an account that cannot configure extensions reads the scope and is offered
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Close"]);
 });
 
-// The menu is available, so nothing is stated in the control's own name. Beneath the control the
-// sentence would stand on the page with no gesture behind it.
+// Beneath the control the sentence would stand on the page before the user did anything.
 test("a read answering that the instance declined states that in the panel only", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringRefused("instanceRefused");
@@ -278,14 +262,7 @@ test("with nothing connected the control opens only the sentence that links to t
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
-      createSetupQueryClient(
-        setupFailing({
-          kind: "connection",
-          subject: null,
-          reason: "notConfigured",
-          agreement: null,
-        }),
-      ),
+      createSetupQueryClient(setupFailing({ kind: "connection", reason: "notConfigured" })),
     ),
   );
   await answered();
@@ -335,9 +312,9 @@ test("Try again cannot be pressed twice while the read is on its way", async () 
 
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
-  await waitFor(() => {
-    expect(isUnavailable(within(askAgainPanel()).getByRole("button"))).toBe(true);
-  });
+  await waitFor(() =>
+    expect(isUnavailable(within(askAgainPanel()).getByRole("button"))).toBe(true),
+  );
 });
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {

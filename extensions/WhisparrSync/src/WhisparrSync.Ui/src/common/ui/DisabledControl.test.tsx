@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { WAITING_FOR_WHISPARR } from "./copy";
 import { DisabledControl } from "./DisabledControl";
-
-afterEach(cleanup);
 
 const NAME = "Monitor";
 const REASON = WAITING_FOR_WHISPARR;

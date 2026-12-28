@@ -1,8 +1,4 @@
 using Cove.Core.Auth;
-using Cove.Plugins;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Logging.Abstractions;
-using Renamer.Contracts;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -27,9 +23,7 @@ public sealed class RequestPathPrincipalTests
 
         var ext = await LoadedExtensionAsync(library);
 
-        // A real forward rename first, so the undo has a journalled batch to replay and its whole spine
-        // - the journal read, the restore and the row retirement - runs inside the observation window.
-        // The batch itself is detached and elevated; DetachedElevationTests is where that is asserted.
+        // The undo needs a batch to restore. DetachedElevationTests covers the rename itself.
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")));
 
@@ -41,8 +35,6 @@ public sealed class RequestPathPrincipalTests
 
         AssertRanEntirelyAsTheCaller(library);
 
-        // The undo actually put the file back, so the commands above were the restore's and not a
-        // handler that returned early with nothing to do.
         Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
     }
 
@@ -63,12 +55,9 @@ public sealed class RequestPathPrincipalTests
         library.Principals.Set(Caller(Permissions.VideosRead));
         library.CommandsExecuted.Clear();
 
-        var page = await ext.ScanRowsAsync(null, library.Principals, default);
+        await ext.ScanRowsAsync(null, library.Principals, default);
 
         AssertRanEntirelyAsTheCaller(library);
-
-        // A 403 or a 400 would also record no command, so name the outcome: the page was served.
-        Assert.IsType<Ok<ScanRowsPage>>(page.Result);
     }
 
     [Fact]
@@ -80,24 +69,19 @@ public sealed class RequestPathPrincipalTests
         library.Principals.Set(Caller(Permissions.VideosRead));
         library.CommandsExecuted.Clear();
 
-        // The paths-free undo probe the panel polls. It opens its own scope to read the journal's batch
-        // row, and that scope stays unelevated.
-        var summary = await ext.LastBatchAsync(library.Principals, default);
+        await ext.LastBatchAsync(default);
 
         AssertRanEntirelyAsTheCaller(library);
-        Assert.IsType<Ok<LastBatchSummary>>(summary.Result);
     }
 
     private static void AssertRanEntirelyAsTheCaller(LibraryDatabase library)
     {
         var recorded = library.CommandsExecuted.ToList();
 
-        // Non-empty first: a handler that reached no database at all would satisfy every verdict below.
         Assert.NotEmpty(recorded);
         Assert.All(recorded, c => Assert.Equal(PrincipalKind.User, c.Principal));
     }
 
-    // A present, unprivileged-beyond-these-keys user principal - never a null accessor.
     private static CovePrincipal Caller(params string[] permissions) => new()
     {
         UserId = 1,
@@ -107,14 +91,8 @@ public sealed class RequestPathPrincipalTests
         Permissions = new HashSet<string>(permissions),
     };
 
-    private static async Task<Renamer> LoadedExtensionAsync(LibraryDatabase library)
-    {
-        var store = new FakeStore();
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
-            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 });
-        var ext = RenamerFixture.Create();
-        ((IStatefulExtension)ext).SetStore(store);
-        await ext.InitializeAsync(library.BuildProvider());
-        return ext;
-    }
+    private static async Task<RenamerHost> LoadedExtensionAsync(LibraryDatabase library) =>
+        (await ExtensionHarness.CreateOverAsync(
+            library.HostServices(),
+            new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 })).Extension;
 }

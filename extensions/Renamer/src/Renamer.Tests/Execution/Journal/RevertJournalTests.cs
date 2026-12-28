@@ -11,12 +11,8 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task AppendedRows_ReadBackNewestFirst()
     {
-        // Newest-first is a correctness requirement, not presentation: one run can rename A to B and
-        // then B to C, so reversing in reverse-append order frees each slot before the next row
-        // needs it.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        // One run can rename A to B and then B to C. Newest first frees each name before the next row needs it.
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var journal = await SeedBatchAsync(db, "run-1", 3);
 
         var batch = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
@@ -31,9 +27,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task OpeningBatches_LeavesNoneTracked_SoAWholeLibraryRunHoldsNoneOfThem()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         await using var journal = new CoveRevertJournal(db);
 
         await journal.BeginBatchAsync("run-1", "op", RenamerFileKind.Video, Opened);
@@ -46,9 +40,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task RetiringOneRow_LeavesTheOthersPending()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var journal = await SeedBatchAsync(db, "run-1", 3);
 
         await journal.DeleteRowAsync("run-1", seq: 2, unrestorable: false);
@@ -61,9 +53,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task WhenEveryRowIsRetired_TheAggregateStillDescribesTheBatch()
     {
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var journal = await SeedBatchAsync(db, "run-1", 3);
 
         for (long seq = 1; seq <= 3; seq++)
@@ -73,7 +63,6 @@ public sealed class RevertJournalTests
 
         Assert.Null(await JournalPageReader.ReadWholeUndoTargetAsync(journal));
 
-        // The aggregate outlives its rows, so the panel can still say what the run was.
         var summary = await journal.ReadUndoTargetAsync();
         Assert.NotNull(summary);
         Assert.Equal("run-1", summary.Value.OperationId);
@@ -86,10 +75,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task RetiringARowThatIsAlreadyGone_ChangesNothing()
     {
-        // An undo can be retried, and a retry re-walks rows it may already have settled.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var journal = await SeedBatchAsync(db, "run-1", 1);
 
         await journal.DeleteRowAsync("run-1", seq: 1, unrestorable: false);
@@ -104,11 +90,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task TheNewestBatchIsTheOneOffered_EvenWhileAnOlderOneStillHasRows()
     {
-        // The auto-renamer opens its own batch per metadata edit, so several batches with rows left is
-        // the ordinary state, not an edge case.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         await SeedBatchAsync(db, "run-old", 2, Opened);
         var journal = await SeedBatchAsync(db, "run-new", 1, Opened.AddMinutes(5));
@@ -122,11 +104,7 @@ public sealed class RevertJournalTests
     [Fact]
     public async Task ThePurge_OverAnEmptyJournal_CompletesAndChangesNothing()
     {
-        // It runs on every batch open, so the ordinary case is a journal with nothing expired in it -
-        // and on a fresh install, nothing in it at all. That path must be a quiet no-op, not a throw.
-        var (db, conn) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = conn;
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
 
         var journal = new CoveRevertJournal(db);
 

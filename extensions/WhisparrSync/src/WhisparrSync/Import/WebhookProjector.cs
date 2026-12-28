@@ -1,24 +1,21 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Identity;
+using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
-/// <summary>How a delivery was classified before anything acted on it.</summary>
 internal enum WebhookProjectionOutcome
 {
-    /// <summary>The body named an act-list event and a readable path, and produced a candidate.</summary>
     Projected,
 
-    /// <summary>The body named an event this product does not act on.</summary>
     Ignored,
 
-    /// <summary>The body was not a JSON object, or named no event type at all.</summary>
+    /// <summary>The body was not a JSON object, or named no event type.</summary>
     Unreadable,
 
     /// <summary>
-    /// The body named an act-list event and no path this product could read. Named apart from an
-    /// ignore, because reporting it as ignored would hide a shape this product does not understand.
+    /// An event this extension handles, with no path it could read. Not an ignore, which would hide
+    /// a shape this extension does not understand.
     /// </summary>
     NoReadablePath,
 }
@@ -29,15 +26,12 @@ internal sealed record WebhookReading(
     string? EventType,
     ImportCandidate? Candidate);
 
-// Pure. The body is an anonymous caller's, so every member is read defensively and a member that
-// is absent or of another type reads as absent.
-// Whether to act is decided on the event type. Which member identifies the scene is decided on the
-// metadata source the instance reads, and a delivery read with no source carries no identifier.
+// The body is an anonymous caller's, so a member that is absent or of another type reads as absent.
+// A delivery read with no source carries no identifier.
 internal static class WebhookProjector
 {
-    // The event type, spelled as the body carries it. The trigger flag that
-    // subscribes to it is a separate vocabulary and is spelled onDownload.
-    // An upgrade arrives as this same event with isUpgrade set, not as an event type of its own.
+    // As the body spells it. The trigger flag that subscribes to it is spelled onDownload. An
+    // upgrade arrives as this event with isUpgrade set.
     internal const string DownloadEventType = "Download";
 
     internal static WebhookReading Read(MetadataSource? source, JsonObject? body)
@@ -53,7 +47,7 @@ internal static class WebhookProjector
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
 
-        // The instance delivers its feature movies and jav items through this same event.
+        // Whisparr delivers its feature movies and jav items through this same event.
         if (ObjectAt(body, "movie") is { } item && !WhisparrPayloadReader.IsSceneOrUntyped(item))
         {
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
@@ -79,7 +73,7 @@ internal static class WebhookProjector
     }
 
     // The webhook's movie carries no foreign id. It names the scene under the member of the source
-    // the instance reads, and only that member identifies it.
+    // Whisparr reads.
     private static string? RemoteId(JsonObject body, MetadataSource source)
         => WhisparrPayloadReader.RemoteId(
             body["movie"] as JsonObject,

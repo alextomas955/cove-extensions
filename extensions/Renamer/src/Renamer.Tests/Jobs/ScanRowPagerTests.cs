@@ -1,0 +1,280 @@
+using Renamer.Contracts;
+using Renamer.Jobs;
+using Renamer.Options;
+using Renamer.Planner;
+using Renamer.Tests.TestSupport;
+
+namespace Renamer.Tests.Jobs;
+
+public sealed class ScanRowPagerTests
+{
+    private static readonly RouteLookups NoRoutes = new(
+        new Dictionary<int, Destination>(), new Dictionary<int, Destination>(),
+        new Dictionary<string, Destination>(), []);
+
+    private static readonly RenamerOptions Options = new() { FilenameTemplate = "$title" };
+
+    private static void Seed(
+        FakeRenamerDataPort port, RenamerFileKind kind, IReadOnlyList<int> ids, int filesPer = 1)
+    {
+        foreach (var id in ids)
+        {
+            var files = Enumerable.Range(0, filesPer)
+                .Select(f => new RenamerFile(
+                    id * 100 + f, kind, $"raw{id}-{f}.mkv", 1, $"/lib/{kind}".ToLowerInvariant()))
+                .ToList();
+            port.SeedEntity(new RenamerEntity(
+                id, kind, $"Title{id}", null, null, null, true, [], [], files));
+        }
+
+        port.SeedAllIds(kind, [.. ids]);
+    }
+
+    private static ScanRowPager NewPager(FakeRenamerDataPort port)
+        => new(new RenamerPlanner(port), port);
+
+    private static Task<ScanRowsPage> PageAsync(
+        FakeRenamerDataPort port, IReadOnlyList<RenamerFileKind> kinds, ScanCursor? cursor, int take,
+        string? query = null, ScanBucketKind? bucket = null)
+        => NewPager(port).PageAsync(kinds, cursor, take, new ScanRowFilter(query, bucket), Options, NoRoutes, default);
+
+    private static async Task<List<ScanRow>> WalkAsync(
+        FakeRenamerDataPort port, IReadOnlyList<RenamerFileKind> kinds, int take,
+        string? query = null, ScanBucketKind? bucket = null)
+    {
+        var rows = new List<ScanRow>();
+        ScanCursor? cursor = null;
+        do
+        {
+            var page = await PageAsync(port, kinds, cursor, take, query, bucket);
+            rows.AddRange(page.Rows);
+            cursor = page.Next;
+        }
+        while (cursor is not null);
+
+        return rows;
+    }
+
+    [Fact]
+    public async Task PageAsync_FromTheStart_ReturnsTheFirstRowsInWalkOrder_WithACursorPastThem()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [5, 1, 9, 7]);
+
+        var page = await PageAsync(port, [RenamerFileKind.Video], null, take: 3);
+
+        Assert.Equal([1, 5, 7], page.Rows.Select(r => r.EntityId));
+        Assert.Equal(new ScanCursor(RenamerFileKind.Video, 7), page.Next);
+        Assert.Equal(3, page.EntitiesExamined);
+    }
+
+    [Fact]
+    public async Task PageAsync_NeverSplitsAnEntity_EvenWhenItsFilesOvershootTake()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2], filesPer: 4);
+
+        var page = await PageAsync(port, [RenamerFileKind.Video], null, take: 2);
+
+        Assert.Equal(4, page.Rows.Count);
+        Assert.All(page.Rows, r => Assert.Equal(1, r.EntityId));
+        Assert.Equal(1, page.EntitiesExamined);
+    }
+
+    [Fact]
+    public async Task PageAsync_Query_MatchesEitherPathCaseInsensitively_AndTrims()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2, 3]);
+
+        var byOldPath = await WalkAsync(port, [RenamerFileKind.Video], take: 50, query: "  RAW2-0  ");
+        var byNewName = await WalkAsync(port, [RenamerFileKind.Video], take: 50, query: "title3");
+
+        Assert.Equal(2, Assert.Single(byOldPath).EntityId);
+        Assert.Equal(3, Assert.Single(byNewName).EntityId);
+    }
+
+    [Fact]
+    public async Task PageAsync_WhitespaceQuery_FiltersNothing()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2, 3]);
+
+        var rows = await WalkAsync(port, [RenamerFileKind.Video], take: 50, query: "   ");
+
+        Assert.Equal(3, rows.Count);
+    }
+
+    [Fact]
+    public async Task PageAsync_WillChangeBucket_ReturnsOnlyActingRows()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2]);
+        port.SeedMissingSource("/lib/video/raw2-0.mkv");
+
+        var willChange = await WalkAsync(port, [RenamerFileKind.Video], take: 50, bucket: ScanBucketKind.WillChange);
+        var attention = await WalkAsync(port, [RenamerFileKind.Video], take: 50, bucket: ScanBucketKind.Attention);
+        var unfiltered = await WalkAsync(port, [RenamerFileKind.Video], take: 50);
+
+        Assert.Equal(1, Assert.Single(willChange).EntityId);
+        Assert.All(willChange, r => Assert.Equal(ScanBucketKind.WillChange, ScanBucket.Of(r.Status)));
+        Assert.Equal(2, Assert.Single(attention).EntityId);
+        Assert.Equal(2, unfiltered.Count);
+    }
+
+    [Fact]
+    public async Task PageAsync_FilterMatchingNothingWithinTheLimit_ReturnsACursor_NotAnEmptyEnd()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [.. Enumerable.Range(1, ScanRowPager.MaxEntitiesPerRequest + 10)]);
+
+        var page = await PageAsync(port, [RenamerFileKind.Video], null, take: 10, query: "no-such-path");
+
+        Assert.Empty(page.Rows);
+        Assert.NotNull(page.Next);
+        Assert.Equal(ScanRowPager.MaxEntitiesPerRequest, page.EntitiesExamined);
+    }
+
+    [Fact]
+    public async Task PageAsync_OneKindReadable_NeverYieldsAnotherKindsRow_NorCursorsIntoIt()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2]);
+        Seed(port, RenamerFileKind.Image, [3, 4]);
+        Seed(port, RenamerFileKind.Audio, [5, 6]);
+
+        var rows = await WalkAsync(port, [RenamerFileKind.Image], take: 1);
+
+        Assert.All(rows, r => Assert.Equal(RenamerFileKind.Image, r.Kind));
+        Assert.Equal([3, 4], rows.Select(r => r.EntityId));
+    }
+
+    [Fact]
+    public async Task PageAsync_CursorNamingAnUnreadableKind_ResumesAtTheNextReadableKindsStart()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2]);
+        Seed(port, RenamerFileKind.Audio, [5, 6]);
+
+        // Points into Image, which this caller cannot read.
+        var page = await PageAsync(
+            port, [RenamerFileKind.Video, RenamerFileKind.Audio],
+            new ScanCursor(RenamerFileKind.Image, 999), take: 50);
+
+        Assert.Equal([5, 6], page.Rows.Select(r => r.EntityId));
+        Assert.All(page.Rows, r => Assert.Equal(RenamerFileKind.Audio, r.Kind));
+    }
+
+    [Fact]
+    public async Task PageAsync_CursorPastEveryReadableKind_ReturnsAnEmptyFinalPage()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [1, 2]);
+
+        var page = await PageAsync(
+            port, [RenamerFileKind.Video], new ScanCursor(RenamerFileKind.Audio, 0), take: 50);
+
+        Assert.Empty(page.Rows);
+        Assert.Null(page.Next);
+    }
+
+    [Fact]
+    public async Task PageAsync_TakeIsClampedToTheMaximum_AndNonPositiveFallsBackToTheDefault()
+    {
+        var port = new FakeRenamerDataPort();
+        Seed(port, RenamerFileKind.Video, [.. Enumerable.Range(1, ScanRowPager.MaxTake + 50)]);
+
+        var clamped = await PageAsync(port, [RenamerFileKind.Video], null, take: 100_000);
+        var defaulted = await PageAsync(port, [RenamerFileKind.Video], null, take: 0);
+        var negative = await PageAsync(port, [RenamerFileKind.Video], null, take: -5);
+
+        Assert.Equal(ScanRowPager.MaxTake, clamped.Rows.Count);
+        Assert.Equal(ScanRowPager.DefaultTake, defaulted.Rows.Count);
+        Assert.Equal(ScanRowPager.DefaultTake, negative.Rows.Count);
+    }
+
+    // The two roots have one length, so the path lengths below are the same on both platforms.
+    private static string SourceRoot => OperatingSystem.IsWindows() ? @"C:\s" : "/sss";
+    private static string DestRoot => OperatingSystem.IsWindows() ? @"D:\d" : "/ddd";
+
+    // On Unix the destination root must be a mount, or both paths share one volume.
+    private static readonly IReadOnlyCollection<string>? Mounts =
+        OperatingSystem.IsWindows() ? null : ["/", "/ddd"];
+
+    // Large enough that no field is dropped from the name.
+    private const int Budget = 60;
+
+    private const string Folder = "S";
+
+    // root(4) + "/" + Folder(1) + "/"
+    private const int PathPrefixLength = 7;
+
+    private const string Extension = ".mkv";
+
+    private static string TitleForPathLength(int pathLength) =>
+        new('a', pathLength - PathPrefixLength - Extension.Length);
+
+    private const int SourceStudioId = 42;
+    private const int DestStudioId = 43;
+
+    private static RenamerEntity OverflowEntity(int entityId, string title, int studioId) =>
+        new(EntityId: entityId, Kind: RenamerFileKind.Video, Title: title, Code: null,
+            StudioName: "Acme", Date: null, Organized: true, Performers: [], TagRefs: [],
+            Files: [new RenamerFile(
+                entityId, RenamerFileKind.Video, $"raw{entityId}{Extension}", 5,
+                SourceRoot.Replace('\\', '/'))],
+            StudioId: studioId);
+
+    private static readonly RenamerOptions OverflowOptions = new()
+    {
+        FilenameTemplate = "$title",
+        FullPathMax = Budget,
+    };
+
+    private static RouteLookups OverflowLookups() =>
+        new(
+            new Dictionary<int, Destination>
+            {
+                [DestStudioId] = Dest.At(DestRoot, Folder),
+                [SourceStudioId] = Dest.At(SourceRoot, Folder),
+            },
+            new Dictionary<int, Destination>(),
+            new Dictionary<string, Destination>(StringComparer.Ordinal),
+            []);
+
+    [Fact]
+    public async Task PagedRows_CarryTheOverflowFlag_OnlyForTheCrossVolumeRowPastTheBoundary()
+    {
+        // The copy between volumes gets a name InFlightSuffixLength longer, and the planner limits only the final
+        // path.
+        int longestThatFits = Budget - PathOps.InFlightSuffixLength;
+
+        var port = new FakeRenamerDataPort();
+        port.SeedLibraryPaths(SourceRoot, DestRoot);
+        port.SeedEntity(OverflowEntity(1, TitleForPathLength(Budget), DestStudioId));
+        port.SeedEntity(OverflowEntity(2, TitleForPathLength(longestThatFits), DestStudioId));
+        port.SeedEntity(OverflowEntity(3, TitleForPathLength(Budget), SourceStudioId));
+        port.SeedAllIds(RenamerFileKind.Video, 1, 2, 3);
+
+        var pager = new ScanRowPager(new RenamerPlanner(port), port, Mounts);
+        var page = await pager.PageAsync(
+            [RenamerFileKind.Video], cursor: null, take: 10, filter: new ScanRowFilter(Query: null, Bucket: null),
+            OverflowOptions, OverflowLookups(), default);
+
+        var byFileId = page.Rows.ToDictionary(r => r.FileId);
+        Assert.Equal(3, byFileId.Count);
+
+        // Checked first, because a wrong length would put every row on one side of the limit.
+        Assert.Equal(Budget, byFileId[1].NewFullPath.Length);
+        Assert.Equal(longestThatFits, byFileId[2].NewFullPath.Length);
+        Assert.Equal(Budget, byFileId[3].NewFullPath.Length);
+        Assert.False(VolumeClassifier.SameVolume(byFileId[1].OldFullPath, byFileId[1].NewFullPath, Mounts));
+        Assert.True(VolumeClassifier.SameVolume(byFileId[3].OldFullPath, byFileId[3].NewFullPath, Mounts));
+
+        Assert.All(page.Rows, r => Assert.Equal(RenamerStatus.Move, r.Status));
+
+        Assert.True(byFileId[1].InFlightPathOverflow);
+        Assert.False(byFileId[2].InFlightPathOverflow);
+        Assert.False(byFileId[3].InFlightPathOverflow);
+    }
+}

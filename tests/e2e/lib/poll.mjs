@@ -1,21 +1,15 @@
-// The one retry loop in this harness. Some Cove and extension write paths (job completion, undo's
-// DB write) are not read-your-writes on the very next request, and a restarted container answers
-// before its host-side port binding is back.
+// The one retry loop in this harness. Some writes, such as the end of a job, are not visible to the
+// next request.
 
 /**
- * Runs `attempt` until it settles or the deadline passes.
+ * Runs `attempt` until it returns `{ value }` or the deadline passes. Anything falsy is retried.
  *
- * `attempt` receives a per-attempt `AbortSignal` and a `note` callback, and returns `{ value }` to
- * settle or anything falsy to be retried. The signal matters because the deadline is consulted only
- * between attempts and Node's fetch applies no timeout of its own, so a call that never settles would
- * keep the loop from re-testing it - which Docker's userland port proxy makes reachable, by accepting
- * the TCP connection while the app behind it is still starting.
+ * The deadline is checked only between attempts, so `attemptTimeoutMs` bounds one attempt through
+ * its signal. Docker's port proxy accepts a connection while the app behind it still starts, and
+ * such a call can stay open.
  *
- * Returns `{ settled, value, note }` rather than throwing, so each caller raises an error naming its
- * own operation. `note` carries whatever the last attempt recorded about itself.
- *
- * A non-finite `timeoutMs` throws rather than being coerced: it would exit the loop before the first
- * attempt, so the gate would report a timeout it never ran.
+ * A timeout is returned and not thrown, so that each caller names its own operation. `note` holds
+ * what the last attempt recorded about itself.
  *
  * @param {(signal: AbortSignal|undefined, note: (text: string) => void) => Promise<{value: unknown}|null|undefined>} attempt
  * @param {{timeoutMs: number, intervalMs: number, attemptTimeoutMs?: number, label: string}} options

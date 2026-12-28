@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
@@ -10,12 +11,11 @@ namespace WhisparrSync.Renaming;
 
 /// <summary>
 /// Keeps Whisparr from renaming files while the Renamer extension is active, and turns its file
-/// naming back on when a person asks.
+/// naming back on when the user asks.
 /// </summary>
 /// <remarks>
 /// Which settings were turned off is recorded before Whisparr is asked, so a request that is cut
-/// short cannot leave a change in Whisparr that nothing states. Nothing here turns a setting back
-/// on by itself.
+/// short cannot leave a change in Whisparr that nothing states.
 /// </remarks>
 internal sealed class WhisparrRenaming(
     WhisparrTargets targets,
@@ -28,15 +28,15 @@ internal sealed class WhisparrRenaming(
 {
     /// <summary>
     /// Turns off every Whisparr setting that renames files where Renamer is active, or forgets a
-    /// record the person has made moot by turning the naming on again.
+    /// record that no longer applies because the user turned the naming on again.
     /// </summary>
     /// <remarks>
-    /// Called from the background worker and from requests that already need the right to configure
-    /// this extension, never from a read. Each change that Whisparr refuses or does not answer is
-    /// contained with one log line. The setup check then warns about the naming, and fails on the
-    /// folder setting.
+    /// Never call it from a read. A change that Whisparr refuses or does not answer is contained
+    /// with one log line, and the setup check then warns about the naming and fails on the folder
+    /// setting.
     /// </remarks>
-    /// <returns>True where Whisparr took a change, so a setup reading taken before it is out of date.</returns>
+    /// <returns>True where Whisparr took a change, so a setup reading taken before it is out of
+    /// date.</returns>
     public async Task<bool> SettleAsync(CancellationToken ct)
     {
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
@@ -78,7 +78,7 @@ internal sealed class WhisparrRenaming(
                 ct).ConfigureAwait(false);
         }
 
-        // An instance that is down is asked for one setting and not for both.
+        // A Whisparr that is down is asked for one setting and not for both.
         return active && naming.Outcome is not WhisparrOutcome.NoAnswer
             ? await TurnFolderRenameOffAsync(instance, ct).ConfigureAwait(false) || changed
             : changed;
@@ -110,11 +110,10 @@ internal sealed class WhisparrRenaming(
         }
     }
 
-    /// <summary>Records that the person has seen which settings were turned off.</summary>
-    /// <remarks>
-    /// The record stays whatever Renamer's state is. The page can show a state from before Renamer
-    /// was turned off, and the record is what the offer to turn the settings back on is made from.
-    /// </remarks>
+    /// <summary>
+    /// Records that the user has seen which settings were turned off. The record itself stays,
+    /// because the offer to turn the settings back on is made from it.
+    /// </summary>
     public async Task<RenamingActionResult> AcknowledgeAsync(CancellationToken ct)
         => await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
             ? Answering(
@@ -125,8 +124,10 @@ internal sealed class WhisparrRenaming(
                     ct).ConfigureAwait(false))
             : Answering(RenamingActionOutcome.NotAnswered, null);
 
-    /// <summary>Drops the record, so the settings stay off and are not offered again.</summary>
-    /// <remarks>Refused while Renamer is active, when nothing else would say why they are off.</remarks>
+    /// <summary>
+    /// Drops the record, so the settings stay off and are not offered again. Refused while Renamer
+    /// is active, when nothing else would say why they are off.
+    /// </summary>
     public async Task<RenamingActionResult> LeaveOffAsync(CancellationToken ct)
     {
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
@@ -147,8 +148,10 @@ internal sealed class WhisparrRenaming(
                 await RecordAsync(instance, _ => null, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Turns on exactly the naming settings that were turned off, and drops the record.</summary>
-    /// <remarks>Refused while Renamer is active, because the next pass would turn them off again.</remarks>
+    /// <summary>
+    /// Turns on exactly the naming settings that were turned off, and drops the record. Refused
+    /// while Renamer is active, because the next pass would turn them off again.
+    /// </summary>
     public async Task<RenamingActionResult> TurnBackOnAsync(CancellationToken ct)
     {
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
@@ -167,8 +170,8 @@ internal sealed class WhisparrRenaming(
             return Answering(RenamingActionOutcome.NothingTurnedOff, recorded);
         }
 
-        // Renamer can become active while Whisparr answers. The settings are then turned off again, and
-        // the record is what says so.
+        // Renamer can become active while Whisparr answers. The settings are then turned off again,
+        // and the record is what says so.
         return await SettingChange.Renaming(recorded.Flags, enabled: true)
                 .ApplyAsync(changes, instance, setup, log, ct).ConfigureAwait(false) switch
         {
@@ -191,8 +194,7 @@ internal sealed class WhisparrRenaming(
         var before = await RecordedAsync(instance, ct).ConfigureAwait(false);
         var record = naming(before ?? new RenamingTurnedOff()) with { Acknowledged = false };
 
-        // Nothing is sent where the record did not land: a save moved the address, or the stored
-        // options could not be read, and the change would then be one nothing states.
+        // Nothing is sent where the record was not stored, because nothing would state the change.
         if (await RecordAsync(instance, _ => record, ct).ConfigureAwait(false) != record)
         {
             return false;
@@ -221,8 +223,8 @@ internal sealed class WhisparrRenaming(
     private Task<RenamingTurnedOff?> RecordedAsync(WhisparrInstance instance, CancellationToken ct)
         => RecordAsync(instance, current => current, ct);
 
-    // Answers the record that stands for the bound instance after the fold, and null where a save
-    // has moved the address: the record then belongs to an instance nothing here can reach.
+    // Null where a save has moved the address: the record then belongs to a Whisparr nothing here
+    // can reach.
     private async Task<RenamingTurnedOff?> RecordAsync(
         WhisparrInstance instance,
         Func<RenamingTurnedOff?, RenamingTurnedOff?> fold,

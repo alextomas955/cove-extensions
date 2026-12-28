@@ -1,0 +1,218 @@
+using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
+using WhisparrSync.Callback;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Import;
+using WhisparrSync.Jobs;
+using WhisparrSync.Library;
+using WhisparrSync.Linking;
+using WhisparrSync.LinkTree;
+using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
+using WhisparrSync.Paths;
+using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
+using WhisparrSync.Scene;
+using WhisparrSync.Setup;
+using WhisparrSync.Syncing;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync;
+
+public sealed partial class WhisparrSync
+{
+    public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        base.ConfigureServices(services, context);
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(_ => Identity);
+
+        // Cove hands an extension its store through SetStore and registers it in no container.
+        services.AddScoped(services => new OptionsStore(
+            Store, services.GetRequiredService<ILogger<OptionsStore>>()));
+
+        // Adding
+        services.AddScoped<AddDefaultsResolver>();
+        services.AddScoped<EntityRoot>();
+
+        // Addressing
+        services.AddScoped<SampleFilePort>();
+        services.AddScoped<ReportedRootPort>();
+        services.AddScoped<FolderAddressPort>();
+        services.AddScoped<LibraryPathReader>();
+        services.AddScoped<OutboundRefusals>();
+        // Held per scope, the reading would be taken again on every request.
+        services.AddSingleton<FolderAgreementCache>();
+        services.AddSingleton<ReportedRootCache>();
+
+        // Callback
+        services.AddScoped<CallbackSecretPort>();
+        services.AddScoped<ImportWebhook>();
+        services.AddScoped<CallbackRegistrar>();
+        services.AddScoped<CallbackViewReader>();
+        services.AddScoped<CallbackRepair>();
+        services.AddSingleton<SerialGate<ImportWebhook>>();
+        services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
+
+        // Connection
+        services.AddScoped<CredentialPort>();
+        services.AddScoped<OptionsWriter>();
+        services.AddSingleton<SerialGate<OptionsWriter>>();
+        services.AddScoped<ConnectionTester>();
+        services.AddScoped<ConnectionTestRunner>();
+        services.AddScoped<WhisparrTargets>();
+        services.AddScoped<HeldEntityReader>();
+        // Held per scope, a locked metadata source would be asked for again on every request.
+        services.AddSingleton<MetadataSourcePort>();
+
+        // Identity
+        services.AddScoped<EntityIdentityPort>();
+        services.AddScoped<EntityNamePort>();
+
+        // Import
+        services.AddScoped<CoveLibraryPort>();
+        services.AddScoped<VideoDetailsPort>();
+        services.AddScoped<ArrivedFiles>();
+        services.AddScoped<DeliveredIdentities>();
+        services.AddScoped<ImportCore>();
+        services.AddScoped<BackstopWalk>();
+        services.AddScoped<BackstopPass>();
+        // Each holds state over more than one delivery. The pending batch makes a burst of
+        // deliveries one scan.
+        services.AddSingleton<FollowUpScanCoalescer>();
+        services.AddSingleton<ImportFollowUp>();
+        services.AddSingleton<BackstopRefusalTrail>();
+        services.AddSingleton<SerialGate<ImportCore>>();
+
+        // Jobs
+        services.AddSingleton<JobQueue>();
+        services.AddScoped<EntityJobs>();
+        services.AddScoped<SetupRecheck>();
+        services.AddScoped<SelectionRun>();
+
+        // Library
+        services.AddScoped<LibraryStatusPort>();
+        services.AddScoped<LibrarySceneIdentityPort>();
+        services.AddScoped<EntityFiles>();
+        services.AddScoped<OwnedScenePort>();
+
+        // Linking
+        services.AddSingleton<LinkingSizes>();
+        services.AddScoped<ListedPerformerPort>();
+        services.AddScoped<PerformerLister>();
+        services.AddScoped<LinkAiming>();
+        services.AddScoped<SceneTreeLinking>();
+        services.AddScoped<SceneHandOver>();
+        services.AddScoped<SceneLinking>();
+        services.AddScoped<EntityLinking>();
+        services.AddScoped<AddedFilesReader>();
+        services.AddScoped<AddedFilesPosition>();
+        services.AddScoped<AddedFilesHandOver>();
+        services.AddScoped<AddedFilesLinking>();
+        services.AddScoped<LinkEntityFilesJob>();
+        services.AddScoped<LinkSceneFileJob>();
+        services.AddScoped<LinkAddedFilesJob>();
+        services.AddScoped<LinkDownloadsJob>();
+        services.AddSingleton<AddedFilesLinkQueue>();
+        // Each is written in one scope and read in another.
+        services.AddSingleton<ArrivedScenes>();
+        services.AddSingleton<DownloadsToLink>();
+        services.AddSingleton<AddedFilesLinkState>();
+
+        // LinkTree
+        services.AddScoped<FileRefusalLog>();
+        services.AddScoped<TreeReconcileStep>();
+        services.AddScoped<TreeSweepStep>();
+
+        // Missing One slot for the last entity's catalogue, shared by every request, so the count
+        // beside a tab and the page under it are one read of Whisparr.
+        services.AddSingleton<InstanceCatalogueCache>();
+        services.AddScoped<MissingIdentityResolver>();
+        services.AddScoped<MissingSetReader>();
+        services.AddScoped<MissingPagePlanner>();
+        services.AddScoped<MissingEndpoints>();
+        services.AddScoped<MissingBulkEndpoints>();
+        services.AddScoped<MissingCardEndpoints>();
+        services.AddScoped<HeldSceneRows>();
+        services.AddScoped<SceneMarker>();
+        services.AddScoped<MissingBulkJob>();
+        services.AddScoped<MissingSearchJob>();
+
+        // Monitoring
+        services.AddScoped<EntityMonitoring>();
+        services.AddScoped<MonitoringEndpoints>();
+        services.AddScoped<MissingTrackEndpoints>();
+        services.AddScoped<BulkVerbs>();
+        services.AddScoped<BulkLinking>();
+        services.AddScoped<MonitoringBulkJob>();
+        services.AddScoped<AddMyScenesAimReader>();
+        services.AddScoped<AddMyScenesJob>();
+
+        // Paths
+        services.AddScoped<LibraryRoots>();
+
+        AddProviders(services);
+
+        // Renaming
+        services.AddSingleton<RenamerPresence>();
+        services.AddScoped<WhisparrRenaming>();
+
+        // Scene
+        services.AddScoped<SceneReader>();
+        services.AddScoped<SceneActions>();
+        services.AddScoped<SceneBatchJob>();
+
+        // Setup
+        services.AddScoped<SetupCheck>();
+        services.AddScoped<LibraryPathCheck>();
+        services.AddSingleton<SetupReadingHold>();
+        services.AddSingleton<SerialGate<SettingChange>>();
+
+        // Syncing
+        services.AddScoped<SyncCount>();
+        services.AddScoped<CountWhatWouldSyncJob>();
+        services.AddScoped<SyncLibraryAiming>();
+        services.AddScoped<SyncLibraryWalk>();
+        services.AddScoped<SyncLibraryJob>();
+        // Filled by a job in one scope and read by a later request in another.
+        services.AddSingleton<SyncPreviewCache>();
+
+        // Whisparr
+        WhisparrTransport.Register(services);
+    }
+
+    private static void AddProviders(IServiceCollection services)
+    {
+        // Scoped, so a source that the user changes in Cove is picked up on the next request.
+        services.AddScoped<ProviderEndpointPort>();
+
+        // Singleton: pacing has to hold across concurrent requests.
+        services.AddSingleton<ProviderPacer>();
+
+        services
+            .AddHttpClient<StashDbCatalogue>(client => client.Timeout = WhisparrTransport.RequestTimeout)
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
+
+        services
+            .AddHttpClient<ThePornDbCatalogue>(client =>
+                client.Timeout = WhisparrTransport.RequestTimeout)
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
+
+        // The interface itself is not registered, so nothing can hold a catalogue before Whisparr's
+        // source has been read.
+        services.AddScoped<ProviderCatalogueSource>(provider =>
+        {
+            var stashDb = provider.GetRequiredService<StashDbCatalogue>();
+            var thePornDb = provider.GetRequiredService<ThePornDbCatalogue>();
+            return source => source == MetadataSource.ThePornDb ? thePornDb : stashDb;
+        });
+    }
+}

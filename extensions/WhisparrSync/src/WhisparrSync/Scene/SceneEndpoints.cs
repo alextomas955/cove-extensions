@@ -1,11 +1,11 @@
 using Cove.Core.Auth;
-using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
@@ -13,16 +13,11 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>The routes of one scene of the library.</summary>
 internal static class SceneEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/scene/{coveId}",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneReader scenes, LibraryCardIdentityPort sceneCards, CancellationToken ct)
-                => SceneDetailAsync(
-                    coveId, principal, targets, scenes, sceneCards, ct))
+        endpoints.MapGet("/scene/{coveId}", SceneDetailAsync)
             .WithName("WhisparrSyncGetSceneDetail")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
@@ -38,31 +33,22 @@ internal static class SceneEndpoints
     private static void MapAction(
         IEndpointRouteBuilder endpoints, string action, string name, SceneBatchVerb verb)
         => endpoints.MapPost("/scene/{coveId}/" + action,
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             SceneActions actions, CancellationToken ct)
-                => ActAsync(verb, coveId, principal, targets, actions, ct))
+            (int coveId, WhisparrTargets targets, SceneActions actions, CancellationToken ct)
+                => ActAsync(verb, coveId, targets, actions, ct))
             .WithName(name)
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-    // Nothing is cached, so what the tab states is what the instance held at that moment.
-    // The exclusion list is read as well as the scene, because the state vocabulary tests exclusion
-    // first: an unread list would let an excluded scene read as monitored, so a list that answered
-    // nothing refuses the whole read.
-    private static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
+    // A scene's state tests the exclusion first, so an unread exclusion list would let an excluded
+    // scene read as monitored. A list that did not arrive therefore refuses the whole read.
+    private static async Task<Results<Ok<SceneDetailView>, BadRequest>>
         SceneDetailAsync(
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneReader scenes,
-            LibraryCardIdentityPort sceneCards,
+            EntityFiles files,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayRead(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();
@@ -78,13 +64,13 @@ internal static class SceneEndpoints
         if (await resolved.ReadRowAsync(ct).ConfigureAwait(false) is not { } row
             || (await resolved.FindExclusionAsync(ct).ConfigureAwait(false)).Value is not { } exclusion)
         {
-            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
+            return TypedResults.Ok(NothingWasSent(RefusalKind.DidNotReachWhisparr));
         }
 
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
         var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
 
-        var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
+        var coveFolder = await files.FolderOfAsync(coveId, ct).ConfigureAwait(false);
         var view = SceneDetailProjector.Project(
             row,
             profiles,
@@ -104,20 +90,14 @@ internal static class SceneEndpoints
         });
     }
 
-    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest>>
         ActAsync(
             SceneBatchVerb verb,
             int coveId,
-            ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             SceneActions actions,
             CancellationToken ct)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         if (coveId < 1)
         {
             return TypedResults.BadRequest();
@@ -128,6 +108,6 @@ internal static class SceneEndpoints
             await actions.ActAsync(verb, coveId, connected, selection: null, ct).ConfigureAwait(false));
     }
 
-    private static SceneDetailView NothingWasSent(SceneRefusalKind refusal)
+    private static SceneDetailView NothingWasSent(RefusalKind refusal)
         => new(refusal, WhisparrEntityState.StatusUnknown, null, null, null, false, null, false);
 }

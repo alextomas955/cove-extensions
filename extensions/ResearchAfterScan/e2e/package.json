@@ -3,12 +3,11 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Research After Scan's own end-to-end tests. Runs as a Playwright project the shared tests/e2e/playwright.config.mjs derives from this extension's catalog entry. tests/e2e/README.md says why this is not its own separate Playwright install.",
+  "description": "Research After Scan's own end-to-end tests. Runs as a Playwright project the shared tests/e2e/playwright.config.mjs derives from this extension's catalog entry.",
   "scripts": {
     "test": "cd ../../../tests/e2e && npm test -- --project=research-after-scan"
   },
   "dependencies": {
-    "@cove-extensions/e2e": "*",
-    "testcontainers": "^12.2.3"
+    "@cove-extensions/e2e": "*"
   }
 }

@@ -4,12 +4,11 @@ using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Renaming;
+using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// The job that links what Whisparr has just downloaded into the library, for a reader who has Renamer.
 // Each download comes in through the webhook, and the worker starts the job.
 public sealed class DownloadLinkRunTests
 {
@@ -60,20 +59,20 @@ public sealed class DownloadLinkRunTests
     {
         await using var host = await StartAsync();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        for (var n = 0; n <= RenamerFollowUp.BatchCeiling; n++)
+        for (var n = 0; n <= DownloadsToLink.BatchCeiling; n++)
         {
             await DeliverAsync(host, n);
         }
 
         await LinkAsync(host, worker);
-        Assert.Equal(RenamerFollowUp.BatchCeiling, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
+        Assert.Equal(DownloadsToLink.BatchCeiling, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
         Assert.Empty(host.Scans.Started);
 
         await LinkAsync(host, worker);
-        Assert.Equal(RenamerFollowUp.BatchCeiling + 1, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
+        Assert.Equal(DownloadsToLink.BatchCeiling + 1, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
         await worker.WakeAsync();
         Assert.Equal(2, host.Jobs.Enqueued.Count);
-        Assert.Equal([RenamerFollowUp.BatchCeiling, 1], host.Scans.Started.Select(scan => scan!.Paths!.Count));
+        Assert.Equal([DownloadsToLink.BatchCeiling, 1], host.Scans.Started.Select(scan => scan!.Paths!.Count));
     }
 
     // Cove raised an update itself for a new file of a scene that has details. Renamer names a file from
@@ -176,13 +175,13 @@ public sealed class DownloadLinkRunTests
         await DeliverAsync(host, 0);
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
 
-        for (var pass = 0; pass < RenamerFollowUp.UnansweredCeiling + 2; pass++)
+        for (var pass = 0; pass < DownloadsToLink.UnansweredCeiling + 2; pass++)
         {
             await LinkAsync(host, worker);
             await worker.PassAsync();
         }
 
-        Assert.Equal(RenamerFollowUp.UnansweredCeiling, host.Jobs.Enqueued.Count);
+        Assert.Equal(DownloadsToLink.UnansweredCeiling, host.Jobs.Enqueued.Count);
         Assert.Contains([PathOf(host, "scene000")], host.Scans.Started.Select(scan => scan!.Paths));
     }
 
@@ -203,8 +202,8 @@ public sealed class DownloadLinkRunTests
         Assert.Equal([PathOf(host, "scene000")], Scanned(host, 0));
     }
 
-    // Cove runs no part of a job that is cancelled before it starts, so another takes its downloads. One
-    // that a reader stops while it runs is not started again.
+    // Cove runs no part of a job that is cancelled before it starts, so another takes its
+    // downloads. One that the user stops while it runs is not started again.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -403,7 +402,6 @@ public sealed class DownloadLinkRunTests
         return delivery;
     }
 
-    // Every path Whisparr was asked to take a file from.
     private static IEnumerable<string> Attached(WhisparrSyncHost host)
         => host.Whisparr.Requests
             .Where(sent => sent.Is(HttpMethod.Post, "command"))
@@ -416,7 +414,6 @@ public sealed class DownloadLinkRunTests
             .Select(file => host.LibraryFolder + file["path"]!.GetValue<string>()[Root.Length..])
             .Order(StringComparer.Ordinal);
 
-    // The scenes of the downloads, in the order they arrived.
     private static async Task<IEnumerable<int>> ScenesAsync(WhisparrSyncHost host)
         => (await host.FilesAsync()).Where(file => file.VideoId is not null).Select(file => file.VideoId!.Value).Order();
 

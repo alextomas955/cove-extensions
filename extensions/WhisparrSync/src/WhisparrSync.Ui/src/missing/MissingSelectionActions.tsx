@@ -1,9 +1,3 @@
-/**
- * The verbs over the selected scenes, which Cove's toolbar draws in its own selection bar.
- *
- * No control carries a border of its own: the host declares `border-border` twice and the later
- * `border` shorthand resets the colour.
- */
 import { useState, type ReactNode } from "react";
 import { HueText } from "@cove-extensions/ui-shared";
 
@@ -18,8 +12,9 @@ import type { MissingRun } from "./missingRunLogic";
 const VERB_BOX =
   "items-center gap-1 rounded px-2 py-0.5 text-xs aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent";
 
-// Cove's own bar tints the verbs that change an item in the accent, and the one that downloads cyan.
-// The cyan is inherited from a wrapper, which follows a light theme where Cove's class does not.
+// Cove's own bar tints the verbs that change an item in the accent, and the one that downloads
+// cyan. The cyan is inherited from a wrapper, which follows a light theme where Cove's class does
+// not.
 const VERB_CLASS: Record<MissingBulkVerb, string> = {
   monitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
   unmonitor: `${VERB_BOX} text-accent hover:text-accent-hover hover:bg-accent/10`,
@@ -41,15 +36,13 @@ export function MissingSelectionActions({
   setupReason,
 }: Readonly<{
   selectedCount: number;
-  /** The run this browser started and is still waiting on, which a second one would overlap. */
   running: MissingRun | null;
-  /** Called once the reader has confirmed a verb that downloads. */
+  /** Called once the user has confirmed a verb that downloads. */
   onSend: (verb: MissingBulkVerb) => void;
-  /** Why no verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
 }>) {
   const reason = setupReason ?? (running === null ? null : WAITING_FOR_WHISPARR);
-  // A run over the whole list was not started from this bar, so it spins no verb here.
+  // A run over the whole list was not started from this bar.
   const spinning = running?.kind === "scenes" ? running.verb : null;
   const [confirming, setConfirming] = useState<Confirmed | null>(null);
 
@@ -70,15 +63,9 @@ export function MissingSelectionActions({
 
   return (
     <>
-      {verbControl("monitor", () => {
-        setConfirming("monitor");
-      })}
-      {verbControl("unmonitor", () => {
-        onSend("unmonitor");
-      })}
-      {verbControl("search", () => {
-        setConfirming("search");
-      })}
+      {verbControl("monitor", () => setConfirming("monitor"))}
+      {verbControl("unmonitor", () => onSend("unmonitor"))}
+      {verbControl("search", () => setConfirming("search"))}
       {confirming === null ? null : (
         <PortaledConfirm
           label={VERB_LABEL[confirming]}
@@ -88,9 +75,7 @@ export function MissingSelectionActions({
             setConfirming(null);
             onSend(confirming);
           }}
-          onCancel={() => {
-            setConfirming(null);
-          }}
+          onCancel={() => setConfirming(null)}
         />
       )}
     </>

@@ -13,7 +13,7 @@ public sealed class UndoRunAccumulatorTests
             [.. Enumerable.Range(1, undone).Select(i => new RevertRow("run-a", i, i, i, $"/old/{i}.mkv", ""))],
             warnings ?? []);
 
-    // One stopped row whose file id also serves as its sequence, so an entry is identifiable.
+    // The file id is the sequence too.
     private static UndoReplayer.UndoFailure Stop(int fileId, string reason = "locked") =>
         new("run-a", fileId, fileId, $"/old/{fileId}.mkv", $"/new/{fileId}.mkv", reason,
             UndoStopReason.OriginalLocationOccupied);
@@ -24,8 +24,6 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void FoldingNothing_IsZeroTotalsAndEmptySamples()
     {
-        // The no-batch answer the endpoint returns before it reads anything, produced by the same type
-        // that produces every other answer - so the two cannot drift into different shapes.
         var result = new UndoRunAccumulator().ToResult();
 
         Assert.Equal(0, result.Undone);
@@ -40,9 +38,6 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void FoldingSeveralPages_TotalsAreTheSumWhateverThePageBoundariesWere()
     {
-        // The page size is a read granularity, so the same six stopped rows must answer identically
-        // whether they arrived as two pages or as three. A fold that reset per page passes the first
-        // arm and fails the second.
         var twoPages = new UndoRunAccumulator();
         twoPages.Add(Page(undone: 2, failed: Stops(1, 2), skipped: Stops(11, 1)));
         twoPages.Add(Page(undone: 3, failed: Stops(3, 1), skipped: Stops(12, 2)));
@@ -72,8 +67,6 @@ public sealed class UndoRunAccumulatorTests
         Assert.Equal(3, result.FailedSample.Count);
         Assert.Equal(1, result.SkippedCount);
         Assert.Single(result.SkippedSample);
-        // The projection carries the pair of paths and the reason a reader needs; the row identity the
-        // endpoint retires on deliberately does not travel.
         Assert.Equal("/old/1.mkv", result.FailedSample[0].OldPath);
         Assert.Equal("/new/1.mkv", result.FailedSample[0].NewPath);
         Assert.Equal("locked", result.FailedSample[0].Reason);
@@ -82,9 +75,7 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void ABucketOverTheCap_ReportsTheRealTotal_AndSamplesExactlyTheCap()
     {
-        // The claim the panel's honesty rests on. Written as one page deliberately larger than the cap
-        // and one run split across pages, because a cap applied per page rather than per run would let
-        // the second arm through.
+        // One large page and many small ones, because a limit for each page would let the second through.
         int overCap = UndoRunAccumulator.MaxSampleEntries + 7;
 
         var onePage = new UndoRunAccumulator();
@@ -110,9 +101,7 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void TheSampleHoldsTheFirstEntriesEncountered_NotAnArbitrarySubset()
     {
-        // Which entries survive matters: a run stops for the same handful of causes, so the entries a
-        // reader is shown must be the ones the run hit first rather than the ones a later page
-        // happened to overwrite. Asserted on identity, not on the count.
+        // The first ones, because the user fixes the causes in the order they came.
         int overCap = UndoRunAccumulator.MaxSampleEntries + 5;
         var accumulator = new UndoRunAccumulator();
         for (int i = 1; i <= overCap; i++)
@@ -131,9 +120,7 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void TheRestoredTotal_IsTheSumAcrossPages_AndIsNeverCapped()
     {
-        // The number that must never be bounded by a presentation cap: it is what the undo actually
-        // did. Driven well past the cap so a cap wrongly applied to it fails here rather than in a
-        // user's library.
+        // Past the sample limit, which must not apply to the count.
         int pages = UndoRunAccumulator.MaxSampleEntries * 3;
         var accumulator = new UndoRunAccumulator();
         for (int i = 0; i < pages; i++)
@@ -147,8 +134,6 @@ public sealed class UndoRunAccumulatorTests
     [Fact]
     public void TheWarningChannel_IsCountedAndSampledLikeTheProblemBuckets()
     {
-        // A stranded companion is in neither problem bucket and is the only record the panel has that a
-        // restore was partial, so it gets a total of its own rather than riding on a problem count.
         var accumulator = new UndoRunAccumulator();
         accumulator.Add(Page(undone: 2, warnings:
         [

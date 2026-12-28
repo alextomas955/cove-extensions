@@ -12,30 +12,22 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Scene;
 
-/// <summary>The route that runs one action on a selection of scenes.</summary>
 internal static class SceneBatchEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/scenes/batch",
-            (SceneBatchRequest request, ICurrentPrincipalAccessor principal, JobQueue jobs)
-                => EnqueueSceneBatch(request, principal, jobs))
+        endpoints.MapPost("/scenes/batch", EnqueueSceneBatch)
             .WithName("WhisparrSyncSceneBatch")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
-    // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
-    private static Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
+    // Exclusive, so two runs over overlapping selections cannot send overlapping adds.
+    private static Results<Accepted<JobEnqueued>, BadRequestProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
         ICurrentPrincipalAccessor principal,
         JobQueue jobs)
     {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
         ArgumentNullException.ThrowIfNull(request);
 
         if (request.EntityType != SelectionInput.VideosType)
@@ -90,7 +82,7 @@ internal static class SceneBatchEndpoints
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }
 
-    // A search becomes one search per scene against every indexer the instance has, so its cost
+    // A search becomes one search per scene against every indexer Whisparr has, so its cost
     // multiplies outside Cove and it takes the lower bound.
     private static int BoundFor(SceneBatchVerb verb)
         => verb == SceneBatchVerb.Search ? SelectionInput.MaxSceneSearchIdsPerRequest : SelectionInput.MaxEntityIdsPerRequest;

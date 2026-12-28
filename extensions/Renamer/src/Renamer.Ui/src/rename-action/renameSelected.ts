@@ -1,13 +1,5 @@
-/**
- * The confirm gate before a bulk rename, registered as the `renamerSelected` action handler. The host
- * gives action handlers no dialog API, so the gate is `window.confirm`.
- *
- * Cancel, or a selection with nothing to rename, returns `{ cancelled: true }`, which the host
- * treats as no action. /renamer answers a bodyless 202, so there is nothing to read from it; any
- * failure of either request reaches the host's error alert rather than being reported as a rename
- * that started.
- */
-import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
+/** Cove shows the error when this throws. */
+import { askToConfirm, type ActionPayload, type HandlerResult } from "@cove-extensions/ui-shared";
 import { renamerPreview, renamerRenameSelected } from "../wire";
 import { buildConfirmSummary } from "./confirmSummaryLogic";
 import type { RenamerRequest } from "../wire";
@@ -16,6 +8,7 @@ export async function renameSelected(
   _action: unknown,
   payload: ActionPayload,
 ): Promise<HandlerResult> {
+  const opener = document.activeElement;
   const requestBody = {
     entityType: payload.entityType,
     entityIds: payload.entityIds,
@@ -23,13 +16,14 @@ export async function renameSelected(
 
   const { data: response } = await renamerPreview({ body: requestBody, throwOnError: true });
 
-  const { text, willRenameCount } = buildConfirmSummary(response.items, response.summary);
+  const { title, message, willRenameCount } = buildConfirmSummary(response.items, response.summary);
+  const renames = willRenameCount > 0;
 
-  if (!window.confirm(text)) {
-    return { cancelled: true };
-  }
-  if (willRenameCount === 0) {
-    // The user accepted an all-skipped summary; there is nothing to rename.
+  const confirmed = await askToConfirm(
+    { title, message, confirmLabel: renames ? "Rename" : "Close", destructive: false },
+    opener,
+  );
+  if (!confirmed || !renames) {
     return { cancelled: true };
   }
 

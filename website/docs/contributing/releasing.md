@@ -4,126 +4,98 @@ sidebar_position: 9
 
 # Releasing
 
-This describes how a release is built and how an extension is published to the official Cove
-extension registry. Nothing here publishes automatically - cutting a release and opening the
-registry pull request are deliberate steps a maintainer takes, per extension.
+A maintainer releases one extension at a time, by pushing a tag. Nothing here happens by itself.
 
-## Releases are per-extension, gated by extension-scoped tags
+## Release an extension
 
-`extensions/catalog.json` is the source of truth for the release matrix. Each entry declares its
-own `tagPrefix` (e.g. Renamer's is `renamer/`), and a release for that extension is cut by pushing
-a tag of the form `<tagPrefix>v<semver>` - for example `renamer/v1.0.0`.
+Do steps 1 to 4 in one pull request.
 
-## What CI does: a catalog-driven validate → build → release matrix
+1. List what changed since the last release, and
+   [write the changelog entry](#write-the-changelog-entry) from it:
 
-`.github/workflows/release.yml` runs on a release tag. It calls `.github/workflows/ci.yml`, the same
-workflow every pull request runs, which reads `extensions/catalog.json` to compute its build matrix:
+   ```sh
+   git log <last tag>.. -- extensions/<Name> shared
+   ```
 
-- **validate** - on every pull request, every push to `main`, the daily scheduled run and a tag push,
-  confirms the catalog is well-formed. On a tag push it
-  additionally confirms the tag matches exactly one catalog entry's `tagPrefix` with a valid semver
-  suffix, that the entry's `extension.json` declares exactly the tag's version, and that the
-  extension's registry manifest - when it has one - already carries that version as its **first**
-  `versions[]` row. All of these fail before any extension builds.
-- **build** - runs for every extension in `extensions/catalog.json` on every PR (there is no
-  `paths:` filtering; this matches the upstream template convention, not a CI-minute optimization -
-  every extension's build is exercised on every PR regardless of which extension the PR actually
-  touched). Those pull-request builds carry a placeholder version, because no tag names one. On a tag
-  push the matrix narrows to the tagged extension alone - no other extension builds on that run.
-  - Packaging paths are driven entirely by each catalog entry's fields - `projectPath`,
-    `manifestPath`, and `uiPath` (only present when the extension ships a frontend) - not hardcoded
-    to one extension. Adding a new extension's release capability requires only a correct
-    `catalog.json` entry; the workflow logic itself does not need editing.
-  - Packaging is one `Assemble package` step. The job publishes into a throwaway directory, then that
-    step copies the file set the entry's `artifacts` array declares into a clean package directory,
-    stamping the release version into the packaged `extension.json` as it copies - so the shipped
-    manifest always agrees with the release it came from, and whatever else the build emits alongside
-    the declared names (debug symbols, XML docs, a host-provided assembly) cannot reach a release. A
-    declared file the build did not produce fails the job before anything is zipped, and the step
-    prints every file it copied and a count. Every shipped `.json` is also refused if it carries an
-    absolute path.
-- **release** - the job in `release.yml` that runs after `ci.yml` passes. It downloads only the
-  artifacts named `package-*` and attaches the `.zip` to a GitHub release for that tag.
+2. Set the new `version` in the extension's `extension.json`. If the extension has a UI, set the same
+   version in the UI's `package.json`. Run this in the UI directory. It also updates the root lockfile:
 
-Renamer is the concrete worked example today: its `tagPrefix` is `renamer/`, its manifest id is
-`com.alextomas955.renamer`, and cutting `renamer/v<semver>` builds, assembles, and packages
-`com.alextomas955.renamer-<semver>.zip`. The version is not yours to pick freely at tag time: validate
-refuses a tag whose version the extension's `extension.json` does not already declare, so the manifest
-bump lands first and the tag follows it.
+   ```sh
+   npm version <version> --no-git-tag-version
+   ```
 
-## Publish order: release asset first, then the registry pull request
+3. Add a row for the version at the top of `versions` in the extension's registry file,
+   `extensions/<Name>/registry/<id>.json`. See [The registry file](#the-registry-file).
+4. Merge the pull request.
+5. Tag the merge commit on `main` and push the tag. The tag is the `tagPrefix` from
+   `extensions/catalog.json`, then `v` and the version, such as `renamer/v0.6.0`.
+6. When the workflow is done, open the row's `downloadUrl` and check that the ZIP downloads.
+7. Open a pull request in Cove's extension registry with the extension's registry file.
 
-The official registry is metadata-only. It does not host binaries; it points at the GitHub release
-asset and records a checksum. Its CI computes each `versions[].checksum` by downloading the
-version's `downloadUrl` and hashing it, and it fails the pull request if that URL returns a 404.
+Do step 7 last. The registry downloads the ZIP to compute its checksum, and refuses the pull request
+when the address returns a 404.
 
-That gives a strict order, for any extension being released:
+Before it builds anything, the workflow checks that the tag matches one `tagPrefix`, that
+`extension.json` has the tag's version, that the changelog has text under a heading for it, and that the
+first row of the registry file, if there is one, has it too.
 
-1. Tag the release (`<tagPrefix>v<semver>`, matching the version `extension.json` already declares)
-   and let the workflow publish
-   the packaged `.zip` asset to the GitHub release.
-2. Confirm the asset is reachable at its `downloadUrl`.
-3. Only then open the registry pull request that adds that extension's registry entry (e.g.
-   `extensions/com.alextomas955.renamer.json`).
+## What the workflow does
 
-If the registry pull request is opened before the asset exists, the checksum computation has
-nothing to hash and the pull request fails. Publishing the asset first is what makes the checksum
-step succeed against the real asset bytes.
+`.github/workflows/release.yml` runs the checks of a pull request, but builds only the tagged extension.
+Then it attaches the ZIP to a new GitHub release. The text of the release is the version's section of the
+changelog.
 
-## Write a changelog entry
+- The ZIP holds exactly the files that `artifacts` lists in the catalog entry. A listed file that the
+  build did not produce stops the release. The log names every file that ships.
+- A new extension needs no change to the workflow.
 
-Every extension keeps a `CHANGELOG.md` of user-facing changes, newest first, and each registry
-`versions[]` row carries a two-or-three-sentence version of the same thing. Write the entry in the
-same change, not at release time.
+## Write the changelog entry
 
-**Head the entry with the version it will ship as - never "Unreleased".** The change
-itself decides the version, so you know it when the first change lands. Write `## 0.4.0` with the
-first bullet. The tag `renamer/v0.4.0` then needs no changelog edit.
+Write the entry when you prepare the release. A pull request that changes an extension does not edit its
+`CHANGELOG.md`.
 
-**An entry says what a user needs to know, not everything the version contains.** Leave out
-refactors, tests, internal renames, dependency updates and tooling. The git history has them. Add a
-bullet when the change affects what the user sees, must do or can rely on. A data-loss fix, a
-security fix, a breaking API change and a raised minimum Cove version always get a bullet.
+`CHANGELOG.md` has one heading per version, newest first. The registry row has the same news in two or
+three sentences.
 
-Then, for the entry itself:
+Write what a user needs to know, not everything the version contains. Leave out refactors, tests,
+internal renames, dependency updates and tooling. The git history has them.
 
-- **Lead with what to do before upgrading** whenever anything moves files, converts stored settings
-  or raises the minimum Cove version.
-- **Write one bullet per thing the user must act on.** Combine several fixes to one feature into one
-  bullet.
-- **Say what changed, why it is better, and what it means for the reader** - never which files moved
-  or which internals were touched.
-- **Leave released entries as they shipped.** An entry describes what users got at the time.
+These always get a bullet:
+
+- a fix for lost data
+- a security fix
+- a breaking API change
+- a higher minimum Cove version
+
+For the text:
+
+- **Start with what to do before the upgrade** when the version moves files, converts stored settings or
+  raises the minimum Cove version.
+- **Write one bullet for each thing the user must act on.** Combine several fixes to one feature.
+- **Say what changed, why it is better and what it means for the reader.** Do not name files or
+  internals.
+- **Leave released entries as they are.** An entry says what users got at the time.
 
 ## Raise minCoveVersion
 
-An extension's minimum host version is declared once, in its `extension.json` `minCoveVersion`.
-That is the only place you edit it; the loaded assembly reads it from the shipped manifest, and
-`scripts/validate-extension-repo.mjs` checks it is at least the repo-wide `CoveMinVersion` in
+Set `minCoveVersion` in the extension's `extension.json`, and nowhere else.
+`scripts/validate-extension-repo.mjs` checks that it is not lower than `CoveMinVersion` in
 `Directory.Build.props`.
 
-The `minCoveVersion` in a registry manifest's `versions[]` row is a different thing that happens to
-share a name. Each row describes an immutable zip a user can still download, and its floor is the
-floor _that_ artifact needs - not a copy of the source tree's current one. So a raised floor reaches
-the registry by prepending a new row for the release you are cutting, never by editing an existing
-row: a row claiming a higher floor than its zip actually needs both misdescribes that file and locks
-out users for whom it works.
+A user below the new minimum loses the whole extension. In the release step, say so in the changelog and
+name the Cove feature that needs it.
 
-Raising the floor is a user-facing change - a user below the new floor loses the extension entirely,
-rather than losing a feature. Say so in that extension's `CHANGELOG.md`, and name the capability
-that forced the floor, so the requirement reads as a reason rather than a version number.
+Each row in the registry file has its own `minCoveVersion`: the minimum of that row's ZIP. Put the new
+minimum in the new row, and do not edit an older row. A higher minimum there would lock out users for
+whom that ZIP works.
 
-## What the registry computes - do not hand-write it
+## The registry file
 
-Each extension's registry draft carries the `id`, `repositoryUrl`, a `raw.githubusercontent.com`
-`sourceManifestUrl`, the categories, and a `versions[]` entry with `version`, `downloadUrl`,
-`minCoveVersion`, and a changelog.
+A row in `versions` has `version`, `downloadUrl`, `minCoveVersion` and `changelog`. Copy the shape from
+the row below it, or from Renamer's file for a first release.
 
-It deliberately omits three things the registry owns:
+Leave out what the registry's own CI writes:
 
-- `checksum` - computed by registry CI from the reachable `downloadUrl`.
-- `releasedAt` - stamped by registry CI when the pull request merges.
-- `index.json` - regenerated by registry CI; it is never edited by hand.
-
-Letting CI compute the checksum ties the published metadata to the actual asset bytes; a
-hand-written checksum could mask a wrong or tampered asset.
+- `checksum`, computed from the `downloadUrl`. A checksum written by hand could hide a wrong file.
+- `releasedAt`, set when the registry pull request merges.
+- `index.json`, which is generated again.

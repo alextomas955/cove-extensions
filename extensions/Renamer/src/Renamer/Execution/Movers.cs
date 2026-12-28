@@ -1,11 +1,9 @@
 namespace Renamer.Execution;
 
-// One planned sidecar move, absolute on both sides. Either separator is accepted.
 public readonly record struct SidecarMove(string From, string To);
 
-// The outcome of a move by either tier. MovedSidecars holds the pairs that actually moved, in move
-// order, which is what a rollback reverses. Reason is null on success. A move that did not happen is a
-// skip and never a thrown error.
+// MovedSidecars holds the pairs that really moved, in order, which is what a rollback reverses. Reason is
+// null on success.
 public sealed record MoveResult(
     bool Moved,
     MoveOutcome Outcome,
@@ -13,7 +11,7 @@ public sealed record MoveResult(
     IReadOnlyList<string> Warnings,
     string? Reason);
 
-// Picks the tier for a move. A rollback goes back through the tier that moved the file.
+// A rollback must use the same class that moved the file.
 internal static class Movers
 {
     public static async Task<MoveResult> MoveAsync(
@@ -25,22 +23,18 @@ internal static class Movers
 
     public static async Task<IReadOnlyList<string>> RollbackAsync(
         bool sameVolume, CrossVolumeMover cross, string oldFull, string newFull,
-        IReadOnlyList<SidecarMove> movedSidecars, CancellationToken ct)
+        IReadOnlyList<SidecarMove> movedSidecars)
         => sameVolume
             ? DiskMover.Rollback(oldFull, newFull, movedSidecars)
-            : await cross.RollbackAsync(oldFull, newFull, movedSidecars, ct);
+            : await cross.RollbackAsync(oldFull, newFull, movedSidecars);
 
     private static readonly Lock[] MoveGates = [.. Enumerable.Range(0, 64).Select(_ => new Lock())];
 
-    // Moves a file and throws an IOException when the destination exists. On Unix File.Move tests the
-    // destination and then calls rename, which replaces a file that took the name in between. Two
-    // renames running at once can meet in that window and one of the files is lost, so every move this
-    // extension makes goes through here, and moves to one filename take turns. A file another program
-    // creates in the window is not covered.
+    // Throws an IOException when the target exists. On Unix File.Move tests the target and then renames over it,
+    // so two moves to one name at the same moment can lose a file. Every move goes through here, and moves to
+    // the same name wait for each other. A file that another program creates in that moment is not protected.
     //
-    // The gate is picked by filename without case, so two spellings of one destination share it.
-    // Moves to other names mostly run in parallel, because File.Move copies the whole file when the
-    // system cannot rename across the two folders.
+    // Not one lock for all moves, because File.Move copies the whole file when it cannot rename.
     public static void MoveNoClobber(string from, string to)
     {
         uint hash = (uint)StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFileName(to));

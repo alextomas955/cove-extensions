@@ -29,20 +29,17 @@ public sealed class OptionsPersistenceTests
         var member = owner.GetType().GetProperty(segments[^1])!;
         member.SetValue(owner, Distinct(member.PropertyType, member.GetValue(owner), depth: 0));
 
-        // The seed has to differ from the defaults, or a member dropped by the serializer would come
-        // back holding the value this case expects and the case would pass having proven nothing.
+        // Must differ from the default, or a member that was not stored would look right.
         Assert.NotEqual(Json(Read(new RenamerOptions(), segments)), Json(Read(seeded, segments)));
 
         var reloaded = JsonSerializer.Deserialize<RenamerOptions>(
             JsonSerializer.Serialize(seeded, RenamerOptions.JsonOptions),
             RenamerOptions.JsonOptions);
 
-        // Compared member by member rather than as JSON: a collection element's member the serializer
-        // skips is absent from both documents, so a JSON comparison would agree with itself.
+        // By member. A member the serializer skips is missing from both documents, and they would agree.
         Assert.Equal(Members(Read(seeded, segments)), Members(Read(reloaded!, segments)));
     }
 
-    // Every leaf value under value, keyed by its path, reached through the element types' own members.
     private static List<string> Members(object? value, string path = "")
     {
         var leaves = new List<string>();
@@ -100,14 +97,12 @@ public sealed class OptionsPersistenceTests
         => [.. type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)];
 
-    // An options record reached through a property, as opposed to a scalar or a collection.
     private static bool IsNestedRecord(Type type)
         => type.IsClass
         && type != typeof(string)
         && !typeof(IEnumerable).IsAssignableFrom(type)
         && type.Assembly == typeof(RenamerOptions).Assembly;
 
-    // The object holding the last segment, creating an absent record on the way.
     private static object Owner(RenamerOptions root, string[] segments)
     {
         object current = root;
@@ -145,7 +140,6 @@ public sealed class OptionsPersistenceTests
 
     private static string Json(object? value) => JsonSerializer.Serialize(value, RenamerOptions.JsonOptions);
 
-    // Builds a value of type that current does not already hold.
     private static object? Distinct(Type type, object? current, int depth)
     {
         if (depth > 4)
@@ -153,7 +147,7 @@ public sealed class OptionsPersistenceTests
             return current;
         }
 
-        if (type == typeof(bool))
+        if (type == typeof(bool) || type == typeof(bool?))
         {
             return !(bool)(current ?? false);
         }

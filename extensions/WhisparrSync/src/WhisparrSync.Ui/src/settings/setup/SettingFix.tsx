@@ -1,6 +1,6 @@
 /**
- * A failed check about one Whisparr setting, with the button that changes it there. An account that
- * cannot change Whisparr, or a Whisparr that refused, gets the steps to do it by hand instead.
+ * An account that cannot change Whisparr, or a Whisparr that refused, gets the steps to do it by
+ * hand.
  */
 import { HELPER_CLASS } from "@cove-extensions/ui-shared";
 
@@ -11,7 +11,7 @@ import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { fixOutcome } from "./settingFixLogic";
-import { SETUP_FAILURE, SETTING_FIX } from "../settingsCopy";
+import { SETUP_FAILURE, SETTING_FIX } from "./setupCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSettingFix } from "./useSettingFix";
 
@@ -24,9 +24,8 @@ export function SettingFix({
 }: Readonly<{
   setting: SetupSetting;
   items: readonly SetupCheckItem[];
-  /** The checks are running again, and their answer would replace the one this change reads. */
+  /** The checks run again, and their answer would replace the one this change reads. */
   checking: boolean;
-  /** Where a browser opens Whisparr, so a Whisparr page a sentence names is a link. */
   whisparrBase: string;
   fix: UseSettingFix;
 }>) {
@@ -44,7 +43,7 @@ export function SettingFix({
     <>
       <p className={HELPER_CLASS}>
         {byHand ? (
-          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} coveLinks />
+          <PlaceSentence sentence={SETUP_FAILURE[reason]} whisparrBase={whisparrBase} />
         ) : (
           why
         )}
@@ -56,19 +55,12 @@ export function SettingFix({
             variant="ghost"
             reason={checking ? SETUP_IS_BEING_CHECKED : waiting}
             busy={isThis && press.kind === "inFlight"}
-            onClick={() => {
-              fix.fix(setting);
-            }}
+            onClick={() => fix.fix(setting)}
           />
         </div>
       ) : null}
       <div ref={line} tabIndex={-1} className="outline-none">
-        <OutcomeLine
-          kind={said?.kind ?? "muted"}
-          sentence={said?.sentence ?? null}
-          whisparrBase={whisparrBase}
-          coveLinks
-        />
+        <OutcomeLine outcome={said} whisparrBase={whisparrBase} />
       </div>
     </>
   );

@@ -4,51 +4,37 @@ using Cove.Extensions.Shared;
 
 namespace WhisparrSync.Contracts;
 
-/// <summary>The job id an enqueue answered with.</summary>
 public sealed record JobEnqueued(string JobId);
 
-/// <summary>Where one of this extension's own runs has got to.</summary>
-/// <remarks>
-/// Declared here rather than reusing the host's own state, because this is a wire type and its
-/// spelling is part of this extension's contract.
-/// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum BulkJobState
 {
-    /// <summary>Queued, not yet started.</summary>
     Pending,
 
-    /// <summary>Started and not yet finished.</summary>
     Running,
 
-    /// <summary>Finished, having had its turn at every selected entity.</summary>
     Completed,
 
-    /// <summary>Stopped on an error the host named.</summary>
     Failed,
 
-    /// <summary>Stopped because it was cancelled, host shutdown included.</summary>
+    /// <summary>Cancelled, a shutdown of Cove included.</summary>
     Cancelled,
 }
 
-/// <summary>One read of a bulk run's progress, served by this extension rather than by the host.</summary>
+/// <summary>
+/// Progress of one run of this extension. A job of another extension is answered as not found, so
+/// this carries neither <c>Type</c> nor <c>Description</c>.
+/// </summary>
 /// <remarks>
-/// Cove gates its own job route on unrestricted read, so a scoped account cannot watch a run through
-/// it even when the run is one it started. This carries only what a poller reads, and never the
-/// host's <c>Type</c> or <c>Description</c>: those name the owning extension, and a caller that
-/// cannot be told a foreign job exists must not be handed its identity either.
+/// The counts are applied, refused by Whisparr, and passed over by this extension. A run that links
+/// files or monitors scenes after its own work counts that step as one more, refused where it left
+/// something undone. A run that only links files, or that adds the library's scenes of one studio
+/// or performer, reports only a refused count, and only where it left something undone.
 /// <para>
-/// The three entity counts are applied, refused by the instance, and passed over for a reason of this
-/// product's own. A run that links files or monitors scenes after its own work counts that step as one
-/// more, refused where it left something undone. A run that only links files, or that adds the
-/// library's scenes of one studio or performer, reports a refused count alone, and only where it left
-/// something undone.
-/// </para>
-/// <para>
-/// A run that counts entities is <c>Failed</c>, not <c>Completed</c>, where every one of them failed. A
-/// run that only links files completes with its refused count, even where it linked none. A
-/// <c>Failed</c> or <c>Cancelled</c> run counts only the entities it finished, so its counts can be
-/// null or zero. <c>Summary</c> then says what happened, or <c>Error</c> where there is no summary.
+/// A run that counts entities is <c>Failed</c> where every one of them failed. A run that only
+/// links files is <c>Completed</c> even where it linked none. A <c>Failed</c> or <c>Cancelled</c>
+/// run counts only the entities it finished, so its counts can be null or zero. <c>Summary</c> then
+/// says what happened, or <c>Error</c> where there is no summary.
 /// </para>
 /// </remarks>
 public sealed record BulkJobStatus(
@@ -59,7 +45,6 @@ public sealed record BulkJobStatus(
     int? EntitiesRefused,
     int? EntitiesPassedOver)
 {
-    /// <summary>Projects a host <see cref="JobInfo"/> onto this contract.</summary>
     public static BulkJobStatus From(JobInfo job)
     {
         ArgumentNullException.ThrowIfNull(job);
@@ -72,8 +57,7 @@ public sealed record BulkJobStatus(
             job.UnitsSkipped);
     }
 
-    // A status added to the host's enum throws here rather than reaching a poller as a value it was
-    // never told about.
+    // A status that Cove adds throws here, because a poller would not know it.
     private static BulkJobState StateFor(JobStatus status) => status switch
     {
         JobStatus.Pending => BulkJobState.Pending,

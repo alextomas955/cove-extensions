@@ -2,12 +2,10 @@ using WhisparrSync.Identity;
 
 namespace WhisparrSync.Tests.Identity;
 
-// Every expectation below was transcribed by hand from the host's own two private methods, never
-// produced by calling the transcription this file checks. Some record behaviour that is surprising
-// on its own terms; they are pinned as the host's answer, not as a preference.
+// Every expectation was copied by hand from Cove's own two private methods. Some are surprising.
+// They are pinned as Cove's answer.
 public sealed class EndpointMatchGuardTests
 {
-    // The pair the host documents for one provider, in the host's own spelling.
     [Fact]
     public void TheHostsOwnWorkedPairIsOneSource()
     {
@@ -57,9 +55,9 @@ public sealed class EndpointMatchGuardTests
         Assert.Equal("stashdb.org", EndpointMatchGuard.RegistrableDomain("https://stashdb.org"));
     }
 
-    // The host's comment beside the rule says a leading www. is dropped. No step in the code drops
-    // one: a three-label www host loses it to the two-label reduction, and a two-label one keeps
-    // it. Both are pinned so a transcription written from the comment goes red.
+    // Cove's comment beside the rule says a leading www. is dropped, and no step in its code drops
+    // one: a three-label www host loses it to the reduction to two labels, and a two-label one
+    // keeps it.
     [Fact]
     public void AThreeLabelWwwHostLosesItsLeadingLabelAndATwoLabelOneDoesNot()
     {
@@ -67,8 +65,8 @@ public sealed class EndpointMatchGuardTests
         Assert.Equal("www.cc", EndpointMatchGuard.RegistrableDomain("https://www.cc"));
     }
 
-    // The host treats a multi-label public suffix as two labels, so two unrelated sites under one
-    // such suffix read as one source.
+    // Cove treats a public suffix of several labels as two labels, so two unrelated sites under one
+    // read as one source.
     [Fact]
     public void AMultiLabelPublicSuffixIsTreatedAsTwoLabels()
     {

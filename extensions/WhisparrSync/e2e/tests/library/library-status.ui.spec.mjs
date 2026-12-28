@@ -1,6 +1,5 @@
 // @ts-check
-// What the library pages ask the server about their cards, and what they show when Whisparr cannot be
-// reached. Every read is answered here, so no Whisparr is started.
+// Every read is answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -22,7 +21,7 @@ import { seedCoveStudio, seedScene, test } from "../../lib/whisparr-sync-fixture
 
 /** @import { Page } from "@cove-extensions/e2e" */
 
-// The shipped sentences, typed by hand because their wording is asserted here.
+// Typed by hand, because the wording is asserted.
 const HIDE_STATUS = "Hide Whisparr status";
 const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that Whisparr is running.";
 const COULD_NOT_BE_READ_TITLE = "Cove could not reach Whisparr";
@@ -39,7 +38,6 @@ const SCROLL_STEPS = 8;
 
 const WINDOW_SETTLE_BUDGET_MS = 30_000;
 
-/** How long a second request is watched for once the first was answered. */
 const REPEAT_WINDOW_MS = 1_000;
 
 /**
@@ -58,7 +56,7 @@ function watchAsked(page, route) {
 }
 
 /**
- * Presses the control and waits until the first status read it caused was answered.
+ * Waits until the first status read was answered.
  *
  * @param {Page} page
  * @param {string} route
@@ -95,8 +93,8 @@ test("with no answer from Whisparr, one press sends one request and the row and 
   await openLibraryPage(page, baseUrl, `/studios?q=${run}`, entityCards(page));
   await expect(entityCards(page)).toHaveCount(2);
 
-  // A class present in the host stylesheet can still be reset by a later rule there, so the
-  // colour is read off the page. Polled because the control fades between its two colours.
+  // A class in Cove's stylesheet can still be reset by a later rule there, so the colour is read
+  // off the page. Polled because the control fades between its two colours.
   const colour = () => libraryStatusToggle(page).evaluate((el) => getComputedStyle(el).color);
   const off = await colour();
   await showStatus(page, STUDIO_STATUS_ROUTE);
@@ -149,10 +147,10 @@ test("a rendered window of scene cards folds into one request", async ({ page, b
 
   const asked = watchAsked(page, SCENE_STATUS_ROUTE);
 
-  // With no page size the host renders a window of the list and moves it as the reader scrolls.
+  // With no page size Cove renders a window of the list and moves it as the user scrolls.
   await openLibraryPage(page, baseUrl, `/videos?perPage=0&q=${run}`, videoCards(page));
 
-  // The host gives no signal when a window stops growing, so two equal reads stand for one.
+  // Cove gives no signal when a window stops growing, so two equal reads stand for one.
   const settledTitles = async () => {
     /** @type {string[]} */
     let held = [];

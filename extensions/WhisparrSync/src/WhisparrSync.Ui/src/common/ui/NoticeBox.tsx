@@ -1,10 +1,6 @@
-/**
- * The accent box a notice stands in: its text, and beside it the controls that answer it. The
- * controls go under the text on a narrow screen.
- */
 import type { ReactNode } from "react";
 
-/** The class of the heading the box is named by. Its level is the page's to choose. */
+/** The heading's level is the page's to choose. */
 export const NOTICE_TITLE_CLASS = "text-sm font-semibold text-foreground";
 
 export function NoticeBox({

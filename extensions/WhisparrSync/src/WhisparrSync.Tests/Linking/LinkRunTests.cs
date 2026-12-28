@@ -3,10 +3,9 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
 
-// How the parts of a run add up.
 public sealed class LinkRunTests
 {
-    // Read off what the reader is told, so a count that is left out of the total shows.
+    // Read off what the user is told, so a count that is left out of the total shows.
     [Fact]
     public void EveryCountOfAPartIsInTheTotalOfTheRun()
     {
@@ -14,7 +13,6 @@ public sealed class LinkRunTests
         {
             ScenesNotConfirmed = 2,
             ScenesRefused = 3,
-            EntriesLeftUnderAnotherRoot = 4,
             FilesAttached = 5,
             ScenesWithoutAnEntry = 6,
             NamesNotComposedHere = 7,
@@ -37,8 +35,6 @@ public sealed class LinkRunTests
                 + "30 not imported, "
                 + "16 links removed, 18 waiting for a later job, 34 performers listed in Whisparr. "
                 + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "
-                + "Some files were not linked: Whisparr has their scene under a different root folder from the "
-                + "files. Nothing was copied. "
                 + "Some files were not linked: they are on a different drive from the top of their library path. "
                 + "Nothing was copied. "
                 + "Some files were not linked: they are not on disk, or Cove cannot write to them. "

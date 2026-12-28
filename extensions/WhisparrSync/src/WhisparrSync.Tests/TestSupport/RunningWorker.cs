@@ -1,10 +1,9 @@
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>The extension's worker, running as Cove runs it and woken when a case says so.</summary>
-/// <remarks>
-/// The timer it waits on is fired by hand, and the time is the host's own <see cref="MovableClock"/>.
-/// What it does in between is the shipped body over the host's container.
-/// </remarks>
+/// <summary>
+/// The extension's worker, running as Cove runs it. The timer it waits on is fired by hand, and the
+/// time is the host's own <see cref="MovableClock"/>.
+/// </summary>
 internal sealed class RunningWorker : IAsyncDisposable
 {
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(30);
@@ -23,14 +22,14 @@ internal sealed class RunningWorker : IAsyncDisposable
         Body = host.Extension.RunAsync(new WithItsOwnClock(host.Services, this), _stopping.Token);
     }
 
-    /// <summary>What Cove holds while the worker runs.</summary>
     public Task Body { get; }
 
-    /// <summary>Starts it for a host whose clock is a <see cref="MovableClock"/>.</summary>
     public static RunningWorker Start(WhisparrSyncHost host) => new(host);
 
-    /// <summary>Starts it and runs the pass that its first wake always runs.</summary>
-    /// <remarks>That pass marks where the history ends and scans whatever batch is waiting.</remarks>
+    /// <summary>
+    /// Starts it and runs the pass that its first wake always runs. That pass marks where the
+    /// history ends and scans whatever batch is waiting.
+    /// </summary>
     public static async Task<RunningWorker> StartWithAPassAsync(WhisparrSyncHost host)
     {
         var worker = Start(host);
@@ -38,7 +37,6 @@ internal sealed class RunningWorker : IAsyncDisposable
         return worker;
     }
 
-    /// <summary>Runs one pass of a worker that is started for it and then stopped.</summary>
     public static async Task RunOnePassAsync(WhisparrSyncHost host)
     {
         await using var worker = await StartWithAPassAsync(host);
@@ -57,7 +55,6 @@ internal sealed class RunningWorker : IAsyncDisposable
         await TakenAsync();
     }
 
-    /// <summary>Wakes it once the time between two passes has gone by, so the wake runs a pass.</summary>
     public Task PassAsync() => WakeAsync(PassInterval);
 
     /// <summary>Fires the timer and waits for nothing.</summary>
@@ -67,7 +64,6 @@ internal sealed class RunningWorker : IAsyncDisposable
         _timer.Fire();
     }
 
-    /// <summary>Answers once the body has taken one more wake.</summary>
     public async Task TakenAsync()
     {
         var taken = _taken.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);

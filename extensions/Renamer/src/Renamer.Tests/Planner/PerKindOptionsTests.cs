@@ -92,7 +92,7 @@ public sealed class PerKindOptionsTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(TextRoot), item.ResolvedDestinationRoot);
+        Assert.Equal(Fwd(TextRoot) + "/Manuals", item.TargetFolderPath);
     }
 
     [Fact]
@@ -109,7 +109,6 @@ public sealed class PerKindOptionsTests
             },
         };
 
-        // The routing maps reach the resolver through the per-batch lookups, not off the options.
         var lookups = new RouteLookups(
             new Dictionary<int, Destination>(),
             new Dictionary<int, Destination> { [7] = Dest.At(TagRoot, "Manuals") },
@@ -120,7 +119,6 @@ public sealed class PerKindOptionsTests
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
-        Assert.Equal(Fwd(TagRoot), item.ResolvedDestinationRoot);
-        Assert.Equal("Tag:manual", item.MatchedRule);
+        Assert.Equal(Fwd(TagRoot) + "/Manuals", item.TargetFolderPath);
     }
 }

@@ -1,16 +1,15 @@
 namespace WhisparrSync.Missing;
 
-// The surface's own URL module writes this encoding. A key or value that serialises one way in the
-// browser and parses another way here answers an unfiltered page that looks correct. Each pair is
-// its own percent-encoded segment, so a value carrying either separator survives the round trip.
+// The UI's own URL module writes this encoding, and a difference between the two answers an
+// unfiltered page that looks correct. Each pair is its own percent-encoded segment, so a value can
+// hold either separator.
 internal static class MissingFilterForm
 {
     internal const char PairSeparator = ',';
 
     internal const char KeySeparator = ':';
 
-    // A malformed segment is skipped rather than refused: a hand-edited link narrows by what it
-    // does say instead of answering an error.
+    // A malformed segment is skipped, so an edited link still narrows by the rest.
     internal static IReadOnlyDictionary<string, string> Read(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

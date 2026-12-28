@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { createElement } from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
 import { bannerLineFor, bannerOf, permissionDenial } from "../../common/lib/testAnswers";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../../wire";
 import { ImportBanner } from "./ImportBanner";
-
-vi.mock("@cove/runtime/api", () => import("../../common/lib/testHost"));
-
-beforeEach(resetHost);
-afterEach(cleanup);
 
 const CARD = "Cove did not import these files from Whisparr";
 const NOT_CHECKED = "Cove could not check for files it did not import";
@@ -43,7 +38,6 @@ function mount(
   return userEvent.setup();
 }
 
-// Each group as its heading, its next step and its files.
 function groups() {
   const lists = screen.getAllByRole("list");
   return screen.getAllByRole("heading", { level: 4 }).map((heading, at) => [
@@ -57,14 +51,14 @@ function groups() {
 
 // The first read has answered.
 async function answered(client: QueryClient) {
-  await waitFor(() => {
+  await waitFor(() =>
     expect(
       client
         .getQueryCache()
         .getAll()
         .map(({ state }) => state.status),
-    ).toEqual(["success"]);
-  });
+    ).toEqual(["success"]),
+  );
 }
 
 test("an answer that lists nothing draws nothing", async () => {
@@ -78,9 +72,7 @@ test("an answer that lists nothing draws nothing", async () => {
 test("a read that has not answered draws nothing", async () => {
   mount(neverAnswers);
 
-  await waitFor(() => {
-    expect(callsTo("GET", "import/banner")).toHaveLength(1);
-  });
+  await waitFor(() => expect(callsTo("GET", "import/banner")).toHaveLength(1));
   expect(document.body.textContent).toBe("");
 });
 
@@ -108,9 +100,7 @@ test("Try again on a failed check reads the list again", async () => {
 
   await user.click(await screen.findByRole("button", { name: "Try again" }));
 
-  await waitFor(() => {
-    expect(callsTo("GET", "import/banner")).toHaveLength(2);
-  });
+  await waitFor(() => expect(callsTo("GET", "import/banner")).toHaveLength(2));
 });
 
 test("a list that could not be read again stays, with a notice and its own Try again", async () => {
@@ -127,9 +117,7 @@ test("a list that could not be read again stays, with a notice and its own Try a
   const reads = callsTo("GET", "import/banner").length;
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
-  await waitFor(() => {
-    expect(callsTo("GET", "import/banner")).toHaveLength(reads + 1);
-  });
+  await waitFor(() => expect(callsTo("GET", "import/banner")).toHaveLength(reads + 1));
   expect(within(card).getByText("/media/a.mp4")).toBeTruthy();
 });
 
@@ -288,9 +276,7 @@ test("Dismiss all asks first, then clears what the server recorded and takes the
   expect(callsTo("POST", "import/banner/dismiss")).toHaveLength(0);
   await user.click(within(dialog).getByRole("button", { name: "Dismiss all" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByRole("region", { name: CARD })).toBeNull());
   expect(callsTo("POST", "import/banner/dismiss").map((call) => call.body)).toEqual([view]);
 });
 
@@ -367,11 +353,11 @@ test("a file held for a metadata server says so under the file", async () => {
 
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
 
-  await waitFor(() => {
+  await waitFor(() =>
     expect(screen.getByRole("listitem").textContent).toContain(
       "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.",
-    );
-  });
+    ),
+  );
 });
 
 test("a Try again that got no answer says so under the file", async () => {
@@ -398,9 +384,7 @@ test("a file the account may not import and a list it may not clear say which pe
 
   await user.click(screen.getByRole("button", { name: "Dismiss all" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
-  await waitFor(() => {
-    expect(screen.getAllByText(said)).toHaveLength(2);
-  });
+  await waitFor(() => expect(screen.getAllByText(said)).toHaveLength(2));
 });
 
 test("the last file taken in takes the card away and leaves one line", async () => {
@@ -438,9 +422,9 @@ test("a file still listed that cannot be tried again says that alone", async () 
 
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull(),
+  );
   expect(screen.queryByText(NOT_TRIED)).toBeNull();
 });
 
@@ -465,15 +449,13 @@ test("dismissing a file that cannot be tried again leaves no line about it", asy
   onRoute("POST", "import/banner/dismiss", NOTHING);
   const user = mount(RETRYABLE);
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull();
-  });
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull(),
+  );
 
   await user.click(screen.getByRole("button", { name: "Dismiss all" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
 
-  await waitFor(() => {
-    expect(screen.queryByRole("region")).toBeNull();
-  });
+  await waitFor(() => expect(screen.queryByRole("region")).toBeNull());
   expect(screen.queryByText(NOT_TRIED)).toBeNull();
 });

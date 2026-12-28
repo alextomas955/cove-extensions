@@ -1,12 +1,12 @@
 /**
- * The one editor every destination in this panel uses. No path is ever typed: Cove owns the library
- * paths, so a typed copy of one here would point at nothing the moment the user changed it in Cove,
- * while a chosen root is a reference that follows.
+ * The user picks a library path and never types one, because Cove owns them and a typed copy would
+ * go stale.
  */
 import type { Ref } from "react";
 
-import { Field, Select, TextInput, PathShapeHint, StatusText } from "@cove-extensions/ui-shared";
+import { Field, Select, TextInput, StatusText } from "@cove-extensions/ui-shared";
 
+import { PathShapeHint } from "../common/ui/pathHints";
 import { TemplateAdvisories } from "./templateAdvisories";
 
 import {
@@ -20,12 +20,10 @@ import {
 interface DestinationFieldProps {
   value: Destination;
   onChange: (value: Destination) => void;
-  /** Cove's configured library paths, from `/library-paths`. */
   library: LibraryPathsState;
-  /** Shown above the template input; omit inside a row that already names itself. */
+  /** Omit it inside a row that already names itself. */
   label?: string;
   helper?: string;
-  /** Handed to the template input so the panel's at-caret token insertion can reach it. */
   templateRef?: Ref<HTMLInputElement>;
   onTemplateFocus?: () => void;
 }
@@ -44,8 +42,8 @@ export function DestinationField({
   const options = [
     { value: CONTAINING_ROOT, label: CONTAINING_ROOT_LABEL },
     ...library.paths.map((path) => ({ value: path, label: path })),
-    // The stale root is offered as its own option so the select shows what is actually stored rather
-    // than silently reading as "the file's own library path", which is a different destination.
+    // An option of its own, so that the select shows the stored root and not "the file's own
+    // library path", which is another destination.
     ...(stale ? [{ value: value.root, label: `${value.root} (no longer a library path)` }] : []),
   ];
 
@@ -55,13 +53,10 @@ export function DestinationField({
         <>
           <Select
             id={id}
-            // The matched path, so a root stored in Cove's own platform spelling selects the library
-            // path it names rather than falling off the list. The stored value is left as it is: it
-            // names the right folder, and rewriting it on load would be an edit the user did not make.
+            // The path as Cove spells it, so that a root stored with other slashes still selects
+            // it. The stored value stays, because the user made no edit.
             value={chosen ?? value.root}
-            onChange={(root) => {
-              onChange({ ...value, root });
-            }}
+            onChange={(root) => onChange({ ...value, root })}
             options={options}
           />
           {stale ? (
@@ -83,17 +78,14 @@ export function DestinationField({
             id={id}
             describedBy={describedBy}
             value={value.template}
-            onChange={(template) => {
-              onChange({ ...value, template });
-            }}
+            onChange={(template) => onChange({ ...value, template })}
             onFocus={onTemplateFocus}
             inputRef={templateRef}
             mono
             placeholder="$studio/$year"
           />
-          {/* Reworded rather than suppressed when the picker is hidden. A typed path is still about
-              to become literal folder names, and this is the only line that says so - while naming a
-              control that is not on screen leaves the user nothing to act on. */}
+          {/* Reworded and not hidden when there is no picker: this is the only line that says a
+              typed path becomes folder names. */}
           <PathShapeHint
             value={value.template}
             message={
@@ -102,8 +94,11 @@ export function DestinationField({
                 : "This is a folder template, not a path. The whole thing becomes folder names under this destination's root."
             }
           />
-          {/* Rendered by the one editor every destination uses, so a new destination cannot ship
-              without the token advisory. */}
+          {value.template.includes("\\") ? (
+            <StatusText kind="warning">
+              Use / between folders. A \ doesn&apos;t start a new folder.
+            </StatusText>
+          ) : null}
           <TemplateAdvisories value={value.template} />
         </>
       )}

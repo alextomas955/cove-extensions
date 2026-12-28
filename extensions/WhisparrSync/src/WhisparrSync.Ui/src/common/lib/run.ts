@@ -1,4 +1,3 @@
-/** One background run, from its job's status to what a page says of it. */
 import type { UseQueryResult } from "@tanstack/react-query";
 
 import type { BulkJobStatus } from "../../wire";
@@ -11,27 +10,25 @@ import {
   RUN_WAS_CANCELLED,
   RUN_WAS_NOT_STARTED,
 } from "../ui/copy";
+import type { Outcome } from "../ui/OutcomeLine";
 import type { FailedPress } from "./pressLogic";
 
-/** What a press that starts a run says where no answer named a job. */
-export function startFailure(press: FailedPress<unknown>): {
-  readonly kind: "error" | "warning";
-  readonly sentence: string;
-} {
-  if (press.kind === "refused") return { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] };
-  return press.notTaken
-    ? { kind: "error", sentence: RUN_WAS_NOT_STARTED }
-    : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
+export function startFailure(press: FailedPress<unknown>): Outcome {
+  if (press.kind === "refused") return { mark: "problem", sentence: PRESS_WAS_REFUSED[press.by] };
+  return {
+    mark: "problem",
+    sentence: press.notTaken ? RUN_WAS_NOT_STARTED : RUN_START_NOT_CONFIRMED,
+  };
 }
 
-/** A run that is over. Its line is the job's own, or ours where the job wrote none. */
+/** Its line is the job's own, or ours where the job wrote none. */
 export type EndedRun = { readonly line: string } & (
   | { readonly kind: "done" }
   /** It counted no item. Its line says why, or what it did that it does not count. */
   | { readonly kind: "nothingToDo" }
   /** It left an item undone: one that failed, or only ones it had nothing to do for. */
   | { readonly kind: "partly"; readonly failed: boolean }
-  /** It failed or was cancelled, also where a setup check kept it from starting. */
+  /** Also where a setup check kept it from starting. */
   | { readonly kind: "stopped"; readonly cancelled: boolean }
   /** Cove no longer answers for it, and it can still run. */
   | { readonly kind: "unknown" }
@@ -39,7 +36,7 @@ export type EndedRun = { readonly line: string } & (
 
 export type Run = { readonly kind: "underWay"; readonly queued: boolean } | EndedRun;
 
-/** @param status what Cove answers for the job, or null where it no longer answers for it */
+/** @param status null where Cove no longer answers for the job */
 export function runOf(status: BulkJobStatus | null): Run {
   switch (status?.status) {
     case undefined:
@@ -78,7 +75,6 @@ function completedRun(
   return { kind: (entitiesApplied ?? 0) > 0 ? "done" : "nothingToDo", line };
 }
 
-/** The run `jobId` as its followed status reads, or null where none was started. */
 export function followedRun(
   jobId: string | null,
   { data, isError }: Pick<UseQueryResult<BulkJobStatus, unknown>, "data" | "isError">,
@@ -88,24 +84,22 @@ export function followedRun(
   return data === undefined ? { kind: "underWay", queued: false } : runOf(data);
 }
 
-/** How an ended run went wrong, or null where it did not. Red is for a run that failed alone. */
-export function problemIn(run: EndedRun): "error" | "warning" | null {
+export function problemIn(run: EndedRun): "problem" | null {
   switch (run.kind) {
     case "done":
     case "nothingToDo":
       return null;
     case "partly":
-      return run.failed ? "warning" : null;
+      return run.failed ? "problem" : null;
     case "stopped":
-      return run.cancelled ? "warning" : "error";
     case "unknown":
-      return "warning";
+      return "problem";
   }
 }
 
 /**
- * What an ended run over the cards on screen has to say, or null for one that changed every item it
- * was given, because the cards show that. No card shows a search, so a search is always answered.
+ * @returns null for a run that changed every item, because the cards show that. No card shows a
+ * search, so a search is always answered
  */
 export function unshownResult(run: Run | null, isSearch: boolean): EndedRun | null {
   if (run === null || run.kind === "underWay") return null;

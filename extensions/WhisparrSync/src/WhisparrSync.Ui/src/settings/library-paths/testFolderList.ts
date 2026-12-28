@@ -1,11 +1,10 @@
-/** The library folders as a list, over a host that answers for them. */
 import { expect } from "vitest";
 import { createElement } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, onRoute } from "../../common/lib/testHost";
-import { createTestQueryClient, withQueryClient } from "../../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import type {
   FolderAgreementRootLine,
   FolderAgreementView,
@@ -15,7 +14,7 @@ import {
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
-} from "../settingsCopy";
+} from "./libraryPathsCopy";
 import { FolderList } from "./FolderAgreementSection";
 import { useFolderAgreement } from "./useFolderAgreement";
 

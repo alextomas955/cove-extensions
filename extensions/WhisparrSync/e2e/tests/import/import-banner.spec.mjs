@@ -1,4 +1,5 @@
 import { expect } from "@cove-extensions/e2e";
+import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,6 @@ import {
   SETTINGS_PAGE_PATH,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
@@ -24,8 +24,8 @@ const BANNER_HEADING = "Cove did not import these files from Whisparr";
 const BANNER_READ_BUDGET_MS = 90_000;
 
 /**
- * Opens the settings panel and answers the roots the page was told of. The page reads them once per
- * load, and an absent banner proves nothing until that read has landed.
+ * The page reads the roots once per load, and an absent banner proves nothing until that read has
+ * landed.
  */
 async function rootsAfterOpening(page, baseUrl) {
   const [read] = await Promise.all([
@@ -74,8 +74,7 @@ test("the banner names a file Cove could not take, and goes once that file is de
   await expect(banner).toContainText("Not found in a library path");
   await expect(banner).toContainText(`${WHISPARR_ROOT}/${tail}`);
 
-  const covePath = await placeVideoUnregistered({
-    container: isolatedCove.container,
+  const covePath = await placeVideoUnregistered(isolatedCove, {
     destPath: `${COVE_ROOT}/${tail}`,
   });
   await deliverFile(await sizeOnDisk(isolatedCove, covePath));
