@@ -104,7 +104,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
   hardLinksUnreadable: "Cove could not read Whisparr's hard-link setting.",
   notWritable:
-    "Cove cannot write in this library path. Give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
+    "Cove cannot write in this library path. If the folder is empty or missing, mount its drive. Otherwise give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
   linkRefused:
     "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
   notRegistered: "Whisparr does not have Cove's import webhook yet.",
