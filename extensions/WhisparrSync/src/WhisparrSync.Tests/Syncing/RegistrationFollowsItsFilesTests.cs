@@ -65,10 +65,65 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.EndsWith("1 imported by Whisparr, 1 link removed.", said, StringComparison.Ordinal);
 
         File.Delete(file);
-        await host.Library.ForgetFileAsync(file);
+        await using (var db = host.NewContext())
+        {
+            Assert.Equal(1, await db.Videos.Where(video => video.Id == 1).ExecuteDeleteAsync(Ct));
+        }
+
         await host.SyncLibraryAsync();
 
         Assert.Empty(LinksIn(host, 1));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASceneAddedAgainAfterItsFileMovedLosesItsOldLink(bool toAnotherDrive)
+    {
+        await using var host = await SyncedAsync();
+        await (toAnotherDrive ? MoveTheFileAsync(host) : MoveTheFileOnItsDriveAsync(host));
+        host.Whisparr.Scenes.Clear();
+        host.Whisparr.SceneFiles.Clear();
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.StartsWith("1 scene added.", said, StringComparison.Ordinal);
+        Assert.EndsWith("1 link removed.", said, StringComparison.Ordinal);
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
+    }
+
+    // Renamer moves a file at any time. Whisparr still records the scene at the old link, which now is the
+    // only name of the file. The sync holds this database while it reads the library, so the file's new
+    // place is recorded after it.
+    [Fact]
+    public async Task ASceneWhoseFileMovesToAnotherDriveAfterTheSyncPassedItKeepsItsOldLinkUntilTheNextSync()
+    {
+        await using var host = await SyncedAsync();
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(
+            host.LibraryFolder + "/second/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
+        var link = Assert.Single(LinksIn(host, 0));
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie"))
+            {
+                File.Delete(host.LibraryFolder + "/owned/scene.mp4");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.SyncLibraryAsync();
+
+        Assert.False(File.Exists(host.LibraryFolder + "/owned/scene.mp4"));
+        Assert.Contains(link, LinksIn(host, 0));
+
+        await MoveTheFileAsync(host);
+        await host.SyncLibraryAsync();
+
+        Assert.DoesNotContain(link, LinksIn(host, 0));
+        Assert.Single(LinksIn(host, 1));
     }
 
     // Whisparr still records the scene's file at the link in the first folder.
@@ -398,6 +453,25 @@ public sealed class RegistrationFollowsItsFilesTests
 
         host.AssertFailed(said);
         Assert.StartsWith("PUT movie/", Assert.Single(host.Whisparr.Writes).ToString(), StringComparison.Ordinal);
+    }
+
+    // Only the add's refusal said that Whisparr has the scene, and nothing says where.
+    [Fact]
+    public async Task ASceneWhoseFolderWhisparrDidNotSayIsNotConfirmed()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Get
+            && sent.ToString().StartsWith("GET movie", StringComparison.Ordinal)
+            || sent.Is(HttpMethod.Post, "movie/list")
+                ? WhisparrDouble.Lost()
+                : null;
+
+        await host.SyncLibraryAsync();
+
+        host.AssertFailed("0 scenes added, 1 not confirmed by Whisparr.");
+        Assert.Equal(["POST movie"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.Single(LinksIn(host, 0));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

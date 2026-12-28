@@ -172,8 +172,10 @@ stays for longer when:
 - **The file is less than an hour old, Whisparr was not running, or Cove could not remove the link.** The
   next deleted video, Cove scan or library sync tries again.
 - **Another video has the same scene, or you moved the file to another drive.** A library sync removes the
-  link after it linked the other file. If the sync says that some files were not linked, correct that
-  first.
+  link after it linked the other file and Whisparr has the scene with that file. If the sync says that
+  some files were not linked or some scenes were not added, correct that first.
+- **The video is still in Cove, without a file.** Cove keeps the link, because Whisparr downloads a
+  monitored scene that lost its file. Delete the video too.
 - **Whisparr downloaded the file into `.wsync` itself.** Delete the file in Whisparr too.
 - **The file was linked for two scenes.** This is so when the video had two StashDB IDs, or when you
   corrected its ID and then selected **Link my file**. Cove cannot tell the second hard link from a file

@@ -34,7 +34,7 @@ internal sealed record LinkRun
     internal int LinksRemoved { get; init; }
 
     // Links whose file changed too recently to decide about, that the file system did not let go, or
-    // that only a library sync removes.
+    // that Whisparr can still need for a scene whose video Cove has.
     internal int LinksWaiting { get; init; }
 
     // Scenes whose files were deleted, and that no video in Cove has any more.
