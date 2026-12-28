@@ -478,7 +478,7 @@ test("on the narrowest card the actions stay on one row, and the marks of a card
       scene({
         title: "Boats at Low Tide",
         state: "monitored",
-        download: { stage: "downloading", percent },
+        download: { stage: "downloading", percent, reason: null },
         ...IN_WHISPARR,
       }),
       lamps,
@@ -563,7 +563,9 @@ test("after a search the card shows its download by itself", async ({ page, base
   const tents = scene({ title: "Two Tents by a Road", state: "monitored", ...IN_WHISPARR });
   let searched = false;
   await answerRoute(page, "GET", route, () => {
-    const download = searched ? { stage: /** @type {const} */ ("downloading"), percent: 45 } : null;
+    const download = searched
+      ? { stage: /** @type {const} */ ("downloading"), percent: 45, reason: null }
+      : null;
     return missingPage({
       cards: [{ ...tents, download }],
       catalogueSize: 1,
