@@ -150,6 +150,112 @@ public sealed class DeletedFilesTests
         Assert.Single(host.Whisparr.Writes);
     }
 
+    // Each way leaves a link to the same file in the scene's folder under both library paths.
+    [Theory]
+    [InlineData("no path in Whisparr", "2 links removed. 1 scene unmonitored because you deleted its file.")]
+    [InlineData("the move is refused", "2 links removed. 1 scene unmonitored because you deleted its file.")]
+    [InlineData("the scene is excluded", "2 links removed.")]
+    public async Task BothLinksToAFileThatMovedBeforeItsDeleteGo(string why, string said)
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        var second = host.AddLibraryFolder("/config/second");
+        if (why == "the move is refused")
+        {
+            host.Whisparr.HoldsRootFolder("/config/second");
+            await host.AddFileAsync(second + "/owned/another.mp4");
+            host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put ? WhisparrDouble.Error() : null;
+        }
+        else if (why == "the scene is excluded")
+        {
+            host.Whisparr.Scenes.Clear();
+            host.Whisparr.Excludes("a");
+        }
+
+        var moved = await MoveAsync(host, video, second + "/a/scene.mp4");
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync();
+        Assert.Single(Links(host));
+        Assert.Single(WhisparrSyncHost.LinksIn(second));
+        host.Whisparr.Answering = null;
+
+        await ForgetAsync(host, video);
+        File.Delete(moved);
+        await ReportDeletedAsync(host, video);
+
+        Assert.Equal(said, await RunAsync(host));
+        Assert.Empty(Links(host));
+        Assert.Empty(WhisparrSyncHost.LinksIn(second));
+    }
+
+    // A link keeps the extension its file had, so the file has a second one in the same folder.
+    [Fact]
+    public async Task BothLinksToAFileWhoseExtensionChangedBeforeItsDeleteGo()
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        await MoveAsync(host, video, host.LibraryFolder + "/a/scene.mkv");
+        await host.SyncLibraryAsync();
+        Assert.Equal(2, Links(host).Count);
+
+        await DeleteAsync(host, video, "scene.mkv");
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
+        Assert.Equal("Whisparr did not change 1 scene whose file you deleted." + TriesAgain, await RunAsync(host));
+        Assert.Equal(2, Links(host).Count);
+
+        host.Whisparr.Answering = null;
+        await host.EndLibraryScanAsync();
+        Assert.Equal(
+            "2 links removed. 1 scene unmonitored because you deleted its file.", await RunAsync(host));
+        Assert.Empty(Links(host));
+    }
+
+    // Whisparr can record the scene at one of the two links, and it still has to have a file.
+    [Fact]
+    public async Task BothLinksToADeletedFileStayWhereAnotherVideoHasTheScene()
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        await MoveAsync(host, video, host.LibraryFolder + "/a/scene.mkv");
+        await host.SyncLibraryAsync();
+        await host.AddFileAsync(host.LibraryFolder + "/a/second.mp4", await host.Library.SceneAsync("a"));
+
+        await DeleteAsync(host, video, "scene.mkv");
+        await RunAsync(host);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(2, Links(host).Count);
+    }
+
+    // Cove can delete a video and leave its file. The links in a library path that Cove has twice are as
+    // many as the names of the file, if they are counted under each path to it.
+    [Theory]
+    [InlineData("neither")]
+    [InlineData("the first")]
+    [InlineData("the second")]
+    public async Task TheLinksToAFileThatIsStillInTheLibraryStayWhereTheSceneHasTwo(string hasTwice)
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        var second = host.AddLibraryFolder("/config/second");
+        var kept = await MoveAsync(host, video, second + "/a/scene.mp4");
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync();
+        if (hasTwice != "neither")
+        {
+            host.NameTwice(hasTwice == "the first" ? host.LibraryFolder : second);
+        }
+
+        await ForgetAsync(host, video);
+        await ReportDeletedAsync(host, video);
+
+        Assert.Equal("No link to a deleted file was found.", await RunAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.True(File.Exists(kept));
+        Assert.Single(Links(host));
+        Assert.Single(WhisparrSyncHost.LinksIn(second));
+    }
+
     // Cove finds a library path in Whisparr by a file in it, and holds the answer only for a time.
     [Fact]
     public async Task TheLastVideoOfALibraryPathIsHandledToo()
@@ -575,6 +681,17 @@ public sealed class DeletedFilesTests
         await db.VideoFiles.Where(file => file.VideoId == video).ExecuteDeleteAsync(Ct);
         await db.Set<VideoRemoteId>().Where(row => row.VideoId == video).ExecuteDeleteAsync(Ct);
         Assert.Equal(1, await db.Videos.Where(row => row.Id == video).ExecuteDeleteAsync(Ct));
+    }
+
+    // On one drive, so the file stays the one it was.
+    private static async Task<string> MoveAsync(WhisparrSyncHost host, int video, string to)
+    {
+        var from = host.LibraryFolder + "/a/scene.mp4";
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Move(from, to);
+        await host.Library.ForgetFileAsync(from);
+        await host.Library.FileAsync(to, video, new FileInfo(to).Length);
+        return to;
     }
 
     // A link whose file is gone, as an earlier run of Cove left it.

@@ -78,7 +78,11 @@ internal sealed class DeletedFilesCleanUp(
             // Without the time Whisparr takes to answer, which does not grow with the library.
             reading += clock.GetElapsedTime(since);
             linksLeft |= await RemoveAsync(
-                [.. batch.Where(folder => folder.Removable > 0)], target, scenes, tally, ct)
+                [.. batch.Where(folder => folder.Removable > 0 || folder.RemovableOnceDeleted > 0)],
+                target,
+                scenes,
+                tally,
+                ct)
                 .ConfigureAwait(false);
             since = clock.GetTimestamp();
         }
@@ -119,7 +123,7 @@ internal sealed class DeletedFilesCleanUp(
 
             foreach (var folder in scene)
             {
-                if (sweep.RemoveLinksIn(folder, keepsTheLast: isOwned) is not var (removed, stillThere))
+                if (sweep.RemoveLinksIn(folder, isOwned) is not var (removed, stillThere))
                 {
                     tally.Add(new LinkRun { LinksWaiting = folder.Removable });
                     continue;

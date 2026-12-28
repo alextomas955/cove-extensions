@@ -12,6 +12,12 @@ internal enum TreeNameKept
     /// <summary>The file has another name, so removing this one would free nothing.</summary>
     StillNamedElsewhere,
 
+    /// <summary>
+    /// Every name of the file is a link of this scene, so the library has none. The links may go once no
+    /// video in Cove has the scene.
+    /// </summary>
+    NamedByItsSceneAlone,
+
     WaitingToSettle,
 
     OutsideTheEntityFolder,
@@ -52,12 +58,15 @@ internal static class TreeLinkRemovalGuard
     /// <summary>Null where nothing about the file speaks against removing the name. Whether the scene
     /// still needs it is for <see cref="TreeSweepStep"/> to decide.</summary>
     /// <remarks><paramref name="read"/> is the identity read at the name itself, null where nothing
-    /// was.</remarks>
+    /// was. <paramref name="linksOfTheScene"/> is how many links to the file the scene has in all its
+    /// folders. A link counted twice stands for the library's own name, so each folder has to be counted
+    /// once.</remarks>
     internal static TreeNameKept? Decide(
         string entityFolder,
         string namePath,
         ProbedLink? read,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int linksOfTheScene = 1)
     {
         if (NameDirectlyIn(entityFolder, namePath) is not { } name)
         {
@@ -74,17 +83,20 @@ internal static class TreeLinkRemovalGuard
             return TreeNameKept.NotComposedHere;
         }
 
-        // The other name is the library's own, or a link in another folder. IsLeftBehind decides about
-        // a link of the same scene. Two scenes linked to one file keep each other's links, because
-        // nothing at either name says that the other one is not the library's.
-        if (file.Names > 1)
+        // The other name is the library's own, or a link of another scene. Two scenes linked to one file
+        // keep each other's links, because nothing at either name says that the other one is not the
+        // library's.
+        if (file.Names > 1 && file.Names != linksOfTheScene)
         {
             return TreeNameKept.StillNamedElsewhere;
         }
 
-        return now - file.Changed < SettleWindow
-            ? TreeNameKept.WaitingToSettle
-            : null;
+        if (now - file.Changed < SettleWindow)
+        {
+            return TreeNameKept.WaitingToSettle;
+        }
+
+        return file.Names > 1 ? TreeNameKept.NamedByItsSceneAlone : null;
     }
 
     /// <summary>

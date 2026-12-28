@@ -51,7 +51,7 @@ public sealed class RegistrationFollowsItsFilesTests
     }
 
     // Two library folders on one drive. The moved file keeps its link in the first and gets one in the
-    // second. Each of the two links would keep the other, and the space of the file, after its delete.
+    // second.
     [Fact]
     public async Task ASceneWhoseFileMovedOnOneDriveKeepsOneLinkAndItsFileCanBeDeleted()
     {
