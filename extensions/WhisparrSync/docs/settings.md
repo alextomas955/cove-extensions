@@ -381,6 +381,7 @@ Cove's owner account can do everything here. Any other account needs these permi
 | Open this page.                                                               | Permission to change application settings (`system.settings.write`). |
 | Read what Whisparr has, on this page, the dashboard, and in the rest of Cove. | The **Videos** view permission (`videos.read`).                      |
 | See _Whisparr's reason_ for a download that failed.                           | The **Files** view permission (`files.read`).                        |
+| See the folder paths in the setup checks.                                     | Permission to configure extensions (`extensions.configure`).         |
 | Save this page, and use any control that changes Whisparr.                    | Permission to configure extensions (`extensions.configure`).         |
 
 No default Viewer or Member role has `system.settings.write` or `extensions.configure`.

@@ -1,4 +1,5 @@
 using System.Net;
+using Cove.Core.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -46,6 +47,27 @@ public sealed class SetupCheckTests
         Assert.Equal(
             [".coveignore", "scene.mp4"],
             Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheFoldersAreOnlyForAnAccountThatMayConfigure(bool mayConfigure)
+    {
+        await using var host = await FinishedAsync();
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayConfigure
+                ? [Permissions.VideosRead, Permissions.ExtensionsConfigure]
+                : [Permissions.VideosRead]);
+
+        foreach (var reading in new[]
+        {
+            await ReadAsync(host), await host.PostAsync<SetupCheckView>("setup/read-again"),
+        })
+        {
+            Assert.True(reading.Ready);
+            Assert.Equal(mayConfigure, reading.Items.Any(item => item.Subject is not null));
+        }
     }
 
     // A reinstalled Whisparr answers at the same address with the other source locked, and Cove has
