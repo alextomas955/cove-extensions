@@ -64,9 +64,11 @@ internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPr
         Func<T, RefusalKind> refusalOf,
         CancellationToken ct)
     {
+        // Neither gets the caller's token: a browser that leaves the page after Whisparr took the choice
+        // would lose the job that follows it, and keep the presses.
         if (kind is not WhisparrEntityKind.Performer)
         {
-            return choose(ct);
+            return choose(CancellationToken.None);
         }
 
         // Read before the wait, because a press made during it is the later choice.
@@ -75,8 +77,6 @@ internal sealed class NewReleasesPresses(JobQueue jobs, SerialGate<NewReleasesPr
             this,
             async (_, _) =>
             {
-                // Not the caller's token: a browser that leaves the page after Whisparr took the
-                // choice would keep the presses.
                 var chosen = await choose(CancellationToken.None).ConfigureAwait(false);
                 if (refusalOf(chosen) is RefusalKind.None or RefusalKind.InstanceDidNotReportTheChange)
                 {

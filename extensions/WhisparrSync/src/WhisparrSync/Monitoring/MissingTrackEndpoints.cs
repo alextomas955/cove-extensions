@@ -58,8 +58,10 @@ internal sealed class MissingTrackEndpoints(
         // job that does the rest.
         MonitorScope? scope = request.Mode is MissingEntryMode.TrackOnly ? null : ScopeOf(request.Mode);
         var listsFirst = scope is { } asked && EntityMonitoring.ListsOlderScenesFirst(entityKind, asked);
+        // Not the request's token: a browser that leaves after Whisparr took the add would lose the
+        // job that follows.
         return TypedResults.Ok(listsFirst
-            ? await AddAsync(ct).ConfigureAwait(false)
+            ? await AddAsync(CancellationToken.None).ConfigureAwait(false)
             : await newReleases.ChooseOtherwiseAsync(
                 entityKind, coveId, AddAsync, result => result.Refusal.Kind, ct).ConfigureAwait(false));
 
