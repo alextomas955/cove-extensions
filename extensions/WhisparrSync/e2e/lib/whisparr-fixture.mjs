@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import { createApiClient } from "@cove-extensions/e2e";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 import { GenericContainer, Wait } from "testcontainers";
 
 import { WHISPARR_APP_USER, WHISPARR_IMAGE } from "./whisparr-images.mjs";
@@ -118,6 +119,24 @@ export async function startWhisparr({
     },
 
     /**
+     * Stops Whisparr and leaves its container, so its address answers nothing and `startApp` brings
+     * it back at the same one.
+     */
+    async stopApp() {
+      await supervise(container, "-wd -d");
+    },
+
+    /** Answers once Whisparr does. */
+    async startApp() {
+      await supervise(container, "-u");
+      await pollUntil(
+        () => api.get(STATUS_PATH).catch(() => null),
+        (answered) => answered?.status === 200,
+        { timeoutMs: STARTUP_TIMEOUT_MS, intervalMs: 500, label: "Whisparr to answer again" },
+      );
+    },
+
+    /**
      * Call it before the harness's own `stop()`, which removes the volume this container can mount.
      */
     async stop() {
@@ -137,6 +156,19 @@ export async function startWhisparr({
   }
 
   return handle;
+}
+
+/** Has the image's own supervisor start or stop the app. */
+async function supervise(container, change) {
+  const ran = await container.exec(
+    ["sh", "-c", `s6-svc ${change} -T 30000 /run/service/service-whisparr`],
+    { user: "root" },
+  );
+  if (ran.exitCode !== 0) {
+    throw new Error(
+      `whisparr fixture: s6-svc ${change} exited ${String(ran.exitCode)}: ${ran.output}`,
+    );
+  }
 }
 
 /**

@@ -136,6 +136,9 @@ export const sceneResource = async (api, foreignId) =>
     )
   )[0];
 
+/** Each names its scene in `foreignId`. */
+export const exclusionsOf = (api) => instanceRead(api, "/api/v5/exclusions", "list", isList);
+
 const isHistoryPage = (json) =>
   Array.isArray(json?.records) && Number.isInteger(json?.totalRecords);
 const historyRoute = (pageSize) =>
