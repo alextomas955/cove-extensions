@@ -323,6 +323,41 @@ public sealed class SceneBatchJobTests
             WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.SceneIsNotExcluded), ran.Units[^1]);
     }
 
+    // A scene that was excluded in Whisparr itself can still be monitored there.
+    [Fact]
+    public async Task RemovingTheExclusionOfAMonitoredSceneSaysThatWhisparrCanDownloadIt()
+    {
+        await using var host = await StartAsync(held: true);
+        var unmonitored = await HoldsAsync(host, ThirdScene, monitored: false);
+        var notExcluded = await HoldsAsync(host, FourthScene);
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
+        host.Whisparr.Excludes(ThirdScene);
+
+        var ran = await RunAsync(host, "removeExclusion", [1, unmonitored, notExcluded]);
+
+        Assert.Empty(host.Whisparr.Exclusions);
+        Assert.Equal(
+            "2 scenes removed from the exclusion list, 1 already not excluded. Whisparr still monitors 1 scene "
+                + "and can download it.",
+            Assert.Single(ran.Summaries));
+        Assert.All(ran.Units, unit => Assert.Equal(JobUnitOutcome.Succeeded, unit.Outcome));
+    }
+
+    // The line could not say which of them Whisparr can download.
+    [Fact]
+    public async Task NoExclusionIsRemovedWhereWhisparrsScenesWereNotRead()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list") ? WhisparrDouble.Error() : null;
+
+        var ran = await RunAsync(host, "removeExclusion", [1]);
+
+        Assert.Single(host.Whisparr.Exclusions);
+        Assert.Equal(
+            "0 scenes removed from the exclusion list, 1 not confirmed by Whisparr.", Assert.Single(ran.Summaries));
+    }
+
     // The job reads the library as System, so what the user who started it may see is decided
     // apart.
     [Fact]

@@ -124,6 +124,15 @@ internal static class SummaryCounts
 
     private static string ToSeeTheVideo(string verb) => $"To see the video, select {verb} on the card.";
 
+    // For a run that removed exclusions.
+    internal static string StillMonitored(int count)
+        => count switch
+        {
+            0 => string.Empty,
+            1 => " Whisparr still monitors 1 scene and can download it.",
+            _ => $" Whisparr still monitors {CountedNoun.Scene.Counted(count)} and can download them.",
+        };
+
     internal static string Unchecked((int Count, string? NotAnsweredBy) scenes)
         => scenes.Count == 0
             ? string.Empty

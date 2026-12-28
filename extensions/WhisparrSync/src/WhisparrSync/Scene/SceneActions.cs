@@ -40,7 +40,7 @@ internal sealed class SceneActions(
             SceneBatchVerb.Search => SearchAsync(
                 coveId, connected, selection?.Exclusions, monitoredOnly: selection is not null, ct),
             SceneBatchVerb.Exclude => ExcludeAsync(coveId, connected, selection?.Held, ct),
-            SceneBatchVerb.RemoveExclusion => RemoveExclusionAsync(coveId, connected, ct),
+            SceneBatchVerb.RemoveExclusion => RemoveExclusionAsync(coveId, connected, selection?.Held, ct),
             _ => throw new UnreachableException(),
         };
 
@@ -176,12 +176,21 @@ internal sealed class SceneActions(
     private async Task<SceneActionResult> RemoveExclusionAsync(
         int coveId,
         WhisparrTarget? connected,
+        IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
         CancellationToken ct)
     {
         var (resolved, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
-        return Refused(resolved is null
-            ? refusal
-            : await resolved.RemoveExclusionAsync(ct).ConfigureAwait(false));
+        if (resolved is null)
+        {
+            return Refused(refusal);
+        }
+
+        var removed = Refused(await resolved.RemoveExclusionAsync(ct).ConfigureAwait(false));
+        return removed with
+        {
+            StillMonitored = removed.Refusal.Kind is RefusalKind.None
+                && selection?.GetValueOrDefault(resolved.RemoteId) is { Monitored: true },
+        };
     }
 
     // The one action here that can make Whisparr download. The answer claims only that Whisparr

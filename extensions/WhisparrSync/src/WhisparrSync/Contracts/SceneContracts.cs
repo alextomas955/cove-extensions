@@ -33,7 +33,11 @@ public sealed record SceneBatchRequest(
 /// False with no refusal is a search Whisparr accepted and that read did not confirm. It says
 /// nothing about a download.
 /// </summary>
-public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr);
+public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr)
+{
+    // Only for the summary of a selection. A click reads the scene again.
+    internal bool StillMonitored { get; init; }
+}
 
 /// <summary>What Whisparr holds for one scene, as the scene tab reads it. The tab draws no row for
 /// a null.</summary>

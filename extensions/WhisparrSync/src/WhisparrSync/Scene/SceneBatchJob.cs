@@ -17,8 +17,10 @@ internal sealed record SceneBatch(SceneBatchVerb Verb, int[] CoveIds)
     internal required CovePrincipal? Caller { get; init; }
 }
 
-// SearchUnconfirmed is a search Whisparr took that the read after it did not confirm.
-internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool SearchUnconfirmed = false)
+// SearchUnconfirmed is a search Whisparr took that the read after it did not confirm. StillMonitored
+// is a scene whose exclusion was removed while Whisparr monitors it.
+internal readonly record struct SceneBatchActed(
+    RefusalKind Refusal, bool SearchUnconfirmed = false, bool StillMonitored = false)
 {
     public static implicit operator SceneBatchActed(RefusalKind refusal) => new(refusal);
 
@@ -26,10 +28,16 @@ internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool Search
         => new(
             answered.Refusal.Kind,
             verb is SceneBatchVerb.Search
-                && answered is { Refusal.Kind: RefusalKind.None, SearchIsWithWhisparr: false });
+                && answered is { Refusal.Kind: RefusalKind.None, SearchIsWithWhisparr: false },
+            answered.StillMonitored);
 
     public override string ToString()
-        => SearchUnconfirmed ? "SearchNotConfirmed" : Refusal.ToString();
+        => (SearchUnconfirmed, StillMonitored) switch
+        {
+            (true, _) => "SearchNotConfirmed",
+            (_, true) => nameof(StillMonitored),
+            _ => Refusal.ToString(),
+        };
 }
 
 // AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused and
@@ -39,6 +47,8 @@ internal sealed record SceneBatchRun(
     SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0, int SearchesNotConfirmed = 0)
 {
     internal bool CancelledBehindASearch { get; init; }
+
+    internal int StillMonitored { get; init; }
 
     internal string Skipped { get; init; } = "skipped";
 
@@ -74,6 +84,8 @@ internal sealed class SceneBatchJob(
 
     private int _searchesNotConfirmed;
 
+    private int _stillMonitored;
+
     private bool _cancelledBehindASearch;
 
     internal async Task RunAsync(SceneBatch batch, CoreJobProgress progress, CancellationToken ct)
@@ -97,6 +109,7 @@ internal sealed class SceneBatchJob(
         var run = new SceneBatchRun(counts, _alreadyInThatState, _refused, _searchesNotConfirmed)
         {
             CancelledBehindASearch = _cancelledBehindASearch,
+            StillMonitored = _stillMonitored,
             Skipped = _skipped.Words(_target?.Source),
         };
 
@@ -121,6 +134,7 @@ internal sealed class SceneBatchJob(
         _alreadyInThatState +=
             outcome is JobUnitOutcome.Succeeded && acted.Refusal is not RefusalKind.None ? 1 : 0;
         _refused += acted.Refusal is RefusalKind.InstanceRefused ? 1 : 0;
+        _stillMonitored += acted.StillMonitored ? 1 : 0;
         if (outcome is JobUnitOutcome.Skipped)
         {
             _skipped.Note(acted.Refusal);
@@ -141,7 +155,7 @@ internal sealed class SceneBatchJob(
         target.Unanswered.ThrowIfStopped();
 
         var reading = _reading ?? await ReadOnceAsync(batch, target, ct).ConfigureAwait(false);
-        if (batch.Verb is SceneBatchVerb.Exclude && reading.Held is null)
+        if (batch.Verb is SceneBatchVerb.Exclude or SceneBatchVerb.RemoveExclusion && reading.Held is null)
         {
             // Not kept, so the next scene asks again until Whisparr counts as stopped.
             return RefusalKind.DidNotReachWhisparr;
@@ -169,9 +183,9 @@ internal sealed class SceneBatchJob(
             SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search
                 => new(Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
                     .ConfigureAwait(false)),
-            SceneBatchVerb.Exclude
+            SceneBatchVerb.Exclude or SceneBatchVerb.RemoveExclusion
                 => new(Held: await scenes.ReadSelectionHeldAsync(batch.CoveIds, target, ct).ConfigureAwait(false)),
-            SceneBatchVerb.Unmonitor or SceneBatchVerb.RemoveExclusion => new(),
+            SceneBatchVerb.Unmonitor => new(),
             _ => throw new UnreachableException(),
         };
 
@@ -220,13 +234,14 @@ internal sealed class SceneBatchJob(
         };
 
         return SummaryCounts.Outcome(
-            past,
-            CountedNoun.Scene,
-            run.Applied,
-            ending,
-            (run.AlreadyInThatState, "already " + state),
-            skipped,
-            refused,
-            (run.NotConfirmed, SummaryCounts.NotConfirmed));
+                past,
+                CountedNoun.Scene,
+                run.Applied,
+                ending,
+                (run.AlreadyInThatState, "already " + state),
+                skipped,
+                refused,
+                (run.NotConfirmed, SummaryCounts.NotConfirmed))
+            + SummaryCounts.StillMonitored(run.StillMonitored);
     }
 }

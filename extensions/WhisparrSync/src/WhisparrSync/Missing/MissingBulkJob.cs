@@ -91,19 +91,11 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
                 (run.Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr))
-            + StillMonitored(run.Scenes[SceneRegistration.StillMonitored])
+            + SummaryCounts.StillMonitored(run.Scenes[SceneRegistration.StillMonitored])
             + SummaryCounts.MayBeOwned(run.Scenes[SceneRegistration.MayBeOwned], "Monitor")
             + SummaryCounts.Unchecked(run.Unchecked)
             + (run.Scenes[SceneRegistration.NotAdded] > 0 && run.Refusal.Kind is not RefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
     }
-
-    private static string StillMonitored(int count)
-        => count switch
-        {
-            0 => string.Empty,
-            1 => " Whisparr still monitors 1 scene and can download it.",
-            _ => $" Whisparr still monitors {CountedNoun.Scene.Counted(count)} and can download them.",
-        };
 }
