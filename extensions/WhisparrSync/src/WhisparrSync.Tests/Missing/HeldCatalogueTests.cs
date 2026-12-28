@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -22,6 +23,37 @@ public sealed class HeldCatalogueTests
         await host.MissingPageAsync(query: query);
 
         Assert.Equal(reads, ReadsOf(host).Count());
+    }
+
+    // The tab reads its page again while a scene downloads, and ThePornDB takes few requests.
+    [Theory]
+    [InlineData("", 59, 1)]
+    [InlineData("", 61, 2)]
+    [InlineData("?fresh=true", 0, 2)]
+    public async Task ThePicturesAndTheCountOfThePornDbAreHeldAsLongAsTheList(string query, int seconds, int reads)
+    {
+        var clock = new MovableClock(DateTimeOffset.UnixEpoch);
+        await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        host.TakeScenesFromThePornDb();
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", ExampleLibrary.Studio);
+        await host.Library.StudioAsync(ExampleLibrary.Studio, "theporndb.net/graphql");
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        host.Whisparr.Holds(host.Whisparr.Knows("pictured", ExampleLibrary.Studio));
+        host.Whisparr.Holds(host.Whisparr.Knows("bare", ExampleLibrary.Studio));
+        host.Whisparr.ThePornDbScenes["pictured"] = new JsonObject { ["poster"] = "https://pictures.example/one" };
+        host.Whisparr.ProviderSceneCount = 7;
+
+        var first = await host.MissingPageAsync();
+        clock.Advance(TimeSpan.FromSeconds(seconds));
+        var again = await host.MissingPageAsync(query: query);
+
+        Assert.Equal(7, again.ProviderCatalogueCount);
+        Assert.Equal(["https://pictures.example/one"], again.Cards.Select(card => card.CoverUrl).OfType<string>());
+        Assert.Equal(first.Cards.Select(card => card.CoverUrl), again.Cards.Select(card => card.CoverUrl));
+        Assert.Equal(
+            [reads, reads, reads],
+            new[] { "/scenes/pictured", "/scenes/bare", "/scenes" }.Select(asked
+                => host.Whisparr.Requests.Count(sent => sent.Address.AbsolutePath == asked)));
     }
 
     // The list has the row numbers of one Whisparr, and a card action sends one of them. Behind one

@@ -19,7 +19,8 @@ internal sealed record MissingSet(
     IReadOnlyList<WhisparrCatalogueScene>? Excluded = null,
     int? ExclusionListLength = null,
     ResolvedProvider? Provider = null,
-    string? ProviderEntityId = null);
+    string? ProviderEntityId = null,
+    HeldCatalogue? Catalogue = null);
 
 // The owned and the excluded scenes are subtracted over the whole catalogue before it is paged, so
 // every page but the last is full.
@@ -52,22 +53,25 @@ internal sealed class MissingSetReader(
             return new MissingSet(null, identity.Refusal, []);
         }
 
-        var remaining = await RemainingAsync(
-            request.Kind, providerEntityId, provider, context, ct).ConfigureAwait(false);
+        var catalogue = await cache.ReadAsync(
+                context.Instance.Binding, context.Instance, context.Source, request.Kind, providerEntityId, ct)
+            .ConfigureAwait(false);
+        var remaining = await RemainingAsync(catalogue.Listed, provider, context, ct).ConfigureAwait(false);
 
-        return remaining with { Provider = provider, ProviderEntityId = providerEntityId };
+        return remaining with
+        {
+            Provider = provider,
+            ProviderEntityId = providerEntityId,
+            Catalogue = catalogue,
+        };
     }
 
     private async Task<MissingSet> RemainingAsync(
-        WhisparrEntityKind kind,
-        string providerEntityId,
+        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> listed,
         ResolvedProvider provider,
         MissingPageContext context,
         CancellationToken ct)
     {
-        var listed = await cache.ReadAsync(
-                context.Instance.Binding, context.Instance, context.Source, kind, providerEntityId, ct)
-            .ConfigureAwait(false);
         if (listed.Value is not { } scenes)
         {
             return new MissingSet(null, RefusalFor(listed), []);
@@ -132,11 +136,17 @@ internal sealed class MissingSetReader(
             .ConfigureAwait(false);
 
         // A number beside the tab reads as the whole answer, so an incomplete list shows none.
-        return derived is { Remaining: not null, ProviderEntityId: { } providerEntityId }
+        return derived is
+        {
+            Remaining: not null,
+            ProviderEntityId: { } providerEntityId,
+            Catalogue: { } catalogue,
+        }
             && await ListIsIncompleteAsync(
                     context,
                     new ProviderCatalogueRequest(request.Kind, providerEntityId),
                     derived,
+                    catalogue,
                     ct)
                 .ConfigureAwait(false)
                 ? new MissingCountView(null)
@@ -187,10 +197,21 @@ internal sealed class MissingSetReader(
         return leftOut.Value?.Count == left.Count;
     }
 
+    // Held, because the tab reads its page again and again while a scene downloads.
+    internal async Task<int?> SourceSizeAsync(
+        MissingPageContext context, ProviderCatalogueRequest entity, HeldCatalogue catalogue, CancellationToken ct)
+        => catalogue.SourceSize ??= await catalogues(context.Source)
+            .ReadCatalogueSizeAsync(entity, ct)
+            .ConfigureAwait(false);
+
     // True where Whisparr is not reading the entity's scenes in and the source counts more than it
     // lists, or answered no count. The source is asked last, because its requests are paced.
     private async Task<bool> ListIsIncompleteAsync(
-        MissingPageContext context, ProviderCatalogueRequest entity, MissingSet derived, CancellationToken ct)
+        MissingPageContext context,
+        ProviderCatalogueRequest entity,
+        MissingSet derived,
+        HeldCatalogue catalogue,
+        CancellationToken ct)
     {
         var held = await context.Instance
             .ReadEntityAsync(entity.Kind, entity.ProviderEntityId, ct)
@@ -200,9 +221,7 @@ internal sealed class MissingSetReader(
             return false;
         }
 
-        var counted = await catalogues(context.Source)
-            .ReadCatalogueSizeAsync(entity, ct)
-            .ConfigureAwait(false);
+        var counted = await SourceSizeAsync(context, entity, catalogue, ct).ConfigureAwait(false);
         return counted is not { } size
             || (size > derived.Listed.Count
                 && !await OnlyExcludedAreUnlistedAsync(context, entity, derived, size, ct).ConfigureAwait(false));

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -34,6 +35,7 @@ internal sealed class MissingPagePlanner(
                 Remaining: { } remaining,
                 ProviderEntityId: { } providerEntityId,
                 Provider: { } provider,
+                Catalogue: { } held,
             })
         {
             return Refused(derived.Refusal, catalogue);
@@ -46,7 +48,7 @@ internal sealed class MissingPagePlanner(
         }
 
         var entity = new ProviderCatalogueRequest(request.Kind, providerEntityId);
-        var counted = await catalogue.ReadCatalogueSizeAsync(entity, ct).ConfigureAwait(false);
+        var counted = await sets.SourceSizeAsync(context, entity, held, ct).ConfigureAwait(false);
 
         var page = InstanceCatalogueLogic.PageOf(
             listed,
@@ -78,7 +80,7 @@ internal sealed class MissingPagePlanner(
                     : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),
             }),
         ];
-        await FillCoversAsync(cards, catalogue, ct).ConfigureAwait(false);
+        await FillCoversAsync(cards, held.Covers, catalogue, ct).ConfigureAwait(false);
 
         return new MissingPageView(
             cards,
@@ -118,7 +120,10 @@ internal sealed class MissingPagePlanner(
     // A card Whisparr named no cover for takes the source's own picture. A source that holds no
     // cover pictures leaves the list as composed.
     private static async Task FillCoversAsync(
-        List<MissingCard> cards, IProviderCatalogue catalogue, CancellationToken ct)
+        List<MissingCard> cards,
+        ConcurrentDictionary<string, string?> held,
+        IProviderCatalogue catalogue,
+        CancellationToken ct)
     {
         if (catalogue is not IReadsSceneCover reading)
         {
@@ -134,15 +139,17 @@ internal sealed class MissingPagePlanner(
             return;
         }
 
-        var covers = await Task.WhenAll(
-                bare.Select(at => reading.ReadSceneCoverAsync(cards[at].ProviderSceneId, ct)))
+        await Task.WhenAll(bare.Select(at => cards[at].ProviderSceneId)
+                .Where(scene => !held.ContainsKey(scene))
+                .Select(async scene =>
+                    held[scene] = await reading.ReadSceneCoverAsync(scene, ct).ConfigureAwait(false)))
             .ConfigureAwait(false);
 
-        for (var at = 0; at < bare.Length; at++)
+        foreach (var at in bare)
         {
-            if (covers[at] is { Length: > 0 } cover)
+            if (held[cards[at].ProviderSceneId] is { Length: > 0 } cover)
             {
-                cards[bare[at]] = cards[bare[at]] with { CoverUrl = cover };
+                cards[at] = cards[at] with { CoverUrl = cover };
             }
         }
     }
