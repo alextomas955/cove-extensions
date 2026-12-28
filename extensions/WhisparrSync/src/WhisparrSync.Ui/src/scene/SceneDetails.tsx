@@ -104,7 +104,7 @@ function ProfileControl({
         title={
           reason === null ? SCENE_PROFILE_CHANGE : nameWithReason(SCENE_PROFILE_CHANGE, reason)
         }
-        className="inline-flex min-w-0 items-center gap-1 rounded text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60"
+        className="-mr-1 inline-flex min-w-0 items-center gap-1 rounded px-1 text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60"
         onClick={() => {
           if (reason === null) setOpen(!open);
         }}
