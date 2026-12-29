@@ -23,7 +23,11 @@ import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { confirmAction, missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { castPerformerId, olderScenesOf, sceneIdWithFile } from "../../lib/provider-stub.mjs";
-import { sceneResource, whisparrEntity } from "../../lib/whisparr-instance.mjs";
+import {
+  commandNamesWhenIdle,
+  sceneResource,
+  whisparrEntity,
+} from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CATALOGUE_BUDGET_MS = 90_000;
@@ -95,6 +99,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
       .getByRole("button", { name: `Select ${scene.title}` })
       .click();
   }
+  await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
   await expect
@@ -304,17 +309,33 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
     await expect(cards.getByText("Unmonitored", { exact: true })).toHaveCount(3);
     expect(await monitoredOnInstance(instance, catalogue)).toEqual([false, false, false]);
   });
+});
 
-  // The server holds its last answers for a time, so each Refresh can still answer from them.
-  await test.step("say once that Whisparr is down", async () => {
-    await whisparr.stop();
-    await expect(async () => {
-      await button(ACTION_REFRESH).click();
-      await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1, { timeout: 5_000 });
-    }).toPass({ timeout: CATALOGUE_BUDGET_MS });
-    await expect(page.getByRole("alert")).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
-    await expect(cards).toHaveCount(0);
+test("the tab says once that Whisparr is down", async ({ page, baseUrl, connected }) => {
+  const { api, run, whisparr } = connected;
+  const { studio } = await seedHeldStudio(api, whisparr, {
+    name: `Held Studio ${run}`,
+    remoteId: randomUUID(),
+    sceneCount: 1,
   });
+  const cards = missingCards(page);
+  await visit(
+    page,
+    `${baseUrl}/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+  await expect(cards).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
+
+  await whisparr.stop();
+  // The server holds its last answers for a time, so each Refresh can still answer from them.
+  await expect(async () => {
+    await page.getByRole("button", { name: ACTION_REFRESH, exact: true }).click();
+    await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1, { timeout: 5_000 });
+  }).toPass({ timeout: CATALOGUE_BUDGET_MS });
+  await expect(page.getByRole("alert")).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(cards).toHaveCount(0);
 });
 
 test("a performer added from its own tab for new releases lists its older scenes there, unmonitored", async ({
@@ -355,6 +376,7 @@ test("a performer added from its own tab for new releases lists its older scenes
   await expect(missingCards(page).getByText("Unmonitored", { exact: true })).toHaveCount(
     older.length,
   );
+  await commandNamesWhenIdle(instance);
   for (const sceneId of older) {
     expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
   }
