@@ -84,7 +84,8 @@ file, its old path and what moved with it. The current path is not there, becaus
 - A batch expires as a whole after 7 days. The next rename or undo deletes it.
 - One rename of the whole library is one operation with several batches. Undo puts back all of them.
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,
-  and undo cannot put those files back. Their names and records are still correct.
+  and undo cannot put those files back. Their names and records are correct, except for the files that were
+  moving at that moment, because a file moves before its record is saved.
 - Renamer refuses to load when it cannot read the tables, so it never renames without a journal.
 
 ### API and jobs
