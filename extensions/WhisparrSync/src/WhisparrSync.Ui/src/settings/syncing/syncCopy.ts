@@ -117,6 +117,12 @@ export function syncScenesFailedSoFar(failed: number): string {
   return `${counted(failed, "scene")} failed so far. Cove continues with the rest.`;
 }
 
+export function syncScenesFailed(failed: number): string {
+  return `${counted(failed, "scene")} failed.`;
+}
+
+export const SYNC_IS_FINISHING = "Cove is checking for deleted files and counting again.";
+
 export const SYNC_YOU_CAN_LEAVE = "You can leave this page. Keep Cove running until the sync ends.";
 
 export const SYNC_IS_A_JOB_TOO = "This job is also in Settings → Operations → Jobs.";

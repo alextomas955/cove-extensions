@@ -326,11 +326,20 @@ describe("how far a sync or a count is", () => {
     expect(screen.getByText("1 scene failed so far. Cove continues with the rest.")).toBeDefined();
   });
 
-  test("a sync that has done every scene states no time left", () => {
-    render(section({ syncRunning: true, progress: { ...HALF_SYNCED, scenesDone: 5788 } }));
+  test("a sync that has done every scene says what it still does, and what failed", () => {
+    render(
+      section({
+        syncRunning: true,
+        progress: { ...HALF_SYNCED, scenesDone: 5788, scenesFailed: 3 },
+      }),
+    );
 
     expect(screen.getByText("100%")).toBeDefined();
     expect(screen.queryByText(/ left\.$/)).toBeNull();
+    expect(
+      screen.getByText("Cove is checking for deleted files and counting again."),
+    ).toBeDefined();
+    expect(screen.getByText("3 scenes failed.")).toBeDefined();
   });
 
   test("a sync whose scenes are not known yet shows no bar", () => {
@@ -376,6 +385,26 @@ describe("how far a sync or a count is", () => {
 
     await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
     expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+});
+
+describe("a count this page did not start", () => {
+  test("it is shown until it ends, and then its figures are", async () => {
+    fakeClock();
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countRunning: true, progress: HALF_COUNTED });
+    await renderPage();
+
+    expect(screen.getByRole("progressbar", { name: "Count progress" })).toBeDefined();
+    expect(statusLines()).toEqual([SYNC_IS_COUNTING]);
+
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(POLL_MS);
+
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    const asked = callsTo("GET", PREVIEW).length;
+    await advance(POLL_MS * 3);
+    expect(callsTo("GET", PREVIEW)).toHaveLength(asked);
   });
 });
 

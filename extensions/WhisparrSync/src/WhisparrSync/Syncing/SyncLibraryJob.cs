@@ -8,6 +8,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Whisparr;
 
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Syncing;
 
@@ -51,6 +52,7 @@ internal sealed class SyncLibraryJob(
         var run = await walk.RunAsync(aim, progress, ct).ConfigureAwait(false);
         await refusals.RecordAsync(run.Linked.AddressRefusals).ConfigureAwait(false);
 
+        var ended = run;
         try
         {
             await EndAsync(aim.Target.Whisparr.Binding, run, ct).ConfigureAwait(false);
@@ -60,8 +62,15 @@ internal sealed class SyncLibraryJob(
         {
             // Every scene was offered before the stop, so the summary does not say yet that the job
             // stopped.
-            progress.SetSummary((run with { Ending = RunEnding.Cancelled }).Summary);
+            ended = run with { Ending = RunEnding.Cancelled };
             throw;
+        }
+        finally
+        {
+            // After the count, or the page would take a failed linking for a failed scene while it
+            // counts. Cove clears the summary when a unit starts.
+            ReportLinking(run, progress);
+            progress.SetSummary(ended.Summary);
         }
 
         if (run.EverySceneFailed)
@@ -69,6 +78,18 @@ internal sealed class SyncLibraryJob(
             // The linking part of the summary holds the reason a scene was not added.
             throw new InvalidOperationException(
                 run.Scenes[SceneRegistration.NotAdded] > 0 ? run.Summary : run.ScenesSummary);
+        }
+    }
+
+    private static void ReportLinking(SyncLibraryRun run, CoreJobProgress progress)
+    {
+        if (run.LeftWorkUndone)
+        {
+            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
+        }
+        else if (run.Ending is RunEnding.Reached && !run.NothingToRegister)
+        {
+            RunReport.ReportLinking(progress, JobUnitOutcome.Succeeded);
         }
     }
 

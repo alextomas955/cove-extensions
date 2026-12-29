@@ -7,6 +7,7 @@ import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import {
   SYNC_COUNT_PROGRESS,
   SYNC_IS_A_JOB_TOO,
+  SYNC_IS_FINISHING,
   SYNC_PROGRESS,
   SYNC_TIME_LEFT_UNKNOWN,
   SYNC_YOU_CAN_LEAVE,
@@ -14,6 +15,7 @@ import {
   syncCountMovesInSteps,
   syncScenesCounted,
   syncScenesDone,
+  syncScenesFailed,
   syncScenesFailedSoFar,
   syncTimeLeft,
 } from "./syncCopy";
@@ -34,6 +36,7 @@ export function SyncRunProgress({ progress }: Readonly<{ progress: SyncProgress 
 
 function RunSoFar({ progress }: Readonly<{ progress: SyncProgress }>) {
   const { scenesDone, scenesTotal, scenesFailed, secondsLeft } = progress;
+  const everySceneIsDone = scenesDone === scenesTotal;
   return (
     <>
       <Bar
@@ -41,20 +44,29 @@ function RunSoFar({ progress }: Readonly<{ progress: SyncProgress }>) {
         progress={progress}
         sentence={syncScenesDone(scenesDone, scenesTotal)}
       />
-      {scenesDone < scenesTotal &&
-        (secondsLeft === null ? (
-          <p className="text-sm text-secondary">{SYNC_TIME_LEFT_UNKNOWN}</p>
-        ) : (
-          <p className="text-sm text-foreground">{syncTimeLeft(secondsLeft)}</p>
-        ))}
+      <TimeLeft everySceneIsDone={everySceneIsDone} secondsLeft={secondsLeft} />
       {scenesFailed > 0 && (
         <p className="flex items-start gap-2 text-sm text-foreground">
           <Mark mark="problem" className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0">{syncScenesFailedSoFar(scenesFailed)}</span>
+          <span className="min-w-0">
+            {everySceneIsDone
+              ? syncScenesFailed(scenesFailed)
+              : syncScenesFailedSoFar(scenesFailed)}
+          </span>
         </p>
       )}
     </>
   );
+}
+
+function TimeLeft({
+  everySceneIsDone,
+  secondsLeft,
+}: Readonly<{ everySceneIsDone: boolean; secondsLeft: number | null }>) {
+  if (everySceneIsDone) return <p className="text-sm text-secondary">{SYNC_IS_FINISHING}</p>;
+  if (secondsLeft === null)
+    return <p className="text-sm text-secondary">{SYNC_TIME_LEFT_UNKNOWN}</p>;
+  return <p className="text-sm text-foreground">{syncTimeLeft(secondsLeft)}</p>;
 }
 
 export function SyncCountProgress({ progress }: Readonly<{ progress: SyncProgress }>) {

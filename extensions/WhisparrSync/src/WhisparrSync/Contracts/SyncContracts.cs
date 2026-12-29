@@ -83,6 +83,7 @@ public sealed record SyncPreviewRead(
     SyncPreviewView? View,
     SyncRefusalKind Refusal,
     bool SyncRunning,
+    bool CountRunning,
     DateTimeOffset? LastSyncedAt,
     bool LastSyncUnfinished,
     bool RecountFailed,

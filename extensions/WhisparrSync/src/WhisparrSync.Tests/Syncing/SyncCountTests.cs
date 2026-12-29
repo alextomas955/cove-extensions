@@ -116,7 +116,9 @@ public sealed class SyncCountTests
         {
             if (IsPart(sent))
             {
-                read.Add((await ReadAsync(host)).Progress);
+                var during = await ReadAsync(host);
+                Assert.True(during.CountRunning);
+                read.Add(during.Progress);
             }
         };
 
@@ -129,7 +131,8 @@ public sealed class SyncCountTests
                 new SyncProgress(SyncCount.ScenesInOneQuestion, total, 0, SyncCount.ScenesInOneQuestion, null),
             ],
             read);
-        Assert.Null((await ReadAsync(host)).Progress);
+        var ended = await ReadAsync(host);
+        Assert.Equal((false, null), (ended.CountRunning, ended.Progress));
     }
 
     // The first part is counted by then. A user would take the count of one part for the whole.
@@ -193,6 +196,29 @@ public sealed class SyncCountTests
         Assert.Empty(host.Whisparr.Requests);
         Assert.Equal(SyncRefusalKind.NoInstanceConnected, (await ReadAsync(host)).Refusal);
         Assert.Null((await ReadAsync(host)).View);
+    }
+
+    // Held for the address it began with, the count would leave the page empty and give no reason.
+    [Fact]
+    public async Task ACountWhoseWhisparrWasChangedWhileItRanFailsSayingSo()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (IsPart(sent))
+            {
+                await using var db = host.NewContext();
+                await db.Set<WhisparrCredentialEntity>().ExecuteUpdateAsync(
+                    row => row.SetProperty(one => one.Address, "http://whisparr-second:6969"), Ct);
+            }
+        };
+
+        await CountAsync(host);
+
+        host.AssertFailed(SyncCount.ConnectionChanged);
+        var read = await ReadAsync(host);
+        Assert.Equal((null, false, null), (read.View, read.CountRunning, read.Progress));
     }
 
     // The page shows the age of a count, and a count of a day ago says little about the library now.

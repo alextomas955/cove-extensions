@@ -26,6 +26,9 @@ internal sealed class SyncCount(
 
     internal const string NothingCompared = "Nothing was compared. ";
 
+    internal const string ConnectionChanged =
+        "The count did not finish. Whisparr's address was changed while it ran.";
+
     // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the
     // count, because a count over the rest would be wrong by an unknown number. No progress is given
     // where the job has already said its result, because a report would replace it.
@@ -44,12 +47,22 @@ internal sealed class SyncCount(
         try
         {
             var counted = await CompareAsync(target, source, progress, ct).ConfigureAwait(false);
+
+            // The page shows the counts of the Whisparr that is connected now.
+            if ((await targets.ClientAsync(ct).ConfigureAwait(false))?.Binding.Instance != target.Binding.Instance)
+            {
+                throw new InvalidOperationException(ConnectionChanged);
+            }
+
             counts.Hold(target.Binding.Instance, counted);
             return counted;
         }
         finally
         {
-            counts.Counting = null;
+            if (progress is not null)
+            {
+                counts.Counting = null;
+            }
         }
     }
 

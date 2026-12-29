@@ -54,19 +54,19 @@ export function useSyncLibrary() {
   });
 
   const countRun = followedRun(countJob, jobQuery);
-  const counting = startCount.isPending || countRun?.kind === "underWay";
+  const ownCountRuns = startCount.isPending || countRun?.kind === "underWay";
   const countFailed =
     startCount.isError ||
     startCount.data?.jobId === null ||
     countRun?.kind === "stopped" ||
     countRun?.kind === "unknown";
 
-  // Read again while a run stands, because nothing else reports the end of a run this page did not
-  // start. A failed read keeps the last answer, because the server refuses a second run anyway.
+  // Read again while a run or a count stands, because nothing else reports the end of one this page
+  // did not start. A failed read keeps the last answer, because the server refuses a second run anyway.
   const previewQuery = useQuery({
     ...whisparrSyncGetSyncPreviewOptions(),
     refetchInterval: (query) => {
-      if (counting) return POLL_MS;
+      if (ownCountRuns || query.state.data?.countRunning === true) return POLL_MS;
       return query.state.data?.syncRunning === true
         ? pollDelayMs(query.state.dataUpdateCount)
         : false;
@@ -93,6 +93,7 @@ export function useSyncLibrary() {
   const run = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
 
   const read = previewQuery.data;
+  const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after
   // it does not finish.

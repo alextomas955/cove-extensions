@@ -30,8 +30,8 @@ internal static class JobStatusEndpoints
             : TypedResults.NotFound();
     }
 
-    // A run is readable by the user who started it. The library sync is readable by every caller of
-    // this route: a press while one runs is answered with its id, whoever started it.
+    // A run is readable by the user who started it. The library sync and its count are readable by every
+    // caller of this route: a press while one runs is answered with its id, whoever started it.
     private static JobInfo? ReadableJob(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
@@ -44,6 +44,7 @@ internal static class JobStatusEndpoints
         // Cove names no owner where authentication is off. There is one user then.
         return JobOwner.FromPrincipal(principal.Current) is not { } owner
             || job.Type == extension.JobTypePrefix + SyncLibraryJob.JobId
+            || job.Type == extension.JobTypePrefix + CountWhatWouldSyncJob.JobId
                 ? job
                 : jobs.GetJobFor(owner, jobId, includeAll: false);
     }
