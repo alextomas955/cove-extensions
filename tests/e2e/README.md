@@ -20,7 +20,8 @@ Each file under `lib/` says what it does. This file has the facts that span more
   `startHarness()` in [`lib/harness.mjs`](lib/harness.mjs) drives the stack through
   [Testcontainers](https://node.testcontainers.org/).
 - **The package.** [`lib/stage-extension.mjs`](lib/stage-extension.mjs) runs the packer that a release
-  runs. It refuses an assembly older than the extension's sources.
+  runs. It refuses an assembly or a UI bundle older than the sources it is
+  built from, the shared packages included.
   [`lib/install-extension.mjs`](lib/install-extension.mjs) uploads the ZIP through Cove's own install
   route.
 - **Media.** Cove cannot create a library item without a file.

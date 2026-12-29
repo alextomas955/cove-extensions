@@ -8,7 +8,8 @@ const repoRoot = join(import.meta.dirname, "..", "..", "..");
  * What the harness installs for the catalog entry `name`, and where Cove then mounts its routes.
  *
  * @param {string} name - the entry's `name` in extensions/catalog.json.
- * @returns {{ id: string, route: string, repoRoot: string, publishDir: string, manifestPath: string }}
+ * @returns {{ id: string, route: string, repoRoot: string, publishDir: string, manifestPath: string,
+ *   uiDir: string|undefined }}
  */
 export function extensionFromCatalog(name) {
   const entries = readCatalog(repoRoot);
@@ -23,5 +24,6 @@ export function extensionFromCatalog(name) {
     repoRoot,
     publishDir: join(repoRoot, entry.path, ...PUBLISH_SEGMENTS),
     manifestPath: join(repoRoot, entry.manifestPath),
+    uiDir: entry.uiPath && join(repoRoot, entry.uiPath),
   };
 }
