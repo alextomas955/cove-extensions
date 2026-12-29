@@ -11,12 +11,12 @@ import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
+  commandNamesWhenIdle,
   fileRowsAfter,
   instanceRead,
   profilesBeside,
   sceneResource,
   searching,
-  whisparrActivity,
 } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -38,9 +38,8 @@ const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 const LINK_MY_FILE = "Link my file";
 const FILE_NOTICE_TITLE = "Whisparr does not have your file";
 // The run's own summary counts the file it linked.
-const LINK_RESULT = /\blinked\b/;
+const LINK_RESULT = /\b1 file linked\b/;
 
-const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 const LINK_RUN_BUDGET_MS = 60_000;
 const REREAD_BUDGET_MS = 30_000;
@@ -52,9 +51,6 @@ const sceneControl = (page, name) =>
 
 async function openSceneTab(page, baseUrl, videoId) {
   await visit(page, `${baseUrl}/video/${String(videoId)}`, hostDetailTabs(page), "the video page");
-  await expect(whisparrTab(page), "the host drew no Whisparr tab").toBeVisible({
-    timeout: TAB_BUDGET_MS,
-  });
   await whisparrTab(page).click();
 }
 
@@ -214,15 +210,18 @@ test.describe("scene tab", () => {
     });
 
     await test.step("search", async () => {
+      expect(
+        searching(await commandNamesWhenIdle(instance)),
+        "an add or Monitor started a search",
+      ).toEqual([]);
       await sceneControl(page, SEARCH).click();
       await expect(page.getByText(SEARCH_IS_WITH_WHISPARR)).toBeVisible({
         timeout: REGION_BUDGET_MS,
       });
-      const { commandNames } = await whisparrActivity(instance);
       expect(
-        searching(commandNames),
-        `the instance ran no search: ${commandNames.join(", ")}`,
-      ).not.toEqual([]);
+        searching(await commandNamesWhenIdle(instance)),
+        "one press did not start exactly one search",
+      ).toHaveLength(1);
     });
 
     await test.step("unmonitor", async () => {
@@ -271,8 +270,9 @@ test.describe("scene tab", () => {
         "the tab draws no notice for a scene the instance holds with no file",
       ).toBeVisible({ timeout: REGION_BUDGET_MS });
 
-      const readAfterRun = page.waitForResponse((response) =>
-        new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
+      const readAfterRun = page.waitForResponse(
+        (response) => new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
+        { timeout: REGION_BUDGET_MS },
       );
       await sceneControl(page, LINK_MY_FILE).click();
       const result = page.getByRole("status").filter({ hasText: LINK_RESULT });
@@ -282,7 +282,10 @@ test.describe("scene tab", () => {
 
       // The run queues the import and ends without waiting for it, so only a later read can find the
       // file.
-      await readAfterRun;
+      expect(
+        (await (await readAfterRun).json()).coveFileNotInWhisparr,
+        "the read after the run already says that Whisparr has the file",
+      ).toBe(true);
       await expect(
         notice,
         "the notice cleared while the instance's import was still waiting",
