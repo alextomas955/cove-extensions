@@ -65,8 +65,6 @@ export function createExtensionViteConfig({ packageDir }: { packageDir: string }
         external: [...Object.keys(HOST_MODULES), /^@cove\/runtime\//],
         output: { paths: HOST_MODULES },
       },
-      // An extension ships no stylesheet, because one would apply to every Cove page.
-      cssCodeSplit: false,
     },
     test: {
       ...uiTestOptions,
