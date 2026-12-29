@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import { readCatalog } from "../scripts/repo-files.mjs";
+import type { ExtensionFields } from "./src/types/extensions";
 
 const repoRoot = resolve(__dirname, "..");
 
@@ -11,10 +12,17 @@ const repoRoot = resolve(__dirname, "..");
 // label is the name Cove shows.
 const extensions = readCatalog(repoRoot).map((entry) => {
   const id = entry.tagPrefix.replace("/", "");
-  const manifest = readFileSync(resolve(repoRoot, entry.manifestPath), "utf8");
+  const read = (path: string) => JSON.parse(readFileSync(resolve(repoRoot, path), "utf8"));
+  const { name } = read(entry.manifestPath) as { name: string };
+  // An extension gets its registry file with its first release, or has one with no versions until then.
+  const registry = entry.registryManifestPath;
+  const released =
+    existsSync(resolve(repoRoot, registry)) &&
+    (read(registry) as { versions: unknown[] }).versions.length > 0;
   return {
     id,
-    label: (JSON.parse(manifest) as { name: string }).name,
+    label: name,
+    released,
     path: `../${entry.path}/docs`,
     route: `/extensions/${id}`,
   };
@@ -38,6 +46,12 @@ const config: Config = {
   trailingSlash: false, // set explicitly - do not leave undefined
 
   onBrokenLinks: "throw",
+
+  customFields: {
+    extensions: Object.fromEntries(
+      extensions.map(({ id, label, released }) => [id, { label, released }]),
+    ),
+  } satisfies ExtensionFields,
 
   i18n: {
     defaultLocale: "en",

@@ -1,0 +1,162 @@
+---
+id: index
+title: Whisparr Sync
+slug: /
+sidebar_position: 1
+hide_title: true
+hide_table_of_contents: true
+image: ./img/social.jpg
+description: Use Whisparr v5 from inside Cove. Find the scenes you are missing, monitor studios and performers, and get each download in your library with its details.
+---
+
+import { Feature, Hero } from "@site/src/components/FeaturePage";
+
+<Hero id="whisparr-sync">
+
+# Use Whisparr without leaving Cove
+
+Whisparr Sync connects Cove to Whisparr v5, a separate program that finds and downloads scenes. You control it
+from the pages you already use in Cove.
+
+- **Find what you are missing** from each studio and performer, and download it.
+- **Monitor** scenes, studios and performers, so that Whisparr gets them when they become available.
+- **Get each download in your library** with its title, cover, studio and performers.
+- **See Whisparr's status** on your cards, down to the progress of a download.
+- **Keep both up to date:** Whisparr knows which scenes you have, and which ones you deleted.
+
+![The Missing tab of a studio shows six of nine missing scenes. Monitor, then Search is selected on the first card, and its badge counts up to Downloading 84%.](./img/feature-download.webp)
+
+</Hero>
+
+<Feature>
+
+## Downloads arrive by themselves
+
+When Whisparr finishes a download, Cove adds the video with its title, cover, date, studio and performers. An
+open **Videos** page shows it without a reload.
+
+[Follow a first download](./whisparr-sync/quick-start#5-download-one-scene)
+
+![The Videos page shows 15 videos. The Harbour at Dusk then appears as the first card, with its cover, studio and performers.](./img/feature-arrive.webp)
+
+</Feature>
+
+<Feature>
+
+## Get several missing scenes at once
+
+Select the scenes you want, or the whole page, then **Monitor**. Whisparr downloads each one when your
+indexers, the sites it searches, offer it.
+
+To make a long list shorter, filter it by year, performer or tag. For other new words, see [Words used
+here](./whisparr-sync/words).
+
+[Get the scenes you are missing](./whisparr-sync/how-to/get-missing-scenes)
+
+![Six missing scenes are selected with Select shown. After Monitor, all six badges are green and say Monitored.](./img/feature-select.webp)
+
+</Feature>
+
+<Feature>
+
+## Follow a studio or performer
+
+Choose **Monitor new releases** to get only what comes out from today, or **Monitor all scenes** to get the
+older ones too.
+
+Nothing downloads until you monitor or search. Adding scenes, linking files and showing status download nothing.
+
+[Monitor a studio or performer](./whisparr-sync/how-to/monitor-studio-or-performer)
+
+![On a studio's page, the Whisparr menu opens. Monitor all scenes is selected and confirmed, and the icon gets a tick.](./img/feature-monitor.webp)
+
+</Feature>
+
+<Feature>
+
+## See what Whisparr has on every card
+
+One button adds a badge to each video, studio and performer: monitored, downloaded, or not in Whisparr yet. A
+row above the cards counts them.
+
+[Show Whisparr status on cards](./whisparr-sync/how-to/show-status-on-cards)
+
+![The Whisparr button on the Performers page is selected. Each card gets a badge, and a row counts 4 monitored, 3 unmonitored and 1 not added.](./img/feature-status.webp)
+
+</Feature>
+
+<Feature>
+
+## Get a warning before a second download
+
+StashDB and ThePornDB are websites that list scenes and give each one an ID. If a video in Cove has no such ID, its
+scene can show as missing.
+
+When you select **Monitor** or **Search**, Cove asks the website for the scene's fingerprints, codes made from its
+files. If your file has the same code, Cove names your video before Whisparr downloads anything. You decide if you
+still want the scene.
+
+[What to do with the warning](./whisparr-sync/how-to/get-missing-scenes#download-one-scene)
+
+![Monitor is selected on a missing scene. The card says You may already have this scene, with Open the video and Monitor anyway.](./img/feature-duplicate.webp)
+
+</Feature>
+
+<Feature>
+
+## Whisparr knows what you already have
+
+A library sync adds the scenes you have to Whisparr and links your files, so they do not count as missing. It
+downloads nothing.
+
+Your own files are not moved, copied or renamed. Whisparr reads them through hard links, second names for the same
+file, which use no extra disk space.
+
+[Link the files you have](./whisparr-sync/how-to/link-your-files)
+
+![Library sync counts 24 scenes that are not in Whisparr. After the sync, all 24 are in Whisparr and 24 files are linked.](./img/feature-library-sync.webp)
+
+</Feature>
+
+<Feature>
+
+## Delete a video, and Whisparr stops monitoring it
+
+Whisparr downloads a monitored scene again when its file is gone. So when you delete a file that Cove linked or
+imported from Whisparr, Cove unmonitors the scene there. You can also exclude it, or leave it monitored.
+
+[Choose what happens when you delete](./whisparr-sync/settings#when-you-delete-a-file-in-cove)
+
+![The setting When you delete a file in Cove, with the choices Unmonitor the scene, Exclude it and Leave it monitored.](./img/feature-delete.jpg)
+
+</Feature>
+
+## Also included
+
+- **A Whisparr tab on each video.** See the file quality, [change the quality
+  profile](./whisparr-sync/how-to/control-scenes#change-the-quality-profile-of-a-scene), or search for a better file.
+- **A widget for Cove's home page.** It shows [the download queue and the last
+  import](./whisparr-sync/how-to/show-status-on-cards#show-the-queue-on-your-dashboard).
+- **Exclude a scene you do not want.** It leaves the list, and Whisparr does not add it again until you bring it back.
+- **Works with Renamer.** With **Auto-rename on update** on, Renamer [names each
+  download](./whisparr-sync/how-to/use-with-renamer), and Whisparr still knows where the file is.
+
+## What you need
+
+- Cove 1.9.0 or later.
+- **Whisparr v5.** It has no release channel yet, so you need a develop build. Older versions do not work. To
+  download, Whisparr needs an indexer and a download client.
+- A StashDB or ThePornDB account with an API key.
+- One folder that both programs use: Whisparr's root folder must be in a folder that Cove scans.
+- An ID from StashDB or ThePornDB on your videos, studios and performers. A video with no ID is skipped, and can
+  [show as missing](./whisparr-sync/troubleshooting#videos-with-no-id).
+
+Whisparr Sync handles scenes only, not JAV or feature movies.
+
+## Get it
+
+Whisparr Sync is not released yet, so Cove's **Discover** page does not list it. After the release, you install it
+there. The release will be listed on [GitHub](https://github.com/alextomas955/cove-extensions/releases).
+
+The [Quick start](./whisparr-sync/quick-start) takes you from the installation to a first download that arrives in
+Cove.

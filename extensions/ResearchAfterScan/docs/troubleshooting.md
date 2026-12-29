@@ -1,7 +1,7 @@
 ---
 id: troubleshooting
 title: Troubleshooting
-sidebar_position: 3
+sidebar_position: 4
 description: Why no job starts after a scan, why it takes long, and what to do when the job stopped.
 ---
 
@@ -11,7 +11,7 @@ description: Why no job starts after a scan, why it takes long, and what to do w
   scan.
 - **The extension is off.** Under **Settings → Extensions → Installed Extensions**, Research After Scan
   must say **Enabled**.
-- **No video needs research.** See [Which videos it takes](../research-after-scan#which-videos-it-takes).
+- **No video needs research.** See [Which videos it takes](./what-it-changes#which-videos-it-takes).
 - **The job is already running.** Look for it under **Settings → Operations → Jobs**. Only one runs at a
   time. It takes most videos you add meanwhile, and the next scan takes the rest.
 - **The scan did not finish.** A cancelled scan does not start the job.

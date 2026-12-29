@@ -1,0 +1,155 @@
+---
+id: index
+title: Renamer
+slug: /
+sidebar_position: 1
+hide_title: true
+hide_table_of_contents: true
+image: ./img/social.jpg
+description: Name the files in your Cove library from their title, date and studio, automatically when you save a change or after a dry run. Undo a rename for 7 days.
+---
+
+import { Feature, Hero } from "@site/src/components/FeaturePage";
+
+<Hero id="renamer">
+
+# Give every file in your library a clear name
+
+Renamer builds each filename from the title, date, studio and performers that you see in Cove.
+
+- **Automatically:** turn on auto-rename, and a video or image gets its new name each time you save a change
+  to it in Cove.
+- **When you choose:** a dry run lists every new name and folder first, and changes nothing. When the list
+  looks right, select **Rename**.
+
+You can undo a rename for 7 days.
+
+![A dry run lists 24 untidy filenames with their new names and folders. After Rename 24 files, the list of videos shows the new names.](./img/feature-dry-run.webp)
+
+</Hero>
+
+<Feature>
+
+## Save a change, and the file is renamed by itself
+
+Turn on auto-rename once. From then on, when you save a new title, date or studio for a video or image,
+Renamer gives the file its new name. You do not have to run anything.
+
+It makes no difference who makes the change: you, Cove or another extension. Reload the page to see the new
+name in **File Info**.
+
+[Rename automatically](./renamer/how-to/rename-automatically)
+
+![File Info shows The Red Kayak (2025).mp4. The title is changed to The Red Kayak Trip and saved. After a reload, the file is The Red Kayak Trip (2025).mp4.](./img/feature-auto-rename.webp)
+
+</Feature>
+
+<Feature>
+
+## Get a folder for each studio
+
+Renamer makes the folders and moves each file into its own. Here each studio has a folder, and each name is
+the title and the year. You can also sort by year, or keep your files where they are.
+
+Cove follows each file to its new place, so your titles, tags and ratings stay with it.
+
+[Sort files into folders](./renamer/how-to/sort-into-folders)
+
+```text
+Before
+/data/downloads/
+├── clip_0007.mp4
+├── VID_20240510_171500.mp4
+├── harbour.dusk.1080p.web.mp4
+└── DJI_0083.mp4
+
+After
+/data/
+├── Quillmere Films/
+│   ├── The Harbour at Dusk (2026).mp4
+│   └── The Old Stone Bridge (2024).mp4
+└── Saltbarrow Studio/
+    ├── The Red Kayak (2025).mp4
+    └── Tide Pool Morning (2025).mp4
+```
+
+</Feature>
+
+<Feature>
+
+## Choose how your names look
+
+Select a preset, or write a template of your own. A template is made of tokens, which are placeholders such as
+`$title`, `$performers` and `$resolution`. The preview shows the old and the new name after each change.
+
+Put a part in `{ }`, as the presets do. When an item has no value for it, the part and its dash are left out.
+
+[See every token and preset](./renamer/templates)
+
+![Two presets and the year token are selected. After each one, the live preview shows new names for a video, an image and an audio file.](./img/feature-pattern.webp)
+
+</Feature>
+
+<Feature>
+
+## Undo a rename within 7 days
+
+One button puts the files of your last rename back to their old names and folders. Select it again for the
+rename before that.
+
+[Undo a rename](./renamer/how-to/undo)
+
+![A list of videos with new names. Undo last rename asks to confirm and moves 24 files back. The list then shows the old names again.](./img/feature-undo.webp)
+
+</Feature>
+
+<Feature>
+
+## Put one studio on another drive
+
+Add a rule for a studio or a tag, and its files go to a library path of their own. Between two drives, Renamer
+copies the file and checks the copy before it removes the original.
+
+[Send a studio or tag to its own folder](./renamer/how-to/route-by-studio-or-tag)
+
+![A rule is added for Quillmere Films. Its files now go under /archive, in the folders $studio/$year.](./img/feature-routing.webp)
+
+</Feature>
+
+<Feature>
+
+## Rename only the items you select
+
+Select some videos, images or texts in a Cove list, then **Rename selected**. You see examples of the old and
+new names before you confirm.
+
+[Rename a few items from a list](./renamer/how-to/rename-selected)
+
+![Three videos are selected on the Videos page. Rename selected opens a dialog with their old and new names.](./img/feature-select.webp)
+
+</Feature>
+
+## Also included
+
+- **Images, audio and text documents too.** All four kinds use the same templates. You can
+  [give a kind its own folder, or leave it out](./renamer/settings#per-kind).
+- **Leave items out** by tag, by studio or by folder, or rename only the items you marked **Organized**.
+- **No file is overwritten.** When a name is taken, Renamer adds a number to the new one.
+- **Clean names.** Remove or replace characters, convert accents, change the case, and set a maximum length.
+- **Move other files along.** A subtitle that Cove lists for a video gets the new name and moves with it. Other
+  files with the same name, such as `.nfo`, do so when you add their extension.
+
+## What you need
+
+- Cove 1.9.0 or later.
+- Details in Cove. The names come from the title, date, studio and performers of each item.
+- **One change to your details.** An item with no title gets its filename as its title in Cove, and an undo does
+  not remove that title. You can [turn this off](./renamer/settings#what-gets-renamed).
+- Permission to change settings and edit your items. If you set up this Cove yourself, you have it. For other
+  accounts, see [Who can use Renamer](./renamer/settings#who-can-use-renamer).
+
+## Get it
+
+In Cove, open **Settings → Extensions → Discover**, search for **Renamer** and select **Install**. You do not
+have to restart Cove. The [Quick start](./renamer/quick-start) takes you from there to your first rename in
+about five minutes.
