@@ -248,7 +248,7 @@ internal sealed class MissingSetReader(
             return null;
         }
 
-        return [.. InstanceCatalogueLogic
+        return [.. InstanceCatalogueQuery
             .NarrowedInOrder(remaining, request.Sort, request.TitleSearch, request.Filters)
             .Select(scene => scene.ProviderSceneId)];
     }

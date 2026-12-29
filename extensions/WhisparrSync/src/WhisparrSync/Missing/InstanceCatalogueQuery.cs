@@ -13,7 +13,7 @@ internal sealed record InstanceCataloguePage(
 /// Turns the scenes Whisparr lists for one entity into the page the user asked for, with no
 /// request. The list is bounded by one entity's catalogue, never by the library.
 /// </summary>
-internal static class InstanceCatalogueLogic
+internal static class InstanceCatalogueQuery
 {
     internal const string OldestFirst = "release-asc";
     internal const string TitleAscending = "title-asc";
