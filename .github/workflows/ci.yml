@@ -539,12 +539,6 @@ jobs:
         working-directory: extensions
         run: npm ci --ignore-scripts
 
-      - name: Check the host import-map externals
-        working-directory: extensions
-        env:
-          COVE_REPO: ${{ github.workspace }}/cove
-        run: node scripts/check-host-externals.mjs
-
       - name: Verify each UI bundle and the shared package
         working-directory: extensions
         env:

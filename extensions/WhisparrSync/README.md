@@ -21,6 +21,7 @@ the scenes you are missing, and get the downloads added to your library.
 - Whisparr v5, and its API key. To download, Whisparr needs an indexer and a download client
 - The folder where Whisparr keeps its files (its root folder) must be a Cove library path, or a folder inside one
 - In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB
+- For an account other than the owner's, a role with [permission to use Whisparr Sync](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#who-can-open-and-change-these-settings)
 
 ## Install
 

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Api;
 using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -37,9 +38,9 @@ public sealed class EndpointPermissionTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData(Permissions.ExtensionsConfigure)]
-    [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.StudiosRead)]
-    [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.PerformersRead)]
+    [InlineData(RoutePermissions.UseKey)]
+    [InlineData(RoutePermissions.UseKey + "," + Permissions.StudiosRead)]
+    [InlineData(RoutePermissions.UseKey + "," + Permissions.PerformersRead)]
     public async Task ACallerAHandlerRefusesCausesNothing(string? permissions)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
@@ -126,7 +127,9 @@ public sealed class EndpointPermissionTests
         => tier switch
         {
             RouteTier.Read => Permissions.VideosRead,
+            RouteTier.Use => RoutePermissions.UseKey,
             RouteTier.Configure => Permissions.ExtensionsConfigure,
+            RouteTier.UseOrConfigure => $"{RoutePermissions.UseKey},{Permissions.ExtensionsConfigure}",
             _ => "anonymous",
         };
 

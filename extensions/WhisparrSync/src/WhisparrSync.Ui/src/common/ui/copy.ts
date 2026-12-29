@@ -365,9 +365,13 @@ export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
 export const SETUP_NEEDS_VIDEOS_VIEW =
   "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
 
-/** Every route that changes Whisparr requires `extensions.configure`, whatever the setup. */
-export const CHANGE_NEEDS_CONFIGURE_PERMISSION =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+/** For a control on an ordinary page of Cove, whatever the setup. */
+export const CHANGE_NEEDS_USE_PERMISSION =
+  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
+
+/** For a control on the settings page. */
+const CHANGE_NEEDS_CONFIGURE_PERMISSION =
+  "Your Cove account cannot do this. It needs permission to configure extensions.";
 
 /**
  * @param kind undefined where the answer named no check
@@ -393,7 +397,8 @@ export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setu
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
   unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
-  permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  usePermission: CHANGE_NEEDS_USE_PERMISSION,
+  configurePermission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
 };
 
 export function sceneExcludeConfirmation(count: number): string {

@@ -23,7 +23,7 @@ Each page does one job. Renamer's docs show the layout.
 
 | Page            | What it is for                                                                                                                      |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Overview        | What the extension does, a screenshot, a before-and-after example, and where to go next.                                            |
+| Feature page    | The extension's home page, `index.mdx`, and the link people share. See [Write the feature page](#write-the-feature-page).           |
 | Quick start     | Install to first result in numbered steps, with a picture where [Choose a picture](#choose-a-picture) says so.                      |
 | How-to guides   | One goal per page: a short intro, numbered steps with [pictures](#choose-a-picture), then **Good to know** (a few bullets at most). |
 | Troubleshooting | Every badge, each message whose fix needs more than the message says, and the rare cases.                                           |
@@ -32,6 +32,26 @@ Each page does one job. Renamer's docs show the layout.
 
 A page for contributors, such as how an extension works inside, goes under a **For contributors**
 category at the end of the extension's sidebar.
+
+## Write the feature page
+
+The reader has the link from someone else and has never seen the extension. The page shows what it does for
+them and what it needs, so that they can decide to install it.
+
+- Put `Hero` first, then one `Feature` for each thing the reader gets, the most wanted first. Both come from
+  `website/src/components/FeaturePage`, and the last thing inside each is its picture.
+- Say in the headline and in each heading what the reader gets, as a plain fact.
+- Use two or three short sentences for a feature, then a link to its guide.
+- Start an animation at the feature, not on the way to it. The guides show the way. This replaces the rule
+  for guide animations that they show how to get there.
+- You can outline values in a picture when the feature is about those values.
+- State what the extension needs, and what it cannot undo.
+- Keep reference tables on other pages.
+- Set `image` in the front matter to `./img/social.jpg`, a picture of 1200 x 630 pixels. Chat programs show
+  it when someone shares the link.
+
+`Hero` takes the name from the extension's manifest, and shows **Not released yet** until its
+changelog has a version.
 
 ## What goes on a page
 

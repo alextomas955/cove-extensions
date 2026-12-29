@@ -31,8 +31,13 @@ test.each([
   ],
   [
     "a permission the account lacks",
-    new ApiError(403, "", "/setup/renaming"),
-    { kind: "refused", sent, by: "permission" },
+    new ApiError(403, "", "/scene/1/add"),
+    { kind: "refused", sent, by: "usePermission" },
+  ],
+  [
+    "a permission for the settings page the account lacks",
+    new ApiError(403, '{"missing":["extensions.configure"]}', "/setup/renaming"),
+    { kind: "refused", sent, by: "configurePermission" },
   ],
   [
     "a problem of another kind",

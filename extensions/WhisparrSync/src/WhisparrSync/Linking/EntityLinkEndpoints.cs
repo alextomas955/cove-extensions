@@ -19,7 +19,7 @@ internal static class EntityLinkEndpoints
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/link-files", LinkEntityFilesAsync)
             .WithName("WhisparrSyncLinkFiles")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

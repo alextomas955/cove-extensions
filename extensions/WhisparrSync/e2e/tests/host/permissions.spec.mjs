@@ -4,9 +4,12 @@
 // Authentication is on. With it off Cove gives every request a principal holding every permission,
 // and no refusal below could fail. The tests share the one Cove that has it on.
 import { expect, createApiClient } from "@cove-extensions/e2e";
-import { ACCESS_ROUTE, DATA_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { ACCESS_ROUTE, DATA_ROUTE, extensionRoute, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { callbackSecret } from "../../lib/delivery-steps.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
+
+const USE_PERMISSION = "com.alextomas955.whisparrsync.use";
+const SCENE_ADD_ROUTE = extensionRoute("scene/1/add");
 
 const SAVED_KEY = "e2ewriteonly7c41b9a6d2f80e35a1c4";
 const SAVED_ADDRESS = "http://whisparr-not-started:6969";
@@ -47,6 +50,37 @@ test(
       expect(refused.status, `GET ${refusedAt} answered: ${refused.text}`).toBe(403);
       expect(refused.json).toEqual({ code: "FORBIDDEN", missing: [missing] });
     }
+  },
+);
+
+// Cove reads the permissions of its extensions only when it starts, so no role can have this one before
+// the restart.
+test(
+  "a role that may only use Whisparr Sync reaches its controls and not its settings",
+  { tag: "@smoke" },
+  async ({ harness }) => {
+    await harness.restart();
+    const { token } = await harness.createRestrictedUser({
+      username: "e2e-use-tier",
+      roleName: "e2e-use-tier",
+      permissions: ["videos.read", USE_PERMISSION],
+    });
+    const caller = createApiClient(() => harness.baseUrl, token);
+
+    const access = await caller.get(ACCESS_ROUTE);
+    expect(access.json, `GET ${ACCESS_ROUTE} answered: ${access.text}`).toEqual({
+      canChangeWhisparr: true,
+      canConfigure: false,
+      canOpenSettings: false,
+    });
+
+    // Past the permission, Whisparr Sync itself answers that its setup is not finished.
+    const admitted = await caller.post(SCENE_ADD_ROUTE);
+    expect(admitted.status, `POST ${SCENE_ADD_ROUTE} answered: ${admitted.text}`).toBe(409);
+
+    const refused = await caller.get(SETTINGS_ROUTE);
+    expect(refused.status, `GET ${SETTINGS_ROUTE} answered: ${refused.text}`).toBe(403);
+    expect(refused.json).toEqual({ code: "FORBIDDEN", missing: ["extensions.configure"] });
   },
 );
 

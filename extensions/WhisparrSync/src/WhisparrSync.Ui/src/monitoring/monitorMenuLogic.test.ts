@@ -227,7 +227,7 @@ describe("an account that cannot change Whisparr", () =>
         reason: {
           kind: "permission",
           sentence:
-            "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+            "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
         },
         items: [],
         offersReadAgain: false,

@@ -284,8 +284,8 @@ test.each([
   ],
   [
     "the account may not start",
-    errorAnswer(403, permissionDenial("extensions.configure")),
-    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+    errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
+    "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
   ],
 ])("a run %s says so in the selection bar", async (_named, answer, sentence) => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));

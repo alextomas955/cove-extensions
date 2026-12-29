@@ -1,3 +1,4 @@
+using Cove.Core.DTOs;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
@@ -14,6 +15,9 @@ internal sealed class EnrichmentNotCommittedException(Exception inner)
 
 internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService metadata, CoveConfiguration config)
 {
+    // Cove overwrites filled fields when the request is null. No strategies means fill blank fields only.
+    private static readonly MetadataServerVideoImportRequestDto FillBlankFields = new() { FieldStrategies = [] };
+
     /// <summary>
     /// As configured in Cove. A stamp under another spelling of the same source gets a second row
     /// on Cove's next merge.
@@ -82,7 +86,7 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
         return true;
     }
 
-    /// <summary>Whether every field <see cref="EnrichAsync"/> would overwrite is blank.</summary>
+    /// <summary>Whether the video has none of the details that a metadata source gives.</summary>
     public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
         => db.Set<Video>()
             .AsNoTracking()
@@ -98,8 +102,8 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
                 ct);
 
     /// <summary>
-    /// Applies the source's record to <paramref name="videoId"/> and answers whether there was one.
-    /// Cove overwrites what the video has, so never call this for a scene that has details.
+    /// Fills the blank fields of <paramref name="videoId"/> from the source's record and answers
+    /// whether there was one.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="endpoint"/> matches no metadata source configured in Cove.
@@ -110,10 +114,15 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
     public async Task<bool> EnrichAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
-        // Tracked, with the identity rows loaded, because Cove's merge changes the entity it is
-        // given and reads that collection before it adds a row. It saves nothing itself.
+        // Tracked, because Cove's merge changes the entity it is given and saves nothing itself. It
+        // reads these collections before it adds a row. A row that is not loaded is added a second
+        // time, and the save fails.
         var video = await db.Set<Video>()
             .Include(item => item.RemoteIds)
+            .Include(item => item.Urls)
+            .Include(item => item.VideoTags)
+            .Include(item => item.VideoPerformers)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(item => item.Id == videoId, ct)
             .ConfigureAwait(false);
         if (video is null)
@@ -123,7 +132,7 @@ internal sealed class VideoDetailsPort(DbContext db, IMetadataServerService meta
 
         try
         {
-            if (!await metadata.MergeVideoAsync(video, endpoint, remoteId, null, ct).ConfigureAwait(false))
+            if (!await metadata.MergeVideoAsync(video, endpoint, remoteId, FillBlankFields, ct).ConfigureAwait(false))
             {
                 return false;
             }

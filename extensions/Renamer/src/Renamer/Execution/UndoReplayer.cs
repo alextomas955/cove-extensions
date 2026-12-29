@@ -230,10 +230,10 @@ public sealed class UndoReplayer
         }
 
         // The file itself does not count, for a name that differs only by case.
-        int? existingFolderId = await _port.TryGetFolderIdAsync(oldDir, ct);
-        if ((File.Exists(ToNative(entry.OldPath)) && !PathsEqual(entry.OldPath, currentPath))
-            || (existingFolderId is int folderId
-                && await _port.CollisionExistsAsync(folderId, oldBasename, entry.FileId, ct)))
+        bool takenOnDisk = File.Exists(ToNative(entry.OldPath)) && !PathsEqual(entry.OldPath, currentPath);
+        // Asked second, so that a skipped file adds no folder row.
+        int oldFolderId = takenOnDisk ? 0 : await _port.GetOrCreateFolderIdAsync(oldDir, ct);
+        if (takenOnDisk || await _port.CollisionExistsAsync(oldFolderId, oldBasename, entry.FileId, ct))
         {
             return (new RevertOutcome.Skipped(new UndoFailure(
                 entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
@@ -241,7 +241,7 @@ public sealed class UndoReplayer
                 UndoStopReason.OriginalLocationOccupied)), 0);
         }
 
-        return (null, existingFolderId ?? await _port.GetOrCreateFolderIdAsync(oldDir, ct));
+        return (null, oldFolderId);
     }
 
     // Moved never reaches this. It maps to a reason that keeps the row, so a mistake here cannot delete one.

@@ -4,6 +4,7 @@ import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import { readCatalog } from "../scripts/repo-files.mjs";
+import type { ExtensionFields } from "./src/types/extensions";
 
 const repoRoot = resolve(__dirname, "..");
 
@@ -11,10 +12,14 @@ const repoRoot = resolve(__dirname, "..");
 // label is the name Cove shows.
 const extensions = readCatalog(repoRoot).map((entry) => {
   const id = entry.tagPrefix.replace("/", "");
-  const manifest = readFileSync(resolve(repoRoot, entry.manifestPath), "utf8");
+  const read = (path: string) => readFileSync(resolve(repoRoot, path), "utf8");
+  const { name } = JSON.parse(read(entry.manifestPath)) as { name: string };
+  // The changelog gets its first version heading in the pull request of the first release.
+  const released = /^## /m.test(read(`${entry.path}/CHANGELOG.md`));
   return {
     id,
-    label: (JSON.parse(manifest) as { name: string }).name,
+    label: name,
+    released,
     path: `../${entry.path}/docs`,
     route: `/extensions/${id}`,
   };
@@ -38,6 +43,12 @@ const config: Config = {
   trailingSlash: false, // set explicitly - do not leave undefined
 
   onBrokenLinks: "throw",
+
+  customFields: {
+    extensions: Object.fromEntries(
+      extensions.map(({ id, label, released }) => [id, { label, released }]),
+    ),
+  } satisfies ExtensionFields,
 
   i18n: {
     defaultLocale: "en",

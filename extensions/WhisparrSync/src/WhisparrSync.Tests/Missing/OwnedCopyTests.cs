@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -120,7 +121,7 @@ public sealed class OwnedCopyTests
         }
 
         host.Caller = WhisparrSyncHost.CallerHolding(
-            Permissions.StudiosRead, Permissions.VideosRead, Permissions.ExtensionsConfigure);
+            Permissions.StudiosRead, Permissions.VideosRead, RoutePermissions.UseKey);
 
         var result = await ActAsync(host, "monitor");
 

@@ -19,7 +19,7 @@ internal static class AddMyScenesEndpoints
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/add-my-scenes", EnqueueAsync)
             .WithName("WhisparrSyncAddMyScenes")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

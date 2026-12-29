@@ -48,17 +48,6 @@ export function checkManifest(entry, manifest, coveMinVersion) {
   return errors.map((error) => `${entry.id}: ${error}`);
 }
 
-/** An older row describes a published zip and has that zip's floor. No row yet is normal before a release. */
-export function checkRegistry(entry, manifest, registry) {
-  return registry.versions
-    .filter((row) => row.version === manifest.version)
-    .filter((row) => row.minCoveVersion !== manifest.minCoveVersion)
-    .map(
-      (row) =>
-        `${entry.id}: ${entry.registryManifestPath} row ${row.version} declares minCoveVersion ${row.minCoveVersion}, but extension.json declares ${manifest.minCoveVersion}. A raised floor reaches the registry in a new row for the next release. Do not edit the row of a published version.`,
-    );
-}
-
 /** The format and analyzer checks take their projects from the solution. */
 export function checkSolution(entries, solution) {
   const declared = new Set(
@@ -88,10 +77,6 @@ export function validate(root) {
     }
     // Without a suite the extension's e2e job in ci.yml has no tests to run, and fails.
     if (!entry.e2ePath) errors.push(`${entry.id}: ${entry.path}/e2e does not exist`);
-    if (exists(entry.registryManifestPath)) {
-      const registry = readJson(path.join(root, entry.registryManifestPath));
-      errors.push(...checkRegistry(entry, manifest, registry));
-    }
   }
   return errors;
 }

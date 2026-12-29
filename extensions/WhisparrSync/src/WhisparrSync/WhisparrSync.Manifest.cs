@@ -97,7 +97,7 @@ public sealed partial class WhisparrSync
                 apiEndpoint: null,
                 handlerName: BulkHandlerName,
                 order: 100,
-                requiredPermission: Permissions.ExtensionsConfigure,
+                requiredPermission: RoutePermissions.UseKey,
                 // The work reports into Cove's job drawer, so its queued-success alert would say it
                 // twice.
                 suppressSuccessAlert: true)
@@ -144,7 +144,7 @@ public sealed partial class WhisparrSync
                 apiEndpoint: null,
                 handlerName: BulkHandlerName,
                 order: 100,
-                requiredPermission: Permissions.ExtensionsConfigure,
+                requiredPermission: RoutePermissions.UseKey,
                 suppressSuccessAlert: true)
 
             .AddAction(
@@ -156,7 +156,7 @@ public sealed partial class WhisparrSync
                 apiEndpoint: null,
                 handlerName: SceneBatchHandlerName,
                 order: 100,
-                requiredPermission: Permissions.ExtensionsConfigure,
+                requiredPermission: RoutePermissions.UseKey,
                 suppressSuccessAlert: true)
 
             // The permission of the two routes it reads, so an account that would see only refusals

@@ -31,7 +31,7 @@ describe("what the last registration came to", () => {
   const STORED = callback({ status: "registered" });
 
   it("says that Cove could not register it where Cove did not take the press", () => {
-    const press = { kind: "refused", sent: SENT, by: "permission" } as const;
+    const press = { kind: "refused", sent: SENT, by: "configurePermission" } as const;
     expect(registrationOutcome(press, null, null)).toEqual({
       mark: "problem",
       sentence: "Cove could not register the webhook. Try again.",

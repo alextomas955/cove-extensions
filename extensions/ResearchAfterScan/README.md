@@ -1,9 +1,11 @@
 # Research After Scan
 
-Research After Scan is a Cove extension (`com.alextomas955.researchafterscan`) that finds the title, date,
-studio, performers and tags of your unmatched videos each time a scan ends. An unmatched video is one that has no link to a scene
-on a metadata server. The extension fills empty fields and adds performers, tags and URLs. It does not
-replace what is already there.
+Research After Scan is a Cove extension (`com.alextomas955.researchafterscan`) that runs Cove's **Research**
+for you each time a scan ends. Research is the part of Cove that finds the title, date, studio, performers and
+tags of a video on a metadata server. Without the extension, you select the videos and start it yourself.
+
+The extension takes your unmatched videos: those with no link to a scene on a metadata server. It fills empty
+fields and adds performers, tags and URLs. It does not replace what is already there.
 
 ![The same video before and after a scan. Before, it has only its file name. After, it has a title, date, studio, performers and cover.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/ResearchAfterScan/docs/img/before-after.jpg)
 
@@ -29,8 +31,9 @@ Not released yet, so **Discover** does not list it. After the release:
 
 ## Documentation
 
-- [Overview](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan) - which videos it takes and what it changes.
+- [Features](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan) - what it does, in short animations.
 - [Quick start](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan/quick-start) - from a backup to the first results, and how to stop or undo it.
+- [What it does to your videos](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan/what-it-changes) - which videos it takes and what it changes.
 - [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan/troubleshooting) - no job starts, or the job stopped.
 - [Changelog](https://alextomas955.github.io/cove-extensions/extensions/research-after-scan/changelog).
 

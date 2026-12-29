@@ -247,3 +247,26 @@ An excluded item is never renamed or moved, whatever other rules match it.
 | **Remove spaces from studio names**        | Writes `Studio Ghibli` as `StudioGhibli`, in filenames and in folders.                                                         | Off                           |
 | **Drop a performer already in the title**  | Leaves a performer out of `$performers` when `$title` has the full name.                                                       | Off                           |
 | **Collapse repeated folder segments**      | Writes `/Foo/Foo/Bar` as `/Foo/Bar`. It does not change the filename.                                                          | On                            |
+
+## Who can use Renamer
+
+If you set up this Cove yourself, your account can do everything here. Any other account needs these
+permissions:
+
+| To do this                                            | The account needs                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| Open the Renamer page and change its settings.        | `extensions.configure` and `files.read`                         |
+| Preview a kind, in a dry run or a confirmation.       | `files.read`, and the kind's read permission                    |
+| Rename a kind.                                        | The kind's write permission                                     |
+| Use **Rename selected**, which starts with a preview. | `files.read`, and the kind's read and write permissions         |
+| Undo a rename.                                        | `files.read`, and both permissions for each kind in that rename |
+
+Renamer needs `files.read` because it shows full paths. Cove hides paths from an account without that
+permission.
+
+| Kind           | Read permission | Write permission |
+| -------------- | --------------- | ---------------- |
+| Videos         | `videos.read`   | `videos.write`   |
+| Images         | `images.read`   | `images.write`   |
+| Audio          | `audios.read`   | `audios.write`   |
+| Text documents | `texts.read`    | `texts.write`    |

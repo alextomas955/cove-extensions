@@ -36,21 +36,21 @@ internal sealed class MonitoringEndpoints(
              MonitoringEndpoints routes, CancellationToken ct)
                 => routes.MonitorAsync(route, request, ct))
             .WithName("WhisparrSyncMonitor")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/unmonitor",
             ([AsParameters] EntityRoute route, MonitoringEndpoints routes, CancellationToken ct)
                 => routes.UnmonitorAsync(route, ct))
             .WithName("WhisparrSyncUnmonitor")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/search-all-monitored",
             ([AsParameters] EntityRoute route, MonitoringEndpoints routes, CancellationToken ct)
                 => routes.SearchAllMonitoredAsync(route, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

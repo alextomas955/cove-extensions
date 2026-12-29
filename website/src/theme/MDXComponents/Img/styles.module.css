@@ -8,6 +8,9 @@
 
 .toggle {
   font-family: inherit;
+  border-color: var(--ifm-color-emphasis-300);
+  background: transparent;
+  color: var(--ifm-color-emphasis-800);
 }
 
 /* The page arrives with the animation in it, before the script can stop it. Without a script nothing

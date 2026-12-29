@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_CONFIGURE_PERMISSION, sourceName } from "../common/ui/copy";
+import { CHANGE_NEEDS_USE_PERMISSION, sourceName } from "../common/ui/copy";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
@@ -73,7 +73,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const setup = useSetup().state;
   const { canChange, canOpenSettings } = useAccess();
   // No setup change lifts a missing permission, so it is stated first.
-  const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
+  const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_USE_PERMISSION;
   const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
 
   const { page } = list;

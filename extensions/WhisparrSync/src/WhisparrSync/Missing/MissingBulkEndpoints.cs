@@ -22,7 +22,7 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
              ICurrentPrincipalAccessor principal, MissingBulkEndpoints routes, CancellationToken ct)
                 => routes.StartSelectionAsync(route, request, principal, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
     internal static void MapLists(IEndpointRouteBuilder endpoints)
@@ -39,7 +39,7 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
              ICurrentPrincipalAccessor principal, MissingBulkEndpoints routes, CancellationToken ct)
                 => routes.StartListAsync(route, narrowing, verb, principal, ct))
             .WithName(name)
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
     // Bounded to one page of scenes. One job for the whole selection, because a job per scene would

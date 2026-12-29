@@ -5,10 +5,15 @@ import { retryUnlessRefused } from "./wireErrors";
 
 export interface Access {
   /**
-   * Whether the account has the permission a change to Whisparr needs. True until Cove has
-   * answered.
+   * Whether the account has the permission that the controls on Cove's ordinary pages need. True
+   * until Cove has answered.
    */
   readonly canChange: boolean;
+  /**
+   * Whether the account has the permission that a change on the settings page needs. True until
+   * Cove has answered.
+   */
+  readonly canConfigure: boolean;
   /**
    * Cove sends an account without its settings pages to the account's own page, so a sentence names
    * a Cove settings place without a link for it.
@@ -25,6 +30,7 @@ export function useAccess(enabled = true): Access {
   });
   return {
     canChange: data?.canChangeWhisparr !== false,
+    canConfigure: data?.canConfigure !== false,
     canOpenSettings: data?.canOpenSettings === true,
   };
 }

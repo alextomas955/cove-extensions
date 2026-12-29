@@ -20,7 +20,7 @@ internal static class SceneLinkEndpoints
     {
         endpoints.MapPost("/scene/{coveId}/link-file", LinkSceneFileAsync)
             .WithName("WhisparrSyncLinkSceneFile")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

@@ -25,9 +25,9 @@ above the list.
 
 ### No change
 
-| Badge                       | What it means                                                                                                                                                        | What to do |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. | Nothing.   |
+| Badge                       | What it means                                                                                                                                                                                                                                                      | What to do |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. An image inside a ZIP file has it too, because Renamer does not change what is in an archive. | Nothing.   |
 
 ### Needs attention
 
@@ -49,15 +49,17 @@ These files are skipped. They keep their name and folder.
 
 ## Rename messages
 
-A message under **Dry run** and **Rename all files** says how a rename from the Renamer page went. After
-**Rename selected** in a list there is no message. Look for the job under **Settings → Operations → Jobs**.
+A message under **Dry run** and **Rename all files** says how a rename from the Renamer page went. It
+is red when files failed or a kind stopped early, and amber when Renamer could not read the counts. After **Rename selected** in a list there is no message.
+Look for the job under **Settings → Operations → Jobs**. Its last line has the same counts.
 
-| Message                                                      | What to do                                                                                                                                                                                |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rename finished. 412 files renamed, 3 skipped.**           | Run a dry run to see why files were skipped. If a skipped file has no badge there, see [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename). |
-| **Rename finished. 409 files renamed, 3 skipped, 2 failed.** | See [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename) for the failed files.                                                               |
-| **Rename stopped early: not enough free space for Videos.**  | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
-| **Couldn't confirm the rename: _reason_.**                   | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
+| Message                                                                                         | What to do                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rename finished. 412 files renamed, 3 skipped.**                                              | Run a dry run to see why files were skipped. If a skipped file has no badge there, see [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename). |
+| **Rename finished. 409 files renamed, 3 skipped, 2 failed. Cove's log names the failed files.** | See [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename) for the failed files.                                                               |
+| **Rename stopped early: not enough free space for Videos.**                                     | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
+| **Rename finished. Couldn't read how many files were renamed; …**                               | Read the line beside **Undo last rename**. If its time is before this rename, nothing was renamed. Run a dry run to see what is left.                                                     |
+| **Couldn't confirm the rename: _reason_.**                                                      | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
 
 Files that were renamed stay renamed. You can [undo](./how-to/undo) them.
 

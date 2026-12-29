@@ -90,6 +90,9 @@ A token with no value is left out. An image has no codec, for example.
 | `$year`     | The year of the item's date.                           | `1999`       |
 | `$duration` | The file's length, in the **Duration format** you set. | `02-16-00`   |
 
+When Cove knows only the year or the month of a date, `$date` does not add the missing part. It gives
+`1999` or `1999-03`, unless your **Date format** shows only what is known.
+
 ### Media info
 
 | Token         | What it gives                                          | Example |

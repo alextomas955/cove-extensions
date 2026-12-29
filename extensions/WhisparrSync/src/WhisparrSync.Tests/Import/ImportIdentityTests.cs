@@ -43,8 +43,8 @@ public sealed class ImportIdentityTests
         Assert.Equal([(video.Id, endpoint, Scene)], host.Metadata.Merged);
     }
 
-    // The provider's record replaces a scene's own values, so a scene the user has in Cove is not
-    // given it. The two addresses are one provider.
+    // The provider would put back a tag or a performer that the user removed, so a scene that has its
+    // identifier already is not given the record. The two addresses are one provider.
     [Fact]
     public async Task ASceneCoveAlreadyIdentifiesTakesTheFileAndKeepsItsOwnDetails()
     {
@@ -97,6 +97,43 @@ public sealed class ImportIdentityTests
         Assert.Equal(oneFile ? 0 : 1, host.Scans.Imported.Count);
         Assert.Equal(oneFile ? 2 : 1, (await host.VideoAsync(found)).RemoteIds.Count);
         Assert.Single(host.Metadata.Merged);
+    }
+
+    // The user can edit a scene before the file is reported. The record can also name a tag that the scene
+    // has already, and a second row for it would lose the whole record.
+    [Fact]
+    public async Task ASceneTheUserEditedKeepsItsTitleAndItsTagAndGetsTheRest()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var delivery = Download(host);
+        var found = await host.Library.SceneAsync("a scene of ThePornDB", endpoint: IdentityEndpoint.ThePornDb);
+        await host.Library.FileAsync(host.LibraryFolder + "/arrived/scene.mp4", found);
+        var tag = new Tag { Name = "Outdoor" };
+        await using (var db = host.NewContext())
+        {
+            db.Add(tag);
+            db.Add(new VideoTag { VideoId = found, Tag = tag });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var title = (await host.VideoAsync(found)).Title;
+        host.Metadata.Merging = video =>
+        {
+            video.Title = "Title from the provider";
+            video.Details = "Details from the provider";
+            if (video.VideoTags.All(held => held.TagId != tag.Id))
+            {
+                video.VideoTags.Add(new VideoTag { TagId = tag.Id });
+            }
+
+            return Task.FromResult(true);
+        };
+
+        await host.DeliverTakenAsync(delivery);
+
+        var video = await host.VideoAsync(found);
+        Assert.Equal((title, "Details from the provider"), (video.Title, video.Details));
+        Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("could not be written", StringComparison.Ordinal));
     }
 
     // The scene is in Cove twice, so nothing says which of the two the file is for.

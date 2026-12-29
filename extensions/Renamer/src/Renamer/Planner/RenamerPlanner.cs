@@ -165,11 +165,11 @@ public sealed class RenamerPlanner
         var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
 
-        if (file.IsVideoSubtitle)
+        if (LeftAloneReason(file) is { } leftAlone)
         {
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.NoOp,
-                file.Basename, file.ParentFolderPath, "no-op: this file is a subtitle of a video and moves with it");
+                file.Basename, file.ParentFolderPath, leftAlone);
         }
 
         var (tokens, multi) = MetadataProjector.Project(entity, file, options);
@@ -212,10 +212,12 @@ public sealed class RenamerPlanner
         }
 
         // Not taken from the confinement result, which for a relative library path resolves under a
-        // placeholder folder.
-        string relTargetFolder = isMove
-            ? JoinPath(libraryRoot!, rendered.FolderPath)
-            : file.ParentFolderPath;
+        // placeholder folder. A folder that differs from the file's own only by case is that folder.
+        string relTargetFolder = isMove ? JoinPath(libraryRoot!, rendered.FolderPath) : file.ParentFolderPath;
+        if (PathsEqual(relTargetFolder, file.ParentFolderPath))
+        {
+            relTargetFolder = file.ParentFolderPath;
+        }
 
         string computedFullPath = JoinPath(relTargetFolder, newBasename);
         if (string.Equals(computedFullPath, oldFullPath, StringComparison.Ordinal))
@@ -225,11 +227,15 @@ public sealed class RenamerPlanner
                 file.Basename, relTargetFolder, "no-op: file already at its computed destination");
         }
 
-        // A null id means the folder does not exist yet, so no row can be in the way. A file planned
-        // before this one still can be, and FindFreeNameAsync checks for that.
-        int? targetFolderId = isMove
-            ? await _port.TryGetFolderIdAsync(relTargetFolder, ct)
-            : file.ParentFolderId;
+        // A null id means that Cove has no row with this path. The executor also finds a row in another case, and
+        // looks for a free name again. A file planned before this one can be in the way, and FindFreeNameAsync
+        // checks for that.
+        int? targetFolderId = file.ParentFolderId;
+        // Not for the file's own folder: finding the spelling on disk lists the parent folder, for each file.
+        if (!string.Equals(relTargetFolder, file.ParentFolderPath, StringComparison.Ordinal))
+        {
+            (relTargetFolder, targetFolderId) = await FindFolderAsync(libraryRoot!, relTargetFolder, ct);
+        }
 
         var settled = await FindFreeNameAsync(
             rendered, relTargetFolder, targetFolderId, file.FileId, options.DuplicateSuffixFormat,
@@ -276,6 +282,33 @@ public sealed class RenamerPlanner
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
             rendered.Filename + rendered.Ext);
+    }
+
+    // Null when the file may be renamed.
+    private static string? LeftAloneReason(RenamerFile file)
+    {
+        if (file.IsVideoSubtitle)
+        {
+            return "no-op: this file is a subtitle of a video and moves with it";
+        }
+
+        return file.IsInArchive ? "no-op: this image is inside an archive" : null;
+    }
+
+    // Cove finds a folder by its exact text, so a folder on disk with another spelling would get a second row.
+    // Where Cove has a row for both spellings, its scan finds a file only under the spelling on disk.
+    private async Task<(string Folder, int? Id)> FindFolderAsync(string root, string folder, CancellationToken ct)
+    {
+        string onDisk = PathsIgnoreCase ? await _port.SpellingOnDiskAsync(root, folder, ct) : folder;
+        if (await _port.TryGetFolderIdAsync(onDisk, ct) is int id)
+        {
+            return (onDisk, id);
+        }
+
+        return !string.Equals(onDisk, folder, StringComparison.Ordinal)
+            && await _port.TryGetFolderIdAsync(folder, ct) is int otherSpelling
+                ? (folder, otherSpelling)
+                : (onDisk, null);
     }
 
     // Null when the file does not move, or when no library path holds it.

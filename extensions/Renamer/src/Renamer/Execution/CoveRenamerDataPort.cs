@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Cove.Core.Entities;
+using Cove.Core.Enums;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,9 @@ public class CoveRenamerDataPort : IRenamerDataPort
 
     private readonly DbContext _db;
     private readonly CoveConfiguration? _config;
+
+    private readonly Dictionary<string, string> _spellingOnDisk = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Folder> _rowInAnotherCase = new(StringComparer.Ordinal);
 
     public CoveRenamerDataPort(DbContext db, CoveConfiguration? config = null)
     {
@@ -197,7 +201,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
         [.. v.Files.OrderBy(f => f.Id).Select(MapVideoFile)],
         StudioId: v.StudioId,
         ParentStudios: WalkParentStudios(v.Studio),
-        Director: v.Director);
+        Director: v.Director,
+        DatePrecision: PrecisionOf(v.DatePrecision));
 
     private static RenamerEntity MapImageEntity(Image i) => new(
         i.Id, RenamerFileKind.Image, i.Title, i.Code, i.Studio?.Name, i.Date, i.Organized,
@@ -207,7 +212,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
         [.. i.ImageTags.Where(t => t.Tag is not null && t.Tag.Name.Length > 0).Select(t => (t.Tag!.Id, t.Tag.Name))],
         [.. i.Files.OrderBy(f => f.Id).Select(MapImageFile)],
         StudioId: i.StudioId,
-        ParentStudios: WalkParentStudios(i.Studio));
+        ParentStudios: WalkParentStudios(i.Studio),
+        DatePrecision: PrecisionOf(i.DatePrecision));
 
     private static RenamerEntity MapAudioEntity(Audio a) => new(
         a.Id, RenamerFileKind.Audio, a.Title, a.Code, a.Studio?.Name, a.Date, a.Organized,
@@ -217,7 +223,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
         [.. a.AudioTags.Where(t => t.Tag is not null && t.Tag.Name.Length > 0).Select(t => (t.Tag!.Id, t.Tag.Name))],
         [.. a.Files.OrderBy(f => f.Id).Select(MapAudioFile)],
         StudioId: a.StudioId,
-        ParentStudios: WalkParentStudios(a.Studio));
+        ParentStudios: WalkParentStudios(a.Studio),
+        DatePrecision: PrecisionOf(a.DatePrecision));
 
     private static RenamerEntity MapTextEntity(TextDocument t) => new(
         t.Id, RenamerFileKind.Text, t.Title, t.Code, t.Studio?.Name, t.Date, t.Organized,
@@ -227,7 +234,15 @@ public class CoveRenamerDataPort : IRenamerDataPort
         [.. t.TextTags.Where(x => x.Tag is not null && x.Tag.Name.Length > 0).Select(x => (x.Tag!.Id, x.Tag.Name))],
         [.. t.Files.OrderBy(f => f.Id).Select(MapTextFile)],
         StudioId: t.StudioId,
-        ParentStudios: WalkParentStudios(t.Studio));
+        ParentStudios: WalkParentStudios(t.Studio),
+        DatePrecision: PrecisionOf(t.DatePrecision));
+
+    private static RenamerDatePrecision PrecisionOf(DatePrecision stored) => stored switch
+    {
+        DatePrecision.Day => RenamerDatePrecision.Day,
+        DatePrecision.Month => RenamerDatePrecision.Month,
+        DatePrecision.Year => RenamerDatePrecision.Year,
+    };
 
     public async Task<int> CountEntitiesAsync(RenamerFileKind kind, CancellationToken ct = default) => kind switch
     {
@@ -376,13 +391,121 @@ public class CoveRenamerDataPort : IRenamerDataPort
     public Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default)
         => Task.FromResult(Directory.Exists(PathOps.ToNative(folderPath)));
 
+    public Task<string> SpellingOnDiskAsync(string root, string folderPath, CancellationToken ct = default)
+    {
+        string current = PathOps.NormalizeSlash(root).TrimEnd('/');
+        string[] below = PathOps.NormalizeSlash(folderPath)[current.Length..]
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (below.Length == 0)
+        {
+            return Task.FromResult(folderPath);
+        }
+
+        for (int i = 0; i < below.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            string asked = $"{current}/{below[i]}";
+            if (!Directory.Exists(PathOps.ToNative(asked)))
+            {
+                return Task.FromResult($"{current}/{string.Join('/', below[i..])}");
+            }
+
+            current = SpellingOf(current, below[i]);
+        }
+
+        return Task.FromResult(current);
+    }
+
+    // Remembered, because a parent folder can hold very many folders and the files of one page often go to the same
+    // few. Cleared when it is full, because a scan of the whole library uses one port.
+    private string SpellingOf(string parent, string name)
+    {
+        string asked = $"{parent}/{name}";
+        if (_spellingOnDisk.TryGetValue(asked, out var known))
+        {
+            return known;
+        }
+
+        List<string> spellings;
+        try
+        {
+            spellings = [.. Directory.EnumerateDirectories(PathOps.ToNative(parent + "/"))
+                .Select(path => Path.GetFileName(path))
+                .Where(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A folder can allow files in it to be opened and still refuse to be listed.
+            return asked;
+        }
+
+        if (_spellingOnDisk.Count >= IRenamerDataPort.LoadChunkSize)
+        {
+            _spellingOnDisk.Clear();
+        }
+
+        // The exact name wins, because a case-sensitive folder can hold both.
+        return _spellingOnDisk[asked] =
+            spellings.Contains(name) ? asked : $"{parent}/{spellings.FirstOrDefault(name)}";
+    }
+
+    // Cove's scan gives a row the spelling on disk, but not when a second row already has that spelling. The
+    // files of the first one then stay apart. No index serves this, so it is asked only when no row has the exact
+    // path, and a row it finds is remembered, because an undo asks again for each file.
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "Same as FoldedClaimsAsync: this call is translated to SQL, not run by the CLR.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
+    private async Task<Folder?> FindInAnotherCaseAsync(string folderPath, CancellationToken ct)
+    {
+        if (!PathOps.PathsIgnoreCase || !Directory.Exists(PathOps.ToNative(folderPath)))
+        {
+            return null;
+        }
+
+        if (_rowInAnotherCase.TryGetValue(folderPath, out var known))
+        {
+            return known;
+        }
+
+        var folded = UpperCaseForms([folderPath]);
+        var rows = await _db.Set<Folder>().AsNoTracking()
+            .Where(f => folded.Contains(f.Path.ToUpper()))
+            .OrderBy(f => f.Id)
+            .ToListAsync(ct);
+
+        // A case-sensitive volume can hold both spellings as two folders.
+        string volume = Path.GetPathRoot(PathOps.ToNative(folderPath))!;
+        string onDisk = await SpellingOnDiskAsync(volume, folderPath, ct);
+        foreach (var row in rows)
+        {
+            if (await SpellingOnDiskAsync(volume, row.Path, ct) == onDisk)
+            {
+                if (_rowInAnotherCase.Count >= IRenamerDataPort.LoadChunkSize)
+                {
+                    _rowInAnotherCase.Clear();
+                }
+
+                return _rowInAnotherCase[folderPath] = row;
+            }
+        }
+
+        return null;
+    }
+
     private async Task<Folder> GetOrCreateFolderAsync(string folderPath, CancellationToken ct = default)
     {
         var normalized = PathOps.NormalizeSlash(folderPath);
-        var existing = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+        // Not tracked, because the save after the move reads the row again and a scan can change it meanwhile.
+        var existing = await _db.Set<Folder>().AsNoTracking().FirstOrDefaultAsync(f => normalized == f.Path, ct);
         if (existing is not null)
         {
             return existing;
+        }
+
+        if (await FindInAnotherCaseAsync(normalized, ct) is { } sameFolder)
+        {
+            return sameFolder;
         }
 
         var folder = new Folder { Path = normalized, ModTime = DateTime.UtcNow };
@@ -395,7 +518,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         catch (DbUpdateException)
         {
             // Another rename or a scan can add the folder after the look above.
-            var winner = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+            var winner = await _db.Set<Folder>().AsNoTracking().FirstOrDefaultAsync(f => normalized == f.Path, ct);
             if (winner is null)
             {
                 throw;
@@ -523,7 +646,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
         FileId: f.Id, Kind: RenamerFileKind.Image, Basename: f.Basename,
         ParentFolderId: f.ParentFolderId, ParentFolderPath: f.ParentFolder?.Path ?? "",
         Format: f.Format, Width: f.Width, Height: f.Height,
-        SizeBytes: f.Size);
+        SizeBytes: f.Size,
+        IsInArchive: f.ZipFileId is not null);
 
     private static RenamerFile MapAudioFile(AudioFile f) => new(
         FileId: f.Id, Kind: RenamerFileKind.Audio, Basename: f.Basename,

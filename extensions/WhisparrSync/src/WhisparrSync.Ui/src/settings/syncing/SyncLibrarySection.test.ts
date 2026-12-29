@@ -872,7 +872,7 @@ describe("the run the section enqueues", () => {
     [
       "the account may not make",
       errorAnswer(403, permissionDenial("extensions.configure")),
-      "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+      "Your Cove account cannot do this. It needs permission to configure extensions.",
     ],
     [
       "refused for the setup",

@@ -72,8 +72,8 @@ fingerprint as the scene, but no ID. Cove did not ask Whisparr for the scene yet
    ![The Missing tab with two cards selected, and the bar above the cards with Select shown, Monitor, Search and Exclude.](../img/missing-selected.jpg)
 
 **Monitor** and **Search** skip the scenes that you may already have, and a line above the cards says how
-many. To see which video it is, select the same button on the card. If StashDB does not send the file
-fingerprints, Cove cannot check. It then goes on, and the line says how many scenes it did not check.
+many. To see which video it is, select the same button on the card. If StashDB or ThePornDB does not send
+the file fingerprints, Cove cannot check. It then goes on, and the line says how many scenes it did not check.
 
 A selection covers one page of the list. To see the result, go to **Settings → Operations → Jobs**.
 **Settings** is the gear icon at the top right of Cove.
@@ -120,11 +120,11 @@ performer, it adds the scene again, monitored, and can download it.
 ## Good to know
 
 - **A video with no ID can show as missing.** Cove warns you only for the buttons on the **Missing** tab,
-  and only when StashDB answers and knows the fingerprint of your file. If not, Whisparr can download a
+  and only when StashDB or ThePornDB answers and knows the fingerprint of your file. If not, Whisparr can download a
   scene you already have. Add the ID first. See [Videos with no
   ID](../troubleshooting#videos-with-no-id).
 - **The number on the tab does not update by itself.** Open the page again to update it.
 - **A parent studio does not list the scenes of its sub-studios.** Open the page of the sub-studio.
   Cove's **Include sub-studio content** does not change this tab.
-- **You need permission to configure extensions, `extensions.configure`.** Without it you can read the
+- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it you can read the
   list, but the buttons are unavailable.

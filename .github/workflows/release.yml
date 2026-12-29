@@ -42,3 +42,12 @@ jobs:
           files: "*.zip"
           fail_on_unmatched_files: true
           body_path: ${{ runner.temp }}/release-notes.md
+
+      # Last, because the maintainer opens the registry pull request after the ZIP is public.
+      - name: Show the file for the extension registry
+        run: |
+          {
+            echo '```json'
+            node scripts/ci-catalog.mjs registry-file "$GITHUB_REF"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

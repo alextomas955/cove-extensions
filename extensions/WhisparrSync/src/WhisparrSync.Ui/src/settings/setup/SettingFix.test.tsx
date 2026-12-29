@@ -293,8 +293,12 @@ test("a search by title that Cove cannot read after a lost answer is not said to
   );
 });
 
-test("an account that cannot change Whisparr reads how to search by title and gets no button", async () => {
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
+test("an account that cannot configure extensions reads how to search by title and gets no button", async () => {
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: false,
+    canOpenSettings: true,
+  });
   onRoute("GET", "setup", TITLES_NOT_SEARCHED);
   render(withQueryClient(<Status />));
 
@@ -389,8 +393,12 @@ test("a change waits while the checks run again, because their answer replaces t
   expect(callsTo("POST", "setup/setting")).toEqual([]);
 });
 
-test("an account that cannot change Whisparr gets the steps to do it by hand and no button", async () => {
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
+test("an account that cannot configure extensions gets the steps to do it by hand and no button", async () => {
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: false,
+    canOpenSettings: true,
+  });
   onRoute("GET", "setup", RENAMING_ON);
   render(withQueryClient(<Status />));
 

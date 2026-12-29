@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -66,7 +67,7 @@ public sealed class BulkCallerReachTests
     public async Task AJobOnOnePerformerDoesNothingOnceItsCallerMayNoLongerSeeThePerformer(string route, string? scope)
     {
         await using var host = await StartForAConfiguringCallerAsync(monitored: false);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.PerformersRead);
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey, Permissions.PerformersRead);
         (await host.Http.PostAsJsonAsync(host.Route(route), new { scope }, TestContext.Current.CancellationToken))
             .EnsureSuccessStatusCode();
         host.Authorization.Denied.Add((EntityKinds.Performer, 1));
@@ -96,7 +97,7 @@ public sealed class BulkCallerReachTests
     private static async Task<WhisparrSyncHost> StartForAConfiguringCallerAsync(bool monitored)
     {
         var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.StudiosRead);
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey, Permissions.StudiosRead);
         return host;
     }
 }

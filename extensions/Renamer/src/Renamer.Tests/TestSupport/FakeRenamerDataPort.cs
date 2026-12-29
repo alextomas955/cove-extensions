@@ -124,6 +124,9 @@ public sealed class FakeRenamerDataPort : IRenamerDataPort
     public Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default)
         => Task.FromResult(!MissingFolders.Contains(folderPath));
 
+    public Task<string> SpellingOnDiskAsync(string root, string folderPath, CancellationToken ct = default)
+        => Task.FromResult(folderPath);
+
     public List<RenamerFileMutation> ApplyAndSaveCalls { get; } = [];
 
     public Task<string> ApplyAndSaveAsync(RenamerFileMutation mutation, CancellationToken ct = default)
