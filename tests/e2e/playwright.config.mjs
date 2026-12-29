@@ -29,12 +29,14 @@ export default defineConfig({
   // When a runner is short of memory, the kernel kills a container. A spec then times out against a
   // host that serves nothing, which reads as a UI defect.
   workers: process.env.CI ? 2 : 6,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
 
   // A test that passes only on a retry still fails the run. The retry shows whether the failure is
   // constant.
   failOnFlakyTests: true,
-  timeout: 180_000,
+  // Long enough for a test that starts a Cove and a Whisparr of its own. `actionTimeout` and the
+  // expect timeout end a test sooner when something it needs is missing.
+  timeout: 300_000,
   // Below the e2e job's `timeout-minutes` in ci.yml, so that Playwright stops a hung run itself and
   // writes the report.
   globalTimeout: process.env.CI ? 38 * 60_000 : 0,
@@ -44,6 +46,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
+    actionTimeout: 30_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
