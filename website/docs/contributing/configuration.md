@@ -75,7 +75,7 @@ cannot install the extension. Never change it to make a version check pass.
 
 `CoveTestImageRepository` in `Directory.Build.props` names the Cove container image that the end-to-end
 tests use. No property sets the tag. CI works out the tags from each extension's `minCoveVersion`. A
-local run uses `COVE_E2E_TAG`, or the highest `minCoveVersion` of the extensions with a suite.
+local run uses `COVE_E2E_TAG`, or the highest `minCoveVersion` of the extensions.
 
 ### Compiler and analyzer settings
 
@@ -179,10 +179,10 @@ Before you edit one of them:
   text of that document.
 - **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
   types and `website/`.
-- **`.knip.json`** names the entry files of each workspace. An ignore entry that hides one finding also
-  hides later findings of that kind.
+- **`.knip.json`** names the entry files that knip does not find by itself. An ignore entry that hides one
+  finding also hides later findings of that kind.
 - **`.syncpackrc.json`** lists its files in `source`, and leaves out `website/`, which shares no code
-  with the extensions. Each ignored group has its reason in `label`.
+  with the extensions. The ignored group has its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
   does not replace it.
 

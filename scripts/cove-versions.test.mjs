@@ -10,36 +10,12 @@ import {
   main,
   readCoveImageReference,
   readImageRevision,
-  splitImageReference,
 } from "./cove-versions.mjs";
-import { parseMsBuildProperties } from "./repo-files.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-test("an image reference splits into its registry host and repository", () => {
-  assert.deepEqual(splitImageReference("ghcr.io/yourcove/cove-app"), {
-    registry: "ghcr.io",
-    repository: "yourcove/cove-app",
-  });
-});
-
-test("a URL or a host-less reference is refused rather than defaulted to some other registry", () => {
-  assert.throws(() => splitImageReference("https://ghcr.io/yourcove/cove-app"), /not a URL/);
-  assert.throws(() => splitImageReference("cove-app"), /names no registry host/);
-  assert.throws(() => splitImageReference(""), /empty/);
-});
-
-test("the real Directory.Build.props declares the image repository", () => {
-  // The real file, because a copy would not show a renamed property.
-  const propsPath = path.join(repoRoot, "Directory.Build.props");
-  const props = parseMsBuildProperties(fs.readFileSync(propsPath, "utf8"));
-
-  assert.ok(
-    (props.CoveTestImageRepository ?? "") !== "",
-    "Directory.Build.props must declare a non-empty CoveTestImageRepository",
-  );
-
-  assert.doesNotThrow(() => readCoveImageReference(propsPath));
+test("the Cove image names its registry, because Docker takes Docker Hub for a name without one", () => {
+  assert.match(readCoveImageReference(), /^[\w-]+(?:\.[\w-]+)+\/[\w./-]+$/);
 });
 
 test("an image's source commit is read from its revision label, for the linux/amd64 image", () => {

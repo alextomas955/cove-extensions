@@ -11,33 +11,6 @@ import { parseMsBuildProperties, readCatalog, readJson } from "./repo-files.mjs"
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-const DEFAULT_PROPS_PATH = path.join(repoRoot, "Directory.Build.props");
-
-/** Throws when the reference names no registry, instead of taking Docker Hub. */
-export function splitImageReference(reference) {
-  const value = String(reference ?? "").trim();
-  if (value === "") throw new Error("The Cove test image repository is empty.");
-  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
-    throw new Error(
-      `The Cove test image repository must be a bare image reference, not a URL: '${value}'.`,
-    );
-  }
-  const slash = value.indexOf("/");
-  if (slash <= 0) {
-    throw new Error(
-      `The Cove test image repository '${value}' names no registry host (expected e.g. ghcr.io/owner/name).`,
-    );
-  }
-  const registry = value.slice(0, slash);
-  const repository = value.slice(slash + 1);
-  if (!/^[A-Za-z0-9.-]+(?::\d+)?$/.test(registry)) {
-    throw new Error(`The Cove test image registry host '${registry}' is not a plain host name.`);
-  }
-  if (repository === "")
-    throw new Error(`The Cove test image reference '${value}' names no repository.`);
-  return { registry, repository };
-}
-
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /** Puts a release after its pre-releases, whose first letter sorts before the added one. */
@@ -60,33 +33,26 @@ export function highestDeclaredFloor(declared) {
     .at(-1);
 }
 
-/** @param {(entry: object) => boolean} [select] Leaves out entries whose floor must not be required. */
-export function readExtensionFloors(select = () => true) {
-  return readCatalog(repoRoot)
-    .filter(select)
-    .map((entry) => {
-      const floor = readJson(path.join(repoRoot, entry.manifestPath)).minCoveVersion;
-      if (!floor) {
-        throw new Error(
-          `${entry.manifestPath} declares no minCoveVersion, so the floor leg for '${entry.id}' has no version to resolve against.`,
-        );
-      }
-      return { entry, floor };
-    });
+export function readExtensionFloors() {
+  return readCatalog(repoRoot).map((entry) => {
+    const floor = readJson(path.join(repoRoot, entry.manifestPath)).minCoveVersion;
+    if (!floor) {
+      throw new Error(
+        `${entry.manifestPath} declares no minCoveVersion, so the floor leg for '${entry.id}' has no version to resolve against.`,
+      );
+    }
+    return { entry, floor };
+  });
 }
 
-export function readCoveImageReference(propsPath = DEFAULT_PROPS_PATH) {
-  if (!fs.existsSync(propsPath)) {
-    throw new Error(
-      `${propsPath} does not exist, so the Cove test image reference cannot be read.`,
-    );
-  }
-  const props = parseMsBuildProperties(fs.readFileSync(propsPath, "utf8"));
-  const repository = props.CoveTestImageRepository ?? "";
-  if (repository === "") {
+/** The Cove image without a tag. */
+export function readCoveImageReference() {
+  const propsPath = path.join(repoRoot, "Directory.Build.props");
+  const { CoveTestImageRepository } = parseMsBuildProperties(fs.readFileSync(propsPath, "utf8"));
+  if (!CoveTestImageRepository) {
     throw new Error(`${propsPath} must declare CoveTestImageRepository.`);
   }
-  return splitImageReference(repository);
+  return CoveTestImageRepository;
 }
 
 /** Where GitHub's Ubuntu runners have skopeo. */
@@ -160,9 +126,7 @@ function sourceRef(version) {
     process.stdout.write(`ref=v${version}\n`);
     return 0;
   }
-  const image = readCoveImageReference();
-  const revision = readImageRevision(`${image.registry}/${image.repository}`, version);
-  process.stdout.write(`ref=${revision}\n`);
+  process.stdout.write(`ref=${readImageRevision(readCoveImageReference(), version)}\n`);
   return 0;
 }
 

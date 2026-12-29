@@ -67,42 +67,19 @@ export function resolveCoveLegs({ floor, tags, source = "the registry tag list" 
     existing.advisory = existing.advisory && candidate.advisory;
   }
 
-  return {
-    legs,
-    examined: {
-      tags: tags.length,
-      parsed: versions.length,
-      ga: ga.length,
-      prerelease: prerelease.length,
-      roles: roles.length,
-    },
-  };
+  return legs;
 }
 
 function main() {
-  const image = readCoveImageReference();
-  const source = `${image.registry}/${image.repository}`;
+  const source = readCoveImageReference();
   const { Tags: tags } = JSON.parse(skopeo(["list-tags", `docker://${source}`]));
 
-  console.error(`${source} lists ${tags.length} tag(s)`);
   const include = [];
   for (const { entry, floor } of readExtensionFloors()) {
-    const { legs, examined } = resolveCoveLegs({ floor, tags, source });
-    console.error(
-      `${entry.name}: floor ${floor} (from ${entry.manifestPath}); of ${examined.tags} tag(s) ${examined.parsed} parse as strict semver (${examined.ga} GA, ${examined.prerelease} pre-release)`,
-    );
-    for (const leg of legs) {
-      const merged = leg.role.split("+");
-      console.error(
-        `  leg ${leg.role}: ${leg.tag}${leg.advisory ? " (advisory)" : ""}${
-          merged.length > 1 ? ` - ${merged.length} roles resolved to this one image` : ""
-        }`,
-      );
+    for (const leg of resolveCoveLegs({ floor, tags, source })) {
+      console.error(`${entry.name}: ${leg.role} ${leg.tag}${leg.advisory ? " (advisory)" : ""}`);
       include.push({ extension: entry, cove: leg });
     }
-    console.error(
-      `  ${legs.length} distinct image(s) from ${examined.roles} role(s) for ${entry.name}`,
-    );
   }
   process.stdout.write(`${JSON.stringify({ include })}\n`);
 }
