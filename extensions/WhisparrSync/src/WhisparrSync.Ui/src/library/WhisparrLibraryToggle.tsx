@@ -50,13 +50,13 @@ export function WhisparrLibraryToggle({
       aria-label={spoken}
       // The size of Cove's own toolbar controls. The border colour is not among the shared classes,
       // because a later rule in Cove's stylesheet for `border-border` resets it.
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-card/70 px-2 transition-colors sm:min-h-9 sm:min-w-9 ${
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-card/70 px-1 transition-colors sm:min-h-9 sm:min-w-9 ${
         on
-          ? "border-accent/50 text-accent"
+          ? "border-accent/50"
           : "border-border text-secondary hover:border-accent/50 hover:text-accent"
       }`}
     >
-      <WhisparrLogo className="h-4 w-4" />
+      <WhisparrLogo look={on ? "colour" : "outline"} className="h-6 w-6" />
     </button>
   );
 }

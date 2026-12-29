@@ -7,6 +7,7 @@ import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
 import { monitoringView, qualityProfiles, refusal } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
+import { drawnLogo } from "../common/ui/testLogo";
 import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
@@ -78,9 +79,10 @@ export const REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 export const NOT_FINISHED = "Cove could not finish the change. Try again.";
 
-// The mark or the spinner, and the tick when the entity is monitored.
-export function glyphs(): number {
-  return control().querySelectorAll("svg").length;
+/** Which logo the button draws, and whether it has the bookmark of a monitored entity. */
+export function drawn(): string {
+  const logo = drawnLogo(control());
+  return control().querySelector(".lucide-bookmark") === null ? logo : `${logo} with bookmark`;
 }
 
 export async function answered(): Promise<void> {

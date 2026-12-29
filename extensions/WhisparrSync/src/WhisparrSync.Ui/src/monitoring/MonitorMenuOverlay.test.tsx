@@ -19,7 +19,7 @@ import {
   answerEntityRoutes,
   studio,
   control,
-  glyphs,
+  drawn,
   answered,
   notices,
   askAgainPanel,
@@ -38,7 +38,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("a failed read names no state, draws the mark with no tick, and its press offers to read again", async () => {
+test("a failed read names no state, draws the outline logo, and its press offers to read again", async () => {
   const user = userEvent.setup();
   answers.read = () => Promise.reject(new Error("nothing answered"));
 
@@ -47,7 +47,7 @@ test("a failed read names no state, draws the mark with no tick, and its press o
     name: "Whisparr: Unknown",
   });
 
-  expect(glyphs()).toBe(1);
+  expect(drawn()).toBe("outline");
   expect(isUnavailable(button)).toBe(false);
 
   await user.click(button);

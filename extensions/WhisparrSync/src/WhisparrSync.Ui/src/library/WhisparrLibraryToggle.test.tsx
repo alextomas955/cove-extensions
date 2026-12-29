@@ -11,6 +11,7 @@ import { WhisparrLibraryToggle } from "./WhisparrLibraryToggle";
 import { requestCardStatus } from "./cardStatusStore";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 import { COULD_NOT_REACH_WHISPARR } from "../common/ui/copy";
+import { drawnLogo } from "../common/ui/testLogo";
 import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "./libraryCopy";
 
 const NO_PLACE_FOR_A_BADGE =
@@ -71,9 +72,11 @@ test("an off control states no reason, however the read before it ended", async 
   const user = userEvent.setup();
   // Found by the reason first, so the case cannot pass on a control that never held one.
   const button = await anOnControlBesideABlankCard();
+  expect(drawnLogo(button)).toBe("colour");
 
   await user.click(button);
 
+  expect(drawnLogo(button)).toBe("outline");
   expect(
     button.getAttribute("aria-label"),
     "a control claiming nothing about any card still stated a reason for one",

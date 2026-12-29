@@ -61,8 +61,7 @@ function EntityMonitorControl({
   const name = controlName(view, readFailed);
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
-  const inFlight =
-    monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
+  const inFlight = monitoring.changing || (monitoring.read.reading && view !== null);
   // A failed read still opens, because a hover title does not reach a touch user.
   let menu: MonitorMenu | null = null;
   if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
@@ -124,8 +123,10 @@ function EntityMonitorControl({
         <MonitorTrigger
           ref={triggerRef}
           name={name}
+          inWhisparr={view?.present === true}
           monitored={monitored}
           waiting={menu === null}
+          changing={monitoring.changing}
           open={open !== null}
           onPress={() => setOpen(open === null ? "menu" : null)}
         />

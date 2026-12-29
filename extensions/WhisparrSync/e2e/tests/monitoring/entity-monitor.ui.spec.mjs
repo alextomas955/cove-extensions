@@ -1,6 +1,6 @@
 // @ts-check
-// The entity control where Cove goes from one studio's page to another's without loading the page
-// again. The control's own requests are answered here, so no Whisparr is started.
+// The Whisparr control on a studio's page. Its own requests are answered here, so no Whisparr is
+// started.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
@@ -22,18 +22,52 @@ import { confirmAction } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
+const FUTURE_SCENES = monitoringView({ monitored: true, scope: "futureScenes" });
+
+/** @param {import("@cove-extensions/e2e").Page} page */
+const controls = (page) => ({
+  unmonitored: page.getByRole("button", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED, exact: true }),
+  monitored: page.getByRole("button", {
+    name: whisparrMonitoredName("futureScenes"),
+    exact: true,
+  }),
+  waiting: page.getByText(WAITING_FOR_WHISPARR, { exact: true }),
+});
+
 /**
- * The colours the browser draws the control in, once it has faded to them. A class can be present and
- * still set no colour, because a later rule in Cove's stylesheet resets it.
+ * Answers the studio's reads as unmonitored until `answer` lets its change through.
  *
- * @param {import("@cove-extensions/e2e").Locator} control
+ * @param {import("@cove-extensions/e2e").Page} page
+ * @param {{ id: number }} studio
  */
-const drawnColours = (control) =>
-  control.evaluate(async (element) => {
-    await Promise.all(element.getAnimations().map((fade) => fade.finished));
-    const { borderTopColor, backgroundColor } = getComputedStyle(element);
-    return { border: borderTopColor, fill: backgroundColor };
+async function holdTheChange(page, { id }) {
+  /** @type {PromiseWithResolvers<void>} */
+  const isDue = Promise.withResolvers();
+  let answered = false;
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `entity/studio/${String(id)}/monitoring`, () =>
+    answered ? FUTURE_SCENES : monitoringView(),
+  );
+  await answerRoute(page, "POST", `entity/studio/${String(id)}/monitor`, async () => {
+    await isDue.promise;
+    answered = true;
+    return FUTURE_SCENES;
   });
+  return {
+    answer: async () => {
+      const response = page.waitForResponse((one) => one.url().endsWith("/monitor"));
+      isDue.resolve();
+      await response;
+    },
+  };
+}
+
+/** @param {import("@cove-extensions/e2e").Page} page */
+async function monitorNewReleases(page) {
+  await controls(page).unmonitored.click();
+  await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await confirmAction(page, SCOPE_FUTURE_SCENES);
+}
 
 test("a press still in flight is not shown on the next studio, and the first studio is read again once it is answered", async ({
   page,
@@ -43,57 +77,53 @@ test("a press still in flight is not shown on the next studio, and the first stu
   const run = randomUUID().slice(0, 8);
   const second = await seedCoveStudio(api, { name: `Second ${run}` });
   const first = await seedCoveStudio(api, { name: `First ${run}`, parentId: second.id });
-  const monitored = monitoringView({ monitored: true, scope: "futureScenes" });
-  /** @type {PromiseWithResolvers<void>} */
-  const answerIsDue = Promise.withResolvers();
-  let answered = false;
-
-  await answerRoute(page, "GET", "setup", () => SETUP_READY);
-  await answerRoute(page, "GET", `entity/studio/${String(first.id)}/monitoring`, () =>
-    answered ? monitored : monitoringView(),
-  );
+  const change = await holdTheChange(page, first);
   await answerRoute(page, "GET", `entity/studio/${String(second.id)}/monitoring`, () =>
     monitoringView(),
   );
-  await answerRoute(page, "POST", `entity/studio/${String(first.id)}/monitor`, async () => {
-    await answerIsDue.promise;
-    answered = true;
-    return monitored;
-  });
+  const { unmonitored, monitored, waiting } = controls(page);
 
-  const notMonitored = page.getByRole("button", {
-    name: WHISPARR_IN_WHISPARR_NOT_MONITORED,
-    exact: true,
-  });
-  const waiting = page.getByText(WAITING_FOR_WHISPARR, { exact: true });
-  await visit(page, `${baseUrl}/studio/${String(first.id)}`, notMonitored, "the first studio");
-  const unmonitoredColours = await drawnColours(notMonitored);
-  await notMonitored.click();
-  await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  await confirmAction(page, SCOPE_FUTURE_SCENES);
+  await visit(page, `${baseUrl}/studio/${String(first.id)}`, unmonitored, "the first studio");
+  await monitorNewReleases(page);
   await expect(waiting.first()).toBeVisible();
 
   await page.getByRole("link", { name: `Part of ${second.name}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: second.name })).toBeVisible();
-  await expect(notMonitored).toBeEnabled();
+  await expect(unmonitored).toBeEnabled();
   await expect(waiting).toHaveCount(0);
 
-  const answer = page.waitForResponse((response) => response.url().endsWith("/monitor"));
-  answerIsDue.resolve();
-  await answer;
+  await change.answer();
 
   await page.goBack();
-  // A pointer over the control changes its border colour.
-  await page.mouse.move(0, 0);
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
-  const monitoredControl = page.getByRole("button", {
-    name: whisparrMonitoredName("futureScenes"),
-    exact: true,
-  });
-  await expect(monitoredControl).toBeVisible();
-  const monitoredColours = await drawnColours(monitoredControl);
-  expect(monitoredColours.border, "Monitored has the border colour of Unmonitored").not.toBe(
-    unmonitoredColours.border,
-  );
-  expect(monitoredColours.fill, "Monitored fills the control").toBe(unmonitoredColours.fill);
+  await expect(monitored).toBeVisible();
+});
+
+test("the logo turns while a change runs, and a monitored studio has a bookmark on it", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const change = await holdTheChange(page, studio);
+  const { unmonitored, monitored } = controls(page);
+  const bookmark = (/** @type {import("@cove-extensions/e2e").Locator} */ control) =>
+    control.locator("svg.lucide-bookmark");
+  // A class can be present and still have no style, because Cove's stylesheet holds only the classes
+  // that Cove itself uses.
+  const turns = (/** @type {import("@cove-extensions/e2e").Locator} */ control) =>
+    control.evaluate((element) =>
+      element.getAnimations({ subtree: true }).some((one) => one instanceof CSSAnimation),
+    );
+
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, unmonitored, "the studio");
+  await expect(bookmark(unmonitored)).toHaveCount(0);
+  expect(await turns(unmonitored), "the logo turns with no change running").toBe(false);
+
+  await monitorNewReleases(page);
+  await expect.poll(() => turns(unmonitored), "the logo stands still in a change").toBe(true);
+
+  await change.answer();
+  await expect(bookmark(monitored)).toBeVisible();
+  await expect.poll(() => turns(monitored), "the logo turns after the change").toBe(false);
 });
