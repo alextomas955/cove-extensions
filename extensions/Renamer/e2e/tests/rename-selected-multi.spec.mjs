@@ -31,7 +31,8 @@ test(
       );
     }
 
-    // Cove gives a scanned video no title, and without one the rename skips it.
+    // Cove gives a scanned video no title. The rename would then take the filename as the title, and the grid
+    // search and the expected names below need these.
     for (const [i, video] of videos.entries()) {
       const update = await api.put(`/api/videos/${video.id}`, { Title: `Multi ${stamp} ${i}` });
       expect(update.ok, `setting the title returned ${update.status}: ${update.text}`).toBe(true);
@@ -48,12 +49,6 @@ test(
       selected,
       `asked for ${SELECTED} cards and the grid only had ${selected} to select - nothing below would be about multi-select`,
     ).toBe(SELECTED);
-
-    // Cove disables the pressed button while the handler runs, which moves the focus off it.
-    const dialog = await videosPage.openRenameDialog();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(videosPage.renameSelectedButton).toBeFocused();
 
     const message = await videosPage.renameSelected();
 

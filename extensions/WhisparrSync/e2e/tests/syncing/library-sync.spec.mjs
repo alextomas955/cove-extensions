@@ -4,11 +4,11 @@ import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { unknownSceneId } from "../../lib/provider-stub.mjs";
-import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { commandNamesWhenIdle, searching } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Typed by hand, because the wording is asserted.
@@ -16,9 +16,6 @@ const COUNT = "Count what would sync";
 const RECOUNT = "Count again";
 const SYNC_LIBRARY = "Sync library to Whisparr";
 const ALSO_MONITOR = "Also monitor your scenes in Whisparr";
-const NOT_YET_THERE = "Not yet in Whisparr";
-const ALREADY_THERE = "Already in Whisparr";
-const SKIPPED = "Skipped, no StashDB ID";
 
 // One of the scenes with no identifier is the sample file the connected fixture seeds for the setup
 // check.
@@ -35,25 +32,37 @@ const PAGE_BUDGET_MS = 60_000;
 const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
 
-const countValue = (page, label) =>
-  page.getByText(label, { exact: true }).locator("xpath=preceding-sibling::*[1]");
-
-async function countAndRead(page, name) {
-  await page.getByRole("button", { name, exact: true }).click();
-  // The control carries a reason in its name while a count runs, so the bare name means it ended.
+/** Counts, and expects the page to show these figures and to announce them. */
+async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
+  const started = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === extensionRoute("sync/preview") &&
+      response.request().method() === "POST",
+    { timeout: PAGE_BUDGET_MS },
+  );
+  await page.getByRole("button", { name, exact: true }).click({ timeout: PAGE_BUDGET_MS });
+  const { jobId } = await (await started).json();
+  await followJob(api, jobId, "the count", { timeoutMs: COUNT_BUDGET_MS });
   await expect(
-    page.getByRole("button", { name: RECOUNT, exact: true }),
-    "the count never finished",
-  ).toBeEnabled({ timeout: COUNT_BUDGET_MS });
-
-  return {
-    notYetThere: await countValue(page, NOT_YET_THERE).innerText(),
-    alreadyThere: await countValue(page, ALREADY_THERE).innerText(),
-    skipped: await countValue(page, SKIPPED).innerText(),
+    page
+      .getByRole("status")
+      .getByText(
+        `Count finished: ${String(notYetThere)} not yet in Whisparr, ${String(alreadyThere)} already in Whisparr, ${String(UNIDENTIFIED_SCENES)} skipped with no StashDB ID.`,
+        { exact: true },
+      ),
+  ).toBeVisible();
+  const figures = {
+    "Not yet in Whisparr": notYetThere,
+    "Already in Whisparr": alreadyThere,
+    "Skipped, no StashDB ID": UNIDENTIFIED_SCENES,
   };
+  for (const [label, figure] of Object.entries(figures)) {
+    await expect(page.getByText(label, { exact: true }).locator("..")).toHaveText(
+      new RegExp(String.raw`^${String(figure)}\s*${label}`),
+    );
+  }
 }
 
 /** @returns the run's own tallies */
@@ -105,8 +114,6 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
 
   await seedCoveVideo(api, { title: `Unidentified ${run}`, studioId: studio.id });
 
-  const before = await whisparrActivity(instance);
-
   await visit(
     page,
     `${baseUrl}${SETTINGS_PAGE_PATH}`,
@@ -114,11 +121,9 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     "the sync section",
   );
 
-  const counted = await countAndRead(page, COUNT);
-  expect(counted, "the count disagreed with the library this test seeded").toEqual({
-    notYetThere: String(ADDABLE_SCENES + UNKNOWN_SCENES),
-    alreadyThere: String(ALREADY_HELD_SCENES),
-    skipped: String(UNIDENTIFIED_SCENES),
+  await expectCount(page, api, COUNT, {
+    notYetThere: ADDABLE_SCENES + UNKNOWN_SCENES,
+    alreadyThere: ALREADY_HELD_SCENES,
   });
 
   const firstRun = await syncAndWait(page, api);
@@ -150,13 +155,9 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     "the run monitored a scene the instance already held, with the monitor choice off",
   ).toBe(false);
 
-  expect(
-    await countAndRead(page, RECOUNT),
-    "the second count does not show the scene the run added",
-  ).toEqual({
-    notYetThere: String(UNKNOWN_SCENES),
-    alreadyThere: String(ALREADY_HELD_SCENES + ADDABLE_SCENES),
-    skipped: String(UNIDENTIFIED_SCENES),
+  await expectCount(page, api, RECOUNT, {
+    notYetThere: UNKNOWN_SCENES,
+    alreadyThere: ALREADY_HELD_SCENES + ADDABLE_SCENES,
   });
 
   await page.getByRole("switch", { name: ALSO_MONITOR, exact: true }).click();
@@ -174,8 +175,8 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     expect(monitored, `another offer of ${foreignId} created a second row for it`).toHaveLength(1);
   }
 
-  const after = await whisparrActivity(instance);
-  expect(searching(after.commandNames), "a run ran a command whose name says it searches").toEqual(
-    searching(before.commandNames),
-  );
+  expect(
+    searching(await commandNamesWhenIdle(instance)),
+    "a run ran a command whose name says it searches",
+  ).toEqual([]);
 });

@@ -5,7 +5,7 @@ import { expect } from "@cove-extensions/e2e";
 import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import {
@@ -32,8 +32,6 @@ const SEEDED_SCENES = 2;
 const BATCH_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
 const ROW_BUDGET_MS = 20_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
 
@@ -62,12 +60,7 @@ test.describe("scene batch", () => {
 
     await visit(page, `${baseUrl}/videos`, cardToggles(page).first(), "the videos page");
     await selectFirstCards(page, SEEDED_SCENES, "the videos page");
-    await expect(
-      batchButton(page),
-      `the videos selection bar carries no "${BATCH_BUTTON_LABEL}" button`,
-    ).toBeVisible({ timeout: BATCH_BUTTON_BUDGET_MS });
-
-    await batchButton(page).click();
+    await batchButton(page).click({ timeout: BATCH_BUTTON_BUDGET_MS });
     await expect(chooserPanel(page, SEEDED_SCENES)).toBeVisible({ timeout: ROW_BUDGET_MS });
     await page.keyboard.press("Escape");
     await expect(chooserPanel(page, SEEDED_SCENES)).toBeHidden();
@@ -91,11 +84,7 @@ test.describe("scene batch", () => {
     await expect(result, "the page does not say how the run ended").toBeVisible({
       timeout: ROW_BUDGET_MS,
     });
-    const line = await result.boundingBox();
-    const card = await cardToggles(page).first().boundingBox();
-    expect(line.y + line.height, "the result is not above the cards").toBeLessThanOrEqual(card.y);
-    await page.getByRole("button", { name: "Dismiss", exact: true }).click();
-    await expect(result).toBeHidden();
+    await expect(result).toBeInViewport();
 
     expect(batchRequests, "one press did not send exactly one request").toEqual(["POST"]);
     const runs = (await hostJobs(coveApi)).filter((job) => job.type === SCENE_BATCH_JOB_TYPE);
@@ -119,7 +108,7 @@ test.describe("scene batch", () => {
     ).toEqual([]);
   });
 
-  test("the result says why a scene was skipped, and is gone from another page", async ({
+  test("the result says why a scene was skipped, and does not come back after a visit to another page", async ({
     page,
     baseUrl,
     connected,

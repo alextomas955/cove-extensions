@@ -5,16 +5,12 @@ import { hostJobs, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
-import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
-import {
-  changeMediaManagement,
-  fileRowsAfter,
-  ownedFileRows,
-} from "../../lib/whisparr-instance.mjs";
+import { namesIn, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
+import { changeMediaManagement, fileRowsAfter } from "../../lib/whisparr-instance.mjs";
 
 // The first scene of the page the metadata service stand-in serves.
 const SCENE_ID = "01a072ae-4d4a-7430-a086-019101c1c7df";
@@ -35,11 +31,9 @@ async function nextLinkJob(api, label, earlier) {
   return { ...(await followJob(api, started.id, label)), id: started.id };
 }
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
 test.use({ ownedMedia: true, stashdbStub: true });
 
-test("a file scanned before its scene is identified is linked when the Tagger identifies it", async ({
+test("a file scanned before its scene is identified is linked when the Tagger identifies it, and Whisparr records the quality of its video", async ({
   api,
   connected,
   isolatedCove,
@@ -65,11 +59,9 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
 
+  const linkFolder = `${COVE_SHARED}/${TREE_FOLDER}/${SCENE_ID}`;
   const afterScan = await nextLinkJob(api, "the job the scan starts");
-  expect(afterScan.summary).toBe(
-    "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.",
-  );
-  expect(await ownedFileRows(instance, entry.id)).toEqual([]);
+  expect(await namesIn(isolatedCove.container, linkFolder)).toEqual([]);
 
   const video = (await videosIn(api)).find((held) =>
     (held.files ?? []).some((file) => file.path === path),
@@ -86,11 +78,12 @@ test("a file scanned before its scene is identified is linked when the Tagger id
 
   const afterTagger = await nextLinkJob(api, "the job the identified scene starts", afterScan.id);
   expect(afterTagger.summary).toContain("1 file linked");
-  expect(await linkJobsIn(api), "another link job was started").toHaveLength(2);
+  expect(await namesIn(isolatedCove.container, linkFolder)).toHaveLength(1);
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);
   expect(value).toHaveLength(1);
   // The linked name states no quality, so only the video itself can answer this.
   expect(value[0].relativePath).not.toContain("1080p");
   expect(value[0].quality.quality.resolution, "Whisparr recorded another quality").toBe(1080);
+  expect(await linkJobsIn(api), "another link job was started").toHaveLength(2);
 });

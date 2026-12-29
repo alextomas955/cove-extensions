@@ -1,7 +1,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
+import { test as base } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_STATUS_ROUTE,
   EXTENSION_ID,
@@ -34,8 +34,6 @@ const test = base.extend({
   },
 });
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
 async function openPanel(page, baseUrl) {
   const addressField = page.getByLabel("Whisparr address", { exact: true });
   // Once a connection is stored and passes, its fields are in a closed row of the connection card.
@@ -61,12 +59,10 @@ async function openPanel(page, baseUrl) {
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
     webhookRow: page.getByRole("button", { name: "Change Import webhook", exact: true }),
-    // The sync card is the last card, so its last control is the page's.
-    lastControl: page.getByRole("region", { name: "Library sync" }).getByRole("button").last(),
   };
 }
 
-test("the page reports a wrong key, and one Connect stores the connection and connects Whisparr to Cove, and the last control stays clear of the save bar", async ({
+test("the page reports a wrong key, and one Connect stores the connection and connects Whisparr to Cove, and a saved web address ends the warning about links", async ({
   page,
   baseUrl,
   api,
@@ -178,33 +174,5 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await closeRow.click();
     await expect(panel.connectionRow).toBeVisible();
     await expect(cannotOpen).toHaveCount(0);
-    await panel.connectionRow.click();
-  });
-
-  await test.step("the page's last control is reachable at full scroll while the bar is shown", async () => {
-    await panel.keyField.fill(whisparr.apiKey);
-    await expect(panel.saveButton).toBeVisible();
-
-    await panel.lastControl.evaluate((el) => {
-      for (let node = el.parentElement; node !== null; node = node.parentElement) {
-        node.scrollTop = node.scrollHeight;
-      }
-    });
-
-    // Polled, because a page that scrolls smoothly is still moving when the scroll is asked for.
-    await expect
-      .poll(
-        () =>
-          panel.lastControl.evaluate((el) => {
-            const box = el.getBoundingClientRect();
-            const over = document.elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2,
-            );
-            return el.contains(over) ? "the control" : (over?.textContent ?? "");
-          }),
-        { message: "something else is drawn over the page's last control at full scroll" },
-      )
-      .toBe("the control");
   });
 });

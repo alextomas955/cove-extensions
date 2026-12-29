@@ -17,24 +17,6 @@ export class VideosPage {
     );
   }
 
-  /**
-   * Finds an untitled video. Cove shows the filename only when there is no title. `has` also matches the
-   * elements around several cards, and `last` is the card itself.
-   */
-  cardByFilename(filename) {
-    return this.page
-      .locator("div", { has: this.page.getByRole("link", { name: `Open video ${filename}` }) })
-      .last();
-  }
-
-  async selectCard(filename) {
-    const card = this.cardByFilename(filename);
-    await card.scrollIntoViewIfNeeded();
-    const selectButton = card.getByRole("button", { name: /^(Select|Deselect) item$/ });
-    await expect(selectButton).toHaveCount(1);
-    await selectButton.click();
-  }
-
   async openRenameDialog() {
     await this.renameSelectedButton.click();
     const dialog = this.page.getByRole("dialog", { name: /^Rename / });

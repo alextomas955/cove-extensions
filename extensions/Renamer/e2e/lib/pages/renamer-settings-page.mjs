@@ -6,8 +6,7 @@ export class RenamerSettingsPage {
     this.baseUrl = baseUrl;
     this.filenameTemplateInput = page.getByRole("textbox", { name: "Filename template" });
     this.presetButtons = page
-      .getByText("Presets", { exact: true })
-      .locator("..")
+      .getByRole("group", { name: "Presets", exact: true })
       .getByRole("button");
     // Each destination on the panel has a folder template, so the search is limited to the named region.
     this.folderTemplateInput = page
@@ -93,7 +92,6 @@ export class RenamerSettingsPage {
 
   /** Does not save. */
   async enableAutoRenameOnUpdate() {
-    await this.autoRenameOnUpdateSwitch.waitFor({ state: "visible", timeout: 10_000 });
     const isChecked = await this.autoRenameOnUpdateSwitch.getAttribute("aria-checked");
     if (isChecked !== "true") {
       await this.autoRenameOnUpdateSwitch.click();
@@ -101,10 +99,9 @@ export class RenamerSettingsPage {
   }
 
   async save() {
-    // The save bar is there only while there are unsaved edits. A click alone would wait for the whole test.
-    await this.saveChangesButton.waitFor({ state: "visible", timeout: 10_000 });
     await this.saveChangesButton.click();
-    await this.unsavedChangesIndicator.waitFor({ state: "hidden", timeout: 10_000 });
+    // "Unsaved changes" also goes away when the save fails.
+    await this.page.getByText("Settings saved.").waitFor();
   }
 
   /** Another test on this Cove can have saved the same value, and typing it again gives nothing to save. */
@@ -116,7 +113,7 @@ export class RenamerSettingsPage {
 
   async openDryRun() {
     await this.dryRunButton.click();
-    await this.dryRunDialog.waitFor({ state: "visible", timeout: 10_000 });
+    await this.dryRunDialog.waitFor();
   }
 
   liveVideoSampleCard() {
@@ -132,9 +129,7 @@ export class RenamerSettingsPage {
   }
 
   async undoLastRename() {
-    await this.undoLastRenameButton.waitFor({ state: "visible", timeout: 10_000 });
     await this.undoLastRenameButton.click();
-    await this.undoConfirmButton.waitFor({ state: "visible", timeout: 5_000 });
     await this.undoConfirmButton.click();
     // The change can be visible in the API a moment later, so the caller polls.
   }

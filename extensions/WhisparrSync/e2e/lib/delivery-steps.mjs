@@ -16,8 +16,8 @@ import {
 } from "./contract.mjs";
 
 /**
- * A client that sends what a real Whisparr sends: the pinned build's agent, the shared secret when
- * one is given, and no Cove credential.
+ * A client that sends what a real Whisparr sends: the agent of the captured delivery, the shared secret
+ * when one is given, and no Cove credential.
  *
  * @param {() => string} baseUrl - read per request, because a restart can republish the container on
  *   a different host port

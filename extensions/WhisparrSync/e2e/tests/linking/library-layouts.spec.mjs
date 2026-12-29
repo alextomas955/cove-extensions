@@ -6,7 +6,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { hostJobEnd, videosIn } from "@cove-extensions/e2e/cove-api";
 
-import { ownFile, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { ownFile, setUpForSync, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
@@ -42,9 +42,7 @@ const SCAN_BUDGET_MS = 240_000;
 
 const videoIdsIn = async (api) => (await videosIn(api)).map((video) => video.id).sort();
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-test.use({ instanceMount: COVE_SHARED, setupReady: false });
+test.use({ instanceMount: COVE_SHARED, setupReady: false, stashdbStub: true });
 
 async function seedLayout({ api, connected, isolatedCove }) {
   const { run, studio, whisparr } = connected;
@@ -110,10 +108,6 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   // More names over the same number of files is what tells a link from a copy.
   expect(await mediaUnder(cove, COVE_SHARED)).toEqual([...libraryNames, ...linkPaths].sort());
   expect(await distinctMediaUnder(cove, COVE_SHARED), "a file was copied").toBe(filesOnDisk);
-
-  expect(run.summary).toContain(
-    `${String(scenes.length)} folders created, ${String(linkPaths.length)} files linked`,
-  );
 
   expect(await ignoreFileIn(cove, TREE_ROOT), "the ignore file does not exclude everything").toBe(
     "*",

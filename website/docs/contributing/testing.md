@@ -192,8 +192,8 @@ ships. It starts from an empty Cove each time and does not touch the Cove on you
 Go through `npm test` rather than calling Playwright directly. A `pretest` hook publishes every
 extension that declares a suite, and that hook is what produces the output the harness installs; a
 direct `npx playwright test` skips it and stages whatever happens to be on disk already. Staging
-refuses an assembly older than the extension's own project sources and names the publish command in
-the failure, so a stale backend stops the run rather than being installed. The first run is slow, because
+refuses an assembly or a UI bundle older than the sources it is built from and names the publish command
+in the failure, so a stale build stops the run rather than being installed. The first run is slow, because
 the hook also builds each UI bundle.
 
 To write a suite, see [Add an end-to-end suite](./authoring-e2e). To change the harness, read

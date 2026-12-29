@@ -2,7 +2,7 @@ import { test, expect, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { followJob } from "../lib/job-steps.mjs";
 
-test("scan-library aggregates and pages every seeded item without mutating any of them", async ({
+test("scan-library counts and lists every seeded item without renaming any of them", async ({
   harness,
   api,
 }) => {
@@ -12,6 +12,11 @@ test("scan-library aggregates and pages every seeded item without mutating any o
   const videos = await Promise.all(names.map((destName) => seedVideo(harness, { destName })));
   const originalPaths = videos.map((v) => v.files[0].path);
   const seededFileIds = videos.map((v) => v.files[0].id);
+  // A title that is not the filename, so a rename is due for both.
+  for (const [i, video] of videos.entries()) {
+    const titled = await api.put(`/api/videos/${video.id}`, { Title: `Scan ${i} ${stamp}` });
+    expect(titled.ok, `setting the title returned ${titled.status}: ${titled.text}`).toBe(true);
+  }
 
   const enqueue = await api.post(`${ROUTE}/scan-library`);
   expect(enqueue.status).toBe(202);
@@ -22,9 +27,6 @@ test("scan-library aggregates and pages every seeded item without mutating any o
 
   const result = await api.get(`${ROUTE}/last-scan/${runId}`);
   expect(result.status).toBe(200);
-  expect(result.json.totalFiles).toBeGreaterThanOrEqual(seededFileIds.length);
-  const { willChange, attention, noChange } = result.json;
-  expect(willChange + attention + noChange).toBe(result.json.totalFiles);
 
   // Another run's id must not give this run's counts.
   const otherRun = await api.get(`${ROUTE}/last-scan/${"0".repeat(32)}`);
@@ -35,9 +37,15 @@ test("scan-library aggregates and pages every seeded item without mutating any o
 
   const rows = await api.post(`${ROUTE}/scan-rows`, { Take: 500 });
   expect(rows.status).toBe(200);
-  const scannedFileIds = rows.json.rows.map((row) => row.fileId);
-  for (const fileId of seededFileIds) {
-    expect(scannedFileIds).toContain(fileId);
+  expect(rows.json.next, "the library no longer fits on one page").toBeNull();
+  // The scan and the rows read the library on separate paths.
+  expect(result.json.totalFiles).toBe(rows.json.rows.length);
+  for (const [i, fileId] of seededFileIds.entries()) {
+    const row = rows.json.rows.find((candidate) => candidate.fileId === fileId);
+    expect(row?.oldFullPath).toBe(originalPaths[i]);
+    expect(row.newFullPath, "no rename is due, so an unmoved file proves nothing").not.toBe(
+      row.oldFullPath,
+    );
   }
 
   const searched = await api.post(`${ROUTE}/scan-rows`, { Take: 500, Query: `scanalpha-${stamp}` });

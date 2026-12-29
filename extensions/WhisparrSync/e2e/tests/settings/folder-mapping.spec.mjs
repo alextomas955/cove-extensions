@@ -2,6 +2,7 @@
 // spelling. A path Whisparr cannot open links nothing and the run still completes, so the evidence
 // is Whisparr's own file rows.
 import { expect } from "@cove-extensions/e2e";
+import { addLibraryPath } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -15,14 +16,8 @@ import {
   LIBRARY_PATHS_SHOW,
 } from "../../../src/WhisparrSync.Ui/src/settings/library-paths/libraryPathsCopy.ts";
 import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import {
-  COVE_ROOTS,
-  COVE_SHARED,
-  SETTINGS_PAGE_PATH,
-  SETUP_CHECK_ROUTE,
-} from "../../lib/contract.mjs";
-import { addCoveLibraryRoot } from "../../lib/cove-library-roots.mjs";
+import { setUpForSync, test } from "../../lib/connected-fixture.mjs";
+import { COVE_SHARED, SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { monitoredMenu, monitorStudio } from "../../lib/page-steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
@@ -40,8 +35,6 @@ const GESTURE_BUDGET_MS = 60_000;
 // Whisparr attaches a file some time after the run that handed it over has finished.
 const LINK_BUDGET_MS = 120_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
 async function pressLinkFiles(page) {
@@ -49,12 +42,9 @@ async function pressLinkFiles(page) {
     (response) => new URL(response.url()).pathname.endsWith("/link-files"),
     { timeout: GESTURE_BUDGET_MS },
   );
-  const row = monitoredMenu(page).getByRole("menuitem", {
-    name: ACTION_LINK_MY_FILES,
-    exact: true,
-  });
-  await expect(row, `the menu offers no "${ACTION_LINK_MY_FILES}" row`).toBeVisible();
-  await row.click();
+  await monitoredMenu(page)
+    .getByRole("menuitem", { name: ACTION_LINK_MY_FILES, exact: true })
+    .click();
 
   const response = await answered;
   const body = await response.json().catch(() => null);
@@ -73,6 +63,7 @@ async function savedBy(page, control) {
     (response) =>
       new URL(response.url()).pathname.endsWith("/addressing/folder-mappings") &&
       response.request().method() === "PUT",
+    { timeout: GESTURE_BUDGET_MS },
   );
   await control.click();
   return (await (await answered).json()).outcome;
@@ -163,7 +154,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
 
   await test.step("the instance holds a second file once a library path agrees with its root", async () => {
     await owned.ownAnother();
-    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
+    await addLibraryPath(api, COVE_MEDIA_ROOT);
     await setUpForSync(api, isolatedCove);
 
     const control = page.getByRole("button", { name: WHISPARR_MONITORED }).first();

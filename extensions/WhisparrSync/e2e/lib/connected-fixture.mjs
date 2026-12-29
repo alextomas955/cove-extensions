@@ -28,16 +28,10 @@ const RENAMER = extensionFromCatalog("Renamer");
 export const RENAMER_ROUTE = RENAMER.route;
 
 /**
- * The budget for a spec that takes these fixtures. Set it per describe, because a budget raised
- * inside a test body does not cover the fixtures.
- */
-export const SPEC_BUDGET_MS = 300_000;
-
-/**
  * Stops its resources newest first. The installation stops after them and removes the shared
  * volume, and Docker removes no volume a container still mounts.
  */
-export function cleanupStack() {
+function cleanupStack() {
   const registered = [];
   return {
     push(label, stop) {
@@ -210,6 +204,9 @@ const connectedTest = base.extend({
   /**
    * The installation with one Whisparr connected, and one Cove studio that Whisparr holds
    * unmonitored. Unless `setupReady` is off, every setup check passes before the test body runs.
+   *
+   * `cleanup` takes the stop of a container that the test starts. The stop runs also after a test
+   * that timed out, which ends the test body without its `finally`.
    */
   connected: async (
     { isolatedCove, api, ownedMedia, instanceMount, stashdbStub, setupReady, whisparrNaming },
@@ -279,6 +276,7 @@ const connectedTest = base.extend({
 
       await use({
         api,
+        cleanup,
         instance,
         namingAtConnect,
         owned,

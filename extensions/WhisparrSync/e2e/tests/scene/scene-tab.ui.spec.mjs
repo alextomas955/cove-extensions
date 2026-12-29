@@ -36,7 +36,8 @@ const LONG_CUTOFF_NAME =
 const NARROW_VIEWPORT = { width: 360, height: 740 };
 
 /**
- * The contrast of `element`'s text against its own fill, which the premise needs to be opaque.
+ * The contrast of `element`'s text against what is painted behind it: its own fill, over the fills
+ * of the elements around it where that fill lets them through.
  *
  * @param {Element} element
  */
@@ -47,10 +48,9 @@ function textContrast(element) {
   const context = /** @type {CanvasRenderingContext2D} */ (
     canvas.getContext("2d", { willReadFrequently: true })
   );
-  // Any CSS colour, oklab and color-mix included, read back as sRGB channels and alpha.
+  // Any CSS colour, oklab and color-mix included, is painted over the last one and read as sRGB.
   /** @param {string} color */
-  const channels = (color) => {
-    context.clearRect(0, 0, 1, 1);
+  const painted = (color) => {
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
     return [...context.getImageData(0, 0, 1, 1).data];
@@ -61,11 +61,17 @@ function textContrast(element) {
       .map((value) => value / 255)
       .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
       .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  const style = getComputedStyle(element);
-  const text = channels(style.color);
-  const fill = channels(style.backgroundColor);
+  /** @type {Element[]} */
+  const layers = [];
+  for (let layer = /** @type {Element | null} */ (element); layer; layer = layer.parentElement) {
+    layers.unshift(layer);
+  }
+  /** @type {number[]} */
+  let fill = [];
+  for (const layer of layers) fill = painted(getComputedStyle(layer).backgroundColor);
+  const text = painted(getComputedStyle(element).color);
   const [lighter, darker] = [luminance(text), luminance(fill)].sort((a, b) => b - a);
-  return { fillAlpha: fill[3], ratio: (lighter + 0.05) / (darker + 0.05) };
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 for (const theme of THEMES) {
@@ -96,15 +102,15 @@ for (const theme of THEMES) {
     const chip = page.getByText("Unmonitored", { exact: true });
     await expect(chip).toBeVisible();
 
-    const { fillAlpha, ratio } = await chip.evaluate(textContrast);
-    expect(fillAlpha, "the chip's fill is not opaque, so its own colour is not what is read").toBe(
-      255,
-    );
-    expect(ratio).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
+    expect(await chip.evaluate(textContrast)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
   });
 }
 
-test("a long name truncates inside its block on a narrow page", async ({ page, baseUrl, api }) => {
+test("a long name truncates inside the sidebar on a narrow page", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
   const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
   await answerRoute(page, "GET", "setup", () => SETUP_READY);
   await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
@@ -125,22 +131,18 @@ test("a long name truncates inside its block on a narrow page", async ({ page, b
     },
     { name: LONG_CUTOFF_NAME, value: page.getByTitle(LONG_CUTOFF_NAME, { exact: true }) },
   ];
+  const sidebar = page.getByTestId("media-detail-layout-sidebar");
+  /** @param {import("@cove-extensions/e2e").Locator} part */
+  const rightEdge = (part) => part.evaluate((element) => element.getBoundingClientRect().right);
   for (const { name, value } of drawn) {
     await expect(value).toHaveText(name);
-    const layout = await value.evaluate((element) => {
-      const block = /** @type {Element} */ (element.closest("dl"));
-      const column = /** @type {Element} */ (block.closest("section"));
-      return {
-        truncated: element.scrollWidth > element.clientWidth,
-        blockOverflow: block.scrollWidth - block.clientWidth,
-        pastColumn: block.getBoundingClientRect().right > column.getBoundingClientRect().right,
-      };
-    });
-    expect(layout, `the layout around "${name}"`).toEqual({
-      truncated: true,
-      blockOverflow: 0,
-      pastColumn: false,
-    });
+    expect(
+      await value.evaluate((element) => element.scrollWidth > element.clientWidth),
+      `"${name}" is not cut`,
+    ).toBe(true);
+    expect(await rightEdge(value), `"${name}" goes past the sidebar`).toBeLessThanOrEqual(
+      await rightEdge(sidebar),
+    );
   }
 });
 

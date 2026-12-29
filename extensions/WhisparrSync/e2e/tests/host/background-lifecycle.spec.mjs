@@ -7,7 +7,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_STATUS_ROUTE, DISABLE_ROUTE, ENABLE_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
@@ -23,8 +23,6 @@ const STOP_BUDGET_MS = 20_000;
 const ROUTES_BUDGET_MS = 60_000;
 
 const SCAN_BUDGET_MS = 90_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ setupReady: false, stashdbStub: true });
 

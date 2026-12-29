@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   cardBadges,
@@ -27,18 +27,20 @@ const ON_THIS_PAGE = "On this page";
 
 const BADGE_BUDGET_MS = 90_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
+/** The figures as a screen reader hears them. */
+const announcedCounts = (page) => page.getByRole("status").filter({ hasText: ON_THIS_PAGE });
 
-// The row states its scope before the figures, and the live copy of it is not a span.
-const statusRow = (page) =>
-  page.locator(`span:text-is("${ON_THIS_PAGE}")`).locator("xpath=ancestor::div[1]");
+/** What a user sees. Playwright also finds the copy for a screen reader, one pixel in size. */
+const drawnText = (page, text) =>
+  page
+    .getByText(text, { exact: true })
+    .and(page.locator(':not([role="status"], [role="status"] *)'));
 
 async function expectState(cards, name, state) {
   const chip = cardBadges(cards.filter({ hasText: name })).getByText(state, { exact: true });
   await expect(chip, `"${name}" does not read "${state}"`).toBeVisible({
     timeout: BADGE_BUDGET_MS,
   });
-  await expect(chip.locator("svg"), `the "${state}" chip carries no mark`).toHaveCount(1);
 }
 
 // Nothing here sends what the setup check gates, and the row counts only the cards seeded below.
@@ -80,7 +82,7 @@ test.describe("library status", () => {
     await test.step("videos", async () => {
       await openLibraryPage(page, baseUrl, "/videos", videoCards(page));
       await expect(cardBadges(page), "a badge was drawn before the press").toHaveCount(0);
-      await expect(statusRow(page), "the counts were drawn before the press").toHaveCount(0);
+      await expect(announcedCounts(page), "the counts were drawn before the press").toHaveCount(0);
 
       await libraryStatusToggle(page).click();
       await expectState(videoCards(page), monitored.title, "Monitored");
@@ -88,9 +90,13 @@ test.describe("library status", () => {
       await expectState(videoCards(page), excluded.title, "Excluded");
       await expectState(videoCards(page), unlinked.title, "No usable ID");
 
-      for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*No usable ID/]) {
-        await expect(statusRow(page)).toContainText(count);
+      for (const state of ["Monitored", "Not added", "Excluded", "No usable ID"]) {
+        await expect(announcedCounts(page)).toContainText(new RegExp(String.raw`1\s*${state}`));
+        // The whole text of a figure, because a card can end with the same words.
+        const drawn = new RegExp(String.raw`^1\s*${state}$`);
+        await expect(drawnText(page, drawn)).toBeVisible();
       }
+      await expect(drawnText(page, ON_THIS_PAGE)).toBeVisible();
     });
 
     // The browser keeps the badges on from one page to the next, so no later page is pressed.
@@ -98,7 +104,7 @@ test.describe("library status", () => {
       await openLibraryPage(page, baseUrl, "/studios", entityCards(page));
       await expectState(entityCards(page), studioName, "Unmonitored");
       await expectState(entityCards(page), unlinkedStudio.name, "No usable ID");
-      await expect(statusRow(page), "the studios page drew no counts").toBeVisible();
+      await expect(drawnText(page, ON_THIS_PAGE), "the studios page drew no counts").toBeVisible();
 
       for (const mode of ["List", "Tagger"]) {
         await page.getByRole("button", { name: mode, exact: true }).click();
@@ -108,7 +114,7 @@ test.describe("library status", () => {
           `the control does not say why ${mode} shows no badge`,
         ).toHaveAttribute("aria-label", `${HIDE_STATUS}. ${NO_PLACE_FOR_A_BADGE}`);
         await expect(
-          page.locator(`p:text-is("${NO_PLACE_FOR_A_BADGE}")`),
+          drawnText(page, NO_PLACE_FOR_A_BADGE),
           `the row does not say why ${mode} shows no badge`,
         ).toBeVisible();
       }
@@ -121,11 +127,14 @@ test.describe("library status", () => {
     await test.step("performers, until the control is pressed again", async () => {
       await openLibraryPage(page, baseUrl, "/performers", entityCards(page));
       await expectState(entityCards(page), performer.name, "Monitored");
-      await expect(statusRow(page), "the performers page drew no counts").toBeVisible();
+      await expect(
+        drawnText(page, ON_THIS_PAGE),
+        "the performers page drew no counts",
+      ).toBeVisible();
 
       await libraryStatusToggle(page).click();
       await expect(cardBadges(page), "a badge outlived the control").toHaveCount(0);
-      await expect(statusRow(page), "the counts outlived the badges").toHaveCount(0);
+      await expect(announcedCounts(page), "the counts outlived the badges").toHaveCount(0);
     });
   });
 });

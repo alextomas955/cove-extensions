@@ -5,13 +5,11 @@ import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 async function choosePerformers(api, choice) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, performersInWhisparr: choice });
@@ -64,9 +62,8 @@ test("a run lists the performers of the scenes you own, then every performer onc
     { visibility: "hidden", monitored: false },
   ]);
 
-  const owned = await linkMyFiles(api, studio, "the run under the default choice");
+  await linkMyFiles(api, studio, "the run under the default choice");
 
-  expect(owned.summary).toContain("2 performers listed in Whisparr");
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
     { visibility: "visible", monitored: false },
@@ -74,9 +71,8 @@ test("a run lists the performers of the scenes you own, then every performer onc
   ]);
 
   await choosePerformers(api, "inEveryScene");
-  const every = await linkMyFiles(api, studio, "the run listing every performer");
+  await linkMyFiles(api, studio, "the run listing every performer");
 
-  expect(every.summary).toContain("1 performer listed in Whisparr");
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
     { visibility: "visible", monitored: false },

@@ -1,6 +1,6 @@
 // One harness instance per worker, so each test must name its own seed data uniquely.
 import { test as base, expect } from "@playwright/test";
-import { startHarness } from "./harness.mjs";
+import { startHarness, STARTUP_TIMEOUT_MS } from "./harness.mjs";
 import { createApiClient } from "./apiClient.mjs";
 
 export { createApiClient };
@@ -38,12 +38,12 @@ export function isolatedHarnessFixture(extension, env) {
 }
 
 /**
- * `isolatedHarness`, with `baseUrl` and `api` pointed at that instance. The `page` fixture opens
- * `baseUrl`, so without the override it would start and open the worker's own Cove.
+ * `isolatedHarness`, with `baseUrl` and `api` pointed at that instance. The `page` fixture takes
+ * `baseUrl`, so without the override it would start the worker's own Cove too.
  */
-export function isolatedHarnessFixtures(extension, env) {
+export function isolatedHarnessFixtures(extension) {
   return {
-    isolatedHarness: isolatedHarnessFixture(extension, env),
+    isolatedHarness: isolatedHarnessFixture(extension),
     baseUrl: async ({ isolatedHarness }, use) => {
       await use(isolatedHarness.baseUrl);
     },
@@ -86,7 +86,9 @@ export const test = base.extend({
         await harness.stop();
       }
     },
-    { scope: "worker" },
+    // Long enough for a slow start and a bootstrapOwner() that reaches its own limit, because its error
+    // has the end of Cove's log.
+    { scope: "worker", timeout: 2 * STARTUP_TIMEOUT_MS + 60_000 },
   ],
 
   // Read per test, because `restart()` can republish the container on a new host port.
@@ -128,7 +130,6 @@ export const test = base.extend({
       noteProblem(`${request.method()} ${request.url()} failed: ${failure}`);
     });
 
-    await page.goto(baseUrl);
     await use(page);
 
     // A host that died mid-run makes every later spec look like a UI defect.
@@ -209,39 +210,6 @@ async function describeHostIfUnreachable(baseUrl) {
   } catch (error) {
     return `the Cove host did not answer at ${baseUrl}/health (${error instanceof Error ? error.message : String(error)}) - it stopped during the run, so this failure is infrastructure rather than a defect in the page under test`;
   }
-}
-
-/**
- * Signs in through Cove's own login form, so that every later request of the page carries a real
- * credential.
- *
- * Cove draws the form in place of the app and not at an address, so the page must already be on the
- * base URL. The defaults match `bootstrapOwner`'s.
- */
-export async function loginThroughUi(
-  page,
-  { username = "e2e-owner", password = "E2eTestPassword123!" } = {},
-) {
-  const responsePromise = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === "/api/auth/login",
-    { timeout: 30_000 },
-  );
-
-  const usernameField = page.getByLabel("Username", { exact: true });
-  await usernameField.fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-
-  const response = await responsePromise;
-  expect(
-    response.status(),
-    `POST /api/auth/login answered ${response.status()} - the browser is not authenticated, so anything asserted after this would be measuring the wrong thing`,
-  ).toBe(200);
-
-  // Cove removes the form when the app renders in its place.
-  await expect(usernameField).toHaveCount(0);
-
-  return response.status();
 }
 
 export { expect };

@@ -20,7 +20,8 @@ Each file under `lib/` says what it does. This file has the facts that span more
   `startHarness()` in [`lib/harness.mjs`](lib/harness.mjs) drives the stack through
   [Testcontainers](https://node.testcontainers.org/).
 - **The package.** [`lib/stage-extension.mjs`](lib/stage-extension.mjs) runs the packer that a release
-  runs. It refuses an assembly older than the extension's sources.
+  runs. It refuses an assembly or a UI bundle older than the sources it is built from, the shared
+  packages included.
   [`lib/install-extension.mjs`](lib/install-extension.mjs) uploads the ZIP through Cove's own install
   route.
 - **Media.** Cove cannot create a library item without a file.
@@ -44,9 +45,12 @@ Each file under `lib/` says what it does. This file has the facts that span more
 ## Networks
 
 [`lib/global-setup.mjs`](lib/global-setup.mjs) creates one Docker network per worker slot, named
-`cove-e2e-<checkout hash>-<slot>`, before any browser starts. Every stack of that worker joins it. The
-networks stay after the run, and the next run from the same checkout uses them again.
+`cove-e2e-<checkout hash>-<slot>`, before any browser starts. Every stack of that worker joins it.
 `COVE_E2E_NETWORK` overrides the name before the slot.
+
+Docker can hold only a small number of networks. Testcontainers' reaper removes those of a run some seconds
+after the run ends, also when it was killed. Runs at the same time share one reaper, so it removes them after
+the last run.
 
 Two stacks can share a network, so each has its own names there: `db-<stack token>` and
 `cove-<stack token>`.
@@ -95,9 +99,11 @@ stop any other run on the same Docker:
 ```sh
 docker ps -a --filter "label=org.testcontainers=true" -q | xargs -r docker rm -f
 docker ps -a --filter "name=testcontainers" -q | xargs -r docker rm -f
+docker network ls --filter "label=com.cove-extensions.e2e" -q | xargs -r docker network rm
 ```
 
-The first removes the Whisparr, stub and download client containers. The second removes the Cove stacks.
+The first removes the Whisparr, stub and download client containers, and the reaper. The second removes the
+Cove stacks. The third removes the networks, also those of a deleted worktree.
 
 ## Limits
 

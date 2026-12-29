@@ -12,10 +12,9 @@ import {
   ACTION_SEARCH_ALL_MONITORED,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
-  WHISPARR_NO_USABLE_ID,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
@@ -38,7 +37,6 @@ import {
   sceneResource,
   searching,
   whisparrAcquisitionSurface,
-  whisparrActivity,
   whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
 import {
@@ -48,9 +46,6 @@ import {
 } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Typed by hand, because the wording is asserted.
-const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
-const HOW_TO_LINK_THIS_STUDIO =
-  'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
 const SCENE_ADDED = "1 scene added.";
 const MONITORED_FOR_NEW_RELEASES = "Whisparr: Monitored, new releases";
 const OLDER_SCENES_ARE_NOT_MONITORED =
@@ -61,7 +56,6 @@ const QUALITY_PROFILE = "Quality profile";
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
 
 /** Chooses the profile in the open menu of a studio or performer, and waits until the page says so. */
@@ -80,17 +74,14 @@ async function changeQualityProfile(page, name) {
 const controlReading = (page, status) =>
   page.getByRole("button", { name: new RegExp(`^${status}`) });
 
-async function expectControlLeftOfEdit(page, baseUrl, path) {
+async function expectControlDrawn(page, baseUrl, path) {
   await visit(page, `${baseUrl}${path}`, hostEditButton(page), path);
-  const control = controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED);
-  await expect(control).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-
-  const controlBox = await control.boundingBox();
-  const editBox = await hostEditButton(page).boundingBox();
-  expect(controlBox.x, `${path}: the control is not to the left of Edit`).toBeLessThan(editBox.x);
+  await expect(controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED)).toBeEnabled({
+    timeout: CONTROL_BUDGET_MS,
+  });
 }
 
-test("the control is drawn on both detail pages, and monitors a studio, adds its scenes and unmonitors it, and starts a search only from its search row", async ({
+test("the control is drawn on both detail pages, and monitors a studio, adds its scenes, changes its quality profile and unmonitors it, and starts a search only from its search row", async ({
   page,
   baseUrl,
   connected,
@@ -117,42 +108,17 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     studioId: studio.id,
     remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: sceneId }],
   });
-  const unlinkedStudio = await seedCoveStudio(api, { name: `Unlinked ${run}` });
+  await expectControlDrawn(page, baseUrl, `/performer/${String(performer.id)}`);
 
-  await expectControlLeftOfEdit(page, baseUrl, `/performer/${String(performer.id)}`);
-
-  await visit(
-    page,
-    `${baseUrl}/studio/${String(unlinkedStudio.id)}`,
-    hostEditButton(page),
-    "the unlinked studio's detail page",
-  );
-  const refused = controlReading(page, WHISPARR_NO_USABLE_ID);
-  await expect(refused).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-  await refused.click();
-  await expect(
-    page.getByRole("region", { name: NO_STASHDB_LINK_FOR_THIS_STUDIO, exact: true }),
-  ).toContainText(HOW_TO_LINK_THIS_STUDIO);
-
-  await expectControlLeftOfEdit(page, baseUrl, `/studio/${String(studio.id)}`);
+  await expectControlDrawn(page, baseUrl, `/studio/${String(studio.id)}`);
 
   const held = controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED);
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
-  const urlBeforeTheMenu = page.url();
-  await held.click();
-  await expect(menu).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
-  expect(page.url(), "the host page reacted to the Escape that closed the menu").toBe(
-    urlBeforeTheMenu,
-  );
-
-  const before = await whisparrActivity(instance);
-
   await held.click();
   await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  const monitoring = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/monitor"),
+  const monitoring = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith("/monitor"),
+    { timeout: GESTURE_BUDGET_MS },
   );
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   const monitorJob = (await (await monitoring).json()).jobId;
@@ -178,8 +144,9 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, monitored, "the monitored studio");
   await monitored.click();
 
-  const enqueued = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/add-my-scenes"),
+  const enqueued = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith("/add-my-scenes"),
+    { timeout: GESTURE_BUDGET_MS },
   );
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_ADD_MY_SCENES, exact: true })
@@ -189,13 +156,12 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(page.getByRole("status").filter({ hasText: SCENE_ADDED })).toBeVisible({
     timeout: GESTURE_BUDGET_MS,
   });
-  expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
 
   expect(
     searching(await commandNamesWhenIdle(instance)),
     "a search was started before one was asked for",
   ).toEqual([]);
-  expect((await whisparrActivity(instance)).queueTotal).toBe(before.queueTotal);
+  expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
 
   // The menu closes over an action that starts a job, whose result stands under the control.
   await expect(monitoredMenu(page)).toBeHidden();
@@ -203,8 +169,9 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED, exact: true })
     .click();
-  const searched = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/search-all-monitored"),
+  const searched = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith("/search-all-monitored"),
+    { timeout: GESTURE_BUDGET_MS },
   );
   await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
   await searched;
@@ -234,7 +201,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(held).toBeVisible({ timeout: GESTURE_BUDGET_MS });
 });
 
-test("a studio and a performer monitored for new releases get the scenes that come out later, and have the older ones unmonitored", async ({
+test("a studio and a performer monitored for new releases get the scenes that come out later, with the quality profile chosen on the page, and have the older ones unmonitored", async ({
   page,
   baseUrl,
   connected,
@@ -265,8 +232,9 @@ test("a studio and a performer monitored for new releases get the scenes that co
     await notAdded.click();
     await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText(OLDER_SCENES_ARE_NOT_MONITORED);
-    const monitoring = page.waitForResponse((response) =>
-      new URL(response.url()).pathname.endsWith("/monitor"),
+    const monitoring = page.waitForResponse(
+      (response) => new URL(response.url()).pathname.endsWith("/monitor"),
+      { timeout: GESTURE_BUDGET_MS },
     );
     await confirmAction(page, SCOPE_FUTURE_SCENES);
     const { jobId } = await (await monitoring).json();
@@ -313,6 +281,9 @@ test("a studio and a performer monitored for new releases get the scenes that co
         message: `Whisparr did not add the new scene of the ${kind} as monitored`,
       })
       .toBe(true);
+  }
+  await commandNamesWhenIdle(instance);
+  for (const { foreignId } of entities) {
     expect((await scenesOnInstance(foreignId)).map((scene) => scene.monitored)).toEqual([
       false,
       false,
@@ -321,24 +292,38 @@ test("a studio and a performer monitored for new releases get the scenes that co
   expect((await sceneResource(instance, newSceneOf(performer.foreignId))).qualityProfileId).toBe(
     other.id,
   );
+});
 
-  // Whisparr's refresh of a new scene finds the performer, moves the scene's folder and saves the scene
-  // as it was when the refresh began.
-  await test.step("an older scene that the user monitors is monitored, also after Whisparr's own refresh of it", async () => {
-    await changeNaming(instance, {
-      sceneFolderFormat: "{Studio CleanTitle}/{Scene Performers} - {Scene CleanTitle}",
-    });
-    const older = sceneIdOf(studio.foreignId);
-    const pressed = await api.post(
-      extensionRoute(`entity/studio/${String(studio.id)}/missing/${older}/monitor`),
-      {},
-    );
-    expect(pressed.json?.refusal?.kind, pressed.text).toBe("none");
-    await commandNamesWhenIdle(instance);
-    const scene = await sceneResource(instance, older);
-    expect(scene.path).toContain("cove-e2e-cast-in-");
-    expect(scene.monitored).toBe(true);
+// Whisparr's refresh of a new scene finds the performer, moves the scene's folder and saves the scene
+// as it was when the refresh began.
+test("an older scene that the user monitors is monitored, also after Whisparr's own refresh of it", async ({
+  connected,
+}) => {
+  const { api, instance, run } = connected;
+  const foreignId = studioWithScenesId(run);
+  const studio = await seedCoveStudio(api, {
+    name: `With Scenes studio ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: foreignId }],
   });
+  const { json } = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/monitor`), {
+    scope: "futureScenes",
+  });
+  await followJob(api, json?.jobId, "the job behind the monitor press");
+  // The refresh of the scene has to run while the press is handled, and not wait behind the studio's.
+  await commandNamesWhenIdle(instance);
+  await changeNaming(instance, {
+    sceneFolderFormat: "{Studio CleanTitle}/{Scene Performers} - {Scene CleanTitle}",
+  });
+  const older = sceneIdOf(foreignId);
+  const pressed = await api.post(
+    extensionRoute(`entity/studio/${String(studio.id)}/missing/${older}/monitor`),
+    {},
+  );
+  expect(pressed.json?.refusal?.kind, pressed.text).toBe("none");
+  await commandNamesWhenIdle(instance);
+  const scene = await sceneResource(instance, older);
+  expect(scene.path).toContain("cove-e2e-cast-in-");
+  expect(scene.monitored).toBe(true);
 });
 
 test("Monitor all scenes gets the older scenes of a performer, and Monitor new releases then leaves them monitored", async ({

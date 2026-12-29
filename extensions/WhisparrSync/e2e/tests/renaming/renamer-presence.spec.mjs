@@ -1,7 +1,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
+import { switchRenamer, test } from "../../lib/connected-fixture.mjs";
 import { SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import {
   changeMediaManagement,
@@ -10,8 +10,6 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 
 const RENAMING_BUDGET_MS = 30_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // Whisparr replaces the whole naming row with what it is sent. Values other than its defaults show a
 // member that was left out of the write.

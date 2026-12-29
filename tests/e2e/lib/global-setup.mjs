@@ -3,11 +3,19 @@
 // requests.
 //
 // The fixtures reach each other by fixed names, such as `stashdb.org` for the metadata stub, so two
-// workers cannot share a network. The networks stay in place, and the next run joins them.
+// workers cannot share a network.
+//
+// This process stays connected to Testcontainers' reaper for the whole run. The reaper removes the
+// networks when the last connected run on this Docker has ended or was killed.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import {
+  getContainerRuntimeClient,
+  getReaper,
+  LABEL_TESTCONTAINERS_SESSION_ID,
+} from "testcontainers";
 
 const run = promisify(execFile);
 
@@ -30,15 +38,31 @@ export function networkForSlot(slot = process.env.TEST_PARALLEL_INDEX ?? "0") {
 
 export default async function globalSetup(config) {
   const slots = Math.max(1, config?.workers ?? 1);
+  const { sessionId } = await getReaper(await getContainerRuntimeClient());
+  const session = `${LABEL_TESTCONTAINERS_SESSION_ID}=${sessionId}`;
 
   for (let slot = 0; slot < slots; slot++) {
     const network = networkForSlot(String(slot));
+    // Runs at the same time share the session. A network of another session has lost its reaper and
+    // would stay forever, so it is made again.
+    const { stdout: ofThisSession } = await run("docker", [
+      "network",
+      "ls",
+      "-q",
+      "--filter",
+      `name=^${network}$`,
+      "--filter",
+      `label=${session}`,
+    ]);
+    if (!ofThisSession.trim()) await run("docker", ["network", "rm", network]).catch(() => {});
     try {
       await run("docker", [
         "network",
         "create",
         "--label",
         "com.cove-extensions.e2e=shared-harness-network",
+        "--label",
+        session,
         network,
       ]);
       console.log(`[e2e] created docker network '${network}'`);

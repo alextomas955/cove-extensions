@@ -1,9 +1,6 @@
-// Cove only logs a failed migration, so an extension can load without its tables, and this checks them in the
-// database. An uninstall leaves the tables and Cove's record of the migration, so a new install has to use
-// tables it did not create.
 import { isolatedHarnessFixtures } from "@cove-extensions/e2e";
 import {
-  test as base,
+  test,
   expect,
   pollUntil,
   seedVideo,
@@ -19,7 +16,8 @@ import { assertRenamedTo, assertRestoredTo, fileExists } from "../lib/rename-ass
 const MIGRATION_NAME = "001_create_revert_journal";
 const MEDIA_DIR = "/data";
 
-const test = base.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
+// For a test that uninstalls the extension, or that needs a Cove with no earlier rename to undo.
+const isolatedTest = test.extend(isolatedHarnessFixtures(RENAMER_EXTENSION));
 
 function countJournalTables(harness) {
   return queryDb(
@@ -48,24 +46,31 @@ function stemOf(path) {
   return name.slice(0, name.lastIndexOf("."));
 }
 
-test("the host creates the journal on Postgres, undo brings sidecars home, a partial undo retries, and a reinstall still loads", async ({
-  page,
-  isolatedHarness,
+async function setTitle(api, id, title) {
+  const update = await api.put(`/api/videos/${id}`, { Title: title });
+  expect(update.ok, `setting the title returned ${update.status}: ${update.text}`).toBe(true);
+}
+
+/** One file comes back, and none is left behind. */
+async function undoOneFile(api) {
+  const undo = await api.post(`${ROUTE}/undo`);
+  expect(undo.status, `undo failed: ${undo.text}`).toBe(200);
+  expect(undo.json).toMatchObject({
+    undone: 1,
+    failedCount: 0,
+    skippedCount: 0,
+    failedSample: [],
+    skippedSample: [],
+  });
+}
+
+test("undo brings a video back with its caption and its .nfo file", async ({
+  harness,
   api,
+  restoredOptions: _restoredOptions,
 }) => {
-  test.setTimeout(900_000);
-
-  const container = isolatedHarness.container;
+  const container = harness.container;
   const stamp = Date.now();
-
-  expect(
-    await countJournalTables(isolatedHarness),
-    "the host did not create both journal tables - an extension migration that fails is only a host log line, so the extension is enabled either way",
-  ).toBe("2");
-  expect(
-    await countMigrationReceipts(isolatedHarness),
-    `the host recorded no receipt for ${MIGRATION_NAME}`,
-  ).toBe("1");
 
   // Renamer moves these two in different ways: Cove has a row for the .srt, and the .nfo is only on disk.
   const setOptions = await api.put(
@@ -83,9 +88,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   await seedCompanion(container, captionPath, "1\n00:00:00,000 --> 00:00:01,000\nundo restore\n");
   await seedCompanion(container, neighbourPath, "<nfo><title>undo restore</title></nfo>\n");
 
-  const primary = await seedVideo(isolatedHarness, {
-    destName: primaryName,
-  });
+  const primary = await seedVideo(harness, { destName: primaryName });
   const primaryOriginalPath = primary.files[0].path;
 
   expect(
@@ -107,8 +110,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   ).toEqual([`${primaryStem}.srt`]);
 
   const primaryTitle = `Undo Restore Primary ${stamp}`;
-  const setTitle = await api.put(`/api/videos/${primary.id}`, { Title: primaryTitle });
-  expect(setTitle.ok).toBe(true);
+  await setTitle(api, primary.id, primaryTitle);
 
   await renameVideos(api, [primary.id]);
 
@@ -146,13 +148,7 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
   );
   expect(afterRename.files[0].captions.map((c) => c.filename)).toEqual([`${primaryTitle}.srt`]);
 
-  const undo = await api.post(`${ROUTE}/undo`);
-  expect(undo.status, `undo failed: ${undo.text}`).toBe(200);
-  expect(undo.json.undone).toBe(1);
-  expect(undo.json.failedCount).toBe(0);
-  expect(undo.json.skippedCount).toBe(0);
-  expect(undo.json.failedSample).toEqual([]);
-  expect(undo.json.skippedSample).toEqual([]);
+  await undoOneFile(api);
 
   await assertRestoredTo({
     api,
@@ -182,183 +178,193 @@ test("the host creates the journal on Postgres, undo brings sidecars home, a par
     afterUndo.files[0].captions.map((c) => c.filename),
     "the caption file came back but its database row still names the renamed file",
   ).toEqual([`${primaryStem}.srt`]);
+});
 
-  // One of the two old names is taken, so that file cannot go back. Its row must stay.
-  const pairNames = [`undo-restore-a-${stamp}.mp4`, `undo-restore-b-${stamp}.mp4`];
-  const pair = [];
-  for (const [index, destName] of pairNames.entries()) {
-    const video = await seedVideo(isolatedHarness, {
-      destName,
-    });
-    const title = `Undo Restore Pair ${index} ${stamp}`;
-    expect((await api.put(`/api/videos/${video.id}`, { Title: title })).ok).toBe(true);
-    pair.push({
-      id: video.id,
-      fileId: video.files[0].id,
-      originalPath: video.files[0].path,
-      title,
-    });
-  }
-  for (const item of pair) {
-    expect(
-      await fileExists(container, item.originalPath),
-      `seeded media missing: ${item.originalPath}`,
-    ).toBe(true);
-  }
+isolatedTest(
+  "an undo with one old name taken restores the other file, and a second undo finishes it",
+  async ({ page, isolatedHarness, api }) => {
+    const container = isolatedHarness.container;
+    const stamp = Date.now();
 
-  await renameVideos(
-    api,
-    pair.map((item) => item.id),
-  );
+    const setOptions = await api.put(
+      `${ROUTE}/data/options`,
+      JSON.stringify({ FilenameTemplate: "$title" }),
+    );
+    expect(setOptions.ok, `configuring the options failed: ${setOptions.text}`).toBe(true);
 
-  for (const item of pair) {
-    item.renamedPath = await assertRenamedTo({
+    // One of the two old names is taken, so that file cannot go back. Its row must stay.
+    const pairNames = [`undo-restore-a-${stamp}.mp4`, `undo-restore-b-${stamp}.mp4`];
+    const pair = [];
+    for (const [index, destName] of pairNames.entries()) {
+      const video = await seedVideo(isolatedHarness, { destName });
+      const title = `Undo Restore Pair ${index} ${stamp}`;
+      await setTitle(api, video.id, title);
+      pair.push({
+        id: video.id,
+        fileId: video.files[0].id,
+        originalPath: video.files[0].path,
+        title,
+      });
+    }
+    for (const item of pair) {
+      expect(
+        await fileExists(container, item.originalPath),
+        `seeded media missing: ${item.originalPath}`,
+      ).toBe(true);
+    }
+
+    await renameVideos(
+      api,
+      pair.map((item) => item.id),
+    );
+
+    for (const item of pair) {
+      item.renamedPath = await assertRenamedTo({
+        api,
+        container,
+        videoId: item.id,
+        expectedBasename: `${item.title}.mp4`,
+        originalPath: item.originalPath,
+      });
+    }
+
+    const [blocked, clear] = pair;
+    await seedCompanion(container, blocked.originalPath, "an unrelated file the user put back\n");
+
+    const partialUndo = await api.post(`${ROUTE}/undo`);
+    expect(partialUndo.status, `undo failed: ${partialUndo.text}`).toBe(200);
+    expect(partialUndo.json.undone, "the unobstructed file should have come back").toBe(1);
+    expect(partialUndo.json).toMatchObject({ skippedCount: 1, failedCount: 0, failedSample: [] });
+    expect(partialUndo.json.skippedSample.map((entry) => entry.fileId)).toEqual([blocked.fileId]);
+
+    await assertRestoredTo({
       api,
       container,
-      videoId: item.id,
-      expectedBasename: `${item.title}.mp4`,
-      originalPath: item.originalPath,
+      videoId: clear.id,
+      originalPath: clear.originalPath,
+      renamedPath: clear.renamedPath,
     });
-  }
 
-  const [blocked, clear] = pair;
-  await seedCompanion(container, blocked.originalPath, "an unrelated file the user put back\n");
+    const afterPartial = await api.get(`${ROUTE}/last-batch`);
+    expect(afterPartial.status, `reading the batch summary answered ${afterPartial.status}`).toBe(
+      200,
+    );
+    expect(
+      afterPartial.json.count,
+      "the batch's original size must not move as rows are restored",
+    ).toBe(2);
+    expect(afterPartial.json.consumed, "a batch with work left is not spent").toBe(false);
 
-  const partialUndo = await api.post(`${ROUTE}/undo`);
-  expect(partialUndo.status, `undo failed: ${partialUndo.text}`).toBe(200);
-  expect(partialUndo.json.undone, "the unobstructed file should have come back").toBe(1);
-  expect(
-    partialUndo.json.failedCount + partialUndo.json.skippedCount,
-    "exactly one file should have stopped",
-  ).toBe(1);
-  expect(
-    [...partialUndo.json.failedSample, ...partialUndo.json.skippedSample].map((e) => e.fileId),
-    "the stopped entry should name the obstructed file",
-  ).toEqual([blocked.fileId]);
+    // The button must stay while one file is still not back. After the retry it must be gone.
+    const settingsPage = new RenamerSettingsPage(page, isolatedHarness.baseUrl);
+    await settingsPage.goto();
+    await expect(
+      settingsPage.undoLastRenameButton,
+      "a batch with a file still outstanding is not being offered - the gate has stopped keying on what is left",
+    ).toBeVisible();
+    await expect(
+      settingsPage.undoLastRenameButton,
+      "the undo is offered but disabled on a batch that still has work to put back",
+    ).toBeEnabled();
 
-  await assertRestoredTo({
-    api,
-    container,
-    videoId: clear.id,
-    originalPath: clear.originalPath,
-    renamedPath: clear.renamedPath,
-  });
+    await container.exec(["rm", blocked.originalPath], { user: "root" });
+    expect(
+      await fileExists(container, blocked.originalPath),
+      "the obstruction is still there",
+    ).toBe(false);
 
-  const afterPartial = await api.get(`${ROUTE}/last-batch`);
-  expect(afterPartial.status, `reading the batch summary answered ${afterPartial.status}`).toBe(
-    200,
-  );
-  expect(
-    afterPartial.json.count,
-    "the batch's original size must not move as rows are restored",
-  ).toBe(2);
-  expect(afterPartial.json.consumed, "a batch with work left is not spent").toBe(false);
+    await undoOneFile(api);
 
-  // The button must stay while one file is still not back. After the retry it must be gone.
-  const settingsPage = new RenamerSettingsPage(page, isolatedHarness.baseUrl);
-  await settingsPage.goto();
-  await expect(
-    settingsPage.undoLastRenameButton,
-    "a batch with a file still outstanding is not being offered - the gate has stopped keying on what is left",
-  ).toBeVisible();
-  await expect(
-    settingsPage.undoLastRenameButton,
-    "the undo is offered but disabled on a batch that still has work to put back",
-  ).toBeEnabled();
+    await assertRestoredTo({
+      api,
+      container,
+      videoId: blocked.id,
+      originalPath: blocked.originalPath,
+      renamedPath: blocked.renamedPath,
+    });
 
-  await container.exec(["rm", blocked.originalPath], { user: "root" });
-  expect(await fileExists(container, blocked.originalPath), "the obstruction is still there").toBe(
-    false,
-  );
+    const afterRetry = await pollUntil(
+      () => api.get(`${ROUTE}/last-batch`).then((r) => r.json),
+      (s) => s.consumed === true,
+      { label: "the batch summary to report nothing remaining" },
+    );
+    expect(afterRetry.count).toBe(2);
 
-  const retry = await api.post(`${ROUTE}/undo`);
-  expect(retry.status, `retry failed: ${retry.text}`).toBe(200);
-  expect(retry.json.undone, "the retry must act on the remainder, not on the whole batch").toBe(1);
-  expect(retry.json.failedCount).toBe(0);
-  expect(retry.json.skippedCount).toBe(0);
-  expect(retry.json.failedSample).toEqual([]);
-  expect(retry.json.skippedSample).toEqual([]);
+    await settingsPage.goto();
+    await settingsPage.waitForNoRenameToUndo();
+    await expect(
+      settingsPage.undoLastRenameButton,
+      "a fully restored batch is still offering its undo - the gate is keying on the batch existing rather than on it having work left",
+    ).toHaveCount(0);
+  },
+);
 
-  await assertRestoredTo({
-    api,
-    container,
-    videoId: blocked.id,
-    originalPath: blocked.originalPath,
-    renamedPath: blocked.renamedPath,
-  });
+// Cove only logs a failed migration, so an extension can load without its tables, and this checks them in the
+// database. An uninstall leaves the tables and Cove's record of the migration, so a new install has to use
+// tables it did not create.
+isolatedTest(
+  "a rename made before an uninstall can still be undone after a new install",
+  async ({ isolatedHarness, api }) => {
+    const container = isolatedHarness.container;
 
-  const afterRetry = await pollUntil(
-    () => api.get(`${ROUTE}/last-batch`).then((r) => r.json),
-    (s) => s.consumed === true,
-    { label: "the batch summary to report nothing remaining" },
-  );
-  expect(afterRetry.count).toBe(2);
+    expect(
+      await countJournalTables(isolatedHarness),
+      "the host did not create both journal tables - an extension migration that fails is only a host log line, so the extension is enabled either way",
+    ).toBe("2");
+    expect(
+      await countMigrationReceipts(isolatedHarness),
+      `the host recorded no receipt for ${MIGRATION_NAME}`,
+    ).toBe("1");
 
-  await settingsPage.goto();
-  await settingsPage.waitForNoRenameToUndo();
-  await expect(
-    settingsPage.undoLastRenameButton,
-    "a fully restored batch is still offering its undo - the gate is keying on the batch existing rather than on it having work left",
-  ).toHaveCount(0);
+    const video = await seedVideo(isolatedHarness);
+    const originalPath = video.files[0].path;
+    const title = `Undo Restore Reinstall ${Date.now()}`;
+    await setTitle(api, video.id, title);
+    const rename = async () => {
+      await renameVideos(api, [video.id]);
+      return await assertRenamedTo({
+        api,
+        container,
+        videoId: video.id,
+        expectedBasename: `${title}.mp4`,
+        originalPath,
+      });
+    };
+    const renamedPath = await rename();
 
-  const uninstall = await api.post("/api/extensions/registry/uninstall", {
-    ExtensionId: EXTENSION_ID,
-    UninstallDependents: false,
-  });
-  expect(uninstall.ok, `uninstall failed: ${uninstall.text}`).toBe(true);
-  expect((await api.get("/api/extensions")).json.some((e) => e.id === EXTENSION_ID)).toBe(false);
-  const extensionDir = await container.exec(["test", "-d", `/config/extensions/${EXTENSION_ID}`]);
-  expect(
-    extensionDir.exitCode,
-    "the extension's directory is still on disk after uninstall",
-  ).not.toBe(0);
+    const uninstall = await api.post("/api/extensions/registry/uninstall", {
+      ExtensionId: EXTENSION_ID,
+      UninstallDependents: false,
+    });
+    expect(uninstall.ok, `uninstall failed: ${uninstall.text}`).toBe(true);
+    expect((await api.get("/api/extensions")).json.some((e) => e.id === EXTENSION_ID)).toBe(false);
+    const extensionDir = await container.exec(["test", "-d", `/config/extensions/${EXTENSION_ID}`]);
+    expect(
+      extensionDir.exitCode,
+      "the extension's directory is still on disk after uninstall",
+    ).not.toBe(0);
 
-  expect(
-    await countJournalTables(isolatedHarness),
-    "uninstall took the journal tables with it - a user's pending undo would be destroyed by an update, which is uninstall-shaped",
-  ).toBe("2");
-  expect(
-    await countMigrationReceipts(isolatedHarness),
-    "uninstall removed the migration receipt",
-  ).toBe("1");
+    expect(
+      await countJournalTables(isolatedHarness),
+      "uninstall took the journal tables with it - an update uninstalls too, so it would destroy a user's pending undo",
+    ).toBe("2");
+    expect(
+      await countMigrationReceipts(isolatedHarness),
+      "uninstall removed the migration receipt",
+    ).toBe("1");
 
-  await isolatedHarness.installExtension(RENAMER_EXTENSION);
-  expect(
-    (await api.get("/api/extensions")).json.find((e) => e.id === EXTENSION_ID)?.enabled,
-    "the reinstalled extension did not load - a stale table plus an applied receipt is the normal reinstall shape",
-  ).toBe(true);
+    await isolatedHarness.installExtension(RENAMER_EXTENSION);
+    expect(
+      (await api.get("/api/extensions")).json.find((e) => e.id === EXTENSION_ID)?.enabled,
+      "the reinstalled extension did not load - a stale table plus an applied receipt is the normal reinstall shape",
+    ).toBe(true);
 
-  const revenantName = `undo-restore-reinstall-${stamp}.mp4`;
-  const revenant = await seedVideo(isolatedHarness, {
-    destName: revenantName,
-  });
-  const revenantOriginalPath = revenant.files[0].path;
-  expect(
-    await fileExists(container, revenantOriginalPath),
-    `seeded media missing: ${revenantOriginalPath}`,
-  ).toBe(true);
+    await undoOneFile(api);
+    await assertRestoredTo({ api, container, videoId: video.id, originalPath, renamedPath });
 
-  const revenantTitle = `Undo Restore Reinstall ${stamp}`;
-  expect((await api.put(`/api/videos/${revenant.id}`, { Title: revenantTitle })).ok).toBe(true);
-
-  await renameVideos(api, [revenant.id]);
-
-  await assertRenamedTo({
-    api,
-    container,
-    videoId: revenant.id,
-    expectedBasename: `${revenantTitle}.mp4`,
-    originalPath: revenantOriginalPath,
-  });
-
-  // The rows of the earlier renames are gone, because their files were put back.
-  const journalledRows = await pollUntil(
-    () => queryDb(isolatedHarness, "SELECT count(*) FROM renamer_revert_rows"),
-    (count) => count === "1",
-    { label: "the reinstalled extension to journal its rename into the surviving table" },
-  );
-  expect(
-    journalledRows,
-    "the reinstalled extension renamed a file but recorded nothing - a rename it cannot undo",
-  ).toBe("1");
-});
+    // The new install also writes to the tables it did not create.
+    await rename();
+    await undoOneFile(api);
+    await assertRestoredTo({ api, container, videoId: video.id, originalPath, renamedPath });
+  },
+);

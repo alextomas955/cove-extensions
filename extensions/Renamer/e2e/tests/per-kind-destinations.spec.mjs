@@ -76,6 +76,8 @@ test("one run honors a kind's own folder, an excluded kind and a kind on the def
   await settingsPage.goto();
   await settingsPage.includeKind("Images");
   await settingsPage.setKindFolder("Images", "now-images");
+  // Another folder, so that a run which ignores the exclusion moves the video.
+  await settingsPage.setKindFolder("Videos", "videos-again");
   await settingsPage.excludeKind("Videos");
   await settingsPage.save();
   await settingsPage.renameAll();

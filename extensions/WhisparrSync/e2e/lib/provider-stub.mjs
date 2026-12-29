@@ -61,7 +61,7 @@ export const olderScenesOf = (entityId) => [`${entityId}-older-1`, `${entityId}-
 /** Its release date is after every date a spec monitors from. */
 export const newSceneOf = (entityId) => `${entityId}-new`;
 
-/** Asked from inside Whisparr's container, because the stub publishes no port. */
+/** Asked from inside Whisparr's container, because the fixture gives a spec no handle to the stub. */
 export async function newSceneIsOut(whisparr, entityId) {
   const asked = await whisparr.container.exec([
     "wget",

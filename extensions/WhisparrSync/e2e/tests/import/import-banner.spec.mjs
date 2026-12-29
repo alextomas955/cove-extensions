@@ -4,7 +4,11 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 import { randomUUID } from "node:crypto";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import {
+  IMPORT_REASONS,
+  IMPORT_THESE_FILES,
+} from "../../../src/WhisparrSync.Ui/src/settings/import-banner/importCopy.ts";
+import { test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOT,
   IMPORT_BANNER_ROUTE,
@@ -18,8 +22,6 @@ import {
   sizeOnDisk,
   whisparrCaller,
 } from "../../lib/delivery-steps.mjs";
-
-const BANNER_HEADING = "Cove did not import these files from Whisparr";
 
 const BANNER_READ_BUDGET_MS = 90_000;
 
@@ -42,8 +44,6 @@ async function rootsAfterOpening(page, baseUrl) {
   return (await read.json()).roots;
 }
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false, stashdbStub: true });
 
@@ -54,7 +54,7 @@ test("the banner names a file Cove could not take, and goes once that file is de
   page,
 }) => {
   const { api } = connected;
-  const banner = page.getByRole("region", { name: BANNER_HEADING });
+  const banner = page.getByRole("region", { name: IMPORT_THESE_FILES });
   const asWhisparr = whisparrCaller(() => isolatedCove.baseUrl, {
     secret: await callbackSecret(api),
   });
@@ -71,7 +71,7 @@ test("the banner names a file Cove could not take, and goes once that file is de
 
   await deliverFile(4096);
   await rootsAfterOpening(page, baseUrl);
-  await expect(banner).toContainText("Not found in a library path");
+  await expect(banner).toContainText(IMPORT_REASONS.notFoundUnderAnyRoot.heading);
   await expect(banner).toContainText(`${WHISPARR_ROOT}/${tail}`);
 
   const covePath = await placeVideoUnregistered(isolatedCove, {

@@ -2,7 +2,7 @@ import type { SetOption } from "./useRenamerOptions";
 import type { Ref, RefObject } from "react";
 
 import { type RenamerOptions, type LibraryPathsState } from "./options";
-import { Field, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
+import { Field, FieldGroup, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
 import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
 import { PerKindRows } from "./PerKindRows";
@@ -12,10 +12,7 @@ import { PRESETS } from "./presets";
 
 function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) => void }>) {
   return (
-    <div>
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">
-        Presets
-      </span>
+    <FieldGroup label="Presets">
       <div className="flex flex-wrap gap-1">
         {PRESETS.map((p) => (
           <Chip
@@ -28,7 +25,7 @@ function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) =
           </Chip>
         ))}
       </div>
-    </div>
+    </FieldGroup>
   );
 }
 

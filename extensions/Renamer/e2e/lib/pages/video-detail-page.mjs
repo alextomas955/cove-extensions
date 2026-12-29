@@ -21,13 +21,13 @@ export class VideoDetailPage {
 
   async openEditTab() {
     await this.editTab.click();
-    await this.titleInput.waitFor({ state: "visible", timeout: 10_000 });
   }
 
   async setTitle(title) {
     await this.titleInput.fill(title);
     const putResponse = this.page.waitForResponse(
       (res) => res.url().includes("/api/videos/") && res.request().method() === "PUT",
+      { timeout: 60_000 },
     );
     await this.saveButton.click();
     await putResponse;

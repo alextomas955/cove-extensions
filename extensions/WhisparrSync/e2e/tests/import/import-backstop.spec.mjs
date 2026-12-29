@@ -5,7 +5,7 @@ import { pathsOf, videoDetail, videoPathsIn, videosIn } from "@cove-extensions/e
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { placeForDelivery } from "../../lib/delivery-steps.mjs";
 import {
   instanceSettings,
@@ -24,8 +24,6 @@ import {
 
 const SEEDED_ROWS = 3;
 const IMPORT_BUDGET_MS = 240_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // The backstop sends Whisparr nothing the setup check gates, and the library has to start empty.
 // Cove imports only once it has a metadata server for Whisparr's source.

@@ -4,7 +4,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { fileOf } from "@cove-extensions/e2e/cove-api";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED } from "../../lib/contract.mjs";
 import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
 import {
@@ -22,8 +22,6 @@ import {
 
 /** A second folder under the same root, so a move stays on one drive as a rename does. */
 const MOVED_TO = `${COVE_SHARED}/moved`;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true });
 
