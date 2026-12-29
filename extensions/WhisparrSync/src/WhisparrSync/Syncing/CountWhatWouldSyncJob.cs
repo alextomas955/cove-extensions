@@ -13,10 +13,18 @@ internal sealed class CountWhatWouldSyncJob(SyncCount count)
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
-        var counted = await count.CountAsync(ct).ConfigureAwait(false)
-            ?? throw RunReport.NothingDone(
-                SyncCount.NothingCompared + RunRefusal.SentenceFor(RefusalKind.NotConfigured), progress);
+        try
+        {
+            var counted = await count.CountAsync(progress, ct).ConfigureAwait(false)
+                ?? throw RunReport.NothingDone(
+                    SyncCount.NothingCompared + RunRefusal.SentenceFor(RefusalKind.NotConfigured), progress);
 
-        new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
+            new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
+        }
+        catch when (!ct.IsCancellationRequested)
+        {
+            await count.HoldFailureAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 }

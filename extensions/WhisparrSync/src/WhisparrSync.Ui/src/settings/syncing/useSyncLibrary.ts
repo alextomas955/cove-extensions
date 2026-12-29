@@ -4,7 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
 import { pressOf } from "../../common/lib/pressLogic";
 import { followedRun } from "../../common/lib/run";
-import { followRunOptions, pollDelayMs, whenFollowedRunEnds } from "../../common/lib/runCompletion";
+import {
+  followRunOptions,
+  pollDelayMs,
+  runHasStopped,
+  whenFollowedRunEnds,
+} from "../../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 
 import {
@@ -40,33 +45,28 @@ export function useSyncLibrary() {
 
   const jobQuery = useQuery({
     ...followRunOptions(countJob, () => POLL_MS),
-    // The same request reads the counts, so they arrive with the end of the count.
+    // The same request reads the counts, so they and a failure arrive with the end of the count.
     queryFn: async ({ signal }) => {
       const { data: job } = await whisparrSyncGetJobStatus({
         path: { jobId: countJob ?? "" },
         signal,
         throwOnError: true,
       });
-      if (job.status === "completed")
+      if (runHasStopped(job.status))
         await queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
       return job;
     },
   });
 
   const countRun = followedRun(countJob, jobQuery);
-  const counting = startCount.isPending || countRun?.kind === "underWay";
-  const countFailed =
-    startCount.isError ||
-    startCount.data?.jobId === null ||
-    countRun?.kind === "stopped" ||
-    countRun?.kind === "unknown";
+  const ownCountRuns = startCount.isPending || countRun?.kind === "underWay";
 
-  // Read again while a run stands, because nothing else reports the end of a run this page did not
-  // start. A failed read keeps the last answer, because the server refuses a second run anyway.
+  // Read again while a run or a count stands, because nothing else reports the end of one this page
+  // did not start. A failed read keeps the last answer, because the server refuses a second run anyway.
   const previewQuery = useQuery({
     ...whisparrSyncGetSyncPreviewOptions(),
     refetchInterval: (query) => {
-      if (counting) return POLL_MS;
+      if (ownCountRuns || query.state.data?.countRunning === true) return POLL_MS;
       return query.state.data?.syncRunning === true
         ? pollDelayMs(query.state.dataUpdateCount)
         : false;
@@ -93,12 +93,24 @@ export function useSyncLibrary() {
   const run = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
 
   const read = previewQuery.data;
+  const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
+  // The server says how a count ended, because another page can have counted or synced since. It
+  // holds nothing where the connection is gone, so this page states the end of its own count then.
+  const countFailed =
+    startCount.isError ||
+    startCount.data?.jobId === null ||
+    countRun?.kind === "unknown" ||
+    (countRun?.kind === "stopped" &&
+      !countRun.cancelled &&
+      readCounts === null &&
+      read?.recountFailed !== true) ||
+    read?.countFailed === true;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after
   // it does not finish.
   const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);
   if (readCounts !== null && readCounts !== lastCounts) setLastCounts(readCounts);
-  const recountFailed = read?.recountFailed === true && startCount.isIdle;
+  const recountFailed = read?.recountFailed === true && !ownCountRuns && !countFailed;
   const counts = readCounts ?? (recountFailed ? lastCounts : null);
 
   return {
@@ -115,6 +127,8 @@ export function useSyncLibrary() {
       hasContent: counts !== null,
     }),
     counting,
+    /** Of the sync while one runs, otherwise of the count. Null until its scenes are known. */
+    progress: read?.progress ?? null,
     count: () => {
       if (counting) return;
       setCountMetASync(false);
@@ -132,6 +146,8 @@ export function useSyncLibrary() {
       );
     },
     countMetASync,
+    /** A count this page started ended early, so the counts are of another one. */
+    ownCountStopped: countRun?.kind === "stopped",
     recountFailed,
     syncRunning: read?.syncRunning === true || run?.kind === "underWay",
     run,

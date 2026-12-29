@@ -76,6 +76,34 @@ public sealed class SyncLibraryRunTests
             StringComparison.Ordinal);
     }
 
+    // Cove adds a failed linking to the failed scenes, so the page could not tell them apart while the
+    // count goes.
+    [Fact]
+    public async Task TheLinkingEndsAfterTheCountThatFollowsTheRun()
+    {
+        await using var host = await StartAsync(First);
+        var progress = new RecordingJobProgress();
+        string[] whileCounting = [];
+        host.Whisparr.Answering = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie/list") && host.Whisparr.Scenes.Count > 0)
+            {
+                whileCounting = [.. progress.Units.Select(unit => unit.UnitId)];
+            }
+
+            return sent.Is(HttpMethod.Post, "command") && host.Whisparr.SceneFiles.Count == 0
+                ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+                : null;
+        };
+        await PressAsync(host);
+
+        await host.Jobs.RunQueuedAsync(progress, Ct);
+
+        Assert.Equal([First], whileCounting);
+        Assert.Equal(("linking", JobUnitOutcome.Failed), (progress.Units[^1].UnitId, progress.Units[^1].Outcome));
+        Assert.False(progress.SummaryWasOverwritten);
+    }
+
     // Cove gives a job with a count of zero no ending.
     [Fact]
     public async Task ALibraryWithNoIdGivesNoCountAndSaysWhy()

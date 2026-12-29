@@ -172,8 +172,11 @@ export const NOTHING_COUNTED: SyncPreviewRead = {
   refusal: "none",
   syncRunning: false,
   lastSyncedAt: null,
+  countRunning: false,
   lastSyncUnfinished: false,
   recountFailed: false,
+  countFailed: false,
+  progress: null,
 };
 
 /** Each path is one no library path holds, and none can be tried again. */
