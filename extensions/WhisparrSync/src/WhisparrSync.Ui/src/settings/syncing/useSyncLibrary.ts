@@ -115,6 +115,8 @@ export function useSyncLibrary() {
       hasContent: counts !== null,
     }),
     counting,
+    /** Of the sync while one runs, otherwise of the count. Null until its scenes are known. */
+    progress: read?.progress ?? null,
     count: () => {
       if (counting) return;
       setCountMetASync(false);

@@ -5406,7 +5406,8 @@
           "syncRunning",
           "lastSyncedAt",
           "lastSyncUnfinished",
-          "recountFailed"
+          "recountFailed",
+          "progress"
         ],
         "type": "object",
         "properties": {
@@ -5438,6 +5439,16 @@
           },
           "recountFailed": {
             "type": "boolean"
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SyncProgress"
+              }
+            ]
           }
         }
       },
@@ -5478,6 +5489,41 @@
           },
           "endpoint": {
             "type": "string"
+          }
+        }
+      },
+      "SyncProgress": {
+        "required": [
+          "scenesDone",
+          "scenesTotal",
+          "scenesFailed",
+          "scenesPerStep",
+          "secondsLeft"
+        ],
+        "type": "object",
+        "properties": {
+          "scenesDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scenesTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scenesFailed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scenesPerStep": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "secondsLeft": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

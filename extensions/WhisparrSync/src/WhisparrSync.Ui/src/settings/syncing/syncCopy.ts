@@ -73,8 +73,53 @@ export const SYNC_CONFIRM_DELETED_FILES: Record<DeletedFileBehavior, string> = {
 
 export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.";
 
-export const SYNC_ALREADY_RUNNING =
-  "The sync is running. Its progress is in Settings → Operations → Jobs.";
+export const SYNC_IS_RUNNING = "The sync is running.";
+
+export const SYNC_PROGRESS = "Library sync progress";
+
+export const SYNC_COUNT_PROGRESS = "Count progress";
+
+export function syncScenesDone(done: number, total: number): string {
+  return `${groupThousands(done)} of ${counted(total, "scene")} done`;
+}
+
+export function syncScenesCounted(done: number, total: number): string {
+  return `${groupThousands(done)} of ${counted(total, "scene")} counted`;
+}
+
+export function syncCountMovesInSteps(scenes: number): string {
+  return `The count moves in steps of ${counted(scenes, "scene")}.`;
+}
+
+export function syncCountIsShort(total: number): string {
+  return `${counted(total, "scene")}. This takes a few seconds.`;
+}
+
+export const SYNC_TIME_LEFT_UNKNOWN = "Cove cannot estimate the time left yet.";
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export function syncTimeLeft(seconds: number): string {
+  return `About ${timeSpan(seconds)} left.`;
+}
+
+/** Rounds first, so 59.8 minutes read as 1 hour and not as 60 minutes. */
+function timeSpan(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / MINUTE));
+  if (minutes < 60) return counted(minutes, "minute");
+  const hours = Math.round(seconds / HOUR);
+  return hours < 48 ? counted(hours, "hour") : counted(Math.round(seconds / DAY), "day");
+}
+
+export function syncScenesFailedSoFar(failed: number): string {
+  return `${counted(failed, "scene")} failed so far. Cove continues with the rest.`;
+}
+
+export const SYNC_YOU_CAN_LEAVE = "You can leave this page. Keep Cove running until the sync ends.";
+
+export const SYNC_IS_A_JOB_TOO = "This job is also in Settings → Operations → Jobs.";
 
 export const SYNC_IS_STARTING = "Cove is starting the sync.";
 

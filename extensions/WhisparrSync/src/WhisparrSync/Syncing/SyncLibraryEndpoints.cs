@@ -68,15 +68,18 @@ internal static class SyncLibraryEndpoints
         SyncPreviewCache counts,
         OptionsStore options,
         CredentialPort credentials,
+        TimeProvider clock,
         CancellationToken ct)
     {
-        var running = SyncRunInFlight(jobs) is not null;
+        var sync = SyncRunInFlight(jobs);
+        var running = sync is not null;
+        var progress = sync is null ? counts.Counting : SyncProgress.OfSync(sync, clock.GetUtcNow());
         if (await credentials.BindingAsync(ct).ConfigureAwait(false)
             is not { } binding)
         {
             return TypedResults.Ok(
                 new SyncPreviewRead(
-                    null, SyncRefusalKind.NoInstanceConnected, running, null, false, false));
+                    null, SyncRefusalKind.NoInstanceConnected, running, null, false, false, progress));
         }
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
@@ -87,7 +90,8 @@ internal static class SyncLibraryEndpoints
                 running,
                 stored.Connection?.LastLibrarySyncAtUtc,
                 !running && stored.Connection is { LibrarySyncIsUnfinished: true },
-                counts.RecountFailed(binding.Instance)));
+                counts.RecountFailed(binding.Instance),
+                progress));
     }
 
     // Not exclusive: a run lasts as long as the library is large, and would hold the user's own

@@ -9,6 +9,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Providers;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
 
@@ -26,8 +27,9 @@ internal sealed class SyncCount(
     internal const string NothingCompared = "Nothing was compared. ";
 
     // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the
-    // count, because a count over the rest would be wrong by an unknown number.
-    internal async Task<SyncPreviewView?> CountAsync(CancellationToken ct)
+    // count, because a count over the rest would be wrong by an unknown number. No progress is given
+    // where the job has already said its result, because a report would replace it.
+    internal async Task<SyncPreviewView?> CountAsync(IJobProgress? progress, CancellationToken ct)
     {
         if (await targets.ResolveConnectedAsync(ct).ConfigureAwait(false) is not { } target)
         {
@@ -37,6 +39,28 @@ internal sealed class SyncCount(
         if (target.Source is not { } source)
         {
             throw new InvalidOperationException(NothingCompared + RunRefusal.SourceNotRead);
+        }
+
+        try
+        {
+            var counted = await CompareAsync(target, source, progress, ct).ConfigureAwait(false);
+            counts.Hold(target.Binding.Instance, counted);
+            return counted;
+        }
+        finally
+        {
+            counts.Counting = null;
+        }
+    }
+
+    private async Task<SyncPreviewView> CompareAsync(
+        WhisparrTarget target, MetadataSource source, IJobProgress? progress, CancellationToken ct)
+    {
+        var total = 0;
+        if (progress is not null)
+        {
+            total = await library.SceneIdentities(source, within: null, ct).CountAsync(ct).ConfigureAwait(false);
+            counts.Counting = ProgressAt(0, total);
         }
 
         var notYetThere = 0;
@@ -59,9 +83,20 @@ internal sealed class SyncCount(
 
             // A scene that Whisparr says nothing about a file for counts as one with no file.
             withNoFileRecorded += asked.Count(id => held.TryGetValue(id, out var card) && card.HasFile != true);
+
+            if (progress is not null)
+            {
+                // A scene can be added between the two reads of the library.
+                var compared = notYetThere + alreadyThere;
+                total = Math.Max(compared, total);
+                counts.Counting = ProgressAt(compared, total);
+                progress.Report(
+                    (double)compared / total,
+                    string.Create(CultureInfo.InvariantCulture, $"Scene {compared:N0} of {total:N0}"));
+            }
         }
 
-        var counted = new SyncPreviewView(
+        return new SyncPreviewView(
             notYetThere,
             alreadyThere,
             (await library.CountWithoutSourceIdAsync(source, within: null, ct).ConfigureAwait(false)).Count,
@@ -69,9 +104,10 @@ internal sealed class SyncCount(
             clock.GetUtcNow(),
             source,
             IdentityEndpoint.StandardFor(source));
-        counts.Hold(target.Binding.Instance, counted);
-        return counted;
     }
+
+    private static SyncProgress ProgressAt(int compared, int total)
+        => new(compared, total, ScenesFailed: 0, ScenesInOneQuestion, SecondsLeft: null);
 
     private static string WhyNotRead(WhisparrAnswer answer)
         => Refusal.OfRead(answer) is not RefusalKind.None and var refusal
@@ -84,7 +120,7 @@ internal sealed class SyncCount(
     {
         try
         {
-            await CountAsync(ct).ConfigureAwait(false);
+            await CountAsync(progress: null, ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {

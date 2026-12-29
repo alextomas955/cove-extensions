@@ -22,14 +22,15 @@ import {
   type SetupCheckView,
   type SyncPreviewRead,
   type SyncPreviewView,
+  type SyncProgress,
 } from "../../wire";
 import type { EndedRun } from "../../common/lib/run";
 import { SETUP_COULD_NOT_BE_READ, unavailableUntilCheckPasses } from "../setup/setupCopy";
 import { minutesAgo } from "../settingsCopy";
 import {
   SYNC_ALREADY_IN_WHISPARR,
-  SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
+  SYNC_IS_RUNNING,
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
@@ -94,6 +95,7 @@ function section({
       counts: null,
       preview: { status: "empty", outage: false },
       counting: false,
+      progress: null,
       count: () => undefined,
       countMetASync: false,
       recountFailed: false,
@@ -155,7 +157,7 @@ function statusLines(): string[] {
 }
 
 function isRunning(): boolean {
-  return statusLines().includes(SYNC_ALREADY_RUNNING);
+  return statusLines().includes(SYNC_IS_RUNNING);
 }
 
 const markColor = (line: HTMLElement) =>
@@ -275,6 +277,108 @@ describe("the preview's four slots", () => {
   });
 });
 
+const HALF_SYNCED: SyncProgress = {
+  scenesDone: 2894,
+  scenesTotal: 5788,
+  scenesFailed: 0,
+  scenesPerStep: 1,
+  secondsLeft: 5 * 60 * 60,
+};
+
+const HALF_COUNTED: SyncProgress = {
+  ...HALF_SYNCED,
+  scenesDone: 3000,
+  scenesTotal: 6044,
+  scenesPerStep: 1000,
+  secondsLeft: null,
+};
+
+describe("how far a sync or a count is", () => {
+  test("a sync shows its scenes, a bar, the time left, and that the page can be left", () => {
+    render(section({ syncRunning: true, progress: HALF_SYNCED }));
+
+    const bar = screen.getByRole("progressbar", { name: "Library sync progress" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("50");
+    expect(bar.getAttribute("aria-valuetext")).toBe("2,894 of 5,788 scenes done");
+    expect(screen.getByText("50%")).toBeDefined();
+    expect(screen.getByText("About 5 hours left.")).toBeDefined();
+    expect(screen.queryByText(/failed so far/)).toBeNull();
+    expect(screen.getByText("This job is also in Settings → Operations → Jobs.")).toBeDefined();
+    // Announced each time it changed, the progress would interrupt a screen reader for hours.
+    expect(statusLines()).toEqual([SYNC_IS_RUNNING]);
+  });
+
+  test.each([
+    [20, "About 1 minute left."],
+    [59.8 * 60, "About 1 hour left."],
+    [47 * 60 * 60, "About 47 hours left."],
+    [60 * 60 * 60, "About 3 days left."],
+    [null, "Cove cannot estimate the time left yet."],
+  ])("with %s seconds left it says %s", (secondsLeft, sentence) => {
+    render(section({ syncRunning: true, progress: { ...HALF_SYNCED, secondsLeft } }));
+
+    expect(screen.getByText(sentence)).toBeDefined();
+  });
+
+  test("a sync says how many scenes failed so far", () => {
+    render(section({ syncRunning: true, progress: { ...HALF_SYNCED, scenesFailed: 1 } }));
+
+    expect(screen.getByText("1 scene failed so far. Cove continues with the rest.")).toBeDefined();
+  });
+
+  test("a sync that has done every scene states no time left", () => {
+    render(section({ syncRunning: true, progress: { ...HALF_SYNCED, scenesDone: 5788 } }));
+
+    expect(screen.getByText("100%")).toBeDefined();
+    expect(screen.queryByText(/ left\.$/)).toBeNull();
+  });
+
+  test("a sync whose scenes are not known yet shows no bar", () => {
+    render(section({ syncRunning: true }));
+
+    expect(isRunning()).toBe(true);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  test("a count shows its scenes, a bar and by how much it moves", () => {
+    render(section({ counting: true, progress: HALF_COUNTED }));
+
+    const bar = screen.getByRole("progressbar", { name: "Count progress" });
+    expect(bar.getAttribute("aria-valuetext")).toBe("3,000 of 6,044 scenes counted");
+    expect(screen.getByText("49%")).toBeDefined();
+    expect(screen.getByText("The count moves in steps of 1,000 scenes.")).toBeDefined();
+    expect(statusLines()).toEqual([SYNC_IS_COUNTING]);
+  });
+
+  test("a count that takes one step says that it is short, and shows no bar", () => {
+    render(
+      section({ counting: true, progress: { ...HALF_COUNTED, scenesDone: 0, scenesTotal: 640 } }),
+    );
+
+    expect(screen.getByText("640 scenes. This takes a few seconds.")).toBeDefined();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  test("the page reads the progress while a count runs, and drops it when the count ends", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NOTHING_COUNTED);
+    await renderPage();
+    onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
+    onRoute("GET", "job-status/job-4", jobStatus("running"));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, progress: HALF_COUNTED });
+    await user.click(countButton());
+    await advance(POLL_MS);
+    expect(await screen.findByRole("progressbar", { name: "Count progress" })).toBeDefined();
+
+    onRoute("GET", "job-status/job-4", jobStatus("completed"));
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(POLL_MS);
+
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+});
+
 describe("the count control", () => {
   test("it is named for a first press before a result and for a recount after one", () => {
     const { unmount } = render(section({ counts: null }));
@@ -387,7 +491,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
     await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was pressed is gone, so the line that replaced it holds the focus.
-    expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
+    expect(document.activeElement?.textContent).toBe(SYNC_IS_RUNNING);
 
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, recountFailed: true });
     await advance(4000);
@@ -746,7 +850,7 @@ describe("the run the section enqueues", () => {
 
     await waitFor(() => expect(isRunning()).toBe(true));
     // The control that was confirmed is gone, so the line that replaced it holds the focus.
-    expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
+    expect(document.activeElement?.textContent).toBe(SYNC_IS_RUNNING);
     expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
     await waitFor(() => expect(callsTo("GET", PREVIEW)).toHaveLength(2));
 

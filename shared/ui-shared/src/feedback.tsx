@@ -150,7 +150,16 @@ export function Spinner({ className = "h-4 w-4" }: Readonly<{ className?: string
 }
 
 /** `percent` is a whole number in 0..100, already clamped. Omit it for the indeterminate state. */
-export function ProgressBar({ percent, label }: Readonly<{ percent?: number; label?: string }>) {
+export function ProgressBar({
+  percent,
+  label,
+  valueText,
+}: Readonly<{
+  percent?: number;
+  label?: string;
+  /** Read aloud in place of the percentage. */
+  valueText?: string;
+}>) {
   const determinate = percent !== undefined;
   return (
     // A native <progress> draws its fill through vendor pseudo-elements, which a class cannot
@@ -161,8 +170,9 @@ export function ProgressBar({ percent, label }: Readonly<{ percent?: number; lab
       aria-valuenow={determinate ? percent : undefined}
       aria-valuemin={determinate ? 0 : undefined}
       aria-valuemax={determinate ? 100 : undefined}
+      aria-valuetext={valueText}
       aria-busy={determinate ? undefined : true}
-      className="h-1.5 w-full overflow-hidden rounded-full bg-card"
+      className="h-2 w-full overflow-hidden rounded-full bg-muted/40"
     >
       <div
         className={`h-full rounded-full bg-accent ${determinate ? "transition-all" : "animate-pulse"}`}

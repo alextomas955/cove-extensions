@@ -1,4 +1,4 @@
-/** A count comes first and says what a sync would do. Cove's job list shows the progress. */
+/** A count comes first and says what a sync would do. Both show how far they are. */
 import { useState, type ReactNode } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
@@ -7,18 +7,18 @@ import { problemIn, startFailure } from "../../common/lib/run";
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
-import { InAppLink, PlaceSentence } from "../../common/ui/PlaceSentence";
+import { InAppLink } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { groupThousands } from "../../common/ui/copy";
 import {
   SYNC_ALREADY_IN_WHISPARR,
-  SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITOR,
   SYNC_COUNT,
   SYNC_COUNT_AGAIN,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_COUNTED_BEFORE_LAST_SYNC,
   SYNC_IS_COUNTING,
+  SYNC_IS_RUNNING,
   SYNC_IS_STARTING,
   SYNC_LAST_DID_NOT_FINISH,
   SYNC_LIBRARY,
@@ -45,6 +45,7 @@ import {
   syncConfirmation,
   syncDisabledReason,
 } from "./syncLibraryLogic";
+import { SyncCountProgress, SyncRunProgress } from "./SyncProgressBlock";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSyncLibrary } from "./useSyncLibrary";
 
@@ -62,7 +63,8 @@ export function SyncLibrarySection({
   setupReason: string | null;
   connectionReason: string | null;
 }>) {
-  const { counts, preview, counting, recountFailed, syncRunning, monitorAlso, lastSyncedAt } = sync;
+  const { counts, preview, counting, progress, recountFailed } = sync;
+  const { syncRunning, monitorAlso, lastSyncedAt } = sync;
   const starting = sync.press.kind === "inFlight";
   const [confirming, setConfirming] = useState(false);
   // A run started elsewhere answers the question this dialog asks.
@@ -136,17 +138,6 @@ export function SyncLibrarySection({
                 sync.count();
               }}
             />
-            <p role="status" aria-live="polite">
-              {counting && (
-                <span className="flex items-center gap-2 text-secondary">
-                  <Spinner className="h-4 w-4 shrink-0" />
-                  <StatusText kind="muted">{SYNC_IS_COUNTING}</StatusText>
-                </span>
-              )}
-              {countFinished && (
-                <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
-              )}
-            </p>
             {!counting && (
               <Age
                 sentence={ageSentence({
@@ -164,17 +155,16 @@ export function SyncLibrarySection({
 
       <div>
         <div ref={running} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
-          {syncRunning && (
-            <span className="flex items-center gap-2 text-sm text-secondary">
-              <Spinner className="h-4 w-4 shrink-0" />
-              <span className="min-w-0">
-                <PlaceSentence sentence={SYNC_ALREADY_RUNNING} />
-              </span>
-            </span>
+          {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
+          {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
+          {!syncRunning && countFinished && (
+            <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
           )}
         </div>
         <OutcomeLine outcome={outcome} />
       </div>
+      {syncRunning && <SyncRunProgress progress={progress} />}
+      {!syncRunning && counting && progress !== null && <SyncCountProgress progress={progress} />}
 
       {confirming && counts !== null && (
         <PortaledConfirm
@@ -190,6 +180,15 @@ export function SyncLibrarySection({
         />
       )}
     </SectionCard>
+  );
+}
+
+function Busy({ sentence }: Readonly<{ sentence: string }>) {
+  return (
+    <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <Spinner className="h-4 w-4 shrink-0 text-accent" />
+      <span className="min-w-0">{sentence}</span>
+    </p>
   );
 }
 

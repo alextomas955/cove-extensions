@@ -93,6 +93,45 @@ public sealed class SyncCountTests
             host.Whisparr.Requests.Where(IsPart).Select(sent => sent.Json!.AsArray().Count));
     }
 
+    [Fact]
+    public async Task TheJobSaysHowFarTheCountIsAfterEachPart()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 1000);
+        await host.Library.SceneAsync(Id(1), endpoint: IdentityEndpoint.ThePornDb);
+
+        Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/preview")).JobId);
+        var ran = await host.RunJobsAsync();
+
+        Assert.Equal([(0.5, "Scene 1,000 of 2,000"), (1, "Scene 2,000 of 2,000")], ran.Reports);
+    }
+
+    [Fact]
+    public async Task ThePageCanReadHowFarARunningCountIsAndNothingOnceItEnds()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
+        var read = new List<SyncProgress?>();
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (IsPart(sent))
+            {
+                read.Add((await ReadAsync(host)).Progress);
+            }
+        };
+
+        await CountAsync(host);
+
+        const int total = SyncCount.ScenesInOneQuestion + 3;
+        Assert.Equal(
+            [
+                new SyncProgress(0, total, 0, SyncCount.ScenesInOneQuestion, null),
+                new SyncProgress(SyncCount.ScenesInOneQuestion, total, 0, SyncCount.ScenesInOneQuestion, null),
+            ],
+            read);
+        Assert.Null((await ReadAsync(host)).Progress);
+    }
+
     // The first part is counted by then. A user would take the count of one part for the whole.
     [Theory]
     [InlineData("cut short", "Cove could not reach Whisparr. Check that Whisparr is running.")]

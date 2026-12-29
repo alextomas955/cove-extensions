@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 
 namespace WhisparrSync.Contracts;
@@ -37,11 +38,46 @@ public sealed record SyncPreviewView(
     MetadataSource Source,
     string Endpoint);
 
+/// <summary>How far a library sync, or a count of what one would do, has come.</summary>
+/// <param name="ScenesFailed">Zero for a count, which changes nothing.</param>
+/// <param name="ScenesPerStep">By how many scenes <paramref name="ScenesDone"/> moves at a time.</param>
+/// <param name="SecondsLeft">Null for a count, and where Cove cannot estimate it.</param>
+public sealed record SyncProgress(
+    int ScenesDone, int ScenesTotal, int ScenesFailed, int ScenesPerStep, int? SecondsLeft)
+{
+    private static readonly TimeSpan EstimateSettlesAfter = TimeSpan.FromMinutes(2);
+
+    // Null until the sync has declared its scenes. Its last unit is the linking and not a scene.
+    // Once that one has ended, a failure can be its own, so none is given for the scenes.
+    internal static SyncProgress? OfSync(JobInfo job, DateTimeOffset now)
+    {
+        if (job.UnitsTotal is not { } units || units < 2)
+        {
+            return null;
+        }
+
+        var total = units - 1;
+        var done = job.UnitsCompleted ?? 0;
+
+        // Cove estimates from the first few scenes on, and those say little about a long sync. A
+        // short one can end before the time is up.
+        var settled = now.UtcDateTime - job.StartedAt >= EstimateSettlesAfter || done >= total / 10d;
+        return new SyncProgress(
+            Math.Min(done, total),
+            total,
+            done > total ? 0 : job.UnitsFailed ?? 0,
+            ScenesPerStep: 1,
+            settled && job.EtaSeconds is { } seconds ? (int)seconds : null);
+    }
+}
+
 /// <summary>
 /// <c>View</c> is null where no counts are in date. <c>LastSyncedAt</c> is null where no library
 /// run has finished since Whisparr's address was saved. <c>LastSyncUnfinished</c> is true where Cove
 /// stopped during the last run, until another run ends. <c>RecountFailed</c> is true where the
 /// count a run takes when it ends could not finish, until a count or another run starts over it.
+/// <c>Progress</c> is of the sync while one runs, otherwise of the count. It is null where neither
+/// runs, and until the one that runs knows how many scenes there are.
 /// </summary>
 public sealed record SyncPreviewRead(
     SyncPreviewView? View,
@@ -49,7 +85,8 @@ public sealed record SyncPreviewRead(
     bool SyncRunning,
     DateTimeOffset? LastSyncedAt,
     bool LastSyncUnfinished,
-    bool RecountFailed);
+    bool RecountFailed,
+    SyncProgress? Progress);
 
 /// <summary>
 /// <c>AlsoMonitor</c> is not stored, because a stored one would apply to a run started from
