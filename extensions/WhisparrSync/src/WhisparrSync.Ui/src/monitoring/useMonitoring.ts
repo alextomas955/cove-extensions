@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddMyScenes,
   whisparrSyncGetMissingPageQueryKey,
@@ -40,7 +40,10 @@ export interface Monitoring {
   readonly view: EntityMonitoringView | null;
   /** Held apart from the view: the read that follows every action answers with no refusal. */
   readonly press: MonitorPress;
-  /** A press waits for its answer, or for the read that shows what it changed. */
+  /**
+   * A press waits for its answer, or for the read that shows what it changed. The press can come
+   * from this page before the user left it and came back.
+   */
   readonly changing: boolean;
   readonly run: Run | null;
   readonly act: (ask: MonitorAsk) => void;
@@ -105,7 +108,9 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     announceCardsChanged("video", "all");
   }, [queryClient, kind, coveId]);
 
+  const mutationKey = ["whisparr-sync", "monitoring", kind, coveId];
   const mutation = useMutation({
+    mutationKey,
     mutationFn: (sent: MonitorAction) => send({ kind, coveId }, sent),
     meta: OWN_FEEDBACK,
     // The run ends long after the answer that started it.
@@ -121,7 +126,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const press = runs.usePress([kind, coveId], pressOf(mutation));
   const { run } = runs.useRun([kind, coveId], press);
 
-  // A read that Cove repeats by itself, such as on a return to the browser tab, is not a change.
+  const pressIsOut = useIsMutating({ mutationKey }) > 0;
+  // Not every read: Cove also repeats one by itself, such as on a return to the browser tab.
   const readsAChange =
     query.isFetching &&
     queryClient.getQueryState(whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }))
@@ -134,7 +140,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     press,
-    changing: press.kind === "inFlight" || readsAChange,
+    changing: pressIsOut || readsAChange,
     run,
     act: (ask) =>
       mutation.mutate({ ...ask, alreadyShown: showsStateAskedFor(query.data ?? null, ask) }),

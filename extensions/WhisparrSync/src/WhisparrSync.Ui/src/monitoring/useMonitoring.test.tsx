@@ -212,6 +212,30 @@ test("the ring turns from the press until the state after it is read", async () 
   await waitFor(() => expect(drawn()).toBe("colour"));
 });
 
+test("a page opened again while its press has no answer turns the ring and takes no second press", async () => {
+  const user = userEvent.setup();
+  const client = createSetupQueryClient();
+  const change = Promise.withResolvers<EntityMonitoringView>();
+  answers.read = () => monitoringView({ monitored: true });
+  answers.change = () => change.promise;
+  const page = <WhisparrStudioActions studio={{ id: 1 }} />;
+
+  const first = render(withQueryClient(page, client));
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+  first.unmount();
+  render(withQueryClient(page, client));
+  await openMenu(user);
+
+  expect(drawn()).toBe("waiting with bookmark");
+  const unmonitor = screen.getByRole("menuitem", { name: (name) => name.startsWith(UNMONITOR) });
+  expect(unmonitor.getAttribute("aria-disabled")).toBe("true");
+
+  answers.read = () => monitoringView();
+  change.resolve(monitoringView());
+  await waitFor(() => expect(drawn()).toBe("colour"));
+});
+
 test("the logo keeps its state while Cove repeats the read by itself", async () => {
   const client = createSetupQueryClient();
   render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));

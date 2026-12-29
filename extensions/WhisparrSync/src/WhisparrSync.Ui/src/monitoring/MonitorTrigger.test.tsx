@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("the first frame shows a spinner and says what it waits for, and cannot be pressed", async () => {
+test("the first frame turns the logo's ring and says what it waits for, and cannot be pressed", async () => {
   const user = userEvent.setup();
   answers.read = neverAnswers;
 
