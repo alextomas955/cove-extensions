@@ -84,10 +84,8 @@ test("the page's last control is clear of the save bar at full scroll", async ({
       () =>
         lastControl.evaluate((element) => {
           const box = element.getBoundingClientRect();
-          const over = document.elementFromPoint(
-            box.left + box.width / 2,
-            box.top + box.height / 2,
-          );
+          // Its lower edge is what a bar at the bottom covers first.
+          const over = document.elementFromPoint(box.left + box.width / 2, box.bottom - 2);
           return element.contains(over) ? "the control" : (over?.textContent ?? "");
         }),
       { message: "something else is drawn over the page's last control at full scroll" },
