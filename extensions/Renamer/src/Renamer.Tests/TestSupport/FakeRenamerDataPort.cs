@@ -95,9 +95,9 @@ public sealed class FakeRenamerDataPort : IRenamerDataPort
         string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<string>>([]);
 
-    public Task<IReadOnlySet<string>> CaptionsOfOtherVideosAsync(
-        int folderId, int selfFileId, IReadOnlyCollection<string> names, CancellationToken ct = default)
-        => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+    public Task<IReadOnlyList<(string Caption, string Video)>> OtherVideosListingAsync(
+        int folderId, int selfFileId, IReadOnlyCollection<string> captions, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<(string Caption, string Video)>>([]);
 
     public List<string> CreatedFolderPaths { get; } = [];
 

@@ -333,8 +333,7 @@ public sealed class RenamerExecutor
 
     // Cove lists a caption under every video whose name it starts with, so "Beach" also lists "Beach 2.srt".
     // It belongs to the video with the longest such name. The rows are read and not the disk, because a video
-    // that another worker renames keeps its old row until its captions have moved too. A caption with another
-    // name stays while another video lists it, because its owner can have a new name already.
+    // that another worker renames keeps its old row until its captions have moved too.
     private async Task<IReadOnlyList<RenamerCaption>> OwnCaptionsAsync(RenamerFile? srcFile, CancellationToken ct)
     {
         if (srcFile?.Captions is not { Count: > 0 } captions)
@@ -343,15 +342,8 @@ public sealed class RenamerExecutor
         }
 
         string stem = StemOf(srcFile.Basename);
-        string[] otherNames = [.. captions
-            .Select(c => c.Filename)
-            .Where(name => !name.StartsWith(stem, StringComparison.OrdinalIgnoreCase))];
-        IReadOnlySet<string> alsoListed = otherNames.Length == 0
-            ? new HashSet<string>()
-            : await _port.CaptionsOfOtherVideosAsync(srcFile.ParentFolderId, srcFile.FileId, otherNames, ct);
-
         var own = new List<RenamerCaption>(captions.Count);
-        foreach (var some in captions.Where(c => !alsoListed.Contains(c.Filename)).Chunk(CaptionsPerOwnerSearch))
+        foreach (var some in captions.Chunk(CaptionsPerOwnerSearch))
         {
             var owners = await OwnersAsync(srcFile.ParentFolderPath, stem, some, ct);
             foreach (var caption in some)
@@ -371,7 +363,29 @@ public sealed class RenamerExecutor
             }
         }
 
-        return own;
+        return await WithoutLeftBehindAsync(srcFile, stem, own, ct);
+    }
+
+    // A caption that could not get its new name stayed when its video was renamed, and only its row still says
+    // which video that was. So a caption stays while a video lists it whose name does not explain why. A name
+    // that goes on with a dot, such as "Beach.en.srt", is clear enough to go with "Beach".
+    private async Task<IReadOnlyList<RenamerCaption>> WithoutLeftBehindAsync(
+        RenamerFile srcFile, string stem, List<RenamerCaption> own, CancellationToken ct)
+    {
+        string[] unclear = [.. own
+            .Select(c => c.Filename)
+            .Where(name => !name.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))];
+        if (unclear.Length == 0)
+        {
+            return own;
+        }
+
+        var leftBehind = (await _port.OtherVideosListingAsync(srcFile.ParentFolderId, srcFile.FileId, unclear, ct))
+            .Where(listed => !listed.Caption.StartsWith(stem, StringComparison.OrdinalIgnoreCase)
+                || !listed.Caption.StartsWith(StemOf(listed.Video), StringComparison.OrdinalIgnoreCase))
+            .Select(listed => listed.Caption)
+            .ToHashSet();
+        return [.. own.Where(c => !leftBehind.Contains(c.Filename))];
     }
 
     private async Task<HashSet<string>> OwnersAsync(

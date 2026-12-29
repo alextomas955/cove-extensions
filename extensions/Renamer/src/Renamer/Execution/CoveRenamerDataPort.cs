@@ -350,12 +350,12 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlySet<string>> CaptionsOfOtherVideosAsync(
-        int folderId, int selfFileId, IReadOnlyCollection<string> names, CancellationToken ct = default)
-        => await _db.Set<VideoCaption>().AsNoTracking()
-            .Where(c => names.Contains(c.Filename) && c.FileId != selfFileId && c.File!.ParentFolderId == folderId)
-            .Select(c => c.Filename)
-            .ToHashSetAsync(ct);
+    public async Task<IReadOnlyList<(string Caption, string Video)>> OtherVideosListingAsync(
+        int folderId, int selfFileId, IReadOnlyCollection<string> captions, CancellationToken ct = default)
+        => [.. (await _db.Set<VideoCaption>().AsNoTracking()
+            .Where(c => captions.Contains(c.Filename) && c.FileId != selfFileId && c.File!.ParentFolderId == folderId)
+            .Select(c => new { c.Filename, c.File!.Basename })
+            .ToListAsync(ct)).Select(c => (c.Filename, c.Basename))];
 
     public async Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default)
         => (await GetOrCreateFolderAsync(folderPath, ct)).Id;

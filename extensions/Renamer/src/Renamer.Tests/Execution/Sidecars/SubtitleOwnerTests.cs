@@ -117,17 +117,19 @@ public sealed class SubtitleOwnerTests
     }
 
     // A subtitle stays when its new name is taken, and its video then has another name than the subtitle.
-    [Fact]
-    public async Task ASubtitleThatStayedWhenItsVideoWasRenamed_DoesNotGoWithAnotherVideo()
+    [Theory]
+    [InlineData("Sand.mp4")]
+    [InlineData("Beach.mp4")]
+    public async Task ASubtitleThatStayedWhenItsVideoWasRenamed_DoesNotGoWithAnotherVideo(string video)
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folder = dir.Root.Replace('\\', '/');
         var ids = await ExecutorTestSeed.SeedVideosAsync(db, 2, i =>
-            i == 0 ? (folder, "Sand.mp4", "Sand") : (folder, "Rock.mp4", "Rock"));
-        await AddCaptionsAsync(db, "Sand.mp4", "Beach 2.srt");
+            i == 0 ? (folder, video, "Sand") : (folder, "Rock.mp4", "Rock"));
+        await AddCaptionsAsync(db, video, "Beach 2.srt");
         await AddCaptionsAsync(db, "Rock.mp4", "Beach 2.srt");
-        foreach (string name in new[] { "Sand.mp4", "Rock.mp4", "Beach 2.srt" })
+        foreach (string name in new[] { video, "Rock.mp4", "Beach 2.srt" })
         {
             dir.Touch(name);
         }
@@ -138,6 +140,32 @@ public sealed class SubtitleOwnerTests
 
         Assert.Equal(["Beach 2.srt", "Rock.mp4"], NamesIn(dir.Root));
         Assert.Equal(["Sand.mp4"], NamesIn(Path.Combine(dir.Root, "Sorted")));
+    }
+
+    // Cove also lists it under "Bea", and lists "Beach.en.srt" there until it reads a renamed "Bea" again.
+    [Theory]
+    [InlineData("Bea.mp4", "Beach (English).srt")]
+    [InlineData("Rock.mp4", "Beach.en.srt")]
+    public async Task ASubtitleNamedLikeTheVideo_GoesWithItAlsoWhenAnotherVideoListsIt(
+        string otherVideo, string subtitle)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folder = dir.Root.Replace('\\', '/');
+        var ids = await ExecutorTestSeed.SeedVideosAsync(db, 2, i =>
+            i == 0 ? (folder, "Beach.mp4", "Sand") : (folder, otherVideo, "Rock"));
+        await AddCaptionsAsync(db, "Beach.mp4", subtitle);
+        await AddCaptionsAsync(db, otherVideo, subtitle);
+        foreach (string name in new[] { "Beach.mp4", otherVideo, subtitle })
+        {
+            dir.Touch(name);
+        }
+
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+            db, new RenamerOptions { FilenameTemplate = "$title", FolderTemplate = "Sorted" }, folder);
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0]], new FakeJobProgress(), default);
+
+        Assert.Equal([otherVideo], NamesIn(dir.Root));
     }
 
     [Fact]
