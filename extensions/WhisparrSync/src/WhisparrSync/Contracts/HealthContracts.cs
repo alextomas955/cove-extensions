@@ -27,10 +27,10 @@ public enum WhisparrHealthLevel
 
 /// <summary>
 /// <c>Message</c> is Whisparr's sentence as it sent it. <c>WikiUrl</c> is null where it linked no
-/// page.
+/// page. Both are null for a caller who may not read files.
 /// </summary>
 public sealed record WhisparrHealthMessage(
-    WhisparrHealthLevel Level, string Message, string? WikiUrl);
+    WhisparrHealthLevel Level, string? Message, string? WikiUrl);
 
 public sealed record WhisparrHealthView(
     HealthReadOutcome Outcome, IReadOnlyList<WhisparrHealthMessage> Messages);

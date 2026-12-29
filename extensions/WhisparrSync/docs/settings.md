@@ -404,7 +404,7 @@ Cove's owner account can do everything here. Any other account needs these permi
 | See Whisparr Sync anywhere in Cove.                                           | Permission to view extensions (`extensions.read`).                   |
 | Open this page.                                                               | Permission to change application settings (`system.settings.write`). |
 | Read what Whisparr has, on this page, the dashboard, and in the rest of Cove. | The **Videos** view permission (`videos.read`).                      |
-| See _Whisparr's reason_ for a download that failed.                           | The **Files** view permission (`files.read`).                        |
+| Read Whisparr's own messages, and _Whisparr's reason_ for a failed download.  | The **Files** view permission (`files.read`).                        |
 | See the folder paths in the setup checks.                                     | Permission to configure extensions (`extensions.configure`).         |
 | Save this page, and use any control that changes Whisparr.                    | Permission to configure extensions (`extensions.configure`).         |
 

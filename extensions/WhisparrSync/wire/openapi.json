@@ -5577,7 +5577,10 @@
             "$ref": "#/components/schemas/WhisparrHealthLevel"
           },
           "message": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "wikiUrl": {
             "type": [
