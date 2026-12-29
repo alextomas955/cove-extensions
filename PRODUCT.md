@@ -19,8 +19,8 @@ Community extensions that add capabilities to Cove. They are personal and unoffi
 affiliated with the Cove project.
 
 - Renamer renames files to a pattern built from the metadata Cove holds and files them into
-  folders. A dry run or a preview shows each change first, except for auto-rename, which the user
-  turns on. A rename can be undone for 7 days.
+  folders. A dry run lists every change first. **Rename all files** asks only for a confirmation, and
+  auto-rename, which the user turns on, has no preview. A rename can be undone for 7 days.
 - Whisparr Sync connects Cove to a Whisparr v5 instance. It reports what the instance holds,
   monitors studios, performers and scenes, lists missing scenes, and links imported files into the
   Cove library. Only actions the person starts can make Whisparr download anything.

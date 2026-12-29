@@ -131,8 +131,8 @@ npm run check:host-classes
   run `git fetch --tags` in the checkout.
 - It uses Cove's own Tailwind, so run `npm ci` in the checkout's `ui/` first.
 - It reports only names that have the form of a Tailwind class. A misspelled name such as `flxe` is not
-  reported. A wrong color such as `text-unknown` is reported in a `className`, and in another string only
-  beside a class that Cove uses.
+  reported. A wrong color such as `text-unknown` is reported in a `className`. In another string it is
+  reported only when each word can be a class and Cove uses at least one of them.
 
 ### C# formatting
 
@@ -184,7 +184,8 @@ of their own. They run when the test jobs build the projects.
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.
-- The two CodeQL results of `.github/workflows/codeql.yml` block a merge too.
+- The C# and JavaScript results of `.github/workflows/codeql.yml` block a merge too. Its result for the
+  workflow files does not.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
 `.github/workflows/docs.yml` publishes the docs site after a merge. See

@@ -181,7 +181,7 @@ and a real browser. So this is the only tier that sees whether the host will loa
 ships. It starts from an empty Cove each time and does not touch the Cove on your machine.
 
 Go through `npm test` rather than calling Playwright directly. A `pretest` hook publishes every
-extension that declares a suite, and that hook is what produces the output the harness installs; a
+extension in the catalog, and that hook is what produces the output the harness installs; a
 direct `npx playwright test` skips it and stages whatever happens to be on disk already. Staging
 refuses an assembly or a UI bundle older than the sources it is built from and names the publish command
 in the failure, so a stale build stops the run rather than being installed. The first run is slow, because

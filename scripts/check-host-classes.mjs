@@ -22,7 +22,7 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
  * be a name that a test or Cove's own stylesheet looks for.
  *
  * In a class list a name counts when it has the form of a Tailwind class, so a wrong color name is found. A class list
- * is a `className`, or a string with a class that Cove styles. In another string a name counts only when Tailwind has a
+ * is a `className`, or a string in which each word can be a class and Cove styles at least one. In another string a name counts only when Tailwind has a
  * style for it, because the string can hold anything. A single word such as "lowercase" counts only in a `className`,
  * because it is also English.
  *
@@ -39,7 +39,10 @@ export function findUnstyledClasses(source, { uses, hasForm, hasStyle }) {
   function check(node, text, inClassName) {
     // The NUL marks where a template inserts a value, so a name with one is only a part of a name.
     const names = text.split(/\s+/).filter((name) => !name.includes("\0"));
-    const isClassList = inClassName || names.some(isStyled);
+    const isClassList =
+      inClassName ||
+      (names.some(isStyled) &&
+        names.every((name) => name === "" || isStyled(name) || hasForm(name)));
     for (const name of names) {
       if (isStyled(name) || (!inClassName && /^[a-z]*$/.test(name))) continue;
       if (isClassList ? hasForm(name) : hasStyle(name)) {
