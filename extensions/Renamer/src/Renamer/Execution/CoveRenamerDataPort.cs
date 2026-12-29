@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
 using Cove.Core.Entities;
 using Cove.Core.Enums;
 using Cove.Core.Interfaces;
@@ -50,11 +50,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
         return normalized.Length == 0 ? "/" : normalized;
     }
 
-    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "ToLower() here is never executed in .NET - it is translated to the provider's " +
-            "own lower() in SQL, and the culture-taking overloads have no translation.")]
-    [SuppressMessage("Globalization", "CA1311:Specify a culture",
-        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
     public async Task<NameResolution> ResolveNamesAsync(
         RenamerEntityKind kind, IReadOnlyList<string> names, CancellationToken ct = default)
     {
@@ -77,11 +72,11 @@ public class CoveRenamerDataPort : IRenamerDataPort
         IReadOnlyList<(int Id, string Name)> matches = kind switch
         {
             RenamerEntityKind.Tag => await _db.Set<Tag>().AsNoTracking()
-                .Where(t => wanted.Contains(t.Name.ToLower()))
+                .Where(TagNamed(wanted))
                 .Select(t => new ValueTuple<int, string>(t.Id, t.Name))
                 .ToListAsync(ct),
             RenamerEntityKind.Performer => await _db.Set<Performer>().AsNoTracking()
-                .Where(p => wanted.Contains(p.Name.ToLower()))
+                .Where(PerformerNamed(wanted))
                 .Select(p => new ValueTuple<int, string>(p.Id, p.Name))
                 .ToListAsync(ct),
             _ => [],
@@ -286,23 +281,39 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Select(g => new PathClaims(g.Key, g.Count()))
             .ToListAsync(ct);
 
-    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "ToUpper() here is never executed in .NET - it is translated to the provider's " +
-            "own upper() in SQL, and the culture-taking overloads have no translation.")]
-    [SuppressMessage("Globalization", "CA1311:Specify a culture",
-        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
     private Task<List<PathClaims>> FoldedClaimsAsync(string[] paths, CancellationToken ct)
     {
         // The keys come back in upper case, which the caller's dictionary ignores.
         var folded = UpperCaseForms(paths);
 
         return _db.Set<BaseFileEntity>().AsNoTracking()
-            .Where(f => folded.Contains(f.Path.ToUpper()))
-            .GroupBy(f => f.Path.ToUpper())
+            .Where(FileAt(folded))
+            .GroupBy(FoldedPath)
             .Where(g => g.Count() > 1)
             .Select(g => new PathClaims(g.Key, g.Count()))
             .ToListAsync(ct);
     }
+
+    // EF Core translates ToLower() and ToUpper() to SQL, and has no translation for the overloads that take a
+    // culture. Put only query expressions here, because in code that .NET runs these warnings are right.
+#pragma warning disable CA1304, CA1311
+    private static readonly Expression<Func<BaseFileEntity, string>> FoldedPath = f => f.Path.ToUpper();
+
+    private static Expression<Func<BaseFileEntity, bool>> FileAt(List<string> folded)
+        => f => folded.Contains(f.Path.ToUpper());
+
+    private static Expression<Func<VideoFile, bool>> VideoFileAt(List<string> folded)
+        => f => folded.Contains(f.Path.ToUpper());
+
+    private static Expression<Func<Folder, bool>> FolderAt(List<string> folded)
+        => f => folded.Contains(f.Path.ToUpper());
+
+    private static Expression<Func<Tag, bool>> TagNamed(List<string> lowered)
+        => t => lowered.Contains(t.Name.ToLower());
+
+    private static Expression<Func<Performer, bool>> PerformerNamed(List<string> lowered)
+        => p => lowered.Contains(p.Name.ToLower());
+#pragma warning restore CA1304, CA1311
 
     // The locale of the database decides what upper() does to a letter such as an accented one. Cove's own
     // Postgres changes only a to z. Both forms are sent, because EF runs a ToUpper on a parameter in .NET.
@@ -343,11 +354,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
         => await _db.Set<BaseFileEntity>()
             .AnyAsync(f => f.ParentFolderId == folderId && f.Basename == basename && f.Id != selfFileId, ct);
 
-    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "ToUpper() here is never executed in .NET - it is translated to the provider's " +
-            "own upper() in SQL, and the culture-taking overloads have no translation.")]
-    [SuppressMessage("Globalization", "CA1311:Specify a culture",
-        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
     public async Task<IReadOnlyList<string>> VideoNamesWithStemsAsync(
         string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default)
     {
@@ -360,7 +366,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         var paths = UpperCaseForms(
             stems.SelectMany(stem => extensions.Select(ext => PathOps.JoinPath(folderPath, stem + ext))));
         return await _db.Set<VideoFile>().AsNoTracking()
-            .Where(f => paths.Contains(f.Path.ToUpper()))
+            .Where(VideoFileAt(paths))
             .Select(f => f.Basename)
             .ToListAsync(ct);
     }
@@ -452,10 +458,6 @@ public class CoveRenamerDataPort : IRenamerDataPort
     // Cove's scan gives a row the spelling on disk, but not when a second row already has that spelling. The
     // files of the first one then stay apart. No index serves this, so it is asked only when no row has the exact
     // path, and a row it finds is remembered, because an undo asks again for each file.
-    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "Same as FoldedClaimsAsync: this call is translated to SQL, not run by the CLR.")]
-    [SuppressMessage("Globalization", "CA1311:Specify a culture",
-        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
     private async Task<Folder?> FindInAnotherCaseAsync(string folderPath, CancellationToken ct)
     {
         if (!PathOps.PathsIgnoreCase || !Directory.Exists(PathOps.ToNative(folderPath)))
@@ -470,7 +472,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
 
         var folded = UpperCaseForms([folderPath]);
         var rows = await _db.Set<Folder>().AsNoTracking()
-            .Where(f => folded.Contains(f.Path.ToUpper()))
+            .Where(FolderAt(folded))
             .OrderBy(f => f.Id)
             .ToListAsync(ct);
 
