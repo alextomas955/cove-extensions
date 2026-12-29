@@ -5,7 +5,7 @@ import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import { cleanupStack, ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
+import { ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
@@ -58,7 +58,7 @@ for (const { where, folderRoot } of [
     connected,
     isolatedCove,
   }) => {
-    const { api, instance, run, whisparr } = connected;
+    const { api, cleanup, instance, run, whisparr } = connected;
     const cove = isolatedCove.container;
     await openOtherDrive(cove);
     await renameAutomatically(api, folderRoot);
@@ -72,39 +72,34 @@ for (const { where, folderRoot } of [
       (await videosIn(api)).filter((video) => !videosBefore.includes(video.id));
     const filesBefore = await libraryFiles();
 
-    const cleanup = cleanupStack();
-    try {
-      await startDownloads({ isolatedCove, whisparr, cleanup });
-      const scene = await seedSiteScene(whisparr, {
-        foreignId: `cove-e2e-titled-New-Scene-${run}`,
-        title: `New Scene ${run}`,
-        releaseDate: "2025-03-03",
-      });
-      await download(instance, scene.id);
+    await startDownloads({ isolatedCove, whisparr, cleanup });
+    const scene = await seedSiteScene(whisparr, {
+      foreignId: `cove-e2e-titled-New-Scene-${run}`,
+      title: `New Scene ${run}`,
+      releaseDate: "2025-03-03",
+    });
+    await download(instance, scene.id);
 
-      const folder = folderRoot ?? COVE_SHARED;
-      const renamed = await pollUntil(
-        async () => (await arrivals()).flatMap(pathsOf),
-        (paths) =>
-          paths.some(
-            (path) => path.startsWith(`${folder}/`) && path.endsWith(`/New Scene ${run}.mp4`),
-          ),
-        { timeoutMs: RENAME_BUDGET_MS, label: "the download to get the Renamer's name" },
-      );
-      expect(renamed).toHaveLength(1);
+    const folder = folderRoot ?? COVE_SHARED;
+    const renamed = await pollUntil(
+      async () => (await arrivals()).flatMap(pathsOf),
+      (paths) =>
+        paths.some(
+          (path) => path.startsWith(`${folder}/`) && path.endsWith(`/New Scene ${run}.mp4`),
+        ),
+      { timeoutMs: RENAME_BUDGET_MS, label: "the download to get the Renamer's name" },
+    );
+    expect(renamed).toHaveLength(1);
 
-      await rescan(instance, scene.id);
-      expect(
-        await ownedEntryHoldsFile(instance, scene.id),
-        "Whisparr lost its file when the Renamer renamed it",
-      ).toBe(true);
+    await rescan(instance, scene.id);
+    expect(
+      await ownedEntryHoldsFile(instance, scene.id),
+      "Whisparr lost its file when the Renamer renamed it",
+    ).toBe(true);
 
-      await anotherHistoryPass(connected);
-      expect((await arrivals()).map(pathsOf)).toEqual([renamed]);
-      expect((await libraryFiles()).toSorted()).toEqual([...filesBefore, ...renamed].toSorted());
-    } finally {
-      await cleanup.unwind();
-    }
+    await anotherHistoryPass(connected);
+    expect((await arrivals()).map(pathsOf)).toEqual([renamed]);
+    expect((await libraryFiles()).toSorted()).toEqual([...filesBefore, ...renamed].toSorted());
   });
 }
 
@@ -112,45 +107,40 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
   connected,
   isolatedCove,
 }) => {
-  const { api, instance, run, studio, whisparr } = connected;
+  const { api, cleanup, instance, run, studio, whisparr } = connected;
   const cove = isolatedCove.container;
   await openOtherDrive(cove);
 
-  const cleanup = cleanupStack();
-  try {
-    await startDownloads({ isolatedCove, whisparr, cleanup });
-    const remoteId = `cove-e2e-titled-Owned-Scene-${run}`;
-    const scene = await seedSiteScene(whisparr, {
-      foreignId: remoteId,
-      title: `Owned Scene ${run}`,
-      releaseDate: "2025-02-02",
-    });
-    const video = await ownFile({
-      api,
-      isolatedCove,
-      instanceContainer: whisparr.container,
-      instanceMount: WHISPARR_ROOT,
-      studio,
-      destDir: `${WHISPARR_ROOT}/mine`,
-      destName: "a name I chose 480p.mp4",
-      identity: { endpoint: STASHDB_ENDPOINT, remoteId },
-    });
-    await linkMyFiles(api, studio, "the linking run");
-    // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
-    await renameAutomatically(api, OTHER_DRIVE);
-    await download(instance, scene.id);
+  await startDownloads({ isolatedCove, whisparr, cleanup });
+  const remoteId = `cove-e2e-titled-Owned-Scene-${run}`;
+  const scene = await seedSiteScene(whisparr, {
+    foreignId: remoteId,
+    title: `Owned Scene ${run}`,
+    releaseDate: "2025-02-02",
+  });
+  const video = await ownFile({
+    api,
+    isolatedCove,
+    instanceContainer: whisparr.container,
+    instanceMount: WHISPARR_ROOT,
+    studio,
+    destDir: `${WHISPARR_ROOT}/mine`,
+    destName: "a name I chose 480p.mp4",
+    identity: { endpoint: STASHDB_ENDPOINT, remoteId },
+  });
+  await linkMyFiles(api, studio, "the linking run");
+  // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
+  await renameAutomatically(api, OTHER_DRIVE);
+  await download(instance, scene.id);
 
-    const held = async () => pathsOf(await videoDetail(api, video.id));
-    await pollUntil(
-      held,
-      (paths) => paths.length > 1 && paths.every((path) => path.startsWith(`${OTHER_DRIVE}/`)),
-      { timeoutMs: RENAME_BUDGET_MS, label: "both files of the video on the other drive" },
-    );
+  const held = async () => pathsOf(await videoDetail(api, video.id));
+  await pollUntil(
+    held,
+    (paths) => paths.length > 1 && paths.every((path) => path.startsWith(`${OTHER_DRIVE}/`)),
+    { timeoutMs: RENAME_BUDGET_MS, label: "both files of the video on the other drive" },
+  );
 
-    await anotherHistoryPass(connected);
-    expect(await held(), "a later history pass added the upgrade again").toHaveLength(2);
-    expect(await libraryMediaUnder(cove, OTHER_DRIVE)).toHaveLength(2);
-  } finally {
-    await cleanup.unwind();
-  }
+  await anotherHistoryPass(connected);
+  expect(await held(), "a later history pass added the upgrade again").toHaveLength(2);
+  expect(await libraryMediaUnder(cove, OTHER_DRIVE)).toHaveLength(2);
 });
