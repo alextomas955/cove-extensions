@@ -25,9 +25,9 @@ above the list.
 
 ### No change
 
-| Badge                       | What it means                                                        | What to do |
-| --------------------------- | -------------------------------------------------------------------- | ---------- |
-| **No change needed** (gray) | The file already has the name and folder that your settings give it. | Nothing.   |
+| Badge                       | What it means                                                                                                                                                        | What to do |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. | Nothing.   |
 
 ### Needs attention
 

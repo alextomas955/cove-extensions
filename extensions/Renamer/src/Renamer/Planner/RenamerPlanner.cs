@@ -165,6 +165,13 @@ public sealed class RenamerPlanner
         var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
 
+        if (file.IsVideoSubtitle)
+        {
+            return new RenamerPlanItem(
+                file.FileId, oldFullPath, oldFullPath, RenamerStatus.NoOp,
+                file.Basename, file.ParentFolderPath, "no-op: this file is a subtitle of a video and moves with it");
+        }
+
         var (tokens, multi) = MetadataProjector.Project(entity, file, options);
         var rendered = TemplateEngine.Render(tokens, multi, options, entity.Performers, entity.TagRefs);
         string newBasename = rendered.Filename + rendered.Ext;

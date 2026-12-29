@@ -186,6 +186,9 @@ another video in the folder has a longer name that fits, the subtitle stays with
 belongs to `Beach 2.mp4`. Other files with the same name stay behind unless you add their extension. An
 [undo](./how-to/undo) also moves the sidecar files back.
 
+Cove can also list a subtitle as a text item. Renamer does not rename that item on its own. When the video
+moves, the subtitle moves with it, and the text item keeps pointing at the file.
+
 If you undo a rename after its source folder was deleted, the files stay in their new place. See
 [Undo](./troubleshooting#undo).
 

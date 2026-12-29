@@ -6,6 +6,7 @@ namespace Renamer.Planner;
 /// <remarks>
 /// A null media field means the kind does not have it, and its token is left out. Paths use forward
 /// slashes. <c>Format</c> is Cove's container name and may be empty. <c>BitRate</c> is in bits per second.
+/// <c>IsVideoSubtitle</c> marks a text file that Cove also lists as a caption of a video.
 /// </remarks>
 public sealed record RenamerFile(
     int FileId,
@@ -22,7 +23,8 @@ public sealed record RenamerFile(
     double? FrameRate = null,
     IReadOnlyList<RenamerCaption>? Captions = null,
     long SizeBytes = 0,
-    long? BitRate = null);
+    long? BitRate = null,
+    bool IsVideoSubtitle = false);
 
 /// <summary><see cref="Filename"/> has no folder.</summary>
 public sealed record RenamerCaption(int CaptionId, string Filename);
@@ -141,14 +143,16 @@ public interface IRenamerDataPort
 /// <summary>One file's database change.</summary>
 /// <remarks>
 /// <c>NewParentFolderId</c> is null when the file stays in its folder. <c>EntityTitle</c> travels with the
-/// file so that the title and the rename it came from are saved together.
+/// file so that the title and the rename it came from are saved together. <c>MovedSidecars</c> are the names of
+/// the files that moved from the old folder to the new one along with it, for the rows Cove may have of them.
 /// </remarks>
 public sealed record RenamerFileMutation(
     int FileId,
     string NewBasename,
     int? NewParentFolderId,
     IReadOnlyList<(int CaptionId, string NewFilename)>? CaptionRenames = null,
-    RenamerEntityTitleWrite? EntityTitle = null);
+    RenamerEntityTitleWrite? EntityTitle = null,
+    IReadOnlyList<(string OldName, string NewName)>? MovedSidecars = null);
 
 /// <summary>A title taken from the file name, for an item that has none.</summary>
 public readonly record struct RenamerEntityTitleWrite(RenamerFileKind Kind, int EntityId, string Title);

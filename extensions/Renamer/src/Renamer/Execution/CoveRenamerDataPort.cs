@@ -90,8 +90,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
                 ? MapImageEntity(i) : null,
             RenamerFileKind.Audio => await AudioQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } a
                 ? MapAudioEntity(a) : null,
-            RenamerFileKind.Text => await TextQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } t
-                ? MapTextEntity(t) : null,
+            RenamerFileKind.Text => await LoadTextsAsync([entityId], ct) is [var t] ? t : null,
         };
 
     // How many ancestors of a studio are read. EF cannot take the number of Include levels from a constant, so
@@ -111,8 +110,28 @@ public class CoveRenamerDataPort : IRenamerDataPort
             RenamerFileKind.Video => await LoadChunkedAsync(VideoQuery(), ids, MapVideoEntity, ct),
             RenamerFileKind.Image => await LoadChunkedAsync(ImageQuery(), ids, MapImageEntity, ct),
             RenamerFileKind.Audio => await LoadChunkedAsync(AudioQuery(), ids, MapAudioEntity, ct),
-            RenamerFileKind.Text => await LoadChunkedAsync(TextQuery(), ids, MapTextEntity, ct),
+            RenamerFileKind.Text => await LoadTextsAsync(ids, ct),
         };
+    }
+
+    private async Task<IReadOnlyList<RenamerEntity>> LoadTextsAsync(IReadOnlyList<int> ids, CancellationToken ct)
+    {
+        var texts = await LoadChunkedAsync(TextQuery(), ids, MapTextEntity, ct);
+        var subtitles = new HashSet<int>();
+        foreach (var chunk in ids.Chunk(IRenamerDataPort.LoadChunkSize))
+        {
+            subtitles.UnionWith(await _db.Set<TextFile>().AsNoTracking()
+                .Where(t => chunk.Contains(t.TextDocumentId!.Value)
+                    && _db.Set<VideoCaption>().Any(c =>
+                        c.File!.ParentFolderId == t.ParentFolderId && c.Filename == t.Basename))
+                .Select(t => t.Id)
+                .ToListAsync(ct));
+        }
+
+        return [.. texts.Select(t => t with
+        {
+            Files = [.. t.Files.Select(f => f with { IsVideoSubtitle = subtitles.Contains(f.FileId) })],
+        })];
     }
 
     private static async Task<IReadOnlyList<RenamerEntity>> LoadChunkedAsync<T>(
@@ -384,6 +403,19 @@ public class CoveRenamerDataPort : IRenamerDataPort
                 .ToListAsync(ct);
         }
 
+        var sidecars = mutation.MovedSidecars ?? [];
+        int oldFolderId = file.ParentFolderId;
+        List<BaseFileEntity> sidecarRows = [];
+        if (sidecars.Count > 0)
+        {
+            var oldNames = sidecars.Select(s => s.OldName).ToList();
+            var newNames = sidecars.Select(s => s.NewName).ToList();
+            sidecarRows = await _db.Set<BaseFileEntity>()
+                .Where(f => (f.ParentFolderId == oldFolderId && oldNames.Contains(f.Basename))
+                    || (f.ParentFolderId == folderId && newNames.Contains(f.Basename)))
+                .ToListAsync(ct);
+        }
+
         if (mutation.EntityTitle is RenamerEntityTitleWrite titleWrite)
         {
             await ApplyDerivedTitleAsync(titleWrite, ct);
@@ -396,6 +428,19 @@ public class CoveRenamerDataPort : IRenamerDataPort
         foreach (var caption in captions)
         {
             caption.Filename = mutation.CaptionRenames!.First(cr => cr.CaptionId == caption.Id).NewFilename;
+        }
+
+        // Cove can list a subtitle as a text item too, and that item has to keep naming its file. A row that already
+        // has the new name keeps it, because Cove allows one row for each name in a folder.
+        foreach (var (oldName, newName) in sidecars)
+        {
+            var row = sidecarRows.Find(f => f.ParentFolderId == oldFolderId && f.Basename == oldName);
+            if (row is not null && !sidecarRows.Exists(f => f.ParentFolderId == folderId && f.Basename == newName))
+            {
+                row.Basename = newName;
+                row.ParentFolderId = folderId;
+                row.ParentFolder = folder;
+            }
         }
 
         await _db.SaveAndForgetAsync(ct);
