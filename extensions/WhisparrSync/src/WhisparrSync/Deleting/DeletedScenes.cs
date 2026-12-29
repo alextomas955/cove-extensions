@@ -47,22 +47,16 @@ internal sealed class DeletedScenes(WhisparrTarget target, DeletedFileBehavior b
             return false;
         }
 
-        if (!_held.TryGetValue(remoteId, out var card))
+        if (!_held.ContainsKey(remoteId))
         {
             return true;
         }
 
         var scene = new SceneVerbTarget(target, remoteId);
         var excludes = behavior is DeletedFileBehavior.Exclude;
-        if (!excludes && card.State is WhisparrEntityState.Unmonitored)
-        {
-            scene.KeepAs(card.InstanceId, monitored: false);
-            return true;
-        }
-
-        var told = (await (excludes
-            ? scene.ExcludeAsync(card, title: null, ct)
-            : scene.SetMonitoredAsync(card.InstanceId, monitored: false, ct)).ConfigureAwait(false)).Kind;
+        var told = (excludes
+            ? await scene.ExcludeAsync(title: null, ct).ConfigureAwait(false)
+            : (await scene.UnmonitorAsync(ct).ConfigureAwait(false)).Refusal).Kind;
         if (told is RefusalKind.None)
         {
             tally.Add(excludes ? new LinkRun { ScenesExcluded = 1 } : new LinkRun { ScenesUnmonitored = 1 });
@@ -72,6 +66,7 @@ internal sealed class DeletedScenes(WhisparrTarget target, DeletedFileBehavior b
             _held = null;
         }
 
-        return told is RefusalKind.None or RefusalKind.SceneIsAlreadyExcluded;
+        return told is RefusalKind.None or RefusalKind.SceneIsAlreadyInThatState
+            or RefusalKind.SceneIsAlreadyExcluded;
     }
 }

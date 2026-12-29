@@ -265,15 +265,12 @@ internal sealed class MissingCardEndpoints(
     private async Task<MissingSceneActionResult> ExcludeAsync(
         SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
     {
-        if (scene.Target.Source is null
-            || await SceneReader.ReadHeldAsync([scene.RemoteId], scene.Target, ct).ConfigureAwait(false)
-                is not { } held)
+        if (scene.Target.Source is null)
         {
             return CardRefused(RefusalKind.DidNotReachWhisparr);
         }
 
-        var refusal = await scene
-            .ExcludeAsync(held.GetValueOrDefault(scene.RemoteId), title: null, ct).ConfigureAwait(false);
+        var refusal = await scene.ExcludeAsync(title: null, ct).ConfigureAwait(false);
 
         // The scene is unmonitored first, so that write can have been made where the next was not.
         cache.Forget();

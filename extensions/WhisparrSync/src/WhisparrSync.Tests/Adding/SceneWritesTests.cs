@@ -130,6 +130,73 @@ public sealed class SceneWritesTests
         }
     }
 
+    // The older press read the scene before the newer one changed it, so it finds the scene as it asks. The
+    // refresh then undoes the newer change, which has to be sent again.
+    [Theory]
+    [InlineData("tab monitor", "tab unmonitor")]
+    [InlineData("tab monitor", "card unmonitor")]
+    public async Task AnOlderPressThatFindsTheSceneAsItAsksLeavesTheNewerChange(string older, string newer)
+    {
+        var (host, scene) = await StartWhileWhisparrReadsAsync(newer, readsBefore: 0);
+        await using var _ = host;
+        var olderGoesOn = new TaskCompletionSource();
+        var newerGoesOn = new TaskCompletionSource();
+        using var waiting = new SemaphoreSlim(0);
+        var listsRead = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "exclusions") && Interlocked.Increment(ref listsRead) == 1)
+            {
+                waiting.Release();
+                await olderGoesOn.Task.WaitAsync(WhisparrSyncHost.Budget, Ct);
+            }
+            else if (sent.Is(HttpMethod.Get, "command") && host.Whisparr.Writes.Count > 0)
+            {
+                waiting.Release();
+                await newerGoesOn.Task.WaitAsync(WhisparrSyncHost.Budget, Ct);
+            }
+        };
+
+        var first = Task.Run(() => PressAsync(host, older, profile: 0), Ct);
+        Assert.True(await waiting.WaitAsync(WhisparrSyncHost.Budget, Ct));
+        var second = Task.Run(() => PressAsync(host, newer, profile: 0), Ct);
+        Assert.True(await waiting.WaitAsync(WhisparrSyncHost.Budget, Ct));
+        olderGoesOn.SetResult();
+        await first;
+        host.Whisparr.FinishRefreshes();
+        newerGoesOn.SetResult();
+
+        Assert.Equal(RefusalKind.None, await second);
+        Assert.False(scene["monitored"]!.GetValue<bool>());
+    }
+
+    // A sync can monitor the scene at any moment, and Whisparr downloads a monitored scene even while it is
+    // excluded.
+    [Theory]
+    [InlineData("tab exclude")]
+    [InlineData("card exclude")]
+    [InlineData("card selection exclude")]
+    [InlineData("library selection exclude")]
+    public async Task ASceneMonitoredJustBeforeItIsExcludedIsUnmonitored(string press)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        var scene = host.Whisparr.SceneRow(Scene);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "exclusions"))
+            {
+                scene["monitored"] = true;
+            }
+
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(RefusalKind.None, await PressAsync(host, press, profile: 0));
+
+        Assert.False(scene["monitored"]!.GetValue<bool>());
+        Assert.Single(host.Whisparr.Exclusions);
+    }
+
     // Whisparr names the scene that it refreshes just after it loaded it, so the one it names can be the
     // one before. The scene of the press is loaded before the press here, and saved after the last title.
     [Theory]

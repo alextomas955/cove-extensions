@@ -261,7 +261,6 @@ public sealed class SceneBatchJobTests
         Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
     }
 
-    // Whether Whisparr monitors the scenes is read once for the whole selection.
     [Fact]
     public async Task ExcludingUnmonitorsWhatIsMonitoredAndExcludesWhatIsNotListedYet()
     {
@@ -283,7 +282,6 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             (ExampleLibrary.OtherScene, "Scene 4"),
             (excluded["foreignId"]!.GetValue<string>(), excluded["movieTitle"]!.GetValue<string>()));
-        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, "movie/list"));
         Assert.Equal("2 scenes excluded, 1 already excluded.", Assert.Single(ran.Summaries));
         Assert.Equal(
             WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, RefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);

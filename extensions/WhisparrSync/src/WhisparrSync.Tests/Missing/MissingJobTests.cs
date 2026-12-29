@@ -177,7 +177,7 @@ public sealed class MissingJobTests
     // Which of them Whisparr monitors is not known, and an excluded scene that stays monitored is
     // downloaded.
     [Theory]
-    [InlineData("exclude", "Nothing was excluded.")]
+    [InlineData("exclude", "0 scenes excluded, 1 not confirmed by Whisparr.")]
     [InlineData("removeExclusion", "Nothing was removed from the exclusion list.")]
     public async Task NoExclusionIsChangedWhereWhisparrsScenesWereNotRead(string verb, string line)
     {

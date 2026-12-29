@@ -6,8 +6,8 @@ namespace WhisparrSync.Adding;
 /// newer one.
 /// </summary>
 /// <remarks>
-/// Every method takes the Whisparr that the scene's id belongs to. A press that begins while an older
-/// write is on its way to Whisparr does not stop that write.
+/// Every method takes the Whisparr that the scene's id belongs to. A newer press does not stop an older
+/// change that Whisparr has not answered yet.
 /// </remarks>
 internal sealed class UnsettledSceneWrites
 {
@@ -71,7 +71,7 @@ internal sealed class UnsettledSceneWrites
     /// For a scene that already is as asked, so that nothing is sent. Older writes of another value are
     /// then not sent again.
     /// </summary>
-    /// <param name="begunBefore">What <see cref="Begun"/> was when the scene was read. A write that began
+    /// <param name="begunBefore">What <see cref="Begun"/> was before the scene was read. A write that began
     /// later is newer than what is asked here.</param>
     internal void Withdraw(string instance, int sceneId, SceneSetting asIs, long begunBefore)
     {

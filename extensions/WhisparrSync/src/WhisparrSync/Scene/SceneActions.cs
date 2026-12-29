@@ -39,7 +39,7 @@ internal sealed class SceneActions(
                 => SetMonitoringAsync(monitored: false, coveId, connected, selection: null, ct),
             SceneBatchVerb.Search => SearchAsync(
                 coveId, connected, selection?.Exclusions, monitoredOnly: selection is not null, ct),
-            SceneBatchVerb.Exclude => ExcludeAsync(coveId, connected, selection?.Held, ct),
+            SceneBatchVerb.Exclude => ExcludeAsync(coveId, connected, ct),
             SceneBatchVerb.RemoveExclusion => RemoveExclusionAsync(coveId, connected, selection?.Held, ct),
             _ => throw new UnreachableException(),
         };
@@ -115,7 +115,7 @@ internal sealed class SceneActions(
 
         if (ground.Row.State == (monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored))
         {
-            ground.Resolved.KeepAs(ground.Row.InstanceId, monitored);
+            ground.Resolved.KeepAs(ground.Row.InstanceId, monitored, ground.BegunBefore);
             return Refused(RefusalKind.SceneIsAlreadyInThatState);
         }
 
@@ -153,10 +153,7 @@ internal sealed class SceneActions(
     }
 
     private async Task<SceneActionResult> ExcludeAsync(
-        int coveId,
-        WhisparrTarget? connected,
-        IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
-        CancellationToken ct)
+        int coveId, WhisparrTarget? connected, CancellationToken ct)
     {
         var (resolved, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
         if (resolved is null)
@@ -164,16 +161,8 @@ internal sealed class SceneActions(
             return Refused(refusal);
         }
 
-        if ((selection
-                ?? await SceneReader.ReadHeldAsync([resolved.RemoteId], resolved.Target, ct).ConfigureAwait(false))
-            is not { } held)
-        {
-            return Refused(RefusalKind.DidNotReachWhisparr);
-        }
-
         var title = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false);
-        return Refused(await resolved
-            .ExcludeAsync(held.GetValueOrDefault(resolved.RemoteId), title, ct).ConfigureAwait(false));
+        return Refused(await resolved.ExcludeAsync(title, ct).ConfigureAwait(false));
     }
 
     private async Task<SceneActionResult> RemoveExclusionAsync(

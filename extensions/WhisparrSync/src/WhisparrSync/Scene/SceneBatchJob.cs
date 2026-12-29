@@ -155,7 +155,7 @@ internal sealed class SceneBatchJob(
         target.Unanswered.ThrowIfStopped();
 
         var reading = _reading ?? await ReadOnceAsync(batch, target, ct).ConfigureAwait(false);
-        if (batch.Verb is SceneBatchVerb.Exclude or SceneBatchVerb.RemoveExclusion && reading.Held is null)
+        if (batch.Verb is SceneBatchVerb.RemoveExclusion && reading.Held is null)
         {
             // Not kept, so the next scene asks again until Whisparr counts as stopped.
             return RefusalKind.DidNotReachWhisparr;
@@ -183,9 +183,9 @@ internal sealed class SceneBatchJob(
             SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search
                 => new(Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
                     .ConfigureAwait(false)),
-            SceneBatchVerb.Exclude or SceneBatchVerb.RemoveExclusion
+            SceneBatchVerb.RemoveExclusion
                 => new(Held: await scenes.ReadSelectionHeldAsync(batch.CoveIds, target, ct).ConfigureAwait(false)),
-            SceneBatchVerb.Unmonitor => new(),
+            SceneBatchVerb.Unmonitor or SceneBatchVerb.Exclude => new(),
             _ => throw new UnreachableException(),
         };
 
