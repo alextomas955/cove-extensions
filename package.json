@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
+    "check:host-classes": "node scripts/check-host-classes.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format:cs": "dotnet format CoveExtensions.slnx --severity warn --exclude ../cove/",
@@ -13,7 +14,7 @@
     "lint:fix": "eslint . --fix",
     "prepare": "lefthook install",
     "syncpack": "syncpack lint",
-    "test": "node --test scripts/*.test.mjs eslint.config.test.mjs"
+    "test": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

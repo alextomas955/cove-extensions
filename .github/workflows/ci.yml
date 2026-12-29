@@ -463,7 +463,7 @@ jobs:
         with:
           node-version-file: extensions/package.json
 
-      # The declarations use types from Cove's own dependencies.
+      # The declarations use types from Cove's own dependencies, and check-host-classes uses Cove's Tailwind.
       - name: Install Cove UI deps and generate the host runtime shims
         working-directory: cove/ui
         run: |
@@ -491,6 +491,12 @@ jobs:
       - name: ESLint (whole monorepo)
         working-directory: extensions
         run: npm run lint
+
+      - name: Check that Cove has a style for every class
+        working-directory: extensions
+        env:
+          COVE_REPO: ${{ github.workspace }}/cove
+        run: npm run check:host-classes
 
       - name: syncpack (dependency-version drift)
         working-directory: extensions

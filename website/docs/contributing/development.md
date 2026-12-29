@@ -119,8 +119,18 @@ Without the host types some rules do not run, and lint still passes. CI then fai
 see.
 
 Cove's Tailwind build does not read your bundle, so a class that Cove itself does not use has no effect in
-the browser. ESLint refuses arbitrary-value classes such as `w-[123px]` and a few classes that Cove is
-known to lack. For any other class, check that Cove's own source uses it.
+the browser. This check finds such a class:
+
+```sh
+npm run check:host-classes
+```
+
+- It compares the UI sources with the highest `minCoveVersion` of the extensions. It reads that version from
+  its git tag, so the checkout can be on a newer commit. If the tag is missing, run `git fetch --tags` in the
+  checkout.
+- It uses Cove's own Tailwind, so run `npm ci` in the checkout's `ui/` first.
+- It reports only names that have the form of a Tailwind class. A misspelled name such as `flxe` is not
+  reported.
 
 ### C# formatting
 
@@ -146,6 +156,7 @@ change to the root tooling.
 | ------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------ |
 | Prettier           | Formatting, including these pages                                           | `npm run format:check`                                                 | repo root          |
 | ESLint             | Lint errors and imports between sibling features                            | `npm run lint`                                                         | repo root          |
+| Host classes       | A Tailwind class that Cove has no style for                                 | `npm run check:host-classes`                                           | repo root          |
 | C# formatting      | `.editorconfig` violations                                                  | `npm run format:cs:check`                                              | repo root          |
 | C# analyzers       | Any compiler or analyzer warning                                            | `dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source` | repo root          |
 | syncpack           | One dependency at different versions                                        | `npm run syncpack`                                                     | repo root          |
@@ -157,8 +168,8 @@ change to the root tooling.
 | UI verify          | Types, host imports and unit tests of one UI                                | `npm run verify`                                                       | the UI             |
 | Shared UI verify   | Types and unit tests of the shared UI package                               | `npm run verify`                                                       | `shared/ui-shared` |
 
-- C# analyzers and both UI checks stop without a Cove checkout. The host import check skips
-  without one, and passes.
+- C# analyzers, the host class check and both UI checks stop without a Cove checkout. The host import check
+  skips without one, and passes.
 - The host import check also needs `npm run generate:extension-runtime`, run once in the checkout's
   `ui/`.
 - knip needs the wire types.

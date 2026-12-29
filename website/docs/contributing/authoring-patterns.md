@@ -150,7 +150,8 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   a modal with its own layout, use `useOverlayKeys` from `shared/ui-shared`. Add no overlay library, and
   do not use the native `<dialog>` element. It makes the rest of the page inert and covers Cove's
   toasts.
-- Style only with the Tailwind token classes that Cove emits. Any other class has no effect.
+- Style only with the Tailwind token classes that Cove emits. Any other class has no effect, and
+  `npm run check:host-classes` reports it.
 - Never use `dangerouslySetInnerHTML`.
 - Handle an optional wire field where you read it. Do not silence it with `as` or `!`.
 - Show a failed request. A `catch` that returns an empty list makes a broken route look like an empty

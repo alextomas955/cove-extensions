@@ -40,6 +40,7 @@ dotnet build CoveExtensions.slnx                   # every project; warnings are
 npm ci && npm run generate:wire                    # before any UI typecheck, UI test or root lint
 npm run format:cs                                  # not raw `dotnet format`, which also formats ../cove
 npm run lint && npm run knip && npm run syncpack && npm run format:check
+npm run check:host-classes                         # Tailwind classes that Cove has no style for
 node scripts/validate-extension-repo.mjs           # project paths, solution membership, host floor
 npm test                                           # tests for scripts/
 ```

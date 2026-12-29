@@ -61,11 +61,11 @@ From the repo root:
 npm test
 ```
 
-That runs Node's own test runner over every `scripts/*.test.mjs` and `eslint.config.test.mjs`. The
-subjects are the ESLint class rules and the scripts CI calls: the catalog validator, the catalog queries
-the workflow runs (`ci-catalog.mjs`), the package assembler, the wire-type generator, the Cove version
-resolver, the two host-import checks, and the shared file readers in `repo-files.mjs`. They are
-fixture-driven, so this tier needs nothing but Node and a root install.
+That runs Node's own test runner over every `scripts/*.test.mjs`. The subjects are the scripts CI calls:
+the catalog validator, the catalog queries the workflow runs (`ci-catalog.mjs`), the package assembler, the
+wire-type generator, the Cove version resolver, the checks of host imports and host classes, and the shared
+file readers in `repo-files.mjs`. They are fixture-driven, so this tier needs nothing but Node and a root
+install.
 
 CI runs the same command. The glob picks up a new test file in `scripts/` as soon as it exists.
 
