@@ -21,7 +21,7 @@ const COMPOSE_FILE = "docker-compose.yml";
 const SHARED_PATH = "/shared";
 
 // A shared runner cold-starts containers more slowly than a dev machine's Docker Desktop.
-const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
+export const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
 const COVE_PORT = 5073;
 

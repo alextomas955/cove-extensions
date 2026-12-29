@@ -1,6 +1,6 @@
 // One harness instance per worker, so each test must name its own seed data uniquely.
 import { test as base, expect } from "@playwright/test";
-import { startHarness } from "./harness.mjs";
+import { startHarness, STARTUP_TIMEOUT_MS } from "./harness.mjs";
 import { createApiClient } from "./apiClient.mjs";
 
 export { createApiClient };
@@ -86,7 +86,9 @@ export const test = base.extend({
         await harness.stop();
       }
     },
-    { scope: "worker" },
+    // Each step of the start has the startup timeout as its own limit. A step must reach that first,
+    // because only its error has the end of Cove's log.
+    { scope: "worker", timeout: 2 * STARTUP_TIMEOUT_MS + 60_000 },
   ],
 
   // Read per test, because `restart()` can republish the container on a new host port.
