@@ -118,9 +118,11 @@ test("highestDeclaredFloor throws on an empty list rather than resolving a ref n
   assert.throws(() => highestDeclaredFloor([]), /No extension floor was declared/);
 });
 
-test("highestDeclaredFloor throws on a floor that is not a version, also when it is the only one", () => {
-  assert.throws(
-    () => highestDeclaredFloor([{ entry: { name: "solo" }, floor: "not-a-version" }]),
-    /solo declares a floor that is not a semver/,
-  );
+test("highestDeclaredFloor throws on a floor that is not a Cove version, also when it is the only one", () => {
+  for (const floor of ["not-a-version", "2.0.0-rc10"]) {
+    assert.throws(
+      () => highestDeclaredFloor([{ entry: { name: "solo" }, floor }]),
+      /solo declares a floor that is not a Cove version/,
+    );
+  }
 });

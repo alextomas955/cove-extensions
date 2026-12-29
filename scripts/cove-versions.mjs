@@ -11,7 +11,8 @@ import { parseMsBuildProperties, readCatalog, readJson } from "./repo-files.mjs"
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+// Cove names a pre-release `rc.1` or `dev.12`. The sort below is wrong for other forms, such as `rc1`.
+const VERSION = /^\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?$/;
 
 /** Puts a release after its pre-releases, whose first letter sorts before the added one. */
 const sortKey = (version) => (version.includes("-") ? version : `${version}-zz`);
@@ -23,7 +24,7 @@ export function highestDeclaredFloor(declared) {
   }
   for (const { entry, floor } of declared) {
     if (!VERSION.test(floor)) {
-      throw new Error(`${entry.name} declares a floor that is not a semver: ${floor}`);
+      throw new Error(`${entry.name} declares a floor that is not a Cove version: ${floor}`);
     }
   }
   return declared
@@ -120,7 +121,7 @@ function coveRef() {
 /** A `ref=` line for $GITHUB_OUTPUT: the tag of a release, or the commit a pre-release was built from. */
 function sourceRef(version) {
   if (!VERSION.test(version)) {
-    throw new Error(`'${version}' is not a semver version, so it names no Cove source.`);
+    throw new Error(`'${version}' is not a Cove version, so it names no Cove source.`);
   }
   if (!version.includes("-")) {
     process.stdout.write(`ref=v${version}\n`);

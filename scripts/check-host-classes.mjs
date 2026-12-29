@@ -72,17 +72,11 @@ async function readCove(coveRepo, version) {
 
   const folder = mkdtempSync(path.join(tmpdir(), "cove-host-classes-"));
   try {
-    execFileSync("git", [
-      "-C",
-      coveRepo,
-      "archive",
-      "-o",
-      path.join(folder, "ui.tar"),
-      version,
-      "ui",
-    ]);
+    const archive = path.join(folder, "ui.tar");
+    // Each developer has git and tar in another folder, so neither call can name a fixed one.
+    execFileSync("git", ["-C", coveRepo, "archive", "-o", archive, version, "ui"]); // NOSONAR
     // A relative path, because GNU tar reads `C:` as the name of a remote host.
-    execFileSync("tar", ["-xf", "ui.tar"], { cwd: folder });
+    execFileSync("tar", ["-xf", "ui.tar"], { cwd: folder }); // NOSONAR
     const ui = path.join(folder, "ui");
 
     const scanner = new Scanner({ sources: [{ base: ui, pattern: "**/*", negated: false }] });
