@@ -73,7 +73,7 @@ public sealed class LibraryRenameSummaryTests
         Assert.Equal(0, view.Failed);
         Assert.Empty(view.StoppedForSpace);
         Assert.Equal([RenamerFileKind.Video], view.Kinds);
-        Assert.Equal((1d, "Library rename finished. 1 renamed, 1 skipped."), progress.Reports[^1]);
+        Assert.Equal((1d, "Library rename finished. 1 file renamed, 1 skipped."), progress.Reports[^1]);
     }
 
     [Fact]

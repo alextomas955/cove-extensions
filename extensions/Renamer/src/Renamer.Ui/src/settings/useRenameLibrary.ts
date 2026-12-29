@@ -91,8 +91,9 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
 
   function feedback(): RenameLibraryBanner | null {
     if (start.isError) {
-      const text = buildRenameLibraryError(errorText(start.error), !isRefusal(start.error));
-      return { kind: "error", text, offersUndo: false };
+      const mayHaveRun = !isRefusal(start.error);
+      const text = buildRenameLibraryError(errorText(start.error), mayHaveRun);
+      return { kind: "error", text, offersUndo: mayHaveRun };
     }
     if (!over) return null;
     switch (ending.kind) {
@@ -103,12 +104,13 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
         return {
           kind: "error",
           text: buildRenameLibraryError(ending.detail, true),
-          offersUndo: false,
+          offersUndo: true,
         };
       case "unconfirmed":
         return {
           kind: "error",
           text: buildRenameLibraryUnconfirmed(ending.detail),
+          // The job may still be running.
           offersUndo: false,
         };
     }

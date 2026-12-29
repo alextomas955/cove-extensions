@@ -11,13 +11,13 @@ expired_ and the button is gone.
 ## Undo the last rename
 
 1. Open **Settings → Extensions → Renamer**. **Settings** is the gear icon at the top right of Cove.
-2. Scroll to the bottom of the page. If the message about your rename has an **Undo** button, select it
-   to go there directly.
+2. Scroll to the bottom of the page. If the message about your rename has an **Undo last rename** link,
+   select it to go there directly.
 3. Read the line about your last rename: how many items, how long ago, and the last day you can undo it.
    Then select **Undo last rename**.
 4. Check the number of files in the confirmation, then select **Undo _N_ renames**.
 
-![Undo in the green message leads to the bottom of the page. Undo last rename and Undo 6 renames move 6 files back.](../img/undo-rename.webp)
+![Undo last rename in the green message leads to the bottom of the page. Undo last rename and Undo 6 renames move 6 files back.](../img/undo-rename.webp)
 
 A green line at the bottom says how many files moved back. The older _Rename finished_ message stays until
 you reload the page.

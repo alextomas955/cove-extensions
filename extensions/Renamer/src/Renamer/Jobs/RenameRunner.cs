@@ -48,7 +48,7 @@ internal sealed partial class RenameRunner(
 
     // No paths, because an account without files.read can see a job's message.
     internal static string CountsText(int renamed, int skipped, int failed)
-        => $"{renamed} renamed"
+        => $"{(renamed == 0 ? "No" : renamed)} file{(renamed == 1 ? "" : "s")} renamed"
             + (skipped > 0 ? $", {skipped} skipped" : "")
             + (failed > 0 ? $", {failed} failed. Cove's log names the failed files." : ".");
 
@@ -166,7 +166,7 @@ internal sealed partial class RenameRunner(
         {
             progress.Report(
                 1d,
-                $"Refused: insufficient free space. Cove's log names the drive. {CountsText(renamed, tally.Skipped, failed)}{RefusedNote(contested)}");
+                $"Selected rename stopped early: not enough free space. {CountsText(renamed, tally.Skipped, failed)} Cove's log names the drive.{RefusedNote(contested)}");
         }
         else if (renamed == 0 && failed == 0 && tally.Skipped == contested)
         {
@@ -175,7 +175,7 @@ internal sealed partial class RenameRunner(
         else
         {
             progress.Report(
-                1d, $"Rename finished. {CountsText(renamed, tally.Skipped, failed)}{RefusedNote(contested)}");
+                1d, $"Selected rename finished. {CountsText(renamed, tally.Skipped, failed)}{RefusedNote(contested)}");
         }
 
         return tally;

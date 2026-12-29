@@ -30,15 +30,23 @@ test.each([
 );
 
 test.each([
-  ["a skip alone is still stated", summary(0, 4), "Rename finished. 0 files renamed, 4 skipped."],
+  ["a skip alone is still stated", summary(0, 4), "Rename finished. No files renamed, 4 skipped."],
   ["a run with nothing to do says so", summary(0), "Rename finished. Nothing needed renaming."],
 ])("%s, and there is nothing to undo", (_name, given, text) =>
   assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text, offersUndo: false }),
 );
 
 test.each([
-  [summary(1200, 30, 2), "Rename finished. 1200 files renamed, 30 skipped, 2 failed.", true],
-  [summary(0, 0, 1), "Rename finished. 0 files renamed, 1 failed.", false],
+  [
+    summary(1200, 30, 2),
+    "Rename finished. 1200 files renamed, 30 skipped, 2 failed. Cove's log names the failed files.",
+    true,
+  ],
+  [
+    summary(0, 0, 1),
+    "Rename finished. No files renamed, 1 failed. Cove's log names the failed files.",
+    false,
+  ],
 ])("a run with failed files reads as an error", (given, text, offersUndo) =>
   assert.deepEqual(buildRenameLibraryResult(given), { kind: "error", text, offersUndo }),
 );
@@ -50,12 +58,19 @@ test("a kind that ran out of space reads as a stop, and keeps what it renamed", 
     offersUndo: true,
   }));
 
-test("counts that could not be read never say nothing changed", () => {
-  const banner = buildRenameLibraryResult(null);
-  assert.equal(banner.kind, "success");
-  assert.ok(banner.text.startsWith("Rename finished."));
-  assert.ok(!banner.text.includes("Nothing was changed"));
-});
+test("a stop before the first rename says nothing about renamed files", () =>
+  assert.deepEqual(buildRenameLibraryResult(summary(0, 0, 0, ["video"])), {
+    kind: "error",
+    text: "Rename stopped early: not enough free space for Videos. No files renamed.",
+    offersUndo: false,
+  }));
+
+test("counts that could not be read claim no success, and offer the way to the undo line", () =>
+  assert.deepEqual(buildRenameLibraryResult(null), {
+    kind: "warning",
+    text: "Rename finished. Couldn't read how many files were renamed; check the undo line and run a dry run to see what's left.",
+    offersUndo: true,
+  }));
 
 test("a rename refused before its job started says the library is untouched", () =>
   assert.equal(

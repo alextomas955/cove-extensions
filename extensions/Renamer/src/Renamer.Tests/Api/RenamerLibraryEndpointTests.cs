@@ -158,9 +158,8 @@ public sealed class RenamerLibraryEndpointTests
             [RenamerFileKind.Video, RenamerFileKind.Image], progress, default, _ => 0L);
 
         string final = progress.Reports[^1].Message ?? string.Empty;
-        Assert.DoesNotContain("Library rename finished.", final, StringComparison.Ordinal);
-        Assert.Contains("insufficient free space", final, StringComparison.Ordinal);
-        Assert.Contains("1 renamed.", final, StringComparison.Ordinal);
+        Assert.Equal(
+            "Library rename stopped early: not enough free space for Videos. 1 file renamed.", final);
     }
 
     [Fact]

@@ -77,15 +77,30 @@ internal sealed partial class LibraryRenameJob(
                 LibraryRenameSummary.CurrentSchemaVersion, operationId, ownerKey, DateTime.UtcNow.Ticks,
                 tallies));
 
-        string counts = RenameRunner.CountsText(
-            tallies.Sum(t => t.Renamed), tallies.Sum(t => t.Skipped), tallies.Sum(t => t.Failed));
+        var (renamed, skipped, failed) =
+            (tallies.Sum(t => t.Renamed), tallies.Sum(t => t.Skipped), tallies.Sum(t => t.Failed));
+        string counts = RenameRunner.CountsText(renamed, skipped, failed);
+        if (refused.Count > 0)
+        {
+            string kinds = string.Join(", ", refused.Select(Label));
+            progress.Report(1d, $"Library rename stopped early: not enough free space for {kinds}. {counts}");
+            return;
+        }
+
         progress.Report(
             1d,
-            refused.Count == 0
-                ? $"Library rename finished. {counts}"
-                : $"Stopped: insufficient free space for {string.Join(", ", refused)}. {counts} "
-                    + "Files renamed before each stop stay renamed.");
+            renamed + skipped + failed == 0
+                ? "Library rename finished. Nothing needed renaming."
+                : $"Library rename finished. {counts}");
     }
+
+    private static string Label(RenamerFileKind kind) => kind switch
+    {
+        RenamerFileKind.Video => "Videos",
+        RenamerFileKind.Image => "Images",
+        RenamerFileKind.Text => "Text documents",
+        _ => kind.ToString(),
+    };
 
     // Inside the job, so the counts are there when the job reads as completed. A failure is only logged: the
     // files have moved, so the job must not be reported as failed.

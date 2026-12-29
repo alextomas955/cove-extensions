@@ -2,13 +2,14 @@ import type { LibraryRenameSummaryView } from "../wire";
 import { KIND_LABELS } from "./options";
 
 export interface RenameLibraryBanner {
-  kind: "success" | "error";
+  kind: "success" | "warning" | "error";
   text: string;
+  /** False when the run renamed nothing, or may still be running. */
   offersUndo: boolean;
 }
 
 function files(n: number): string {
-  return `${n} file${n === 1 ? "" : "s"}`;
+  return `${n === 0 ? "No" : n} file${n === 1 ? "" : "s"}`;
 }
 
 /**
@@ -20,8 +21,8 @@ export function buildRenameLibraryResult(
 ): RenameLibraryBanner {
   if (summary === null) {
     return {
-      kind: "success",
-      text: "Rename finished. Couldn't read how many files it renamed; run a dry run to see where things stand.",
+      kind: "warning",
+      text: "Rename finished. Couldn't read how many files were renamed; check the undo line and run a dry run to see what's left.",
       offersUndo: true,
     };
   }
@@ -32,13 +33,17 @@ export function buildRenameLibraryResult(
     ...(failed > 0 ? [`${failed} failed`] : []),
   ];
   const offersUndo = renamed > 0;
-  const counts = [`${files(renamed)} renamed`, ...extras].join(", ") + ".";
+  const counts =
+    [`${files(renamed)} renamed`, ...extras].join(", ") +
+    (failed > 0 ? ". Cove's log names the failed files." : ".");
 
   if (stoppedForSpace.length > 0) {
     const kinds = stoppedForSpace.map((k) => KIND_LABELS[k]).join(", ");
     return {
       kind: "error",
-      text: `Rename stopped early: not enough free space for ${kinds}. ${counts} Files renamed before the stop stay renamed.`,
+      text:
+        `Rename stopped early: not enough free space for ${kinds}. ${counts}` +
+        (offersUndo ? " Files renamed before the stop stay renamed." : ""),
       offersUndo,
     };
   }

@@ -371,7 +371,7 @@ export const CHANGE_NEEDS_USE_PERMISSION =
 
 /** For a control on the settings page. */
 const CHANGE_NEEDS_CONFIGURE_PERMISSION =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+  "Your Cove account cannot do this. It needs permission to configure extensions.";
 
 /**
  * @param kind undefined where the answer named no check

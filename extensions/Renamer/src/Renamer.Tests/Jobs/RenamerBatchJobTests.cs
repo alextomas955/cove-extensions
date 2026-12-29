@@ -147,7 +147,7 @@ public sealed class RenamerBatchJobTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "Free.mkv")));
         Assert.True(File.Exists(Path.Combine(dir.Root, "c.mkv")));
         Assert.Equal(
-            (1d, "Rename finished. 1 renamed, 1 skipped, 1 failed. Cove's log names the failed files."),
+            (1d, "Selected rename finished. 1 file renamed, 1 skipped, 1 failed. Cove's log names the failed files."),
             progress.Reports[^1]);
     }
 
@@ -162,6 +162,6 @@ public sealed class RenamerBatchJobTests
         var progress = new FakeJobProgress();
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
 
-        Assert.Equal((1d, "Rename finished. 0 renamed, 1 skipped."), progress.Reports[^1]);
+        Assert.Equal((1d, "Selected rename finished. No files renamed, 1 skipped."), progress.Reports[^1]);
     }
 }

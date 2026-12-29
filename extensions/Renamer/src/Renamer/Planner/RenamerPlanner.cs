@@ -230,7 +230,8 @@ public sealed class RenamerPlanner
         // A null id means that Cove does not know the folder, so no row can be in the way. A file planned
         // before this one still can be, and FindFreeNameAsync checks for that.
         int? targetFolderId = file.ParentFolderId;
-        if (isMove)
+        // Not for the file's own folder: finding the spelling on disk lists the parent folder, for each file.
+        if (!string.Equals(relTargetFolder, file.ParentFolderPath, StringComparison.Ordinal))
         {
             (relTargetFolder, targetFolderId) = await FindFolderAsync(libraryRoot!, relTargetFolder, ct);
         }

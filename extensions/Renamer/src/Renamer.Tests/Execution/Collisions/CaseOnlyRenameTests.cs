@@ -110,8 +110,11 @@ public sealed class CaseOnlyRenameTests
         Assert.Equal(expectedBasename, basename);
     }
 
-    [Fact]
-    public async Task AFileInItsFolderUnderAnotherCase_StaysThere_AndNoSecondFolderRowIsMade()
+    [Theory]
+    [InlineData("acme")]
+    // Cove's record has a spelling that is neither the one on disk nor the studio's.
+    [InlineData("Acme")]
+    public async Task AFileInItsFolderUnderAnotherCase_StaysThere_AndNoSecondFolderRowIsMade(string recorded)
     {
         Assert.SkipUnless(PathOps.PathsIgnoreCase, "asserts case-insensitive path semantics");
 
@@ -120,7 +123,7 @@ public sealed class CaseOnlyRenameTests
         string root = dir.Root.Replace('\\', '/');
         Directory.CreateDirectory(Path.Combine(dir.Root, "acme"));
         var (_, inPlaceId, inPlaceFile) =
-            await ExecutorTestSeed.SeedVideoAsync(db, root + "/acme", "Film.mkv", "Film");
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/" + recorded, "Film.mkv", "Film");
         File.WriteAllText(Path.Combine(dir.Root, "acme", "Film.mkv"), "bytes");
         await GiveStudioAsync(db, "ACME", inPlaceId);
 
@@ -128,8 +131,9 @@ public sealed class CaseOnlyRenameTests
         await RenameUnderStudioFolderAsync(db, root, "$studio", bus, inPlaceId);
 
         Assert.Empty(bus.Published);
-        Assert.Equal(root + "/acme/Film.mkv", (await ExecutorTestSeed.ReadFileAsync(db, inPlaceFile)).path);
-        Assert.Equal([root + "/acme"], await FolderRowsAsync(db));
+        Assert.Equal(
+            root + "/" + recorded + "/Film.mkv", (await ExecutorTestSeed.ReadFileAsync(db, inPlaceFile)).path);
+        Assert.Equal([root + "/" + recorded], await FolderRowsAsync(db));
     }
 
     [Theory]
@@ -217,6 +221,33 @@ public sealed class CaseOnlyRenameTests
 
         Assert.Empty(again.Published);
         Assert.Equal("second", File.ReadAllText(Path.Combine(dir.Root, "acme", "Film (1).mkv")));
+    }
+
+    [Fact]
+    public async Task ANumberedFileWhosePlainNameIsTakenAfterThePlan_KeepsItsName_AndNoRenameIsReported()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "Film (1).mkv", "Film");
+        File.WriteAllText(Path.Combine(dir.Root, "Film (1).mkv"), "numbered");
+        // The plan below was made while this name was free.
+        File.WriteAllText(Path.Combine(dir.Root, "Film.mkv"), "newcomer");
+        var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
+        [
+            new RenamerPlanItem(fileId, folderPath + "/Film (1).mkv", folderPath + "/Film.mkv",
+                RenamerStatus.Rename, "Film.mkv", folderPath),
+        ]);
+        var bus = new CapturingEventBus();
+
+        var result = await new RenamerExecutor(
+                new CoveRenamerDataPort(db), bus, new CoveRevertJournal(db), "run-test")
+            .ExecuteAsync(plan, new RenamerOptions());
+
+        Assert.Empty(result.Renamed);
+        Assert.Equal(RenamerStatus.NoOp, Assert.Single(result.Skipped).Status);
+        Assert.Empty(bus.Published);
+        Assert.Equal("numbered", File.ReadAllText(Path.Combine(dir.Root, "Film (1).mkv")));
     }
 
     private static async Task GiveStudioAsync(DbContext db, string name, int videoId)
