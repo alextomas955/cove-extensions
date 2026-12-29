@@ -266,6 +266,7 @@ test.each(PAGES)(
 
     await waitFor(() => expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1));
     await answered();
+    expect(drawn()).toBe("colour with bookmark");
 
     answer.resolve(DECLINED);
     await waitFor(() =>
