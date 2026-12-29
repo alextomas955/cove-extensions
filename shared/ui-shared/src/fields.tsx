@@ -158,19 +158,13 @@ export function TextInput({
   );
 }
 
-function numberInputValue(value: number, blankWhenZero?: boolean): number | "" {
-  if (Number.isNaN(value)) return "";
-  if (blankWhenZero === true && value === 0) return "";
-  return value;
-}
-
+/** A cleared field holds zero. It is shown empty, so that the next digit does not stand behind a 0. */
 export function NumberInput({
   value,
   onChange,
   min,
   max,
   placeholder,
-  blankWhenZero,
   id,
   describedBy,
 }: Readonly<{
@@ -179,10 +173,6 @@ export function NumberInput({
   min?: number;
   max?: number;
   placeholder?: string;
-  /**
-   * For a field whose zero means unset: it renders blank, and the placeholder says what that means.
-   */
-  blankWhenZero?: boolean;
   id?: string;
   describedBy?: string;
 }>) {
@@ -191,7 +181,7 @@ export function NumberInput({
       id={id}
       type="number"
       aria-describedby={describedBy}
-      value={numberInputValue(value, blankWhenZero)}
+      value={value || ""}
       placeholder={placeholder}
       min={min}
       max={max}
