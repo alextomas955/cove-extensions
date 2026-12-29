@@ -120,8 +120,8 @@ public sealed class RenamerExecutor
             return;
         }
 
-        var (plannedSidecars, captionRenames, sidecarWarnings) =
-            PlanSidecarMoves(srcFile, item.OldFullPath, targetFolder, candidate, options);
+        var (plannedSidecars, captionRenames, sidecarWarnings) = PlanSidecarMoves(
+            srcFile, await OwnCaptionsAsync(srcFile, ct), item.OldFullPath, targetFolder, candidate, options);
 
         // Disk before database, so that a failed move leaves no row naming a file that is not there.
         bool sameVolume = VolumeClassifier.SameVolume(item.OldFullPath, newFull);
@@ -328,15 +328,40 @@ public sealed class RenamerExecutor
         return postCommitWarnings;
     }
 
+    // Cove lists a caption under every video whose name it starts with, so "Beach" also lists "Beach 2.srt".
+    // It belongs to the video with the longest such name. The rows are read and not the disk, because a video
+    // that another worker renames keeps its old row until its captions have moved too.
+    private async Task<IReadOnlyList<RenamerCaption>> OwnCaptionsAsync(RenamerFile? srcFile, CancellationToken ct)
+    {
+        if (srcFile?.Captions is not { Count: > 0 } captions)
+        {
+            return [];
+        }
+
+        string stem = StemOf(srcFile.Basename);
+        if (captions.All(c => string.Equals(StemOf(c.Filename), stem, StringComparison.OrdinalIgnoreCase)))
+        {
+            return captions;
+        }
+
+        var longerStems = (await _port.OtherVideoNamesAsync(srcFile.ParentFolderId, stem, srcFile.FileId, ct))
+            .Select(StemOf)
+            .Where(other => other.Length > stem.Length)
+            .ToList();
+        return [.. captions.Where(c =>
+            !longerStems.Exists(other => c.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase)))];
+    }
+
     // A file taken by its extension has no database row, so it is only moved and never renamed as a caption.
     private static (List<SidecarMove> plannedSidecars,
         List<(int CaptionId, string NewFilename)> captionRenames,
         List<string> warnings)
-        PlanSidecarMoves(RenamerFile? srcFile, string oldFullPath, string targetFolder, string candidate, RenamerOptions options)
+        PlanSidecarMoves(
+            RenamerFile? srcFile, IReadOnlyList<RenamerCaption> captions, string oldFullPath, string targetFolder,
+            string candidate, RenamerOptions options)
     {
         string oldDir = DirOf(oldFullPath);
         string newStem = StemOf(candidate);
-        var captions = srcFile?.Captions ?? [];
         var plannedSidecars = new List<SidecarMove>(captions.Count);
         var captionRenames = new List<(int CaptionId, string NewFilename)>(captions.Count);
         var warnings = new List<string>();

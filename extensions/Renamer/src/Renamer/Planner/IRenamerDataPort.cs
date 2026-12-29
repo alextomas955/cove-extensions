@@ -117,6 +117,10 @@ public interface IRenamerDataPort
     /// <summary>Whether another file row already has this folder and name, which Cove's unique index forbids.</summary>
     Task<bool> CollisionExistsAsync(int folderId, string basename, int selfFileId, CancellationToken ct = default);
 
+    /// <summary>The other video files of a folder whose name starts with <paramref name="stem"/>, in any case.</summary>
+    Task<IReadOnlyList<string>> OtherVideoNamesAsync(
+        int folderId, string stem, int selfFileId, CancellationToken ct = default);
+
     Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default);
 
     /// <summary>Never creates the folder row, so that a preview writes nothing. <c>null</c> when there is none.</summary>

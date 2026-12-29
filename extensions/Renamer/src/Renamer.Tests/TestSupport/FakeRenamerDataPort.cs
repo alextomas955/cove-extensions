@@ -91,6 +91,10 @@ public sealed class FakeRenamerDataPort : IRenamerDataPort
         return Task.FromResult(taken);
     }
 
+    public Task<IReadOnlyList<string>> OtherVideoNamesAsync(
+        int folderId, string stem, int selfFileId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<string>>([]);
+
     public List<string> CreatedFolderPaths { get; } = [];
 
     public Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default)

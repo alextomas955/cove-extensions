@@ -293,6 +293,23 @@ public class CoveRenamerDataPort : IRenamerDataPort
         => await _db.Set<BaseFileEntity>()
             .AnyAsync(f => f.ParentFolderId == folderId && f.Basename == basename && f.Id != selfFileId, ct);
 
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "ToLower() here is never executed in .NET - it is translated to the provider's " +
+            "own lower() in SQL, and the culture-taking overloads have no translation.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
+    public async Task<IReadOnlyList<string>> OtherVideoNamesAsync(
+        int folderId, string stem, int selfFileId, CancellationToken ct = default)
+    {
+        string wanted = stem.ToLowerInvariant();
+        return await _db.Set<VideoFile>().AsNoTracking()
+            .Where(f => f.ParentFolderId == folderId && f.Id != selfFileId)
+            .Select(f => new { f.Basename, Lowered = f.Basename.ToLower() })
+            .Where(f => f.Lowered.StartsWith(wanted))
+            .Select(f => f.Basename)
+            .ToListAsync(ct);
+    }
+
     public async Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default)
         => (await GetOrCreateFolderAsync(folderPath, ct)).Id;
 
