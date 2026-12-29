@@ -139,8 +139,7 @@ The text action names both `text` and `texts`, because Cove sends the plural fro
 
 ## UI
 
-Paths are under `src/Renamer.Ui/src/`. A `*Logic.ts` file has pure logic, with no React and no
-requests.
+Paths are under `src/Renamer.Ui/src/`.
 
 - `index.ts` registers the settings page and the **Rename selected** handler with Cove. Both names must
   match the C# manifest.

@@ -187,40 +187,6 @@ export default defineConfig(
     },
   },
 
-  // A `*Logic.ts` module may import only relative paths, so its own code cannot use React, a
-  // package or a `node:` builtin. A module that it imports still can, so this does not prove that a
-  // test needs no environment.
-  //
-  // The barrel group is repeated, because this entry replaces the earlier `no-restricted-imports`
-  // entry for these files.
-  {
-    files: [
-      "extensions/*/src/**/*Logic.ts",
-      "shared/ui-shared/**/*Logic.ts",
-      // Under the same rule, with other names.
-      "extensions/*/src/**/options.ts",
-      "shared/ui-shared/**/actions.ts",
-    ],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["**/index", "**/index.js", "**/index.ts", "**/index.mjs"],
-              message: "No internal barrels: import the concrete module, not an index re-export.",
-            },
-            {
-              regex: "^[^.]",
-              message:
-                "A pure-logic module stays pure (L0): relative imports only - no react, no SDK, no shared barrel, no node: builtin. Move the I/O to an INFRA module and pass its result in.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-
   // A feature folder may import `common/`, the shared package and the generated wire code, but no
   // other feature folder. A UI's own `src/index.ts` is not an element here, so it may import all of
   // them. The TypeScript resolver follows `@cove-extensions/ui-shared` to its source, so that
