@@ -45,9 +45,12 @@ Each file under `lib/` says what it does. This file has the facts that span more
 ## Networks
 
 [`lib/global-setup.mjs`](lib/global-setup.mjs) creates one Docker network per worker slot, named
-`cove-e2e-<checkout hash>-<slot>`, before any browser starts. Every stack of that worker joins it. The
-networks stay after the run, and the next run from the same checkout uses them again.
+`cove-e2e-<checkout hash>-<slot>`, before any browser starts. Every stack of that worker joins it.
 `COVE_E2E_NETWORK` overrides the name before the slot.
+
+Docker has room for about thirty networks. Testcontainers' reaper removes those of a run some seconds after
+the run ends, also when it was killed. Runs at the same time share one reaper, so it removes them after the
+last run.
 
 Two stacks can share a network, so each has its own names there: `db-<stack token>` and
 `cove-<stack token>`.
