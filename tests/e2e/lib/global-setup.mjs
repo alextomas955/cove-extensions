@@ -42,6 +42,9 @@ export default async function globalSetup(config) {
 
   for (let slot = 0; slot < slots; slot++) {
     const network = networkForSlot(String(slot));
+    // A network whose reaper was lost would stay forever, so it is made again. Docker refuses to
+    // remove one that another run is using.
+    await run("docker", ["network", "rm", network]).catch(() => {});
     try {
       await run("docker", [
         "network",

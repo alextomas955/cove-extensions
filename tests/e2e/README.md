@@ -99,9 +99,11 @@ stop any other run on the same Docker:
 ```sh
 docker ps -a --filter "label=org.testcontainers=true" -q | xargs -r docker rm -f
 docker ps -a --filter "name=testcontainers" -q | xargs -r docker rm -f
+docker network ls --filter "label=com.cove-extensions.e2e" -q | xargs -r docker network rm
 ```
 
-The first removes the Whisparr, stub and download client containers. The second removes the Cove stacks.
+The first removes the Whisparr, stub and download client containers, and the reaper. The second removes the
+Cove stacks. The third removes the networks, also those of a deleted worktree.
 
 ## Limits
 

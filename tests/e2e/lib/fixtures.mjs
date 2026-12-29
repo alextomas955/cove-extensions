@@ -86,8 +86,8 @@ export const test = base.extend({
         await harness.stop();
       }
     },
-    // Each step of the start has the startup timeout as its own limit. A step must reach that first,
-    // because only its error has the end of Cove's log.
+    // Long enough for a slow start and a bootstrapOwner() that reaches its own limit, because its error
+    // has the end of Cove's log.
     { scope: "worker", timeout: 2 * STARTUP_TIMEOUT_MS + 60_000 },
   ],
 
