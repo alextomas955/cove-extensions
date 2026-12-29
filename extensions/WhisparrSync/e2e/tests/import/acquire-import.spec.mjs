@@ -34,6 +34,9 @@ const asCoveReachesIt = (path) => path.replace(WHISPARR_DATA_MOUNT, COVE_SHARED)
 // Cove finds the library in this Whisparr only with the path that the test enters.
 test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false, stashdbStub: true });
 
+/** When Whisparr's own report last led to an import, or null. A scan of Cove's does not move it. */
+const lastImport = async (api) => (await api.get(CALLBACK_STATUS_ROUTE)).json?.lastImportAtUtc;
+
 /**
  * One timeout here can stand for an indexer that serves nothing, a release or a download Whisparr
  * dropped, a report that never left it, and a file Cove refused.
@@ -55,10 +58,10 @@ async function printWhereItStopped({ api, cove, indexer, instance, target, whisp
     "entry in Whisparr": async () => await entryPath(instance, target.id),
     "Whisparr's files, with owner and file number": () =>
       inWhisparr(`id; find ${WHISPARR_DATA_MOUNT} -exec stat -c '%U %a %i %n' {} +`),
-    // The status carries the callback secret, so only its two readings are printed.
+    // The status carries the callback secret, so only these readings are printed.
     callback: async () => {
       const { status, lastEventSecretPosition } = (await api.get(CALLBACK_STATUS_ROUTE)).json;
-      return JSON.stringify({ status, lastEventSecretPosition });
+      return JSON.stringify({ status, lastEventSecretPosition, lastImport: await lastImport(api) });
     },
     banner: async () => (await api.get(IMPORT_BANNER_ROUTE)).text,
     videos: async () => (await api.get("/api/videos?perPage=100")).text,
@@ -120,6 +123,7 @@ test("a real download reaches Cove from a root folder inside the library, and fr
   });
   expect(entered.json?.outcome, entered.text).toBe("stored");
   await registerWebhook(api, isolatedCove);
+  expect(await lastImport(api)).toBeNull();
 
   // Cove's scan does not see the folder for links, so the extension gives a file there a second
   // name at the top of the library path and registers that one.
@@ -151,6 +155,7 @@ test("a real download reaches Cove from a root folder inside the library, and fr
     await sharedBetweenBothProducts(cove, COVE_SHARED);
 
     const heldBefore = await videoPathsIn(api);
+    const importedBefore = await lastImport(api);
     try {
       const imported = await download(instance, target.id);
       expect(imported.path, `Whisparr put the file outside ${where}`).toContain(folder);
@@ -171,6 +176,11 @@ test("a real download reaches Cove from a root folder inside the library, and fr
         },
       );
       expect(added).toEqual([inCove(imported.path)]);
+      await expect
+        .poll(() => lastImport(api), {
+          message: "Whisparr reported no import, so something else registered the file",
+        })
+        .not.toBe(importedBefore);
 
       // Whisparr goes on recording its own path, so that name has to stay.
       const arrival = await identityOf(cove, asCoveReachesIt(imported.path));
@@ -185,12 +195,4 @@ test("a real download reaches Cove from a root folder inside the library, and fr
       throw error_;
     }
   }
-
-  // Cove's own scan could also have found the files, so the recorded delivery is what shows that
-  // Whisparr reported them.
-  const delivered = await api.get(CALLBACK_STATUS_ROUTE);
-  expect(
-    delivered.json?.lastEventSecretPosition ?? null,
-    "no delivery ever reached the extension, so the files were registered by something else",
-  ).toBe("outOfBand");
 });
