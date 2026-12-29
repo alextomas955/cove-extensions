@@ -33,10 +33,11 @@ test("a request reaches the host as a path with its query, with no origin and no
   expect(init.body).toBeUndefined();
 });
 
-test("a body survives being taken off the Request", async () => {
+test("a body and its headers survive being taken off the Request", async () => {
   await fetchThroughHost(
     new Request("https://cove.example/api/extensions/sample/options", {
       method: "PUT",
+      headers: { "Content-Type": "application/json" },
       body: '{"template":"$title"}',
     }),
   );
@@ -44,6 +45,7 @@ test("a body survives being taken off the Request", async () => {
   const [, init] = extensionFetch.mock.calls[0];
   expect(init.method).toBe("PUT");
   expect(init.body).toBe('{"template":"$title"}');
+  expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
 });
 
 test.each([

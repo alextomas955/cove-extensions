@@ -1,4 +1,3 @@
-/** Cove does not export its `CollapsibleSection` to extensions, so this copies its classes. */
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -80,6 +79,7 @@ export function ToggleHeaderCard({
   );
 }
 
+/** Cove does not export its `CollapsibleSection` to extensions, so this copies its classes. */
 export function CollapsibleSection({
   title,
   summary,

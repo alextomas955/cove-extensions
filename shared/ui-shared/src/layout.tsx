@@ -1,4 +1,3 @@
-/** Cove does not export its `SettingsSection` to extensions, so these copy its classes. */
 import type { ReactNode } from "react";
 import { useId } from "react";
 
@@ -30,6 +29,7 @@ export function CardSection({
   );
 }
 
+/** Cove does not export its `SettingsSection` to extensions, so this copies its classes. */
 export function SectionCard({
   title,
   description,
