@@ -94,6 +94,10 @@ public sealed class SyncLibraryLogTests
     [InlineData("constraint failed\r\n\tUNIQUE\u2028\u001b[31m", "constraint failed UNIQUE (left out)")]
     [InlineData("Path 'D:\\It's here\\a b' is already configured", "Path (left out) is already configured")]
     [InlineData("Root folder '/data/media' does not exist", "Root folder (left out) does not exist")]
+    [InlineData(
+        "Folder '/data/it's here' is not writable by user 'abc'",
+        "Folder (left out) is not writable by user 'abc'")]
+    [InlineData("Invalid Path: '/data/it's here'", "Invalid Path: (left out)")]
     [InlineData("Could not open \\\\nas\\media\\a b.mp4", "Could not open (left out)")]
     [InlineData("Failed at https://example.org/?key=1 now", "Failed at (left out)")]
     [InlineData(

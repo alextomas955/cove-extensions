@@ -377,7 +377,8 @@ For _refused by Whisparr_ and _not confirmed by Whisparr_, open **Settings → S
 Cove. Each line has the ID of the scene in the metadata source, the number in the address of its video
 page in Cove, and what Whisparr answered. Cove leaves folders and names out of that answer. To see it in
 full, look in Whisparr under **System → Log Files**. After a sync with very many such scenes, the log
-names only the first ones.
+names only the first ones. That page shows only the newest lines of the log. The older ones are in the
+`logs` folder of Cove's data folder.
 
 For _not added to Whisparr_, the result names the library path. Add a root folder for it in Whisparr,
 then run the sync again. To keep those scenes out of Whisparr, do nothing.

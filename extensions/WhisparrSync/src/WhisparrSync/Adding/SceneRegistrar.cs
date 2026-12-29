@@ -65,11 +65,13 @@ internal sealed class SceneRegistrar(WhisparrTarget target)
 
     // An answer here does not end a row of unanswered requests: the add or the write after it takes
     // longer, so a Whisparr too busy for that can still answer this, and the run would never stop.
+    // A list that Whisparr refused, or that cannot be read, counts as unanswered: no scene can be
+    // decided without it, so each further one would fail the same way.
     internal async Task<WhisparrAnswer<SceneExclusionLookup>> ReadExclusionBeforeActingAsync(
         string foreignId, CancellationToken ct)
     {
         var listed = await target.Instance.FindSceneExclusionAsync(foreignId, ct).ConfigureAwait(false);
-        if (listed.Outcome is WhisparrOutcome.NoAnswer)
+        if (listed.Value is null)
         {
             target.Unanswered.NotAnswered();
         }

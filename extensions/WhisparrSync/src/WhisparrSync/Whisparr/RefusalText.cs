@@ -35,8 +35,9 @@ internal static partial class RefusalText
     private static partial Regex Breaks();
 
     // Whisparr writes a name between square brackets, and a path between quotes or at the end. A path can
-    // hold a quote, and the text can be cut inside one, so each reaches to the last mark or to the end.
-    [GeneratedRegex(@"\[(.*\]|.*)|'(?=[a-z]:[\\/]|[\\/])(.*'|.*)|(?<!\w)(\w+://|[a-z]:[\\/]|\\\\|/(?=\S)).*",
+    // hold a quote, so it ends at the first quote that Whisparr's own words follow. The text can be cut
+    // inside a name or a path, which then reaches to the last mark or to the end.
+    [GeneratedRegex(@"\[(.*\]|.*)|'(?=[a-z]:[\\/]|[\\/])(.*?'(?= (is|does|cannot) )|.*'|.*)|(?<!\w)(\w+://|[a-z]:[\\/]|\\\\|/(?=\S)).*",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex NameOrPath();
 }
