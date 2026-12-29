@@ -36,7 +36,7 @@ Run from the repo root unless stated. The same script name means different thing
 Toolchain: .NET 10 SDK, Node at the Volta pin in `package.json`, npm only. No yarn, no pnpm.
 
 ```sh
-dotnet build CoveExtensions.slnx                   # every project; warnings are errors
+dotnet build CoveExtensions.slnx                   # every project; warnings are errors, except NU1901-NU1904
 npm ci && npm run generate:wire                    # before any UI typecheck, UI test or root lint
 npm run format:cs                                  # not raw `dotnet format`, which also formats ../cove
 npm run lint && npm run knip && npm run jscpd && npm run syncpack && npm run format:check

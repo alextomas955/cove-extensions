@@ -72,6 +72,9 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NuGet's security notices. They stay warnings, because a new advisory in a package would fail every open
+         pull request, also one that changes no package. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
 
     <!-- Without this file IDE0005, an unused using, is not reported. CS1591 and CS1573 are off, because docs
          are optional here. -->

@@ -24,7 +24,8 @@ Or build one extension:
 dotnet build extensions/Renamer/src/Renamer/Renamer.csproj
 ```
 
-Warnings are errors, so an analyzer finding or an unused private member fails the build.
+Warnings are errors, so an analyzer finding or an unused private member fails the build. A NuGet security
+notice does not. See [Compiler and analyzer settings](./configuration#compiler-and-analyzer-settings).
 
 Read the `Cove:` line in the output to see which Cove the build used. `dotnet test` does not print it.
 See [Check which source was selected](./configuration#check-which-source-was-selected).

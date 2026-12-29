@@ -85,11 +85,21 @@ These are in `Directory.Build.props` and apply to every project.
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `TargetFramework`           | The one target framework.                                                                              |
 | `TreatWarningsAsErrors`     | Any compiler or analyzer warning fails the build.                                                      |
+| `WarningsNotAsErrors`       | Keeps NuGet's security notices, `NU1901` to `NU1904`, as warnings.                                     |
 | `AnalysisLevel`             | The .NET analyzer rule set. The analyzers are part of the SDK, so do not add the NetAnalyzers package. |
 | `EnforceCodeStyleInBuild`   | Runs the `IDE` style rules in a command-line build.                                                    |
 | `GenerateDocumentationFile` | On, so that `IDE0005` reports an unused `using`.                                                       |
 | `NoWarn`                    | Turns off `CS1591` and `CS1573`, which ask for a doc comment on every public member and parameter.     |
 | `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
+
+A new advisory in a package does not fail the build, also when the package is an indirect one. Only the
+build output reports it. Dependabot raises no alert for a NuGet package here, because GitHub's dependency
+graph reads neither the versions in `Directory.Packages.props` nor the indirect packages. To list the
+affected packages, run this from the repo root:
+
+```sh
+dotnet list CoveExtensions.slnx package --vulnerable --include-transitive
+```
 
 The same file has the settings and packages of every test project. It applies them to a project whose
 name ends in `.Tests`, so a new one needs only its project references.
