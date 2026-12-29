@@ -69,6 +69,22 @@ public sealed class JobStatusRouteTests
         Assert.Equal(BulkJobState.Pending, status.Status);
     }
 
+    // The page shows the progress of one count, so a press while one runs is answered with that count.
+    [Fact]
+    public async Task ACountSomebodyElseStartedIsJoinedAndCanBeFollowed()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var first = await host.PostAsync<SyncEnqueued>("sync/preview");
+        host.Caller = SomebodyElse;
+        var second = await host.PostAsync<SyncEnqueued>("sync/preview");
+
+        var status = await host.GetAsync<BulkJobStatus>("job-status/" + second.JobId);
+
+        Assert.Equal((first.JobId, SyncRefusalKind.None), (second.JobId, second.Refusal));
+        Assert.Equal(BulkJobState.Pending, status.Status);
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
     // With authentication off, Cove gives every request one principal and names no owner for it.
     [Fact]
     public async Task WhereCoveNamesNoOwnerAJobIsStillReported()

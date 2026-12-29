@@ -9,7 +9,6 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.LinkTree;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
-using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Syncing;
 
@@ -48,15 +47,6 @@ internal sealed class SyncLibraryWalk(
         }
 
         var run = walked.Ended(ending);
-        if (run.LeftWorkUndone)
-        {
-            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-        }
-        else if (ending is RunEnding.Reached && !run.NothingToRegister)
-        {
-            RunReport.ReportLinking(progress, JobUnitOutcome.Succeeded);
-        }
-
         progress.SetSummary(run.Summary);
         return run;
     }
@@ -77,7 +67,7 @@ internal sealed class SyncLibraryWalk(
             return;
         }
 
-        // The linking has the last unit.
+        // The linking has the last unit, which the job reports.
         progress.DeclareUnitCount(total + 1);
 
         try

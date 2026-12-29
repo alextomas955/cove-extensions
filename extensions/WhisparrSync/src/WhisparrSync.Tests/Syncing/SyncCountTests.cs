@@ -93,6 +93,48 @@ public sealed class SyncCountTests
             host.Whisparr.Requests.Where(IsPart).Select(sent => sent.Json!.AsArray().Count));
     }
 
+    [Fact]
+    public async Task TheJobSaysHowFarTheCountIsAfterEachPart()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 1000);
+        await host.Library.SceneAsync(Id(1), endpoint: IdentityEndpoint.ThePornDb);
+
+        Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/preview")).JobId);
+        var ran = await host.RunJobsAsync();
+
+        Assert.Equal([(0.5, "Scene 1,000 of 2,000"), (1, "Scene 2,000 of 2,000")], ran.Reports);
+    }
+
+    [Fact]
+    public async Task ThePageCanReadHowFarARunningCountIsAndNothingOnceItEnds()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
+        var read = new List<SyncProgress?>();
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (IsPart(sent))
+            {
+                var during = await ReadAsync(host);
+                Assert.True(during.CountRunning);
+                read.Add(during.Progress);
+            }
+        };
+
+        await CountAsync(host);
+
+        const int total = SyncCount.ScenesInOneQuestion + 3;
+        Assert.Equal(
+            [
+                new SyncProgress(0, total, 0, SyncCount.ScenesInOneQuestion, null),
+                new SyncProgress(SyncCount.ScenesInOneQuestion, total, 0, SyncCount.ScenesInOneQuestion, null),
+            ],
+            read);
+        var ended = await ReadAsync(host);
+        Assert.Equal((false, null), (ended.CountRunning, ended.Progress));
+    }
+
     // The first part is counted by then. A user would take the count of one part for the whole.
     [Theory]
     [InlineData("cut short", "Cove could not reach Whisparr. Check that Whisparr is running.")]
@@ -119,6 +161,26 @@ public sealed class SyncCountTests
         Assert.Null((await ReadAsync(host)).View);
     }
 
+    // A page that did not start the count has nothing else to read the failure from.
+    [Fact]
+    public async Task ACountThatFailsLeavesTheCountsBeforeItUntilTheNextOne()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+        var first = await ReadAsync(host);
+        Assert.False(first.CountFailed);
+
+        host.Whisparr.Answering = _ => WhisparrDouble.CutShort();
+        await CountAsync(host);
+        var failed = await ReadAsync(host);
+        Assert.Equal((first.View, true, false), (failed.View, failed.CountFailed, failed.RecountFailed));
+
+        host.Whisparr.Answering = null;
+        await CountAsync(host);
+        Assert.False((await ReadAsync(host)).CountFailed);
+    }
+
     [Fact]
     public async Task ACountThatIsStoppedIsNotAFailedOneAndNoCountIsShown()
     {
@@ -130,7 +192,8 @@ public sealed class SyncCountTests
         await CountAsync(host, stopping);
 
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
-        Assert.Null((await ReadAsync(host)).View);
+        var read = await ReadAsync(host);
+        Assert.Equal((null, false), (read.View, read.CountFailed));
     }
 
     [Fact]
@@ -156,6 +219,29 @@ public sealed class SyncCountTests
         Assert.Null((await ReadAsync(host)).View);
     }
 
+    // Held for the address it began with, the count would leave the page empty and give no reason.
+    [Fact]
+    public async Task ACountWhoseWhisparrWasChangedWhileItRanFailsSayingSo()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (IsPart(sent))
+            {
+                await using var db = host.NewContext();
+                await db.Set<WhisparrCredentialEntity>().ExecuteUpdateAsync(
+                    row => row.SetProperty(one => one.Address, "http://whisparr-second:6969"), Ct);
+            }
+        };
+
+        await CountAsync(host);
+
+        host.AssertFailed(SyncCount.ConnectionChanged);
+        var read = await ReadAsync(host);
+        Assert.Equal((null, false, null, true), (read.View, read.CountRunning, read.Progress, read.CountFailed));
+    }
+
     // The page shows the age of a count, and a count of a day ago says little about the library now.
     [Fact]
     public async Task ACountCarriesTheTimeItWasTakenAndIsShownForOneDay()
@@ -171,6 +257,24 @@ public sealed class SyncCountTests
 
         clock.Advance(TimeSpan.FromSeconds(1));
         Assert.Null((await ReadAsync(host)).View);
+    }
+
+    [Fact]
+    public async Task ACountThatFailsDoesNotKeepTheCountsBeforeItForLonger()
+    {
+        var clock = new MovableClock(new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
+        await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+        clock.Advance(TimeSpan.FromHours(23));
+        host.Whisparr.Answering = _ => WhisparrDouble.CutShort();
+        await CountAsync(host);
+        Assert.NotNull((await ReadAsync(host)).View);
+
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var read = await ReadAsync(host);
+        Assert.Equal((null, true), (read.View, read.CountFailed));
     }
 
     [Fact]

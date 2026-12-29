@@ -50,6 +50,9 @@ internal sealed class RecordingJobService : IJobService
         return job;
     }
 
+    // Cove keeps the units of a running job on the job itself.
+    public void Holds(JobInfo job) => _jobs[job.Id] = job;
+
     // In the order Cove would start them, down to the jobs those jobs queue. A job that throws is a
     // failed job, or a cancelled one where its own token was cancelled, as in Cove. It does not stop
     // the ones behind it.

@@ -52,13 +52,15 @@ internal static class SyncLibraryEndpoints
             return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.NoInstanceConnected));
         }
 
-        var started = jobs.Enqueue<CountWhatWouldSyncJob>(
+        // A press while a count runs follows that one, because the page shows the progress of one count.
+        var (jobId, _) = jobs.EnqueueUnless<CountWhatWouldSyncJob>(
+            InFlight,
             CountWhatWouldSyncJob.JobId,
             "Count what would sync",
             (job, progress, runCt) => job.RunAsync(progress, runCt),
             exclusive: false);
 
-        return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
+        return TypedResults.Ok(new SyncEnqueued(jobId, SyncRefusalKind.None));
     }
 
     // Read off Cove's own job list and not a stored flag, so it answers false the moment the run
@@ -68,15 +70,19 @@ internal static class SyncLibraryEndpoints
         SyncPreviewCache counts,
         OptionsStore options,
         CredentialPort credentials,
+        TimeProvider clock,
         CancellationToken ct)
     {
-        var running = SyncRunInFlight(jobs) is not null;
+        var sync = SyncRunInFlight(jobs);
+        var running = sync is not null;
+        var counting = jobs.Find(CountWhatWouldSyncJob.JobId, InFlight) is not null;
+        var progress = sync is null ? counts.Counting : SyncProgress.OfSync(sync, clock.GetUtcNow());
         if (await credentials.BindingAsync(ct).ConfigureAwait(false)
             is not { } binding)
         {
             return TypedResults.Ok(
                 new SyncPreviewRead(
-                    null, SyncRefusalKind.NoInstanceConnected, running, null, false, false));
+                    null, SyncRefusalKind.NoInstanceConnected, running, counting, null, false, false, false, progress));
         }
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
@@ -85,9 +91,12 @@ internal static class SyncLibraryEndpoints
                 counts.Held(binding.Instance),
                 SyncRefusalKind.None,
                 running,
+                counting,
                 stored.Connection?.LastLibrarySyncAtUtc,
                 !running && stored.Connection is { LibrarySyncIsUnfinished: true },
-                counts.RecountFailed(binding.Instance)));
+                counts.RecountFailed(binding.Instance),
+                counts.CountFailed(binding.Instance),
+                progress));
     }
 
     // Not exclusive: a run lasts as long as the library is large, and would hold the user's own
