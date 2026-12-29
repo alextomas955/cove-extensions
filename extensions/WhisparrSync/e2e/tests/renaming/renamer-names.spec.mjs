@@ -9,8 +9,9 @@ import { ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
-import { libraryMediaUnder, openOtherDrive } from "../../lib/tree-steps.mjs";
+import { libraryMediaUnder, openOtherDrive, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import {
+  entryPath,
   historyRows,
   instanceState,
   ownedEntryHoldsFile,
@@ -129,6 +130,7 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
     identity: { endpoint: STASHDB_ENDPOINT, remoteId },
   });
   await linkMyFiles(api, studio, "the linking run");
+  expect(await entryPath(instance, scene.id)).toBe(`${WHISPARR_ROOT}/${TREE_FOLDER}/${remoteId}`);
   // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
   await renameAutomatically(api, OTHER_DRIVE);
   await download(instance, scene.id);

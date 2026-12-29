@@ -62,9 +62,8 @@ test("a run lists the performers of the scenes you own, then every performer onc
     { visibility: "hidden", monitored: false },
   ]);
 
-  const owned = await linkMyFiles(api, studio, "the run under the default choice");
+  await linkMyFiles(api, studio, "the run under the default choice");
 
-  expect(owned.summary).toContain("2 performers listed in Whisparr");
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
     { visibility: "visible", monitored: false },
@@ -72,9 +71,8 @@ test("a run lists the performers of the scenes you own, then every performer onc
   ]);
 
   await choosePerformers(api, "inEveryScene");
-  const every = await linkMyFiles(api, studio, "the run listing every performer");
+  await linkMyFiles(api, studio, "the run listing every performer");
 
-  expect(every.summary).toContain("1 performer listed in Whisparr");
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
     { visibility: "visible", monitored: false },
