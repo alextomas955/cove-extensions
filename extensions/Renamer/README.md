@@ -6,6 +6,7 @@ holds, and can sort them into folders.
 ![The Renamer settings page, with the filename template and a live preview of the new names.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/Renamer/docs/img/settings-overview.jpg)
 
 - **You see every change first.** A dry run lists each old name, new name and destination.
+- **It can work by itself.** With auto-rename on, a video or image gets its new name when you save a change to it.
 - **Cove knows the new names.** The file and its record in Cove change together.
 - **You can undo a rename for 7 days.** Undo puts back the most recent rename first.
 - **It covers more than videos.** It also renames images, audio and text documents.

@@ -1,0 +1,114 @@
+---
+id: index
+title: Research After Scan
+slug: /
+sidebar_position: 1
+hide_title: true
+hide_table_of_contents: true
+image: ./img/social.jpg
+description: Runs Cove's Research by itself after each scan, for the videos that have no match yet, so that you do not have to select and start them.
+---
+
+import { Feature, Hero } from "@site/src/components/FeaturePage";
+
+<Hero id="research-after-scan">
+
+# Run Cove's Research after every scan, automatically
+
+Cove has a feature named **Research**. It looks a video up on your metadata servers, such as StashDB or
+ThePornDB, and fills in the details. Normally you select the videos and start it yourself. Research After Scan
+does that for you each time a scan ends.
+
+- **It picks the videos** that have no match yet, older ones too.
+- **It prepares them.** Research needs a fingerprint of each video to recognize the picture. The extension has
+  Cove make the missing ones first.
+- **It tries again** at the next scan when a metadata server did not answer.
+
+![The Videos page before and after the job. First, the cards show only file names. Then they have covers, titles, dates, studios and performers.](./img/feature-library-filled.webp)
+
+</Hero>
+
+<Feature>
+
+## It starts by itself
+
+Scan as you always do. When the scan ends, the job **Research unmatched videos** starts, and you can close the
+browser. When the job ends, an open **Videos** page shows the new details.
+
+Make a backup before the first scan, because Cove has no undo for Research.
+
+[Run your first scan](./research-after-scan/quick-start#4-run-a-scan)
+
+![In the list of jobs, Scanning library ends and Research unmatched videos starts. It ends with 22 matched, and the cards get covers and titles.](./img/feature-starts-by-itself.webp)
+
+</Feature>
+
+<Feature>
+
+## It takes only the videos that need it
+
+A video that already has a match, or that Research could not match before, is not sent again.
+
+To keep your own recordings out, mark them as **Organized**. You can mark many videos at once.
+
+[See which videos it takes](./research-after-scan/what-it-changes#which-videos-it-takes)
+
+![Three videos are marked Organized in the Edit Videos dialog. After the scan, they keep their file names, and the others have details.](./img/feature-leave-out.webp)
+
+</Feature>
+
+<Feature>
+
+## What you filled in stays
+
+Research can also replace details, if you choose that in Cove. Research After Scan never does. A title, a date,
+a studio or a cover that you chose yourself stays, and only the empty fields are filled.
+
+In the picture, your own values have an outline. "Evening at the port" keeps its title and its cover, and gets a
+studio, a date and performers.
+
+[See what it changes](./research-after-scan/what-it-changes#what-it-changes)
+
+![Six videos in a list. Four have a title, date, studio or cover of their own, with an outline. The empty fields fill up, and the outlined ones stay.](./img/feature-own-details.webp)
+
+</Feature>
+
+<Feature>
+
+## What Cove's Research does for a video
+
+This part is Cove's own work, the same as when you start Research yourself.
+
+Cove compares the fingerprint first, so it can find the scene for a file called `0009.mp4`. It adds the title,
+date, studio, description, tags, performers, cover and a link to the scene.
+
+When Cove is less than 95 % sure, it changes nothing, and [you choose the
+scene](./research-after-scan/quick-start#choose-a-scene). You can change that number in Cove.
+
+![The page of a video shows only the name 0009.mp4. It then gets the title The Harbour at Dusk, a date, a studio, tags, two performers and a link.](./img/feature-one-video.webp)
+
+</Feature>
+
+## Also included
+
+- **Nothing new to set up.** It uses the metadata servers and the Research Defaults that you already have in
+  Cove. It adds no page and no settings.
+- **Tidy files too.** With [Renamer](/extensions/renamer) and its **Auto-rename on update**, a file can get a
+  new name after its details change.
+
+## What you need
+
+- Cove 1.9.0 or later.
+- At least one metadata server in Cove, such as StashDB or ThePornDB. This is a website with a catalog of scenes
+  that Cove can ask. A new Cove has none, and without one the extension does nothing.
+  [Add a metadata server](./research-after-scan/quick-start#2-check-your-metadata-servers)
+- A [backup from before the first scan](./research-after-scan/quick-start#1-make-a-backup). It is the only way to
+  take back the changes to many videos at once.
+- Time for the first scan. It also takes your older videos without a match, not only the new ones. On a large
+  library, [that can take days](./research-after-scan/troubleshooting#it-takes-very-long).
+
+## Get it
+
+Research After Scan is not released yet, so Cove's **Discover** page does not list it. After the release, you
+install it there. The [Quick start](./research-after-scan/quick-start) goes from the backup to the first
+results.

@@ -50,9 +50,10 @@ commands.
 6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).
 7. `extensions/<Name>/`: write `docs/`, `README.md`, `CHANGELOG.md` and `CLAUDE.md`.
-8. `website/src/pages/index.tsx`: add a card. Put the card's logo in `website/static/img/`, and add a
-   row to the table in the root `README.md`. The site builds the docs section, the menu, the footer
-   and the search from the catalog entry.
+8. `website/src/pages/index.tsx`: add a card. Put the logo in `website/static/img/<id>.svg`, where
+   `<id>` is the last part of the page's address, and add a row to the table in the root
+   `README.md`. The site builds the docs section, the menu, the footer and the search from the
+   catalog entry.
 9. Run `npm install` at the repo root, which adds the new npm workspaces to the lockfile. Then run
    `node scripts/validate-extension-repo.mjs`.
 
