@@ -408,6 +408,23 @@ public sealed class SceneBatchJobTests
         Assert.Equal(3, ran.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
     }
 
+    [Theory]
+    [InlineData("POST", "movie/list")]
+    [InlineData("GET", "exclusions")]
+    public async Task AnExcludeStopsWhereOneOfItsReadsIsLost(string method, string path)
+    {
+        await using var host = await StartAsync(held: true);
+        var scenes = await FiveScenesAsync(host);
+        host.Whisparr.LosesTheConnectionOn(new HttpMethod(method), path);
+
+        var ran = await RunAsync(host, "exclude", scenes);
+
+        Assert.Equal(
+            "0 scenes excluded, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that "
+                + "Whisparr is running.",
+            Assert.Single(ran.Summaries));
+    }
+
     [Fact]
     public async Task AJobStopsAskingAWhisparrThatStoppedAnsweringAndSaysSo()
     {

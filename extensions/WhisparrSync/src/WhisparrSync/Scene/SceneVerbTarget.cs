@@ -95,8 +95,12 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
     // so it is turned into the user's own.
     internal async Task<Refusal> ExcludeAsync(string? title, CancellationToken ct)
     {
-        if ((await FindExclusionAsync(ct).ConfigureAwait(false)).Value is not { } listed)
+        // An answer here does not start the count of lost requests again. A run whose scene reads are lost
+        // would then never stop.
+        if ((await Target.Instance.FindSceneExclusionAsync(RemoteId, ct).ConfigureAwait(false)).Value
+            is not { } listed)
         {
+            Target.Unanswered.NotAnswered();
             return RefusalKind.DidNotReachWhisparr;
         }
 

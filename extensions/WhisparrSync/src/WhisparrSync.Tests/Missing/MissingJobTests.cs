@@ -494,6 +494,25 @@ public sealed class MissingJobTests
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 
+    [Theory]
+    [InlineData("POST", "movie/list")]
+    [InlineData("GET", "exclusions")]
+    public async Task AnExcludeStopsWhereOneOfItsReadsIsLost(string method, string path)
+    {
+        await using var host = await MissingJobs.StartAsync("a", "b", "c", "d", "e");
+        host.Whisparr.LosesTheConnectionOn(new HttpMethod(method), path);
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "exclude", "a", "b", "c", "d", "e");
+
+        Assert.Empty(host.Whisparr.Writes);
+        AssertEnded(
+            host,
+            progress,
+            JobStatus.Failed,
+            "0 scenes excluded, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+    }
+
     // One command names every scene, by the number each has in Whisparr. It takes a number it does not
     // know, and then searches for nothing.
     [Theory]
