@@ -4,13 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import {
-  checkManifest,
-  checkRegistry,
-  checkSolution,
-  checkUnique,
-  validate,
-} from "./validate-extension-repo.mjs";
+import { checkManifest, checkSolution, checkUnique, validate } from "./validate-extension-repo.mjs";
 
 const entry = {
   name: "Foo",
@@ -19,7 +13,6 @@ const entry = {
   tagPrefix: "foo/",
   projectPath: "extensions/Foo/src/Foo/Foo.csproj",
   testProjectPath: "extensions/Foo/src/Foo.Tests/Foo.Tests.csproj",
-  registryManifestPath: "extensions/Foo/registry/com.example.foo.json",
 };
 const manifest = {
   id: "com.example.foo",
@@ -75,18 +68,6 @@ test("a tag prefix without its slash is refused, and so is a repo with no minimu
   assert.match(checkManifest(entry, manifest, undefined)[0], /CoveMinVersion must be a semantic/);
 });
 
-test("only the registry row for the current version is compared with the manifest's floor", () => {
-  const current = { version: "0.3.0", minCoveVersion: "1.1.0" };
-  const older = { version: "0.2.0", minCoveVersion: "1.0.0" };
-  assert.deepEqual(checkRegistry(entry, manifest, { versions: [] }), []);
-  assert.deepEqual(checkRegistry(entry, manifest, { versions: [current, older] }), []);
-
-  const stale = { versions: [{ ...current, minCoveVersion: "1.0.0" }, older] };
-  const errors = checkRegistry(entry, manifest, stale);
-  assert.equal(errors.length, 1);
-  assert.match(errors[0], /row 0\.3\.0 declares minCoveVersion 1\.0\.0, but .* declares 1\.1\.0/);
-});
-
 test("a project missing from the solution is refused, whichever separator the solution uses", () => {
   assert.deepEqual(checkSolution([entry], SOLUTION), []);
   assert.deepEqual(checkSolution([entry], SOLUTION.replace("Foo.Tests.csproj", "Bar.csproj")), [
@@ -116,19 +97,14 @@ test("a whole repo passes, and fails once a project, the UI or the browser suite
   write(`${uiPath}/package.json`, "{}");
   const suitePath = "extensions/Foo/e2e";
   write(`${suitePath}/package.json`, "{}");
-  write(entry.registryManifestPath, JSON.stringify({ versions: [] }));
   assert.deepEqual(validate(root), []);
 
-  write(
-    entry.registryManifestPath,
-    JSON.stringify({ versions: [{ version: "0.3.0", minCoveVersion: "1.0.0" }] }),
-  );
   const paths = [entry.projectPath, entry.testProjectPath, uiPath, suitePath];
   for (const missing of paths) {
     fs.rmSync(path.join(root, missing), { recursive: true });
   }
   const errors = validate(root);
-  assert.equal(errors.length, 5, errors.join("; "));
+  assert.equal(errors.length, 4, errors.join("; "));
   for (const missing of paths) {
     assert.ok(errors.includes(`${id}: ${missing} does not exist`), errors.join("; "));
   }

@@ -1,9 +1,0 @@
-{
-  "id": "com.alextomas955.researchafterscan",
-  "name": "Research After Scan",
-  "summary": "Runs Research on videos without a match when a scan ends. Fills empty fields only.",
-  "repositoryUrl": "https://github.com/alextomas955/cove-extensions",
-  "sourceManifestUrl": "https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/ResearchAfterScan/src/ResearchAfterScan/extension.json",
-  "categories": ["automation", "metadata"],
-  "versions": []
-}

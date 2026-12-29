@@ -8,6 +8,7 @@ import {
   checkReleaseTag,
   filterLegs,
   listField,
+  registryFile,
   releaseNotes,
   selectEntries,
   shardLegs,
@@ -27,11 +28,28 @@ const other = {
   tagPrefix: "other/",
 };
 
+const manifest = {
+  id: renamer.id,
+  name: "Renamer",
+  description: "Renames files.",
+  author: "someone",
+  url: "https://github.com/someone/extensions",
+  iconUrl: "https://example.invalid/renamer.svg",
+  categories: ["tools"],
+  minCoveVersion: "1.9.0",
+  entryDll: "Renamer.dll",
+};
+
 const CHANGELOG = `# Changelog
 
 User-facing changes, newest first.
 
 ## 1.2.0 - Faster renames
+
+**Run \`npm\` first.** Then
+upgrade.
+
+Nothing else changed.
 
 - Renames are faster.
 
@@ -46,28 +64,16 @@ Nothing to do.
 ## 1.0.0
 `;
 
-function fixture({
-  manifestVersion = "1.2.0",
-  registryVersions = ["1.2.0", "1.1.0"],
-  changelog = CHANGELOG,
-} = {}) {
+function fixture({ manifestVersion = "1.2.0", changelog = CHANGELOG } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ci-catalog-"));
   const write = (relative, value) => {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     fs.writeFileSync(path.join(root, relative), JSON.stringify(value));
   };
   write("extensions/catalog.json", { schemaVersion: 1, extensions: [renamer, other] });
-  write("extensions/Renamer/src/Renamer/extension.json", {
-    id: renamer.id,
-    version: manifestVersion,
-  });
+  write("extensions/Renamer/src/Renamer/extension.json", { ...manifest, version: manifestVersion });
   write("extensions/Other/src/Other/extension.json", { id: other.id });
   fs.writeFileSync(path.join(root, renamer.path, "CHANGELOG.md"), changelog);
-  if (registryVersions !== null) {
-    write(`extensions/Renamer/registry/${renamer.id}.json`, {
-      versions: registryVersions.map((version) => ({ version })),
-    });
-  }
   return root;
 }
 
@@ -78,10 +84,9 @@ test("a branch or pull-request ref selects every entry, a release tag only the o
   assert.deepEqual(selectEntries(entries, "refs/tags/renamer/v1.2.0"), [renamer]);
 });
 
-test("a release tag agreeing with the manifest and the newest registry row passes", () => {
+test("a release tag agreeing with the manifest passes", () => {
   const line = checkReleaseTag(fixture(), "refs/tags/renamer/v1.2.0");
   assert.match(line, /releases com\.example\.renamer 1\.2\.0/);
-  assert.match(line, /versions\[0\] is 1\.2\.0/);
 });
 
 test("a release tag is refused when it matches no prefix or carries no semver version", () => {
@@ -96,23 +101,11 @@ test("a release tag is refused when the manifest declares a different version", 
   );
 });
 
-test("a release tag is refused when the registry's newest row is not this release", () => {
-  assert.throws(
-    () => checkReleaseTag(fixture({ registryVersions: ["1.1.0"] }), "refs/tags/renamer/v1.2.0"),
-    /prepend a versions\[\] row for 1\.2\.0 \(versions\[0\] is 1\.1\.0\)/,
-  );
-});
-
-test("an extension with no registry manifest yet is released without a row check", () => {
-  const line = checkReleaseTag(fixture({ registryVersions: null }), "refs/tags/renamer/v1.2.0");
-  assert.match(line, /no registry manifest/);
-});
-
 test("release notes are the tagged version's own changelog section", () => {
   const root = fixture();
   assert.equal(
     releaseNotes(root, "refs/tags/renamer/v1.2.0"),
-    "## 1.2.0 - Faster renames\n\n- Renames are faster.\n\n### Before you upgrade\n\nNothing to do.",
+    "## 1.2.0 - Faster renames\n\n**Run `npm` first.** Then\nupgrade.\n\nNothing else changed.\n\n- Renames are faster.\n\n### Before you upgrade\n\nNothing to do.",
   );
   assert.equal(releaseNotes(root, "refs/tags/renamer/v1.1.0"), "## 1.1.0\n\n- Older.");
 });
@@ -126,6 +119,44 @@ test("a release whose changelog section is missing or empty is refused", () => {
   assert.throws(
     () => checkReleaseTag(fixture({ changelog: "# Changelog\n" }), "refs/tags/renamer/v1.2.0"),
     /"## 1\.2\.0" heading/,
+  );
+});
+
+test("the registry file of a first release takes every field from the manifest and the changelog", () => {
+  assert.deepEqual(registryFile(fixture(), "refs/tags/renamer/v1.2.0", null), {
+    id: "com.example.renamer",
+    sourceManifestUrl:
+      "https://raw.githubusercontent.com/someone/extensions/main/extensions/Renamer/src/Renamer/extension.json",
+    name: "Renamer",
+    description: "Renames files.",
+    author: "someone",
+    iconUrl: "https://example.invalid/renamer.svg",
+    repositoryUrl: "https://github.com/someone/extensions",
+    categories: ["tools"],
+    versions: [
+      {
+        version: "1.2.0",
+        changelog: "Run npm first. Then upgrade. Nothing else changed.",
+        minCoveVersion: "1.9.0",
+        downloadUrl:
+          "https://github.com/someone/extensions/releases/download/renamer/v1.2.0/com.example.renamer-1.2.0.zip",
+      },
+    ],
+  });
+});
+
+test("the registry file of a later release keeps the published file and adds one row on top", () => {
+  const older = { version: "1.1.0", checksum: "sha256:00", releasedAt: "2026-01-01T00:00:00Z" };
+  const published = { id: renamer.id, screenshots: [], versions: [older] };
+  const file = registryFile(fixture(), "refs/tags/renamer/v1.2.0", published);
+  assert.deepEqual({ ...file, versions: file.versions.slice(1) }, published);
+  assert.equal(file.versions[0].version, "1.2.0");
+});
+
+test("a release whose changelog section has no introduction is refused", () => {
+  assert.throws(
+    () => checkReleaseTag(fixture({ manifestVersion: "1.1.0" }), "refs/tags/renamer/v1.1.0"),
+    /"## 1\.1\.0" must start with a paragraph/,
   );
 });
 
