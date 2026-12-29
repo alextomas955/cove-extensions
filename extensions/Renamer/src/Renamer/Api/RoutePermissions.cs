@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
+using Cove.Extensions.Shared;
 
 namespace Renamer.Api;
 
@@ -12,6 +13,17 @@ internal static class RoutePermissions
 
     internal static readonly string[] AnyWrite =
         [.. RenamableKinds.All.Select(k => EntityAccessGuard.PermissionsFor(k).Write)];
+
+    /// <summary>The refusal, or null when the caller has <paramref name="permission"/>.</summary>
+    /// <remarks>
+    /// Cove enforces what a route declares with <c>RequireCovePermission</c> before the handler runs, so a
+    /// handler does not repeat it. Check here only a permission that depends on the request body or on stored
+    /// data.
+    /// </remarks>
+    internal static ForbiddenProblem? Forbidden(ICurrentPrincipalAccessor principal, string permission)
+        => principal.Current is null || !principal.Current.Has(permission)
+            ? new ForbiddenProblem()
+            : null;
 
     internal static RenamerFileKind[] HeldKinds(ICurrentPrincipalAccessor principal, bool write) =>
         [.. RenamableKinds.All.Where(k => principal.Current is { } current

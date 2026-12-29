@@ -1,6 +1,8 @@
-namespace Cove.Extensions.Shared.Tests;
+using Renamer.Api;
 
-public sealed class MinimalApiPermissionsTests
+namespace Renamer.Tests.Api;
+
+public sealed class RoutePermissionsTests
 {
     private const string Required = "videos.write";
 
@@ -9,7 +11,7 @@ public sealed class MinimalApiPermissionsTests
     {
         var accessor = FakePrincipalAccessor.WithPermissions(Required);
 
-        Assert.Null(MinimalApiPermissions.Forbidden(accessor, Required));
+        Assert.Null(RoutePermissions.Forbidden(accessor, Required));
     }
 
     [Fact]
@@ -17,28 +19,28 @@ public sealed class MinimalApiPermissionsTests
     {
         var accessor = FakePrincipalAccessor.WithPermissions("videos.read");
 
-        Assert.NotNull(MinimalApiPermissions.Forbidden(accessor, Required));
+        Assert.NotNull(RoutePermissions.Forbidden(accessor, Required));
     }
 
     [Fact]
     public void TheAnonymousPrincipal_IsRefused()
     {
-        Assert.NotNull(MinimalApiPermissions.Forbidden(FakePrincipalAccessor.None(), Required));
+        Assert.NotNull(RoutePermissions.Forbidden(FakePrincipalAccessor.None(), Required));
     }
 
     [Fact]
     public void NoPrincipalAtAll_IsRefused_RatherThanTreatedAsUnrestricted()
     {
-        var accessor = FakePrincipalAccessor.NullPrincipal();
+        var accessor = new FakePrincipalAccessor();
         Assert.Null(accessor.Current);
 
-        Assert.NotNull(MinimalApiPermissions.Forbidden(accessor, Required));
+        Assert.NotNull(RoutePermissions.Forbidden(accessor, Required));
     }
 
     [Fact]
     public void TheRefusal_IsTheExtensionsOwnForbiddenProblem()
     {
-        var refused = MinimalApiPermissions.Forbidden(FakePrincipalAccessor.None(), Required);
+        var refused = RoutePermissions.Forbidden(FakePrincipalAccessor.None(), Required);
 
         Assert.NotNull(refused);
         Assert.Equal(403, refused!.Problem.Status);

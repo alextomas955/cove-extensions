@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Renamer.Contracts;
 using Renamer.Jobs;
-using static Cove.Extensions.Shared.MinimalApiPermissions;
 
 namespace Renamer.Api;
 
@@ -59,7 +58,7 @@ internal static class RenameEndpoints
         }
 
         var (_, writePermission) = EntityAccessGuard.PermissionsFor(kind);
-        if (Forbidden(principal, writePermission) is { } denied)
+        if (RoutePermissions.Forbidden(principal, writePermission) is { } denied)
         {
             return denied;
         }

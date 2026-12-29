@@ -33,7 +33,4 @@ public sealed class FakePrincipalAccessor : ICurrentPrincipalAccessor
         accessor.Set(CovePrincipal.Anonymous());
         return accessor;
     }
-
-    /// <summary>No principal at all.</summary>
-    public static FakePrincipalAccessor NullPrincipal() => new();
 }
