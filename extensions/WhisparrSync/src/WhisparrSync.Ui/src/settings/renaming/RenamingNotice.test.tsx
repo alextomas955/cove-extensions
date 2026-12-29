@@ -10,6 +10,7 @@ import {
   permissionDenial,
   setupFailing,
   setupRenaming,
+  WHISPARR_VERSION,
 } from "../../common/lib/testAnswers";
 import { answerSettingsPage, answerSetup } from "../../common/lib/testSetup";
 import type { RenamingActionOutcome, SetupCheckView, WhisparrRenamingView } from "../../wire";
@@ -34,7 +35,7 @@ const RENAMER_ON = setupRenaming({
 });
 const RENAMER_OFF = setupRenaming({ renamerActive: false, renameScenesTurnedOff: true });
 
-async function openPage(setup: SetupCheckView, card = "Connected to Whisparr") {
+async function openPage(setup: SetupCheckView, card = `Connected to Whisparr ${WHISPARR_VERSION}`) {
   answerSetup(setup);
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: card });
@@ -88,7 +89,7 @@ test.each([
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual(["Renamer names your files", "Connected to Whisparr"]);
+  ).toEqual(["Renamer names your files", `Connected to Whisparr ${WHISPARR_VERSION}`]);
 });
 
 test("with Renamer off, the notice offers to turn Whisparr's renaming back on", async () => {

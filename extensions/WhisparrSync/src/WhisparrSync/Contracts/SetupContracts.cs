@@ -164,7 +164,8 @@ public sealed record SetupCheckItem(
 /// <c>Ready</c> is true where every item passed or warned. <c>MaxSearched</c> is how many scenes
 /// one selection may search for, and <c>MaxSelected</c> how many entities any other action on a
 /// selection may name. <c>Source</c> is the metadata source Whisparr uses, and null where it was not
-/// read.
+/// read. <c>Version</c> is the version Whisparr answered with, and null where it gave none or the
+/// caller may not configure the extension.
 /// </summary>
 public sealed record SetupCheckView(
     bool Ready,
@@ -173,7 +174,8 @@ public sealed record SetupCheckView(
     WhisparrRenamingView Renaming,
     int MaxSelected,
     int MaxSearched,
-    MetadataSource? Source);
+    MetadataSource? Source,
+    string? Version);
 
 /// <summary>
 /// While <c>RenamerActive</c> is true, the settings named here were turned off for Renamer. After

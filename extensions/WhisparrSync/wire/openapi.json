@@ -5275,7 +5275,8 @@
           "renaming",
           "maxSelected",
           "maxSearched",
-          "source"
+          "source",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -5311,6 +5312,12 @@
               {
                 "$ref": "#/components/schemas/MetadataSource"
               }
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

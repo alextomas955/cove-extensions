@@ -70,7 +70,20 @@ public sealed class SetupCheckTests
         {
             Assert.True(reading.Ready);
             Assert.Equal(mayConfigure, reading.Items.Any(item => item.Subject is not null));
+            Assert.Equal(mayConfigure, reading.Version is not null);
         }
+    }
+
+    [Fact]
+    public async Task ACheckReportsTheVersionOfAnUpdatedWhisparr()
+    {
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
+        host.Whisparr.SystemStatus["version"] = "5.1.0.7";
+
+        var reading = await host.PostAsync<SetupCheckView>("setup/check");
+
+        Assert.Equal("5.1.0.7", reading.Version);
     }
 
     // A reinstalled Whisparr answers at the same address with the other source locked, and Cove has

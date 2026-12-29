@@ -70,6 +70,7 @@ export const SETUP_READY: SetupCheckView = {
   maxSelected: 1000,
   maxSearched: 100,
   source: "stashDb",
+  version: WHISPARR_VERSION,
 };
 
 /**
