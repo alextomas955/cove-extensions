@@ -172,7 +172,8 @@ internal sealed class MissingSetReader(
         CancellationToken ct)
     {
         if (derived is not { Excluded: { } excluded, Catalogue: { } catalogue }
-            || counted is not (<= ProviderScenePages.MostScenes and var size)
+            || counted is not { } size
+            || size > ProviderScenePages.MostScenes(catalogues(context.Source))
             || size - derived.Listed.Count is not (> 0 and var unlisted))
         {
             return false;

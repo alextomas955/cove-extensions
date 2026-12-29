@@ -74,7 +74,9 @@ public sealed class BulkMonitorJobTests
         Assert.Equal(status == JobStatus.Failed ? summary : null, host.LastJob.Error);
 
         // Only a monitor starts a step that links files.
-        Assert.All(host.Whisparr.Writes, sent => Assert.Equal("PUT studio/editor", sent.ToString()));
+        Assert.All(
+            host.Whisparr.Writes.Where(sent => !sent.Is(HttpMethod.Put, "config/host")),
+            sent => Assert.Equal("PUT studio/editor", sent.ToString()));
     }
 
     // Whisparr accepts an add and drops the flag. Nobody reads the page of a studio in a selection, so

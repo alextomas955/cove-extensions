@@ -160,6 +160,13 @@ internal sealed partial class WhisparrDouble
     {
         var page = Fixture("theporndb-2026-09-scenes-page.json")["response"]!.AsObject();
         var size = int.Parse(sent.Query("per_page")!, CultureInfo.InvariantCulture);
+        if (size > 25)
+        {
+            return Json(
+                HttpStatusCode.UnprocessableEntity,
+                """{"message":"The per page field must not be greater than 25."}""");
+        }
+
         if (size > 1)
         {
             var performer = ThePornDbRows(WhisparrEntityKind.Performer)

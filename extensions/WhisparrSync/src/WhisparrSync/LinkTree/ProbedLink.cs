@@ -18,3 +18,6 @@ internal sealed record ProbedLink(FileIdentity Identity, int Names, DateTimeOffs
 
     public override int GetHashCode() => Identity.GetHashCode();
 }
+
+/// <summary>Null where nothing could be read at the path.</summary>
+internal delegate ProbedLink? FileIdentitySource(string path);

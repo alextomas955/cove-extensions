@@ -103,7 +103,6 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/monitor", new { scope = "allScenes" }),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/unmonitor"),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/link-files"),
-        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/scope", FutureScenes),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
         new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/quality-profile", new { qualityProfileId = 4 }),
 

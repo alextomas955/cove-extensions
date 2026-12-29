@@ -20,17 +20,8 @@ function figures(instanceCatalogueCount: number, providerCatalogueCount: number 
 
 const SHORT = figures(340, 1205);
 
-const ALL_SCENES: EntityCatalogueReading = {
-  kind: "studio",
-  scope: "allScenes",
-  readsCatalogue: true,
-};
-const NEW_RELEASES: EntityCatalogueReading = {
-  kind: "studio",
-  scope: "futureScenes",
-  readsCatalogue: true,
-};
-const NOT_ASKED: EntityCatalogueReading = { kind: "studio", scope: null, readsCatalogue: false };
+const ASKED: EntityCatalogueReading = { readsCatalogue: true };
+const NOT_ASKED: EntityCatalogueReading = { readsCatalogue: false };
 
 // The pace the tab reads at on its own.
 function readsAnswering(...counts: number[]): ArrivalWatch | null {
@@ -46,7 +37,7 @@ function readsLandingEvery(ms: number, ...counts: number[]): ArrivalWatch | null
 
 describe("why Whisparr's list is short of the source's", () => {
   it("names both figures while it lists fewer than the source counts", () =>
-    expect(catalogueGap(SHORT, ALL_SCENES, null)).toEqual({
+    expect(catalogueGap(SHORT, ASKED, null)).toEqual({
       listed: 340,
       counted: 1205,
       cause: "canStillGrow",
@@ -71,35 +62,25 @@ describe("why Whisparr's list is short of the source's", () => {
   it("says nothing, and stops rereading, once only excluded scenes are absent", () => {
     const complete = { ...figures(40, 41), onlyExcludedAreUnlisted: true };
 
-    expect(catalogueGap(complete, ALL_SCENES, null)).toBeNull();
+    expect(catalogueGap(complete, ASKED, null)).toBeNull();
     expect(catalogueGap(complete, NOT_ASKED, null)).toBeNull();
-    expect(keepsRereading(complete, ALL_SCENES, null)).toBe(false);
+    expect(keepsRereading(complete, ASKED, null)).toBe(false);
   });
 
   it("says nothing where the source answered no figure", () =>
-    expect(catalogueGap(figures(340, null), ALL_SCENES, null)).toBeNull());
+    expect(catalogueGap(figures(340, null), ASKED, null)).toBeNull());
 
   it("says nothing where the source counts nothing", () =>
-    expect(catalogueGap(figures(0, 0), ALL_SCENES, null)).toBeNull());
+    expect(catalogueGap(figures(0, 0), ASKED, null)).toBeNull());
 
-  it("says nothing for a studio under new releases only, whose older scenes Whisparr excludes", () =>
-    expect(catalogueGap(figures(0, 3806), NEW_RELEASES, null)).toBeNull());
-
-  it("waits for the older scenes of a performer under new releases only, which Whisparr lists", () => {
-    const performer = { ...NEW_RELEASES, kind: "performer" } as const;
-
-    expect(catalogueGap(figures(0, 2), performer, null)?.cause).toBe("canStillGrow");
-    expect(keepsRereading(figures(0, 2), performer, null)).toBe(true);
-  });
-
-  it("says nothing before the scope has been read, or where that read failed", () => {
+  it("says nothing before the monitoring has been read, or where that read failed", () => {
     expect(catalogueGap(SHORT, undefined, null)).toBeNull();
-    expect(catalogueGap(SHORT, { ...NOT_ASKED, readsCatalogue: null }, null)).toBeNull();
+    expect(catalogueGap(SHORT, { readsCatalogue: null }, null)).toBeNull();
   });
 
   it("says nothing once Whisparr lists at least what the source counts", () => {
-    expect(catalogueGap(figures(1205, 1205), ALL_SCENES, null)).toBeNull();
-    expect(catalogueGap(figures(1210, 1205), ALL_SCENES, null)).toBeNull();
+    expect(catalogueGap(figures(1205, 1205), ASKED, null)).toBeNull();
+    expect(catalogueGap(figures(1210, 1205), ASKED, null)).toBeNull();
   });
 });
 
@@ -107,23 +88,23 @@ describe("when Whisparr has stopped adding scenes", () => {
   it("takes the gap as settled once the count has held for two minutes", () => {
     const watch = readsAnswering(100, 340, 340, 340, 340, 340, 340, 340, 340, 340);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, watch)?.cause).toBe("stopped");
-    expect(keepsRereading(SHORT, ALL_SCENES, watch)).toBe(false);
+    expect(catalogueGap(SHORT, ASKED, watch)?.cause).toBe("stopped");
+    expect(keepsRereading(SHORT, ASKED, watch)).toBe(false);
   });
 
   it("keeps reading while the count has held for less than that", () => {
     const watch = readsAnswering(340, 340, 340, 340, 340, 340, 340, 340);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, watch)?.cause).toBe("canStillGrow");
-    expect(keepsRereading(SHORT, ALL_SCENES, watch)).toBe(true);
+    expect(catalogueGap(SHORT, ASKED, watch)?.cause).toBe("canStillGrow");
+    expect(keepsRereading(SHORT, ASKED, watch)).toBe(true);
   });
 
   // Page turns and filter changes land reads too, far closer together than the tab's own.
   it("keeps reading however many reads land within that time", () => {
     const watch = readsLandingEvery(1_000, ...Array<number>(30).fill(340));
 
-    expect(catalogueGap(SHORT, ALL_SCENES, watch)?.cause).toBe("canStillGrow");
-    expect(keepsRereading(SHORT, ALL_SCENES, watch)).toBe(true);
+    expect(catalogueGap(SHORT, ASKED, watch)?.cause).toBe("canStillGrow");
+    expect(keepsRereading(SHORT, ASKED, watch)).toBe(true);
   });
 
   it("starts counting again when the count moves", () => {
@@ -142,12 +123,12 @@ describe("when Whisparr has stopped adding scenes", () => {
     const empty = figures(0, 1205);
     const watch = readsAnswering(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    expect(keepsRereading(empty, ALL_SCENES, watch)).toBe(false);
-    expect(catalogueGap(empty, ALL_SCENES, watch)?.cause).toBe("canStillGrow");
+    expect(keepsRereading(empty, ASKED, watch)).toBe(false);
+    expect(catalogueGap(empty, ASKED, watch)?.cause).toBe("canStillGrow");
   });
 
   it("reads nothing again where there is no gap to close", () =>
-    expect(keepsRereading(figures(1205, 1205), ALL_SCENES, null)).toBe(false));
+    expect(keepsRereading(figures(1205, 1205), ASKED, null)).toBe(false));
 });
 
 // A finished list with exclusions is short of the source's count as well.
@@ -156,45 +137,43 @@ describe("when Whisparr is said to be adding scenes", () => {
     const rising = readsAnswering(100, 340, 340);
     const held = readsAnswering(100, 340, 340, 340, 340, 340, 340, 340, 340, 340);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, rising)?.cause).toBe("adding");
-    expect(keepsRereading(SHORT, ALL_SCENES, rising)).toBe(true);
-    expect(catalogueGap(SHORT, ALL_SCENES, held)?.cause).toBe("stopped");
+    expect(catalogueGap(SHORT, ASKED, rising)?.cause).toBe("adding");
+    expect(keepsRereading(SHORT, ASKED, rising)).toBe(true);
+    expect(catalogueGap(SHORT, ASKED, held)?.cause).toBe("stopped");
   });
 
   it("says so from the moment Whisparr was asked, however long the count had held", () => {
     const asked = watchFromAsk(readsAnswering(...Array<number>(10).fill(340)), 200_000);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, asked)?.cause).toBe("adding");
-    expect(catalogueGap(SHORT, ALL_SCENES, watchArrival(asked, SHORT, 320_000))?.cause).toBe(
-      "stopped",
-    );
+    expect(catalogueGap(SHORT, ASKED, asked)?.cause).toBe("adding");
+    expect(catalogueGap(SHORT, ASKED, watchArrival(asked, SHORT, 320_000))?.cause).toBe("stopped");
   });
 
   it("follows the count where the source gave none, and says nothing once it holds", () => {
     const asked = watchFromAsk(null, 0);
     const uncounted = figures(340, null);
 
-    expect(catalogueGap(uncounted, ALL_SCENES, asked)).toEqual({
+    expect(catalogueGap(uncounted, ASKED, asked)).toEqual({
       listed: 340,
       counted: null,
       cause: "adding",
     });
-    expect(keepsRereading(uncounted, ALL_SCENES, asked)).toBe(true);
+    expect(keepsRereading(uncounted, ASKED, asked)).toBe(true);
     const held = watchArrival(watchArrival(asked, uncounted, 15_000), uncounted, 140_000);
-    expect(catalogueGap(uncounted, ALL_SCENES, held)).toBeNull();
+    expect(catalogueGap(uncounted, ASKED, held)).toBeNull();
   });
 
   it("does not take a list that could not be read for a list of none that then grew", () => {
     const refused = { ...figures(0, null), refusal: "whisparrCatalogueNotRead" } as const;
     const watch = watchArrival(watchArrival(null, refused, 0), SHORT, 15_000);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, watch)?.cause).toBe("canStillGrow");
+    expect(catalogueGap(SHORT, ASKED, watch)?.cause).toBe("canStillGrow");
   });
 
   it("does not take a page kept from an earlier visit for a list that then grew", () => {
     const held = readsAnswering(...Array<number>(10).fill(340));
     const returned = watchArrival(watchArrival(held, figures(80, 1205), 0), SHORT, 150_000);
 
-    expect(catalogueGap(SHORT, ALL_SCENES, returned)?.cause).toBe("stopped");
+    expect(catalogueGap(SHORT, ASKED, returned)?.cause).toBe("stopped");
   });
 });

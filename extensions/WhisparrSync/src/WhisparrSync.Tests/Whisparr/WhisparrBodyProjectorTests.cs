@@ -26,15 +26,20 @@ public sealed class WhisparrBodyProjectorTests
     [Fact]
     public void TheAddTimeGateIsPresentForTheNarrowerScopeAndAbsentForTheWider()
     {
-        Assert.Equal(
-            "2026-09-02T14:30:05Z",
-            ComposedBody
-                .Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now))
-                ["afterDate"]
-                ?.GetValue<string>());
-        Assert.False(
-            ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now))
-                .ContainsKey("afterDate"));
+        Assert.All(
+            [
+                ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
+                ComposedBody.Of(
+                    WhisparrBodyProjector.AddPerformer(PerformerForeignId, MonitorScope.FutureScenes, Defaults, Now)),
+            ],
+            body => Assert.Equal("2026-09-02T00:00:00Z", body["afterDate"]?.GetValue<string>()));
+        Assert.All(
+            [
+                ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
+                ComposedBody.Of(
+                    WhisparrBodyProjector.AddPerformer(PerformerForeignId, MonitorScope.AllScenes, Defaults, Now)),
+            ],
+            body => Assert.False(body.ContainsKey("afterDate")));
     }
 
     // Both columns are NOT NULL in Whisparr's database with no validation in front of them, so a
@@ -67,18 +72,9 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, unusable, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, unusable)));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, MonitorScope.AllScenes, unusable, Now)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable, folder: null)));
-    }
-
-    [Fact]
-    public void ThePerformerAddComposesNoDateGate()
-    {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults));
-
-        Assert.False(body.ContainsKey("afterDate"));
-        Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
     }
 
     // Whisparr refuses an add with an empty title, and puts the scene's own in its place. A scene is the
@@ -149,9 +145,9 @@ public sealed class WhisparrBodyProjectorTests
     [
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
-        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: false, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, MonitorScope.AllScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, scope: null, Defaults, Now)),
-        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, tracksOnly: true, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, scope: null, Defaults, Now)),
     ];
 
     // Serialized with the generated client's own options, so a case reads what Whisparr would be

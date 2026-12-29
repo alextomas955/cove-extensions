@@ -1,14 +1,11 @@
 import { describeRefusal } from "../common/lib/refusalLogic";
 import type { Press } from "../common/lib/pressLogic";
-import { problemIn, type Run } from "../common/lib/run";
-import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   allScenesConfirmation,
   ALL_SCENES_DETAIL,
   CHANGE_DID_NOT_FINISH,
   NEW_RELEASES_DETAIL,
   newReleasesConfirmation,
-  READS_PERFORMER_SCENES_FIRST,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
 } from "../common/ui/copy";
@@ -19,7 +16,6 @@ import type {
   WhisparrEntityKind,
 } from "../wire";
 import {
-  ADD_TO_WHISPARR_NOT_CONFIRMED,
   ADD_TO_WHISPARR_WITHOUT_MONITORING,
   addsWithoutMonitoring,
   GRID_SENTENCE,
@@ -34,20 +30,20 @@ const ENTRY_LABEL: Record<MissingEntryMode, string> = {
 
 const ENTRY_DETAIL: Record<MissingEntryMode, (kind: WhisparrEntityKind) => string> = {
   trackOnly: (kind) => addsWithoutMonitoring(`this ${kind}`),
-  monitorNewReleases: (kind) => NEW_RELEASES_DETAIL[kind],
+  monitorNewReleases: () => NEW_RELEASES_DETAIL,
   monitorAllScenes: () => ALL_SCENES_DETAIL,
 };
 
 // Every row covers the one entity whose page the tab is on.
 const ONE_ENTITY = 1;
 
-/** Null where the mode asks for none. Given the name of the metadata source. */
+/** Null where the mode asks for none. */
 export const ENTRY_CONFIRMATION: Record<
   MissingEntryMode,
-  ((kind: WhisparrEntityKind, source: string) => string) | null
+  ((kind: WhisparrEntityKind) => string) | null
 > = {
   trackOnly: null,
-  monitorNewReleases: (kind, source) => newReleasesConfirmation(ONE_ENTITY, kind, source),
+  monitorNewReleases: (kind) => newReleasesConfirmation(ONE_ENTITY, kind),
   monitorAllScenes: (kind) => allScenesConfirmation(ONE_ENTITY, kind),
 };
 
@@ -83,13 +79,6 @@ export interface AddAbout {
   readonly refusalIsStated: boolean;
 }
 
-/** The entity's icon shows a run that worked, so only one that is under way or did not is stated. */
-export function newReleasesOutcome(run: Run | null): Outcome | null {
-  if (run === null) return null;
-  if (run.kind === "underWay") return { mark: "busy", sentence: READS_PERFORMER_SCENES_FIRST };
-  return problemIn(run) === null ? null : { mark: "problem", sentence: run.line };
-}
-
 /** Null where the add took, has not answered, or the tab says why. */
 export function addFailure(press: AddPress, about: AddAbout): string | null {
   switch (press.kind) {
@@ -111,8 +100,6 @@ function answeredFailure(answer: MissingTrackResult, about: AddAbout): string | 
       return GRID_SENTENCE.noProviderIdForEntity(about.names);
     case "didNotReachWhisparr":
       return CHANGE_DID_NOT_FINISH;
-    case "instanceDidNotReportTheChange":
-      return ADD_TO_WHISPARR_NOT_CONFIRMED;
     default:
       return describeRefusal(answer.refusal, about, "action");
   }

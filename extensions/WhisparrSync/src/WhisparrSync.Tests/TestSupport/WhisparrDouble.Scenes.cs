@@ -22,6 +22,13 @@ internal sealed partial class WhisparrDouble
         => _known[foreignId] = new KnownScene(foreignId, title, date, studioId, performerIds ?? []);
 
     /// <summary>
+    /// Has the folder of a scene hold performer names, which Whisparr reads only after the add. Its own
+    /// refresh of a new scene then changes the folder.
+    /// </summary>
+    public void NamesPerformersInFolders()
+        => Naming["sceneFolderFormat"] = "{Studio CleanTitle}/{Scene Performers} - {Scene CleanTitle}";
+
+    /// <summary>
     /// Adds the scene to Whisparr, as an earlier add would have. What it names and Whisparr does
     /// not hold comes with it: the studio unmonitored, and each performer unmonitored and hidden.
     /// </summary>
@@ -40,6 +47,7 @@ internal sealed partial class WhisparrDouble
         row["performerNames"] = new JsonArray([.. scene.PerformerIds.Select(_ => (JsonNode)"Example Performer")]);
         row["monitored"] = monitored;
         row["rootFolderPath"] = rootFolder;
+        row.Remove("addOptions");
         MoveTo(row, $"{rootFolder}/scenes/{scene.Title} [{scene.ForeignId}]");
         Scenes.Add(row);
         if (scene.StudioId is { } studioId && Find(Studios, studioId) is null)
@@ -53,6 +61,17 @@ internal sealed partial class WhisparrDouble
         }
 
         return row;
+    }
+
+    /// <summary>
+    /// Has Whisparr add a scene again as a read of its studio does that still runs. Whisparr refreshes the
+    /// scene inside that command, which goes on after it.
+    /// </summary>
+    public JsonObject AddsWhileItReads(JsonObject scene)
+    {
+        scene["addOptions"] = new JsonObject { ["searchForMovie"] = false, ["addMethod"] = "studio" };
+        RefreshesItself(scene, foldersAreMadeByCove: false, command: null);
+        return HoldsCommand("RefreshStudios", "studioIds", 1, "started");
     }
 
     public JsonObject SceneRow(string foreignId) => Scenes.Single(row => Text(row, "foreignId") == foreignId);
@@ -73,6 +92,17 @@ internal sealed partial class WhisparrDouble
         scene["movieFileId"] = Id(file);
         scene["sizeOnDisk"] = size;
         return file;
+    }
+
+    /// <summary>Whisparr has looked for the file of the scene and did not find it.</summary>
+    public void LosesFile(string foreignId)
+    {
+        var scene = SceneRow(foreignId);
+        SceneFiles.RemoveAll(file => Number(file, "movieId") == Id(scene));
+        scene["hasFile"] = false;
+        scene.Remove("movieFile");
+        scene["movieFileId"] = 0;
+        scene["sizeOnDisk"] = 0;
     }
 
     private HttpResponseMessage? SceneRoutes(SentRequest sent)
@@ -147,9 +177,10 @@ internal sealed partial class WhisparrDouble
             return Json(HttpStatusCode.BadRequest, ProbeFixtures.Read(Recorded + "scene-add-unknown-identifier.json"));
         }
 
-        // An add of an excluded scene is taken, and ends the exclusion. The first add of a scene that a
-        // date leaves out excludes it.
-        if (Exclusions.RemoveAll(row => Text(row, "foreignId") == foreignId) == 0 && GateOver(known) is { } gated)
+        // An add of an excluded scene is taken as it is asked for, and ends the exclusion. The first add
+        // of a scene older than a date excludes it, or takes it unmonitored where the settings name a tag.
+        var gated = Exclusions.RemoveAll(row => Text(row, "foreignId") == foreignId) == 0 ? GateOver(known) : null;
+        if (gated is not null && !NamesTagFor(gated))
         {
             Excludes(foreignId, gated);
             return Json(HttpStatusCode.Conflict, Captured("POST movie", 409).ToJsonString());
@@ -157,13 +188,20 @@ internal sealed partial class WhisparrDouble
 
         var row = Holds(known, rootFolder: Text(body, "rootFolderPath") ?? RootFolder);
         Apply(row, body);
+        row["addOptions"] = body["addOptions"]!.DeepClone();
+        row["monitored"] = gated is null && Flag(body, "monitored");
         row["title"] = known.Title;
         MoveTo(row, Text(body, "path") ?? Text(row, "path")!);
-        return Created(row);
+        var answer = Created(row);
+        RefreshesItself(
+            row,
+            foldersAreMadeByCove: Text(body, "path") is not null,
+            HoldsCommand("RefreshMovie", "movieIds", Id(row), "queued"));
+        return answer;
     }
 
     // Whisparr adds the scenes its metadata lists for a monitored entity, wanted or not as the entity
-    // says, and excludes each one older than the entity's date.
+    // says. One older than a date is excluded, or unmonitored where the settings name a tag.
     private void SyncCatalogue(string command, JsonObject body)
     {
         var (held, ids, isStudio) = command switch
@@ -182,18 +220,28 @@ internal sealed partial class WhisparrDouble
                 && Find(Exclusions, known.ForeignId) is null
                 && (isStudio ? known.StudioId == foreignId : known.PerformerIds.Contains(foreignId))))
             {
-                if (GateOver(scene) is { } gated)
+                var gated = GateOver(scene);
+                if (gated is not null && !NamesTagFor(gated))
                 {
                     Excludes(scene.ForeignId, gated);
                     continue;
                 }
 
                 var added = Holds(
-                    scene, Flag(entity, "whisparrMonitorNewItems"), Text(entity, "rootFolderPath")!);
+                    scene,
+                    gated is null && Flag(entity, "whisparrMonitorNewItems"),
+                    Text(entity, "rootFolderPath")!);
                 added["qualityProfileId"] = Number(entity, "qualityProfileId");
             }
         }
     }
+
+    private bool NamesTagFor(string gated)
+        => !string.IsNullOrEmpty(Text(
+            HostSettings,
+            gated == "studioAfterDate"
+                ? "whisparrAlwaysExcludeStudiosAfterTag"
+                : "whisparrAlwaysExcludePerformersAfterTag"));
 
     private string? GateOver(KnownScene scene)
     {

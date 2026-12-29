@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -16,7 +17,7 @@ internal sealed class WhisparrTargets(
     WhisparrTransport transport,
     MetadataSourcePort sources,
     SetupReadingHold setup,
-    TimeProvider clock,
+    UnsettledSceneWrites unsettled,
     ILogger<WhisparrTargets> log)
 {
     private string? _checkedAddress;
@@ -96,7 +97,7 @@ internal sealed class WhisparrTargets(
         return instance;
     }
 
-    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, clock, log);
+    public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, log);
 
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAsync(WhisparrInstance instance, CancellationToken ct)
         => sources.ReadAsync(instance, ct);
@@ -118,6 +119,7 @@ internal sealed class WhisparrTargets(
         return new WhisparrTarget(
             instance, source, WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, instance.Binding))
         {
+            Unsettled = unsettled,
             ChosenProfile = SettingsProjector.ChosenAt(stored.Connection, instance.Binding.BaseAddress.ToString()),
         };
     }

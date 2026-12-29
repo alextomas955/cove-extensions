@@ -7,7 +7,7 @@ import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
 import { monitoringView, refusal, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
-import { MONITOR_ACTIONS, routeFor } from "./monitorActionsLogic";
+import { MONITOR_ACTIONS } from "./monitorActionsLogic";
 import {
   menuState,
   monitorMenu,
@@ -39,7 +39,7 @@ function menuFor(
     canChange = true,
   }: { inFlight?: boolean; setup?: SetupState; canChange?: boolean } = {},
 ): MonitorMenu {
-  return monitorMenu(view(over), inFlight, setup, canChange, false);
+  return monitorMenu(view(over), inFlight, setup, canChange);
 }
 
 function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
@@ -71,7 +71,7 @@ describe("the rows the menu offers", () => {
       [
         [
           "Monitor new releases",
-          "New scenes can download. Older scenes go on Whisparr's exclusion list.",
+          "New scenes can download. Older scenes are added without monitoring.",
         ],
         ["Monitor all scenes", "New and older scenes can download."],
         ["Unmonitor", "Scenes already monitored can still download."],
@@ -88,7 +88,10 @@ describe("the rows the menu offers", () => {
     [
       "performer",
       [
-        ["Monitor new releases", "New scenes can download. This does not monitor older scenes."],
+        [
+          "Monitor new releases",
+          "New scenes can download. Older scenes are added without monitoring.",
+        ],
         ["Monitor all scenes", "New and older scenes can download."],
       ],
       false,
@@ -96,9 +99,9 @@ describe("the rows the menu offers", () => {
   ] as const)("name what each does on a %s", (kind, rows, monitored) => {
     const { items } = menuFor({ kind, monitored });
 
-    expect(
-      items.map(({ id }) => [MONITOR_ACTIONS[id].label, MONITOR_ACTIONS[id].detail(kind)]),
-    ).toEqual(rows);
+    expect(items.map(({ id }) => [MONITOR_ACTIONS[id].label, MONITOR_ACTIONS[id].detail])).toEqual(
+      rows,
+    );
     expect(items.map((item) => item.reason)).toEqual(items.map(() => null));
   });
 });
@@ -132,17 +135,12 @@ describe("the scope pair", () => {
   });
 });
 
-// Whether a new read can answer differently. The kinds left out are about a scene or the end of
-// a job, and no read of a studio or performer answers them.
+// Whether a new read can answer differently. The kinds left out are about a scene or a change, and no
+// read of a studio or performer answers them.
 const REFUSED_READS: Record<
   Exclude<
     RefusalKind,
-    | "none"
-    | "libraryMayHaveScene"
-    | "monitoringChangedSince"
-    | `scene${string}`
-    | `sourceScene${string}`
-    | `whisparr${string}`
+    "none" | "libraryMayHaveScene" | "startDateHasNoTag" | `scene${string}` | `whisparr${string}`
   >,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
@@ -195,12 +193,11 @@ describe("a refused read", () => {
       false,
       setupStateOf(setupFailing({ kind: "connection", reason: "keyRejected" }), null),
       true,
-      false,
     );
     expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });
     expect(menu.offersReadAgain).toBe(false);
 
-    expect(monitorMenu(refused, false, WEBHOOK_FAILS, true, false).reason?.sentence).toBe(
+    expect(monitorMenu(refused, false, WEBHOOK_FAILS, true).reason?.sentence).toBe(
       "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
     );
   });
@@ -315,10 +312,8 @@ describe("the verbs this build carries out", () => {
   function offeredVerbs(): string[] {
     const verbs = new Set<string>();
     for (const kind of ["studio", "performer"] as const) {
-      for (const monitored of [false, true]) {
-        for (const item of menuFor({ kind, present: true, monitored }).items) {
-          verbs.add(routeFor(item.id, kind, monitored));
-        }
+      for (const item of menuFor({ kind, present: true, monitored: true }).items) {
+        verbs.add(MONITOR_ACTIONS[item.id].route);
       }
     }
     return [...verbs].sort();
@@ -326,22 +321,6 @@ describe("the verbs this build carries out", () => {
 
   it("reaches every verb the server mounts and no other", () =>
     expect(offeredVerbs()).toEqual(mountedVerbs()));
-
-  it.each([
-    ["monitorNewReleases", "studio", true, "scope"],
-    ["monitorNewReleases", "studio", false, "monitor"],
-    ["monitorNewReleases", "performer", true, "monitor"],
-    ["monitorAllScenes", "studio", true, "scope"],
-    ["monitorAllScenes", "studio", false, "monitor"],
-    ["monitorAllScenes", "performer", true, "monitor"],
-    ["unmonitor", "studio", true, "unmonitor"],
-    ["addMyScenes", "studio", true, "add-my-scenes"],
-    ["linkFiles", "studio", true, "link-files"],
-    ["searchAllMonitored", "studio", true, "search-all-monitored"],
-    ["qualityProfile", "studio", true, "quality-profile"],
-  ] as const)("carries %s of a %s monitored: %s out at %s", (id, kind, monitored, route) =>
-    expect(routeFor(id, kind, monitored)).toBe(route),
-  );
 });
 
 const ALL_SCENES_FOR_ONE =
@@ -349,30 +328,23 @@ const ALL_SCENES_FOR_ONE =
 
 const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
 
-const NEW_RELEASES_FOR_ONE_PERFORMER =
-  "Scenes that StashDB adds from now on can download when your indexers offer them. Scenes already on StashDB are not monitored by this, even if they are not released yet. Scenes that Whisparr already monitors can still download. For a performer monitored for all scenes, every older scene can still download.";
-
 const NEW_RELEASES_FOR_ONE =
-  "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.";
+  "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.";
 
 describe("the rows that are confirmed before they are sent", () =>
   it.each([
-    ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE, true],
-    ["monitorNewReleases", "performer", NEW_RELEASES_FOR_ONE_PERFORMER, false],
-    ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
-    ["monitorAllScenes", "performer", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`, false],
-    ["unmonitor", "studio", null, false],
-    ["addMyScenes", "studio", null, false],
-    ["linkFiles", "studio", null, false],
+    ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE],
+    ["monitorNewReleases", "performer", NEW_RELEASES_FOR_ONE],
+    ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`],
+    ["monitorAllScenes", "performer", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`],
+    ["unmonitor", "studio", null],
+    ["addMyScenes", "studio", null],
+    ["linkFiles", "studio", null],
     [
       "searchAllMonitored",
       "studio",
       "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
-      false,
     ],
-  ] as const)("%s of a %s", (id, kind, confirmation, cannotBeUndone) => {
-    const action = MONITOR_ACTIONS[id];
-
-    expect(action.confirmation?.(1, kind, "StashDB") ?? null).toBe(confirmation);
-    expect(action.cannotBeUndoneFor === kind).toBe(cannotBeUndone);
-  }));
+  ] as const)("%s of a %s", (id, kind, confirmation) =>
+    expect(MONITOR_ACTIONS[id].confirmation?.(1, kind) ?? null).toBe(confirmation),
+  ));

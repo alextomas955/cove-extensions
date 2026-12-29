@@ -11,7 +11,7 @@ internal sealed class CleanUpDeletedFilesJob(
 {
     internal const string JobId = "clean-up-deleted-files";
 
-    internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(bool readsLinks, CoreJobProgress progress, CancellationToken ct)
     {
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
@@ -24,7 +24,7 @@ internal sealed class CleanUpDeletedFilesJob(
 
         var run = await aiming.AtAsync(checkedAddress, "No links were removed.", ct).ConfigureAwait(false)
             is { } target
-                ? await deletedFiles.RunAsync(target, ct).ConfigureAwait(false)
+                ? await deletedFiles.RunAsync(target, readsLinks, ct).ConfigureAwait(false)
                 : new LinkRun();
 
         new RunReport(LinkSummary.OfCleanUp(run), run.Ending)

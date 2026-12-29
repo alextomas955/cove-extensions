@@ -15,7 +15,6 @@ public sealed class EntityIdentityTests
     [Theory]
     [InlineData("monitor", "stashDb")]
     [InlineData("unmonitor", "stashDb")]
-    [InlineData("scope", "stashDb")]
     [InlineData("search-all-monitored", "stashDb")]
     [InlineData("add-my-scenes", null)]
     [InlineData("link-files", null)]

@@ -195,7 +195,6 @@ test.each([
   async (state, says) => {
     tabOver(
       missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
-      "allScenes",
       EXCLUDED_LIST,
     );
     onRoute(
@@ -220,7 +219,6 @@ test("Remove exclusion for the ticked excluded scenes is sent without a confirma
   const user = userEvent.setup();
   tabOver(
     missingPage({ cards: [{ ...CARD, state: "excluded" }], catalogueSize: 1, excludedCount: 1 }),
-    "allScenes",
     EXCLUDED_LIST,
   );
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });

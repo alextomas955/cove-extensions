@@ -30,7 +30,7 @@ Do steps 1 to 4 in one pull request.
 5. Tag the merge commit on `main` and push the tag. The tag is the `tagPrefix` from
    `extensions/catalog.json`, then `v` and the version, such as `renamer/v0.6.0`.
 6. When the workflow is done, open the row's `downloadUrl` and check that the ZIP downloads.
-7. Open a pull request in Cove's extension registry with the extension's registry file.
+7. [Open the registry pull request](#open-the-registry-pull-request).
 
 Do step 7 last. The registry downloads the ZIP to compute its checksum, and refuses the pull request
 when the address returns a 404.
@@ -94,8 +94,26 @@ whom that ZIP works.
 A row in `versions` has `version`, `downloadUrl`, `minCoveVersion` and `changelog`. Copy the shape from
 the row below it, or from Renamer's file for a first release.
 
-Leave out what the registry's own CI writes:
+Leave out `checksum`, `releasedAt` and `index.json`. A checksum written by hand could hide a wrong file.
 
-- `checksum`, computed from the `downloadUrl`. A checksum written by hand could hide a wrong file.
-- `releasedAt`, set when the registry pull request merges.
-- `index.json`, which is generated again.
+## Open the registry pull request
+
+Work in a fork of [the registry](https://github.com/yourcove/officialextensionregistry), on a branch from
+its current `main`.
+
+- **First release:** copy the registry file to `extensions/`.
+- **Later release:** add only the new row to the file that is there. A copy of the whole file would remove
+  the release dates of the older rows.
+
+Then run the registry's own script, on Linux or in WSL:
+
+```sh
+awk "/<<'PY'/{f=1;next} /^ *PY\$/{exit} f" .github/workflows/validate.yml | sed 's/^ \{10\}//' | python3 -
+```
+
+Commit everything it changes. The registry's CI cannot push to a fork, so it fails when the output of this
+script is not in the pull request.
+
+- The script downloads every ZIP in the registry to compute its checksum, so it takes a while.
+- It can also change files of other extensions. Commit those too, or the same check fails.
+- Do not add `releasedAt`. The registry sets it at the merge.

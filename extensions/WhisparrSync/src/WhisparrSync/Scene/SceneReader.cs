@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -6,7 +7,9 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Scene;
 
-internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row);
+/// <param name="BegunBefore">What <see cref="UnsettledSceneWrites.Begun"/> was before the row was
+/// read.</param>
+internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row, long BegunBefore);
 
 internal sealed class SceneReader(EntityIdentityPort identities)
 {
@@ -56,8 +59,9 @@ internal sealed class SceneReader(EntityIdentityPort identities)
             return (null, refusal);
         }
 
+        var begunBefore = resolved.Target.Unsettled.Begun;
         return await resolved.ReadRowAsync(ct).ConfigureAwait(false) is { } row
-            ? (new SceneGround(resolved, row), RefusalKind.None)
+            ? (new SceneGround(resolved, row, begunBefore), RefusalKind.None)
             : (null, RefusalKind.DidNotReachWhisparr);
     }
 

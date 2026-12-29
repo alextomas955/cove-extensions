@@ -21,12 +21,14 @@ public sealed class MonitorPathTests
     // wrong table names something Whisparr knows. The body names four more, and none is sent.
     [Theory]
     [InlineData("studio", ExampleLibrary.Studio, MonitorScope.FutureScenes)]
+    [InlineData("performer", ExampleLibrary.Performer, MonitorScope.FutureScenes)]
     [InlineData("performer", ExampleLibrary.Performer, MonitorScope.AllScenes)]
     public async Task MonitorAddsWhatWhisparrDoesNotHoldAndReadsItBack(
         string kind, string foreignId, MonitorScope scope)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(
             held: false, clock: new MovableClock(new DateTimeOffset(2026, 9, 2, 14, 30, 5, TimeSpan.Zero)));
+        host.Whisparr.NamesStartDateTags("mine");
         var offeredFirst = host.Whisparr.HoldsQualityProfile("Offered first");
         host.Whisparr.QualityProfiles.Remove(offeredFirst);
         host.Whisparr.QualityProfiles.Insert(0, offeredFirst);
@@ -56,7 +58,7 @@ public sealed class MonitorPathTests
                 "POST command",
                 $"GET {kind}/{foreignId}",
             ],
-            Sent(host).Where(sent => sent != "GET filesystem"));
+            Sent(host).Where(sent => sent is not ("GET filesystem" or "GET config/host")));
 
         var add = Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, kind)).Json!.AsObject();
         Assert.Equal(foreignId, add["foreignId"]!.GetValue<string>());
@@ -66,7 +68,7 @@ public sealed class MonitorPathTests
         Assert.True(add["monitored"]!.GetValue<bool>());
         Assert.False(add["searchOnAdd"]!.GetValue<bool>());
         Assert.Equal(
-            kind == "studio" ? "2026-09-02T14:30:05Z" : null, add["afterDate"]?.GetValue<string>());
+            scope is MonitorScope.FutureScenes ? "2026-09-02T00:00:00Z" : null, add["afterDate"]?.GetValue<string>());
 
         // Neither resource has this member, so Whisparr would take no notice of a search turned off in it.
         Assert.False(add.ContainsKey("addOptions"));
@@ -159,33 +161,43 @@ public sealed class MonitorPathTests
 
     // The profile and the root of a held entity are its own, so neither list is read.
     [Theory]
-    [InlineData(null, "futureScenes", MonitorScope.FutureScenes)]
-    [InlineData(Gate, "allScenes", MonitorScope.AllScenes)]
-    public async Task MonitorTurnsAHeldStudioOnAtTheScopeAskedForInOneWrite(
-        string? afterDate, string asked, MonitorScope scope)
+    [InlineData("studio", false, null, "futureScenes", MonitorScope.FutureScenes)]
+    [InlineData("studio", false, Gate, "allScenes", MonitorScope.AllScenes)]
+    [InlineData("studio", true, null, "futureScenes", MonitorScope.FutureScenes)]
+    [InlineData("performer", false, null, "futureScenes", MonitorScope.FutureScenes)]
+    [InlineData("performer", true, null, "futureScenes", MonitorScope.FutureScenes)]
+    [InlineData("performer", true, Gate, "allScenes", MonitorScope.AllScenes)]
+    public async Task MonitorSetsAHeldOneToTheScopeAskedForInOneWrite(
+        string kind, bool monitored, string? afterDate, string asked, MonitorScope scope)
     {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
-        host.Whisparr.Studios[0]["afterDate"] = afterDate;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
+        host.Whisparr.NamesStartDateTags("mine");
+        var row = (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0];
+        row["afterDate"] = afterDate;
 
-        var view = await host.PressEntityAsync("monitor", new { scope = asked });
+        var view = await host.PressEntityAsync("monitor", new { scope = asked }, kind);
 
         Assert.Equal((RefusalKind.None, true, scope), (view.Refusal.Kind, view.Monitored, view.Scope));
+        Assert.NotNull(view.JobId);
+        var read = kind == "studio" ? ReadStudio : ReadPerformer;
         Assert.Equal(
-            [ReadStudio, "PUT studio/editor", ReadStudio, "POST command"], Sent(host));
+            [read, $"PUT {kind}/editor", read, .. monitored ? [] : new[] { "POST command" }],
+            Sent(host).Where(sent => sent != "GET config/host"));
         Assert.Equal(
-            ["afterDate", "monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
+            new[] { "afterDate", "monitored", "searchOnAdd", kind + "Ids", "whisparrMonitorNewItems" }.Order(),
             Members(host.Whisparr.Writes[0]));
-        Assert.True(host.Whisparr.Studios[0]["whisparrMonitorNewItems"]!.GetValue<bool>());
+        Assert.Equal(asked == "futureScenes", row["afterDate"] is not null);
     }
 
-    // The date is the one the studio was monitored from, so a second press must not move it. The first
-    // row is a studio that Track only added.
+    // The date is the one that the studio was monitored from before. The first row is a studio that was
+    // added without monitoring.
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task MonitorAtTheScopeAStudioHasTurnsItOnAndKeepsItsDate(bool monitored, bool wantsNew)
+    public async Task MonitorNewReleasesOnAStudioThatIsNotMonitoredReplacesItsOldDate(bool monitored, bool wantsNew)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
+        host.Whisparr.NamesStartDateTags("mine");
         host.Whisparr.Studios[0]["whisparrMonitorNewItems"] = wantsNew;
         host.Whisparr.Studios[0]["afterDate"] = Gate;
 
@@ -194,8 +206,9 @@ public sealed class MonitorPathTests
         Assert.Equal(
             (RefusalKind.None, true, MonitorScope.FutureScenes), (view.Refusal.Kind, view.Monitored, view.Scope));
         Assert.Equal(
-            ["monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"], Members(host.Whisparr.Writes[0]));
-        Assert.Equal(Gate, host.Whisparr.Studios[0]["afterDate"]!.GetValue<string>());
+            ["afterDate", "monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
+            Members(host.Whisparr.Writes[0]));
+        Assert.NotEqual(Gate, host.Whisparr.Studios[0]["afterDate"]!.GetValue<string>());
         Assert.True(host.Whisparr.Studios[0]["whisparrMonitorNewItems"]!.GetValue<bool>());
         Assert.Contains("POST command", Sent(host));
     }
@@ -216,7 +229,7 @@ public sealed class MonitorPathTests
             Sent(host));
         var id = host.Whisparr.Performers[0]["id"]!.GetValue<int>();
         Assert.Equal(
-            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false,"afterDate":""}""",
+            $$"""{"performerIds":[{{id}}],"monitored":true,"whisparrMonitorNewItems":true,"searchOnAdd":false}""",
             host.Whisparr.Writes[0].Body);
         var refresh = host.Whisparr.Writes[^1].Json!;
         Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
@@ -267,6 +280,7 @@ public sealed class MonitorPathTests
     public async Task AMonitorOfAHeldStudioThatTheNextReadDoesNotShowIsNotReportedAsMonitored()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Whisparr.NamesStartDateTags("mine");
         host.Whisparr.AnswersAfterAWrite(
             "studio/" + ExampleLibrary.Studio, () => new HttpResponseMessage(HttpStatusCode.NotFound));
 
@@ -300,7 +314,8 @@ public sealed class MonitorPathTests
     [InlineData("monitor", "PUT studio/editor")]
     [InlineData("unmonitor", ReadStudio)]
     [InlineData("unmonitor", "PUT studio/editor")]
-    [InlineData("scope", "PUT studio/editor")]
+    [InlineData("monitor", "GET config/host")]
+    [InlineData("monitor", "PUT config/host")]
     [InlineData("search-all-monitored", "POST command")]
     [InlineData("add-my-scenes", "GET config/metadatasource")]
     [InlineData("add-my-scenes", "GET qualityprofile")]
@@ -354,42 +369,6 @@ public sealed class MonitorPathTests
         Assert.Equal(
             (RefusalKind.None, tracked, false), (view.Refusal.Kind, view.Present, view.Monitored));
         Assert.Empty(host.Whisparr.Writes);
-    }
-
-    // The wider scope starts the run that marks the scenes Whisparr lists already. A studio that is not
-    // monitored has no scope, and nothing to mark.
-    [Theory]
-    [InlineData(true, Gate, "allScenes", MonitorScope.AllScenes, true)]
-    [InlineData(true, null, "futureScenes", MonitorScope.FutureScenes, false)]
-    [InlineData(false, Gate, "allScenes", null, false)]
-    public async Task AScopeChangeSetsTheDateAndLeavesMonitoringAsItIs(
-        bool monitored, string? afterDate, string asked, MonitorScope? scope, bool starts)
-    {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
-        var row = host.Whisparr.Studios[0];
-        row["afterDate"] = afterDate;
-
-        var view = await host.PressEntityAsync("scope", new { scope = asked });
-
-        Assert.Equal((RefusalKind.None, monitored, scope), (view.Refusal.Kind, view.Monitored, view.Scope));
-        Assert.Equal(starts, view.JobId is not null);
-        Assert.Equal(["afterDate", "searchOnAdd", "studioIds"], Members(Assert.Single(host.Whisparr.Writes)));
-        Assert.Equal(monitored, row["monitored"]!.GetValue<bool>());
-        Assert.Equal(asked == "futureScenes", row["afterDate"] is not null);
-    }
-
-    // A performer changes its scope with the monitor route.
-    [Theory]
-    [InlineData("performer", "futureScenes")]
-    [InlineData("studio", null)]
-    public async Task AScopeThatCannotBeSetIsABadRequestAndSendsNothing(string kind, string? scope)
-    {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
-
-        using var answered = await host.PostRawAsync($"entity/{kind}/1/scope", new { scope });
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Whisparr.Requests);
     }
 
     private static List<string> Sent(WhisparrSyncHost host)

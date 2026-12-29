@@ -36,7 +36,7 @@ public sealed class LinkEntityFilesTests
     // The setup can stop passing between the press and the job.
     [Theory]
     [InlineData(false, "No files were linked. ")]
-    [InlineData(true, "No files were linked and the older scenes were not monitored. ")]
+    [InlineData(true, "No files were linked, and older scenes may not be monitored. ")]
     public async Task AJobWhoseSetupIsNotCompleteWhenItStartsSendsNothingAndFailsSayingWhy(
         bool allScenes, string nothingDone)
     {
@@ -53,7 +53,7 @@ public sealed class LinkEntityFilesTests
     // The setup check still reads the source, and the read after it does not.
     [Theory]
     [InlineData(false, "No files were linked. ")]
-    [InlineData(true, "No files were linked and the older scenes were not monitored. ")]
+    [InlineData(true, "No files were linked, and older scenes may not be monitored. ")]
     public async Task AJobThatCannotReadTheMetadataSourceFailsSayingWhatItDidNotDo(
         bool allScenes, string nothingDone)
     {
@@ -256,7 +256,7 @@ public sealed class LinkEntityFilesTests
         await host.HoldSetupAsync();
         if (allScenes)
         {
-            await host.PressEntityAsync("scope", new { scope = "allScenes" });
+            await host.PressEntityAsync("monitor", new { scope = "allScenes" });
         }
         else
         {

@@ -1,4 +1,5 @@
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -30,6 +31,95 @@ public sealed class ImportArrivalTests
 
         Assert.Equal([folder + "/Scene.2026.mp4"], await PathsAsync(host));
         Assert.True(WhisparrSyncHost.IsOneFile(folder + InTheTree, folder + "/Scene.2026.mp4"));
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    private const string InANestedRoot = "/per-studio/Studio/Scene.2026.mp4";
+
+    // The other file has the path that is left without the name of the root folder. Where the two programs
+    // have two paths to the library, the user has entered Whisparr's.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ADownloadInARootFolderInsideTheLibraryIsTakenOnlyWhereWhisparrPutIt(
+        bool onOnePath, bool isStillThere)
+    {
+        await using var host = await StartAsync();
+        var folder = host.LibraryFolder;
+        var inWhisparr = onOnePath ? folder : Root;
+        host.Whisparr.Mount(inWhisparr, folder);
+        MoveTheRootFolder(host, inWhisparr + "/per-studio");
+        if (!onOnePath)
+        {
+            await host.PutAsync<FolderMappingSaveResult>(
+                "addressing/folder-mappings", new { coveRoot = folder, instancePath = Root });
+        }
+
+        var delivery = host.Whisparr.Downloads(Scene, inWhisparr + InANestedRoot, Now, "one content");
+        Directory.CreateDirectory(folder + "/Studio");
+        await File.WriteAllTextAsync(folder + "/Studio/Scene.2026.mp4", "one content", Ct);
+        if (!isStillThere)
+        {
+            File.Delete(folder + InANestedRoot);
+        }
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Equal(isStillThere ? [folder + InANestedRoot] : [], await PathsAsync(host));
+        Assert.Equal(
+            isStillThere ? [] : [ImportRefusalCause.NotFoundUnderAnyRoot],
+            (await host.RefusedAsync()).Select(refused => refused.Cause));
+    }
+
+    // Cove has scanned no video that Whisparr could be asked about.
+    [Fact]
+    public async Task TheFirstFileOfALibraryIsTakenInANestedRootFolderWhereBothProgramsUseOnePath()
+    {
+        await using var host = await StartAsync();
+        var folder = host.LibraryFolder;
+        await host.Library.ForgetFileAsync(folder + "/held/scene.mp4");
+        host.Whisparr.Mount(folder, folder);
+        MoveTheRootFolder(host, folder + "/per-studio");
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, folder + InANestedRoot, Now));
+
+        Assert.Equal([folder + InANestedRoot], await PathsAsync(host));
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    // Cove has scanned no video in the new library path, so its path in Whisparr is not known yet. The path
+    // around it in Whisparr is.
+    [Fact]
+    public async Task TheFirstFileOfANewLibraryPathIsTakenWhereWhisparrHasItInsideAnotherOne()
+    {
+        await using var host = await StartAsync();
+        var added = host.AddLibraryFolder(Root + "/new");
+        MoveTheRootFolder(host, Root + "/new");
+        await host.PutAsync<FolderMappingSaveResult>(
+            "addressing/folder-mappings", new { coveRoot = host.LibraryFolder, instancePath = Root });
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + "/new/Studio/Scene.2026.mp4", Now));
+
+        Assert.Equal([added + "/Studio/Scene.2026.mp4"], await PathsAsync(host));
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    [Fact]
+    public async Task ADownloadIsTakenWhereWhisparrSpellsAFolderOfALibraryPathInAnotherCase()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "one folder has two spellings only on Windows");
+        await using var host = await StartAsync();
+        var folder = host.LibraryFolder;
+        await host.Library.ForgetFileAsync(folder + "/held/scene.mp4");
+        host.Configuration.CovePaths.Add(new CovePath { Path = folder + "/scenes" });
+        host.Whisparr.Mount(folder, folder);
+        MoveTheRootFolder(host, folder + "/Scenes");
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, folder + "/Scenes/Scene.2026.mp4", Now));
+
+        Assert.Equal([folder + "/scenes/Scene.2026.mp4"], await PathsAsync(host));
         Assert.Empty(await host.RefusedAsync());
     }
 
@@ -215,9 +305,7 @@ public sealed class ImportArrivalTests
             await db.SaveChangesAsync(Ct);
         }
 
-        host.Whisparr.RootFolders.Clear();
-        host.Whisparr.HoldsRootFolder(rootFolder, accessible: true);
-        host.Clock.Advance(ReportedRootCache.Lifetime);
+        MoveTheRootFolder(host, rootFolder);
         var files = await host.FilesAsync();
 
         await host.DeliverTakenAsync(host.Whisparr.Reports(
@@ -247,6 +335,14 @@ public sealed class ImportArrivalTests
     }
 
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
+
+    // What was read about the earlier one is held for a time.
+    private static void MoveTheRootFolder(WhisparrSyncHost host, string rootFolder)
+    {
+        host.Whisparr.RootFolders.Clear();
+        host.Whisparr.HoldsRootFolder(rootFolder, accessible: true);
+        host.Clock.Advance(FolderAgreementCache.Lifetime);
+    }
 
     private static async Task<WhisparrSyncHost> StartAsync(string rootFolder = Root)
     {

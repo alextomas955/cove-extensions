@@ -90,6 +90,17 @@ internal static partial class TreeLinkPort
         }
     }
 
+    /// <summary>
+    /// The folder's number on its drive. Null where it could not be read, and where the drive gives no
+    /// numbers.
+    /// </summary>
+    /// <remarks>
+    /// Without the drive's own number, because Linux can give one drive another number each time it is
+    /// mounted.
+    /// </remarks>
+    public static long? FolderNumber(string path)
+        => IdentifyFolder(path) is { Number: not 0 and var number } ? unchecked((long)number) : null;
+
     /// <summary>Never overwrites. The folder above the new name has to be there already.</summary>
     public static LinkOutcome Link(string existingPath, string newPath, FileRefusalLog refusals)
     {
@@ -152,6 +163,13 @@ internal static partial class TreeLinkPort
     /// videos in such a folder, until anything is put in it.
     /// </summary>
     public static bool IsMissingOrEmpty(string folder) => !NamesIn(folder).Any();
+
+    /// <summary>False for a folder that is not there or that Cove may not read.</summary>
+    public static bool CanBeListed(string folder)
+    {
+        using var walk = Opened(() => Directory.EnumerateFileSystemEntries(folder));
+        return walk is not null;
+    }
 
     /// <summary>
     /// Leaf names, streamed. Empty for a folder that is not there or cannot be read.

@@ -1,5 +1,5 @@
 /**
- * Sends nothing. The chosen mode is handed back, and one Cove cannot undo only once it is
+ * Sends nothing. The chosen mode is handed back, and one that starts downloads only once it is
  * confirmed.
  */
 import { useState } from "react";
@@ -24,13 +24,10 @@ type EntryChoiceRow = MissingEntryRow & {
 
 export function MissingEntryDialog({
   kind,
-  source,
   anchor,
   onChoose,
 }: Readonly<{
   kind: WhisparrEntityKind;
-  /** The name of the metadata source. */
-  source: string;
   anchor: HTMLElement;
   /** Null when the user leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
@@ -50,8 +47,7 @@ export function MissingEntryDialog({
       <PortaledConfirm
         label={confirming.row.label}
         message={confirming.message}
-        // Cove cannot take a studio's older scenes off Whisparr's exclusion list.
-        destructive={kind === "studio" && confirming.row.mode === "monitorNewReleases"}
+        destructive={false}
         onConfirm={() => onChoose(confirming.row.mode)}
         onCancel={() => setConfirming(null)}
       />
@@ -70,7 +66,7 @@ export function MissingEntryDialog({
           return;
         }
 
-        const message = ENTRY_CONFIRMATION[row.mode]?.(kind, source) ?? null;
+        const message = ENTRY_CONFIRMATION[row.mode]?.(kind) ?? null;
         if (message !== null) {
           setConfirming({ row, message });
           return;

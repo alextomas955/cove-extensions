@@ -21,10 +21,6 @@ internal sealed partial class WhisparrInstance
         return answered.Read(EntityOnInstance.In);
     }
 
-    /// <summary>
-    /// Monitors at <paramref name="scope"/>, which applies to a studio only. A performer is added
-    /// for all scenes: this extension sets no date gate on one.
-    /// </summary>
     public async Task<WhisparrAnswer<int?>> AddMonitoredEntityAsync(
         WhisparrEntityKind kind,
         string foreignId,
@@ -35,17 +31,16 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, clock.GetUtcNow()), ct), ct),
+                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, Clock.GetUtcNow()), ct), ct),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.AddPerformer(foreignId, tracksOnly: false, defaults), ct), ct),
+                    WhisparrBodyProjector.AddPerformer(foreignId, scope, defaults, Clock.GetUtcNow()), ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false)).Read(EntityIdIn);
 
     /// <summary>
-    /// Setting it true also makes Whisparr want new scenes and turns search-on-add off, and takes
-    /// the date gate off a performer. Setting it false changes nothing already wanted. Every other
-    /// field stays.
+    /// Setting it true also makes Whisparr want new scenes and turns search-on-add off. Setting it
+    /// false changes nothing already wanted. Every other field stays, the date gate included.
     /// </summary>
     public async Task<WhisparrAnswer> SetEntityMonitoredAsync(
         WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct)
@@ -66,15 +61,15 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     // A patch carrying only the flag. Replacing the whole resource would drop whatever the read did
     // not answer with.
-    public async Task<WhisparrAnswer> SetSceneMonitoredAsync(
+    public async Task<WhisparrAnswer<RegisteredScene>> SetSceneMonitoredAsync(
         int sceneId, bool monitored, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
 
-        return await GeneratedSendAsync(
+        return (await GeneratedSendAsync(
             (WhisparrApi.MovieApi api) => api.PatchMovieByIdAsync(
                 sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct),
-            ct).ConfigureAwait(false);
+            ct).ConfigureAwait(false)).Read(RegisteredScene.In);
     }
 
     /// <summary>
@@ -98,35 +93,30 @@ internal sealed partial class WhisparrInstance
     /// <paramref name="sceneId"/> is Whisparr's own identifier. Whisparr judges the next release it
     /// finds by the profile, and searches for nothing.
     /// </summary>
-    public async Task<WhisparrAnswer> SetSceneQualityProfileAsync(
+    public async Task<WhisparrAnswer<RegisteredScene>> SetSceneQualityProfileAsync(
         int sceneId, int qualityProfileId, CancellationToken ct)
-        => await GeneratedSendAsync(
+        => (await GeneratedSendAsync(
             (WhisparrApi.MovieEditorApi api) => api.PutMovieEditorAsync(
                 WhisparrBodyProjector.SetSceneQualityProfile(sceneId, qualityProfileId), ct), ct)
-            .ConfigureAwait(false);
-
-    /// <summary>
-    /// One write, never <see cref="SetStudioScopeAsync"/> followed by <see
-    /// cref="SetEntityMonitoredAsync"/>: Whisparr can undo the second of two writes to one studio
-    /// sent in a row, and answers both as accepted.
-    /// </summary>
-    public async Task<WhisparrAnswer> MonitorStudioAtAsync(
-        int entityId, MonitorScope scope, CancellationToken ct)
-        => await GeneratedSendAsync(
-            (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.MonitorStudioAt(entityId, scope, clock.GetUtcNow()), ct), ct)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false)).Read(RegisteredScene.InListOfOne);
 
     /// <summary>
     /// The scope decides only what a later catalogue read adds. It marks or unmarks no scene
-    /// Whisparr already holds.
+    /// Whisparr already holds. One write, because Whisparr can undo the second of two writes to one
+    /// entity sent in a row, and answers both as accepted.
     /// </summary>
-    public async Task<WhisparrAnswer> SetStudioScopeAsync(
-        int entityId, MonitorScope scope, CancellationToken ct)
-        => await GeneratedSendAsync(
-            (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
-                WhisparrBodyProjector.WithScope(entityId, scope, clock.GetUtcNow()), ct), ct)
-            .ConfigureAwait(false);
+    public async Task<WhisparrAnswer> MonitorEntityAtAsync(
+        WhisparrEntityKind kind, int entityId, MonitorScope scope, CancellationToken ct)
+        => await (kind switch
+        {
+            WhisparrEntityKind.Studio => GeneratedSendAsync(
+                (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
+                    WhisparrBodyProjector.MonitorStudioAt(entityId, scope, Clock.GetUtcNow()), ct), ct),
+            WhisparrEntityKind.Performer => GeneratedSendAsync(
+                (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
+                    WhisparrBodyProjector.MonitorPerformerAt(entityId, scope, Clock.GetUtcNow()), ct), ct),
+            _ => throw NoRouteFor(kind),
+        }).ConfigureAwait(false);
 
     /// <summary>
     /// Adds the entity so that Whisparr lists its scenes, without wanting or searching for any of
@@ -138,10 +128,10 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
                 (WhisparrApi.StudioApi api) => api.PostStudioAsync(
-                    WhisparrBodyProjector.AddStudio(foreignId, scope: null, defaults, clock.GetUtcNow()), ct), ct, about: TrackingAdd),
+                    WhisparrBodyProjector.AddStudio(foreignId, scope: null, defaults, Clock.GetUtcNow()), ct), ct, about: TrackingAdd),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
                 (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
-                    WhisparrBodyProjector.AddPerformer(foreignId, tracksOnly: true, defaults), ct), ct, about: TrackingAdd),
+                    WhisparrBodyProjector.AddPerformer(foreignId, scope: null, defaults, Clock.GetUtcNow()), ct), ct, about: TrackingAdd),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false)).Read(EntityIdIn);
 

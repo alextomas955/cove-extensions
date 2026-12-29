@@ -57,7 +57,9 @@ internal sealed partial class WhisparrDouble
         switch (sent.ToString())
         {
             case "GET command":
-                return Ok(ListOf(Commands));
+                var listed = Ok(ListOf(Commands));
+                _ownRefreshes.ForEach(refresh => refresh.Goes());
+                return listed;
             case "POST command":
                 var command = sent.Json!.AsObject();
                 return CommandNames.Contains(Text(command, "name")!)
@@ -150,6 +152,108 @@ internal sealed partial class WhisparrDouble
 
         SyncCatalogue(name, body);
         return row;
+    }
+
+    private readonly List<OwnRefresh> _ownRefreshes = [];
+
+    /// <summary>
+    /// How often the command list is read before the refresh of a new scene begins. It ends after one
+    /// more read.
+    /// </summary>
+    public int ReadsBeforeARefreshBegins { get; set; }
+
+    public void FinishRefreshes()
+    {
+        foreach (var refresh in _ownRefreshes)
+        {
+            refresh.Finish();
+        }
+    }
+
+    // Whisparr refreshes each new scene by itself, after its answer to the add. command is null where the
+    // refresh has none of its own.
+    private void RefreshesItself(JsonObject scene, bool foldersAreMadeByCove, JsonObject? command)
+    {
+        _ownRefreshes.Add(new OwnRefresh(
+            command,
+            scene,
+            foldersAreMadeByCove || !Text(Naming, "sceneFolderFormat")!.Contains("{Scene Performers}", StringComparison.Ordinal)
+                ? null
+                : Text(scene, "path") + " - Example Performer",
+            ReadsBeforeARefreshBegins));
+    }
+
+    // Where the folder changes, Whisparr saves the whole scene as it was when the refresh began.
+    private sealed class OwnRefresh
+    {
+        private readonly JsonObject? _command;
+        private readonly JsonObject _scene;
+        private readonly string? _folder;
+        private int _readsBefore;
+        private JsonObject? _copy;
+        private bool _isOver;
+
+        public OwnRefresh(JsonObject? command, JsonObject scene, string? folder, int readsBefore)
+        {
+            (_command, _scene, _folder, _readsBefore) = (command, scene, folder, readsBefore);
+            BeginsWhereItIsTime();
+        }
+
+        public bool Goes()
+        {
+            if (_isOver)
+            {
+                return false;
+            }
+
+            if (_copy is null)
+            {
+                _readsBefore--;
+                BeginsWhereItIsTime();
+                return true;
+            }
+
+            _isOver = true;
+            Says("completed");
+            if (_folder is not null)
+            {
+                foreach (var (name, value) in _copy)
+                {
+                    _scene[name] = value?.DeepClone();
+                }
+
+                MoveTo(_scene, _folder);
+            }
+
+            _scene.Remove("addOptions");
+            return true;
+        }
+
+        public void Finish()
+        {
+            var goes = true;
+            while (goes)
+            {
+                goes = Goes();
+            }
+        }
+
+        private void BeginsWhereItIsTime()
+        {
+            if (_readsBefore == 0)
+            {
+                Says("started");
+                _copy = _scene.DeepClone().AsObject();
+            }
+        }
+
+        private void Says(string status)
+        {
+            if (_command is not null)
+            {
+                _command["status"] = status;
+            }
+        }
     }
 
     private void Synced(string refresh, string ids, int id)

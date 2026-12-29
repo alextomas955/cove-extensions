@@ -44,19 +44,6 @@ test("says which videos cannot be matched and links to them on the entity's Vide
   });
 });
 
-// Whisparr excludes every scene a new-releases-only studio released before its date, so its list
-// stays short of the source's count for good.
-test("says only new releases are followed and how to get the older scenes, under Monitor new releases", async () => {
-  tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 3806 }), "futureScenes");
-
-  expect(
-    await screen.findByText(
-      "Whisparr monitors only new releases for this studio. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.",
-    ),
-  ).toBeDefined();
-  expect(screen.queryByText(canStillGrow("0", "3,806"))).toBeNull();
-});
-
 test("says the source has no scenes, rather than that every scene is owned, when it counts none", async () => {
   tabOver(
     missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 0, providerName: "a source" }),
@@ -84,7 +71,7 @@ test.each([
   ["Whisparr did not answer", missingPage({ refusal: "whisparrCatalogueNotRead" })],
   ["the read itself failed", errorAnswer(500)],
 ])("with Whisparr down and no list to show, the tab says so once: %s", async (_, answer) => {
-  tabOver(missingPage(), "allScenes", "/studios/7", WHISPARR_DOWN);
+  tabOver(missingPage(), "/studios/7", WHISPARR_DOWN);
   onRoute("GET", MISSING, answer);
 
   expect((await screen.findByRole("alert")).textContent).toBe(
@@ -98,7 +85,6 @@ test.each([
 test("with Whisparr down and an older list on screen, one line says so and the actions say why", async () => {
   tabOver(
     missingPage({ cards: [CARD], catalogueSize: 1, refusal: "whisparrExclusionsNotRead" }),
-    "allScenes",
     "/studios/7",
     WHISPARR_DOWN,
   );
@@ -115,7 +101,7 @@ test("with Whisparr down and an older list on screen, one line says so and the a
 });
 
 test("excluded scenes that were not read are not shown as none, and Clear filters leads back to the list", async () => {
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=status%3Aexcluded&wsmQ=scene");
+  tabOver(missingPage(), "/studios/7?wsmFilters=status%3Aexcluded&wsmQ=scene");
   onRoute("GET", MISSING, (call) =>
     call.query.has("filters")
       ? missingPage({ refusal: "whisparrExcludedScenesNotRead" })
@@ -256,11 +242,7 @@ test("a refused read after a page landed takes away everything drawn from that p
 
 test("says the list covers one studio while the page includes sub-studio content", async () => {
   const line = "This list covers this studio only. Each sub-studio has its own Missing tab.";
-  tabOver(
-    missingPage({ cards: [CARD], catalogueSize: 1 }),
-    "allScenes",
-    "/studios/7?includeSubStudios=true",
-  );
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7?includeSubStudios=true");
   expect(await screen.findByText(line)).toBeDefined();
 
   // Cove's own router sends this event for the page's toggle.
@@ -338,7 +320,7 @@ test("an open confirmation stays when a read of the page answers that nothing is
 });
 
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
+  tabOver(missingPage(), "/studios/7?wsmQ=nothing");
   onRoute("GET", MISSING, (call) =>
     call.query.has("q") ? missingPage() : missingPage({ cards: [CARD], catalogueSize: 1 }),
   );
@@ -349,7 +331,7 @@ test("a search that matches nothing offers Clear search, which reads the list wi
 });
 
 test("a search and a facet that together match nothing offer to clear either", async () => {
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing&wsmFilters=year%3A2024");
+  tabOver(missingPage(), "/studios/7?wsmQ=nothing&wsmFilters=year%3A2024");
 
   expect(await screen.findByRole("button", { name: "Clear filters" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Clear search" })).toBeDefined();
@@ -358,7 +340,6 @@ test("a search and a facet that together match nothing offer to clear either", a
 test("with nothing connected the tab says so once, in place of the cards and the toolbar", async () => {
   tabOver(
     missingPage({ refusal: "noInstanceConnected" }),
-    "allScenes",
     "/studios/7",
     setupFailing({ kind: "connection", reason: "notConfigured" }),
   );
@@ -385,7 +366,6 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
       cards: [CARD],
       catalogueSize: 1,
     }),
-    "allScenes",
     "/studios/7",
     failing,
   );
@@ -416,7 +396,7 @@ test.each([
       reason: "rootNotInCoveLibrary",
       agreement: "nothingResolved",
     });
-    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "allScenes", "/studios/7", failing, {
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", failing, {
       canChangeWhisparr: true,
       canOpenSettings,
     });
@@ -437,7 +417,6 @@ test("an account that cannot configure extensions is told so once, and every car
       cards: [CARD],
       catalogueSize: 1,
     }),
-    "allScenes",
     "/studios/7",
     // A finished setup would not lift the refusal.
     setupFailing({

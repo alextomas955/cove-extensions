@@ -4,25 +4,24 @@
 // A download client is used because Whisparr raises no `Download` event for a file it finds already
 // on disk, and that event is the only one the extension acts on.
 //
-// Whisparr imports into the folder the extension keeps for the scene, which Cove's scan does not
-// see. The extension has to give the file a second name under the library root and register that
-// one.
+// Whisparr's root folder is a folder inside Cove's library path, and the two products have two paths to
+// that library.
 import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
 import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
+import { seedVideo } from "@cove-extensions/e2e/seed-media";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { cleanupStack, registerWebhook, test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_STATUS_ROUTE,
-  COVE_ROOTS,
   COVE_SHARED,
+  extensionRoute,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
-import { addCoveLibraryRoot } from "../../lib/cove-library-roots.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { WHISPARR_DATA_MOUNT } from "../../lib/whisparr-fixture.mjs";
 import { WHISPARR_APP_USER } from "../../lib/whisparr-images.mjs";
@@ -32,13 +31,11 @@ const SPEC_BUDGET_MS = 600_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-/** As each product spells it. */
-const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
-const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
-
 const IMPORT_BUDGET_MS = 300_000;
 
-// The library holds no file until the import, so the setup check cannot pass before the body runs.
+const asCoveReachesIt = (path) => path.replace(WHISPARR_DATA_MOUNT, COVE_SHARED);
+
+// Cove finds the library in this Whisparr only with the path that the test enters.
 test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false, stashdbStub: true });
 
 /**
@@ -87,7 +84,7 @@ async function printWhereItStopped({ api, cove, indexer, instance, target, whisp
   }
 }
 
-test("a grab downloads through a real engine, imports, and reaches Cove on Whisparr's own word", async ({
+test("a real download reaches Cove from a root folder inside the library, and from the folder for links", async ({
   isolatedCove,
   connected,
 }) => {
@@ -104,15 +101,9 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
       dataMount: WHISPARR_DATA_MOUNT,
     });
 
-    // The same directory as Whisparr's root. Without it the reported path re-roots under /shared
-    // and misses the file by one directory.
-    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
-
-    await registerWebhook(api, isolatedCove);
-
     // Whisparr refuses a root folder that does not exist, and an import into a folder it cannot
     // write reports success and attaches no file.
-    const treeRoot = `${WHISPARR_MEDIA_ROOT}/${TREE_FOLDER}`;
+    const treeRoot = `${WHISPARR_DATA_MOUNT}/${TREE_FOLDER}`;
     await container.exec(["mkdir", "-p", treeRoot], { user: "root" });
     await container.exec(["chown", "-R", WHISPARR_APP_USER, WHISPARR_DATA_MOUNT], {
       user: "root",
@@ -122,80 +113,92 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // its completed download is then imported outside that folder.
     const declared = await instance.post("/api/v5/rootfolder", { path: treeRoot });
     expect(declared.ok, `Whisparr refused the root folder: ${declared.text}`).toBe(true);
-    const target = await seedSiteScene(whisparr, {
-      foreignId: randomUUID(),
-      title: `Acquire ${run}`,
-      rootFolderPath: treeRoot,
-      releaseDate: "2025-01-01",
+
+    // The sample is what Cove asks Whisparr about, to check the entered path.
+    await seedVideo(isolatedCove, {
+      destDir: COVE_SHARED,
+      destName: `Cove E2E Setup Sample ${run}.mp4`,
     });
-
-    await container.exec(["mkdir", "-p", target.path], { user: "root" });
-    await container.exec(["chown", "-R", WHISPARR_APP_USER, WHISPARR_DATA_MOUNT], {
-      user: "root",
+    await sharedBetweenBothProducts(cove, COVE_SHARED);
+    const entered = await api.put(extensionRoute("addressing/folder-mappings"), {
+      coveRoot: COVE_SHARED,
+      instancePath: WHISPARR_DATA_MOUNT,
     });
-    // After the ownership pass, which would otherwise take the root back from Cove.
-    await sharedBetweenBothProducts(cove, COVE_MEDIA_ROOT);
+    expect(entered.json?.outcome, entered.text).toBe("stored");
+    await registerWebhook(api, isolatedCove);
 
-    expect(
-      await videoPathsIn(api),
-      "Cove already held a video before anything was downloaded",
-    ).toEqual([]);
+    // Cove's scan does not see the folder for links, so the extension gives a file there a second
+    // name at the top of the library path and registers that one.
+    const placements = [
+      {
+        where: "the root folder",
+        scene: { releaseDate: "2025-01-01" },
+        folder: `${WHISPARR_DATA_MOUNT}/media/`,
+        inCove: asCoveReachesIt,
+      },
+      {
+        where: "the folder for links",
+        scene: { releaseDate: "2025-01-02", rootFolderPath: treeRoot },
+        folder: `${treeRoot}/`,
+        inCove: (path) => `${COVE_SHARED}/${path.split("/").pop()}`,
+      },
+    ];
+    for (const { where, scene, folder, inCove } of placements) {
+      const target = await seedSiteScene(whisparr, {
+        foreignId: randomUUID(),
+        title: `Acquire ${run}`,
+        ...scene,
+      });
+      await container.exec(["mkdir", "-p", target.path], { user: "root" });
+      await container.exec(["chown", "-R", WHISPARR_APP_USER, WHISPARR_DATA_MOUNT], {
+        user: "root",
+      });
+      // After the ownership pass, which would otherwise take the library from Cove.
+      await sharedBetweenBothProducts(cove, COVE_SHARED);
 
-    // Whisparr can compose a folder of its own below the root it is given, so only the tree is
-    // asserted.
-    expect(
-      await entryPath(instance, target.id),
-      "the instance no longer holds the entry inside the tree",
-    ).toContain(`/${TREE_FOLDER}/`);
+      const heldBefore = await videoPathsIn(api);
+      try {
+        const imported = await download(instance, target.id);
+        expect(imported.path, `Whisparr put the file outside ${where}`).toContain(folder);
+        // A file can be registered and attached to nothing.
+        await expect
+          .poll(() => ownedEntryHoldsFile(instance, target.id), {
+            message: "Whisparr's entry does not read as holding the file",
+          })
+          .toBe(true);
 
-    try {
-      const imported = await download(instance, target.id);
-      // A file can be registered and attached to nothing.
-      await expect
-        .poll(() => ownedEntryHoldsFile(instance, target.id), {
-          message: "Whisparr's entry does not read as holding the file",
-        })
-        .toBe(true);
+        const added = await pollUntil(
+          async () => (await videoPathsIn(api)).filter((path) => !heldBefore.includes(path)),
+          (paths) => paths.length > 0,
+          {
+            timeoutMs: IMPORT_BUDGET_MS,
+            intervalMs: 2000,
+            label: `Cove holds a video for the file Whisparr imported into ${where}`,
+          },
+        );
+        expect(added).toEqual([inCove(imported.path)]);
 
-      const held = await pollUntil(
-        () => videoPathsIn(api),
-        (paths) => paths.length > 0,
-        {
-          timeoutMs: IMPORT_BUDGET_MS,
-          intervalMs: 2000,
-          label: "Cove holds a video for the file Whisparr imported",
-        },
-      );
-
-      // A placed file goes to the top of the library root its tree sits under.
-      const arrivalAsCoveReachesIt = imported.path.replace(WHISPARR_DATA_MOUNT, COVE_SHARED);
-      expect(held, "Cove holds something other than the one file it placed").toEqual([
-        `${COVE_MEDIA_ROOT}/${arrivalAsCoveReachesIt.split("/").pop()}`,
-      ]);
-
-      // Whisparr goes on recording the tree path, so that name has to stay.
-      const arrival = await identityOf(cove, arrivalAsCoveReachesIt);
-      const placed = await identityOf(cove, held[0]);
-      expect(
-        arrival,
-        `the path the instance recorded resolves to nothing: ${arrivalAsCoveReachesIt}`,
-      ).not.toBeNull();
-      expect(
-        { device: placed?.device, number: placed?.number },
-        "the file Cove registered is a different file from the one Whisparr imported, so the bytes were copied",
-      ).toEqual({ device: arrival?.device, number: arrival?.number });
-
-      // Cove's own scan could also have found the file, so the recorded delivery is what shows
-      // that Whisparr reported it.
-      const delivered = await api.get(CALLBACK_STATUS_ROUTE);
-      expect(
-        delivered.json?.lastEventSecretPosition ?? null,
-        "no delivery ever reached the extension, so the file was registered by something else",
-      ).toBe("outOfBand");
-    } catch (error_) {
-      await printWhereItStopped({ api, cove, indexer, instance, target, whisparr });
-      throw error_;
+        // Whisparr goes on recording its own path, so that name has to stay.
+        const arrival = await identityOf(cove, asCoveReachesIt(imported.path));
+        const registered = await identityOf(cove, added[0]);
+        expect(arrival, `the path Whisparr recorded is gone: ${imported.path}`).not.toBeNull();
+        expect(
+          { device: registered?.device, number: registered?.number },
+          "the file Cove registered is a different file from the one Whisparr imported, so the bytes were copied",
+        ).toEqual({ device: arrival?.device, number: arrival?.number });
+      } catch (error_) {
+        await printWhereItStopped({ api, cove, indexer, instance, target, whisparr });
+        throw error_;
+      }
     }
+
+    // Cove's own scan could also have found the files, so the recorded delivery is what shows that
+    // Whisparr reported them.
+    const delivered = await api.get(CALLBACK_STATUS_ROUTE);
+    expect(
+      delivered.json?.lastEventSecretPosition ?? null,
+      "no delivery ever reached the extension, so the files were registered by something else",
+    ).toBe("outOfBand");
   } finally {
     await cleanup.unwind();
   }

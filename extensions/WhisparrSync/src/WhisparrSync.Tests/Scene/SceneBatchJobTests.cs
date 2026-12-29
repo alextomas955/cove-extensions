@@ -261,7 +261,6 @@ public sealed class SceneBatchJobTests
         Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
     }
 
-    // Whether Whisparr monitors the scenes is read once for the whole selection.
     [Fact]
     public async Task ExcludingUnmonitorsWhatIsMonitoredAndExcludesWhatIsNotListedYet()
     {
@@ -283,7 +282,6 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             (ExampleLibrary.OtherScene, "Scene 4"),
             (excluded["foreignId"]!.GetValue<string>(), excluded["movieTitle"]!.GetValue<string>()));
-        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, "movie/list"));
         Assert.Equal("2 scenes excluded, 1 already excluded.", Assert.Single(ran.Summaries));
         Assert.Equal(
             WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, RefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
@@ -408,6 +406,23 @@ public sealed class SceneBatchJobTests
                 + "answering. Check that Whisparr is running.",
             Assert.Single(ran.Summaries));
         Assert.Equal(3, ran.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
+    }
+
+    [Theory]
+    [InlineData("POST", "movie/list")]
+    [InlineData("GET", "exclusions")]
+    public async Task AnExcludeStopsWhereOneOfItsReadsIsLost(string method, string path)
+    {
+        await using var host = await StartAsync(held: true);
+        var scenes = await FiveScenesAsync(host);
+        host.Whisparr.LosesTheConnectionOn(new HttpMethod(method), path);
+
+        var ran = await RunAsync(host, "exclude", scenes);
+
+        Assert.Equal(
+            "0 scenes excluded, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that "
+                + "Whisparr is running.",
+            Assert.Single(ran.Summaries));
     }
 
     [Fact]

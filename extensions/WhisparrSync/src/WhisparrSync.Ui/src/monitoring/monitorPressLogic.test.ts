@@ -95,27 +95,17 @@ describe("what a press that brought no answer states", () => {
     ).toEqual(unfinished);
   });
 
-  // Monitoring all scenes starts a job that links files, and no read shows whether it started. The
-  // connection can drop after Whisparr takes the change and before Cove starts that job.
-  it.each([
-    ["scope", "futureScenes", "futureScenes", false],
-    ["scope", "allScenes", "allScenes", true],
-    ["scope", "futureScenes", "allScenes", true],
-    ["monitor", "futureScenes", "futureScenes", true],
-    ["monitor", "allScenes", "allScenes", true],
-  ] as const)(
-    "after %s at %s, over a studio monitored at %s, states a failure: %s",
-    (verb, scope, now, states) => {
-      const sentScope = { verb, scope, alreadyShown: false };
-      const shown = { view: view({ kind: "studio", monitored: true, scope: now }) };
+  // Monitor also starts a job that links files, and no read shows whether it started. The connection
+  // can drop after Whisparr takes the change and before Cove starts that job.
+  it.each(["futureScenes", "allScenes"] as const)(
+    "is a failure after monitor at %s, also where the read shows that scope",
+    (scope) => {
+      const asked = { verb: "monitor", scope, alreadyShown: false } as const;
+      const shown = { view: view({ kind: "studio", monitored: true, scope }) };
       const lost = { refusal: { kind: "didNotReachWhisparr" } } as const;
 
-      expect(
-        noticeOf({ kind: "unanswered", sent: sentScope, notTaken: false }, shown) !== null,
-      ).toBe(states);
-      expect(noticeOf({ kind: "answered", sent: sentScope, answer: lost }, shown) !== null).toBe(
-        states,
-      );
+      expect(noticeOf({ kind: "unanswered", sent: asked, notTaken: false }, shown)).not.toBeNull();
+      expect(noticeOf({ kind: "answered", sent: asked, answer: lost }, shown)).not.toBeNull();
     },
   );
 });
@@ -178,50 +168,6 @@ describe("what the control says about a change that started a run", () => {
   );
 });
 
-// The answer names the state before the job.
-describe("what the control says about the job that monitors a performer's new releases", () => {
-  const pressBefore = (before: { monitored: boolean; scope: "allScenes" | null }) =>
-    ({
-      kind: "answered",
-      sent: { verb: "monitor", scope: "futureScenes", alreadyShown: false },
-      answer: { refusal: { kind: "none" }, jobId: "job-1", ...before },
-    }) as const;
-  const allScenes = { monitored: true, scope: "allScenes" } as const;
-
-  it.each([
-    [
-      allScenes,
-      { kind: "underWay", queued: false } as const,
-      "busy",
-      "The job is running. Its result will be in Settings → Operations → Jobs.",
-    ],
-    [
-      { monitored: false, scope: null },
-      { kind: "underWay", queued: false } as const,
-      "busy",
-      "Whisparr reads the scenes of this performer first. New releases are monitored after that. The result will be in Settings → Operations → Jobs.",
-    ],
-    [
-      allScenes,
-      { kind: "nothingToDo", line: "Monitored: new releases." } as const,
-      "done",
-      "Monitored: new releases.",
-    ],
-    [
-      allScenes,
-      {
-        kind: "stopped",
-        cancelled: false,
-        line: "Monitor new releases did not finish. Why.",
-      } as const,
-      "problem",
-      "Monitor new releases did not finish. Why.",
-    ],
-  ])("where the performer was %o, a job that is %o", (before, run, mark, sentence) =>
-    expect(noticeOf(pressBefore(before), { kind: "performer", run })).toEqual({ mark, sentence }),
-  );
-});
-
 describe("what the control says about a change of the quality profile", () => {
   const sent = {
     verb: "quality-profile",
@@ -264,7 +210,6 @@ describe("what the control says about a change of the quality profile", () => {
 describe("what the control says about a change that started no run", () =>
   it.each([
     ["studio", "monitor", { monitored: true, scope: "futureScenes" }, "Monitored: new releases."],
-    ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
     ["performer", "monitor", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
     [
       "studio",
@@ -288,11 +233,3 @@ it("does not say that Whisparr stopped monitoring an item it no longer has", () 
     sentence: "This is no longer in Whisparr. Reload the page.",
   });
 });
-
-it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () =>
-  expect(
-    noticeAfter("scope", { refusal: { kind: "none" }, monitored: false, scope: null }),
-  ).toEqual({
-    mark: "problem",
-    sentence: "Whisparr does not monitor this studio now. Select the row again to monitor it.",
-  }));

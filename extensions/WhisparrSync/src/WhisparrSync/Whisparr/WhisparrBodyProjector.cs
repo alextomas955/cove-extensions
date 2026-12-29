@@ -18,7 +18,9 @@ internal static class WhisparrBodyProjector
 
     // How Whisparr accepts a date gate. It answers the same value back as a date only, so compare
     // dates, not strings.
-    private const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    // The start of the day. Whisparr reads a release date as midnight, so a scene released today counts as
+    // older than any later time today.
+    private const string AfterDateFormat = "yyyy-MM-dd'T'00:00:00'Z'";
 
     // How the editor resource spells a gate to remove.
     private const string NoDateGate = "";
@@ -38,10 +40,9 @@ internal static class WhisparrBodyProjector
 
     internal const string RefreshPerformersCommand = "RefreshPerformers";
 
-    // A null scope tracks the studio's catalogue and wants none of it. The member that decides
+    // A null scope tracks the entity's catalogue and wants none of it. The member that decides
     // whether a new scene is wanted defaults to true in Whisparr, so a tracking body without it
-    // marks every scene of the studio wanted. A tracking add has no after date, because Whisparr
-    // does not add a scene older than that date at all.
+    // marks every scene of the entity wanted.
     //
     // Both adds set the monitored flag, because Whisparr reads in a catalogue only for an entity
     // that has it.
@@ -64,29 +65,30 @@ internal static class WhisparrBodyProjector
 
             // Covers movie-type items only. Scenes follow the monitored flag.
             moviesMonitored: false,
-            afterDate: scope is { } wanted && AfterDateFor(wanted, now) is { } afterDate
-                ? new Option<string?>(afterDate)
-                : default);
+            afterDate: AddedGate(scope, now));
     }
+
+    // An add ignores an empty value, so it leaves the member out.
+    private static Option<string?> AddedGate(MonitorScope? scope, DateTimeOffset now)
+        => scope is { } wanted && AfterDateFor(wanted, now) is { } afterDate
+            ? new Option<string?>(afterDate)
+            : default;
 
     private static Option<bool?> OffWhere(bool tracksOnly)
         => tracksOnly ? new Option<bool?>(false) : default;
 
-    // Null means no gate, which is the whole catalogue. An add ignores an empty value, so it leaves
-    // the member out.
+    // Null means no gate, which is the whole catalogue.
     private static string? AfterDateFor(MonitorScope scope, DateTimeOffset now)
         => scope switch
         {
-            MonitorScope.FutureScenes => now.ToString(AfterDateFormat, CultureInfo.InvariantCulture),
+            MonitorScope.FutureScenes => now.UtcDateTime.ToString(AfterDateFormat, CultureInfo.InvariantCulture),
             MonitorScope.AllScenes => null,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(scope), scope, "This is not a monitor scope this product expresses."),
         };
 
-    // Takes no scope. A date gate on a performer would put its older scenes on the exclusion list,
-    // so a performer that wants only new scenes is tracked first and monitored once its older
-    // scenes are listed.
-    internal static PerformerResource AddPerformer(string foreignId, bool tracksOnly, AddDefaults defaults)
+    internal static PerformerResource AddPerformer(
+        string foreignId, MonitorScope? scope, AddDefaults defaults, DateTimeOffset now)
     {
         Require(foreignId, defaults);
 
@@ -96,13 +98,14 @@ internal static class WhisparrBodyProjector
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),
             monitored: true,
-            whisparrMonitorNewItems: OffWhere(tracksOnly),
+            whisparrMonitorNewItems: OffWhere(scope is null),
             searchOnAdd: NoAcquisition,
-            moviesMonitored: OffWhere(tracksOnly));
+            moviesMonitored: OffWhere(scope is null),
+            afterDate: AddedGate(scope, now));
     }
 
-    // For an entity Whisparr already holds. The date gate is cleared too, because one left on the
-    // studio keeps its older scenes out of the catalogue.
+    // For an entity Whisparr already holds. The date gate is cleared too, because with no tag name
+    // in Whisparr's settings one left on the studio keeps its older scenes out of the catalogue.
     internal static StudioEditorResource TrackHeldStudio(int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -287,15 +290,24 @@ internal static class WhisparrBodyProjector
             searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
-    // The flag and the gate in one request. Whisparr saves a studio a second time, in the
+    // The flag and the gate in one request. Whisparr saves an entity a second time, in the
     // background, from the copy each write made, so of two writes sent in a row the first can undo
     // the second.
+    //
+    // The editor leaves an omitted gate alone and clears one sent empty.
     internal static StudioEditorResource MonitorStudioAt(
         int entityId, MonitorScope scope, DateTimeOffset now)
     {
-        var body = WithScope(entityId, scope, now);
-        body.Monitored = true;
-        body.WhisparrMonitorNewItems = true;
+        var body = SetStudioMonitored(entityId, monitored: true);
+        body.AfterDate = AfterDateFor(scope, now) ?? NoDateGate;
+        return body;
+    }
+
+    internal static PerformerEditorResource MonitorPerformerAt(
+        int entityId, MonitorScope scope, DateTimeOffset now)
+    {
+        var body = SetPerformerMonitored(entityId, monitored: true);
+        body.AfterDate = AfterDateFor(scope, now) ?? NoDateGate;
         return body;
     }
 
@@ -337,7 +349,6 @@ internal static class WhisparrBodyProjector
         return body;
     }
 
-    // A monitor also takes off a date gate set in Whisparr, which would keep older scenes out.
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -346,19 +357,7 @@ internal static class WhisparrBodyProjector
             performerIds: new List<int> { entityId },
             monitored: monitored,
             whisparrMonitorNewItems: monitored,
-            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default,
-            afterDate: monitored ? new Option<string?>(NoDateGate) : default);
-    }
-
-    // The editor leaves an omitted gate alone and clears one sent empty. The search flag is sent
-    // off for the reason a monitor sends it off.
-    internal static StudioEditorResource WithScope(int entityId, MonitorScope scope, DateTimeOffset now)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
-        return new StudioEditorResource(
-            studioIds: new List<int> { entityId },
-            searchOnAdd: NoAcquisition,
-            afterDate: AfterDateFor(scope, now) ?? NoDateGate);
+            searchOnAdd: monitored ? new Option<bool?>(NoAcquisition) : default);
     }
 
     // An entity added with a zero quality profile id can never download anything.

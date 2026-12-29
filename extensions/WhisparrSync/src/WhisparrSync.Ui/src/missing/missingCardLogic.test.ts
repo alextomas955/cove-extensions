@@ -12,6 +12,7 @@ import {
   INSTANCE_REFUSED,
   METADATA_SOURCE_NOT_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  START_DATE_HAS_NO_TAG,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
   WHISPARR_REFUSED_THE_READ,
@@ -139,13 +140,14 @@ describe("what is stated beneath the action row", () => {
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
       mark: "problem",
     },
-    // No card is answered these three, which are about a studio or performer.
-    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, mark: "problem" },
-    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, mark: "problem" },
     instanceDidNotReportTheChange: {
       sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
       mark: "problem",
     },
+    // No card is answered these three, which are about a studio or performer.
+    metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, mark: "problem" },
+    instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, mark: "problem" },
+    startDateHasNoTag: { sentence: START_DATE_HAS_NO_TAG, mark: "problem" },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, mark: "info" },
     whisparrAlreadyHoldsThisScene: null,
     whisparrIsNotMonitoringThisScene: null,
@@ -158,9 +160,6 @@ describe("what is stated beneath the action row", () => {
         "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
       mark: "problem",
     },
-    scenesNotAllListed: null,
-    sourceScenesNotRead: null,
-    monitoringChangedSince: null,
   };
 
   // Both names hold a pattern that a replacement string would treat as special.

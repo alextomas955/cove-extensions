@@ -63,7 +63,7 @@ uses no extra space.
 | **Root folder**, one row per Whisparr root folder  | The root folder is one of Cove's library paths, or a folder inside one.                                                                                                   |
 | **File renaming**                                  | Whisparr's **Automatically Rename Folders and Files** is off. While the Renamer extension is on, this check also warns when **Rename Movies** or **Rename Scenes** is on. |
 | **Hard links**                                     | Whisparr's **Use Hardlinks instead of Copy** is on.                                                                                                                       |
-| **Library write access**, one row per library path | Cove can write a file in the library path and make a hard link to it. Only for library paths that Whisparr uses.                                                          |
+| **Library write access**, one row per library path | Cove can write a file in the library path, make a hard link to it and recognize that link. Only for library paths that Whisparr uses.                                     |
 | **Import webhook**                                 | Whisparr has Cove's import webhook.                                                                                                                                       |
 | **Monitor New Items** (warns only)                 | Whisparr's **Monitor New Items** is on.                                                                                                                                   |
 
@@ -136,7 +136,7 @@ When both files would have the same name, Cove adds a code to the new one, such 
 ### When you delete a file in Cove
 
 Whisparr downloads a monitored scene again when its file is gone. So after you delete the file of a
-scene that Cove linked, a job tells Whisparr:
+scene that Cove linked, or that Cove imported from Whisparr, a job tells Whisparr:
 
 - **Unmonitor the scene**: Whisparr stops downloading it by itself. **Monitor all scenes** on its studio
   or performer can monitor it again.
@@ -149,19 +149,40 @@ deletes nothing in Whisparr.
 
 - **Another video has the same scene.** Whisparr is told nothing. This is so after you merge two videos,
   or delete one of two copies.
-- **The file is less than an hour old, or Whisparr did not take the change.** The link stays, and the job
-  after the next deleted video, the next Cove scan or the next library sync does the work.
+- **The video has more than one file.** Whisparr is told only when all of them are deleted. If you delete the
+  video in Cove and keep one of its files, Whisparr is told nothing.
+- **Whisparr did not take the change.** The next Cove scan or library sync tries again.
+- **Cove could not delete the file.** The video is gone from Cove, but the file is still on disk. Cove tries
+  again by itself, and the first Cove scan or library sync after it succeeds tells Whisparr. Cove needs
+  write access to the folders that Whisparr makes. In Docker, [run Cove as the same user as
+  Whisparr](troubleshooting.md#give-coves-container-write-access). On Windows, a program that has the file
+  open can also stop Cove.
+- **The drive with the file is not connected.** Its folder is then missing or empty, and Whisparr is told
+  nothing. The first library sync with the drive does the work. The job checks the library path and the
+  first folder in it. If a drive is mounted deeper, add its folder as a library path. Connect every drive
+  before you run **Clean**, because Cove can then delete the videos on a missing drive from your library.
+- **Cove cannot look for the file.** Whisparr is told nothing if Cove may not open the folder of the file, or
+  if Whisparr has the file in a folder that is in none of your library paths. Correct that, then run a library
+  sync.
+- **You deleted a folder directly in a library path, outside Cove.** Cove cannot tell this from a drive that
+  is not connected, so Whisparr is told nothing about the files Cove imported from it. Unmonitor or exclude
+  their scenes yourself.
+- **The file has another name or folder.** Whisparr is told nothing if Whisparr has the file there, such as
+  after Whisparr renamed or upgraded it. If you moved or renamed the file yourself outside Cove, scan the
+  library before you run **Clean**. If you do not, Cove takes the file as deleted.
+- **Cove linked a file that is less than an hour old.** The link stays, and the job after the next deleted
+  video, the next Cove scan or the next library sync does the work. If Cove imported the file from
+  Whisparr, Whisparr is told at once and only the link stays.
 - **You deleted other videos shortly before.** Each job reads all the hard links, which takes time in a
-  large library. A delete soon after a job starts no new one. The next Cove scan, library sync or later
-  delete does the work.
-- **Whisparr downloaded the file into `.wsync` itself, and that file is still there.** Whisparr still has
-  the scene and its file, so Cove tells it nothing. Delete the file in Whisparr too. If the scene is
-  monitored, unmonitor or exclude it there first.
-
-- **You corrected the ID of the video and did not select Link my file after it.** Cove tells Whisparr
-  about the scene with the old ID, because the file was linked for that one. Unmonitor or exclude the
-  right scene yourself.
-- **The file was linked for two scenes.** Cove tells Whisparr nothing and removes no link. See [A deleted
+  large library. A delete soon after a job starts a new one only for a file that Cove imported from
+  Whisparr. The next Cove scan, library sync or later delete does the rest.
+- **Whisparr downloaded the file into `.wsync` itself.** Cove tells Whisparr, but that file stays. Delete it
+  in Whisparr too.
+- **You corrected the ID of the video.** Cove tells Whisparr about the scene with the old ID if Cove
+  imported the file for that scene, or if you did not select **Link my file** after the correction.
+  Unmonitor or exclude the right scene yourself.
+- **The file was linked for two scenes.** Cove removes no link. It tells Whisparr only about the scene that
+  it imported the file for. See [A deleted
   file still takes space](./troubleshooting#a-deleted-file-still-takes-space).
 
 The job is **Clean up after deleted files**, under **Settings → Operations → Jobs**.
@@ -307,7 +328,8 @@ unless you also monitor the scenes.
 ![The Library sync card after a count, with the three figures and the monitor switch off.](./img/library-sync.jpg)
 
 Follow it under **Settings → Operations → Jobs**. When the job ends, the card shows the
-[result](#what-the-sync-result-says).
+[result](#what-the-sync-result-says). A large library can take hours, but you can keep using Cove, and
+starting the sync again does not add a scene twice.
 
 - A skipped video has no ID from the metadata source Whisparr uses. See [Add an
   ID](./troubleshooting#add-an-id).
@@ -351,7 +373,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | imported by Whisparr                | Files Whisparr now has. A file it already had counts too.                                                                                                                         |
 | folders created                     | Folders Cove made in `.wsync`, one for each scene.                                                                                                                                |
 | refused by Whisparr                 | Changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                         |
-| not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them.                                                                                                           |
+| not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them. A change that you replaced with a newer one during the job counts too.                                    |
 | skipped                             | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_ or _no StashDB ID_.                         |
 | not imported                        | Files Whisparr did not take.                                                                                                                                                      |
 | links removed                       | Hard links Cove removed, because you deleted the file, or moved it to another drive or library path.                                                                              |

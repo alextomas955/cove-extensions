@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Providers;
@@ -18,7 +19,10 @@ internal sealed record DeliveredIdentity(
 }
 
 internal sealed class DeliveredIdentities(
-    VideoDetailsPort videos, ProviderEndpointPort providers, ILogger<DeliveredIdentities> log)
+    VideoDetailsPort videos,
+    DownloadedScenePort downloads,
+    ProviderEndpointPort providers,
+    ILogger<DeliveredIdentities> log)
 {
     // A scene imported while this is so would get no details, and only the next delivery of its
     // file could add them.
@@ -42,6 +46,15 @@ internal sealed class DeliveredIdentities(
             await videos.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
     }
 
+    // Whether the video of the scene was deleted after the file came. A scene that another video has, for
+    // example after a merge, is not deleted.
+    public async Task<bool> WasDeletedSinceAsync(
+        ImportCandidate candidate, DateTimeOffset importedAt, CancellationToken ct)
+        => candidate.RemoteId is { } remoteId
+            && await downloads.WasDeletedSinceAsync(remoteId, importedAt, ct).ConfigureAwait(false)
+            && await ReadAsync(candidate, ct).ConfigureAwait(false)
+                is { Video.Refusal.Kind: RefusalKind.NoIdentityInThisNamespace };
+
     // Cove's merge overwrites its scalar fields, also values the user set. So it runs only where
     // the item had no row for the source before this delivery, and where it has no details at all,
     // which is what a source that did not answer leaves.
@@ -50,6 +63,7 @@ internal sealed class DeliveredIdentities(
     public async Task<bool> StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {
+        await downloads.RecordAsync(identity.RemoteId, videoId, ct).ConfigureAwait(false);
         if (!await videos.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false)
             && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))

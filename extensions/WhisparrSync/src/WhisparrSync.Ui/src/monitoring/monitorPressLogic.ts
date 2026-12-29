@@ -7,7 +7,6 @@ import type {
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  READS_PERFORMER_SCENES_FIRST,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   WAITING_FOR_WHISPARR,
@@ -19,9 +18,7 @@ import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   ENTITY_PROFILE_USE,
   monitoredScopeResult,
-  NEW_RELEASES_WITHDRAWN,
   SEARCHING_FOR_MONITORED_SCENES,
-  scopeNeedsMonitoring,
   stoppedMonitoringResult,
 } from "./monitoringCopy";
 import type { MonitorActionRoute } from "./monitorActionsLogic";
@@ -41,7 +38,7 @@ export interface MonitorActionAnswer {
 export type MonitorAsk =
   | {
       readonly verb: Exclude<MonitorActionRoute, "quality-profile">;
-      /** Only monitor and scope send one. */
+      /** Only monitor sends one. */
       readonly scope: MonitorScope | null;
     }
   | {
@@ -60,13 +57,12 @@ export type MonitorAction = MonitorAsk & {
 
 export type MonitorPress = Press<MonitorAction, MonitorActionAnswer>;
 
-/** A verb that only starts a job or a search leaves no state to show. */
+/**
+ * No read shows whether a job or a search was started. Monitor also starts a job, which links files.
+ */
 export function showsStateAskedFor(view: EntityMonitoringView | null, ask: MonitorAsk): boolean {
   if (view?.refusal.kind !== "none") return false;
   switch (ask.verb) {
-    case "monitor":
-    case "scope":
-      return view.monitored && (ask.scope === null || view.scope === ask.scope);
     case "unmonitor":
       return !view.monitored;
     case "quality-profile":
@@ -76,11 +72,8 @@ export function showsStateAskedFor(view: EntityMonitoringView | null, ask: Monit
   }
 }
 
-/** A job that links files follows some changes, and no read shows whether that job was started. */
 function tookFullEffect(sent: MonitorAction, view: EntityMonitoringView | null): boolean {
-  const { verb, scope, alreadyShown } = sent;
-  const startsALinkingJob = verb === "monitor" || (verb === "scope" && scope === "allScenes");
-  return !alreadyShown && !startsALinkingJob && showsStateAskedFor(view, sent);
+  return !sent.alreadyShown && showsStateAskedFor(view, sent);
 }
 
 function directResult(
@@ -90,7 +83,6 @@ function directResult(
 ): string | null {
   switch (verb) {
     case "monitor":
-    case "scope":
       return answer.monitored === true && answer.scope != null
         ? monitoredScopeResult(answer.scope)
         : null;
@@ -164,24 +156,6 @@ function answeredNotice(
   const { verb } = sent;
   const refused = describeRefusal(answer.refusal, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
-
-  // The answer is the state before the job, and the job says itself what it left.
-  if (about.kind === "performer" && sent.scope === "futureScenes" && run !== null) {
-    if (run.kind !== "underWay") return { mark: problemIn(run) ?? "done", sentence: run.line };
-    return answer.monitored === true
-      ? underWay(run.queued)
-      : { mark: "busy", sentence: READS_PERFORMER_SCENES_FIRST };
-  }
-
-  // The scope route leaves the flag alone, so a studio that is not monitored stays so.
-  if (verb === "scope" && answer.monitored === false) {
-    return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
-  }
-
-  // Offered on an entity that is not monitored only while its new releases job is under way.
-  if (verb === "unmonitor" && sent.alreadyShown) {
-    return { mark: "done", sentence: NEW_RELEASES_WITHDRAWN };
-  }
 
   // The entity was removed in Whisparr after the page was read.
   if (verb === "unmonitor" && answer.present === false) {

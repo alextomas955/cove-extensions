@@ -1091,91 +1091,6 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/scope": {
-      "post": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncSetMonitorScope",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "coveId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MonitorEntityRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntityMonitoringView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "The request declared a content type the route does not accept. Written with no body."
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/quality-profile": {
       "post": {
         "tags": [
@@ -4686,8 +4601,7 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal",
-          "jobId"
+          "refusal"
         ],
         "type": "object",
         "properties": {
@@ -4696,12 +4610,6 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
-          },
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4950,9 +4858,7 @@
           "metadataSourceNotRead",
           "instanceHoldsNoSuchEntity",
           "instanceDidNotReportTheChange",
-          "scenesNotAllListed",
-          "sourceScenesNotRead",
-          "monitoringChangedSince",
+          "startDateHasNoTag",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",
@@ -5427,6 +5333,7 @@
           "hardLinksUnreadable",
           "notWritable",
           "linkRefused",
+          "linkNotRecognized",
           "notRegistered",
           "registrationUnreadable",
           "noMetadataServer",

@@ -25,7 +25,11 @@ public sealed partial class WhisparrSync
 
     protected override void DefineEventHandlers()
     {
-        OnUpdated("video", (updated, ct) => AddedFiles.VideoSavedAsync(updated.EntityId, ct));
-        OnDeleted("video", (_, ct) => DeletedFiles.VideoDeletedAsync(ct));
+        OnUpdated("video", async (updated, ct) =>
+        {
+            await DeletedFiles.VideoSavedAsync(updated.EntityId, ct).ConfigureAwait(false);
+            await AddedFiles.VideoSavedAsync(updated.EntityId, ct).ConfigureAwait(false);
+        });
+        OnDeleted("video", (deleted, ct) => DeletedFiles.VideoDeletedAsync(deleted.EntityId, ct));
     }
 }

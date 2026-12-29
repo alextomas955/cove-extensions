@@ -13,8 +13,8 @@ internal static class LinkSummary
 {
     private const string RootsNotReadSentence = "Cove could not read Whisparr's root folders.";
 
-    // A scope of new releases only leaves this true of every older scene. The run never adds the
-    // entry itself, so that choice stands.
+    // Whisparr has no entry for a scene that is on its exclusion list, or that it did not read yet. The
+    // run never adds the entry itself.
     private const string WithoutAnEntrySentence =
         "Some files were not linked. Whisparr does not have their scenes.";
 

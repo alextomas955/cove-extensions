@@ -49,12 +49,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     string IProviderCatalogue.ProviderName => ProviderName;
 
-    // The site's scene path takes the identifier Cove stores, and Whisparr composes the same path.
+    // The site's scene path takes the identifier Cove stores. Its /movies/ path is for feature movies.
     // A scene row's `url` is the studio's own address.
     public string? SceneAddress(string providerSceneId)
         => string.IsNullOrWhiteSpace(providerSceneId)
             ? null
-            : $"{SiteBase}/movies/{Uri.EscapeDataString(providerSceneId)}";
+            : $"{SiteBase}/scenes/{Uri.EscapeDataString(providerSceneId)}";
 
     // One row is asked for, because only the total beside the rows is read.
     public async Task<int?> ReadCatalogueSizeAsync(
@@ -64,18 +64,19 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             ? ProviderLookup.Number(Meta(answered), "total")
             : null;
 
+    // It refuses a larger page.
+    public int ScenesPerPage => 25;
+
     public async Task<ReadScenePage?> OpenScenesAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
         => await ScopeEntryAsync(request, ct).ConfigureAwait(false) is { } scoped
             ? (page, pageCt) => ReadScenePageAsync(scoped, page, pageCt)
             : null;
 
-    private async Task<ProviderScenePage?> ReadScenePageAsync(
+    private async Task<IReadOnlyList<string>?> ReadScenePageAsync(
         (string Key, string Value) scoped, int page, CancellationToken ct)
-        => await ScenesAsync(scoped, page, ProviderScenePages.PerPage, ct).ConfigureAwait(false) is { } answered
-            && ProviderLookup.Number(Meta(answered), "last_page") is { } lastPage
-            && ProviderLookup.Ids(answered, "data") is { } sceneIds
-                ? new ProviderScenePage(sceneIds, More: page < lastPage)
+        => await ScenesAsync(scoped, page, ScenesPerPage, ct).ConfigureAwait(false) is { } answered
+                ? ProviderLookup.Ids(answered, "data")
                 : null;
 
     private async Task<JsonElement?> ScenesAsync(

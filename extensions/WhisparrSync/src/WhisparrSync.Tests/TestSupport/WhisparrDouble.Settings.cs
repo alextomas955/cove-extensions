@@ -13,7 +13,7 @@ internal sealed partial class WhisparrDouble
 
     public JsonObject MediaManagement { get; private set; } = Captured("GET config/mediamanagement").AsObject();
 
-    public JsonObject HostSettings { get; } = Captured("GET config/host").AsObject();
+    public JsonObject HostSettings { get; private set; } = Captured("GET config/host").AsObject();
 
     public JsonArray RootFolders { get; } = Captured("GET rootfolder").AsArray();
 
@@ -28,6 +28,16 @@ internal sealed partial class WhisparrDouble
     /// holds a source that Whisparr has locked.
     /// </summary>
     public void TakesScenesFromThePornDb() => MetadataSource["sceneMetadataSource"] = "tpdb";
+
+    /// <summary>
+    /// Has Whisparr add a scene older than a start date unmonitored. It starts with no tag name, and
+    /// then puts such a scene on its exclusion list.
+    /// </summary>
+    public void NamesStartDateTags(string studios, string? performers = null)
+    {
+        HostSettings["whisparrAlwaysExcludeStudiosAfterTag"] = studios;
+        HostSettings["whisparrAlwaysExcludePerformersAfterTag"] = performers ?? studios;
+    }
 
     /// <summary>Adds a root folder, listed last. Whisparr spells each with no slash at its end.</summary>
     public JsonObject HoldsRootFolder(string path, bool accessible = true)
@@ -68,6 +78,9 @@ internal sealed partial class WhisparrDouble
                 return Ok(MetadataSource);
             case "GET config/host":
                 return Ok(HostSettings);
+            case "PUT config/host":
+                HostSettings = sent.Json!.AsObject();
+                return Accepted(HostSettings);
             case "GET config/naming":
                 return Ok(Naming);
             case "PUT config/naming":

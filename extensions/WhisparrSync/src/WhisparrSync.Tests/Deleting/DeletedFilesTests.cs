@@ -274,6 +274,22 @@ public sealed class DeletedFilesTests
     }
 
     [Fact]
+    public async Task ASceneOfWhichOneFileIsStillInTheLibraryIsNotToldAndTheOtherLinkGoes()
+    {
+        await using var host = await StartAsync();
+        var video = await OwnAsync(host, "a");
+        await host.AddFileAsync(host.LibraryFolder + "/a/second.mp4", video);
+        await host.SyncLibraryAsync();
+        Assert.Equal(2, Links(host).Count);
+
+        await DeleteAsync(host, video);
+
+        Assert.Equal("1 link removed.", await RunAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Single(Links(host));
+    }
+
+    [Fact]
     public async Task ALinkCoveCannotReadStaysAndIsLookedAtAgainAfterTheNextScan()
     {
         await using var host = await StartAsync();
@@ -540,6 +556,31 @@ public sealed class DeletedFilesTests
         Assert.Equal(Unmonitored, await RunAsync(host));
         Assert.Equal(2, CleanUps(host).Count);
         Assert.False(IsMonitored(host, "b"));
+    }
+
+    // The job reads the scenes of many links at once, so a sync can monitor one after that read.
+    [Fact]
+    public async Task ASceneThatASyncMonitorsWhileTheJobRunsIsUnmonitored()
+    {
+        await using var host = await StartAsync();
+        var owned = await OwnAsync(host, "a");
+        var scene = host.Whisparr.SceneRow("a");
+        scene["monitored"] = false;
+        await DeleteAsync(host, owned);
+        host.Whisparr.AnsweringAfter = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie/list"))
+            {
+                host.Whisparr.AnsweringAfter = null;
+                scene["monitored"] = true;
+            }
+
+            return null;
+        };
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+
+        Assert.False(IsMonitored(host, "a"));
     }
 
     // The clock moves on with each folder the job reads.

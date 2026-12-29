@@ -49,7 +49,6 @@ export async function sceneBatchSelected(
     startsGroup,
     title: sceneBatchTitle(verb, count),
     confirmation: CONFIRMATION[verb]?.(count) ?? null,
-    destructive: false,
     start: () =>
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));

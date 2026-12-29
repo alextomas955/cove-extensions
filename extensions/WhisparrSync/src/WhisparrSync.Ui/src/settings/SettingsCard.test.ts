@@ -104,8 +104,7 @@ test("each choice for a deleted file says what Whisparr then does, and choosing 
 
   const group = screen.getByRole("radiogroup", {
     name: "When you delete a file in Cove",
-    description:
-      "Only when Cove has no other video of the scene. Files that Whisparr downloaded stay in Whisparr.",
+    description: "Only when Cove has no other video of the scene.",
   });
   const radio = (name: string, description: string) =>
     within(group).getByRole<HTMLInputElement>("radio", { name, description });

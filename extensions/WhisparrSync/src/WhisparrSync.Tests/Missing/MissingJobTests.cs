@@ -177,7 +177,7 @@ public sealed class MissingJobTests
     // Which of them Whisparr monitors is not known, and an excluded scene that stays monitored is
     // downloaded.
     [Theory]
-    [InlineData("exclude", "Nothing was excluded.")]
+    [InlineData("exclude", "0 scenes excluded, 1 not confirmed by Whisparr.")]
     [InlineData("removeExclusion", "Nothing was removed from the exclusion list.")]
     public async Task NoExclusionIsChangedWhereWhisparrsScenesWereNotRead(string verb, string line)
     {
@@ -491,6 +491,25 @@ public sealed class MissingJobTests
             progress,
             JobStatus.Failed,
             "0 scenes monitored, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+    }
+
+    [Theory]
+    [InlineData("POST", "movie/list")]
+    [InlineData("GET", "exclusions")]
+    public async Task AnExcludeStopsWhereOneOfItsReadsIsLost(string method, string path)
+    {
+        await using var host = await MissingJobs.StartAsync("a", "b", "c", "d", "e");
+        host.Whisparr.LosesTheConnectionOn(new HttpMethod(method), path);
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "exclude", "a", "b", "c", "d", "e");
+
+        Assert.Empty(host.Whisparr.Writes);
+        AssertEnded(
+            host,
+            progress,
+            JobStatus.Failed,
+            "0 scenes excluded, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
             "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
     }
 

@@ -23,6 +23,7 @@ internal sealed class LibraryPathCheck(
     FolderAgreementCache agreementCache,
     FolderAddressPort addressing,
     LibraryRoots libraryRoots,
+    FileIdentitySource identify,
     FileRefusalLog refusals)
 {
     // Within the tree, so Cove's scan, which the tree's ignore file keeps out, never sees it.
@@ -96,9 +97,9 @@ internal sealed class LibraryPathCheck(
         => refused.FirstOrDefault(refusal => refusal.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
             ?? refused.FirstOrDefault(refusal => refusal.Tried.Count == 0);
 
-    // The steps a run takes under a library path, each once: the tree root, its ignore file, and a
-    // second name for a file in it. Each check uses its own probe name, so two checks at once do
-    // not take each other's.
+    // The steps a run takes under a library path, each once: the tree root, its ignore file, a
+    // second name for a file in it, and the reading that recognizes that name. Each check uses its
+    // own probe name, so two checks at once do not take each other's.
     internal SetupFailureReason? WritableReason(string coveRoot)
     {
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
@@ -112,9 +113,16 @@ internal sealed class LibraryPathCheck(
 
         try
         {
-            return TreeLinkPort.Link(ignoreFile, probe, refusals) is LinkOutcome.Linked
+            if (TreeLinkPort.Link(ignoreFile, probe, refusals) is not LinkOutcome.Linked)
+            {
+                return SetupFailureReason.LinkRefused;
+            }
+
+            // Some merged file systems, such as an Unraid user share, give each name of one file its
+            // own number. A link there reads as a new download, and is never removed.
+            return identify(ignoreFile) is { } file && file.Equals(identify(probe))
                 ? null
-                : SetupFailureReason.LinkRefused;
+                : SetupFailureReason.LinkNotRecognized;
         }
         finally
         {

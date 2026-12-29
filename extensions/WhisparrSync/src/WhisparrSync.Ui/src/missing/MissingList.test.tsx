@@ -35,24 +35,6 @@ test("states both figures while Whisparr lists fewer than the source counts", as
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
 });
 
-test("says older scenes can be absent above the cards of a studio monitored for new releases", async () => {
-  tabOver(
-    missingPage({
-      cards: [CARD],
-      catalogueSize: 1,
-      instanceCatalogueCount: 3,
-      providerCatalogueCount: 3806,
-    }),
-    "futureScenes",
-  );
-
-  expect(
-    await screen.findByText(
-      "Whisparr monitors only new releases for this studio. Older scenes can be absent from this list.",
-    ),
-  ).toBeDefined();
-});
-
 test("no count is stated before the first read answers", async () => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 12 }));
 
@@ -65,7 +47,7 @@ test.each([
   ["Cove's own route failed", errorAnswer(500)],
 ])("a search whose read failed states no count and can still be changed: %s", async (_, answer) => {
   const user = userEvent.setup();
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=sea");
+  tabOver(missingPage(), "/studios/7?wsmQ=sea");
   onRoute("GET", MISSING, (call) =>
     call.query.get("q") === "sea" ? answer : missingPage({ cards: [CARD], catalogueSize: 12 }),
   );
@@ -138,7 +120,7 @@ const FIVE_PAGES = missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 200 })
 
 test("the search and the sort read the first page of the list they ask for", async () => {
   const user = userEvent.setup();
-  tabOver(FIVE_PAGES, "allScenes", "/studios/7?wsmPage=3");
+  tabOver(FIVE_PAGES, "/studios/7?wsmPage=3");
   await screen.findByText(CARD.title);
   expect(lastRead()).toBe("page=3&perPage=40");
 
@@ -169,7 +151,7 @@ test("Select shown, Invert and Deselect all act on the cards on the page", async
 });
 
 test("an address past the end of the list opens the last page", async () => {
-  tabOver(missingPage(), "allScenes", "/studios/7?wsmPage=7");
+  tabOver(missingPage(), "/studios/7?wsmPage=7");
   onRoute("GET", MISSING, (call) =>
     call.query.get("page") === "7"
       ? missingPage({ catalogueSize: 6 })

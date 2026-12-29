@@ -107,6 +107,8 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
     "Cove cannot write in this library path. If the folder is empty or missing, mount its drive. Otherwise give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
   linkRefused:
     "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
+  linkNotRecognized:
+    "Cove can make a hard link here, but cannot recognize it afterwards. Some merged drives cause this. For mergerfs, update it or add use_ino to its mount options. For Unraid, see Troubleshooting in the Whisparr Sync docs before you change a path.",
   notRegistered: "Whisparr does not have Cove's import webhook yet.",
   registrationUnreadable: "Cove could not read Whisparr's connections.",
   noMetadataServer:

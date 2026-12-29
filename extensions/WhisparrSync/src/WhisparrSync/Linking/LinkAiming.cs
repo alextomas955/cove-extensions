@@ -25,7 +25,7 @@ internal sealed class LinkAiming(
 
     internal static string NothingLinkedSentence(bool markListed)
         => markListed
-            ? "No files were linked and the older scenes were not monitored."
+            ? "No files were linked, and older scenes may not be monitored."
             : NothingLinked;
 
     // Null where no Whisparr is connected any more.

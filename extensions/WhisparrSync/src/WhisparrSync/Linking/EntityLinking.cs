@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 
@@ -11,7 +10,6 @@ internal sealed class EntityLinking(
     LinkAiming aiming,
     LibrarySceneIdentityPort library,
     EntityFiles files,
-    HeldEntityReader entities,
     PerformerLister performers,
     SceneHandOver scenes,
     CatalogueReadWait catalogueRead)
@@ -23,7 +21,7 @@ internal sealed class EntityLinking(
     private async Task LinkAsync(
         LinkPass pass, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
     {
-        await WaitForCatalogueReadAsync(pass.Whisparr, entity, progress, ct).ConfigureAwait(false);
+        await catalogueRead.RunAsync(pass.Whisparr, entity, progress, ct).ConfigureAwait(false);
         var anyScene = await HandOverEachAsync(pass, entity, ct).ConfigureAwait(false);
         pass.Tally.Add(await performers.ListForEntityAsync(entity, pass.Whisparr, ct).ConfigureAwait(false));
 
@@ -54,21 +52,5 @@ internal sealed class EntityLinking(
         }
 
         return anyScene;
-    }
-
-    // Whisparr makes an entity's scene entries by reading its catalogue, which an add starts and
-    // which takes a while on a large entity. A run started before that ends finds no entry for some
-    // scenes. A command list that cannot be read ends the wait.
-    private async Task WaitForCatalogueReadAsync(
-        WhisparrTarget target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
-    {
-        var reading = await entities.ReadAsync(entity.Kind, entity.CoveId, target, ct).ConfigureAwait(false);
-        if (reading.Value is not { } held)
-        {
-            return;
-        }
-
-        await catalogueRead.EndedAsync(entity.Kind, held.EntityId, target, unreadInARow: 1, progress, ct)
-            .ConfigureAwait(false);
     }
 }

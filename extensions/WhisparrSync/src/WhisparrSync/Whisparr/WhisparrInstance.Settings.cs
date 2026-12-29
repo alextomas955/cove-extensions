@@ -7,9 +7,15 @@ namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
+    // Whisparr makes the tag when it first needs it. It also puts it on newer scenes, and on studios
+    // and performers that it creates, so the tag does not say that a scene is older.
+    private const string StartDateTag = "start-date";
+
     internal const string NamingPath = "api/v5/config/naming";
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
+
+    internal const string HostPath = "api/v5/config/host";
 
     /// <summary>
     /// The source Whisparr reads its scenes from. Until the answer says it is locked, the user can
@@ -27,10 +33,45 @@ internal sealed partial class WhisparrInstance
             .Read(WhisparrSettingsProjector.SourceIn);
 
     public async Task<WhisparrAnswer<bool?>> ReadMonitorsNewItemsAsync(CancellationToken ct)
-        => (await GeneratedReadAsync(
-                (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings)
-                .ConfigureAwait(false))
-            .Read(WhisparrSettingsProjector.MonitorsNewItems);
+        => (await HostAsync(ct).ConfigureAwait(false)).Read(WhisparrSettingsProjector.MonitorsNewItems);
+
+    private Task<WhisparrAnswer<string>> HostAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct), ct, about: Settings);
+
+    /// <summary>
+    /// Fills in the tag names that Whisparr needs for a start date, where there are none. Whisparr then
+    /// adds a scene older than the date of its studio or performer unmonitored. With no name it puts the
+    /// scene on its exclusion list.
+    /// </summary>
+    // The resource also holds the login. Whisparr takes a masked password as unchanged, and writes
+    // no value that equals the one in force, so one from an environment variable is not stored. It
+    // refuses the write where a saved login is incomplete.
+    public async Task<WhisparrAnswer> NameStartDateTagsAsync(CancellationToken ct)
+    {
+        var held = await HostAsync(ct).ConfigureAwait(false);
+        if (WhisparrPayloadReader.ObjectIn(held.Value) is { } settings && UnnamedTagsIn(settings) is [])
+        {
+            return held;
+        }
+
+        return await ReplaceSettingsAsync(
+            HostPath,
+            held,
+            host => WhisparrSettingsProjector.StartDateTagSettings.All(host.ContainsKey),
+            host =>
+            {
+                foreach (var member in UnnamedTagsIn(host))
+                {
+                    host[member] = StartDateTag;
+                }
+            },
+            ct).ConfigureAwait(false);
+
+        static List<string> UnnamedTagsIn(JsonObject host)
+            => [.. WhisparrSettingsProjector.StartDateTagSettings
+                .Where(member => WhisparrPayloadReader.NonBlankText(host, member) is null)];
+    }
 
     /// <summary>
     /// With the hard-link setting off, every import copies the file in full. With the folder rename

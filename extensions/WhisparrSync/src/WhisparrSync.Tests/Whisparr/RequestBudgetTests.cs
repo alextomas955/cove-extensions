@@ -40,6 +40,7 @@ public sealed class RequestBudgetTests
         using var whisparr = new WhisparrDouble { Answering = _ => WhisparrDouble.Json(HttpStatusCode.OK, "[]") };
         var clients = new RecordingClientFactory(whisparr);
         var services = new ServiceCollection();
+        services.AddSingleton(TimeProvider.System);
         WhisparrTransport.Register(services);
         services.Replace(ServiceDescriptor.Singleton<IHttpClientFactory>(clients));
         await using var shipped = services.BuildServiceProvider();
@@ -47,7 +48,6 @@ public sealed class RequestBudgetTests
         await ask(new WhisparrInstance(
             new WhisparrBinding(new Uri(WhisparrDouble.Address), WhisparrDouble.ApiKey),
             shipped.GetRequiredService<WhisparrTransport>(),
-            TimeProvider.System,
             NullLogger.Instance));
 
         return clients.Made.Select(client => client.Timeout);

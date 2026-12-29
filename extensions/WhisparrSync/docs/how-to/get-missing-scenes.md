@@ -17,8 +17,7 @@ want. A scene in Whisparr is a video in Cove.
    row to the left to reach it.
 3. If the tab says that Whisparr does not have the studio or performer, select **Add to Whisparr…**,
    then **Add without monitoring**. This downloads nothing. The other choices in the menu start to
-   [monitor](./monitor-studio-or-performer) it, which can download scenes. For a performer, **Monitor
-   new releases** is a job, and the tab says if it could not finish.
+   [monitor](./monitor-studio-or-performer) it, which can download scenes.
 
    ![From the Studios page, a studio is opened. Its last tab, Missing, then Add to Whisparr and Add without monitoring fill the list.](../img/open-missing-tab.webp)
 
@@ -27,9 +26,7 @@ want. A scene in Whisparr is a video in Cove.
 5. Wait while Whisparr adds the scenes. This can take several minutes. The list updates by itself.
 
 If no more scenes appear, see [The list is incomplete or stops
-growing](../troubleshooting#the-list-is-incomplete-or-stops-growing). If the studio is set to **Monitor new
-releases**, [older scenes can be missing from the
-list](../troubleshooting#older-scenes-of-a-studio-do-not-appear).
+growing](../troubleshooting#the-list-is-incomplete-or-stops-growing).
 
 To read more about a scene, select its picture or its title. The scene opens at StashDB, in a new tab.
 The small icon after the title marks this.
@@ -85,7 +82,8 @@ A selection covers one page of the list. To see the result, go to **Settings →
 
 1. To list only the scenes you want, use the search box or **Filters**. For example, select **Year**,
    choose the year of release, then select **Apply**. You can also filter by performer, tag and status.
-   A scene with no release date is in no year.
+   A scene with no release date is in no year. **Status** shows only when the listed scenes have different
+   states, or when the studio or performer has excluded scenes.
 2. Above the cards, select **Monitor all listed**.
 3. Read the confirmation. It says how many scenes it covers, on every page, and warns you if some can
    be scenes you already have.

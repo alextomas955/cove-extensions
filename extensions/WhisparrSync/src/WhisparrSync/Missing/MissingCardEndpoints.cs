@@ -16,7 +16,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Missing;
 
@@ -150,11 +149,20 @@ internal sealed class MissingCardEndpoints(
         var added = await new SceneRegistrar(scene.Target)
             .AddAsync(scene.RemoteId, monitored: true, composeWith, folder: null, ct).ConfigureAwait(false);
 
-        // An add whose answer did not arrive may still have been made, so the next read goes to
-        // Whisparr.
-        cache.Forget();
-
-        return MarkedAs(WhisparrEntityState.Monitored, added);
+        try
+        {
+            return added is { Taken: true, Entry: { Monitored: false, EntityId: var sceneId } }
+                ? MarkedAs(WhisparrEntityState.Monitored, await SceneWrites.SettlePressAsync(
+                    scene.Target,
+                    new SceneWrite(sceneId, scene.RemoteId, SceneSetting.Monitored(true))).ConfigureAwait(false))
+                : MarkedAs(WhisparrEntityState.Monitored, Refusal.OfWrite(added));
+        }
+        finally
+        {
+            // An add whose answer did not arrive may still have been made, so the next read goes to
+            // Whisparr.
+            cache.Forget();
+        }
     }
 
     // Only a row Whisparr holds can be unmonitored, so a scene with none is answered as not added
@@ -190,21 +198,19 @@ internal sealed class MissingCardEndpoints(
             return null;
         }
 
-        var marked = scene.Target.Counted(
-            await scene.Target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false));
+        var refusal = await scene.SetMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false);
 
         // A write whose answer did not arrive may still have been made.
         cache.Forget();
 
         return MarkedAs(
-            monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored, marked);
+            monitored ? WhisparrEntityState.Monitored : WhisparrEntityState.Unmonitored, refusal);
     }
 
-    private static MissingSceneActionResult MarkedAs(
-        WhisparrEntityState asked, WhisparrAnswer answered)
-        => answered.Taken
+    private static MissingSceneActionResult MarkedAs(WhisparrEntityState asked, Refusal refusal)
+        => refusal.Kind is RefusalKind.None
             ? new MissingSceneActionResult(asked, RefusalKind.None, SearchIsWithWhisparr: false)
-            : CardRefused(Refusal.OfWrite(answered));
+            : CardRefused(refusal);
 
     // The one action here that can make Whisparr download. The command names Whisparr's own scene
     // id and the browser holds only the provider's, so the scene is read first.
@@ -259,15 +265,12 @@ internal sealed class MissingCardEndpoints(
     private async Task<MissingSceneActionResult> ExcludeAsync(
         SceneVerbTarget scene, MonitoredEntity _, CancellationToken ct)
     {
-        if (scene.Target.Source is null
-            || await SceneReader.ReadHeldAsync([scene.RemoteId], scene.Target, ct).ConfigureAwait(false)
-                is not { } held)
+        if (scene.Target.Source is null)
         {
             return CardRefused(RefusalKind.DidNotReachWhisparr);
         }
 
-        var refusal = await scene
-            .ExcludeAsync(held.GetValueOrDefault(scene.RemoteId), title: null, ct).ConfigureAwait(false);
+        var refusal = await scene.ExcludeAsync(title: null, ct).ConfigureAwait(false);
 
         // The scene is unmonitored first, so that write can have been made where the next was not.
         cache.Forget();

@@ -43,7 +43,7 @@ import {
   NEEDS_CONFIGURE,
   PAGES,
 } from "./testMonitorControl";
-import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
+import { WhisparrStudioActions } from "./EntityMonitorButton";
 
 beforeEach(answerEntityRoutes);
 
@@ -133,7 +133,7 @@ test("pressing All Scenes again asks and sends it, so a job that stopped can be 
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, checked: true }));
   await confirm(SCOPE_ALL_SCENES, user);
 
-  expect(posted()).toEqual(["entity/studio/1/scope"]);
+  expect(posted()).toEqual(["entity/studio/1/monitor"]);
 });
 
 test("pressing New Releases while it is selected sends nothing and asks nothing", async () => {
@@ -147,22 +147,6 @@ test("pressing New Releases while it is selected sends nothing and asks nothing"
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);
   expect(notices()).toEqual([]);
-});
-
-// The page can be older than a change made in Whisparr, which the job reads again.
-test("a performer's New Releases is sent again while it is selected", async () => {
-  const user = userEvent.setup();
-  answers.read = () =>
-    monitoringView({ kind: "performer", monitored: true, scope: "futureScenes" });
-  render(
-    withQueryClient(<WhisparrPerformerActions performer={{ id: 1 }} />, createSetupQueryClient()),
-  );
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, checked: true }));
-  await confirm(SCOPE_FUTURE_SCENES, user);
-
-  expect(posted()).toEqual(["entity/performer/1/monitor"]);
 });
 
 test("an item already on its way is not pressable again", async () => {
@@ -207,22 +191,21 @@ test("until the read after a change has answered, the menu states the result and
   await waitFor(() => expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false));
 });
 
-test("each verb posts its own route rather than the monitor one", async () => {
+test("each verb posts its own route", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   render(studio(1));
   await openMenu(user);
 
-  // The monitor route would add an entity again that Whisparr already has.
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
   );
-  expect(posted()).toEqual(["entity/studio/1/scope"]);
+  expect(posted()).toEqual(["entity/studio/1/monitor"]);
 
   await openMenu(user);
   await user.click(await screen.findByRole("menuitem", { name: UNMONITOR }));
-  expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
+  expect(posted()).toEqual(["entity/studio/1/monitor", "entity/studio/1/unmonitor"]);
 
   await user.click(await screen.findByRole("menuitem", { name: ACTION_ADD_MY_SCENES }));
   await openMenu(user);

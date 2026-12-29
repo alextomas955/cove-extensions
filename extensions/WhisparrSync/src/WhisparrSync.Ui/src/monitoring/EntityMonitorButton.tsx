@@ -10,12 +10,11 @@ import { useAccess } from "../common/lib/useAccess";
 import { useQualityProfiles } from "../common/lib/useQualityProfiles";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { sourceName } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
 import type { WhisparrEntityKind } from "../wire";
-import { MONITOR_ACTIONS, routeFor, type MonitorActionId } from "./monitorActionsLogic";
+import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 import { ENTITY_PROFILE_EXPLANATION } from "./monitoringCopy";
 import {
   monitorMenu,
@@ -66,8 +65,7 @@ function EntityMonitorControl({
     monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
   // A failed read still opens, because a hover title does not reach a touch user.
   let menu: MonitorMenu | null = null;
-  if (view !== null)
-    menu = monitorMenu(view, inFlight, setup, canChange, monitoring.newReleasesUnderWay);
+  if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
   else if (readFailed) menu = readFailedMenu(kind, monitoring.readRefused);
 
   const latest = controlNotice(monitoring.press, {
@@ -98,18 +96,15 @@ function EntityMonitorControl({
       return;
     }
     const { id, selected } = item;
-    const verb = routeFor(id, kind, monitored);
+    const { route: verb, scope, confirmation } = MONITOR_ACTIONS[id];
     if (verb === "quality-profile") {
       setOpen("profiles");
       return;
     }
-    // All scenes is sent again: it monitors the listed scenes that an earlier job left out. So is
-    // new releases of a performer: the page can be older than a change made in Whisparr.
-    if (id === "monitorNewReleases" && selected && kind === "studio") return;
-    const { scope, confirmation } = MONITOR_ACTIONS[id];
+    // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
+    if (id === "monitorNewReleases" && selected) return;
     const ask = { verb, scope };
-    const source = sourceName(setup.kind === "ready" ? setup.source : null);
-    const message = confirmation?.(1, kind, source) ?? null;
+    const message = confirmation?.(1, kind) ?? null;
     // The menu closes first: it draws above the dialog's backdrop. A confirmed action then reports
     // beneath the control.
     if (message !== null) {
@@ -138,7 +133,6 @@ function EntityMonitorControl({
         {openMenu !== null && (
           <MonitorMenuOverlay
             name={name}
-            kind={kind}
             menu={openMenu}
             profileName={profileName}
             monitoring={monitoring}
@@ -166,7 +160,7 @@ function EntityMonitorControl({
           <PortaledConfirm
             label={MONITOR_ACTIONS[confirming.id].label}
             message={confirming.message}
-            destructive={MONITOR_ACTIONS[confirming.id].cannotBeUndoneFor === kind}
+            destructive={false}
             onConfirm={() => {
               act(confirming.ask);
               setConfirming(null);

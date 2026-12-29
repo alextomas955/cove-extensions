@@ -234,7 +234,7 @@ public sealed class MissingSceneActionTests
     public async Task AWriteWithAnAnswerTooLongToReadWasTaken(bool held)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
-        host.Whisparr.AnsweringAfter = sent => AnswerTo(sent.Method != HttpMethod.Get, Failure.TooLong);
+        host.Whisparr.AnsweringAfter = sent => AnswerTo(host.Whisparr.Writes.Contains(sent), Failure.TooLong);
 
         Assert.Equal(
             new MissingSceneActionResult(WhisparrEntityState.Monitored, RefusalKind.None, false),

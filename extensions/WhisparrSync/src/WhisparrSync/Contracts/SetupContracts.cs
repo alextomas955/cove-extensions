@@ -115,6 +115,12 @@ public enum SetupFailureReason
     /// </summary>
     LinkRefused,
 
+    /// <summary>
+    /// The file system made a second name for a file under this library path, but does not report
+    /// that both names are one file.
+    /// </summary>
+    LinkNotRecognized,
+
     NotRegistered,
 
     /// <summary>Whisparr's connection list could not be read.</summary>

@@ -54,7 +54,7 @@ public sealed class HeldCatalogueTests
         Assert.Equal(first.Cards.Select(card => card.CoverUrl), again.Cards.Select(card => card.CoverUrl));
         Assert.Equal(
             [reads, reads, reads, reads],
-            new[] { "/scenes/pictured?", "/scenes/bare?", "/scenes?page=1&per_page=1&", "/scenes?page=1&per_page=100&" }.Select(asked
+            new[] { "/scenes/pictured?", "/scenes/bare?", "/scenes?page=1&per_page=1&", "/scenes?page=1&per_page=25&" }.Select(asked
                 => host.Whisparr.Requests.Count(
                     sent => $"{sent.Address.AbsolutePath}?{sent.Address.Query.TrimStart('?')}".StartsWith(asked, StringComparison.Ordinal))));
     }
@@ -71,7 +71,7 @@ public sealed class HeldCatalogueTests
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
         host.Whisparr.Holds(host.Whisparr.Knows("listed", ExampleLibrary.Studio));
         host.Whisparr.ProviderScenes.Add("listed");
-        for (var scene = 0; scene < 200; scene++)
+        for (var scene = 0; scene < 100; scene++)
         {
             host.Whisparr.ProviderScenes.Add($"left-out-{scene}");
             host.Whisparr.Excludes($"left-out-{scene}");
@@ -83,7 +83,7 @@ public sealed class HeldCatalogueTests
 
         var asked = host.Whisparr.Requests.Select(sent => sent.Address)
             .Where(address => address.Host == "api.theporndb.net").ToList();
-        Assert.Equal(3, asked.Count(address => address.Query.Contains("per_page=100&", StringComparison.Ordinal)));
+        Assert.Equal(5, asked.Count(address => address.Query.Contains("per_page=25&", StringComparison.Ordinal)));
         Assert.Equal(2, asked.Count(address => address.AbsolutePath == $"/sites/{ExampleLibrary.Studio}"));
     }
 

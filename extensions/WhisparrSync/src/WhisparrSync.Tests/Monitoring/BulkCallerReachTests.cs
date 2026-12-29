@@ -82,28 +82,6 @@ public sealed class BulkCallerReachTests
     }
 
     [Fact]
-    public async Task TheLinkingThatFollowsAJobIsForTheCallerOfThatJob()
-    {
-        await using var host = await StartForAConfiguringCallerAsync(monitored: false);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.PerformersRead);
-        await host.PressEntityAsync("monitor", new { scope = "futureScenes" }, "performer");
-        host.Whisparr.Arriving = sent =>
-        {
-            if (sent.Is(HttpMethod.Put, "performer/editor"))
-            {
-                host.Authorization.Denied.Add((EntityKinds.Performer, 1));
-            }
-
-            return Task.CompletedTask;
-        };
-
-        await host.RunJobsAsync();
-
-        Assert.Equal($"ext:{host.Extension.Id}:link-files", host.LastJob.Type);
-        host.AssertFailed("The account that started this job may no longer see this studio or performer.");
-    }
-
-    [Fact]
     public async Task ACallerWithEveryRightIsNotAskedAbout()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);

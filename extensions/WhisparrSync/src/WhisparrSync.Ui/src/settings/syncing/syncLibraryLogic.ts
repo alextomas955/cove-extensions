@@ -1,6 +1,7 @@
 import type { DeletedFileBehavior, SyncPreviewView } from "../../wire";
 import {
   SYNC_ALSO_MONITORS_EACH,
+  SYNC_CAN_TAKE_HOURS,
   SYNC_CONFIRM_DELETED_FILES,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
@@ -52,7 +53,7 @@ export function syncConfirmation(
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
   const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, counts.source);
   const monitoring = monitorAlso ? SYNC_ALSO_MONITORS_EACH : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
-  return `${covers}${skips}. ${monitoring}`;
+  return `${covers}${skips}. ${monitoring} ${SYNC_CAN_TAKE_HOURS}`;
 }
 
 export function syncDisabledReason(state: SyncControlState): string | null {

@@ -28,7 +28,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",
   instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
   instanceDidNotReportTheChange:
-    "Whisparr accepted the change but does not show it yet. Reload the page.",
+    "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
   // The read that follows every action puts the state that these name on the page.
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
@@ -39,9 +39,8 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   sceneIsAlreadyInThatState: null,
   // The card that is answered this words it, because it names the video.
   libraryMayHaveScene: null,
-  scenesNotAllListed: null,
-  sourceScenesNotRead: null,
-  monitoringChangedSince: null,
+  startDateHasNoTag:
+    'Cove could not fill in the tag names that Monitor new releases needs. In Whisparr\'s Settings → General, enter one under "Exclude Studio\'s after date Scenes Tag" and one under "Exclude Performer\'s after date Scenes Tag", then try again.',
 };
 
 const REFUSED_READ =

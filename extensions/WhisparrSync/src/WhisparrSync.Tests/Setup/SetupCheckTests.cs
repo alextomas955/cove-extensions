@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
@@ -440,6 +441,38 @@ public sealed class SetupCheckTests
 
         int Refusals() => host.Log.Lines.Count(line => line.Message.Contains(
             $"refused a hard link in {Path.GetDirectoryName(ignoreFile)}: ", StringComparison.Ordinal));
+    }
+
+    // No disk of a test machine does this, so what the disk reports is replaced.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADiskThatDoesNotReportALinkAndItsFileAsOneIsLinkNotRecognizedAndTheProbeIsGone(bool readable)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(alsoReplacing: services => services.Replace(
+            ServiceDescriptor.Singleton<FileIdentitySource>(Reported)));
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkNotRecognized) with
+            {
+                Subject = host.LibraryFolder,
+            },
+            Single(reading, SetupCheckKind.LibraryWritable));
+        Assert.False(reading.Ready);
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+
+        ProbedLink? Reported(string path)
+        {
+            var file = TreeLinkPort.Identify(path)!;
+            if (Path.GetFileName(path) == TreePathGuard.IgnoreFileName)
+            {
+                return file;
+            }
+
+            return readable ? file with { Identity = file.Identity with { Number = file.Identity.Number + 1 } } : null;
+        }
     }
 
     [Theory]

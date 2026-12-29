@@ -11,13 +11,13 @@ public sealed class ListedScenesTests
 {
     private const string OtherStudio = "11111111-1111-4111-8111-111111111112";
 
-    // The page and the selection ask through different routes. A studio added to track its list wants
+    // A studio added to track its list wants
     // no new scene, one with a date wants the newer ones, and one at all scenes can have been left part
     // way by an earlier job.
     [Theory]
     [InlineData("monitor", false, null)]
-    [InlineData("scope", true, "2024-01-01")]
-    [InlineData("scope", true, null)]
+    [InlineData("monitor", true, "2024-01-01")]
+    [InlineData("monitor", true, null)]
     [InlineData("bulk", false, null)]
     [InlineData("bulk", true, "2024-01-01")]
     [InlineData("bulk", true, null)]
@@ -42,23 +42,10 @@ public sealed class ListedScenesTests
         Assert.Equal([true, true, false], host.Whisparr.Scenes.Select(row => row["monitored"]!.GetValue<bool>()));
     }
 
-    [Fact]
-    public async Task AskingForNewReleasesOfAMonitoredStudioStartsNoJob()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        await StudioAsync(host, ExampleLibrary.Studio, "a");
-
-        await host.PressEntityAsync("scope", new { scope = "futureScenes" });
-
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // The studios were monitored, so a line that says nothing was would be false about them.
     [Theory]
-    [InlineData(true, "2 studios", " No scenes were monitored. 1 scene already monitored.")]
-    [InlineData(false, "1 studio", "")]
-    public async Task ASelectionWithNoSceneLeftToMonitorSaysSoAboutTheScenesAlone(
-        bool listsAScene, string studios, string scenes)
+    [InlineData(true, "2 studios")]
+    [InlineData(false, "1 studio")]
+    public async Task ASelectionWithNoSceneLeftToMonitorSaysNothingOfTheScenes(bool listsAScene, string studios)
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, OtherStudio);
@@ -71,14 +58,14 @@ public sealed class ListedScenesTests
         var progress = await RunAsync(host, "bulk", listsAScene ? [1, 2] : [1]);
 
         Assert.Equal(
-            $"Nothing was monitored. {studios} already monitored. 0 imported by Whisparr.{scenes}",
+            $"Nothing was monitored. {studios} already monitored. 0 imported by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 
     // Each studio of a selection has its unit closed by then, so only the job's own line says that it
     // stopped. The profiles are read for the scenes alone.
     [Theory]
-    [InlineData("scope")]
+    [InlineData("monitor")]
     [InlineData("bulk")]
     public async Task AJobCancelledBeforeTheFirstSceneSaysThatItStopped(string press)
     {

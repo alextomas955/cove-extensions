@@ -19,7 +19,8 @@ internal sealed class LinkEntityFilesJob(
     internal const string JobId = "link-files";
 
     // markListed also monitors the scenes Whisparr lists that the library does not hold, after the
-    // files are linked.
+    // files are linked. Whisparr lists scenes unmonitored for an entity that wanted none before, and
+    // where another studio or performer in the scene has a later start date.
     internal static Task<string> EnqueueAsync(
         EntityJobs jobs, WhisparrEntityKind kind, int coveId, bool markListed, CancellationToken ct)
         => jobs.EnqueueAsync<LinkEntityFilesJob>(
@@ -67,7 +68,7 @@ internal sealed class LinkEntityFilesJob(
                     progress: null,
                     ct)
                 .ConfigureAwait(false);
-            if (marked.Outcome != MissingBulkRunOutcome.NothingToMark)
+            if (!marked.FoundNoneToMark)
             {
                 report = report with
                 {

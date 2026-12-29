@@ -55,7 +55,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     private const string SceneIdsQuery = """
         query EntitySceneIds($input: SceneQueryInput!) {
-          queryScenes(input: $input) { count scenes { id } }
+          queryScenes(input: $input) { scenes { id } }
         }
         """;
 
@@ -92,19 +92,19 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : null;
     }
 
+    public int ScenesPerPage => 100;
+
     public Task<ReadScenePage?> OpenScenesAsync(ProviderCatalogueRequest request, CancellationToken ct)
         => Task.FromResult<ReadScenePage?>((page, pageCt) => ReadScenePageAsync(request, page, pageCt));
 
-    private async Task<ProviderScenePage?> ReadScenePageAsync(
+    private async Task<IReadOnlyList<string>?> ReadScenePageAsync(
         ProviderCatalogueRequest request, int page, CancellationToken ct)
     {
-        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ProviderScenePages.PerPage), ct)
+        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ScenesPerPage), ct)
             .ConfigureAwait(false);
         return answered.Body is { } data
             && data.TryGetProperty("queryScenes", out var result)
-            && ProviderLookup.Number(result, "count") is { } count
-            && ProviderLookup.Ids(result, "scenes") is { } sceneIds
-                ? new ProviderScenePage(sceneIds, More: page * ProviderScenePages.PerPage < count)
+                ? ProviderLookup.Ids(result, "scenes")
                 : null;
     }
 

@@ -33,11 +33,11 @@ public sealed class SafetyInvariantTests
             host.Whisparr.Reports("absent", Root + "/absent/scene.mp4", 20, host.Clock.GetUtcNow()));
         await worker.PassAsync();
 
-        Assert.Equal(3, host.Scans.Imported.Count);
+        Assert.Equal(4, host.Scans.Imported.Count);
+        Assert.All(host.Scans.Imported, file => Assert.StartsWith(library + "/", file.Path, StringComparison.Ordinal));
         Assert.Equal(
             [
                 ImportRefusalCause.NotFoundUnderAnyRoot,
-                ImportRefusalCause.AmbiguousCandidates,
                 ImportRefusalCause.OutsideWhisparrRootFolders,
             ],
             (await host.RefusedAsync()).Select(refused => refused.Cause).Order());

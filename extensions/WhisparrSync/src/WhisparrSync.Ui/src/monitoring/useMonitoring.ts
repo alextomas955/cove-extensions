@@ -10,7 +10,6 @@ import {
   whisparrSyncLinkFiles,
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetEntityQualityProfile,
-  whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
   type EntityMonitoringView,
   type MonitorEntityRequest,
@@ -19,7 +18,6 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
-import { monitoringChosen, useNewReleasesJob } from "../common/lib/newReleasesJob";
 import { pressOf } from "../common/lib/pressLogic";
 import type { Run } from "../common/lib/run";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
@@ -43,8 +41,6 @@ export interface Monitoring {
   /** Held apart from the view: the read that follows every action answers with no refusal. */
   readonly press: MonitorPress;
   readonly run: Run | null;
-  /** A job waits or runs that will monitor the performer's new releases. */
-  readonly newReleasesUnderWay: boolean;
   readonly act: (ask: MonitorAsk) => void;
   readonly readAgain: () => void;
 }
@@ -57,7 +53,6 @@ interface EntityPath {
 const ROUTE_REQUEST = {
   monitor: (path, body) => whisparrSyncMonitor({ path, body, throwOnError: true }),
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
-  scope: (path, body) => whisparrSyncSetMonitorScope({ path, body, throwOnError: true }),
   "search-all-monitored": (path) => whisparrSyncSearchAllMonitored({ path, throwOnError: true }),
   "link-files": async (path) => {
     const { data } = await whisparrSyncLinkFiles({ path, throwOnError: true });
@@ -112,13 +107,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     mutationFn: (sent: MonitorAction) => send({ kind, coveId }, sent),
     meta: OWN_FEEDBACK,
     // The run ends long after the answer that started it.
-    onSuccess: (answer, sent) => {
-      if (sent.verb === "monitor" || sent.verb === "unmonitor") {
-        const jobId = sent.scope === "futureScenes" ? (answer.jobId ?? null) : null;
-        monitoringChosen(queryClient, [kind, coveId], answer.refusal.kind, jobId);
-      }
-      runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale);
-    },
+    onSuccess: (answer, sent) =>
+      runs.started(queryClient, [kind, coveId], { kind: "answered", sent, answer }, markStale),
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
     onError: (error) => {
@@ -128,13 +118,6 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
 
   const press = runs.usePress([kind, coveId], pressOf(mutation));
   const { run } = runs.useRun([kind, coveId], press);
-  const newReleases = useNewReleasesJob(kind, coveId);
-  const overruled =
-    kind === "performer" &&
-    press.kind === "answered" &&
-    press.sent.scope === "futureScenes" &&
-    press.answer.jobId != null &&
-    press.answer.jobId !== newReleases.jobId;
 
   const setupAgain = useSetupReadAgain();
 
@@ -142,9 +125,8 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    press: overruled ? { kind: "atRest" } : press,
-    run: overruled ? null : run,
-    newReleasesUnderWay: newReleases.underWay,
+    press,
+    run,
     act: (ask) =>
       mutation.mutate({ ...ask, alreadyShown: showsStateAskedFor(query.data ?? null, ask) }),
     readAgain: () => setupAgain.readAgain(() => void query.refetch()),

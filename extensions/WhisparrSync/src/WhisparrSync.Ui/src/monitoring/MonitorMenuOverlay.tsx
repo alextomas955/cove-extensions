@@ -11,7 +11,6 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { noticeTextOf } from "../common/ui/Notice";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import type { WhisparrEntityKind } from "../wire";
 import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
 import { entityProfileDetail, MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
 import {
@@ -34,17 +33,13 @@ export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
 
 type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
-function choiceOf(
-  item: MonitorMenuItem,
-  kind: WhisparrEntityKind,
-  profileName: string | null,
-): MenuChoice {
+function choiceOf(item: MonitorMenuItem, profileName: string | null): MenuChoice {
   const { label, detail } = MONITOR_ACTIONS[item.id];
   return {
     key: item.id,
     label,
     icon: MONITOR_ITEM_ICON[item.id],
-    detail: item.id === "qualityProfile" ? entityProfileDetail(profileName) : detail(kind),
+    detail: item.id === "qualityProfile" ? entityProfileDetail(profileName) : detail,
     reason: item.reason,
     checked: item.selected,
     startsGroup: item.id === "addMyScenes",
@@ -69,7 +64,6 @@ function menuNotice(reason: MenuReason | null, outcome: Outcome | null): ChoiceN
 
 export function MonitorMenuOverlay({
   name,
-  kind,
   menu,
   profileName,
   monitoring: { view, read, readRefused, readAgain },
@@ -80,7 +74,6 @@ export function MonitorMenuOverlay({
   onChoose,
 }: Readonly<{
   name: string;
-  kind: WhisparrEntityKind;
   menu: MonitorMenu;
   /** The quality profile the entity has in Whisparr, or null where Cove did not read its name. */
   profileName: string | null;
@@ -100,7 +93,7 @@ export function MonitorMenuOverlay({
     <ChoiceOverlay<MenuChoice>
       name={name}
       state={readRefused ? null : menuState(view, readFailed)}
-      rows={menu.items.map((item) => choiceOf(item, kind, profileName))}
+      rows={menu.items.map((item) => choiceOf(item, profileName))}
       whisparrUrl={view?.whisparrUrl}
       notice={menuNotice(menu.reason, outcome)}
       tryAgain={

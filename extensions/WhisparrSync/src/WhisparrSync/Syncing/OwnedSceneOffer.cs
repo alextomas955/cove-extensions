@@ -67,12 +67,13 @@ internal static class OwnedSceneOffer
             ? new SceneOnInstance(card.State, card.InstanceId, card.Path, HasFile: card.HasFile)
             : null;
 
-    // The flag is set by Whisparr's own numeric scene id. It comes from an accepted add's answer,
-    // from the lookup's row, or from one read of a scene whose add was refused as already held.
+    // Not for a scene that this run added. The flag is set by Whisparr's own numeric scene id. It
+    // comes from the lookup's row, or from one read of a scene whose add was refused as already held
+    // or named no entry.
     //
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
     // sent no add, so the list is read here for it.
-    internal static async Task<SceneMonitorTally> MonitorAsync(
+    internal static async Task<WrittenScene> MonitorAsync(
         WhisparrTarget target,
         string identity,
         SyncRegistration offered,
@@ -84,12 +85,12 @@ internal static class OwnedSceneOffer
                 .ReadExclusionBeforeActingAsync(identity, ct).ConfigureAwait(false);
             if (listed.Value is not { } exclusion)
             {
-                return SceneMonitorTally.NotMonitored;
+                return SceneRegistration.Unanswered;
             }
 
             if (exclusion.ByAPerson)
             {
-                return SceneMonitorTally.Excluded;
+                return SceneRegistration.Excluded;
             }
         }
 
@@ -98,8 +99,8 @@ internal static class OwnedSceneOffer
 
         // With no id there is no flag to set, and the scene counts as not monitored.
         return sceneId is { } named
-            ? SceneMonitorTally.For(target.Counted(
-                await target.Instance.SetSceneMonitoredAsync(named, monitored: true, ct).ConfigureAwait(false)))
-            : SceneMonitorTally.NotMonitored;
+            ? await SceneWrites.SendAsync(
+                target, new SceneWrite(named, identity, SceneSetting.Monitored(true)), ct).ConfigureAwait(false)
+            : SceneRegistration.Unanswered;
     }
 }

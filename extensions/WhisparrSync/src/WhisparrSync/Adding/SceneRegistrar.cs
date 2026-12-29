@@ -17,9 +17,13 @@ internal sealed class SceneRegistrar(WhisparrTarget target)
             _ => SceneRegistration.Refused,
         };
 
-    // Whisparr turns down an add for a scene released before the date its studio or performer is
-    // monitored from, and puts the scene on its exclusion list as it does. An add for a scene on
-    // that list takes it off, so the same add sent again is accepted.
+    // Whisparr adds a scene released before the date that its studio or a performer in it is
+    // monitored from unmonitored, whatever the add asks for. The entry in the answer says so, and
+    // SceneWrites is for the caller that wants the scene monitored.
+    //
+    // Where its settings name no tag for such scenes, Whisparr instead turns the add down and puts
+    // the scene on its exclusion list as it does. An add for a scene on that list takes it off, so
+    // the same add sent again is accepted.
     internal async Task<AddedScene> AddAsync(
         string foreignId, bool monitored, AddDefaults defaults, string? folder, CancellationToken ct)
     {

@@ -53,24 +53,28 @@ export const sceneIdWithFile = (oshash) => `cove-e2e-file-${oshash}`;
 /** A performer identifier the stub answers with two scenes, and with a third after {@link newSceneIsOut}. */
 export const castPerformerId = (run) => `cove-e2e-cast-${run}`;
 
-/** The same, and Whisparr is not told of the second scene. */
-export const partlyListedPerformerId = (run) => castPerformerId(`partly-${run}`);
+/** The same, of a studio. */
+export const studioWithScenesId = (run) => `cove-e2e-site-${run}`;
 
-export const olderScenesOf = (performerId) => [`${performerId}-older-1`, `${performerId}-older-2`];
+export const olderScenesOf = (entityId) => [`${entityId}-older-1`, `${entityId}-older-2`];
 
-export const newSceneOf = (performerId) => `${performerId}-new`;
+/** Its release date is after every date a spec monitors from. */
+export const newSceneOf = (entityId) => `${entityId}-new`;
 
 /** Asked from inside Whisparr's container, because the stub publishes no port. */
-export async function newSceneIsOut(whisparr, performerId) {
+export async function newSceneIsOut(whisparr, entityId) {
   const asked = await whisparr.container.exec([
     "wget",
     "-qO-",
-    `http://${WHISPARR_METADATA_HOST}/new-scene-of/${performerId}`,
+    `http://${WHISPARR_METADATA_HOST}/new-scene-of/${entityId}`,
   ]);
   if (asked.exitCode !== 0) {
     throw new Error(`newSceneIsOut: the stub did not answer: ${asked.output}`);
   }
 }
 
-/** A scene identifier the stub answers to Whisparr as a 2020 scene of the studio `studioId`. */
+/**
+ * A scene identifier the stub answers to Whisparr as a 2020 scene of the studio `studioId`. It has a
+ * performer where the studio is one of {@link studioWithScenesId}, and is then answered late.
+ */
 export const sceneIdOf = (studioId) => `cove-e2e-of-${studioId}`;

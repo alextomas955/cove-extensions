@@ -10,10 +10,12 @@ internal sealed class NotAddedReasons
 {
     private readonly List<Refusal> _reasons = [];
 
-    // Only a refusal that names a profile or a path is a reason here.
+    // Only a refusal that names a profile or a path, or a setting to fill in, is a reason here.
     internal void Note(Refusal refusal)
     {
-        if (refusal is not { GoneQualityProfile: null, LibraryPath: null } && !_reasons.Contains(refusal))
+        if ((refusal is not { GoneQualityProfile: null, LibraryPath: null }
+                || refusal.Kind is RefusalKind.StartDateHasNoTag)
+            && !_reasons.Contains(refusal))
         {
             _reasons.Add(refusal);
         }

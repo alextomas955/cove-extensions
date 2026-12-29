@@ -40,7 +40,6 @@ export interface SelectionRow extends ChoiceRow {
   readonly title: string;
   /** Null where the first press sends it. */
   readonly confirmation: string | null;
-  readonly destructive: boolean;
   readonly start: () => Promise<{ readonly data: { readonly jobId: string } }>;
 }
 
@@ -55,10 +54,10 @@ export async function runOverSelection(
   const row = await chooseOverSelection({ rows, count, kind, setup: readSetup(), coveLinks });
   if (row === null) return CANCELLED;
 
-  const { label, title, confirmation: message, destructive } = row;
+  const { label, title, confirmation: message } = row;
   if (
     message !== null &&
-    !(await askToConfirm({ title, message, confirmLabel: label, destructive }))
+    !(await askToConfirm({ title, message, confirmLabel: label, destructive: false }))
   ) {
     return CANCELLED;
   }
