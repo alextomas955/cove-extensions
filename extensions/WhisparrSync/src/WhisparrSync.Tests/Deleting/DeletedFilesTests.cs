@@ -558,29 +558,29 @@ public sealed class DeletedFilesTests
         Assert.False(IsMonitored(host, "b"));
     }
 
+    // The job reads the scenes of many links at once, so a sync can monitor one after that read.
     [Fact]
     public async Task ASceneThatASyncMonitorsWhileTheJobRunsIsUnmonitored()
     {
         await using var host = await StartAsync();
-        var first = await OwnAsync(host, "a");
-        var second = await OwnAsync(host, "b");
-        host.Whisparr.SceneRow("b")["monitored"] = false;
-        await DeleteAsync(host, first);
-        await DeleteAsync(host, second, folder: "b");
-        host.Whisparr.Arriving = sent =>
+        var owned = await OwnAsync(host, "a");
+        var scene = host.Whisparr.SceneRow("a");
+        scene["monitored"] = false;
+        await DeleteAsync(host, owned);
+        host.Whisparr.AnsweringAfter = sent =>
         {
-            if (sent.Method == HttpMethod.Patch)
+            if (sent.Is(HttpMethod.Post, "movie/list"))
             {
-                host.Whisparr.Arriving = _ => Task.CompletedTask;
-                host.Whisparr.SceneRow("b")["monitored"] = true;
+                host.Whisparr.AnsweringAfter = null;
+                scene["monitored"] = true;
             }
 
-            return Task.CompletedTask;
+            return null;
         };
 
-        await RunAsync(host);
+        Assert.Equal(Unmonitored, await RunAsync(host));
 
-        Assert.False(IsMonitored(host, "b"));
+        Assert.False(IsMonitored(host, "a"));
     }
 
     // The clock moves on with each folder the job reads.
