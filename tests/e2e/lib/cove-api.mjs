@@ -56,6 +56,14 @@ export async function fileOf(api, videoId) {
 /** Sorted, so that two answers compare equal. */
 export const pathsOf = (video) => video.files.map((file) => file.path).toSorted();
 
+/** Adds a library path to those Cove has. The caller has to be allowed to read them all. */
+export async function addLibraryPath(api, path) {
+  const config = await read(api, CONFIG_ROUTE);
+  config.covePaths.push({ ...config.covePaths[0], path });
+  const saved = await api.put(CONFIG_ROUTE, config);
+  expect(saved.ok, `PUT ${CONFIG_ROUTE} answered ${saved.status}: ${saved.text}`).toBe(true);
+}
+
 /** Replaces every metadata server Cove declares. */
 export async function setMetadataServers(api, servers) {
   const config = await read(api, CONFIG_ROUTE);

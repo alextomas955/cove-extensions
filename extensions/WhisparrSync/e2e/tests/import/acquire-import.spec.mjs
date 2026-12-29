@@ -34,7 +34,10 @@ const asCoveReachesIt = (path) => path.replace(WHISPARR_DATA_MOUNT, COVE_SHARED)
 // Cove finds the library in this Whisparr only with the path that the test enters.
 test.use({ instanceMount: WHISPARR_DATA_MOUNT, setupReady: false, stashdbStub: true });
 
-/** When Whisparr's own report last led to an import, or null. A scan of Cove's does not move it. */
+/**
+ * When Whisparr last reported an import, or null. The extension sets it before it handles the report. A
+ * scan of Cove's does not move it.
+ */
 const lastImport = async (api) => (await api.get(CALLBACK_STATUS_ROUTE)).json?.lastImportAtUtc;
 
 /**

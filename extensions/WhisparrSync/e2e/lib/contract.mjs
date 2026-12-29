@@ -59,9 +59,6 @@ export const COVE_SHARED = "/shared";
  */
 export const OTHER_DRIVE = "/data2";
 
-/** Every library root of a fresh installation. */
-export const COVE_ROOTS = [COVE_ROOT, OTHER_DRIVE, COVE_SHARED];
-
 const FIXTURES = join(
   import.meta.dirname,
   "..",

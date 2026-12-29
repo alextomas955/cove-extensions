@@ -2,6 +2,7 @@
 // spelling. A path Whisparr cannot open links nothing and the run still completes, so the evidence
 // is Whisparr's own file rows.
 import { expect } from "@cove-extensions/e2e";
+import { addLibraryPath } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -16,13 +17,7 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/settings/library-paths/libraryPathsCopy.ts";
 import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { setUpForSync, test } from "../../lib/connected-fixture.mjs";
-import {
-  COVE_ROOTS,
-  COVE_SHARED,
-  SETTINGS_PAGE_PATH,
-  SETUP_CHECK_ROUTE,
-} from "../../lib/contract.mjs";
-import { addCoveLibraryRoot } from "../../lib/cove-library-roots.mjs";
+import { COVE_SHARED, SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { monitoredMenu, monitorStudio } from "../../lib/page-steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
@@ -159,7 +154,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
 
   await test.step("the instance holds a second file once a library path agrees with its root", async () => {
     await owned.ownAnother();
-    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
+    await addLibraryPath(api, COVE_MEDIA_ROOT);
     await setUpForSync(api, isolatedCove);
 
     const control = page.getByRole("button", { name: WHISPARR_MONITORED }).first();

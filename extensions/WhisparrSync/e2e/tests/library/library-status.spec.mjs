@@ -30,8 +30,11 @@ const BADGE_BUDGET_MS = 90_000;
 /** The figures as a screen reader hears them. */
 const announcedCounts = (page) => page.getByRole("status").filter({ hasText: ON_THIS_PAGE });
 
-/** The strip draws the words, and the copy for a screen reader comes after it in the page. */
-const drawnText = (page, text) => page.getByText(text, { exact: true }).first();
+/** The words that a user sees. Playwright also finds the copy for a screen reader, one pixel in size. */
+const drawnText = (page, text) =>
+  page
+    .getByText(text, { exact: true })
+    .and(page.locator(':not([role="status"], [role="status"] *)'));
 
 async function expectState(cards, name, state) {
   const chip = cardBadges(cards.filter({ hasText: name })).getByText(state, { exact: true });

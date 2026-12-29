@@ -309,6 +309,8 @@ test("an older scene that the user monitors is monitored, also after Whisparr's 
     scope: "futureScenes",
   });
   await followJob(api, json?.jobId, "the job behind the monitor press");
+  // The refresh of the scene has to run while the press is handled, and not wait behind the studio's.
+  await commandNamesWhenIdle(instance);
   await changeNaming(instance, {
     sceneFolderFormat: "{Studio CleanTitle}/{Scene Performers} - {Scene CleanTitle}",
   });

@@ -59,10 +59,9 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
 
+  const linkFolder = `${COVE_SHARED}/${TREE_FOLDER}/${SCENE_ID}`;
   const afterScan = await nextLinkJob(api, "the job the scan starts");
-  expect(
-    await namesIn(isolatedCove.container, `${COVE_SHARED}/${TREE_FOLDER}/${SCENE_ID}`),
-  ).toEqual([]);
+  expect(await namesIn(isolatedCove.container, linkFolder)).toEqual([]);
 
   const video = (await videosIn(api)).find((held) =>
     (held.files ?? []).some((file) => file.path === path),
@@ -79,6 +78,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
 
   const afterTagger = await nextLinkJob(api, "the job the identified scene starts", afterScan.id);
   expect(afterTagger.summary).toContain("1 file linked");
+  expect(await namesIn(isolatedCove.container, linkFolder)).toHaveLength(1);
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);
   expect(value).toHaveLength(1);
